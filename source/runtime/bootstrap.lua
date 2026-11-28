@@ -147,11 +147,12 @@ local function reconcile_imersite(selected_force)
   local namespace = storage.mir
   local adoption = type(namespace) == "table" and namespace.productivity_family_adoption
   local legacy = type(adoption) == "table" and adoption.k2_imersite_staged_migration
-  local function reconcile(force)
-    imersite.reconcile_force(force,imersite_change,state.forces,type(legacy) == "table" and legacy[force.index] or nil)
+  if type(legacy) ~= "table" then legacy = nil end
+  if selected_force then
+    imersite.reconcile_force(selected_force,imersite_change,state.forces,legacy and legacy[selected_force.index] or nil)
+  else
+    imersite.reconcile_forces(game.forces,imersite_change,state.forces,legacy)
   end
-  if selected_force then reconcile(selected_force)
-  else for _, force in pairs(game.forces) do reconcile(force) end end
   if next(state.forces) ~= nil then storage[imersite_contract.storage_key] = state end
 end
 
@@ -351,23 +352,18 @@ local function add_command()
     if player then library.open(player) end
     reconcile_translations()
   end)
-  commands.add_command("mir-settings-export",
-    "Export the current effective MIR startup settings to script-output/more-infinite-research/settings/<name>.txt. Use --compact to omit defaults.",
-    settings_commands.export)
-  commands.add_command("mir-settings-import-check",
-    "Validate a MIR settings profile string before pasting it into the mir-settings-profile-import startup setting.",
-    settings_commands.validate)
+  commands.add_command("mir-settings-export", {"mir-command.settings-export"}, settings_commands.export)
+  commands.add_command("mir-settings-import-check", {"mir-command.settings-import-check"}, settings_commands.validate)
   if diagnostics then
-    commands.add_command("mir-diagnostics-export", "Replace the bounded MIR report and export full MIR settings; attach factorio-current.log separately.",
+    commands.add_command("mir-diagnostics-export", {"mir-command.diagnostics-export"},
       function(command) diagnostics.export(command and command.player_index) end)
   end
   if worker_robot_storage then
-    commands.add_command("mir-worker-storage-recovery",
-      "Administrator or server. Usage: /mir-worker-storage-recovery prepare | prepare-removal | cancel-removal | resume [force-name]",
-      function(command)
-        worker_robot_storage.command(command, worker_storage_route())
+    commands.add_command("mir-worker-storage-recovery", worker_robot_storage.command_help, function(command)
+      if worker_robot_storage.command(command, worker_storage_route()) then
         bind_runtime_events(library_events_scheduled)
-      end)
+      end
+    end)
   end
 end
 
@@ -375,8 +371,9 @@ local function on_init()
   local native_credit_plan = native_credits and native_credits.preflight_family_transition(nil, true)
   local cap_plan = lifecycle.preflight(false)
   if worker_robot_storage then
-    worker_robot_storage.on_init(worker_storage_route())
-    worker_robot_storage.default_owner_on_init(worker_storage_route(), WORKER_DEFAULT_SPLIT)
+    local route = worker_storage_route()
+    worker_robot_storage.on_init(route)
+    worker_robot_storage.default_owner_on_init(route, WORKER_DEFAULT_SPLIT)
   end
   if finite_research_speed then finite_research_speed.on_init(finite_research_speed_provider()) end
   initialize_imersite()
@@ -413,15 +410,16 @@ local function on_configuration_changed(event)
   local muria = type(changes) == "table" and changes.Muria
   local mir = type(changes) == "table" and changes["more-infinite-research"]
   local secretas = type(changes) == "table" and changes.secretas
+  local worker_route = worker_storage_route()
   local worker_default_plan = worker_robot_storage
-    and worker_robot_storage.default_owner_preflight(event, worker_storage_route(), WORKER_DEFAULT_SPLIT,
+    and worker_robot_storage.default_owner_preflight(event, worker_route, WORKER_DEFAULT_SPLIT,
       se_system_force_plan and se_system_force_plan.worker_storage_bonus)
   local worker_provider_handover = worker_robot_storage
     and worker_robot_storage.default_owner_delegated(worker_default_plan)
   local worker_prepared_default = worker_default_plan and worker_default_plan.prepared_default == true
   -- The default-owner plan authenticates and consumes this complete prepared
   -- witness. Do not issue a second legacy plan that could reinstall its quota.
-  local worker_storage_plan = not worker_prepared_default and worker_robot_storage and worker_robot_storage.preflight(event, worker_storage_route(),
+  local worker_storage_plan = not worker_prepared_default and worker_robot_storage and worker_robot_storage.preflight(event, worker_route,
     worker_provider_handover and worker_default_plan or nil)
   local worker_default_caps = lifecycle.preflight_worker_storage_split_caps(worker_default_plan)
   if (target.id == "f200" or target.id == "f210") and type(secretas) == "table"

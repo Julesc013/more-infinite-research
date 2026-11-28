@@ -74,7 +74,7 @@ source_of_truth_for:
 
 ### Moving a Factorio 1.1 save to 2.0
 
-Use the normal save-loading procedure for ordinary MIR updates within the same Factorio engine. When moving an existing save from Factorio 1.1.110 to 2.0.77, a new research prerequisite can remove active worker cargo research before MIR can read it. MIR 5.0.26 includes the checkpoint in both editions. This procedure covers the verified Worker Robot Cargo Size route with unchanged research prices and science packs.
+Use the normal save-loading procedure for ordinary MIR updates within the same Factorio engine. When moving a save from Factorio 1.1.110 to 2.0.77, Factorio can clear active Worker Robot Cargo Size research before MIR reads the save. The preparation command records the original queue, price and unfinished work in the 1.1 copy. MIR restores them automatically on the verified route with unchanged research prices and science packs. MIR 5.0.26 includes this procedure in both editions.
 
 1. Keep the original save, mod selection and startup settings. Update MIR in Factorio 1.1.110 and open a copy with the existing selection and settings.
 2. Run `/mir-worker-storage-recovery prepare` as an administrator. Save the paused copy under a new name and exit. Advancing a simulation tick expires the preparation. Use `/mir-worker-storage-recovery cancel` to abandon it and restore the previous pause state.
@@ -92,6 +92,10 @@ Use the normal save-loading procedure for ordinary MIR updates within the same F
 4. Only then change the provider, preference, settings or Factorio version.
 
 - MIR can refuse this first upgrade when it cannot determine a safe productivity preference. Do not remove a provider or change settings merely to force an upgrade through.
+
+### Mining-drill productivity
+
+**Mining-drill manufacturing productivity** produces extra drill items when you craft the listed recipes. For the resource output of a placed drill or pump, check **Mining productivity** and the rules of the installed mods. In Space Exploration, core miners and core-miner add-ons can have their own extraction rules.
 
 ### Removing Space Is Fake on Factorio 2.0
 
@@ -233,13 +237,14 @@ To make a material's research unlimited, enable it and set its maximum level to 
 
 - On Factorio 2.0/2.1, Library **Export Settings** creates a full settings profile that can help with configuration problems. If the game fails before MIR loads, send the engine log or error text instead.
 - **Export Compact** omits defaults; it can behave differently after defaults change in a later version.
-- Use `/mir-settings-export` or `/mir-settings-export --compact` for the same exports through chat/console.
+- Use `/mir-settings-export` or `/mir-settings-export compact` for the same exports in Factorio’s console. Enter `/help mir-settings-export` for syntax.
 - Find the settings file at `script-output/more-infinite-research/settings/mir-settings-profile.txt` in Factorio's user-data folder.
 - Check a shared string with `/mir-settings-import-check <profile-string>` before choosing to use it.
 - To apply it, paste the string into the `mir-settings-profile-import` startup setting and restart Factorio.
 - Exporting and checking a profile never applies settings or changes research. Profiles do not back up other mods, map settings or research.
 
 - **Export Diagnostics** or `/mir-diagnostics-export` replaces the latest support report at `script-output/more-infinite-research/mir.log` and exports the full settings profile.
+- Diagnostics list active mod names and versions up to the report limit and show how many entries were omitted.
 - In Library **Help**, **Startup settings** and **Omission reasons** choose the preview/report sections for your player. Omission reasons cover the current authored Availability facts. **Refresh observations** updates the snapshot and **Select text to copy** selects it; neither writes files. **Export Diagnostics** always writes the full settings profile separately, even when its inline report section is unchecked.
 - Attach `factorio-current.log` separately for startup or crash problems; MIR cannot copy the engine log.
 - File-write errors leave gameplay unchanged. A partial export may still leave its already-written settings file.

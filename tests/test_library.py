@@ -58,6 +58,55 @@ class LibraryTests(unittest.TestCase):
             "refresh must portably restyle old live chrome and retain the query/caret")
         ''')
 
+    def test_new_window_applies_frame_layout_once(self):
+        self.lua.execute(r'''
+          boot()
+          local width_writes=0
+          local native_add=screen.add
+          screen.add=function(spec)
+            local element=native_add(spec)
+            if spec.name=="mir_research_browser" then
+              local meta=getmetatable(element.style)
+              local native_write=meta.__newindex
+              meta.__newindex=function(style,key,value)
+                if key=="width" then width_writes=width_writes+1 end
+                native_write(style,key,value)
+              end
+            end
+            return element
+          end
+          local root=library.open(player,{query="gear",selected=gear.name})
+          assert(root.valid and research_filters(root).mir_library_query.text=="gear")
+          assert(width_writes==1,"new Library window applied frame width "..width_writes.." times")
+        ''')
+
+    def test_render_populates_family_choices_on_new_and_retained_controls(self):
+        self.lua.execute(r'''
+          boot()
+          library_declarations={{id=gear.name, name=gear.name, family="research_example"}}
+          local initial_count
+          local function observe_children(parent)
+            local native_add=parent.add
+            parent.add=function(spec)
+              local child=native_add(spec)
+              if spec.name=="mir_library_family" then
+                initial_count=#spec.items
+              else
+                observe_children(child)
+              end
+              return child
+            end
+          end
+          observe_children(screen)
+          local root=library.open(player,{tab="debug"})
+          local grid=research_filters(root).mir_library_filter_grid
+          local family=grid.mir_library_family_field.mir_library_family
+          assert(initial_count==0,"Family choices must be applied by render")
+          assert(family.items[4]==gear.localised_name)
+          gear.localised_name="Updated family"
+          assert(library.open(player)==root and family.items[4]==gear.localised_name)
+        ''')
+
     def test_title_caption_and_handle_share_the_owned_header_drag_target(self):
         self.lua.execute(r'''
           boot()
@@ -2627,19 +2676,25 @@ class LibraryTests(unittest.TestCase):
         self.lua.execute(r'''
           boot()
           library.open(player, {query="gear", page=7})
+          local view = storage.mir_library.players[1]
+          view.scroll, view.scroll_to_selection = 7, true
           local before_level, before_queue = gear.level, player.force.research_queue
           local options = {tab="settings", settings_scope="options", search="repair"}
           library.open(player, options)
-          local view = storage.mir_library.players[1]
+          view = storage.mir_library.players[1]
           assert(view.settings_query == "repair" and view.query == "gear",
             "legacy settings search must leave the research query unchanged")
           assert(view.page == 1, "legacy search must retain its published remote page reset")
+          assert(view.scroll == 7 and view.scroll_to_selection == true,
+            "explicit Settings search must retain Research scroll state")
           assert(options.search == "repair" and options.query == nil,
             "legacy search options must remain caller-owned")
           library.open(player, {search="default"})
           view = storage.mir_library.players[1]
           assert(view.tab == "settings" and view.settings_query == "default" and view.query == "gear",
             "legacy search without a tab must use the retained settings tab")
+          assert(view.scroll == 7 and view.scroll_to_selection == true,
+            "retained Settings search must retain Research scroll state")
           library.open(player, {search=""})
           view = storage.mir_library.players[1]
           assert(view.settings_query == "" and view.query == "gear",
@@ -2648,6 +2703,8 @@ class LibraryTests(unittest.TestCase):
           view = storage.mir_library.players[1]
           assert(view.query == "copper" and view.settings_query == "",
             "legacy research search must leave the settings query unchanged")
+          assert(view.scroll == 1 and view.scroll_to_selection == nil,
+            "Research search must still reset the Research scroll state")
           library.open(player, {tab="settings", search=string.rep("x", 161)})
           view = storage.mir_library.players[1]
           assert(view.settings_query == string.rep("x", 160) and view.query == "copper",

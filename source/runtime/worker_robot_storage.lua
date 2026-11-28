@@ -250,20 +250,24 @@ end
 -- unrelated startup change. It is evidence of the observed current work
 -- contract, not a reconstruction of an older setting table.
 local WORKER_CONFIGURATION_FIELDS = {
-  "enabled", "base_cost", "linear_increment", "growth_factor", "max_level", "research_time", "effect_percent",
+  enabled="boolean", base_cost="number", linear_increment="number", growth_factor="number",
+  max_level="number", research_time="number", effect_percent="number",
 }
+
+local function require_worker_setting(key, value, source)
+  local kind = WORKER_CONFIGURATION_FIELDS[key]
+  if type(value) == kind and (kind == "boolean" or value > -math.huge and value < math.huge) then return end
+  local contract = key == "enabled" and "enable" or "startup"
+  recover_error(source .. " worker " .. contract .. " configuration is invalid")
+end
 
 local function relevant_worker_configuration()
   local stream = effective_values.streams and effective_values.streams["worker-robots-storage"]
   if type(stream) ~= "table" then recover_error("current worker startup configuration is unavailable") end
   local result = {}
-  for _, key in ipairs(WORKER_CONFIGURATION_FIELDS) do
+  for key in pairs(WORKER_CONFIGURATION_FIELDS) do
     local value = stream[key]
-    if key == "enabled" then
-      if type(value) ~= "boolean" then recover_error("current worker enable configuration is invalid") end
-    elseif type(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge then
-      recover_error("current worker startup configuration is invalid")
-    end
+    require_worker_setting(key, value, "current")
     result[key] = value
   end
   return result
@@ -273,26 +277,18 @@ local function checked_worker_configuration(value)
   if type(value) ~= "table" or getmetatable(value) ~= nil then
     recover_error("saved worker startup configuration is invalid")
   end
-  local seen = {}
   for key, item in pairs(value) do
     if type(key) ~= "string" then recover_error("saved worker startup configuration has an invalid key") end
-    seen[key] = true
-    if key == "enabled" then
-      if type(item) ~= "boolean" then recover_error("saved worker enable configuration is invalid") end
-    elseif (key ~= "base_cost" and key ~= "linear_increment" and key ~= "growth_factor"
-        and key ~= "max_level" and key ~= "research_time" and key ~= "effect_percent")
-        or type(item) ~= "number" or item ~= item or item == math.huge or item == -math.huge then
-      recover_error("saved worker startup configuration is invalid")
-    end
+    require_worker_setting(key, item, "saved")
   end
-  for _, key in ipairs(WORKER_CONFIGURATION_FIELDS) do
-    if not seen[key] then recover_error("saved worker startup configuration is incomplete") end
+  for key in pairs(WORKER_CONFIGURATION_FIELDS) do
+    if value[key] == nil then recover_error("saved worker startup configuration is incomplete") end
   end
   return value
 end
 
 local function same_worker_configuration(left, right)
-  for _, key in ipairs(WORKER_CONFIGURATION_FIELDS) do
+  for key in pairs(WORKER_CONFIGURATION_FIELDS) do
     if left[key] ~= right[key] then return false end
   end
   return true
@@ -421,55 +417,58 @@ local function forces()
   return out
 end
 
-local function progress(value)
-  return type(value) == "number" and value == value and value >= 0 and value < 1
-end
+local progress = engine_checkpoint.valid_progress
 
 local function observed_queue(force)
-  local queue = force.research_queue
-  if type(queue) ~= "table" then recover_error("native queue is unavailable") end
-  -- ipairs alone would stop at the first missing entry and hide the remainder.
-  local length, count = #queue, 0
-  for index in pairs(queue) do
-    if not integer(index) or index > length then recover_error("incomplete native queue") end
-    count = count + 1
-  end
-  if count ~= length then recover_error("incomplete native queue") end
+  local queue, reason = engine_checkpoint.native_queue(force)
+  if not queue then recover_error(reason) end
   return queue
 end
 
-local function snapshot_queue(force, id)
+-- A completed observation can serve other identities on the same force
+-- until the next native write.
+local function snapshot_queue(force, id, queue_frame)
+  if queue_frame then
+    local occurrences = 0
+    if queue_frame.queued_saved[id] ~= nil then
+      for _, name in ipairs(queue_frame.queue) do
+        if name == id then occurrences = occurrences + 1 end
+      end
+    end
+    return queue_frame.queue, queue_frame.queued_saved, occurrences, queue_frame.current, queue_frame.current_progress
+  end
   local native = observed_queue(force)
-  if #native > 1000 then recover_error("unsupported native queue") end
   local queue, saved, occurrences = {}, {}, 0
   for index, entry in ipairs(native) do
-    if not entry or type(entry.name) ~= "string" then recover_error("unsupported native queue") end
-    if not progress(entry.saved_progress) then recover_error("invalid queued saved work") end
-    queue[index], saved[entry.name] = entry.name, entry.saved_progress
-    if entry.name == id then occurrences = occurrences + 1 end
+    local name = entry and entry.name
+    if type(name) ~= "string" then recover_error("unsupported native queue") end
+    local work = entry.saved_progress
+    if not progress(work) then recover_error("invalid queued saved work") end
+    queue[index], saved[name] = name, work
+    if name == id then occurrences = occurrences + 1 end
   end
-  return queue, saved, occurrences
+  local current = force.current_research
+  return queue, saved, occurrences, current and current.name, force.research_progress
 end
 
-local function observe_worker(force, id)
+local function observe_worker(force, id, queue_frame)
   local technology = force.technologies[id]
   if not technology or not integer(technology.level) or technology.level < 4
       or type(technology.researched) ~= "boolean" or type(technology.enabled) ~= "boolean"
       or type(technology.visible_when_disabled) ~= "boolean" or not progress(technology.saved_progress) then
     recover_error("invalid native worker frame for " .. tostring(force.name))
   end
-  local queue, saved, occurrences = snapshot_queue(force, id)
+  local queue, saved, occurrences, current, current_progress = snapshot_queue(force, id, queue_frame)
   local next_level = technology.level + (technology.researched and 1 or 0)
   if next_level >= 4294967295 then recover_error("worker level has no preservable continuation") end
   return {technology=technology, next_level=next_level, researched=technology.researched,
     enabled=technology.enabled, visible=technology.visible_when_disabled,
     saved_progress=technology.saved_progress, count=technology.research_unit_count,
-    queue=queue, queued_saved=saved, current=force.current_research and force.current_research.name or nil,
-    current_progress=force.research_progress, occurrences=occurrences}
+    queue=queue, queued_saved=saved, current=current, current_progress=current_progress, occurrences=occurrences}
 end
 
-local function snapshot(force, id, finished_context, queued_observation)
-  local frame = observe_worker(force, id)
+local function snapshot(force, id, queue_frame, finished_context, queued_observation)
+  local frame = observe_worker(force, id, queue_frame)
   local current, head, value = frame.current, frame.queue[1], frame.current_progress
   -- A finished callback can follow removal of its head but precede starting
   -- the queued remainder. Keep that observed nil current and zero progress;
@@ -924,21 +923,38 @@ local function default_origin_error(reason, event, state, current, rejected, adv
   recover_error(reason, nil, event, state, current, rejected, advice)
 end
 
-local function require_archived_default_contract(event, state, current, space_age, label)
+local archived_default_work = recovery.archived_default_work
+
+local function matches_archived_worker_settings(values, cap)
+  if type(values) ~= "table" or values.max_level ~= cap or selected_cap ~= cap
+      or selected_enabled ~= archived_default_work.settings.enabled then return false end
+  for key, expected in pairs(archived_default_work.settings) do
+    if values[key] ~= expected then return false end
+  end
+  return true
+end
+
+local function require_archived_default_contract(event, state, current, science, label, formula)
+  local profile = archived_default_work.profiles[science]
   local values = effective_values.streams and effective_values.streams["worker-robots-storage"]
+  if not matches_archived_worker_settings(values, profile.cap) then
+    default_origin_error(label .. " source worker settings differ", event, state, current)
+  end
   local prototype = native_prototype(recovery.canonical)
   local effect = prototype.effects and #prototype.effects == 1 and prototype.effects[1]
-  if type(values) ~= "table" or values.base_cost ~= 200 or values.growth_factor ~= 1.5
-      or values.linear_increment ~= 0 or values.research_time ~= 60 or values.effect_percent ~= 1
-      or values.max_level ~= 0 or values.enabled ~= true or selected_cap ~= 0 or selected_enabled ~= true
-      or prototype.level ~= 4 or prototype.max_level ~= 4294967295
-      or prototype.research_unit_count_formula ~= "675*1.5^(L-4)" or prototype.research_unit_energy ~= 3600
-      or prototype.ignore_tech_cost_multiplier ~= false
-      or not effect or effect.type ~= "worker-robot-storage" or effect.modifier ~= 1 then
-    default_origin_error(label .. " source requires the resolved default worker work contract", event, state, current)
+  if prototype.level ~= 4 or prototype.max_level ~= 4294967295
+      or prototype.research_unit_count_formula ~= (formula or archived_default_work.formula)
+      or prototype.research_unit_energy ~= archived_default_work.energy
+      or prototype.ignore_tech_cost_multiplier ~= archived_default_work.ignore_map_price
+      or not effect or effect.type ~= "worker-robot-storage" or effect.modifier ~= archived_default_work.modifier
+      or profile.visible_effect and effect.hidden == true then
+    default_origin_error(label .. " source worker work contract differs", event, state, current)
   end
-  if not recovery.matches_archived_science(prototype.research_unit_ingredients, space_age and "space_age" or "base") then
-    default_origin_error(label .. " default science differs", event, state, current)
+  if not recovery.matches_archived_science(prototype.research_unit_ingredients, science) then
+    default_origin_error(label .. " source worker science differs", event, state, current)
+  end
+  if profile.prerequisites and not recovery.matches_native_prerequisites(prototype.prerequisites, profile.prerequisites) then
+    default_origin_error(label .. " source worker prerequisites differ", event, state, current)
   end
 end
 
@@ -951,12 +967,32 @@ local PUBLISHED473_F210_WORKER_ADDONS = {
 }
 
 local function worker_has_known_editors()
-  if not prototypes or type(prototypes.get_history) ~= "function" then return false end
+  if not prototypes or type(prototypes.get_history) ~= "function" then
+    return false, "worker editor history API is unavailable"
+  end
   local observed = prototypes.get_history("technology", recovery.canonical)
-  if type(observed) ~= "table" or type(observed.changed) ~= "table"
-      or observed.created ~= MIR and not ENGINE_MODS[observed.created] then return false end
+  if type(observed) ~= "table" then return false, "worker editor history is unavailable: " .. type(observed) end
+  if type(observed.changed) ~= "table" then
+    return false, "worker editor history is unavailable: changed=" .. configuration_context.rejected_value(observed.changed)
+  end
+  if observed.created ~= MIR and not ENGINE_MODS[observed.created] then
+    return false, "worker creator is unverified: " .. configuration_context.rejected_value(observed.created)
+  end
   for _, editor in pairs(observed.changed) do
-    if editor ~= MIR and not ENGINE_MODS[editor] then return false end
+    if editor ~= MIR and not ENGINE_MODS[editor] then
+      return false, "worker editor is unverified: " .. configuration_context.rejected_value(editor)
+    end
+  end
+  return true
+end
+
+local function matches_official_space_age(active, edition, base)
+  for name in pairs(ENGINE_MODS) do
+    local expected = (name ~= "recycler" or edition == "f210") and base or nil
+    if active[name] ~= expected then
+      return false, "official selection differs: " .. configuration_context.value(name) .. "="
+        .. configuration_context.rejected_value(active[name]) .. " expected=" .. configuration_context.rejected_value(expected)
+    end
   end
   return true
 end
@@ -971,34 +1007,40 @@ local function published473_space_age_selection(event, change, active)
     and (base == "2.1.23" or base == "2.1.24"
       or base == "2.1.25" and (not base_change or base_change.old_version == "2.1.24"
         or base_change.old_version == base))
-  if not (f200 or f210)
-      or getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil
-      or getmetatable(change) ~= nil then return false end
-  for name in pairs(ENGINE_MODS) do
-    -- The separate recycler mod exists in the admitted 2.1 selection.
-    local expected = (name ~= "recycler" or f210) and base or nil
-    if active[name] ~= expected then return false end
-  end
+  if not (f200 or f210) then return false, "predecessor and engine are outside the qualified Space Age route" end
+  local official, reason = matches_official_space_age(active, target.id, base)
+  if not official then return false, reason end
+  if getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil
+      or getmetatable(change) ~= nil then return false, "configuration event is not a plain table" end
   local has_other_mods = false
   for name, version in pairs(active) do
     if name ~= MIR and not ENGINE_MODS[name] then
       -- Current editor history cannot establish the predecessor's price.
-      if not f210 or PUBLISHED473_F210_WORKER_ADDONS[name] ~= version then return false end
+      if not f210 or PUBLISHED473_F210_WORKER_ADDONS[name] ~= version then
+        return false, "addon predecessor is unverified: " .. configuration_context.value(name) .. "="
+          .. configuration_context.rejected_value(version)
+      end
       has_other_mods = true
     end
   end
   for name, item in pairs(event.mod_changes) do
     if name ~= MIR then
       if type(item) ~= "table" or getmetatable(item) ~= nil
-          or type(item.new_version) ~= "string" or item.new_version ~= active[name] then return false end
+          or type(item.new_version) ~= "string" or item.new_version ~= active[name] then
+        return false, "mod change is inconsistent: " .. configuration_context.row_pair(name, item)
+          .. " active=" .. configuration_context.rejected_value(active[name])
+      end
       if ENGINE_MODS[name] then
-        if active[name] ~= base then return false end
-      elseif not f210 or item.old_version ~= item.new_version then return false end
+        if active[name] ~= base then return false, "official mod change differs: " .. configuration_context.row_pair(name, item) end
+      elseif not f210 or item.old_version ~= item.new_version then
+        return false, "addon selection changed: " .. configuration_context.row_pair(name, item)
+      end
     end
   end
   -- Verify the current prototype too. The caller checks the archived price,
   -- science and native work before any transfer.
-  return not has_other_mods or worker_has_known_editors()
+  if not has_other_mods then return true end
+  return worker_has_known_editors()
 end
 
 local function older_default_origin(event, change, active, base_hop, state, current, empty_source)
@@ -1009,8 +1051,10 @@ local function older_default_origin(event, change, active, base_hop, state, curr
   end
   local space_age = active["space-age"] ~= nil
   if space_age then
-    if not published473_space_age_selection(event, change, active) then
-      default_origin_error("published473 Space Age worker origin or prototype history is unverified", event, state, current)
+    local admitted, reason = published473_space_age_selection(event, change, active)
+    if not admitted then
+      default_origin_error("published473 Space Age worker origin or prototype history is unverified: " .. reason,
+        event, state, current)
     end
   else
     for _, name in ipairs({"quality", "elevated-rails", "recycler"}) do
@@ -1048,7 +1092,7 @@ local function older_default_origin(event, change, active, base_hop, state, curr
   if change.old_version == "5.0.20001" then
     return {kind="older-mir501-empty-default", old_version=change.old_version, new_version=active[MIR]}
   end
-  require_archived_default_contract(event, state, current, space_age, "published473")
+  require_archived_default_contract(event, state, current, space_age and "space_age" or "base", "published473")
   -- The exact default tuple has the same native earning/work contract. Keep
   -- pending work in the ordinary transfer path, not the older empty-only path.
   return {kind=empty_source and "published473-idle-default" or "published473-default",
@@ -1063,12 +1107,9 @@ local function published503_sif_removal_origin(event, change, active, current)
       or type(change) ~= "table" or getmetatable(change) ~= nil or change.old_version ~= "5.0.20003"
       or producer_edition(active[MIR]) ~= "f200" or tonumber(active[MIR]:sub(-2)) <= 3
       or getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil then return nil end
-  local official = {base=true, ["space-age"]=true, quality=true, ["elevated-rails"]=true}
-  for name in pairs(official) do
-    if active[name] ~= "2.0.77" then return nil end
-  end
+  if not matches_official_space_age(active, "f200", "2.0.77") then return nil end
   for name in pairs(active) do
-    if name ~= MIR and not official[name] then return nil end
+    if name ~= MIR and not ENGINE_MODS[name] then return nil end
   end
   local removed = {["space-is-fake"]="1.0.60", ["cr-commons"]="1.0.27"}
   for name, version in pairs(removed) do
@@ -1077,10 +1118,10 @@ local function published503_sif_removal_origin(event, change, active, current)
         or item.new_version ~= nil then return nil end
   end
   for name, item in pairs(event.mod_changes) do
-    if name ~= MIR and not removed[name] and (not official[name] or type(item) ~= "table"
+    if name ~= MIR and not removed[name] and (not ENGINE_MODS[name] or active[name] ~= "2.0.77" or type(item) ~= "table"
         or getmetatable(item) ~= nil or item.old_version ~= "2.0.77" or item.new_version ~= "2.0.77") then return nil end
   end
-  require_archived_default_contract(event, nil, current, true, "published503 Space Is Fake")
+  require_archived_default_contract(event, nil, current, "space_age", "published503 Space Is Fake")
   return {kind="published503-sif-empty-default", old_version=change.old_version, new_version=active[MIR]}
 end
 
@@ -1140,33 +1181,7 @@ local function published472_se_origin(event, change, active, state, current, pre
       default_origin_error("published472 SE source requires the unchanged mod selection", event, state, current)
     end
   end
-  if not same_worker_configuration(relevant_worker_configuration(), {
-      enabled=true, base_cost=200, linear_increment=0, growth_factor=1.5,
-      max_level=10, research_time=60, effect_percent=1,
-    }) or selected_cap ~= 10 or selected_enabled ~= true then
-    default_origin_error("published472 SE source requires its observed worker settings", event, state, current)
-  end
-  local prototype = native_prototype(recovery.canonical)
-  local effect = prototype.effects and #prototype.effects == 1 and prototype.effects[1]
-  if prototype.level ~= 4 or prototype.max_level ~= 4294967295
-      or prototype.research_unit_count_formula ~= (prepared_formula or "675*1.5^(L-4)")
-      or prototype.research_unit_energy ~= 3600
-      or prototype.ignore_tech_cost_multiplier ~= false
-      or not effect or effect.type ~= "worker-robot-storage" or effect.modifier ~= 1 or effect.hidden == true then
-    default_origin_error("published472 SE source work contract differs", event, state, current)
-  end
-  if not recovery.matches_archived_science(prototype.research_unit_ingredients, "f200_se") then
-    default_origin_error("published472 SE source science differs", event, state, current)
-  end
-  local prerequisites = 0
-  for key, prerequisite in pairs(prototype.prerequisites or {}) do
-    local name = type(key) == "string" and key or prerequisite and prerequisite.name
-    if name ~= "worker-robots-storage-3" then
-      default_origin_error("published472 SE source prerequisite differs", event, state, current)
-    end
-    prerequisites = prerequisites + 1
-  end
-  if prerequisites ~= 1 then default_origin_error("published472 SE source prerequisite differs", event, state, current) end
+  require_archived_default_contract(event, state, current, "f200_se", "published472 SE", prepared_formula)
   return {kind="published472-se-default", old_version=change.old_version, new_version=active[MIR]}
 end
 
@@ -1294,21 +1309,22 @@ local function default_origin(event, initializing, state, current, prepared_form
         or getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil or getmetatable(change) ~= nil then
       default_origin_error("archived uninvested default source requires its qualified engine", event, state, current)
     end
-    for name in pairs(ENGINE_MODS) do
-      local expected = (name ~= "recycler" or archive.edition == "f210") and archive.base or nil
-      if active[name] ~= expected then
-        default_origin_error("archived uninvested default source requires its official mod selection", event, state, current)
-      end
+    local official, selection_reason = matches_official_space_age(active, archive.edition, archive.base)
+    if not official then
+      default_origin_error("archived uninvested default source requires its official mod selection: " .. selection_reason,
+        event, state, current)
     end
     for name, version in pairs(archive.mods) do
       if active[name] ~= version then
         default_origin_error("archived uninvested default source requires its qualified dependency versions", event, state, current)
       end
     end
-    if not worker_has_known_editors() then
-      default_origin_error("archived uninvested default source has unverified prototype history", event, state, current)
+    local known_editors, editor_reason = worker_has_known_editors()
+    if not known_editors then
+      default_origin_error("archived uninvested default source has unverified prototype history: " .. editor_reason,
+        event, state, current)
     end
-    require_archived_default_contract(event, state, current, true, "archived uninvested default")
+    require_archived_default_contract(event, state, current, "space_age", "archived uninvested default")
     local kind = archive.paid and "archived-default" or "archived-uninvested-default"
     for name in pairs(active) do
       if name ~= MIR and not ENGINE_MODS[name] and not archive.mods[name] then
@@ -1336,11 +1352,21 @@ local function technology_values(frame)
     saved_progress=frame.saved_progress, count=frame.count}
 end
 
-local function frame_values(frame)
+local function frame_values(frame, queue_frame)
   local values = technology_values(frame)
-  values.current, values.current_progress = frame.current, frame.current_progress
-  values.queue, values.queued_saved = clone(frame.queue), clone(frame.queued_saved)
+  queue_frame = queue_frame or frame
+  values.current, values.current_progress = queue_frame.current, queue_frame.current_progress
+  values.queue, values.queued_saved = clone(queue_frame.queue), clone(queue_frame.queued_saved)
   return values
+end
+
+local function replace_queue_identity(frame, source, destination)
+  if frame.current == source then frame.current = destination end
+  for index, name in ipairs(frame.queue) do
+    if name == source then frame.queue[index] = destination end
+  end
+  local parked = frame.queued_saved[source]
+  if parked ~= nil then frame.queued_saved[destination], frame.queued_saved[source] = parked, nil end
 end
 
 local function head_gate_contract(source)
@@ -1365,8 +1391,9 @@ local function head_gate_contract(source)
   end
 end
 
-local function gate_frame(force, configuration)
-  local gate = force.technologies[recovery.head_id]
+local function gate_frame(force, queue_frame, configuration)
+  local id = recovery.head_id
+  local gate = force.technologies[id]
   -- Configuration can re-enable an already-paid native infinite level5 even
   -- though its MIR prototype is disabled. Only that exact flag is settleable;
   -- fresh/ordinary-event frames still require the debit to remain disabled.
@@ -1376,10 +1403,8 @@ local function gate_frame(force, configuration)
       or gate.visible_when_disabled ~= false or gate.saved_progress ~= 0 then
     recover_error("default head debit native state is invalid")
   end
-  if force.current_research and force.current_research.name == recovery.head_id then recover_error("head debit cannot be current research") end
-  for _, entry in ipairs(observed_queue(force)) do
-    if entry.name == recovery.head_id then recover_error("head debit cannot be queued research") end
-  end
+  if queue_frame.current == id then recover_error("head debit cannot be current research") end
+  if queue_frame.queued_saved[id] ~= nil then recover_error("head debit cannot be queued research") end
   return gate
 end
 
@@ -1519,13 +1544,9 @@ end
 
 local function published517_se_configuration()
   local current = relevant_worker_configuration()
-  if current.max_level ~= selected_cap or current.enabled ~= selected_enabled then return false end
   -- A cap limits future admission; it does not change the historical paid
   -- unit contract. Preserve its native work at unlimited and finite caps.
-  return same_worker_configuration(current, {
-    enabled=true, base_cost=200, linear_increment=0, growth_factor=1.5,
-    max_level=current.max_level, research_time=60, effect_percent=1,
-  })
+  return matches_archived_worker_settings(current, current.max_level)
 end
 
 local function published517_se_event(event, owned)
@@ -1547,9 +1568,9 @@ end
 -- A full-owner finish never transfers work. Its native queue/current may
 -- still be in the callback representation, including progress1. Capture it
 -- exactly for readback, without applying transfer/settled-queue assumptions.
-local function default_frame(force, id, finished)
-  if not finished then return snapshot(force, id) end
-  local frame = observe_worker(force, id)
+local function default_frame(force, id, finished, queue_frame)
+  if not finished then return snapshot(force, id, queue_frame) end
+  local frame = observe_worker(force, id, queue_frame)
   local value = frame.current_progress
   if type(value) ~= "number" or value ~= value or value < 0 or value > 1 then
     recover_error("invalid full default completion progress")
@@ -1589,7 +1610,7 @@ local function automatic_owner_contract_has_invested_work(owned)
       return true
     end
     if legacy_id then
-      local legacy = snapshot(force, legacy_id)
+      local legacy = snapshot(force, legacy_id, frame)
       if default_owner_frame_has_invested_work(legacy, legacy_id) then return true end
     end
   end
@@ -1604,20 +1625,22 @@ local function native_bonus(force)
   return value -- postcondition only; never used to infer earned levels.
 end
 
-local function require_current_transfer(plan, item, finished, allow_enabled_gate, ...)
+local function require_current_transfer(plan, item, finished, allow_enabled_gate, source, ...)
   -- A previous force's setters can run callbacks before the next force's first write.
   local force = item.force
-  local gate = gate_frame(force, allow_enabled_gate)
+  local observed = default_frame(force, source.technology.name, finished)
+  local gate = gate_frame(force, observed, allow_enabled_gate)
   local message = "native worker work changed during another force's transfer; reload the original copy"
   if storage[OWNER_KEY] ~= plan.prior_owner or storage[KEY] ~= plan.prior_state
       or gate_paid(gate) ~= item.gate_paid or gate.enabled ~= item.gate_enabled
-      or native_bonus(force) ~= (item.initial_bonus or item.bonus) then
+      or native_bonus(force) ~= (item.initial_bonus or item.bonus)
+      or not equal_plain(frame_values(source), frame_values(observed)) then
     recover_error(message)
   end
   for index = 1, select("#", ...) do
     local expected = select(index, ...)
     if expected then
-      local current = default_frame(force, expected.technology.name, finished)
+      local current = default_frame(force, expected.technology.name, finished, observed)
       if not equal_plain(frame_values(expected), frame_values(current)) then recover_error(message) end
     end
   end
@@ -1674,9 +1697,9 @@ local function plan_legacy_paid_bridge(event, state, owned, source_prototype, cu
     local prior = owned.forces[force.index]
     if not prior or prior.phase ~= "owned" then recover_error(label .. " force history differs") end
     local source = default_frame(force, recovery.canonical)
-    local owner = default_frame(force, recovery.ordinary_default_id)
-    local legacy = default_frame(force, id)
-    local gate = gate_frame(force, true)
+    local owner = default_frame(force, recovery.ordinary_default_id, false, source)
+    local legacy = default_frame(force, id, false, source)
+    local gate = gate_frame(force, source, true)
     -- Configuration can re-enable both native halves of an already-paid
     -- shelf. Settle only this observed frame with MIR's own recorded right.
     local settle_source = source.enabled and gate_paid(gate) and prior.retired_flags.disabled_by_mir
@@ -1773,21 +1796,14 @@ local function apply_legacy_paid_bridge(plan)
   end
   for _, item in ipairs(fresh.items) do
     local actual_source = default_frame(item.force, recovery.canonical)
-    local actual_owner = default_frame(item.force, recovery.ordinary_default_id)
-    local actual_legacy = default_frame(item.force, fresh.legacy_id)
-    local actual_gate = gate_frame(item.force)
+    local actual_owner = default_frame(item.force, recovery.ordinary_default_id, false, actual_source)
+    local actual_legacy = default_frame(item.force, fresh.legacy_id, false, actual_source)
+    local actual_gate = gate_frame(item.force, actual_source)
     if native_bonus(item.force) ~= item.bonus then recover_error(fresh.label .. " contribution changed") end
     if item.action == "legacy-transfer" then
       local expected = frame_values(item.work)
-      expected.researched, expected.current = false,
-        expected.current == recovery.ordinary_default_id and fresh.legacy_id or expected.current
-      for index, name in ipairs(expected.queue) do
-        if name == recovery.ordinary_default_id then expected.queue[index] = fresh.legacy_id end
-      end
-      if expected.queued_saved[recovery.ordinary_default_id] ~= nil then
-        expected.queued_saved[fresh.legacy_id], expected.queued_saved[recovery.ordinary_default_id]
-          = expected.queued_saved[recovery.ordinary_default_id], nil
-      end
+      expected.researched = false
+      replace_queue_identity(expected, recovery.ordinary_default_id, fresh.legacy_id)
       if item.owner.researched then expected.count = actual_legacy.count end
       if not equal_plain(expected, frame_values(actual_legacy))
           or not pristine_default_frame(actual_owner, recovery.ordinary_default_id) or actual_owner.visible
@@ -1813,6 +1829,19 @@ local function apply_legacy_paid_bridge(plan)
   return true
 end
 
+local function provider_checkpoint_scope(route)
+  local names, providers, max_levels = {}, {}, {}
+  for _, stage in ipairs(route.finite) do
+    names[#names+1] = stage.name
+    providers[stage.provider] = true
+    max_levels[stage.name] = stage.max_level
+  end
+  names[#names+1] = route.technology
+  max_levels[route.technology] = 4294967295
+  if not route.owned then providers[route.provider] = true end
+  return names, providers, max_levels
+end
+
 -- The checkpoint owns only work observed while its provider was active. A
 -- configuration event must corroborate the exact removal, and surviving
 -- native work is compared before any ownership setter runs.
@@ -1836,9 +1865,7 @@ local function provider_removal_checkpoint(event, state, owned)
       or not same_worker_configuration(checked_worker_configuration(saved.settings), relevant_worker_configuration()) then
     recover_error("finite provider removal changed the prepared tick, worker settings, engine or package")
   end
-  local required = {}
-  for _, stage in ipairs(owned.current.route.finite) do required[stage.provider] = true end
-  if not owned.current.route.owned then required[owned.current.route.provider] = true end
+  local _, required, max_levels = provider_checkpoint_scope(owned.current.route)
   if type(saved.providers) ~= "table" then recover_error("prepared provider versions are unavailable") end
   for name, version in pairs(saved.providers) do
     local removed = changes[name]
@@ -1852,23 +1879,19 @@ local function provider_removal_checkpoint(event, state, owned)
   if type(saved.forces) ~= "table" or type(saved.technologies) ~= "table" then
     recover_error("prepared provider forces or contracts are unavailable")
   end
-  local stages = {[saved.route.technology]={first=saved.route.level, last=4294967295}}
-  for _, stage in ipairs(saved.route.finite) do
-    stages[stage.name] = {first=tonumber(stage.name:match("%-(%d+)$")), last=stage.max_level}
-  end
   for name, terms in pairs(saved.technologies) do
-    local stage = stages[name]
-    if not stage or type(terms) ~= "table" or terms.first_level ~= stage.first
-        or terms.max_level ~= stage.last or type(terms.effects) ~= "table" then
+    local maximum = max_levels[name]
+    if not maximum or type(terms) ~= "table" or terms.first_level ~= tonumber(name:match("%-(%d+)$"))
+        or terms.max_level ~= maximum or type(terms.effects) ~= "table" then
       recover_error("prepared provider research contract differs: " .. name)
     end
-    stages[name] = nil
+    max_levels[name] = nil
   end
-  if next(stages) then recover_error("prepared provider research contracts are incomplete") end
+  if next(max_levels) then recover_error("prepared provider research contracts are incomplete") end
   return saved
 end
 
-local function provider_credit_frame(force)
+local function provider_credit_frame(force, queue_frame)
   local id = recovery.provider_credit_id
   local prototype = native_prototype(id)
   local effect = prototype and prototype.effects and prototype.effects[1]
@@ -1879,7 +1902,7 @@ local function provider_credit_frame(force)
       or next(prototype.prerequisites or {}) ~= nil then
     recover_error("provider credit prototype changed")
   end
-  local frame = snapshot(force, id)
+  local frame = snapshot(force, id, queue_frame)
   if frame.researched or frame.saved_progress ~= 0 or frame.occurrences ~= 0
       or frame.enabled and frame.next_level == 4 or frame.visible then
     recover_error("provider credit holder gained unrelated work")
@@ -1951,7 +1974,7 @@ local function provider_removal_force(saved, force, prior, source, public, desti
       if name ~= canonical then lost_units = lost_units + units end
     end
   end
-  local existing = provider_credit_frame(force)
+  local existing = provider_credit_frame(force, source)
   local initial = native_bonus(force)
   if existing.next_level ~= 4 or initial + lost_units ~= old.bonus or not integer(existing.next_level + added_units) then
     recover_error("provider removal changed native cargo outside the recorded levels")
@@ -2086,9 +2109,9 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
       local source = default_frame(force, prepared and recovery.id or recovery.canonical, finished)
       local restored = checkpoint and engine_checkpoint.restore_frame(checkpoint, force, source, equal_plain,
         context.worker_checkpoint_bonus)
-      local public = prepared and default_frame(force, recovery.canonical, finished) or source
-      local destination = default_frame(force, id, finished)
-      local gate = gate_frame(force, owned ~= nil and context.configuration == true)
+      local public = prepared and default_frame(force, recovery.canonical, finished, source) or source
+      local destination = default_frame(force, id, finished, source)
+      local gate = gate_frame(force, source, owned ~= nil and context.configuration == true)
       local refresh = context.created_force == force.index or context.reset_force == force.index
       -- A scenario can grant both authored aliases before MIR initializes.
       -- on_init also runs on first install in an existing game. Require the
@@ -2107,7 +2130,7 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
       -- and the paid debit. The pair check verifies the work.
       local settle_source = context.configuration == true and prior and prior.phase == "owned"
         and prior.retired_flags.disabled_by_mir and source.enabled and gate_paid(gate) or false
-      local legacy = legacy_active and default_frame(force, legacy_id, finished) or nil
+      local legacy = legacy_active and default_frame(force, legacy_id, finished, source) or nil
       if legacy_retuned and (not prior or prior.phase ~= "legacy")
           and default_owner_frame_has_invested_work(destination, id) then
         recover_error("published517 SE future contract cannot replace invested current worker work")
@@ -2330,19 +2353,16 @@ function M.apply_default_owner_transfer(plan)
     else
       local finished = fresh.context.finished_force == item.force.index
       local actual_source = default_frame(item.force, recovery.canonical, finished)
-      local actual_owner, gate = default_frame(item.force, id, finished), gate_frame(item.force)
+      local actual_owner, gate = default_frame(item.force, id, finished, actual_source), gate_frame(item.force, actual_source)
       if (item.action ~= "legacy-validate" and not full_pair(actual_source, actual_owner, gate))
           or native_bonus(item.force) ~= item.bonus
           or actual_source.visible ~= item.target_visible then
         recover_error("native full default contribution/first-level state was not preserved; reload the original copy")
       end
       if item.action == "transfer" then
-        local expected = frame_values(item.restored or item.source)
+        local expected = frame_values(item.restored or item.source, item.departure and item.departure.queue)
         if item.departure then
-          local queue = item.departure.queue
-          expected.current, expected.current_progress = queue.current, queue.current_progress
-          expected.queue, expected.queued_saved = clone(queue.queue), clone(queue.queued_saved)
-          local credit = provider_credit_frame(item.force)
+          local credit = provider_credit_frame(item.force, actual_source)
           if credit.next_level ~= item.departure.level or credit.enabled then
             recover_error("provider removal did not retain the native credit carrier")
           end
@@ -2350,17 +2370,13 @@ function M.apply_default_owner_transfer(plan)
         local source_id = fresh.prepared_default and recovery.id or recovery.canonical
         expected.researched = false
         expected.enabled, expected.visible = item.target_enabled, item.target_visible
-        expected.current = expected.current == source_id and id or expected.current
-        for index, name in ipairs(expected.queue) do if name == source_id then expected.queue[index] = id end end
-        if expected.queued_saved[source_id] ~= nil then
-          expected.queued_saved[id], expected.queued_saved[source_id] = expected.queued_saved[source_id], nil
-        end
+        replace_queue_identity(expected, source_id, id)
         if item.source.researched then expected.count = actual_owner.count end
         if not equal_plain(expected, frame_values(actual_owner)) or actual_source.visible ~= item.target_visible then
           recover_error("native full default transfer did not preserve the exact frame; reload the original copy")
         end
       elseif item.action == "legacy-validate" then
-        local actual_legacy = default_frame(item.force, fresh.record.legacy.owner, finished)
+        local actual_legacy = default_frame(item.force, fresh.record.legacy.owner, finished, actual_source)
         if not legacy_paid_pair(actual_source, actual_owner, gate, actual_legacy)
             or not equal_plain(frame_values(item.legacy), frame_values(actual_legacy)) then
           recover_error("validated published517 SE paid worker changed")
@@ -2535,12 +2551,7 @@ local function provider_return_checkpoint(event, route, contract)
       or not same_worker_configuration(checked_worker_configuration(saved.settings), relevant_worker_configuration()) then
     recover_error("returning provider does not match the archived worker route and settings", route)
   end
-  local providers, names = {}, {}
-  for _, stage in ipairs(route.finite) do
-    names[#names+1], providers[stage.provider] = stage.name, true
-  end
-  names[#names+1] = route.technology
-  if not route.owned then providers[route.provider] = true end
+  local names, providers, max_levels = provider_checkpoint_scope(route)
   for name, version in pairs(saved.providers) do
     local change = event.mod_changes[name]
     if not providers[name] or type(version) ~= "string" or script.active_mods[name] ~= version
@@ -2556,9 +2567,7 @@ local function provider_return_checkpoint(event, route, contract)
     end
   end
   for name in pairs(saved.technologies) do
-    local present = false
-    for _, id in ipairs(names) do if id == name then present = true; break end end
-    if not present then recover_error("returning provider archive contains an unknown technology: " .. name) end
+    if not max_levels[name] then recover_error("returning provider archive contains an unknown technology: " .. name) end
   end
   return saved, names
 end
@@ -2590,7 +2599,7 @@ end
 
 local function provider_return_force(saved, names, force, frame, public)
   local old = saved.forces[force.index]
-  local credit = provider_credit_frame(force)
+  local credit = provider_credit_frame(force, frame)
   if old == nil then
     if credit.next_level ~= 4 or saved.detached[force.index] ~= nil then
       recover_error("native provider credit has no archived force")
@@ -2606,7 +2615,7 @@ local function provider_return_force(saved, names, force, frame, public)
   local level, incoming = 4, {}
   for _, name in ipairs(names) do
     local terms, row = saved.technologies[name], old.technologies[name]
-    local current = name == recovery.canonical and public or snapshot(force, name)
+    local current = name == recovery.canonical and public or snapshot(force, name, frame)
     incoming[name] = technology_values(current)
     if type(row) ~= "table" or not integer(row.next_level) or row.next_level < terms.first_level
         or row.next_level > terms.max_level + 1 or type(row.researched) ~= "boolean" or type(row.enabled) ~= "boolean"
@@ -2709,8 +2718,9 @@ local function plan_provider_handover(event, route)
     local prior = owned.forces[force.index]
     if not prior then recover_error("provider handover force authority is missing", route) end
     seen[force.index] = true
-    local frame, destination = snapshot(force, recovery.ordinary_default_id), snapshot(force, recovery.id)
-    local public, gate = snapshot(force, recovery.canonical), gate_frame(force, true)
+    local frame = snapshot(force, recovery.ordinary_default_id)
+    local destination = snapshot(force, recovery.id, frame)
+    local public, gate = snapshot(force, recovery.canonical, frame), gate_frame(force, frame, true)
     local paid = frame.next_level >= 5
     if public.next_level ~= (paid and 5 or 4) or public.researched ~= paid or public.saved_progress ~= 0
         or public.occurrences ~= 0 or public.current == recovery.canonical or gate_paid(gate) ~= paid then
@@ -2795,14 +2805,14 @@ delegated_provider_preflight = function(event, route, plan)
   return authorization.legacy
 end
 
-local function verify_returned_provider(force, returning, gate)
+local function verify_returned_provider(force, returning, gate, queue_frame)
   if not returning then return end
+  local credit = provider_credit_frame(force, queue_frame)
   for name, row in pairs(returning.rows) do
-    if not equal_plain(row, technology_values(snapshot(force, name))) then
+    if not equal_plain(row, technology_values(snapshot(force, name, credit))) then
       recover_error("returned provider work or price changed: " .. name)
     end
   end
-  local credit = provider_credit_frame(force)
   if credit.next_level ~= 4 or credit.enabled or gate_paid(gate) ~= returning.gate_paid then
     recover_error("returned native provider credit was not settled")
   end
@@ -2819,13 +2829,15 @@ delegated_provider_apply = function(legacy)
   end
   prepared_frames(legacy.state)
   for _, item in ipairs(authorization.settled) do
-    if not equal_plain(item.private, frame_values(snapshot(item.force, recovery.id)))
-        or not equal_plain(item.public, frame_values(snapshot(item.force, recovery.canonical)))
-        or not equal_plain(item.owner, frame_values(snapshot(item.force, recovery.ordinary_default_id)))
-        or gate_paid(gate_frame(item.force)) ~= item.gate_paid or native_bonus(item.force) ~= item.bonus then
+    local private = snapshot(item.force, recovery.id)
+    local gate = gate_frame(item.force, private)
+    if not equal_plain(item.private, frame_values(private))
+        or not equal_plain(item.public, frame_values(snapshot(item.force, recovery.canonical, private)))
+        or not equal_plain(item.owner, frame_values(snapshot(item.force, recovery.ordinary_default_id, private)))
+        or gate_paid(gate) ~= item.gate_paid or native_bonus(item.force) ~= item.bonus then
       recover_error("native provider frame changed before quota commit")
     end
-    verify_returned_provider(item.force, item.returning, gate_frame(item.force))
+    verify_returned_provider(item.force, item.returning, gate, private)
   end
   storage[KEY] = legacy.state
   if plan.archive then
@@ -2906,24 +2918,18 @@ local function apply_provider_handover(plan)
   end
   local settled = {}
   for _, item in ipairs(fresh.items) do
-    local owner, private = snapshot(item.force, recovery.ordinary_default_id), snapshot(item.force, recovery.id)
-    local public, gate = snapshot(item.force, recovery.canonical), gate_frame(item.force)
-    local expected = frame_values(item.source)
+    local owner = snapshot(item.force, recovery.ordinary_default_id)
+    local private = snapshot(item.force, recovery.id, owner)
+    local public, gate = snapshot(item.force, recovery.canonical, owner), gate_frame(item.force, owner)
     local returning = item.returning
+    local expected = frame_values(item.source, returning and returning.queue)
     if returning then
-      local queue = returning.queue
-      expected.current, expected.current_progress = queue.current, queue.current_progress
-      expected.queue, expected.queued_saved = clone(queue.queue), clone(queue.queued_saved)
       expected.saved_progress = returning.holder_saved
-      verify_returned_provider(item.force, returning, gate)
+      verify_returned_provider(item.force, returning, gate, owner)
     end
     expected.researched = false
     expected.enabled = fresh.prepared.forces[item.force.index].enabled
-    expected.current = expected.current == recovery.ordinary_default_id and recovery.id or expected.current
-    for index, name in ipairs(expected.queue) do if name == recovery.ordinary_default_id then expected.queue[index] = recovery.id end end
-    if expected.queued_saved[recovery.ordinary_default_id] ~= nil then
-      expected.queued_saved[recovery.id], expected.queued_saved[recovery.ordinary_default_id] = expected.queued_saved[recovery.ordinary_default_id], nil
-    end
+    replace_queue_identity(expected, recovery.ordinary_default_id, recovery.id)
     if item.source.researched then expected.count = private.count end
     local public_expected = returning and clone(returning.rows[recovery.canonical]) or frame_values(item.public)
     if not returning then public_expected.enabled = item.release_public or public_expected.enabled end
@@ -2967,11 +2973,11 @@ local function retired_provider_current(event, route)
     if frame.next_level ~= 4 or frame.researched or frame.saved_progress ~= 0 or frame.occurrences ~= 0 or frame.enabled or frame.visible then
       recover_error("retired default owner gained unrecorded work", route)
     end
-    local gate = gate_frame(force, true)
+    local gate = gate_frame(force, frame, true)
     if gate.enabled and not state.forces[force.index] then recover_error("retired head has no recorded force authority", route) end
     changed = changed or gate.enabled
-    items[#items+1] = {force=force, owner=frame, public=snapshot(force, recovery.canonical),
-      private=snapshot(force, recovery.id), gate_paid=gate_paid(gate), gate_enabled=gate.enabled, bonus=native_bonus(force)}
+    items[#items+1] = {force=force, owner=frame, public=snapshot(force, recovery.canonical, frame),
+      private=snapshot(force, recovery.id, frame), gate_paid=gate_paid(gate), gate_enabled=gate.enabled, bonus=native_bonus(force)}
   end
   if changed then
     if type(event) ~= "table" or type(event.mod_startup_settings_changed) ~= "boolean"
@@ -3015,11 +3021,11 @@ local function apply_retired_gate_settlement(plan)
     end
   end
   for _, item in ipairs(fresh.items) do
-    local gate = gate_frame(item.force)
-    if gate_paid(gate) ~= item.gate_paid or native_bonus(item.force) ~= item.bonus
-        or not equal_plain(frame_values(item.owner), frame_values(snapshot(item.force, recovery.ordinary_default_id)))
-        or not equal_plain(frame_values(item.public), frame_values(snapshot(item.force, recovery.canonical)))
-        or not equal_plain(frame_values(item.private), frame_values(snapshot(item.force, recovery.id))) then
+    local owner = snapshot(item.force, recovery.ordinary_default_id)
+    if gate_paid(gate_frame(item.force, owner)) ~= item.gate_paid or native_bonus(item.force) ~= item.bonus
+        or not equal_plain(frame_values(item.owner), frame_values(owner))
+        or not equal_plain(frame_values(item.public), frame_values(snapshot(item.force, recovery.canonical, owner)))
+        or not equal_plain(frame_values(item.private), frame_values(snapshot(item.force, recovery.id, owner))) then
       recover_error("retired head flag settlement changed native work/contribution")
     end
   end
@@ -3088,9 +3094,9 @@ end
 
 local function legacy_completion_frame(force, id, finished)
   local source = default_frame(force, recovery.canonical, finished)
-  local owner = default_frame(force, recovery.ordinary_default_id, finished)
-  local legacy = default_frame(force, id, finished)
-  local gate = gate_frame(force)
+  local owner = default_frame(force, recovery.ordinary_default_id, finished, source)
+  local legacy = default_frame(force, id, finished, source)
+  local gate = gate_frame(force, source)
   if not legacy_paid_pair(source, owner, gate, legacy) then
     recover_error("published517 SE paid completion frame differs")
   end
@@ -3182,9 +3188,9 @@ local function apply_published517_completion_transition(state, items, record_com
   for _, item in ipairs(items) do
     if item.action == "settle" then
       local actual_source = default_frame(item.force, recovery.canonical)
-      local actual_owner = default_frame(item.force, recovery.ordinary_default_id)
-      local actual_legacy = default_frame(item.force, state.legacy.owner)
-      local actual_gate = gate_frame(item.force)
+      local actual_owner = default_frame(item.force, recovery.ordinary_default_id, false, actual_source)
+      local actual_legacy = default_frame(item.force, state.legacy.owner, false, actual_source)
+      local actual_gate = gate_frame(item.force, actual_source)
       if not full_pair(actual_source, actual_owner, actual_gate)
           or not pristine_default_frame(actual_legacy, state.legacy.owner) or actual_legacy.visible
           or native_bonus(item.force) ~= item.bonus then
@@ -3332,9 +3338,10 @@ end
 local function default_owner_merge_frame(state, force)
   local prior = state.forces[force.index]
   if not prior then recover_error("default native merge has unknown force identity") end
-  local source, owner, gate = snapshot(force, recovery.canonical), snapshot(force, recovery.ordinary_default_id), gate_frame(force)
+  local source = snapshot(force, recovery.canonical)
+  local owner, gate = snapshot(force, recovery.ordinary_default_id, source), gate_frame(force, source)
   if state.schema == 4 and prior.phase == "legacy" then
-    local legacy = snapshot(force, state.legacy.owner)
+    local legacy = snapshot(force, state.legacy.owner, source)
     if not legacy_paid_pair(source, owner, gate, legacy) then
       recover_error("published517 SE paid merge frame differs")
     end
@@ -3413,8 +3420,8 @@ function M.default_owner_on_forces_merged(event)
   for _, force in ipairs(forces()) do
     if force.index == source_index or not next_state.forces[force.index] then return false, "unqualified-native-merge-frame" end
     seen[force.index] = true
-    local head, owner, gate = snapshot(force, recovery.canonical), snapshot(force, recovery.ordinary_default_id), gate_frame(force)
-    if not full_pair(head, owner, gate) then return false, "unqualified-native-merge-frame" end
+    local head = snapshot(force, recovery.canonical)
+    if not full_pair(head, snapshot(force, recovery.ordinary_default_id, head), gate_frame(force, head)) then return false, "unqualified-native-merge-frame" end
   end
   for index in pairs(next_state.forces) do if not seen[index] then return false, "unqualified-native-merge-frame" end end
   -- Preserve existing destination rights. Merged native levels/work alone do
@@ -3527,18 +3534,13 @@ local function prepare_provider_removal(route, before_apply)
     recover_error("cannot record provider work during an unverified package, engine or stepping state")
   end
 
-  local names, providers, contracts = {}, {}, {}
-  local function record_provider(name)
+  local names, providers = provider_checkpoint_scope(route)
+  for name in pairs(providers) do
     local version = active[name]
     if type(version) ~= "string" or version == "" then recover_error("provider version is unavailable: " .. name) end
     providers[name] = version
   end
-  for _, stage in ipairs(route.finite) do
-    names[#names+1] = stage.name
-    record_provider(stage.provider)
-  end
-  names[#names+1] = route.technology
-  if not route.owned then record_provider(route.provider) end
+  local contracts = {}
   for _, name in ipairs(names) do contracts[name] = provider_research_contract(name) end
 
   local checkpoint = {schema=1, tick=game.tick, was_paused=game.tick_paused, mir=active[MIR], base=active.base,
@@ -3547,7 +3549,7 @@ local function prepare_provider_removal(route, before_apply)
   for _, item in ipairs(items) do
     local force, rows = item.force, {}
     for _, name in ipairs(names) do
-      local frame = name == recovery.canonical and item.public or snapshot(force, name)
+      local frame = name == recovery.canonical and item.public or snapshot(force, name, item.public)
       local count = frame.count
       if type(count) ~= "number" or count <= 0 or count > 4294967295 or count ~= math.floor(count) then
         recover_error("provider research price is unavailable: " .. name)
@@ -3597,7 +3599,7 @@ local function resume_provider_queue(force, route, before_apply)
   local live = snapshot(force, recovery.id)
   local frames = {}
   for name, previous in pairs(pending.technologies) do
-    local frame = snapshot(force, name)
+    local frame = snapshot(force, name, live)
     local observed = technology_values(frame)
     observed.enabled = previous.enabled
     if frame.occurrences ~= 0 or not equal_plain(observed, previous)
@@ -3624,8 +3626,10 @@ local function resume_provider_queue(force, route, before_apply)
   before_apply()
   for name, frame in pairs(frames) do frame.technology.enabled = pending.technologies[name].enabled end
   assign_queue(force, merged)
+  local settled
   for name, previous in pairs(pending.technologies) do
-    local actual = snapshot(force, name)
+    local actual = snapshot(force, name, settled)
+    settled = actual
     local paid = actual.current == name and actual.current_progress or actual.saved_progress
     if paid ~= previous.saved_progress or actual.occurrences ~= occurrences[name] then
       recover_error("resumed provider queue changed paid work: " .. name)
@@ -3636,10 +3640,15 @@ local function resume_provider_queue(force, route, before_apply)
   return true, "Restored the parked provider research queue."
 end
 
+M.command_help = {"mir-command.worker-storage-recovery"}
+
 function M.command(command, route)
   command = command or {}
   local player = command.player_index and game.get_player(command.player_index)
-  local function reply(text) if player then player.print(text) elseif log then log("[MIR worker recovery] " .. text) end end
+  local function reply(text)
+    if player then player.print(text)
+    elseif log then log(type(text) == "string" and "[MIR worker recovery] " .. text or text) end
+  end
   if command.player_index and (not player or player.admin ~= true) then reply("Only an administrator or server may change worker research."); return end
   local operation, name = tostring(command.parameter or ""):match("^%s*(%S+)%s*(.-)%s*$")
   local ok, result, message
@@ -3659,12 +3668,13 @@ function M.command(command, route)
     local saved = storage[REMOVAL_KEY]
     local pending = type(saved) == "table" and saved.schema == 2 and type(saved.forces) == "table" and saved.forces[force.index]
     ok, result, message = pcall(pending and resume_provider_queue or resume, force, route, before_apply)
-  else reply("Usage: /mir-worker-storage-recovery prepare | prepare-removal | cancel-removal | resume [force-name]"); return end
+  else reply(M.command_help); return end
   if not ok and applying then
     error("MIR worker recovery failed after native changes began; reload the original protected save COPY"
       .. " before trying recovery again: " .. tostring(result), 0)
   end
   reply(ok and message or tostring(result))
+  return applying
 end
 
 local function actual_record(force)
@@ -3706,7 +3716,7 @@ function M.on_forces_merged(event)
 end
 
 local function prepared_work_frame(force, record, finished_context, advanced, queued_observation)
-  local frame = snapshot(force, recovery.id, finished_context, queued_observation)
+  local frame = snapshot(force, recovery.id, nil, finished_context, queued_observation)
   if frame.next_level ~= record.next_level + (advanced and 1 or 0)
       or frame.next_level > record.limit + 1 or frame.enabled ~= record.enabled or frame.visible ~= record.visible then
     recover_error("private worker completion/history changed unexpectedly")
@@ -3734,7 +3744,7 @@ local function settle_prepared_work(state, force, record, frame, finished_contex
   end)
   owned_queue_force = previous_owner
   if not ok then error(message, 0) end
-  local settled = snapshot(force, recovery.id, finished_context and not queue_changed)
+  local settled = snapshot(force, recovery.id, nil, finished_context and not queue_changed)
   if settled.next_level ~= record.next_level or settled.enabled ~= record.enabled or settled.visible ~= record.visible then
     recover_error("private worker frame changed during owned queue mutation")
   end

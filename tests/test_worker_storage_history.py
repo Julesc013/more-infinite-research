@@ -556,10 +556,12 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           end
           local state=storage.mir_worker_storage_route
           local before=suspended.research_queue
-          history.command({player_index=1,parameter="resume suspneded"},nil)
+          assert(not history.command({player_index=1},nil))
+          assert(replies[1]==history.command_help and replies[1][1]=="mir-command.worker-storage-recovery")
+          assert(not history.command({player_index=1,parameter="resume suspneded"},nil))
           assert(writes==0 and storage.mir_worker_storage_route==state and suspended.research_queue==before)
-          assert(replies[1]:find("Unknown force: suspneded",1,true))
-          history.command({player_index=1,parameter="resume"},nil)
+          assert(replies[2]:find("Unknown force: suspneded",1,true))
+          assert(history.command({player_index=1,parameter="resume"},nil))
           assert(suspended.research_queue[2].name==ID and suspended.research_progress==.42)
           assert(suspended.technologies[ID].saved_progress==.27)
         ''')
@@ -2317,6 +2319,38 @@ class WorkerDefaultNativeLifecycleTests(unittest.TestCase):
             ''')
         return lua
 
+    def test_default_owner_checks_share_queue_reads_without_changing_paid_work(self):
+        lua = self.world()
+        lua.execute(r'''
+          init_default()
+          player.research_queue={ORDINARY,ORDINARY,OTHER}
+          player.research_progress=.125
+          suspended.technologies[ORDINARY].saved_progress=.25
+          local before, owner=all_frames(),storage[OWNER_KEY]
+          local readers, counts={},{}
+          for _,force in pairs(game.forces) do
+            local mt=getmetatable(force)
+            local read=mt.__index
+            local index=force.index
+            readers[index]=read
+            counts[index]=0
+            mt.__index=function(object,key)
+              if key=="research_queue" then counts[index]=counts[index]+1 end
+              return read(object,key)
+            end
+          end
+          writes=0
+          assert(history.default_owner_preflight({mod_startup_settings_changed=false,mod_changes={}},nil,true))
+          for _,force in pairs(game.forces) do
+            local index=force.index
+            -- Keep the separate pristine-private guard. The public
+            -- source, ordinary owner and debit share the second read.
+            assert(counts[index]==2, "unexpected queue reads for " .. force.name .. ": " .. counts[index])
+            getmetatable(force).__index=readers[index]
+          end
+          assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==owner)
+        ''')
+
     def test_legacy_work_survives_explicit_future_price_time_changes_and_later_handover(self):
         for price, time in ((True, False), (False, True), (True, True)):
             with self.subTest(price=price, time=time):
@@ -3040,6 +3074,32 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                   assert(storage.mir_worker_storage_route.cap==8 and storage.mir_worker_storage_route.family_enabled)
                 ''')
 
+    def test_worker_setting_fields_reject_incomplete_or_nonfinite_contracts_before_writes(self):
+        cases = (
+            ('current.enabled = 1', 'current worker enable configuration is invalid'),
+            ('current.research_time = 0/0', 'current worker startup configuration is invalid'),
+            ('saved.enabled = 1', 'saved worker enable configuration is invalid'),
+            ('saved.research_time = math.huge', 'saved worker startup configuration is invalid'),
+            ('saved.growth_factor = nil', 'saved worker startup configuration is incomplete'),
+            ('saved.other_mod_setting = 1', 'saved worker startup configuration is invalid'),
+        )
+        for change, reason in cases:
+            with self.subTest(change=change):
+                lua = self.world()
+                lua.globals().expected_reason = reason
+                lua.execute(r'''
+                  full_source(1,true)
+                  local owner=storage[OWNER_KEY];local saved=owner.settings
+                  local current=require("runtime.configuration").streams["worker-robots-storage"]
+                ''' + change + r'''
+                  local before=all_frames();local history_record=storage.mir_worker_storage_route;writes=0
+                  local event = {mod_changes={}, mod_startup_settings_changed=false}
+                  local ok,message=pcall(history.default_owner_preflight,event,nil,true)
+                  assert(not ok and tostring(message):find(expected_reason,1,true), tostring(message))
+                  assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==owner
+                    and storage.mir_worker_storage_route==history_record)
+                ''')
+
     def test_missing_or_nonboolean_startup_flags_refuse_with_context_before_writes(self):
         for value, label in (("nil", "unknown"), ('"true"', "true"), ('"false"', "false"), ("1", "1")):
             lua=self.world();lua.globals().label=label
@@ -3212,7 +3272,16 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
         lua=self.world();lua.execute(r'''
           full_source(1,true);finite_entry(1);handover();player.technologies[CANONICAL].enabled=false
           local b=all_frames();writes=0
+          local mt=getmetatable(player)
+          local read=mt.__index
+          local queue_reads=0
+          mt.__index=function(force,key)
+            if key=="research_queue" then queue_reads=queue_reads+1 end
+            return read(force,key)
+          end
           assert(history.default_owner_preflight({mod_startup_settings_changed=false,mod_changes={}},provider_route(5),true)==nil)
+          mt.__index=read
+          assert(queue_reads==1, "expected one native queue observation, saw " .. queue_reads)
           history.apply(history.preflight({},provider_route(5)));assert(writes==0 and same(b,all_frames())and not player.technologies[CANONICAL].enabled)
           for _,route in ipairs{provider_route(6),provider_route(8)}do assert(not pcall(history.default_owner_preflight,{},route,true))end
           assert(not pcall(history.default_owner_preflight,{},nil,true))
@@ -3425,6 +3494,7 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
             ('foreign_bonus[detached.index]=foreign_bonus[detached.index]+1', 'native cargo outside'),
             ('saved_removal.technologies[tier5].effects[1].modifier=.5', 'matching native holder'),
             ('saved_removal.technologies.invented={}', 'research contract differs'),
+            ('saved_removal.technologies[tier6]=nil', 'research contracts are incomplete'),
         ]:
             with self.subTest(tamper=tamper):
                 lua=self.removal_world()
@@ -3561,6 +3631,8 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
         for change, reason in (
             ('script.active_mods.provider="2.0";return_event.mod_changes.provider.new_version="2.0"', 'version differs'),
             ('prototypes.technology[tier6].research_unit_energy=9000', 'research contract changed'),
+            ('archived_removal.technologies.invented={}', 'archive contains an unknown technology'),
+            ('archived_removal.providers.provider=nil', 'archive is incomplete'),
             ('detached.technologies[CREDIT].level=4', 'differs from the archived levels'),
             ('player.technologies[tier5].saved_progress=.99', 'already has work'),
         ):
@@ -4310,12 +4382,12 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             ('script.active_mods["Krastorio2-spaced-out"]="2.0.18"', "qualified dependency versions"),
             ('archived_event.mod_changes["more-infinite-research"].old_version="4.6.21001"',
              "unrecorded default source has no qualified MIR5 producer"),
-            ('script.active_mods.recycler=nil', "requires its official mod selection"),
+            ('script.active_mods.recycler=nil', "official selection differs: recycler=absent expected=2.1.23"),
             ('prototypes.technology[CANONICAL].research_unit_count_formula="676*1.5^(L-4)"',
              "canonical4/full default4 contract or custody differs"),
             ('local prior=prototypes.get_history;prototypes.get_history=function(kind,name) '
              'local observed=prior(kind,name);if name==CANONICAL then observed.changed={"unknown-worker-editor"} end;'
-             'return observed end', "unverified prototype history"),
+             'return observed end', "unverified prototype history: worker editor is unverified: unknown-worker-editor"),
         ):
             with self.subTest(change=change):
                 lua = self.archived_k2_worker_world()
@@ -4820,6 +4892,43 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   local before=all_frames();writes=0
                   assert(not pcall(history.default_owner_preflight,event,nil,true))
                   assert(writes==0 and same(before,all_frames())and storage[OWNER_KEY]==nil)
+                ''')
+
+    def test_473_space_age_refusal_names_the_failed_observation_without_writes(self):
+        cases = (
+            ('script.active_mods["unreviewed-addon"]="1.0.0"',
+             "addon predecessor is unverified: unreviewed-addon=1.0.0"),
+            ('script.active_mods["Return-Inserter"]="1.0.1"',
+             "addon predecessor is unverified: Return-Inserter=1.0.1"),
+            ('script.active_mods["Return-Inserter"]="1.0.0"; '
+             'event.mod_changes["Return-Inserter"]={old_version="0.9.9",new_version="1.0.0"}',
+             "addon selection changed: Return-Inserter=0.9.9->1.0.0"),
+            ('event.mod_changes.removed={old_version="1.0.0"}',
+             "mod change is inconsistent: removed=1.0.0->unknown active=absent"),
+            ('script.active_mods["Return-Inserter"]="1.0.0"',
+             "worker editor history is unavailable: changed=absent"),
+            ('script.active_mods["Return-Inserter"]="1.0.0"; '
+             'local read=prototypes.get_history;prototypes.get_history=function(kind,id) '
+             'local result=read(kind,id);if id==CANONICAL then result.changed={"foreign-editor"} end;return result end',
+             "worker editor is unverified: foreign-editor"),
+            ('script.active_mods.recycler=nil',
+             "official selection differs: recycler=absent expected=2.1.24"),
+            ('script.active_mods["unreviewed-addon"]=string.char(10).."version"',
+             "addon predecessor is unverified: unreviewed-addon=\\x0Aversion"),
+        )
+        for change, expected in cases:
+            with self.subTest(expected=expected):
+                lua = self.older_world("f210")
+                self.enable_space_age(lua, "2.1.24")
+                lua.globals().expected = expected
+                lua.execute(r'''
+                  seed_owner()
+                  local event=older_event("4.7.21003",false)
+                ''' + change + r'''
+                  local before=all_frames();writes=0
+                  local ok,message=pcall(history.default_owner_preflight,event,nil,true)
+                  assert(not ok and writes==0 and same(before,all_frames())and storage[OWNER_KEY]==nil)
+                  assert(tostring(message):find(expected,1,true),tostring(message))
                 ''')
 
     def test_473_f200_space_age_only_admits_unchanged_official_2077(self):
