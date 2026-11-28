@@ -23,4 +23,4 @@ This beta fixes an early Base-only save upgrade and includes improvements to res
 
 [Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.29/docs/support.md)
 
-In the imported-save test, both players could search for research and export their own full settings profiles. Profile application, saved Library views after a host restart, and comparative performance measurements remain under test.
+In the Factorio 2.1.24 imported-save test, both players could search for research and export their own full settings profiles. The English client's profile applied on startup and survived a cold reload with research and queue state intact. Saved Library views after a host restart and comparative performance measurements remain under test.
