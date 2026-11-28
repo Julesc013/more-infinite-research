@@ -8,6 +8,7 @@ import sys
 import unittest
 
 from bootstrap_control_world import build_bootstrap_control_world
+from mir_test_versions import alias_for
 from worker_storage_default_world import (
     DEFAULT_WORKER_RUNTIME_CONFIGURATION,
     build_default_native_owner_world,
@@ -5745,6 +5746,62 @@ class WorkerDefaultEditionContinuityTests(unittest.TestCase):
 
     def world(self, target="f210"):
         return build_full_default_provider_handover_world(LuaRuntime, target=target, source_root=ROOT / "source")
+
+    def test_current_paid_owner_survives_minor_update(self):
+        for target, edition in (("f200", "200"), ("f210", "210")):
+            with self.subTest(target=target):
+                lua = self.world(target)
+                lua.globals().previous_version = alias_for("5.0.28", target).distribution_version
+                lua.globals().candidate_version = f"5.1.{edition}00"
+                lua.globals().future_versions = lua.table_from([
+                    f"5.1.{edition}01", f"5.2.{edition}00", f"6.1.{edition}00",
+                    f"5.01.{edition}00", f"5.1.{edition}0",
+                ])
+                lua.execute(r'''
+                  local target = package.loaded["platform.target"]
+                  local mir = "more-infinite-research"
+                  target.distribution_version = previous_version
+                  script.active_mods[mir] = previous_version
+                  full_source(2, true)
+                  local saved = storage[OWNER_KEY]
+                  local original_producer = copy(saved.producer)
+                  assert(original_producer.new_version == previous_version)
+                  local before = all_frames()
+                  assert(before[player.index].current == ORDINARY and before[player.index].progress == .375)
+                  assert(before[suspended.index].queue[2] == ORDINARY and before[suspended.index].owner.saved == .27)
+                  assert(before[detached.index].owner.saved == .23)
+
+                  target.distribution_version = candidate_version
+                  script.active_mods[mir] = candidate_version
+                  package.loaded["runtime.worker_robot_storage"] = nil
+                  history = require("runtime.worker_robot_storage")
+                  local native_game, native_prototypes = game, prototypes
+                  game = setmetatable({}, {__index=function() error("on_load game access") end})
+                  prototypes = setmetatable({}, {__index=function() error("on_load prototype access") end})
+                  history.default_owner_on_load()
+                  assert(storage[OWNER_KEY] == saved and writes == 0)
+                  game, prototypes = native_game, native_prototypes
+
+                  local event = {mod_startup_settings_changed=false, mod_changes={
+                    [mir]={old_version=previous_version, new_version=candidate_version}
+                  }}
+                  local plan = history.default_owner_preflight(event, nil, true)
+                  assert(not history.default_owner_apply(plan))
+                  assert(storage[OWNER_KEY] == saved and same(saved.producer, original_producer))
+                  assert(writes == 0 and same(before, all_frames()))
+
+                  for _, version in ipairs(future_versions) do
+                    saved.producer.new_version = version
+                    local ok, message = pcall(history.default_owner_preflight, event, nil, true)
+                    assert(not ok and tostring(message):find("unknown default native-owner producer", 1, true))
+                    assert(storage[OWNER_KEY] == saved and writes == 0 and same(before, all_frames()))
+                  end
+                  saved.producer = original_producer
+                  saved.schema = 5
+                  local ok, message = pcall(history.default_owner_preflight, event, nil, true)
+                  assert(not ok and tostring(message):find("invalid full default native-owner record", 1, true))
+                  assert(storage[OWNER_KEY] == saved and writes == 0 and same(before, all_frames()))
+                ''')
 
     def test_exact_473_and_recorded_modern_base_hop_preserve_all_native_work(self):
         for old in ("4.7.20003","5.0.20009","5.0.20010","5.0.20011"):
