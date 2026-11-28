@@ -14,7 +14,7 @@ source_of_truth_for:
 
 This beta improves research queue preservation, worker cargo upgrades and the Research Library.
 
-- Lowering a research cap keeps the progress you already made on the capped technology. MIR checks that the remaining research queue keeps its order.
+- Lowering a research cap saves work already invested in active research. MIR checks that the remaining research queue keeps its order.
 - Worker cargo transfers require a complete native research queue. Older upgrade refusals include the specific check that failed. Factorio help lists the worker cargo recovery commands.
 - On Factorio 2.1 with Krastorio 2 Spaced Out, MIR checks every force before transferring Imersite research after a mod change.
 - Upgrade diagnostics list full mod names and versions up to the report limit and count any omitted mods.
