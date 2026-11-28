@@ -26,16 +26,17 @@ required_runtime_export(lifecycle, "caps", "preflight")
 local worker_storage_route_export
 local worker_default_split_export
 local finite_research_speed_provider_export
+local finite_research_speed, worker_robot_storage = false, false
 if target.id == "f200" or target.id == "f210" then
   worker_storage_route_export = required_runtime_export(catalogue, "catalogue", "worker_storage_route")
   worker_default_split_export = required_runtime_export(catalogue, "catalogue", "worker_default_split")
   finite_research_speed_provider_export = required_runtime_export(catalogue, "catalogue", "finite_research_speed_provider")
-end
-local finite_research_speed = (target.id == "f200" or target.id == "f210")
-  and require("runtime.finite_research_speed")
-local worker_robot_storage = (target.id == "f200" or target.id == "f210")
-  and require("runtime.worker_robot_storage")
-if worker_robot_storage then
+  finite_research_speed = require("runtime.finite_research_speed")
+  worker_robot_storage = require("runtime.worker_robot_storage")
+  for _, name in ipairs({"default_owner_completion_pending_tick", "default_owner_on_completion_tick",
+      "prepared_queue_pending", "on_prepared_queue_tick"}) do
+    required_runtime_export(worker_robot_storage, "worker storage", name)
+  end
   local worker_values = effective.streams and effective.streams["worker-robots-storage"]
   worker_robot_storage.configure(worker_values and worker_values.max_level, worker_values and worker_values.enabled)
 end
@@ -646,18 +647,13 @@ local function on_research_cancelled(event)
 end
 
 local function on_worker_completion_tick(event)
-  local changed, settled = false, nil
-  if worker_robot_storage then
-    changed, settled = worker_robot_storage.default_owner_on_completion_tick(event, lifecycle.record_completed_worker_cap)
-  end
+  local changed, settled = worker_robot_storage.default_owner_on_completion_tick(event, lifecycle.record_completed_worker_cap)
   if lifecycle.caps_active() and changed and type(settled) == "table" then
     for _, force in ipairs(settled) do
       lifecycle.on_research_finished({research=force.technologies["worker-robots-storage-4"]})
     end
   end
-  if worker_robot_storage and type(worker_robot_storage.on_prepared_queue_tick) == "function" then
-    worker_robot_storage.on_prepared_queue_tick(event)
-  end
+  worker_robot_storage.on_prepared_queue_tick(event)
   -- Release the one-shot subscription after the last durable marker settles.
   bind_runtime_events(library_events_scheduled)
 end
@@ -763,11 +759,7 @@ bind_runtime_events = function(library_open)
   credit_pending = credit_pending or gun_credit_pending
   local worker_pending = worker_robot_storage and worker_robot_storage.needs_research_events() or false
   local worker_completion_tick = worker_robot_storage
-    and type(worker_robot_storage.default_owner_completion_pending_tick) == "function"
-    and worker_robot_storage.default_owner_completion_pending_tick() or nil
-  if worker_robot_storage and type(worker_robot_storage.prepared_queue_pending) == "function" then
-    worker_completion_tick = worker_completion_tick or worker_robot_storage.prepared_queue_pending() or nil
-  end
+    and (worker_robot_storage.default_owner_completion_pending_tick() or worker_robot_storage.prepared_queue_pending()) or nil
   credit_pending = credit_pending or worker_pending
   local library_subscription_changed = library_events_scheduled ~= library_open
   if not library_subscription_changed and credit_events_scheduled == credit_pending

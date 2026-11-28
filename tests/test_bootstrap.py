@@ -1291,6 +1291,38 @@ class BootstrapTests(unittest.TestCase):
           assert(calls==1 and handlers.events[defines.events.on_tick]==nil)
         ''')
 
+    def test_required_worker_settlement_exports_refuse_before_bootstrap_registration(self):
+        for target in ("f200", "f210"):
+            for export in ("default_owner_completion_pending_tick", "default_owner_on_completion_tick",
+                           "prepared_queue_pending", "on_prepared_queue_tick"):
+                for invalid in (None, False):
+                    with self.subTest(target=target, export=export, invalid=invalid):
+                        self.setUp()
+                        self.lua.globals().target_id = target
+                        self.lua.globals().export_name = export
+                        self.lua.globals().invalid_export = invalid
+                        self.lua.execute(r'''
+                          install_modules(false); install_runtime()
+                          local worker = require("runtime.worker_robot_storage")
+                          worker[export_name] = invalid_export
+                          assert(type(worker[export_name]) ~= "function")
+                          local configured = false
+                          worker.configure = function() configured = true end
+                          package.preload["runtime.worker_robot_storage"] = function() return worker end
+                          local target_factory = package.preload["platform.target"]
+                          package.preload["platform.target"] = function()
+                            local target = target_factory(); target.id = target_id; return target
+                          end
+                          local ok, message = pcall(load_control)
+                          assert(not ok and tostring(message):find(
+                            "MIR runtime worker storage requires callable " .. export_name, 1, true),
+                            "required worker settlement export was treated as optional: " .. export_name)
+                          assert(not configured and next(remote.interfaces) == nil and next(commands.registered) == nil
+                            and handlers.init == nil and handlers.configuration == nil and handlers.load == nil
+                            and next(handlers.events) == nil and next(handlers.nth) == nil,
+                            "invalid worker settlement interface reached configuration or registration")
+                        ''')
+
     def test_worker_completion_marker_does_not_publish_until_the_later_settlement(self):
         self.lua.execute(r'''
           install_modules(true);install_runtime();load_control()
@@ -1389,6 +1421,9 @@ class BootstrapTests(unittest.TestCase):
             return target
           end
           package.preload["runtime.catalogue"] = function() return supplied end
+          package.preload["runtime.worker_robot_storage"] = function()
+            error("historical target imported the modern worker settlement subsystem")
+          end
           local ok, message = pcall(load_control)
           assert(ok, message)
           assert(next(remote.interfaces) ~= nil and handlers.init ~= nil and handlers.configuration ~= nil,
