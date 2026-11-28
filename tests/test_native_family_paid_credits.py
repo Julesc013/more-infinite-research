@@ -14,6 +14,7 @@ import unittest
 import test_generator as generator_fixture
 from bootstrap_control_world import install_bootstrap_control_world
 from generator_world import build_generator_world
+from mir_test_versions import alias_for
 from native_credit_world import build_native_credit_runtime_world, install_native_family_paid_world
 
 
@@ -705,6 +706,53 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                         and main.saved_progress==.27 and force.research_progress==.42)
                       no_foreign_write(force)
                     ''')
+
+    def test_f210_early_beta_base_patch24_preserves_only_the_known_paid_mask(self):
+        cases = [(f"5.0.2100{patch}", "exact") for patch in range(3)]
+        cases += [("5.0.21000", opponent) for opponent in (
+            "startup", "removed-fixture", "added-provider", "wrong-old-engine", "later-engine",
+        )]
+        for origin, scenario in cases:
+            with self.subTest(origin=origin, scenario=scenario):
+                self.setUp()
+                self._plain_beta_base(extra=True)
+                self.lua.globals().origin = origin
+                self.lua.globals().successor = alias_for("5.0.28", "f210").distribution_version
+                self.lua.globals().scenario = scenario
+                self.lua.execute('''
+                  local next_engine = scenario == "later-engine" and "2.1.25" or "2.1.24"
+                  BASE_ACTIVE.base = next_engine
+                  BASE_ACTIVE["more-infinite-research"] = successor
+                  local changes = {
+                    base={old_version=scenario == "wrong-old-engine" and "2.1.22" or "2.1.23", new_version=next_engine},
+                    ["more-infinite-research"]={old_version=origin,new_version=successor}
+                  }
+                  if scenario == "removed-fixture" then changes.fixture={old_version="0.4.0"} end
+                  if scenario == "added-provider" then
+                    BASE_ACTIVE.provider="1.0.0";changes.provider={new_version="1.0.0"}
+                  end
+                  reload_credits(BASE_ACTIVE,"f210")
+                  local force=make_collected_force(1,2,published_base_mask,false)
+                  local lds=force.technologies["recipe-prod-research_low_density_structure-1"]
+                  local steel=force.technologies["recipe-prod-research_steel-1"]
+                  local queue={steel,force.technologies.foreign}
+                  lds.saved_progress=.27;force.research_queue=queue;force.current_research=steel
+                  local ok,message=pcall(native_credits.on_configuration_changed,
+                    {mod_startup_settings_changed=scenario=="startup",mod_changes=changes})
+                  if scenario == "exact" then
+                    assert(ok,tostring(message))
+                    close(own_contribution(force,"research_low_density_structure","low-density-structure"),.1)
+                    close(own_contribution(force,"research_steel","new-unpaid-steel"),0)
+                    assert(record(force,"research_steel","new-unpaid-steel").offset==-1)
+                  else
+                    assert(not ok and tostring(message):find("unknown first paid mask",1,true))
+                    assert(storage.mir_native_credits==nil)
+                    for _,state in pairs(force._states) do assert(state.writes.level==0 and state.writes.enabled==0) end
+                  end
+                  assert(lds.saved_progress==.27 and force.research_queue==queue
+                    and force.current_research==steel and force.research_progress==.42)
+                  no_foreign_write(force)
+                ''')
 
     def test_known_base_origin_with_only_new_mods_preserves_paid_and_unfinished_work(self):
         # The old public Base mask is independently fixed by the published

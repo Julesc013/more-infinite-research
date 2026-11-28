@@ -856,6 +856,10 @@ local function legacy_family_context(event)
   for name in pairs(active) do if name ~= "base" and name ~= MIR_MOD then plain_base = false end end
   local f200_destination = type(active[MIR_MOD]) == "string" and active[MIR_MOD]:match("^5%.0%.200%d%d$") ~= nil
   local f210_destination = type(active[MIR_MOD]) == "string" and active[MIR_MOD]:match("^5%.0%.210%d%d$") ~= nil
+  local base_change = type(changes) == "table" and changes.base
+  local f210_base_patch24 = valid and f210_destination and active.base == "2.1.24"
+    and type(base_change) == "table" and base_change.old_version == "2.1.23"
+    and base_change.new_version == "2.1.24" and event.mod_startup_settings_changed == false
   local m4_base, data_only_base = false, nil
   local m4_mask = CREDIT_CONTRACTS.published_m4_base_paid_recipe_sets(old)
   local data_only_mask = CREDIT_CONTRACTS.published_data_only_base_paid_recipe_sets(old)
@@ -871,7 +875,6 @@ local function legacy_family_context(event)
     -- These published Base origins have independently known source masks,
     -- not today's collected output. Admit only their exact engine routes.
     local f200_origin = old == "4.7.20003" or data_only_mask ~= nil
-    local base_change = changes.base
     local same_f200 = f200_origin and f200_destination and active.base == "2.0.77"
       and (same_inputs or m4_added_base or data_only_startup_known) and (base_change == nil or type(base_change) == "table"
         and base_change.old_version == "2.0.77" and base_change.new_version == "2.0.77")
@@ -888,9 +891,7 @@ local function legacy_family_context(event)
     -- 4.7.21003/Base2.1.23 may enter a current F210 successor on Base2.1.24
     -- only with unchanged startup settings and a proven old Base-only closure.
     -- Current extras must be fully witnessed additions, never prior providers.
-    local exact_f210_patch24 = old == "4.7.21003" and f210_destination and active.base == "2.1.24"
-      and type(base_change) == "table" and base_change.old_version == "2.1.23"
-      and base_change.new_version == "2.1.24" and event.mod_startup_settings_changed == false
+    local exact_f210_patch24 = old == "4.7.21003" and f210_base_patch24
     local admitted = valid and (same_f200 or f210_destination and active.base == "2.1.23"
       and (same_engine or exact_hop) or exact_f210_patch24)
       and (event.mod_startup_settings_changed == false or data_only_startup_known or m4_hop_mask_known)
@@ -915,11 +916,13 @@ local function legacy_family_context(event)
   local beta_added_base = valid and beta_origin and event.mod_startup_settings_changed == false and not plain_base
     and (f200_destination and active.base:match("^2%.0%.") or f210_destination and active.base:match("^2%.1%."))
   if beta_added_base then
-    local base_change = changes.base
     beta_added_base = added_to_previous_base(changes, active) and (base_change == nil
       or type(base_change) == "table" and base_change.old_version == active.base and base_change.new_version == active.base)
   end
-  local beta_base = beta_origin and (same_inputs and plain_base or beta_added_base)
+  -- The observed early F210 patch hop retains the known Base recipe mask
+  -- when both selections are plain Base and startup values are unchanged.
+  local beta_patch_base = plain_base and f210_base_patch24 and added_to_previous_base(changes, active)
+  local beta_base = beta_origin and (same_inputs and plain_base or beta_patch_base or beta_added_base)
   return {beta_base=beta_base, beta_unchanged=beta_unchanged, m4_base=m4_base,
     beta_added_base=beta_added_base,
     data_only_base=data_only_base, base_paid_recipes=data_only_base or m4_base and m4_mask
