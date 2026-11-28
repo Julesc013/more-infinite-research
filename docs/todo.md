@@ -1,0 +1,47 @@
+---
+title: "MIR5 next work"
+status: current
+applies_to: "MIR5 dev execution"
+audience: maintainer-and-contributor
+doc_type: task-list
+owner: mir-maintainers
+last_reviewed: 2026-11-28
+supersedes: []
+superseded_by: []
+source_of_truth_for:
+  - mir5-next-work-selection
+---
+
+# MIR5 next work
+
+Start here, then read the selected work package in the [completion plan](implementation/mir5-completion-plan.md), its existing contract and owning source. [Progress](progress.md) owns current evidence and execution; [roadmap](roadmap.md) owns milestone order. This page selects next actions and does not replace the 87 original request decisions, 17 continuity subjects or original player issues.
+
+## First bounded batch
+
+- [ ] **WP-02 — Qualify Imersite preflight on the repaired candidate.** The [earlier 5.0.28 K2SO material continuation](progress.md#k2so-material-caps-and-startup-help-2026-11-28) passed the direct, finite and relaxed boundaries. The repaired Imersite ZIP passed the matching-selection paid-work, lab and cold-load route. The separate synthetic conflict refused as expected, and both current Factorio lines preserved the parked queued follower. Check follower activation, unavailable research and the completion callback on their affected native inputs. Keep the ADD995 runner recovery separate.
+- [ ] **WP-03 — Advance the next original incident with available inputs.** Select one discriminating operation from the plan's incident table. For unavailable originals record the missing input and support boundary, then take another ready task. A diagnostic improvement does not close a save case.
+- [ ] **WP-09 — Replay the repaired Library archive in two native clients.** Rebind the protected Availability scroll and filter route to the repaired Factorio 2.1 ZIP. Check the normal and narrow views, then observe the affected family choice and retained Research position with their own inputs.
+- [ ] **WP-10 — Make the Library comparison valid.** The repaired 5.0.28 Windows packet passed offline input checks and its governed watcher is live. Wait for native memory admission and resolve same-build repeatability and restart/client attribution before scoring retained memory or latency. Coordinate through #1768 and the existing native owner.
+
+Do these as separate reviewed units. One implementation owner, one independent reviewer and one bounded native worker fit the existing root-plus-two capacity. Ready documentation, source review and narrow host work may continue during an owned native run; builds and host suites must not compete with accepted same-machine timing.
+
+## Next independent improvements
+
+- [ ] **WP-04 — Check required internal diagnostic and restoration interfaces.** After the [bounded report repair](progress.md#bounded-support-diagnostics-on-development-source-2026-11-28), check a required missing hook against an absent optional integration. Verify catalogue lifetime and any claimed malformed spoilage-state path at their actual entry points.
+- [ ] **WP-05 — Preserve a future compatible minor transition.** Add the authentic current-record/future-minor regression, classify fixed historical producer checks, then implement one current version/edition decoder. Do this before selecting 5.1; no runtime or package-version change is implied by this plan.
+- [ ] **WP-06 — Extract one worker responsibility.** Begin with frozen readers versus current observation/application or command facade, whichever has the clearest independent contract. Include provider-absent force merge/reset/return ownership in the design; preserve the known failing and opposing histories before moving code.
+- [ ] **WP-07 — Remove one duplicated current policy.** Choose a real shared default/identity/validator or provider-binding consumer. Compare exact semantics and independent history first; show reduced edit spread and bounded work.
+- [ ] **WP-11 — Specify and implement the first real infinite-family API slice.** Use a separate companion mod with native formulas, settings, presentation and useful ordinary output; keep old API1.0 consumers passing. No private imports or special core branch for that companion.
+- [ ] **WP-12/13 — Consolidate one portable tooling seam.** Prefer the duplicated historical-input declaration or actual host-plan ownership boundary. Keep current commands working, one plan, pinned runtimes, independent expectations, timeouts, output/custody and platform differences explicit.
+- [ ] **WP-14 — Tighten touched documentation and atlas generation.** Link current truth once, label old worklists historical and keep exact evidence locators. Verify the atlas's displayed/downloaded revision before claiming live refresh.
+
+## Stable preparation and continuing work
+
+- [ ] **WP-08 — Reconcile remaining historical/product parity.** Include the two conditional manufacturing families, settings, science/labs, actual integration profiles, overrides and scripted effects. Preserve all original IDs and accepted/deferred/rejected decisions.
+- [ ] **WP-09/10 — Close applicable Library, client and performance gates.** Preserve the accepted interaction design and independent player state; bind actual input/save/restart and valid matched measurements to the chosen candidate.
+- [ ] **WP-15 — Assemble the coherent release verdict.** Confirm the actual unused public version and supported edition subsets at freeze, exact package/controller/input identity, justified evidence reuse, remaining limits, required checks and verified artifact delivery. Follow the current release schedule and authorization; do not publish from this checklist alone.
+- [ ] **WP-16 — Retain the growth-research question separately.** Validate metric semantics and an ethical, bounded observational design before collecting data. It is not a stable gate or authorization for a scheduler or rank-refresh release.
+
+## Completing a task
+
+Record its source/PR, independent expectation, actual checks, native applicability or unchanged-input reuse, remaining limits and delivery state in the existing progress/incident/continuity owner. Remove or replace the finished action here with the next concrete action; do not accumulate a second execution history. A checked task is not a claim that every work package, engine or original report is qualified.

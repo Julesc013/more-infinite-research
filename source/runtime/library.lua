@@ -2322,7 +2322,7 @@ local function sync_titlebar(frame, width)
   end
 end
 
-local function create_filter_grid(filters, player, view, width)
+local function create_filter_grid(filters, view, width)
   local columns, control_width = library_layout.filter_layout(width)
   local grid = add(filters, {type = "table", name = PREFIX .. "filter_grid", column_count = columns})
   grid.style.width, grid.style.horizontal_spacing = math.max(1, width - 64), library_layout.section_gap
@@ -2336,8 +2336,7 @@ local function create_filter_grid(filters, player, view, width)
       selected_index = selected, tooltip = {caption}})
     control.style.width, control.style.height = control_width, library_layout.control_height
   end
-  local families = family_values()
-  choice("family", "mir-browser.filter-scope", family_items(families, player), family_index(families, view.family) or 1)
+  choice("family", "mir-browser.filter-scope", {}, 0)
   choice("status", "mir-browser.filter-status", {{"mir-browser.status-all"}, {"mir-browser.status-ready"},
     {"mir-browser.status-locked"}, {"mir-browser.status-queued"}}, view.status)
   choice("mode", "mir-browser.filter-level", {{"mir-browser.all"}, {"mir-browser.finite"}, {"mir-browser.infinite"}}, view.mode)
@@ -2348,7 +2347,7 @@ local function create_filter_grid(filters, player, view, width)
   return grid
 end
 
-local function create_filters(frame, player, view, width)
+local function create_filters(frame, view, width)
   local filters = add(frame, {type = "flow", name = PREFIX .. "filters", direction = "vertical"})
   filters.style.width, filters.style.vertical_spacing = math.max(1, width - 64), library_layout.control_gap
   local search = add(filters, {type = "label", name = PREFIX .. "search_label", caption = {"mir-browser.search-label"}})
@@ -2356,7 +2355,7 @@ local function create_filters(frame, player, view, width)
   local query = add(filters, {type = "textfield", name = PREFIX .. "query", text = view.query,
     tooltip = {"mir-browser.search-label"}})
   query.style.width, query.style.height = math.max(1, width - 64), library_layout.control_height
-  create_filter_grid(filters, player, view, width)
+  create_filter_grid(filters, view, width)
   return filters
 end
 
@@ -2372,7 +2371,7 @@ local function create_tabs(frame, player, view)
       name = PREFIX .. (tab_name == "research" and "research_page" or tab_name .. "_content"),
       horizontal_scroll_policy = "never", vertical_scroll_policy = "auto"})
     if tab_name == "research" then
-      create_filters(page, player, view, width)
+      create_filters(page, view, width)
       local kind = research_content_type(player, view)
       local spec = {type = kind, name = PREFIX .. "research_content",
         horizontal_scroll_policy = "never", vertical_scroll_policy = "auto"}
@@ -2421,7 +2420,7 @@ local function sync_frame_layout(player, view, frame)
       -- column_count is native read-only. Keep the query/caret and rebuild
       -- only this small container, restoring choices from the retained view.
       grid.destroy()
-      grid = create_filter_grid(filters, player, view, width)
+      grid = create_filter_grid(filters, view, width)
     end
     if valid(grid) then grid.style.width = math.max(1, width - 64) end
     for _, name in ipairs({"family", "status", "mode", "sort", "visibility"}) do
@@ -2477,7 +2476,6 @@ local function create_frame(player, view)
   icon_button(title, "close", "utility/close", {"mir-browser.close"})
 
   create_tabs(frame, player, view)
-  sync_frame_layout(player, view, frame)
   return frame
 end
 
@@ -2576,9 +2574,9 @@ function M.open(player, options)
   if valid(existing) and existing ~= owned_root(player) then return nil end
   local view = view_for(player.index)
   options = type(options) == "table" and options or {}
-  local reset_page = false
+  local reset_research_position = false
   if options.tab == "availability" then
-    view.tab, view.visibility, reset_page = "research", 3, true
+    view.tab, view.visibility, reset_research_position = "research", 3, true
   elseif TAB_INDEX[options.tab] then
     view.tab = options.tab
   end
@@ -2587,53 +2585,53 @@ function M.open(player, options)
   end
   -- The shipped remote browser's search follows its selected or retained tab.
   -- Keep the explicit internal query fields independent from this legacy input.
-  if type(options.search) == "string" then
+  local legacy_search = type(options.search) == "string"
+  if legacy_search then
     if view.tab == "settings" then
       view.settings_query, view.setting_selected = text(options.search), nil
     else
-      view.query = text(options.search)
+      view.query, reset_research_position = text(options.search), true
     end
-    reset_page = true
   end
   if type(options.settings_search) == "string" then
     view.settings_query, view.setting_selected = text(options.settings_search), nil
   end
   if type(options.query) == "string" then
-    view.query, reset_page = text(options.query), true
+    view.query, reset_research_position = text(options.query), true
   end
   local family = family_option(options.family)
   if family then
-    view.family, reset_page = family, true
+    view.family, reset_research_position = family, true
   end
   local mode = whole_option(options.mode, 1, 3)
-  if mode then view.mode, reset_page = mode, true end
+  if mode then view.mode, reset_research_position = mode, true end
   local status = status_option(options.status)
-  if status then view.status, reset_page = status, true end
+  if status then view.status, reset_research_position = status, true end
   local visibility = visibility_option(options.visibility)
-  if visibility then view.visibility, reset_page = visibility, true end
+  if visibility then view.visibility, reset_research_position = visibility, true end
   local sort = sort_option(options.sort)
   if sort then
-    view.sort, reset_page = sort, true
+    view.sort, reset_research_position = sort, true
     if sort == "progression" or sort == "native" then view.stable_sort = sort end
   end
   local selected = technology_id(options.selected)
   local select_technology = selected and known_technology(player, selected)
   if select_technology then
-    view.selected, reset_page = selected, true
+    view.selected, reset_research_position = selected, true
   end
   if options.hidden ~= nil then
     local hidden = hidden_option(player, options.hidden)
-    if hidden then view.hidden, reset_page = hidden, true end
+    if hidden then view.hidden, reset_research_position = hidden, true end
   end
   local page = whole_option(options.page, 1, MAX_PAGE)
   if page then
     -- The current list remains continuous, as the shipped browser's own GUI
     -- did.  Retaining a valid page preserves remote and saved-view semantics.
     view.page = page
-  elseif reset_page then
+  elseif reset_research_position or legacy_search then
     view.page = 1
   end
-  if reset_page then view.scroll, view.scroll_to_selection = 1, select_technology and true or nil end
+  if reset_research_position then view.scroll, view.scroll_to_selection = 1, select_technology and true or nil end
   local frame = render(player, view)
   -- Factorio routes Esc/E to this target. Only an explicit open may claim
   -- focus; translation/native refreshes must not displace another GUI.
