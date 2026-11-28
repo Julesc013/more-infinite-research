@@ -1,18 +1,22 @@
 ---
-title: "MIR 5.0.28 beta release notes"
+title: "MIR 5.0.29 beta release notes"
 status: current
-applies_to: "MIR 5.0.28 GitHub prerelease"
+applies_to: "MIR 5.0.29 GitHub prerelease"
 audience: player
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-11-29
 supersedes: []
 superseded_by: []
 source_of_truth_for:
-  - mir-528-release-notes
+  - mir-529-release-notes
 ---
 
-This beta improves research queue preservation, worker cargo upgrades and the Research Library.
+This beta preserves imported Base research across the Factorio 2.1.24 upgrade and improves research queue handling, worker cargo upgrades and the Research Library.
+
+- On supported Base-only upgrades, MIR preserves the paid research and earned productivity carried forward from older saves.
+- The hidden technologies that hold older module productivity credits stay disabled during upgrades.
+- Saved worker cargo ownership remains readable across compatible MIR5 minor versions.
 
 - Lowering a research cap keeps the progress you already made on the capped technology. MIR checks that the remaining research queue keeps its order.
 - Worker cargo transfers require a complete native research queue. Older upgrade refusals include the specific check that failed. Factorio help lists the worker cargo recovery commands.
@@ -22,6 +26,6 @@ This beta improves research queue preservation, worker cargo upgrades and the Re
 - Searching Settings in the Research Library keeps your scroll position in Research.
 - The mining drill research description clarifies that it increases manufacturing productivity. Placed drills follow Mining productivity and their own rules.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.28/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.29/docs/support.md)
 
-This is a GitHub beta. Matched Research Library timing and retained-memory measurements are pending.
+This is a GitHub beta. Research Library restart and personal-view coverage and matched timing and retained-memory measurements are pending.

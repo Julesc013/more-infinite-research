@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.29
+Date: 2026-11-29
+
+  Bugfixes:
+
+    - Preserve imported paid Base research when moving a save from Factorio 2.1.23 to 2.1.24.
+    - Keep the hidden technologies that hold legacy module productivity credits disabled during upgrades.
+    - Keep saved worker cargo ownership readable across compatible MIR5 minor versions.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.28
 Date: 2026-11-28
 
