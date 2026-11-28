@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.29
+Date: 2026-11-29
+
+  Bugfixes:
+
+    - Preserve earned recipe productivity and unfinished research when the supported Base-only save upgrades to Factorio 2.1.24.
+    - Keep legacy module-credit research unavailable after configuration changes on Base Factorio 2.0 and 2.1.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.28
 Date: 2026-11-28
 
