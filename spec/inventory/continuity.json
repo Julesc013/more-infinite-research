@@ -325,6 +325,21 @@
           "scope": "The old automatic preview deliberately emits no automatic research identities and logs that structural fallbacks are withheld."
         },
         {
+          "id": "historical-automatic-manufacturing-identities-and-withholding",
+          "source": [
+            "spec/inventory/catalog-baseline.json",
+            "source/research/historical_settings.lua",
+            "source/research/product_target_extension.lua"
+          ],
+          "evidence": [
+            "tests/fixtures/automatic-families-f200-captured-facts.json",
+            "spec/inventory/atan-f200-472.json",
+            "spec/inventory/bob-angel-f200-472.json",
+            "spec/inventory/bob-core-f210-472.json"
+          ],
+          "scope": "The tagged 4.7.0, 4.7.2 and 4.7.3 declarations supply the explicit assembler and lab manufacturing identities. Published 4.7.2 withheld both in the Base Factorio 2.0.77 opt-in observation because the four Base recipes omitted explicit productivity permission. The four retained Bob and Atan selections also emitted neither technology. The Bob Core and Space Age capture records creation disabled. Earlier positive records exercise injected experimental fixture recipes under their exact historical identities. A real opted-in selection and any earned-work migration from it remain separate qualification."
+        },
+        {
           "id": "named-armor-py-product-bindings",
           "source": [
             "source/compatibility/modern_catalogue/bob_warfare.lua",
@@ -353,7 +368,8 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Observe physical product outcomes and exclusions for each admitted profile/binding class."
+        "Observe physical product outcomes and exclusions for each admitted profile/binding class.",
+        "Qualify a real historical automatic manufacturing selection when an original closure supplies a named assembler or lab recipe with upstream productivity permission. Preserve the experimental fixture histories and exact released identities."
       ]
     },
     {

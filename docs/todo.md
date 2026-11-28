@@ -37,7 +37,7 @@ Do these as separate reviewed units. One implementation owner, one independent r
 
 ## Stable preparation and continuing work
 
-- [ ] **WP-08 — Reconcile remaining historical/product parity.** Include the two conditional manufacturing families, settings, science/labs, actual integration profiles, overrides and scripted effects. Preserve all original IDs and accepted/deferred/rejected decisions.
+- [ ] **WP-08 — Reconcile remaining historical/product parity.** Use the reconciled historical assembler and lab manufacturing IDs for a real opt-in closure when eligible inputs are available. Continue settings, science/labs, actual integration profiles, overrides and scripted effects. Preserve all original IDs and accepted/deferred/rejected decisions.
 - [ ] **WP-09/10 — Close applicable Library, client and performance gates.** Preserve the accepted interaction design and independent player state; bind actual input/save/restart and valid matched measurements to the chosen candidate.
 - [ ] **WP-15 — Assemble the coherent release verdict.** Confirm the actual unused public version and supported edition subsets at freeze, exact package/controller/input identity, justified evidence reuse, remaining limits, required checks and verified artifact delivery. Follow the current release schedule and authorization; do not publish from this checklist alone.
 - [ ] **WP-16 — Retain the growth-research question separately.** Validate metric semantics and an ethical, bounded observational design before collecting data. It is not a stable gate or authorization for a scheduler or rank-refresh release.
