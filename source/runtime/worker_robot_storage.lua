@@ -755,36 +755,42 @@ local DIRECT_DEFAULT_HOP_ORIGINS = {["5.0.20009"]=true, ["5.0.20010"]=true, ["5.
 -- and the separately checked, uninvested Base+MIR admission below.
 local PUBLISHED11_DEFAULT_ORIGINS = {f200="5.0.20011", f210="5.0.21011"}
 
-local function producer_edition(version)
-  if type(version) ~= "string" then return nil end
-  if version:match("^5%.0%.200%d%d$") then return "f200" end
-  if version:match("^5%.0%.210%d%d$") then return "f210" end
+-- Modern worker records use the MIR5 distribution codec. Source patches
+-- occupy two digits, so the order includes the minor without the edition code.
+local function decode_worker_version(version)
+  if type(version) ~= "string" or #version > 13 then return nil end -- 5.65535.21099
+  local minor_text, edition, patch = version:match("^5%.(%d+)%.(2[01]0)(%d%d)$")
+  local minor = tonumber(minor_text)
+  if minor == nil or minor > 65535 or tostring(minor) ~= minor_text then return nil end
+  return "f" .. edition, minor * 100 + tonumber(patch)
 end
 
 -- Both editions used the unrecorded default producer contract through patch 11.
--- The edition decoder validates the fixed-width version before ordering it.
 local function known_default_origin(version, edition)
-  local last = PUBLISHED11_DEFAULT_ORIGINS[edition]
-  return last ~= nil and producer_edition(version) == edition and version <= last
+  local actual_edition, producer_order = decode_worker_version(version)
+  local _, last_order = decode_worker_version(PUBLISHED11_DEFAULT_ORIGINS[edition])
+  return last_order ~= nil and actual_edition == edition and producer_order <= last_order
 end
 
 local function recorded_default_versions_match(old_version, new_version)
-  local old_edition, new_edition = producer_edition(old_version), producer_edition(new_version)
+  local old_edition, old_order = decode_worker_version(old_version)
+  local new_edition, new_order = decode_worker_version(new_version)
   if not old_edition or not new_edition then return false end
   -- A recorded default route is checked against the surviving native contract.
   -- The published-origin allowlist is still required when no route was saved.
   local allowed_edition = old_edition == new_edition or old_edition == "f200" and new_edition == "f210"
     and DIRECT_DEFAULT_HOP_ORIGINS[old_version] == true
-  return allowed_edition and tonumber(old_version:sub(-2)) <= tonumber(new_version:sub(-2))
+  return allowed_edition and old_order <= new_order
 end
 
 local function exact_base_hop(event, old_version, owned)
   local active = script and script.active_mods or {}
   local changes = event and event.mod_changes
   local base = type(changes) == "table" and changes.base
+  local old_edition, old_order = decode_worker_version(old_version)
+  local new_edition, new_order = decode_worker_version(target.distribution_version)
   local known = old_version == "4.7.20003" or DIRECT_DEFAULT_HOP_ORIGINS[old_version]
-    or owned and producer_edition(old_version) == "f200"
-      and tonumber(old_version:sub(-2)) <= tonumber(target.distribution_version:sub(-2))
+    or owned and old_edition == "f200" and new_edition == "f210" and old_order <= new_order
   if not known or target.id ~= "f210" or active.base ~= "2.1.23"
       or type(base) ~= "table" or base.old_version ~= "2.0.77" or base.new_version ~= "2.1.23" then return false end
   for name in pairs(active) do if name ~= "base" and name ~= MIR then return false end end
@@ -886,9 +892,11 @@ local function owner_record()
   -- Producer facts describe their historical package, not the current
   -- edition. A valid F200-owned native record survives the supported forward
   -- engine hop; it is not rewritten into a fictional F210 producer.
-  local edition = producer_edition(value.producer.new_version)
+  local edition, producer_order = decode_worker_version(value.producer.new_version)
+  local current_edition, current_order = decode_worker_version(target.distribution_version)
+  local _, previous_order = decode_worker_version(value.producer.old_version)
   if not edition or edition ~= target.id and not (edition == "f200" and target.id == "f210")
-      or tonumber(value.producer.new_version:sub(-2)) > tonumber(target.distribution_version:sub(-2))
+      or current_edition ~= target.id or producer_order > current_order
       or older_empty and (edition ~= "f200" or value.producer.old_version ~= "5.0.20001")
       or archived and (not archive or edition ~= archive.edition or archived_paid and not archive.paid)
       or (older_idle or published_default) and value.producer.old_version ~= PUBLISHED473_DEFAULT_ORIGINS.f200
@@ -897,10 +905,10 @@ local function owner_record()
       or prepared_addon and not published472_se
       or prepared_engine and (edition ~= "f200" or not engine_checkpoint.source_version(value.producer.old_version))
       or sif_removal_empty and (value.producer.old_version ~= "5.0.20003" or edition ~= "f200"
-        or tonumber(value.producer.new_version:sub(-2)) <= 3)
+        or producer_order <= 3)
       or (value.producer.kind == "unchanged-mir5-default" or prepared_default or published11_empty)
         and (not known_default_origin(value.producer.old_version, edition)
-        or tonumber(value.producer.old_version:sub(-2)) > tonumber(value.producer.new_version:sub(-2)))
+        or previous_order > producer_order)
       or (prepared_default or published11_empty) and value.producer.old_version ~= PUBLISHED11_DEFAULT_ORIGINS[edition]
       or value.producer.kind == "recorded-default"
         and not recorded_default_versions_match(value.producer.old_version, value.producer.new_version) then
@@ -1103,9 +1111,10 @@ local function published503_sif_removal_origin(event, change, active, current)
   -- The exact predecessor selection kept MIR's canonical worker continuation.
   -- Reconstruct that selection from the two removals and unchanged official
   -- mods; the all-force plan still requires a wholly uninvested worker source.
+  local edition, current_order = decode_worker_version(active[MIR])
   if target.id ~= "f200"
       or type(change) ~= "table" or getmetatable(change) ~= nil or change.old_version ~= "5.0.20003"
-      or producer_edition(active[MIR]) ~= "f200" or tonumber(active[MIR]:sub(-2)) <= 3
+      or edition ~= "f200" or current_order <= 3
       or getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil then return nil end
   if not matches_official_space_age(active, "f200", "2.0.77") then return nil end
   for name in pairs(active) do
@@ -1131,10 +1140,11 @@ local function published11_empty_origin(event, change, active)
   -- that exact prior selection; an unchanged foreign mod is not an addition.
   -- Settings need not be reconstructed only because every force must still
   -- prove zero worker investment before this producer can be committed.
+  local edition, current_order = decode_worker_version(active[MIR])
+  local _, published_order = decode_worker_version(PUBLISHED11_DEFAULT_ORIGINS[target.id])
   if type(change) ~= "table" or getmetatable(change) ~= nil
       or change.old_version ~= PUBLISHED11_DEFAULT_ORIGINS[target.id]
-      or producer_edition(active[MIR]) ~= target.id
-      or tonumber(change.old_version:sub(-2)) > tonumber(active[MIR]:sub(-2))
+      or published_order == nil or edition ~= target.id or published_order > current_order
       or getmetatable(event.mod_changes) ~= nil then return nil end
   for name, item in pairs(event.mod_changes) do
     if type(name) ~= "string" or name == "" or type(item) ~= "table" or getmetatable(item) ~= nil then return nil end
@@ -1282,7 +1292,7 @@ local function default_origin(event, initializing, state, current, prepared_form
       default_origin_error("recorded default source cannot be a first-install event", event, state, current)
     end
     local old = change and change.old_version or active[MIR]
-    if producer_edition(old) ~= (base_hop and "f200" or target.id)
+    if decode_worker_version(old) ~= (base_hop and "f200" or target.id)
         or not recorded_default_versions_match(old, active[MIR]) then
       default_origin_error("recorded default source has an inconsistent producer event", event, state, current)
     end
@@ -2043,7 +2053,8 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
       end
     end
   end
-  if context.configuration and owned and producer_edition(owned.producer.new_version) == "f200" and target.id == "f210"
+  local owned_edition, owned_order = decode_worker_version(owned and owned.producer.new_version)
+  if context.configuration and owned_edition == "f200" and target.id == "f210"
       and event.mod_changes.base ~= nil then
     local base, mir = event.mod_changes.base, event.mod_changes[MIR]
     if type(base) ~= "table" or type(base.old_version) ~= "string" or type(base.new_version) ~= "string"
@@ -2052,9 +2063,10 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     end
     local same_family = base.old_version:match("^2%.1%.%d+$") and base.new_version:match("^2%.1%.%d+$")
     if base.old_version ~= base.new_version and not same_family then
+      local _, previous_order = decode_worker_version(type(mir) == "table" and mir.old_version)
       if type(mir) ~= "table" or mir.new_version ~= script.active_mods[MIR]
           or not exact_base_hop(event, mir.old_version, true)
-          or tonumber(mir.old_version:sub(-2)) < tonumber(owned.producer.new_version:sub(-2)) then
+          or previous_order == nil or previous_order < owned_order then
         recover_error("owned default has an unsupported engine transition")
       end
     end
@@ -2474,14 +2486,15 @@ local function provider_addition(event, route, owned)
       route, details, checked_state(), fact(route))
   end
   local mir = event.mod_changes[MIR]
-  local previous = type(mir) == "table" and mir.old_version
+  local previous_edition, previous_order = decode_worker_version(type(mir) == "table" and mir.old_version)
+  local _, producer_order = decode_worker_version(owned.producer.new_version)
+  local _, current_order = decode_worker_version(target.distribution_version)
   -- The producer is immutable origin evidence, including across the admitted
   -- engine hop. The event names the immediately preceding installed package.
   -- Current native ownership survives intervening updates; the event must still
   -- stay in this edition and cannot predate its origin or downgrade a later patch.
-  if mir ~= nil and (producer_edition(previous) ~= target.id
-      or tonumber(previous:sub(-2)) < tonumber(owned.producer.new_version:sub(-2))
-      or tonumber(previous:sub(-2)) > tonumber(target.distribution_version:sub(-2))
+  if mir ~= nil and (previous_edition ~= target.id or previous_order < producer_order
+      or previous_order > current_order
       or mir.new_version ~= script.active_mods[MIR]) then
     recover_error("full default handover package event is inconsistent", route)
   end
