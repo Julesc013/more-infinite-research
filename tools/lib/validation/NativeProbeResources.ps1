@@ -14,14 +14,18 @@ function New-MIRNativeProbeResourceContext {
     [switch]$UseExactOutputRoot,
     [string]$LinuxStoragePlanPath='',
     [string]$LinuxStoragePlanSha256='',
-    [string]$LibraryRoot=''
+    [string]$LibraryRoot='',
+    [ValidateRange(0,300)][int]$InitialAdmissionWaitSeconds=0
   )
   $path=if([IO.Path]::IsPathRooted($OutputRoot)) { $OutputRoot } else { Join-Path $RepoRoot $OutputRoot }
   $output=Resolve-MIR441RecoveryScratchPath -Path ([IO.Path]::GetFullPath($path))
-  if($UseExactOutputRoot -and (Test-Path -LiteralPath $output) -and
-      (-not (Test-Path -LiteralPath $output -PathType Container) -or @(Get-ChildItem -LiteralPath $output -Force).Count -ne 0)) {
-    throw '[mir-native-probe-exact-output-not-empty]'
+  $assertExactOutputEmpty={
+    if($UseExactOutputRoot -and (Test-Path -LiteralPath $output) -and
+        (-not (Test-Path -LiteralPath $output -PathType Container) -or @(Get-ChildItem -LiteralPath $output -Force).Count -ne 0)) {
+      throw '[mir-native-probe-exact-output-not-empty]'
+    }
   }
+  & $assertExactOutputEmpty
   if($ExpectedPeakMemoryMiB -le 0) { throw '[mir441-resource-peak-budget-required] Declare the native probe peak memory budget.' }
   $policy=[pscustomobject]@{minimum_free_ram_gib=4}
   $peak=[int64]$ExpectedPeakMemoryMiB*1MB
@@ -38,8 +42,17 @@ function New-MIRNativeProbeResourceContext {
   # direct-library actor already does before each child. Keep all live inputs,
   # declared child peaks and machine reserves in the admission calculation.
   [GC]::Collect();[GC]::WaitForPendingFinalizers();[GC]::Collect()
-  $null=Assert-MIR441ResourceAdmission -Policy $policy -WorkRoot $output -EstimatedPeakBytes $writes -ExpectedPeakMemoryBytes $peak
-  [pscustomobject]@{
+  $admissionArguments=@{Policy=$policy;WorkRoot=$output;EstimatedPeakBytes=$writes;ExpectedPeakMemoryBytes=$peak}
+  $initialAdmissionWait=$null
+  # Initial context admission still precedes any resource-owning child.
+  if($InitialAdmissionWaitSeconds -gt 0){
+    $state=New-MIR441PreStartAdmissionWait -AdmissionWaitSeconds $InitialAdmissionWaitSeconds -Phase 'native-probe-context'
+    $initialAdmissionWait=Wait-MIR441PreStartResourceAdmission @admissionArguments -State $state
+    & $assertExactOutputEmpty
+  }else{
+    $null=Assert-MIR441ResourceAdmission @admissionArguments
+  }
+  $context=[pscustomobject]@{
     root=$(if($UseExactOutputRoot){$dataRoot}else{Join-Path $output ([guid]::NewGuid().ToString('N'))})
     control_root=$(if($UseExactOutputRoot){$output}else{$null})
     policy=$policy;peak_memory_bytes=$peak;max_new_output_bytes=$writes
@@ -48,6 +61,10 @@ function New-MIRNativeProbeResourceContext {
     aliases=[Collections.Generic.List[object]]::new()
     runs=[Collections.Generic.List[object]]::new()
   }
+  if($null -ne $initialAdmissionWait){
+    $context | Add-Member -NotePropertyName initial_admission_wait -NotePropertyValue $initialAdmissionWait
+  }
+  $context
 }
 
 function Add-MIRNativeProbeImmutableLease {

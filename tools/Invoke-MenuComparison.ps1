@@ -630,7 +630,9 @@ try {
   $profileArchiveHashes = Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData -BaseRows $baseRows -MirArchive $null
   Assert-MIRDirectLibraryStartupDeclaredInputs -ProfileDefinition $profileRaw -EngineIdentity $engine -ArchiveHashes $profileArchiveHashes -ErrorPrefix 'mir5-menu'
 
-  $resources = New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot $OutputRoot -ExpectedPeakMemoryMiB $ExpectedPeakMemoryMiB -MaxNewOutputMiB $MaxNewOutputMiB -UseExactOutputRoot
+  $resources = New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot $OutputRoot `
+    -ExpectedPeakMemoryMiB $ExpectedPeakMemoryMiB -MaxNewOutputMiB $MaxNewOutputMiB `
+    -UseExactOutputRoot -InitialAdmissionWaitSeconds $AdmissionWaitSeconds
   [IO.Directory]::CreateDirectory($resources.root) | Out-Null
   $planRecord = New-MIR5MenuComparisonPlanRecord -RepeatabilityDiagnostic:$RepeatabilityDiagnostic
   $planPath = Join-Path $resources.root 'plan.json'
@@ -650,6 +652,7 @@ try {
     player_data=[ordered]@{path=$playerData.path;sha256=$playerData.sha256;bytes=$playerData.bytes;engine_version=$playerData.engine_version;kind=$playerData.kind}
     active_mods_observer=$(if([string]::IsNullOrWhiteSpace($activeModsObserver)){$null}else{$activeModsObserver})
   }
+  if($AdmissionWaitSeconds -gt 0) { $inputRecord.initial_admission_wait = $resources.initial_admission_wait }
   $inputs = [pscustomobject]@{
     repo=$repo; factorio=$engine; library=$library; engine_data=$engineData; base_rows=$baseRows; published=$published; replay=$replay; candidate=$candidate
     timeout_seconds=$TimeoutSeconds; library_idle_wait_milliseconds=$LibraryIdleWaitMilliseconds; active_mods_observer=$activeModsObserver
@@ -684,12 +687,16 @@ try {
   $result
 } catch {
   if($null -ne $resources) {
+    $waitFailure = $_.Exception.Data['mir441_prestart_admission_wait']
     $failure = [pscustomobject][ordered]@{
       schema=1;kind=$(if($RepeatabilityDiagnostic){'MIR5ResponsiveMenuRepeatabilityDiagnosticObservationV1'}else{'MIR5ResponsiveMenuComparisonObservationV1'});status='failed-observation-retained';endpoint_class='ordinary-responsive-menu'
       current_plan_row=$current;development_health=$developmentHealth;inputs=$inputRecord;ordinary_menu_preparation=$ordinaryMenuPreparation;samples_so_far=@($samples);error=$_.Exception.Message
       resource_admission=$_.Exception.Data['mir441_resource_admission']
       library_controls_restored=$(if([string]::IsNullOrWhiteSpace($ArchiveLibrary)){$false}else{-not(Test-Path -LiteralPath (Join-Path $ArchiveLibrary '.mir-active-profile.json'))})
       claims=[ordered]@{native_execution=$false;performance_measurement=$false;performance_comparison=$false;release_qualification=$false}
+    }
+    if($null -ne $waitFailure) {
+      $failure | Add-Member -NotePropertyName prelaunch_admission_wait -NotePropertyValue $waitFailure
     }
     try { Write-MIRNativeProbeResult -Context $resources -Record $failure } catch { Write-Warning "[mir5-menu-failure-receipt] $($_.Exception.Message)" }
   }
