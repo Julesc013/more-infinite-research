@@ -706,6 +706,71 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       no_foreign_write(force)
                     ''')
 
+    def test_plain_beta_f210_exact_patch24_preserves_known_mask_and_work(self):
+        self._plain_beta_base(extra=True)
+        self.lua.execute('''
+          BASE_ACTIVE.base="2.1.24";BASE_ACTIVE["more-infinite-research"]="5.0.21028"
+          reload_credits(BASE_ACTIVE,"f210")
+          local force=make_collected_force(1,2,published_base_mask,false)
+          local main=force.technologies["recipe-prod-research_low_density_structure-1"]
+          main.saved_progress=.27;local queue={main,force.technologies.foreign}
+          force.research_queue=queue;force.current_research=main
+          storage.mir_native_credits={schema=1,forces={}}
+          native_credits.on_configuration_changed({mod_startup_settings_changed=false,mod_changes={
+            base={old_version="2.1.23",new_version="2.1.24"},
+            ["more-infinite-research"]={old_version="5.0.21000",new_version="5.0.21028"}}})
+          for family,recipes in pairs(GROUPS) do
+            close(own_contribution(force,family,recipes[1].recipe),recipes[1].change)
+            assert(record(force,family,recipes[1].recipe).included==true)
+          end
+          close(own_contribution(force,"research_steel","new-unpaid-steel"),0)
+          assert(record(force,"research_steel","new-unpaid-steel").offset==-1)
+          assert(main.level==2 and main.saved_progress==.27 and force.research_queue==queue
+            and force.current_research==main and force.research_progress==.42)
+          no_foreign_write(force)
+        ''')
+
+    def test_plain_beta_f210_patch24_rejects_unproven_inputs_before_writes(self):
+        for opponent in ("old-engine", "new-engine", "active-engine", "old-beta",
+                         "destination", "new-mismatch", "startup", "unknown-startup", "active-extra",
+                         "added-extra", "changed-extra", "removed-extra", "incomplete-mask"):
+            with self.subTest(opponent=opponent):
+                self.setUp()
+                self._plain_beta_base(extra=True)
+                self.lua.globals().opponent = opponent
+                self.lua.execute('''
+                  BASE_ACTIVE.base="2.1.24";BASE_ACTIVE["more-infinite-research"]="5.0.21028"
+                  local changes={base={old_version="2.1.23",new_version="2.1.24"},
+                    ["more-infinite-research"]={old_version="5.0.21000",new_version="5.0.21028"}}
+                  local changed=false
+                  if opponent=="old-engine" then changes.base.old_version="2.1.22" end
+                  if opponent=="new-engine" then changes.base.new_version="2.1.25" end
+                  if opponent=="active-engine" then BASE_ACTIVE.base="2.1.25" end
+                  if opponent=="old-beta" then changes["more-infinite-research"].old_version="5.0.21001" end
+                  if opponent=="destination" then BASE_ACTIVE["more-infinite-research"]="5.0.20028";changes["more-infinite-research"].new_version="5.0.20028" end
+                  if opponent=="new-mismatch" then changes["more-infinite-research"].new_version="5.0.21029" end
+                  if opponent=="startup" then changed=true end
+                  if opponent=="unknown-startup" then changed=nil end
+                  if opponent=="active-extra" then BASE_ACTIVE.foreign="1.0.0" end
+                  if opponent=="added-extra" then BASE_ACTIVE.foreign="1.0.0";changes.foreign={new_version="1.0.0"} end
+                  if opponent=="changed-extra" then BASE_ACTIVE.foreign="1.0.0";changes.foreign={old_version="0.9.0",new_version="1.0.0"} end
+                  if opponent=="removed-extra" then changes.foreign={old_version="1.0.0"} end
+                  if opponent=="incomplete-mask" then GROUPS.research_plastic=nil end
+                  reload_credits(BASE_ACTIVE,"f210")
+                  local force=make_collected_force(1,2,published_base_mask,false)
+                  local main=force.technologies["recipe-prod-research_low_density_structure-1"]
+                  main.saved_progress=.27;local queue={main,force.technologies.foreign}
+                  force.research_queue=queue;force.current_research=main
+                  local ok,message=pcall(native_credits.on_configuration_changed,
+                    {mod_startup_settings_changed=changed,mod_changes=changes})
+                  assert(not ok and tostring(message):find("native family",1,true),opponent.." admitted")
+                  assert(storage.mir_native_credits==nil)
+                  for _,state in pairs(force._states) do assert(state.writes.level==0 and state.writes.enabled==0) end
+                  assert(main.level==2 and main.saved_progress==.27 and force.research_queue==queue
+                    and force.current_research==main and force.research_progress==.42)
+                  no_foreign_write(force)
+                ''')
+
     def test_known_base_origin_with_only_new_mods_preserves_paid_and_unfinished_work(self):
         # The old public Base mask is independently fixed by the published
         # 5.0.0-5.0.2 contract. Newly added mods had no old earning rights.
