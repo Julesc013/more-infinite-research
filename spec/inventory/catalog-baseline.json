@@ -25,6 +25,7 @@
   },
   "identity_contract": {
     "stable_technology_id_format": "recipe-prod-<stream_key>-1",
+    "application": "An explicit technology_name supplies the identity when present. The format supplies the fallback.",
     "source": {
       "path": "source/prototypes/mir/planner/stream_compiler/qualify.lua",
       "lines": [
@@ -1749,7 +1750,7 @@
     },
     {
       "stream_key": "research_auto_assembling_machine",
-      "stable_technology_id": "recipe-prod-research_auto_assembling_machine-1",
+      "stable_technology_id": "mir-auto-prod-manufacturing-assembling-machine-1",
       "source": {
         "path": "source/prototypes/streams/productivity.lua",
         "line": 704
@@ -1775,7 +1776,7 @@
     },
     {
       "stream_key": "research_auto_lab",
-      "stable_technology_id": "recipe-prod-research_auto_lab-1",
+      "stable_technology_id": "mir-auto-prod-manufacturing-lab-1",
       "source": {
         "path": "source/prototypes/streams/productivity.lua",
         "line": 715
