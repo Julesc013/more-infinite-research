@@ -143,7 +143,10 @@ function Get-MIRLinuxWriteStorageObservation {
     if(-not $drive.IsReady){throw '[mir-linux-storage-volume-unavailable]'}
     if($root.role -ceq 'library'){$bytes=Get-MIRLinuxLibraryControlBytes -Path $root.path}else{
       $usage=Get-MIR441TreeUsage -Path $root.path
-      if(-not $usage.complete){throw '[mir441-resource-output-scan-incomplete]'}
+      if(-not $usage.complete){
+        $detail=[ordered]@{root_role=$root.role;usage=$usage}
+        throw ('[mir441-resource-output-scan-incomplete] '+($detail|ConvertTo-Json -Depth 3 -Compress))
+      }
       $bytes=[int64]$usage.bytes
     }
     $observed.Add([pscustomobject]@{role=$root.role;path=$root.path;device=$mount.device;mount_id=$mount.mount_id;free_bytes=[int64]$drive.AvailableFreeSpace;used_new_bytes=[int64][Math]::Max(0L,$bytes-$root.baseline_bytes);peak_new_bytes=$root.peak_new_bytes;reserve_bytes=$root.reserve_bytes})

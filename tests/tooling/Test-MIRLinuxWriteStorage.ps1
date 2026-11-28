@@ -97,6 +97,16 @@ try{
       $observed=Get-MIRLinuxWriteStorageObservation -Storage $activeStorage
       Assert-Storage (@($observed.roots | Where-Object role -CEQ 'data')[0].used_new_bytes -eq 113) 'actual-linux-data-growth'
       Remove-Item -LiteralPath (Join-Path $external 'observed.bin')
+      $linkedOutput=Join-Path $external 'linked-output'
+      New-Item -ItemType SymbolicLink -Path $linkedOutput -Target $controlRoot | Out-Null
+      try{
+        $scanError=''
+        try{$null=Get-MIRLinuxWriteStorageObservation -Storage $activeStorage}catch{$scanError=$_.Exception.Message}
+        $scanPrefix='[mir441-resource-output-scan-incomplete] '
+        Assert-Storage ($scanError.StartsWith($scanPrefix,[StringComparison]::Ordinal)) 'split-incomplete-scan-stops'
+        $detail=$scanError.Substring($scanPrefix.Length)|ConvertFrom-Json
+        Assert-Storage ($detail.root_role -ceq 'data' -and $detail.usage.stopped_by -ceq 'reparse-point' -and $detail.usage.reparse_points -eq 1 -and -not $detail.usage.complete) 'split-incomplete-scan-detail'
+      }finally{[IO.Directory]::Delete($linkedOutput)}
       $plan.roots[1].mount_id++
       Refuses-Storage {Read-StorageControlPlan} '[mir-linux-storage-mount-changed]'
       $plan.roots[1].mount_id--

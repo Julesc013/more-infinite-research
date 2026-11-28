@@ -4,6 +4,13 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.29] - 2026-11-29
+
+### Bugfixes
+
+- Preserve earned recipe productivity and unfinished research when the supported Base-only save upgrades to Factorio 2.1.24.
+- Keep legacy module-credit research unavailable after configuration changes on Base Factorio 2.0 and 2.1.
+
 ## [5.0.28] - 2026-11-28
 
 ### Bugfixes

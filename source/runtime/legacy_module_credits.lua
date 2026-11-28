@@ -258,4 +258,13 @@ function M.on_technology_effects_reset(event)
   return true
 end
 
+-- Configuration can also reset availability without raising an effects-reset
+-- event. Reuse the same exact-holder guard after the other contributors finish.
+function M.reconcile_configuration()
+  if active_target() == nil or not game or not game.forces then return end
+  for _, force in pairs(game.forces) do
+    M.on_technology_effects_reset({force = force})
+  end
+end
+
 return M
