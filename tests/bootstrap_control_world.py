@@ -96,6 +96,9 @@ def install_bootstrap_control_world(lua, *, source_root):
                   module_credit_calls.plan = plan
                   table.insert(configuration_order, "module-credit-apply")
                 end,
+                reconcile_configuration = function()
+                  table.insert(configuration_order, "module-credit-reconcile")
+                end,
                 on_technology_effects_reset = function(event)
                   module_credit_calls.reset = event
                 end

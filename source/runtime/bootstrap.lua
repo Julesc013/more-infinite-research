@@ -511,6 +511,7 @@ local function on_configuration_changed(event)
   elseif target.id == "f200" then
     storage.mir_se_conquest_policy_force = nil
   end
+  if legacy_module_credits then legacy_module_credits.reconcile_configuration() end
   if diagnostics then diagnostics.startup("MIR configuration change") end
 end
 

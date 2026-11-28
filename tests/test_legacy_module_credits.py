@@ -280,6 +280,47 @@ class LegacyModuleCreditTests(unittest.TestCase):
             self.assertFalse(holder["enabled"])
             self.assertFalse(holder["visible"])
 
+    def test_ordinary_configuration_restores_only_exact_holder_flags(self):
+        self.lua.execute(r'''
+          local value = legacy_module_credit_environment("f210")
+          local event = {mod_changes={["more-infinite-research"]={old_version="5.0.21000",new_version="5.0.21000"}}}
+          assert(value.runtime.preflight(event) == nil)
+          for _, force in pairs(value.env.game.forces) do
+            for _, descriptor in ipairs(value.descriptors) do
+              local holder = force.technologies[descriptor.id]
+              holder.level = 2; holder.enabled = true; holder.visible_when_disabled = true
+            end
+          end
+          local mismatch = value.foreign.technologies[value.descriptors[1].id]
+          mismatch.prototype.effects[1].change = .02
+          value.runtime.reconcile_configuration()
+          for _, descriptor in ipairs(value.descriptors) do
+            local good = value.player.technologies[descriptor.id]
+            local other = value.foreign.technologies[descriptor.id]
+            assert(good.level == 2 and not good.enabled and not good.visible_when_disabled)
+            assert(other.level == 2 and other.enabled and other.visible_when_disabled)
+          end
+          assert(value.player.research_queue[1] == "preserved" and value.player.research_progress == .42)
+          assert(value.player.technologies["recipe-prod-research_modules-1"].saved_progress == .27)
+          local inactive = legacy_module_credit_environment("f210-space-age")
+          local holder = inactive.player.technologies[inactive.descriptors[1].id]
+          holder.enabled = true; holder.visible_when_disabled = true
+          inactive.runtime.reconcile_configuration()
+          assert(holder.enabled and holder.visible_when_disabled and holder.level == 1)
+        ''')
+
+    def test_bootstrap_runs_cleanup_after_configuration_contributors(self):
+        from bootstrap_control_world import build_bootstrap_control_world
+        lua = build_bootstrap_control_world(LuaRuntime, source_root=ROOT / "source")
+        lua.execute(r'''
+          install_modules(false, false, false, true); install_runtime()
+          package.preload["platform.target"] = function() return {id="f210", recipe_productivity=true} end
+          load_control()
+          handlers.configuration({mod_changes={["more-infinite-research"]={old_version="5.0.21000",new_version="5.0.21000"}}})
+          assert(configuration_order[#configuration_order] == "module-credit-reconcile")
+          assert(configuration_order[#configuration_order - 1] == "cannon-credit-apply")
+        ''')
+
     def test_disabled_public_research_keeps_earned_credit_without_gaining_enablement(self):
         self.lua.execute(r'''
           for _, disable_before_preflight in ipairs({true, false}) do
