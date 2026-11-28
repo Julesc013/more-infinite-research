@@ -919,7 +919,19 @@ local function legacy_family_context(event)
     beta_added_base = added_to_previous_base(changes, active) and (base_change == nil
       or type(base_change) == "table" and base_change.old_version == active.base and base_change.new_version == active.base)
   end
-  local beta_base = beta_origin and (same_inputs and plain_base or beta_added_base)
+  -- The observed 5.0.21000 Base-only checkpoint also admits precisely the
+  -- 2.1.23 -> 2.1.24 engine update, with no provider or startup changes.
+  -- This grants only its published Base recipe mask, not sulfur history.
+  local beta_patch24 = valid and old == "5.0.21000" and f210_destination
+    and active.base == "2.1.24" and plain_base and event.mod_startup_settings_changed == false
+    and type(changes.base) == "table" and changes.base.old_version == "2.1.23"
+    and changes.base.new_version == "2.1.24"
+  if beta_patch24 then
+    for name in pairs(changes) do
+      if name ~= MIR_MOD and name ~= "base" then beta_patch24 = false end
+    end
+  end
+  local beta_base = beta_origin and (same_inputs and plain_base or beta_added_base or beta_patch24)
   return {beta_base=beta_base, beta_unchanged=beta_unchanged, m4_base=m4_base,
     beta_added_base=beta_added_base,
     data_only_base=data_only_base, base_paid_recipes=data_only_base or m4_base and m4_mask
