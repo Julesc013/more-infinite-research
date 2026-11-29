@@ -921,9 +921,10 @@ local function worker_has_known_editors()
   return true
 end
 
-local function matches_official_space_age(active, edition, base)
+local function matches_official_worker_selection(active, edition, base, standalone_rails)
   for name in pairs(ENGINE_MODS) do
     local expected = (name ~= "recycler" or edition == "f210") and base or nil
+    if standalone_rails and name ~= "base" and name ~= "elevated-rails" then expected = nil end
     if active[name] ~= expected then
       return false, "official selection differs: " .. configuration_context.value(name) .. "="
         .. configuration_context.rejected_value(active[name]) .. " expected=" .. configuration_context.rejected_value(expected)
@@ -943,7 +944,7 @@ local function published473_space_age_selection(event, change, active)
       or base == "2.1.25" and (not base_change or base_change.old_version == "2.1.24"
         or base_change.old_version == base))
   if not (f200 or f210) then return false, "predecessor and engine are outside the qualified Space Age route" end
-  local official, reason = matches_official_space_age(active, target.id, base)
+  local official, reason = matches_official_worker_selection(active, target.id, base)
   if not official then return false, reason end
   if getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil
       or getmetatable(change) ~= nil then return false, "configuration event is not a plain table" end
@@ -1070,7 +1071,7 @@ local function published503_sif_removal_origin(event, change, active, current)
       or type(change) ~= "table" or getmetatable(change) ~= nil or change.old_version ~= "5.0.20003"
       or edition ~= "f200" or current_order <= 3
       or getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil then return nil end
-  if not matches_official_space_age(active, "f200", "2.0.77") then return nil end
+  if not matches_official_worker_selection(active, "f200", "2.0.77") then return nil end
   for name in pairs(active) do
     if name ~= MIR and not ENGINE_MODS[name] then return nil end
   end
@@ -1198,7 +1199,11 @@ local function default_origin(event, initializing, state, current, prepared_form
     local empty = published503_sif_removal_origin(event, change, active, current)
     if empty then return empty end
   end
+  local archive = change and recovery.archived_default_profiles[change.old_version]
+  -- The flag covers the whole startup schema. An archived empty-only route
+  -- still has to pass the profile checks and prove every worker frame empty.
   if state == nil and event.mod_startup_settings_changed ~= false
+      and not (archive and archive.paid == false)
       and not (base_hop and change.old_version == "4.7.20003") then
     default_origin_error("unrecorded default source requires unchanged startup settings", event, state, current)
   end
@@ -1276,13 +1281,13 @@ local function default_origin(event, initializing, state, current, prepared_form
       end
     end
   end
-  local archive = change and recovery.archived_default_profiles[change.old_version]
   if archive then
     if not engine_patch_valid or target.id ~= archive.edition or active.base ~= archive.base
         or getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil or getmetatable(change) ~= nil then
       default_origin_error("archived uninvested default source requires its qualified engine", event, state, current)
     end
-    local official, selection_reason = matches_official_space_age(active, archive.edition, archive.base)
+    local official, selection_reason = matches_official_worker_selection(active, archive.edition, archive.base,
+      archive.standalone_rails)
     if not official then
       default_origin_error("archived uninvested default source requires its official mod selection: " .. selection_reason,
         event, state, current)
@@ -1297,7 +1302,8 @@ local function default_origin(event, initializing, state, current, prepared_form
       default_origin_error("archived uninvested default source has unverified prototype history: " .. editor_reason,
         event, state, current)
     end
-    require_archived_default_contract(event, state, current, "space_age", "archived uninvested default")
+    local science = archive.standalone_rails and "base" or "space_age"
+    require_archived_default_contract(event, state, current, science, "archived uninvested default")
     local kind = archive.paid and "archived-default" or "archived-uninvested-default"
     for name in pairs(active) do
       if name ~= MIR and not ENGINE_MODS[name] and not archive.mods[name] then
