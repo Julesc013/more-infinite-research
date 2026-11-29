@@ -71,6 +71,22 @@ class CapsTests(unittest.TestCase):
           assert(speed.enabled and ownership[1] == nil)
         ''')
 
+    def test_incomplete_native_queue_cannot_remove_an_unselected_follower(self):
+        self.lua.execute('''
+          local capped = technology("worker-robots-speed-6", 11)
+          local follower = technology("foreign-research", 7)
+          follower.saved_progress = .23
+          local queue = {[1] = capped, [3] = follower}
+          local f = force(1, {[capped.name] = capped, [follower.name] = follower}, queue, capped, .42)
+          local ownership = {}
+          local ok, message = pcall(caps.reconcile, f, {[capped.name] = 10}, ownership)
+          assert(not ok and tostring(message):find("incomplete native queue", 1, true),
+            "cap reconciliation accepted a truncated queue")
+          assert(f.research_queue == queue and queue[3] == follower and follower.saved_progress == .23)
+          assert(f.current_research == capped and f.research_progress == .42 and capped.enabled)
+          assert(next(ownership) == nil)
+        ''')
+
     def test_earned_above_cap_disables_without_changing_earned_state(self):
         self.lua.execute('''
           local speed = technology("worker-robots-speed-6", 11, true)

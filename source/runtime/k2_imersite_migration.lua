@@ -2,6 +2,7 @@
 -- Native setters own effects. This module never writes an aggregate bonus or
 -- reconstructs researchability, and runs only at named lifecycle boundaries.
 local contract = require("research.k2_imersite")
+local native_queue = require("research.native_research_queue")
 local M = {}
 local EARLY, TAIL = contract.early.id, contract.continuation.id
 local HOLDERS = {contract.carriers[1].id, contract.carriers[2].id}
@@ -33,8 +34,8 @@ local function same_names(left, right)
 end
 
 local function queue_names(force)
-  local queue = force.research_queue
-  if type(queue) ~= "table" then error("MIR Imersite queue unavailable on force " .. force.index, 2) end
+  local queue, reason = native_queue.validate(force.research_queue)
+  if not queue then error("MIR Imersite queue unavailable on force " .. force.index .. ": " .. reason, 2) end
   local out = {}
   for _, technology in ipairs(queue) do out[#out+1] = technology.name end
   return out

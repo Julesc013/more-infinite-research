@@ -740,6 +740,8 @@ if __name__ == "__main__":
     sys.path.insert(0, str(args.lua_runtime_dir.resolve(strict=True)))
     from lupa.lua52 import LuaRuntime
     F110F200TransitionFixtureTests.lua = LuaRuntime(unpack_returned_tuples=True)
+    F110F200TransitionFixtureTests.lua.execute('package.path = ... .. "/?.lua;" .. package.path',
+                                             (ROOT / "source").as_posix())
     result = unittest.TextTestRunner(verbosity=2).run(
         unittest.defaultTestLoader.loadTestsFromTestCase(F110F200TransitionFixtureTests))
     sys.exit(0 if result.wasSuccessful() else 1)
