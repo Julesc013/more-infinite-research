@@ -6060,6 +6060,16 @@ class WorkerDefaultEditionContinuityTests(unittest.TestCase):
                     assert(not ok and tostring(message):find("unknown default native-owner producer", 1, true))
                     assert(storage[OWNER_KEY] == saved and writes == 0 and same(before, all_frames()))
                   end
+                  if target.id == "f200" then
+                    saved.producer = {kind="f110-prepared-default", old_version="5.0.11029", new_version=previous_version}
+                    history.default_owner_on_load()
+                    saved.producer = {kind="f110-prepared-default", old_version="5.1.11000", new_version=candidate_version}
+                    history.default_owner_on_load()
+                    saved.producer.old_version = "5.1.11001"
+                    local ok, message = pcall(history.default_owner_on_load)
+                    assert(not ok and tostring(message):find("unknown default native-owner producer", 1, true))
+                    assert(storage[OWNER_KEY] == saved and writes == 0 and same(before, all_frames()))
+                  end
                   saved.producer = original_producer
                   saved.schema = 5
                   local ok, message = pcall(history.default_owner_preflight, event, nil, true)

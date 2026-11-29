@@ -10,8 +10,21 @@ local function require_frame(condition, reason)
   if not condition then error("MIR worker engine upgrade: " .. reason .. ". Keep the original save.", 0) end
 end
 
-function M.source_version(version)
-  return type(version) == "string" and version:match("^5%.0%.110%d%d$") ~= nil
+-- The edition code identifies the engine. Only the minor and patch order MIR releases.
+function M.decode_worker_version(version)
+  if type(version) ~= "string" or #version > 13 then return nil end -- 5.65535.21099
+  local minor_text, edition, patch = version:match("^5%.(%d+)%.(%d%d%d)(%d%d)$")
+  if edition ~= "110" and edition ~= "200" and edition ~= "210" then return nil end
+  local minor = tonumber(minor_text)
+  if minor == nil or minor > 65535 or tostring(minor) ~= minor_text then return nil end
+  return "f" .. edition, minor * 100 + tonumber(patch)
+end
+
+function M.matches_engine_upgrade_versions(old_version, new_version)
+  local old_edition, old_order = M.decode_worker_version(old_version)
+  local new_edition, new_order = M.decode_worker_version(new_version)
+  -- The 5.0 reader admitted the original checkpoint across patch numbers.
+  return old_edition == "f110" and new_edition == "f200" and (old_order < 100 or old_order <= new_order)
 end
 
 function M.valid_progress(value)
@@ -99,7 +112,8 @@ end
 
 local function prepare()
   local active = script.active_mods
-  require_frame(active.base == M.source_base and M.source_version(active[MIR]), "prepare in the Factorio 1.1 edition")
+  local edition = M.decode_worker_version(active[MIR])
+  require_frame(active.base == M.source_base and edition == "f110", "prepare in the Factorio 1.1 edition")
   return M.capture(function(force, technology) return force.get_saved_technology_progress(technology) end)
 end
 
@@ -222,7 +236,7 @@ function M.claim(saved, event, target)
       "open the prepared Space Exploration copy with its previous mod selection and settings")
   else
     require_frame(matching_package and type(base) == "table" and base.old_version == M.source_base
-      and base.new_version == active.base and M.source_version(saved.mir),
+      and base.new_version == active.base and M.matches_engine_upgrade_versions(saved.mir, active[MIR]),
       "open the prepared copy with its matching Factorio 2.0 edition")
   end
   require_fresh(saved)
