@@ -1603,10 +1603,10 @@ local function native_bonus(force)
   return value -- postcondition only; never used to infer earned levels.
 end
 
-local function same_checkpoint_scope(current, expected, force_index)
+local function same_saved_force_scope(current, expected, force_index)
   if not force_index then return equal_plain(current, expected) end
   -- Before a force's setters, check the shared fields and the row they use.
-  -- The complete record is compared before consuming the checkpoint.
+  -- Compare the complete record before retiring it.
   if type(current) ~= "table" or type(current.forces) ~= "table"
       or not equal_plain(current.forces[force_index], expected.forces[force_index]) then
     return false
@@ -1737,7 +1737,7 @@ end
 
 local function require_current_addon_checkpoint(plan, force_index)
   local current = engine_checkpoint.read_addon_change_preparation(plan.event, target)
-  if not same_checkpoint_scope(current, plan.addon_preparation, force_index) then
+  if not same_saved_force_scope(current, plan.addon_preparation, force_index) then
     recover_error("the prepared add-on checkpoint changed during native transfer")
   end
 end
@@ -2271,7 +2271,14 @@ local function require_current_engine_checkpoint(plan, force_index)
   elseif current ~= plan.checkpoint then
     recover_error(message)
   end
-  if not same_checkpoint_scope(current, plan.checkpoint_snapshot, force_index) then recover_error(message) end
+  if not same_saved_force_scope(current, plan.checkpoint_snapshot, force_index) then recover_error(message) end
+end
+
+local function require_current_prepared_quota(plan, force_index)
+  local current = storage[KEY]
+  if current ~= plan.prior_state or not same_saved_force_scope(current, plan.prepared_snapshot, force_index) then
+    recover_error("prepared quota changed during native transfer; reload the original copy")
+  end
 end
 
 function M.apply_default_owner_transfer(plan)
@@ -2327,6 +2334,7 @@ function M.apply_default_owner_transfer(plan)
     if item.action == "transfer" or item.action == "first-credit" or item.action == "settle-flags" then
       if applied then
         if fresh.checkpoint then require_current_engine_checkpoint(fresh, item.force.index) end
+        if fresh.prepared_default then require_current_prepared_quota(fresh, item.force.index) end
         require_current_transfer(fresh, item, fresh.context.finished_force == item.force.index,
           fresh.prior_owner ~= nil and fresh.context.configuration == true,
           item.source, item.destination, item.public ~= item.source and item.public, item.legacy)
@@ -2430,7 +2438,10 @@ function M.apply_default_owner_transfer(plan)
       end
     end
   end
-  if fresh.prepared_default then empty_private() end
+  if fresh.prepared_default then
+    require_current_prepared_quota(fresh)
+    empty_private()
+  end
   if storage[OWNER_KEY] ~= fresh.prior_owner or storage[KEY] ~= fresh.prior_state then
     recover_error("default ownership changed during native mutation; reload the original copy")
   end
