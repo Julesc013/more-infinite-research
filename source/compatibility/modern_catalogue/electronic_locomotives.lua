@@ -76,25 +76,11 @@ function M.braking_continuation(row, raw, selected_ingredients)
   for _, ingredient in ipairs(selected_ingredients or {}) do append(ingredient) end
   row.ingredients = ingredients
 
-  if type(last.effects) ~= "table" or #last.effects == 0 or #last.effects > 32 then
-    error("MIR Electronic_Locomotives continuation requires bounded effects", 2)
+  local effect = type(last.effects) == "table" and #last.effects == 1 and last.effects[1]
+  if type(effect) ~= "table" or effect.type ~= "train-braking-force-bonus" or not positive(effect.modifier) then
+    error("MIR Electronic_Locomotives continuation requires a single train-braking-force-bonus effect", 2)
   end
-  local bonus
-  for _, effect in ipairs(last.effects) do
-    if type(effect) ~= "table" or type(effect.type) ~= "string" then
-      error("MIR Electronic_Locomotives continuation has invalid effect", 2)
-    end
-    if effect.type == "train-braking-force-bonus" then
-      if bonus ~= nil or not positive(effect.modifier) then
-        error("MIR Electronic_Locomotives continuation has invalid braking-force effect", 2)
-      end
-      bonus = effect.modifier
-    end
-  end
-  if bonus == nil then
-    error("MIR Electronic_Locomotives continuation lacks train-braking-force-bonus effect", 2)
-  end
-  row.effects = {{type="train-braking-force-bonus", scale=bonus / 0.15}}
+  row.effects = {{type="train-braking-force-bonus", scale=effect.modifier / 0.15}}
 end
 
 return M

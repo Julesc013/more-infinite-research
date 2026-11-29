@@ -158,6 +158,10 @@ class PackageTests(unittest.TestCase):
                               if target == "f210" else 1)
                     expected_dependencies.insert(offset, discovery_ordering)
                     if target == "f210":
+                        locomotive_ordering = "(?) Electronic_Locomotives"
+                        self.assertNotIn(locomotive_ordering, dependencies[target])
+                        expected_dependencies.insert(expected_dependencies.index("(?) bobtech") + 1,
+                                                     locomotive_ordering)
                         # Muria authors finite7/8; Muluna can finalize their
                         # science. The explicit9 binding consumes both stages.
                         muria_ordering = ["(?) Muria", "(?) planet-muluna"]
