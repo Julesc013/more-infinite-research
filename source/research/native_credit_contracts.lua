@@ -54,6 +54,28 @@ local PUBLISHED_BETA_BASE_RECIPES = {
   research_rocket_fuel="rocket-fuel", research_steel="steel-plate",
 }
 
+function M.paid_family_ids()
+  local out = {}
+  for family in pairs(PUBLISHED_BETA_BASE_RECIPES) do out[family] = "recipe-prod-" .. family .. "-1" end
+  return out
+end
+
+function M.paid_family_terms(prototype)
+  local formula, energy = prototype.research_unit_count_formula, prototype.research_unit_energy
+  local ingredients, ignore_price = prototype.research_unit_ingredients, prototype.ignore_tech_cost_multiplier
+  assert(type(formula) == "string" and formula ~= "" and type(energy) == "number" and energy > 0
+    and energy < math.huge and type(ignore_price) == "boolean" and type(ingredients) == "table"
+    and #ingredients > 0 and #ingredients <= 32, "MIR cannot read the original native recipe research terms")
+  local science = {}
+  for _, ingredient in ipairs(ingredients) do
+    local name, amount = ingredient.name, ingredient.amount
+    assert(type(name) == "string" and name ~= "" and science[name] == nil
+      and type(amount) == "number" and amount > 0 and amount < math.huge, "MIR found invalid native research science")
+    science[name] = amount
+  end
+  return {formula=formula, energy=energy, ignore_price=ignore_price, science=science}
+end
+
 function M.published_beta_base_paid_recipe_sets()
   local out = {}
   for family, recipe in pairs(PUBLISHED_BETA_BASE_RECIPES) do out[family] = {[recipe]=true} end

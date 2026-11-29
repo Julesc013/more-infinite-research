@@ -1051,21 +1051,29 @@ local function published473_space_age_selection(event, change, active)
   return worker_has_known_editors()
 end
 
-local function published473_f200_productivity_selection(event, change, active)
-  -- This published predecessor used the archived Base worker contract with
-  -- the exact Total Productivity release installed throughout the upgrade.
-  if target.id ~= "f200" or change.old_version ~= PUBLISHED473_DEFAULT_ORIGINS.f200
-      or active.base ~= "2.0.77" or active.Productivity ~= "2.0.5"
-      or getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil
+local function published473_unchanged_base_addon_selection(event, change, active, required_addon)
+  if getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil
       or getmetatable(change) ~= nil then return false end
-  for name in pairs(active) do
-    if name ~= "base" and name ~= MIR and name ~= "Productivity" then return false end
+  local has_addon = false
+  for name, version in pairs(active) do
+    if name ~= "base" and name ~= MIR then
+      if ENGINE_MODS[name] or type(version) ~= "string" or version == ""
+          or required_addon and name ~= required_addon then return false end
+      has_addon = true
+    end
   end
   for name, item in pairs(event.mod_changes) do
-    if name ~= MIR and (active[name] == nil or type(item) ~= "table" or getmetatable(item) ~= nil
+    if name ~= MIR and (type(active[name]) ~= "string" or type(item) ~= "table" or getmetatable(item) ~= nil
         or item.old_version ~= active[name] or item.new_version ~= active[name]) then return false end
   end
-  return worker_has_known_editors()
+  return has_addon and worker_has_known_editors()
+end
+
+local function published473_f200_productivity_selection(event, change, active)
+  -- Only this exact predecessor selection has an observed paid worker contract.
+  return target.id == "f200" and change.old_version == PUBLISHED473_DEFAULT_ORIGINS.f200
+    and active.base == "2.0.77" and active.Productivity == "2.0.5"
+    and published473_unchanged_base_addon_selection(event, change, active, "Productivity")
 end
 
 local function older_default_origin(event, change, active, base_hop, state, current, empty_source)
@@ -1271,7 +1279,11 @@ local function default_origin(event, initializing, state, current, prepared_form
   end
   if state == nil and change and (change.old_version == PUBLISHED473_DEFAULT_ORIGINS.f200
       or change.old_version == PUBLISHED473_DEFAULT_ORIGINS.f210 or change.old_version == "5.0.20001" and new_selection) then
-    return older_default_origin(event, change, active, base_hop, state, current)
+    -- Unchanged addons and current editor history cannot authenticate paid
+    -- predecessor work. Reuse the all-force empty-worker preflight.
+    local idle_addons = target.id == "f210" and change.old_version == PUBLISHED473_DEFAULT_ORIGINS.f210
+      and not new_selection and published473_unchanged_base_addon_selection(event, change, active)
+    return older_default_origin(event, change, active, base_hop, state, current, idle_addons)
   end
   local engine_patch_valid = same_family_engine_patch(event)
   if not base_hop and not engine_patch_valid then
@@ -2212,7 +2224,7 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
           end
           if source.next_level ~= 4 or source.researched then
             recover_error(producer.kind == "published473-idle-default"
-              and "published473 startup-change source has earned worker levels"
+              and "published473 empty-worker source has earned worker levels"
               or "older MIR501 source requires every native worker4 to be empty")
           end
         end

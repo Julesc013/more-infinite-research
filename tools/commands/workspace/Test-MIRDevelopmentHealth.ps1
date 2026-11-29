@@ -2,8 +2,12 @@
 [CmdletBinding()]
 param(
   [string]$RepoRoot = '',
-  [ValidateSet('Report','Hook')][string]$Mode = 'Report',
+  [ValidateSet('Report','Hook','AdmitOutput')][string]$Mode = 'Report',
   [switch]$AsJson,
+  [string]$OutputPath = '',
+  [ValidateRange(0, [long]::MaxValue)][long]$PlannedBytes = 0,
+  [ValidateRange(0, [long]::MaxValue)][long]$OutstandingBytes = 0,
+  [scriptblock]$RunBatch,
   [ValidateRange(1, 60)][int]$MaxScanSeconds = 15,
   [ValidateRange(1, 100000)][int]$MaxEntriesPerRoot = 10000,
   [ValidateRange(1, 128)][int]$MaxWorktrees = 16,
@@ -199,6 +203,83 @@ if($Mode-eq'Hook'){
   $MaxScanSeconds=[Math]::Min($MaxScanSeconds,4);$MaxEntriesPerRoot=[Math]::Min($MaxEntriesPerRoot,512);$MaxWorktrees=[Math]::Min($MaxWorktrees,8);$MaxBranches=[Math]::Min($MaxBranches,64)
 }
 $repo=Resolve-MIRDevelopmentHealthRepoRoot -Candidate $RepoRoot
+if ($Mode -eq 'AdmitOutput') {
+  if ([string]::IsNullOrWhiteSpace($OutputPath) -or $PlannedBytes -le 0) { throw 'Output admission requires an output path and a positive byte allowance.' }
+  $ownership = Get-Item -LiteralPath (Join-Path $repo '.git') -Force
+  if (-not $ownership.PSIsContainer -or ($ownership.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw 'Admit output against the primary checkout so worktrees share one allocation.'
+  }
+
+  $target = [IO.Path]::GetFullPath($OutputPath, $repo)
+  $relative = [IO.Path]::GetRelativePath($repo, $target)
+  $kind = ($relative -split '[\\/]')[0]
+  if (-not ($kind.Equals('build', $comparison) -or $kind.Equals('dist', $comparison))) {
+    throw 'Output admission covers paths under the primary checkout build or dist directory.'
+  }
+  $directory = Join-Path $repo $kind
+  if ($relative -eq $kind) { throw 'Name a specific output inside the allocated directory.' }
+  for ($path = $target; -not $path.Equals($repo, $comparison); $path = [IO.Path]::GetDirectoryName($path)) {
+    if (Test-Path -LiteralPath $path) {
+      $item = Get-Item -LiteralPath $path -Force
+      if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Output path contains a reparse point.' }
+    }
+  }
+
+  $lock = $null
+  try {
+    if ($RunBatch) {
+      $lockPath = Join-Path $ownership.FullName 'mir-development-output.lock'
+      if (Test-Path -LiteralPath $lockPath) {
+        $item = Get-Item -LiteralPath $lockPath -Force
+        if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+          throw 'Output admission lock is unavailable.'
+        }
+      }
+      $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
+    }
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $usage = Get-MIRDevelopmentHealthBoundedDirectorySize -Root $directory -Stopwatch $clock -MaxMilliseconds ($MaxScanSeconds * 1000) -MaxEntries $MaxEntriesPerRoot
+    if (-not $usage.complete -or $usage.reparse_points_skipped) { throw "Cannot admit output with incomplete allocation accounting in $directory ($($usage.limit))." }
+    $allocation = if ($kind -eq 'build') { $BuildBudgetMiB * 1MB } else { $DistBudgetMiB * 1MB }
+    $required = [decimal]$PlannedBytes + $OutstandingBytes
+    if ($required + $usage.bytes -gt $allocation) {
+      throw "Output exceeds the fixed $kind allocation. Used $($usage.bytes) bytes, planned $PlannedBytes, reserved $OutstandingBytes, allocation $allocation."
+    }
+    $drivePath = if ($IsWindows) { [IO.Path]::GetPathRoot($directory) } else { $directory }
+    if (-not (Test-Path -LiteralPath $drivePath)) { $drivePath = $repo }
+    $available = [IO.DriveInfo]::new($drivePath).AvailableFreeSpace
+    if ($required + $MinimumFreeMiB * 1MB -gt $available) { throw 'Output would use the filesystem reserve.' }
+    $admission = [pscustomobject]@{ kind='MIRDevelopmentOutputAdmissionV1'; output=$target; planned_bytes=$PlannedBytes;
+      reserved_bytes=$OutstandingBytes; current_bytes=$usage.bytes; allocation_bytes=$allocation; free_bytes=$available }
+    if ($AsJson) { $admission | ConvertTo-Json -Compress } else { $admission }
+    if ($RunBatch) {
+      $batchError = $null
+      try { & $RunBatch } catch { $batchError = $_ }
+      $clock.Restart()
+      $after = Get-MIRDevelopmentHealthBoundedDirectorySize -Root $directory -Stopwatch $clock -MaxMilliseconds ($MaxScanSeconds * 1000) -MaxEntries $MaxEntriesPerRoot
+      $closeoutError = $null
+      $growth = [Math]::Max(0L, $after.bytes - $usage.bytes)
+      $freeAfter = [IO.DriveInfo]::new($drivePath).AvailableFreeSpace
+      if (-not $after.complete -or $after.reparse_points_skipped) {
+        $closeoutError = "Output closeout could not account for the allocated directory ($($after.limit))."
+      } elseif ($growth -gt $PlannedBytes -or ([decimal]$after.bytes + $OutstandingBytes) -gt $allocation -or
+          $freeAfter -lt ($MinimumFreeMiB * 1MB)) {
+        $closeoutError = "Output exceeded its admission. Growth $growth bytes, allowance $PlannedBytes, used $($after.bytes), allocation $allocation, free $freeAfter."
+      }
+      if ($closeoutError) {
+        if ($batchError) { throw [InvalidOperationException]::new($closeoutError, $batchError.Exception) }
+        throw $closeoutError
+      }
+      $closed = [pscustomobject]@{ kind='MIRDevelopmentOutputCloseoutV1'; output=$target; growth_bytes=$growth;
+        allocation_bytes=$allocation; current_bytes=$after.bytes; free_bytes=$freeAfter; batch_succeeded=($null -eq $batchError) }
+      if ($AsJson) { $closed | ConvertTo-Json -Compress } else { $closed }
+      if ($batchError) { throw $batchError }
+    }
+  } finally {
+    if ($null -ne $lock) { $lock.Dispose() }
+  }
+  return
+}
 $currentBranch=Get-MIRDevelopmentHealthCurrentBranch -Repository $repo;$dirty=Get-MIRDevelopmentHealthDirtyState -Repository $repo;$upstream=Get-MIRDevelopmentHealthUpstream -Repository $repo
 $includeUniqueCommitCounts = $Mode -ne 'Hook'
 $worktrees=Get-MIRDevelopmentHealthWorktrees -Repository $repo -CurrentRoot $repo -Limit $MaxWorktrees -OldDays $OldWorktreeDays -Now $NowUtc -IncludeUniqueCommitCounts $includeUniqueCommitCounts

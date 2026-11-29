@@ -80,6 +80,10 @@ Use the normal save-loading procedure for ordinary MIR updates within the same F
 2. Run `/mir-worker-storage-recovery prepare` as an administrator. Save the paused copy under a new name and exit. Advancing a simulation tick expires the preparation. Use `/mir-worker-storage-recovery cancel` to abandon it and restore the previous pause state.
 3. Open that copy with the matching MIR edition in Factorio 2.0.77. Check earned cargo, active and parked research, and the queue before saving under a new name.
 
+### Preparing a Space Exploration save
+
+For MIR 4.7.2 saves on Factorio 2.0.77 with Space Exploration 0.7.57, the preparation tool records the original recipes and research terms while the old mods are loaded. Keep the original save and use a copy with the original archives and startup settings. Keep the same selection for the move to MIR 5.0.31, then check earned bonuses and unfinished research before saving the successor separately. [Witnessed save preparation](development.md#prepare-a-witnessed-legacy-worker-save)
+
 ### Productivity providers and preferences
 
 - On Factorio 2.0.77 with the Base-game profile, a 0.01% recipe-productivity reward resolves to zero native bonus. The setting loads successfully; new levels add no productivity at that reward.
