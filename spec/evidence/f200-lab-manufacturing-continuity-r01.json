@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "kind": "MIRLabManufacturingContinuityEvidenceV1",
+  "status": "verified-protected-upgrade-ordinary-lab-payment-and-two-cold-loads",
+  "scope": "Factorio 2.0.77 Base and Total Productivity 2.0.5 with unchanged historical Lab manufacturing opt-in settings.",
+  "inputs": {
+    "engine_sha256": "D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B",
+    "base_info_sha256": "FE566A0B08B331D7CFBD13A5857D7F6F2414591EFA26723A6F8DBD3781AC4786",
+    "total_productivity_archive_sha256": "220B5078E4B2C0F036773A235831CF22EB936E9603A77FA330B61D19144063B2",
+    "startup_settings_sha256": "8CA8A6761C293B9BE8C2BCA40F366E48AF7ABD0EFE9919D010BF3F7865A9D3E6",
+    "published_mir_4_7_20003_sha256": "FBBA844DD04011A12BB6DA885745B0733AD37FAB181EAAD9EE4346B9B0D32647",
+    "published_mir_5_0_20029_sha256": "AE4F0F51460DDC11ABB27FF509051D2B1788356B5CE89C350633EEFD834B33BC"
+  },
+  "prototypes": {
+    "published_comparison_path": "build/qualification/mir529-manufacturing-productivity-r01/verified-paired-manufacturing.json",
+    "published_comparison_sha256": "3BB38E1EDD18500A28A35E9A0C59C6AD45DF57B1EEB815F577147CA45ED8BC7F",
+    "candidate_comparison_path": "build/qualification/mir529-lab-manufacturing-candidate-data-r01/verified-native-data-readback.json",
+    "candidate_comparison_sha256": "7CDA1791458ED849D8EDF25F5EA93631C65C077E8284C9B15D6FEC2BD322BDF0",
+    "technology": "mir-auto-prod-manufacturing-lab-1",
+    "historical_named_productivity_technologies_matching_effects_and_cost": 49,
+    "historical_worker_cargo": "675*1.5^(L-4), 60 seconds, five Base packs, +1 cargo",
+    "observation": "The published old package emitted Lab manufacturing, and both published packages withheld the assembler identity. The private data candidate added the exact historical lab prototype. All other native prototypes matched the published MIR 5.0.29 capture."
+  },
+  "legacy_source": {
+    "save_sha256": "66E7DC4EC6CC98C65311AA82EC8F4C5CF1E25D92729972DFB56B4CD0DF1E7FC9",
+    "terminal_sha256": "18734CF991ACF4BF0B8DC20AF241835E6A7C4883976E6D3D223CE1A666980898",
+    "custody_path": "build/qualification/legacy473-opt-in-lab-paid-world-r01/custody.json",
+    "custody_sha256": "2B60A55D750367F4E236DD2D2BE7FD5C2276F69CFD053EE5B60FEA0AA7E97DB6",
+    "observed": "Stock labs consumed 8000 of each pack, completed one ordinary level and earned +2% lab recipe productivity. The save has 16 paid units of 16000 at level 2 and gear research queued behind it."
+  },
+  "published_5_0_29_upgrade": {
+    "status": "native-worker-origin-refusal",
+    "terminal_sha256": "AD178404D4B3408C7E5026BD898D83DC3F560FCF2C8910572DA209871446FE36",
+    "startup_log_sha256": "03F9AFD1D7D72E4A62CED061A13263ACF36DA2597050A49CC55E364C6A9A71CD",
+    "custody_path": "build/qualification/legacy473-lab-paid-published529-adverse-r01/custody.json",
+    "custody_sha256": "7EC9DFB27F96FF0FDF9153600170628906D5FBB7C5A88109A793447E99F2E517",
+    "save_requests": 0,
+    "observation": "On configuration change, worker history rejected the unchanged selection before native research state could be read. The original save and direct library controls retained their hashes."
+  },
+  "source_layout_readback": {
+    "original_terminal_sha256": "AC6EA8858E259C734B2239BC5FC47F4D02DCF653B931399E9D7BE7C5EAAB5E1B",
+    "native_frame_sha256": "22B2FBDE6BEAEF905D86C58B09363028B093FD064EBA94487784CBF92F7496A0",
+    "adoption_path": "build/qualification/legacy473-lab-source-layout-r03/adopted-native-layout.json",
+    "adoption_sha256": "0119AF3D90834043C324CCF7B694E37260F41C111BD7840D14E813D4557EF1AE",
+    "save_requests": 0,
+    "observation": "The old package independently loaded the original save. Its 40 lab identities, positions, idle inventories, and force frame matched the first candidate readback. The terminal retains the wrapper refusal that counted an engine-generated scenario blueprint ZIP. The protected input, file type, dedicated saves directory and native log established zero new game saves."
+  },
+  "integrated_candidate": {
+    "commit": "51ece9a339538ac62884b6169be346d83637c9d6",
+    "player_tree": "324ffb0185ca176f1cfe5e99aa322bb0a3444d09",
+    "archive_sha256": "FE129F47458DD0E0363FD0C70FEF69C9863321077DF38EA17E8FA31D401688BB",
+    "package_record_sha256": "19E3252E722461F166D93C29268ADDFF229D553AD08798FF0AD4D91D4D0D5C04",
+    "first_packet_sha256": "33103FC5D7541313C529B1F6005ED30F4ABEEF6FA474E7DA958B272C9DA593FA",
+    "first_terminal_sha256": "63E66E05B2F8EAF7B2965ED3F686C58BA15510678A1EB68F4D9422E63CE298B8",
+    "first_native_readback_sha256": "C2E08A50344180A94CB27B2B6B1A93F5DAB0B1043D7F4E8A56386F0928B15AC7",
+    "first_custody_path": "build/qualification/legacy473-lab-paid-candidate-fe129f47-r01/custody.json",
+    "first_custody_sha256": "C1F5D1595010A2E01778F456941AEDA9D5018B27DDEF3EF5474C5D84BAE51CD3",
+    "first_observation": "The server entered InGame and the readback retained the historical identity, 16 paid units, +2% bonus, and queue order. The fixture stopped before further gameplay or saving because it compared the requested integer coordinates with the native positions of the 40 labs.",
+    "second_packet_sha256": "39138B43A088E373A5FE32D50FF8E7DC80D3C6BC0E215DF14D1E7CE7C7EDB1C9",
+    "second_terminal_sha256": "34E12ED9D784662100A374A5CAA8D25EB656727177361288E9C9823D6A737D3E",
+    "second_custody_path": "build/qualification/legacy473-lab-paid-candidate-fe129f47-r03/custody.json",
+    "second_custody_sha256": "B77F0618DC4BB492A464AE237AD848A1258F6BDF27003BDF8DDAA49E33FE31DC",
+    "second_before_verification_sha256": "F6FDABC56DC4F3B9903B9985B4F2CB1B36822EEC62643B6A00FA2BEB87FAD08F",
+    "second_observation": "The candidate passed the initial state and source-layout checks. The fixture's native completion callback supplied its process start object instead of the Lua setup command. Factorio rejected that command and the runner restored the library without a new save.",
+    "third_packet_sha256": "332ACE1966B3ACD83599B2384B2D6A1C18EB79EC8927CD0AEE8AF4DA65538AE2",
+    "third_terminal_sha256": "02350C9F01745453F92344A16B6699D181E73B11D75245DC8C7B909B5813A80E",
+    "third_custody_path": "build/qualification/legacy473-lab-paid-candidate-fe129f47-r04/custody.json",
+    "third_custody_sha256": "5089E1BAED4FB309035E9A3D9B1E756DC4938A34356644B7E8C49C9CCD69116E",
+    "third_observation": "The candidate again retained the protected state. The setup command inserted one of each science pack into lab 7. The fixture did not arm its first poll and timed out before a readback or save."
+  },
+  "native_replay": {
+    "packet_sha256": "84CA6FB24CC4154EC1343428A4DCC24FA864E442FBE544A39F1FE9091CC308F0",
+    "terminal_sha256": "1B218AA6305C6C5F0F5307536DD39DFB7DE9150AF8E2B177A1A08079A5E5E26C",
+    "custody_path": "build/qualification/legacy473-lab-paid-candidate-fe129f47-r05/custody.json",
+    "custody_sha256": "1F1A9433D8DB837CDD537E04F9815540962ACF486E23E18359E13E2D2303616D",
+    "readback_path": "build/qualification/legacy473-lab-paid-candidate-fe129f47-r05/verified-native-readback.json",
+    "readback_sha256": "0722659C281B7CC8401789A228F9944DAAD3590316C1A8F6AA1A00D2BF33AA52",
+    "custody_members": 56,
+    "before_readback_sha256": "47AAC7147B8759A7E4CF6407897C9E89AD79D0128CC0DB810A8FC907A87B0B27",
+    "after_readback_sha256": "2FA141980390BC593919A2CC42009FC367403BF9E41C56F9C4EB59CE91287C5A",
+    "successor_save_sha256": "9EEF1AB9273C29B2ECBE06E497C54A54A70C1FBE3DAFD81124A2EA141728B5BD",
+    "cold1_readback_sha256": "33CD5D204EDC7D95A6B632B77C847AC1E08635D90F1A20610F1935EE87E9BFD3",
+    "cold2_readback_sha256": "E8017360756E08162EE64835D20119FE350BE24391817D4C55ECF971057CD14C",
+    "cold_ticks": [10922, 10922],
+    "observed": "The integrated package retained 16 of 16000 paid units, +2% lab productivity, the ordered gear follower, 40 existing stock labs and the control force. The stock lab spent one of each pack and advanced the native paid state to 17. Both independent cold loads matched the successor frame. The governor admitted the first cold load after 25 temporary commit-memory refusals. Original hashes and direct-library controls matched after the run.",
+    "limits": "The exact unchanged opt-in route is qualified on the private package. Invested worker cargo, simultaneous provider or startup changes, other Factorio lines, crafted output, multiplayer and performance retain separate acceptance."
+  }
+}

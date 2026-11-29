@@ -19,6 +19,7 @@ local native_credit_groups
 local native_credit_scalars
 local finite_research_speed_provider
 local worker_storage
+local lab_manufacturing
 local admission_facts = {}
 if modern_target then
   local native_data = prototypes and prototypes.mod_data
@@ -43,6 +44,8 @@ if modern_target then
     foreign_technology_prototypes = {}
     local creators = {}
     local names = modern.continuation_names(script and script.active_mods)
+    local lab_id = require("compatibility.automatic_productivity").lab_technology_id
+    if live_technologies[lab_id] ~= nil then names[#names + 1] = lab_id end
     if admission_facts.worker_default_split then
       names[#names + 1] = "mir-worker-storage-default-4"
       names[#names + 1] = "mir-worker-storage-head-4"
@@ -77,6 +80,9 @@ if modern_target then
           foreign_technology_prototypes[name] = existing
         end
       end
+    end
+    if creators[lab_id] == "more-infinite-research" then
+      lab_manufacturing = require("compatibility.modern_catalogue.lab_manufacturing").definition
     end
     if admission_facts.worker_default_split then
       local tail, head = live_technologies["mir-worker-storage-default-4"], live_technologies["mir-worker-storage-head-4"]
@@ -181,6 +187,7 @@ catalogue.prepare(foreign_technology_prototypes, withheld_native_owners, finite_
 function M.declared()
   local rows = catalogue.declared(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
     admission_facts.worker_default_split)
+  if lab_manufacturing then rows[#rows + 1] = catalogue.generated_definition_row(lab_manufacturing) end
   if native_adoptions == nil or next(native_adoptions) == nil then return rows end
   for _, row in ipairs(rows) do
     local adoption = native_adoptions and native_adoptions[row.id]

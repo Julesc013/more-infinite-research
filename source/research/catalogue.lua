@@ -109,6 +109,11 @@ local function generated_row(id, family, order, locale, recipe)
     ownership_kind="authored_generated", legacy_binding=historical_binding("generated-stream", "emit")}
 end
 
+function M.generated_definition_row(definition)
+  return generated_row(definition.id or ("recipe-prod-" .. definition.key .. "-1"), definition.family,
+    definition.order, locale_key(definition.localised_name), first_recipe(definition))
+end
+
 local function imersite_rows()
   local contract = require("research.k2_imersite")
   local settings = stream_settings(contract.stream)
@@ -244,9 +249,7 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
     runtime_private_credit_ids["recipe-prod-" .. definition.key .. "-1"] = true
   end
   for index = 1, #selected.definitions do
-    local definition = selected.definitions[index]
-    rows[#rows + 1] = generated_row("recipe-prod-" .. definition.key .. "-1", definition.family,
-      definition.order, locale_key(definition.localised_name), first_recipe(definition))
+    rows[#rows + 1] = M.generated_definition_row(selected.definitions[index])
   end
   if active_mods["atan-air-scrubbing"] or active_mods["atan-ash"] then
     if require("compatibility.atan_profile").select(active_mods, require("platform.target")) then

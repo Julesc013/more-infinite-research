@@ -100,7 +100,7 @@ function M.technology(definition, values)
   -- its authored default rather than publishing that sentinel to Factorio.
   if time == 0 then time = definition.tuning and definition.tuning.research_time end
   local output = {
-    type = "technology", name = "recipe-prod-" .. definition.key .. "-1",
+    type = "technology", name = definition.id or ("recipe-prod-" .. definition.key .. "-1"),
     icons = icons(definition), localised_name = copy(definition.localised_name),
     localised_description = copy(definition.localised_description), level = 1,
     upgrade = true, max_level = "infinite", order = definition.order,
