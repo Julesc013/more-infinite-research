@@ -1391,6 +1391,11 @@ local function technology_values(frame)
     saved_progress=frame.saved_progress, count=frame.count}
 end
 
+local function same_queue_work(expected, observed)
+  return expected.current == observed.current and expected.current_progress == observed.current_progress
+    and equal_plain(expected.queue, observed.queue) and equal_plain(expected.queued_saved, observed.queued_saved)
+end
+
 local function frame_values(frame, queue_frame)
   local values = technology_values(frame)
   queue_frame = queue_frame or frame
@@ -3567,7 +3572,8 @@ local function apply_preparation(preparation, before_apply)
       local current = snapshot(force, recovery.canonical)
       local private = snapshot(force, recovery.id, current)
       if storage[KEY] ~= preparation.prior_state or storage[OWNER_KEY] ~= nil
-          or native_bonus(force) ~= plan.bonus or not equal_plain(frame_values(current), frame_values(frame))
+          or native_bonus(force) ~= plan.bonus or not same_queue_work(frame, current)
+          or not equal_plain(technology_values(current), technology_values(frame))
           or not equal_plain(technology_values(private), technology_values(plan.private)) then
         recover_error("native worker work changed after preparation preflight; reload the original copy")
       end
@@ -3598,7 +3604,8 @@ local function apply_preparation(preparation, before_apply)
     -- A researched row's observed cost was for the previous level.
     if plan.source.researched then expected.count = actual.count end
     if item.force ~= plan.force or native_bonus(item.force) ~= plan.bonus
-        or not equal_plain(expected, frame_values(actual))
+        or not same_queue_work(expected, actual)
+        or not equal_plain(technology_values(expected), technology_values(actual))
         or source.next_level ~= 4 or source.researched or source.saved_progress ~= 0 or source.occurrences ~= 0
         or source.enabled ~= plan.source.enabled or source.visible ~= plan.source.visible then
       recover_error("preparation did not preserve native work; reload the original copy")
@@ -3753,17 +3760,23 @@ local function resume_provider_queue(force, route, before_apply)
     record_queued_completion(technology, technology.level, occurrences, ready)
   end
   if frames[merged.current] then merged.queued_saved[merged.current] = 0 end
+  local bonus = native_bonus(force)
   before_apply()
   for name, frame in pairs(frames) do frame.technology.enabled = pending.technologies[name].enabled end
   assign_queue(force, merged)
-  local settled
+  local settled = snapshot(force, recovery.id)
+  if not same_queue_work(merged, settled) or native_bonus(force) ~= bonus then
+    recover_error("resumed provider queue changed native work; reload the original copy")
+  end
   for name, previous in pairs(pending.technologies) do
     local actual = snapshot(force, name, settled)
-    settled = actual
     local paid = actual.current == name and actual.current_progress or actual.saved_progress
     if paid ~= previous.saved_progress or actual.occurrences ~= occurrences[name] then
       recover_error("resumed provider queue changed paid work: " .. name)
     end
+  end
+  if storage[REMOVAL_KEY] ~= saved or saved.forces[force.index] ~= pending then
+    recover_error("parked provider research history changed during resumption; reload the original copy")
   end
   saved.forces[force.index] = nil
   if next(saved.forces) == nil then storage[REMOVAL_KEY] = nil end
