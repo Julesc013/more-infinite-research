@@ -348,6 +348,41 @@ class AutomaticFamilyNonEmissionTests(unittest.TestCase):
           assert(declaration("another-mod") == nil, "MIR adopted a foreign prototype by name")
         ''')
 
+    def test_factorio_21_lab_manufacturing_accepts_science_items(self):
+        lua = _load_generator_harness()
+        lua.execute(r'''
+          local target = require("platform.target")
+          assert(target.id == "f210" and target.recipe_probability == "independent_probability")
+          local lab_id = "mir-auto-prod-manufacturing-lab-1"
+          local science = {"automation-science-pack", "logistic-science-pack",
+            "chemical-science-pack", "production-science-pack"}
+
+          local function emitted_lab(probability)
+            mods = {base="2.1.23"}
+            local startup = defaults()
+            startup["mir-automatic-create-research"].value = true
+            startup["mir-automatic-require-reviewed-data"].value = false
+            settings, data, helpers, log = {startup=startup}, full_world(mods), nil, function() end
+            for _, name in ipairs(science) do
+              data.raw.item[name] = {type="item", name=name}
+              data.raw.tool[name] = nil
+            end
+            data.raw.item.lab = {place_result="lab"}
+            data.raw.lab.lab = {inputs=science}
+            data.raw.recipe.lab = {type="recipe", name="lab", allow_productivity=true,
+              ingredients={{type="item", name="electronic-circuit", amount=10}},
+              results={{type="item", name="lab", amount=1, independent_probability=probability}}}
+            dofile(data_final_path)
+            for _, row in ipairs(data.emitted) do
+              if row.name == lab_id then return row end
+            end
+          end
+
+          assert(emitted_lab(1), "Factorio 2.1 science items must admit deterministic Lab research")
+          assert(emitted_lab(nil), "The omitted probability must admit deterministic Lab research")
+          assert(emitted_lab(0.5) == nil, "A random Lab recipe must stay ineligible")
+        ''')
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
