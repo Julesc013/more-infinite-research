@@ -29,6 +29,18 @@ class PublicReleaseTests(unittest.TestCase):
         self.frozen.mkdir()
         self.commit, self.tree, self.head = "1" * 40, "2" * 40, "3" * 40
         self.remote_head = self.head
+        self.main_head = self.commit
+        self.main_runs = [
+            {"check_suite_id": suite_id, "head_sha": self.commit, "head_branch": "main", "event": "push",
+             "path": path}
+            for suite_id, path in ((10, ".github/workflows/branch-policy.yml"), (11, ".github/workflows/validate.yml"))
+        ]
+        self.main_checks = [
+            {"id": index, "head_sha": self.commit, "name": name, "app": {"slug": "github-actions"},
+             "check_suite": {"id": 10 if name == "branch-policy" else 11},
+             "status": "completed", "conclusion": "success"}
+            for index, name in enumerate(("branch-policy", "verification-plan", "native-tooling-controls", "host-controls"), 1)
+        ]
         self.status = b""
         self.direct_tag = {"type": "commit", "sha": self.commit}
         self.tag_object = self.direct_tag
@@ -84,6 +96,7 @@ class PublicReleaseTests(unittest.TestCase):
             ("remote", "get-url", "origin"): f"git@github.com:{readback.REPOSITORY}.git".encode(),
             ("branch", "--show-current"): b"dev", ("rev-parse", "HEAD"): self.head.encode(),
             ("ls-remote", "--heads", "origin", "refs/heads/dev"): f"{self.remote_head}\trefs/heads/dev".encode(),
+            ("ls-remote", "--heads", "origin", "refs/heads/main"): f"{self.main_head}\trefs/heads/main".encode(),
             ("status", "--porcelain=v1", "--untracked-files=normal"): self.status,
         }[args]
 
@@ -97,6 +110,8 @@ class PublicReleaseTests(unittest.TestCase):
                 f"git/ref/tags/{self.tag}": {"object": self.tag_object},
                 "git/tags/" + "4" * 40: {"object": self.direct_tag},
                 "releases/34": self.public,
+                f"actions/runs?branch=main&event=push&head_sha={self.commit}&per_page=25": {"workflow_runs": self.main_runs},
+                f"commits/{self.commit}/check-runs?filter=latest&per_page=100": {"check_runs": self.main_checks},
             }
             return Response(json.dumps(metadata[endpoint]).encode())
         return Response(self.downloads[url.rsplit("/", 1)[1]])
@@ -130,6 +145,7 @@ class PublicReleaseTests(unittest.TestCase):
         receipt = self.frozen / "draft-receipt"
         with (patch.object(readback, "_git", self.fake_git),
               patch.object(readback, "_confirm_draft_account") as account,
+              patch.object(readback, "urlopen", self.fake_http),
               patch.object(readback, "_draft_metadata", metadata),
               patch.object(readback.subprocess, "run", download)):
             try:
@@ -143,12 +159,45 @@ class PublicReleaseTests(unittest.TestCase):
         result = self.verify_draft()
         self.assertEqual(result["status"], "complete-draft-bytes-verified")
         self.assertEqual(result["assets"], len(self.assets))
+        self.assertEqual(result["promotion_checks"], {check["name"]: check["id"] for check in self.main_checks})
         self.assertEqual({path.name: path.read_bytes() for path in Path(result["downloads"]).iterdir()}, self.assets)
         self.assertFalse(self.destination.exists())
 
     def test_private_draft_requires_draft_state_before_download(self):
         with self.assertRaisesRegex(ValueError, "draft identity"):
             self.verify_draft(draft=False)
+        self.assert_no_asset_downloads()
+
+    def test_private_draft_requires_success_on_latest_post_merge_check(self):
+        prior = self.main_checks[-1]
+        self.main_checks.append({**prior, "id": 27, "status": "in_progress", "conclusion": None})
+        with self.assertRaisesRegex(ValueError, "host-controls.*in_progress"):
+            self.verify_draft()
+        self.assert_no_asset_downloads()
+        self.assertFalse((self.frozen / "draft-receipt").exists())
+
+    def test_private_draft_requires_checks_on_the_exact_promoted_commit(self):
+        self.main_checks[-1]["head_sha"] = self.head
+        with self.assertRaisesRegex(ValueError, "host-controls.*missing"):
+            self.verify_draft()
+        self.assert_no_asset_downloads()
+
+    def test_private_draft_requires_main_push_checks_even_at_the_same_sha(self):
+        self.main_runs[1].update(head_branch="release/promotion", event="pull_request")
+        with self.assertRaisesRegex(ValueError, "verification-plan.*missing"):
+            self.verify_draft()
+        self.assert_no_asset_downloads()
+
+    def test_private_draft_requires_the_expected_workflow(self):
+        self.main_runs[1]["path"] = ".github/workflows/unrelated.yml"
+        with self.assertRaisesRegex(ValueError, "verification-plan.*missing"):
+            self.verify_draft()
+        self.assert_no_asset_downloads()
+
+    def test_private_draft_requires_current_main(self):
+        self.main_head = self.head
+        with self.assertRaisesRegex(ValueError, "remote main"):
+            self.verify_draft()
         self.assertEqual(self.requests, [])
 
     def test_same_size_draft_byte_mismatch_has_no_verified_receipt(self):
