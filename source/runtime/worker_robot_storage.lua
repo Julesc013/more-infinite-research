@@ -2237,6 +2237,34 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     already_owned=owned ~= nil and not moved, changed=changed, record=record}
 end
 
+local function require_current_engine_checkpoint(plan, force_index)
+  local message = "worker engine checkpoint changed during native transfer"
+  local current = storage[engine_checkpoint.key]
+  if plan.from_preparation_mod then
+    if current ~= nil then recover_error("worker preparation conflicts with a saved engine checkpoint") end
+    current = engine_checkpoint.read_legacy_preparation(plan.event, target)
+  elseif current ~= plan.checkpoint then
+    recover_error(message)
+  end
+  local expected = plan.checkpoint_snapshot
+  if not force_index then
+    if not equal_plain(current, expected) then recover_error(message) end
+    return
+  end
+  -- Before another force's setters, check the shared checkpoint fields and
+  -- the row those setters consume. The full checkpoint is checked at commit.
+  if type(current) ~= "table" or type(current.forces) ~= "table"
+      or not equal_plain(current.forces[force_index], expected.forces[force_index]) then
+    recover_error(message)
+  end
+  for field, value in pairs(expected) do
+    if field ~= "forces" and not equal_plain(current[field], value) then recover_error(message) end
+  end
+  for field in pairs(current) do
+    if expected[field] == nil then recover_error(message) end
+  end
+end
+
 function M.apply_default_owner_transfer(plan)
   if type(plan) ~= "table" or plan.kind ~= "default-native-owner-transfer" then recover_error("invalid default transfer plan") end
   local fresh = M.plan_default_owner_transfer(plan.event, nil, plan.initializing, plan.context)
@@ -2292,6 +2320,7 @@ function M.apply_default_owner_transfer(plan)
         require_current_transfer(fresh, item, fresh.context.finished_force == item.force.index,
           fresh.prior_owner ~= nil and fresh.context.configuration == true,
           item.source, item.destination, item.public ~= item.source and item.public, item.legacy)
+        if fresh.checkpoint then require_current_engine_checkpoint(fresh, item.force.index) end
       end
       local departure = item.departure
       if departure and (storage[REMOVAL_KEY] ~= fresh.removal or not equal_plain(fresh.removal, fresh.removal_snapshot)
@@ -2408,16 +2437,7 @@ function M.apply_default_owner_transfer(plan)
     game.tick_paused = archived.was_paused
   end
   if fresh.checkpoint then
-    local current = storage[engine_checkpoint.key]
-    if fresh.from_preparation_mod then
-      if current ~= nil then recover_error("worker preparation conflicts with a saved engine checkpoint") end
-      current = engine_checkpoint.read_legacy_preparation(fresh.event, target)
-    elseif current ~= fresh.checkpoint then
-      recover_error("worker engine checkpoint changed during native transfer")
-    end
-    if not equal_plain(current, fresh.checkpoint_snapshot) then
-      recover_error("worker engine checkpoint changed during native transfer")
-    end
+    require_current_engine_checkpoint(fresh)
     if not fresh.from_preparation_mod then storage[engine_checkpoint.key] = nil end
     game.tick_paused = fresh.checkpoint.was_paused
   end

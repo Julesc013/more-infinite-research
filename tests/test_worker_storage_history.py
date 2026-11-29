@@ -4200,7 +4200,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
     def test_472_se_checkpoint_authenticates_the_paid_native_frame(self):
         cases = ("matching", "same-version wrong price", "missing active work", "changed queue",
                  "planned conquest bonus", "different conquest bonus", "missing conquest plan",
-                 "preparation mod", "missing preparation", "changed preparation selection")
+                 "preparation mod", "missing preparation", "changed preparation selection",
+                 "later checkpoint row", "later preparation row", "later checkpoint pause")
         for case in cases:
             with self.subTest(case=case):
                 lua = self.published472_se_world()
@@ -4281,8 +4282,9 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   writes = 0
                   local ok,plan = pcall(history.default_owner_preflight,older_event("4.7.20002"),nil,true,planned)
                   assert(writes == 0 and same(before,all_frames()) and storage[checkpoint.key] == stored)
+                  local changed_during_apply = checkpoint_case:sub(1,6) == "later "
                   if checkpoint_case ~= "matching" and checkpoint_case ~= "planned conquest bonus"
-                      and checkpoint_case ~= "preparation mod" then
+                      and checkpoint_case ~= "preparation mod" and not changed_during_apply then
                     local reason = checkpoint_case == "same-version wrong price" and "work contract differs"
                       or check_conquest and "worker cargo changed"
                       or from_preparation and "the worker preparation is missing or its mod selection changed"
@@ -4293,6 +4295,25 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   end
                   assert(ok,plan)
                   assert(plan.record.producer.kind == "published472-se-default")
+                  if changed_during_apply then
+                    local untouched = frame(detached)
+                    local changed = false
+                    after_first_level_write(player.technologies[ORDINARY], function()
+                      changed = true
+                      if checkpoint_case == "later checkpoint pause" then
+                        saved.was_paused = not saved.was_paused
+                      else
+                        saved.forces[detached.index].saved_progress = .71
+                      end
+                    end)
+                    local applied, message = pcall(history.default_owner_apply,plan)
+                    assert(changed and not applied and tostring(message):find(
+                      "worker engine checkpoint changed during native transfer",1,true),tostring(message))
+                    assert(same(frame(detached),untouched),"later force wrote before authenticating its checkpoint")
+                    assert(storage[checkpoint.key] == stored and storage[OWNER_KEY] == nil)
+                    assert(not history.default_owner_mutating{force=player})
+                    return
+                  end
                   assert(history.default_owner_apply(plan))
                   assert(storage[checkpoint.key] == nil and storage[OWNER_KEY] ~= nil)
                   assert(player.current_research.name == ORDINARY and player.current_research.research_unit_count == 10251)
