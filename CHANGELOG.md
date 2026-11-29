@@ -4,6 +4,15 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.33] - 2026-11-30
+
+### Bugfixes
+
+- Verify unrelated active and parked research before clearing a restored worker cargo queue record.
+- Recheck archived worker cargo before changing each force when a removed provider returns, including forces reset during its absence.
+- Recheck all affected forces before recording a legacy worker cargo preparation.
+- Use shared edition and version checks when restoring a Factorio 1.1 worker cargo checkpoint on Factorio 2.0.
+
 ## [5.0.32] - 2026-11-29
 
 ### Bugfixes

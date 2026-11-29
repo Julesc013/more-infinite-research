@@ -335,6 +335,50 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           assert(player.worker_robots_storage_bonus==bonus)
         ''')
 
+    def test_preparation_stops_before_overwriting_a_later_forces_changed_work(self):
+        for opponent in ("queued work", "private holder"):
+            with self.subTest(opponent=opponent):
+                self.setUp()
+                self.lua.globals().opponent = opponent
+                self.lua.execute(r'''
+                  seed()
+                  local mt = getmetatable(player)
+                  local write = mt.__newindex
+                  mt.__newindex = function(force, key, value)
+                    write(force, key, value)
+                    if key == "research_queue" then
+                      if opponent == "queued work" then
+                        suspended.research_progress = .69
+                      else
+                        suspended.technologies[ID].saved_progress = .16
+                      end
+                    end
+                  end
+                  local ok, failure = pcall(history.command, {parameter="prepare"}, nil)
+                  assert(not ok and tostring(failure):find("changed after preparation preflight", 1, true), tostring(failure))
+                  assert(tostring(failure):find("reload the original", 1, true))
+                  assert(storage.mir_worker_storage_route == nil and #messages == 0)
+                  assert(suspended.current_research.name == OTHER and suspended.research_queue[2].name == CANONICAL)
+                  assert(suspended.technologies[CANONICAL].level == 7 and suspended.technologies[CANONICAL].saved_progress == .27)
+                  assert(suspended.research_progress == (opponent == "queued work" and .69 or .42))
+                  assert(suspended.technologies[ID].saved_progress == (opponent == "private holder" and .16 or 0))
+                ''')
+
+    def test_preparation_does_not_record_a_transfer_when_active_work_was_not_retained(self):
+        self.lua.execute(r'''
+          seed()
+          local mt = getmetatable(suspended)
+          local write = mt.__newindex
+          mt.__newindex = function(force, key, value)
+            if key == "research_progress" then value = 0 end
+            write(force, key, value)
+          end
+          local ok, failure = pcall(history.command, {parameter="prepare"}, nil)
+          assert(not ok and tostring(failure):find("preparation did not preserve native work", 1, true), tostring(failure))
+          assert(tostring(failure):find("reload the original", 1, true))
+          assert(storage.mir_worker_storage_route == nil and #messages == 0)
+        ''')
+
     def test_prepare_refuses_unavailable_or_truncated_queues_before_any_force_writes(self):
         for incomplete in ("unavailable", "hole"):
             with self.subTest(incomplete=incomplete):
@@ -3784,6 +3828,42 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                   assert(writes==0 and storage[removal_key]==archived_removal)
                 ''')
 
+    def test_provider_return_revalidates_archived_and_reset_forces_before_their_writes(self):
+        for reset in (False, True):
+            with self.subTest(reset=reset):
+                during_absence = self.ABSENT_NATIVE_RESET + r'''
+                  native_reset(detached)
+                  assert(history.default_owner_on_force_reset{force=detached})
+                ''' if reset else None
+                lua = self.returned_provider_world(during_absence)
+                lua.globals().reset = reset
+                lua.execute(r'''
+                  local archive = storage[removal_key]
+                  local owner, quota = storage[OWNER_KEY], storage.mir_worker_storage_route
+                  assert((archive.forces[detached.index] == nil) == reset)
+                  assert(detached.index == suspended.index + 1)
+                  local plan, legacy = delegate(return_event, provider_route(5))
+                  local later = frame(detached)
+                  local earlier_writes, later_writes = 0, 0
+                  after_first_level_write(suspended.technologies[ID], function()
+                    if reset then
+                      archive.detached[detached.index] = {}
+                    else
+                      archive.forces[detached.index].technologies[tier6].saved_progress = .5
+                    end
+                    earlier_writes = earlier_writes + 1
+                  end)
+                  after_first_level_write(detached.technologies[ID], function()
+                    later_writes = later_writes + 1
+                  end)
+                  local ok, message = pcall(history.default_owner_apply, plan)
+                  assert(not ok and earlier_writes == 1 and later_writes == 0, tostring(message))
+                  assert(tostring(message):find("archived provider work changed during another force's transfer", 1, true))
+                  assert(same(frame(detached), later) and not history.default_owner_mutating{force=suspended})
+                  assert(storage[OWNER_KEY] == owner and storage.mir_worker_storage_route == quota)
+                  assert(not pcall(history.apply, legacy) and storage[removal_key] == archive)
+                ''')
+
     def test_provider_return_retains_a_dependent_behind_its_queued_prerequisite(self):
         self.returned_provider_world().execute(r'''
           local old = archived_removal.forces[player.index]
@@ -3851,6 +3931,29 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(storage[removal_key]==nil and #player.research_queue==1)
           assert(player.current_research.name==tier5 and player.research_progress==.1875)
           assert(player.technologies[tier5].saved_progress==0)
+        ''')
+
+    def test_resuming_parked_provider_work_checks_the_unrelated_active_research(self):
+        self.returned_provider_world().execute(r'''
+          local prerequisite = {name="provider-unlock", researched=false}
+          player.technologies[tier5].prerequisites = {prerequisite}
+          local plan, legacy = delegate(return_event, provider_route(5))
+          assert(history.default_owner_apply(plan)); history.apply(legacy)
+          local pending = storage[removal_key]
+          local message_count = #messages
+          assert(pending and player.research_progress == .41)
+          prerequisite.researched = true
+          local mt = getmetatable(player)
+          local write = mt.__newindex
+          mt.__newindex = function(force, key, value)
+            if key == "research_progress" then value = 0 end
+            write(force, key, value)
+          end
+          local ok, failure = pcall(history.command, {parameter="resume player"}, provider_route(5))
+          assert(not ok and tostring(failure):find("resumed provider queue changed native work", 1, true), tostring(failure))
+          assert(tostring(failure):find("reload the original", 1, true))
+          assert(storage[removal_key] == pending and pending.forces[player.index] and #messages == message_count)
+          assert(player.current_research.name == OTHER and player.technologies[tier5].saved_progress == .1875)
         ''')
 
     def test_provider_return_queue_weaves_saved_positions_without_reordering_current_work(self):
@@ -6057,6 +6160,16 @@ class WorkerDefaultEditionContinuityTests(unittest.TestCase):
                   for _, version in ipairs(future_versions) do
                     saved.producer.new_version = version
                     local ok, message = pcall(history.default_owner_preflight, event, nil, true)
+                    assert(not ok and tostring(message):find("unknown default native-owner producer", 1, true))
+                    assert(storage[OWNER_KEY] == saved and writes == 0 and same(before, all_frames()))
+                  end
+                  if target.id == "f200" then
+                    saved.producer = {kind="f110-prepared-default", old_version="5.0.11029", new_version=previous_version}
+                    history.default_owner_on_load()
+                    saved.producer = {kind="f110-prepared-default", old_version="5.1.11000", new_version=candidate_version}
+                    history.default_owner_on_load()
+                    saved.producer.old_version = "5.1.11001"
+                    local ok, message = pcall(history.default_owner_on_load)
                     assert(not ok and tostring(message):find("unknown default native-owner producer", 1, true))
                     assert(storage[OWNER_KEY] == saved and writes == 0 and same(before, all_frames()))
                   end

@@ -38,20 +38,25 @@ function Resolve-MIR441LinuxObservationFailureCode {
 
 function Invoke-MIR441LinuxResourceObservation {
   param(
-    [Parameter(Mandatory)][ValidateSet('snapshot','mount-identity','process-identity','process-tree')][string]$Operation,
+    [Parameter(Mandatory)][ValidateSet('snapshot','mount-identity','storage-usage','process-identity','process-tree')][string]$Operation,
     [int]$ProcessId=0,
     [int64]$RootStartTicks=0,
     [int64]$SessionId=0,
-    [string]$Path=''
+    [string]$Path='',
+    [ValidateSet('control','data','library')][string]$StorageRole
   )
   if(-not$IsLinux){throw '[mir441-resource-linux-required]'}
   $python=Get-Command python3 -ErrorAction SilentlyContinue
   $helper=Join-Path $PSScriptRoot 'LinuxResourceObservation.py'
   if($null-eq$python-or-not(Test-Path -LiteralPath $helper -PathType Leaf)){throw '[mir441-resource-linux-observer-unavailable]'}
   $arguments=[Collections.Generic.List[string]]::new();[void]$arguments.Add($Operation)
-  if($Operation-ceq'mount-identity'){
+  if($Operation -cin @('mount-identity','storage-usage')){
     if([string]::IsNullOrWhiteSpace($Path)){throw '[mir441-resource-linux-mount-identity]'}
     [void]$arguments.Add('--path');[void]$arguments.Add($Path)
+    if($Operation -ceq 'storage-usage'){
+      if(-not $StorageRole){throw '[mir441-linux-storage-usage]'}
+      [void]$arguments.Add('--storage-role');[void]$arguments.Add($StorageRole)
+    }
   }elseif($Operation-cne'snapshot'){
     if($ProcessId-le0){throw '[mir441-resource-linux-process-identity]'}
     [void]$arguments.Add('--pid');[void]$arguments.Add([string]$ProcessId)

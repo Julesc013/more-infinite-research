@@ -22,21 +22,15 @@ function Resolve-MIRLinuxWritePath {
   return $full
 }
 
-function Get-MIRLinuxLibraryControlBytes {
-  param([Parameter(Mandatory)][string]$Path)
-  [int64]$bytes=0
-  # Do not enumerate or charge the dependency archive collection.
-  foreach($name in @('mod-list.json','mod-settings.dat','mod-settings.json','.mir-active-profile.json')){
-    foreach($suffix in @('','.mir-new')){
-      $file=Join-Path $Path ($name+$suffix)
-      if(Test-Path -LiteralPath $file){
-        $item=Get-Item -LiteralPath $file -Force -ErrorAction Stop
-        if($item -isnot [IO.FileInfo] -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw '[mir-linux-storage-library-control]'}
-        $bytes += $item.Length
-      }
-    }
+function Get-MIRLinuxWriteUsage {
+  param([Parameter(Mandatory)][string]$Path,[Parameter(Mandatory)][string]$Role)
+  $sample=Invoke-MIR441LinuxResourceObservation -Operation storage-usage -Path $Path -StorageRole $Role
+  if(-not $sample.usage.complete){
+    if($Role -ceq 'library'){throw '[mir-linux-storage-library-control]'}
+    $detail=[ordered]@{root_role=$Role;usage=$sample.usage}
+    throw ('[mir441-resource-output-scan-incomplete] '+($detail|ConvertTo-Json -Depth 3 -Compress))
   }
-  return $bytes
+  return $sample
 }
 
 function Read-MIRLinuxWriteStorage {
@@ -79,14 +73,24 @@ function Read-MIRLinuxWriteStorage {
       $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
       if(Test-MIR441PathContained -Root $repo -Path $full -AllowEqual){throw '[mir-linux-storage-data-external]'}
     }
-    # A governed child revalidates its parent's plans after preparation has
-    # written files. Initial resource admission still requires fresh roots.
-    if(-not $ActiveJobRoots -and $role -cne 'library' -and (Test-Path -LiteralPath $full) -and @(Get-ChildItem -LiteralPath $full -Force -ErrorAction Stop).Count -ne 0){throw '[mir-linux-storage-job-not-empty]'}
+    if(-not $ActiveJobRoots -and $role -cne 'library' -and
+        (Test-Path -LiteralPath $full) -and (Get-ChildItem -LiteralPath $full -Force -ErrorAction Stop | Select-Object -First 1)){
+      throw '[mir-linux-storage-job-not-empty]'
+    }
     foreach($previous in $roots){
       if((Test-MIR441PathContained -Root $previous.path -Path $full -AllowEqual) -or (Test-MIR441PathContained -Root $full -Path $previous.path -AllowEqual)){throw '[mir-linux-storage-overlap]'}
     }
-    $baseline=if($role -ceq 'library'){Get-MIRLinuxLibraryControlBytes -Path $full}else{0L}
-    $roots.Add([pscustomobject]@{role=$role;path=$full;mount_id=$row.mount_id;device=$row.device;mount_point=$row.mount_point;filesystem_type=$row.filesystem_type;peak_new_bytes=[int64]$row.peak_new_bytes;reserve_bytes=[int64]$row.reserve_bytes;baseline_bytes=[int64]$baseline})
+    [int64]$baselineBytes=0;[int64]$baselineAllocatedBytes=0
+    # A child charges the files its parent already wrote. An initially empty
+    # pre-existing root needs only its original directory allocation excluded.
+    if($role -ceq 'library' -or -not $ActiveJobRoots){
+      $initial=Get-MIRLinuxWriteUsage -Path $full -Role $role
+      if($role -cne 'library' -and $initial.usage.entries -ne 0){throw '[mir-linux-storage-job-not-empty]'}
+      $baselineBytes=$initial.usage.bytes
+      $baselineAllocatedBytes=$initial.usage.allocated_bytes
+    }
+    $roots.Add([pscustomobject]@{role=$role;path=$full;mount_id=$row.mount_id;device=$row.device;mount_point=$row.mount_point;filesystem_type=$row.filesystem_type;
+      peak_new_bytes=[int64]$row.peak_new_bytes;reserve_bytes=[int64]$row.reserve_bytes;baseline_bytes=$baselineBytes;baseline_allocated_bytes=$baselineAllocatedBytes})
     $total += [int64]$row.peak_new_bytes
   }
   if($total -gt $MaxNewOutputBytes){throw '[mir-linux-storage-total-budget]'}
@@ -111,14 +115,15 @@ function Assert-MIRLinuxWriteCapacity {
   $volumes=@{}
   foreach($row in $Rows){
     $device=Get-MIR441LinuxVolumeDevice -Volume $row
-    foreach($field in @('free_bytes','used_new_bytes','peak_new_bytes','reserve_bytes')){
+    foreach($field in @('free_bytes','used_new_bytes','allocated_new_bytes','peak_new_bytes','reserve_bytes')){
       if(($row.$field -isnot [long] -and $row.$field -isnot [int]) -or $row.$field -lt 0){throw '[mir-linux-storage-observation]'}
     }
+    if($row.allocated_new_bytes -gt $row.used_new_bytes){throw '[mir-linux-storage-observation]'}
     if($row.used_new_bytes -gt $row.peak_new_bytes){throw '[mir441-resource-output-budget]'}
     if(-not $volumes.ContainsKey($device)){$volumes[$device]=[pscustomobject]@{device=$device;free_bytes=[int64]$row.free_bytes;remaining_bytes=0L;reserve_bytes=0L}}
     $volume=$volumes[$device]
     $volume.free_bytes=[Math]::Min($volume.free_bytes,[int64]$row.free_bytes)
-    $volume.remaining_bytes += [int64]$row.peak_new_bytes-[int64]$row.used_new_bytes
+    $volume.remaining_bytes += [int64]$row.peak_new_bytes-[int64]$row.allocated_new_bytes
     $volume.reserve_bytes=[Math]::Max($volume.reserve_bytes,[int64]$row.reserve_bytes)
   }
   foreach($volume in $volumes.Values){
@@ -137,19 +142,15 @@ function Get-MIRLinuxWriteStorageObservation {
   $observed=[Collections.Generic.List[object]]::new()
   foreach($root in $Storage.roots){
     $null=Resolve-MIRLinuxWritePath -Path $root.path
-    $mount=Invoke-MIR441LinuxResourceObservation -Operation mount-identity -Path $root.path
+    $sample=Get-MIRLinuxWriteUsage -Path $root.path -Role $root.role
+    $mount=$sample.mount
     if($mount.mount_id -ne $root.mount_id -or $mount.device -cne $root.device -or $mount.mount_point -cne $root.mount_point -or $mount.filesystem_type -cne $root.filesystem_type){throw '[mir-linux-storage-mount-changed]'}
     $drive=[IO.DriveInfo]::new((Resolve-MIR441ExistingDirectoryAncestor -Path $root.path))
     if(-not $drive.IsReady){throw '[mir-linux-storage-volume-unavailable]'}
-    if($root.role -ceq 'library'){$bytes=Get-MIRLinuxLibraryControlBytes -Path $root.path}else{
-      $usage=Get-MIR441TreeUsage -Path $root.path
-      if(-not $usage.complete){
-        $detail=[ordered]@{root_role=$root.role;usage=$usage}
-        throw ('[mir441-resource-output-scan-incomplete] '+($detail|ConvertTo-Json -Depth 3 -Compress))
-      }
-      $bytes=[int64]$usage.bytes
-    }
-    $observed.Add([pscustomobject]@{role=$root.role;path=$root.path;device=$mount.device;mount_id=$mount.mount_id;free_bytes=[int64]$drive.AvailableFreeSpace;used_new_bytes=[int64][Math]::Max(0L,$bytes-$root.baseline_bytes);peak_new_bytes=$root.peak_new_bytes;reserve_bytes=$root.reserve_bytes})
+    $logical=[Math]::Max(0L,[int64]$sample.usage.bytes-$root.baseline_bytes)
+    $allocated=[Math]::Max(0L,[int64]$sample.usage.allocated_bytes-$root.baseline_allocated_bytes)
+    $observed.Add([pscustomobject]@{role=$root.role;path=$root.path;device=$mount.device;mount_id=$mount.mount_id;free_bytes=[int64]$drive.AvailableFreeSpace;
+      logical_new_bytes=$logical;allocated_new_bytes=$allocated;used_new_bytes=[Math]::Max($logical,$allocated);peak_new_bytes=$root.peak_new_bytes;reserve_bytes=$root.reserve_bytes})
   }
   $volumes=Assert-MIRLinuxWriteCapacity -Rows @($observed)
   return [pscustomobject]@{roots=@($observed);volumes=@($volumes);enforcement='sampled-watchdog-not-filesystem-quota'}

@@ -1,21 +1,22 @@
 ---
-title: "MIR 5.0.32 beta release notes"
+title: "MIR 5.0.33 beta release notes"
 status: current
-applies_to: "MIR 5.0.32 GitHub prerelease"
+applies_to: "MIR 5.0.33 GitHub prerelease"
 audience: player
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-11-29
+last_reviewed: 2026-11-30
 supersedes: []
 superseded_by: []
 source_of_truth_for:
-  - mir-532-release-notes
+  - mir-533-release-notes
 ---
 
-This beta fixes a save-load error when Ferrum is restored after a force was reset or merged while Ferrum was absent.
+This beta checks that restoring parked worker cargo research also preserves unrelated research in the same force.
 
-- The surviving force keeps its robot cargo bonus, paid research and queue when Ferrum returns. An intentionally reset force starts with clean worker research.
-- MIR checks supported worker-storage migration records against the installed release before applying them.
-- If you intentionally reset a force with Ferrum absent before this update, keep the original save. Load a copy with Ferrum still absent and repeat the intended reset before restoring Ferrum.
+- MIR verifies queue order, active progress and parked work before clearing the saved recovery record. Legacy cargo preparation rechecks each force before recording the transfer.
+- When a removed provider returns, MIR checks the archived worker cargo before changing each force, including forces reset while the provider was absent.
+- The prepared worker upgrade from Factorio 1.1 to 2.0 uses the same MIR edition and version checks at both ends.
+- If a recovery command stops after native changes begin, reload the protected original save before retrying.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.32/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.33/docs/support.md)
