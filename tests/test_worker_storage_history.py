@@ -4330,7 +4330,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                 ''')
 
     def test_prepared_addon_change_preserves_old_price_and_refuses_unverified_work(self):
-        cases = {"repriced": None, "unchanged": None, "missing paid tail": "queued research terms changed",
+        cases = {"repriced": None, "unchanged": None, "repriced two forces": None,
+                 "later add-on row": None, "later add-on pause": None, "missing paid tail": "queued research terms changed",
                  "wrong holder": "does not retain the previous research contract",
                  "changed paid work": "active research changed", "different add-on": "selection differs"}
         for case, refusal in cases.items():
@@ -4371,6 +4372,12 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   player.technologies[CANONICAL].level = 9
                   player.research_queue = {CANONICAL,CANONICAL,OTHER}
                   player.research_progress = 200/10251
+                  local late_change = addon_case:sub(1,6) == "later "
+                  local both_forces = late_change or addon_case == "repriced two forces"
+                  if both_forces then
+                    detached.technologies[CANONICAL].level = 6
+                    detached.technologies[CANONICAL].saved_progress = .23
+                  end
                   local read = function(_,technology) return technology.saved_progress end
                   local original = checkpoint.capture(read)
                   original.formula = "1350*1.5^(L-4)"
@@ -4412,8 +4419,27 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                     return
                   end
                   assert(ok,plan)
+                  if late_change then
+                    local untouched = frame(detached)
+                    local changed, later_write = false, false
+                    after_first_level_write(player.technologies[LEGACY517], function()
+                      changed = true
+                      if addon_case == "later add-on pause" then
+                        saved.was_paused = not saved.was_paused
+                      else
+                        saved.forces[detached.index].saved_progress = .71
+                      end
+                    end)
+                    after_first_level_write(detached.technologies[LEGACY517], function() later_write = true end)
+                    local applied, message = pcall(history.default_owner_apply, plan)
+                    assert(changed and not applied and tostring(message):find(
+                      "the prepared add-on checkpoint changed during native transfer",1,true),tostring(message))
+                    assert(not later_write and same(frame(detached),untouched),"later force wrote before checking add-on preparation")
+                    assert(storage[OWNER_KEY] == prior and game.tick_paused)
+                    return
+                  end
                   assert(history.default_owner_apply(plan) and game.tick_paused == false)
-                  local changed = addon_case == "repriced"
+                  local changed = addon_case ~= "unchanged"
                   local owner = changed and LEGACY517 or ORDINARY
                   local record = storage[OWNER_KEY]
                   assert(record.schema == (changed and 4 or 3))
@@ -4424,11 +4450,14 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   assert(player.current_research.name == owner and player.current_research.research_unit_count == 10251)
                   assert(player.research_progress == 200/10251 and player.research_queue[2].name == owner)
                   assert(player.research_queue[3].name == OTHER and player.worker_robots_storage_bonus == before[player.index].bonus)
+                  if both_forces then
+                    assert(detached.technologies[LEGACY517].saved_progress == .23 and record.forces[detached.index].phase == "legacy")
+                  end
                   local successor_frame = all_frames()
                   writes = 0
                   history.default_owner_on_load()
                   assert(writes == 0 and same(successor_frame,all_frames()))
-                  if changed then
+                  if changed and not both_forces then
                     local legacy = player.technologies[LEGACY517]
                     legacy.level = 10
                     player.research_queue = {LEGACY517,OTHER}; player.research_progress = 0

@@ -1603,6 +1603,23 @@ local function native_bonus(force)
   return value -- postcondition only; never used to infer earned levels.
 end
 
+local function same_checkpoint_scope(current, expected, force_index)
+  if not force_index then return equal_plain(current, expected) end
+  -- Before a force's setters, check the shared fields and the row they use.
+  -- The complete record is compared before consuming the checkpoint.
+  if type(current) ~= "table" or type(current.forces) ~= "table"
+      or not equal_plain(current.forces[force_index], expected.forces[force_index]) then
+    return false
+  end
+  for field, value in pairs(expected) do
+    if field ~= "forces" and not equal_plain(current[field], value) then return false end
+  end
+  for field in pairs(current) do
+    if expected[field] == nil then return false end
+  end
+  return true
+end
+
 local function require_current_transfer(plan, item, finished, allow_enabled_gate, source, ...)
   -- A previous force's setters can run callbacks before the next force's first write.
   local force = item.force
@@ -1718,6 +1735,13 @@ local function plan_legacy_paid_bridge(event, state, owned, source_prototype, cu
     items=items, moved=moved, record=record, legacy_id=id, label=label, addon_preparation=clone(saved)}
 end
 
+local function require_current_addon_checkpoint(plan, force_index)
+  local current = engine_checkpoint.read_addon_change_preparation(plan.event, target)
+  if not same_checkpoint_scope(current, plan.addon_preparation, force_index) then
+    recover_error("the prepared add-on checkpoint changed during native transfer")
+  end
+end
+
 local function apply_legacy_paid_bridge(plan)
   if type(plan) ~= "table" or plan.kind ~= "published517-se-paid-bridge" and plan.kind ~= "prepared-addon-paid-bridge" then
     recover_error("invalid legacy paid-worker plan")
@@ -1743,7 +1767,10 @@ local function apply_legacy_paid_bridge(plan)
   local applied = false
   for _, item in ipairs(fresh.items) do
     if item.action == "legacy-transfer" or item.settle_source or item.gate_enabled then
-      if applied then require_current_transfer(fresh, item, false, true, item.source, item.owner, item.legacy) end
+      if applied then
+        if fresh.addon_preparation then require_current_addon_checkpoint(fresh, item.force.index) end
+        require_current_transfer(fresh, item, false, true, item.source, item.owner, item.legacy)
+      end
       local previous = default_mutating_force
       default_mutating_force = item.force.index
       local ok, message = pcall(function()
@@ -1797,9 +1824,7 @@ local function apply_legacy_paid_bridge(plan)
     recover_error(fresh.label .. " ownership changed during native mutation")
   end
   if fresh.addon_preparation then
-    if not equal_plain(engine_checkpoint.read_addon_change_preparation(fresh.event, target), fresh.addon_preparation) then
-      recover_error("the prepared add-on checkpoint changed during native transfer")
-    end
+    require_current_addon_checkpoint(fresh)
     game.tick_paused = fresh.addon_preparation.was_paused
   end
   storage[OWNER_KEY] = fresh.record
@@ -2246,23 +2271,7 @@ local function require_current_engine_checkpoint(plan, force_index)
   elseif current ~= plan.checkpoint then
     recover_error(message)
   end
-  local expected = plan.checkpoint_snapshot
-  if not force_index then
-    if not equal_plain(current, expected) then recover_error(message) end
-    return
-  end
-  -- Before another force's setters, check the shared checkpoint fields and
-  -- the row those setters consume. The full checkpoint is checked at commit.
-  if type(current) ~= "table" or type(current.forces) ~= "table"
-      or not equal_plain(current.forces[force_index], expected.forces[force_index]) then
-    recover_error(message)
-  end
-  for field, value in pairs(expected) do
-    if field ~= "forces" and not equal_plain(current[field], value) then recover_error(message) end
-  end
-  for field in pairs(current) do
-    if expected[field] == nil then recover_error(message) end
-  end
+  if not same_checkpoint_scope(current, plan.checkpoint_snapshot, force_index) then recover_error(message) end
 end
 
 function M.apply_default_owner_transfer(plan)
@@ -2317,10 +2326,10 @@ function M.apply_default_owner_transfer(plan)
   for _, item in ipairs(fresh.items) do
     if item.action == "transfer" or item.action == "first-credit" or item.action == "settle-flags" then
       if applied then
+        if fresh.checkpoint then require_current_engine_checkpoint(fresh, item.force.index) end
         require_current_transfer(fresh, item, fresh.context.finished_force == item.force.index,
           fresh.prior_owner ~= nil and fresh.context.configuration == true,
           item.source, item.destination, item.public ~= item.source and item.public, item.legacy)
-        if fresh.checkpoint then require_current_engine_checkpoint(fresh, item.force.index) end
       end
       local departure = item.departure
       if departure and (storage[REMOVAL_KEY] ~= fresh.removal or not equal_plain(fresh.removal, fresh.removal_snapshot)
