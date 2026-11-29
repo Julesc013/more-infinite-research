@@ -5103,8 +5103,17 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                     lua = self.published473_f210_unchanged_addon_world(standalone_rails)
                     lua.execute('local event=older_event("4.7.21003",false);' + opponent + ';refuse_older(event)')
 
-    def test_319_assembler_upgrade_transfers_only_empty_worker_history(self):
+    def published319_assembler_world(self):
         lua = self.published473_f210_unchanged_addon_world(standalone_rails=True)
+        lua.execute(r'''
+          assembler="mir-auto-prod-manufacturing-assembling-machine-1"
+          prototypes.technology[assembler]={}
+          creators[assembler]="more-infinite-research"
+        ''')
+        return lua
+
+    def test_319_assembler_upgrade_transfers_only_empty_worker_history(self):
+        lua = self.published319_assembler_world()
         lua.execute(r'''
           local event=older_event("3.1.9",false)
           event.mod_startup_settings_changed=true
@@ -5135,9 +5144,11 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             'script.active_mods.quality="2.1.24"',
             'event.mod_changes.base={old_version="2.1.23",new_version="2.1.24"}',
             'creators[CANONICAL]="utility"',
+            'prototypes.technology[assembler]=nil',
+            'creators[assembler]="utility"',
         ):
             with self.subTest(opponent=opponent):
-                lua = self.published473_f210_unchanged_addon_world(standalone_rails=True)
+                lua = self.published319_assembler_world()
                 lua.execute('local event=older_event("3.1.9",false);event.mod_startup_settings_changed=true;'
                             + opponent + ';refuse_older(event)')
 

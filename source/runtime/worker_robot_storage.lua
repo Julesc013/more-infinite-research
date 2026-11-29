@@ -1014,6 +1014,10 @@ local function published319_empty_origin(event, change, active, current)
       default_origin_error("published 3.1.9 worker source requires " .. name .. " " .. version, event, nil, current)
     end
   end
+  local restored = archive.preserved_technology
+  if not (prototypes and prototypes.technology and prototypes.technology[restored] and creator(restored) == MIR) then
+    default_origin_error("published 3.1.9 requires its restored assembler research", event, nil, current)
+  end
   -- Factorio reports a startup change across these packages even for identical
   -- file inputs. Admit only the current Base worker contract; the all-force
   -- transfer preflight separately refuses any earned or unfinished old work.

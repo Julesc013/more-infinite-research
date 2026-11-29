@@ -39,6 +39,7 @@ M.archived_default_profiles = {
   ["3.1.9"] = {
     edition="f210", base="2.1.24", paid=false,
     mods={["recipe-tweaker"]="0.2.2", glib="0.2.3"},
+    preserved_technology="mir-auto-prod-manufacturing-assembling-machine-1",
   },
   ["4.7.20002"] = {edition="f200", base="2.0.77", paid=true, mods={}},
   ["4.6.21000"] = {
