@@ -1,6 +1,37 @@
 -- Insert archived provider jobs around surviving queue entries. The live queue
 -- stays in its current order, including work added while the provider was absent.
 local M = {}
+local INFINITE = 4294967295
+
+local function finite_level(value)
+  return type(value) == "number" and value > 0 and value < INFINITE and value == math.floor(value)
+end
+
+local function unmet_prerequisite(technology, projected, ready)
+  for _, prerequisite in pairs(technology.prerequisites or {}) do
+    local staged = projected and projected[prerequisite.name]
+    local earned = staged and staged.researched or not staged and prerequisite.researched
+    if not earned and not ready[prerequisite.name] then
+      local prototype = prerequisite.prototype
+      local next_level = staged and staged.next_level or prerequisite.level
+      if not (prototype and prototype.max_level == INFINITE and finite_level(next_level)
+          and next_level > prototype.level) then
+        return prerequisite.name
+      end
+    end
+  end
+end
+
+-- A dependent can follow enough queued entries to finish its prerequisite.
+-- Count only the entries admitted to this queue.
+local function record_completion(technology, next_level, occurrences, ready)
+  local name, prototype = technology.name, technology.prototype
+  local count = (occurrences[name] or 0) + 1
+  occurrences[name] = count
+  if prototype and finite_level(prototype.max_level) and next_level + count > prototype.max_level then
+    ready[name] = true
+  end
+end
 
 function M.merge(live, archived, private_id, ordinary_id, protect_current)
   local positions, insertion_points = {}, {}
@@ -82,6 +113,48 @@ function M.without_waiting(planned, live, waiting)
     progress = saved[current] or 0
   end
   return {queue=queue, queued_saved=saved, current=current, current_progress=progress}
+end
+
+function M.return_deferrals(technologies, queue, rows)
+  local head = rows[queue.current]
+  if head and head.saved_progress ~= 0 and head.saved_progress ~= queue.current_progress then
+    return nil, "archived provider has distinct active and parked work: " .. queue.current
+  end
+
+  local deferred, ready, occurrences = {}, {}, {}
+  for _, name in ipairs(queue.queue) do
+    local technology, row = technologies[name], rows[name]
+    local enabled = row and row.enabled or not row and technology.enabled
+    if not enabled or (row and row.researched) then
+      return nil, "restored queue contains unavailable research: " .. name
+    end
+    if unmet_prerequisite(technology, rows, ready) then
+      if not row then return nil, "restored queue has an unmet prerequisite: " .. name end
+      deferred[name] = true
+    else
+      record_completion(technology, row and row.next_level or technology.level, occurrences, ready)
+    end
+  end
+  return deferred
+end
+
+function M.plan_resume(technologies, live, pending, restoring)
+  local merged = M.merge(live, pending, nil, nil, true)
+  if #merged.queue > 1000 then return nil, "restored provider queue is too large" end
+
+  local ready, occurrences = {}, {}
+  for _, name in ipairs(merged.queue) do
+    local technology = technologies[name]
+    if restoring[name] then
+      local missing = unmet_prerequisite(technology, nil, ready)
+      if missing then return {waiting=name .. " is still waiting for " .. missing .. "."} end
+    elseif not technology.enabled then
+      return nil, "native queue contains disabled research: " .. name
+    end
+    record_completion(technology, technology.level, occurrences, ready)
+  end
+  if restoring[merged.current] then merged.queued_saved[merged.current] = 0 end
+  return {queue=merged, occurrences=occurrences}
 end
 
 return M

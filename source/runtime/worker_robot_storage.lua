@@ -2565,31 +2565,6 @@ local function provider_return_checkpoint(event, route, contract)
   return saved, names
 end
 
-local function unmet_provider_prerequisite(technology, projected, ready)
-  for _, prerequisite in pairs(technology.prerequisites or {}) do
-    local staged = projected and projected[prerequisite.name]
-    local earned = staged and staged.researched or not staged and prerequisite.researched
-    if not earned and not (ready and ready[prerequisite.name]) then
-      local proto = prerequisite.prototype
-      local next_level = staged and staged.next_level or prerequisite.level
-      if not (proto and proto.max_level == 4294967295 and integer(next_level) and next_level > proto.level) then
-        return prerequisite.name
-      end
-    end
-  end
-end
-
--- Factorio accepts a dependent when earlier entries will finish its
--- prerequisite. Only count entries retained in the planned native queue.
-local function record_queued_completion(technology, next_level, occurrences, ready)
-  local name, prototype = technology.name, technology.prototype
-  local count = (occurrences[name] or 0) + 1
-  occurrences[name] = count
-  if prototype and integer(prototype.max_level) and next_level + count > prototype.max_level then
-    ready[name] = true
-  end
-end
-
 local function provider_return_force(saved, names, force, frame, public)
   local old = saved.forces[force.index]
   local credit = provider_credit_frame(force, frame)
@@ -2647,24 +2622,8 @@ local function provider_return_force(saved, names, force, frame, public)
     row.saved_progress = progress_by_name[name]
     rows[name] = row
   end
-  local planned_head = rows[queue.current]
-  if planned_head and planned_head.saved_progress ~= 0 and planned_head.saved_progress ~= queue.current_progress then
-    recover_error("archived provider has distinct active and parked work: " .. queue.current)
-  end
-  local deferred, ready, occurrences = {}, {}, {}
-  for _, name in ipairs(queue.queue) do
-    local technology = force.technologies[name]
-    local row = rows[name]
-    local enabled = row and row.enabled or not row and technology.enabled
-    if not enabled or (row and row.researched) then recover_error("restored queue contains unavailable research: " .. name) end
-    local missing = unmet_provider_prerequisite(technology, rows, ready)
-    if missing then
-      if not row then recover_error("restored queue has an unmet prerequisite: " .. name) end
-      deferred[name] = true
-    else
-      record_queued_completion(technology, row and row.next_level or technology.level, occurrences, ready)
-    end
-  end
+  local deferred, problem = provider_queue.return_deferrals(force.technologies, queue, rows)
+  if not deferred then recover_error(problem) end
   local pending
   if next(deferred) then
     pending = {name=force.name, queue={}, technologies={}}
@@ -3687,33 +3646,21 @@ local function resume_provider_queue(force, route, before_apply)
     end
     frames[name] = frame
   end
-  local merged = provider_queue.merge(live, pending, nil, nil, true)
-  if #merged.queue > 1000 then recover_error("restored provider queue is too large") end
-  local ready, occurrences = {}, {}
-  for _, name in ipairs(merged.queue) do
-    local technology = force.technologies[name]
-    local frame = frames[name]
-    if frame then
-      local missing = unmet_provider_prerequisite(technology, nil, ready)
-      if missing then return false, name .. " is still waiting for " .. missing .. "." end
-    elseif not technology.enabled then
-      recover_error("native queue contains disabled research: " .. name)
-    end
-    record_queued_completion(technology, technology.level, occurrences, ready)
-  end
-  if frames[merged.current] then merged.queued_saved[merged.current] = 0 end
+  local plan, problem = provider_queue.plan_resume(force.technologies, live, pending, frames)
+  if not plan then recover_error(problem) end
+  if plan.waiting then return false, plan.waiting end
   local bonus = native_bonus(force)
   before_apply()
   for name, frame in pairs(frames) do frame.technology.enabled = pending.technologies[name].enabled end
-  assign_queue(force, merged)
+  assign_queue(force, plan.queue)
   local settled = snapshot(force, recovery.id)
-  if not same_queue_work(merged, settled) or native_bonus(force) ~= bonus then
+  if not same_queue_work(plan.queue, settled) or native_bonus(force) ~= bonus then
     recover_error("resumed provider queue changed native work; reload the original copy")
   end
   for name, previous in pairs(pending.technologies) do
     local actual = snapshot(force, name, settled)
     local paid = actual.current == name and actual.current_progress or actual.saved_progress
-    if paid ~= previous.saved_progress or actual.occurrences ~= occurrences[name] then
+    if paid ~= previous.saved_progress or actual.occurrences ~= plan.occurrences[name] then
       recover_error("resumed provider queue changed paid work: " .. name)
     end
   end
