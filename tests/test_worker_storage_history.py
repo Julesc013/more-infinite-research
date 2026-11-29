@@ -3539,7 +3539,7 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
         ''')
 
 
-    def returned_provider_world(self):
+    def returned_provider_world(self, during_absence=None):
         lua=self.removal_world()
         lua.execute(r'''
           assert(history.default_owner_apply(history.default_owner_preflight(removal_event,nil,true)))
@@ -3550,6 +3550,10 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           local main=player.technologies[ORDINARY]
           main.level=main.level+1
           player.research_queue={OTHER};player.research_progress=.41
+        ''')
+        if during_absence is not None:
+            lua.execute(during_absence)
+        lua.execute(r'''
           finite_entry(1)
           local public=prototypes.technology[CANONICAL]
           for key in pairs(public)do public[key]=nil end
@@ -3578,6 +3582,119 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           writes=0
         ''')
         return lua
+
+    # Model the native frame after an explicit LuaForce.reset(). The native
+    # replay separately witnesses the engine clearing the affected force.
+    ABSENT_NATIVE_RESET = r'''
+      local function native_reset(force, keep_credit)
+        for _,id in ipairs{CANONICAL,ORDINARY,HEAD,ID,CREDIT}do
+          if id~=CREDIT or not keep_credit then
+            local technology,prototype=force.technologies[id],prototypes.technology[id]
+            technology.level=prototype.level
+            technology.researched=false
+            technology.saved_progress=0
+            technology.enabled=prototype.enabled
+            technology.visible_when_disabled=prototype.visible_when_disabled
+          end
+        end
+        force.research_queue={};force.research_progress=0;foreign_bonus[force.index]=0
+        history.on_force_reset{force=force}
+      end
+    '''
+
+    def test_provider_return_after_explicit_force_reset_preserves_the_other_force(self):
+        for name in ("player", "detached"):
+            with self.subTest(force=name):
+                lua=self.returned_provider_world(self.ABSENT_NATIVE_RESET + f'\nreset_name="{name}"\n' + r'''
+                  local affected=game.forces[reset_name]
+                  local other=reset_name=="player" and detached or player
+                  local before,archive=frame(other),storage[removal_key]
+                  local old,credit=copy(archive.forces[other.index]),copy(archive.detached[other.index])
+                  assert(archive.forces[affected.index] and archive.detached[affected.index])
+                  for _=1,2 do
+                    native_reset(affected)
+                    assert(history.default_owner_on_force_reset{force=affected})
+                    local now=storage[removal_key]
+                    assert(now.forces[affected.index]==nil and now.detached[affected.index]==nil)
+                    assert(same(old,now.forces[other.index]) and same(credit,now.detached[other.index]))
+                    assert(same(before,frame(other)))
+                  end
+                ''')
+                lua.execute(r'''
+                  history.on_load();history.default_owner_on_load()
+                  local affected=game.forces[reset_name]
+                  local other=reset_name=="player" and detached or player
+                  local bonus=other.worker_robots_storage_bonus
+                  local plan,legacy=delegate(return_event,provider_route(5))
+                  assert(history.default_owner_apply(plan));history.apply(legacy)
+                  assert(affected.worker_robots_storage_bonus==0 and #affected.research_queue==0)
+                  assert(affected.technologies[tier5].saved_progress==0 and not affected.technologies[tier5].researched)
+                  assert(affected.technologies[tier6].saved_progress==0 and other.worker_robots_storage_bonus==bonus)
+                  if other==player then
+                    assert(other.technologies[tier5].saved_progress==.1875 and other.research_progress==.41)
+                  else
+                    assert(other.technologies[tier5].researched and other.technologies[tier6].saved_progress==.3125)
+                  end
+                ''')
+
+    def test_provider_reset_requires_the_same_force_and_no_surviving_credit(self):
+        for opponent in ("retained-credit", "reused-index"):
+            with self.subTest(opponent=opponent):
+                self.returned_provider_world(self.ABSENT_NATIVE_RESET + f'\nlocal opponent="{opponent}"\n' + r'''
+                  native_reset(detached,opponent=="retained-credit")
+                  local archive=storage[removal_key]
+                  if opponent=="reused-index" then archive.forces[detached.index].name="another-force" end
+                  local before,owner,facts=all_frames(),storage[OWNER_KEY],copy(archive);writes=0
+                  assert(not pcall(history.default_owner_on_force_reset,{force=detached}))
+                  assert(writes==0 and storage[OWNER_KEY]==owner and storage[removal_key]==archive)
+                  assert(same(before,all_frames()) and same(facts,archive))
+                ''')
+
+    def test_provider_return_after_native_force_merge_preserves_destination_work(self):
+        for saved in ("current", "before-fix", "reused-name", "unpaired", "duplicate-name"):
+            with self.subTest(saved=saved):
+                lua=self.returned_provider_world(f'merge_save="{saved}"\n' + r'''
+                  local before,archive=frame(player),storage[removal_key]
+                  local record,credit=copy(archive.forces[player.index]),copy(archive.detached[player.index])
+                  local event={source_name=detached.name,source_index=detached.index,destination=player}
+                  local old,old_credit=archive.forces[event.source_index],archive.detached[event.source_index]
+                  game.forces.detached=nil;writes=0
+                  local owner=storage[OWNER_KEY]
+                  assert(not pcall(history.default_owner_on_forces_merged,{
+                    source_name="another-force",source_index=event.source_index,destination=player}))
+                  assert(writes==0 and storage[OWNER_KEY]==owner and storage[removal_key]==archive)
+                  assert(history.default_owner_on_forces_merged(event))
+                  local now=storage[removal_key]
+                  assert(now.forces[event.source_index]==nil and now.detached[event.source_index]==nil and writes==0)
+                  assert(same(before,frame(player)) and same(record,now.forces[player.index]) and same(credit,now.detached[player.index]))
+                  -- Older releases removed the native owner row and kept this archive pair.
+                  if merge_save~="current" then
+                    now.forces[event.source_index]=old
+                    if merge_save~="unpaired" then now.detached[event.source_index]=old_credit end
+                    if merge_save=="reused-name" then old.name=player.name end
+                    if merge_save=="duplicate-name" then
+                      now.forces[1000],now.detached[1000]=copy(old),copy(old_credit)
+                    end
+                  end
+                ''')
+                lua.execute(r'''
+                  history.on_load();history.default_owner_on_load()
+                  if merge_save=="reused-name" or merge_save=="unpaired" or merge_save=="duplicate-name" then
+                    local before,archive=all_frames(),copy(storage[removal_key]);writes=0
+                    assert(not pcall(delegate,return_event,provider_route(5)))
+                    assert(writes==0 and same(before,all_frames()) and same(archive,storage[removal_key]))
+                  else
+                    local before=player.worker_robots_storage_bonus
+                    local archive=copy(storage[removal_key])
+                    local plan,legacy=delegate(return_event,provider_route(5))
+                    assert(writes==0 and same(archive,storage[removal_key]))
+                    assert(history.default_owner_apply(plan));history.apply(legacy)
+                    assert(player.worker_robots_storage_bonus==before and player.technologies[tier5].saved_progress==.1875)
+                    assert(player.current_research.name==OTHER and player.research_progress==.41)
+                    assert(player.research_queue[2].name==tier5)
+                    assert(storage[removal_key]==nil and game.forces.detached==nil)
+                  end
+                ''')
 
     def test_provider_return_reinstates_archived_queue_prices_and_earned_levels_after_ordinary_work(self):
         lua=self.returned_provider_world()
