@@ -78,7 +78,11 @@ Read root agent instructions, the [specification index](../spec/README.md), and 
 
 Keep task worktrees together under the existing `.task-builds` directory beside the primary checkout, using short leaf names where native path limits require them. Reuse an idle clean task worktree when its ownership permits. Store new retained evidence and candidate packages under the primary checkout's `build/qualification` and `build/packages`; accepted delivery belongs in `dist`. Avoid loose task or output directories beside the primary checkout.
 
-After a reviewed merge and exact remote readback, remove a completed clean disposable worktree only after preserving its unique ignored outputs and authored commits. Retain dirty work and active inputs. When consolidating inactive folders, record the old and new locations and verify the retained bytes; preserve original receipts with their original paths.
+Before writing output, budget the peak new bytes for the selected inputs, concurrent outputs and staging on each destination. Reuse existing exact archives and idle clean checkouts when ownership permits. Prepare only the files this job needs and clear completed staging before accumulating another batch.
+
+Finish each job by verifying custody of its required inputs, results and failure evidence, then removing its disposable copies and temporary staging on every machine that wrote them. Keep a verified retained copy with a locator for any recorded path that moved. After reviewed merge and exact remote readback, remove completed clean disposable worktrees after preserving their unique ignored outputs and authored commits. Retain dirty work and active inputs. Give interrupted or unique work an explicit preservation disposition and preserve original receipts with their original paths.
+
+Preview `tools/commands/workspace/Remove-MIRStaleArtifacts.ps1` for stale typed output and apply it to the verified disposable scope. Report what was removed, any retained locations and the actual free-space change on each affected volume.
 
 A useful task packet is short:
 
