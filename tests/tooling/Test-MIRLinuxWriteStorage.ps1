@@ -20,7 +20,7 @@ function Refuses-Storage([scriptblock]$Action,[string]$Expected){
   Assert-Storage ($message.Contains($Expected)) "$Expected observed=$message"
 }
 function New-StorageRow([string]$Device,[long]$Peak,[long]$Used,[long]$Reserve,[long]$Free,[long]$Mount=42){
-  [pscustomobject]@{device=$Device;mount_id=$Mount;peak_new_bytes=$Peak;used_new_bytes=$Used;reserve_bytes=$Reserve;free_bytes=$Free}
+  [pscustomobject]@{device=$Device;mount_id=$Mount;peak_new_bytes=$Peak;used_new_bytes=$Used;allocated_new_bytes=$Used;reserve_bytes=$Reserve;free_bytes=$Free}
 }
 
 # Exact boundary, then one byte below; no 20 GiB constant participates.
@@ -29,7 +29,7 @@ $volumes=@(Assert-MIRLinuxWriteCapacity -Rows @($data))
 Assert-Storage ($volumes.Count -eq 1 -and $volumes[0].remaining_bytes -eq 1000 -and $volumes[0].reserve_bytes -eq 200) 'exact-initial-boundary'
 $data.free_bytes=1199
 Refuses-Storage {Assert-MIRLinuxWriteCapacity -Rows @($data)} '[mir-linux-storage-capacity]'
-$data.used_new_bytes=400;$data.free_bytes=800
+$data.used_new_bytes=400;$data.allocated_new_bytes=400;$data.free_bytes=800
 $null=Assert-MIRLinuxWriteCapacity -Rows @($data)
 Assert-Storage $true 'live-remaining-plus-margin'
 $data.free_bytes=799
@@ -38,6 +38,12 @@ $data.used_new_bytes=1001
 Refuses-Storage {Assert-MIRLinuxWriteCapacity -Rows @($data)} '[mir441-resource-output-budget]'
 $data.used_new_bytes=-1
 Refuses-Storage {Assert-MIRLinuxWriteCapacity -Rows @($data)} '[mir-linux-storage-observation]'
+$sparse=New-StorageRow '8:2' 1000 900 200 1090
+$sparse.allocated_new_bytes=100
+Refuses-Storage {Assert-MIRLinuxWriteCapacity -Rows @($sparse)} '[mir-linux-storage-capacity]'
+$sparse.free_bytes=1100
+$volume=@(Assert-MIRLinuxWriteCapacity -Rows @($sparse))[0]
+Assert-Storage ($volume.remaining_bytes -eq 900) 'sparse-bytes-preserve-physical-reservation'
 
 # Bind mounts share one capacity pool. Add peaks, retain one maximum margin,
 # and use the lower observed free count rather than adding free space.
@@ -95,17 +101,34 @@ try{
       Refuses-Storage {Read-StorageControlPlan} '[mir-linux-storage-job-not-empty]'
       $activeStorage=Read-StorageControlPlan -ActiveJobRoots
       $observed=Get-MIRLinuxWriteStorageObservation -Storage $activeStorage
-      Assert-Storage (@($observed.roots | Where-Object role -CEQ 'data')[0].used_new_bytes -eq 113) 'actual-linux-data-growth'
+      $dataGrowth=@($observed.roots | Where-Object role -CEQ 'data')[0]
+      $allocated=[int64]((& /usr/bin/du -sB1 -- $external) -split '\s+')[0]
+      Assert-Storage ($dataGrowth.logical_new_bytes -eq 113 -and $dataGrowth.allocated_new_bytes -eq $allocated -and
+        $dataGrowth.used_new_bytes -eq $allocated -and $allocated -gt 113) 'actual-linux-data-allocation'
+      $plan.roots[1].peak_new_bytes=113L
+      Refuses-Storage {Read-StorageControlPlan -ActiveJobRoots} '[mir441-resource-output-budget]'
+      $plan.roots[1].peak_new_bytes=2MB
       Remove-Item -LiteralPath (Join-Path $external 'observed.bin')
-      $linkedOutput=Join-Path $external 'linked-output'
-      New-Item -ItemType SymbolicLink -Path $linkedOutput -Target $controlRoot | Out-Null
+      $sparse=Join-Path $controlRoot 'sparse.bin'
+      $sparseStream=[IO.File]::Open($sparse,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+      try{$sparseStream.SetLength(256KB)}finally{$sparseStream.Dispose()}
+      $observed=Get-MIRLinuxWriteStorageObservation -Storage $activeStorage
+      $controlGrowth=@($observed.roots | Where-Object role -CEQ 'control')[0]
+      Assert-Storage ($controlGrowth.logical_new_bytes -eq 256KB -and $controlGrowth.used_new_bytes -eq 256KB -and
+        $controlGrowth.allocated_new_bytes -lt 128KB) 'sparse-logical-budget-preserved'
+      $plan.roots[0].peak_new_bytes=128KB
+      Refuses-Storage {Read-StorageControlPlan -ActiveJobRoots} '[mir441-resource-output-budget]'
+      $plan.roots[0].peak_new_bytes=1MB
+      Remove-Item -LiteralPath $sparse
+      $linkedOutput=Join-Path $controlRoot 'linked-output'
+      New-Item -ItemType SymbolicLink -Path $linkedOutput -Target $external | Out-Null
       try{
         $scanError=''
         try{$null=Get-MIRLinuxWriteStorageObservation -Storage $activeStorage}catch{$scanError=$_.Exception.Message}
         $scanPrefix='[mir441-resource-output-scan-incomplete] '
         Assert-Storage ($scanError.StartsWith($scanPrefix,[StringComparison]::Ordinal)) 'split-incomplete-scan-stops'
         $detail=$scanError.Substring($scanPrefix.Length)|ConvertFrom-Json
-        Assert-Storage ($detail.root_role -ceq 'data' -and $detail.usage.stopped_by -ceq 'reparse-point' -and $detail.usage.reparse_points -eq 1 -and -not $detail.usage.complete) 'split-incomplete-scan-detail'
+        Assert-Storage ($detail.root_role -ceq 'control' -and $detail.usage.stopped_by -ceq 'reparse-point' -and $detail.usage.reparse_points -eq 1 -and -not $detail.usage.complete) 'split-incomplete-scan-detail'
       }finally{[IO.Directory]::Delete($linkedOutput)}
       $plan.roots[1].mount_id++
       Refuses-Storage {Read-StorageControlPlan} '[mir-linux-storage-mount-changed]'
@@ -214,6 +237,16 @@ print(json.dumps({"cwd": os.getcwd(), "temp": os.environ["TMPDIR"], "pid": os.ge
       Remove-MIR441ContainedTree -AdmittedRoot $parent -Path $external
     }
   }
+  if($IsLinux){
+    # Only the eight named controls belong to the library allowance.
+    [IO.File]::WriteAllBytes((Join-Path $libraryRoot 'dependency.zip'),[byte[]]::new(4096))
+    $names=@('mod-list.json','mod-settings.json.mir-new','.mir-active-profile.json.mir-new')
+    $sizes=@(11,7,19)
+    for($i=0;$i -lt $names.Count;$i++){[IO.File]::WriteAllBytes((Join-Path $libraryRoot $names[$i]),[byte[]]::new($sizes[$i]))}
+    $usage=(Get-MIRLinuxWriteUsage -Path $libraryRoot -Role library).usage
+    $blocks=(& /usr/bin/stat -c '%b' -- ($names | ForEach-Object {Join-Path $libraryRoot $_}) | Measure-Object -Sum).Sum
+    Assert-Storage ($usage.files -eq 3 -and $usage.bytes -eq 37 -and $usage.allocated_bytes -eq 512*$blocks) 'library-control-only-accounting'
+  }
   $pin=[pscustomobject]@{role='data';path=$dataRoot;device='8:2';mount_id=42L;mount_point=$scratch;filesystem_type='exfat'}
   $policy=[pscustomobject]@{linux_write_storage=[pscustomobject]@{roots=@($pin)}}
   $script:storageTestMount=[pscustomobject]@{device='8:2';mount_id=42L;mount_point=$scratch;filesystem_type='exfat'}
@@ -227,13 +260,6 @@ print(json.dumps({"cwd": os.getcwd(), "temp": os.environ["TMPDIR"], "pid": os.ge
   Refuses-Storage {Resolve-MIR441ProcessOutputPath -Policy $policy -Path $log} '[mir-linux-storage-mount-changed]'
   $script:storageTestMount.device='8:2';$script:storageTestMount.filesystem_type='ext4'
   Refuses-Storage {Resolve-MIR441ProcessOutputPath -Policy $policy -Path $log} '[mir-linux-storage-mount-changed]'
-
-  # Eight named library controls only; archives are inputs, never output copies.
-  [IO.File]::WriteAllBytes((Join-Path $libraryRoot 'dependency.zip'),[byte[]]::new(4096))
-  [IO.File]::WriteAllBytes((Join-Path $libraryRoot 'mod-list.json'),[byte[]]::new(11))
-  [IO.File]::WriteAllBytes((Join-Path $libraryRoot 'mod-settings.json.mir-new'),[byte[]]::new(7))
-  [IO.File]::WriteAllBytes((Join-Path $libraryRoot '.mir-active-profile.json.mir-new'),[byte[]]::new(19))
-  Assert-Storage ((Get-MIRLinuxLibraryControlBytes -Path $libraryRoot) -eq 37) 'library-control-only-accounting'
 
   $script:storageTestObservation=[pscustomobject]@{roots=@(
     [pscustomobject]@{role='control';used_new_bytes=10L;peak_new_bytes=100L},
