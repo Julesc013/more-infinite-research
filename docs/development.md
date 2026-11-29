@@ -25,8 +25,11 @@ git clone --branch dev https://github.com/Julesc013/more-infinite-research.git
 cd more-infinite-research
 git switch -c fix/my-change
 $mirLocalVersion = (Get-Content -LiteralPath source/info.json -Raw | ConvertFrom-Json).version
-python -B tools/package.py --source source --target f210 --output "build/packages/local/more-infinite-research_$mirLocalVersion.zip"
-if ($LASTEXITCODE -ne 0) { throw "MIR package build failed." }
+$mirLocalOutput = "build/packages/local/more-infinite-research_$mirLocalVersion.zip"
+./tools/commands/workspace/Test-MIRDevelopmentHealth.ps1 -Mode AdmitOutput -OutputPath $mirLocalOutput -PlannedBytes 4MB -RunBatch {
+    python -B tools/package.py --source source --target f210 --output $mirLocalOutput
+    if ($LASTEXITCODE -ne 0) { throw "MIR package build failed." }
+}
 ```
 
 After cloning and selecting your task branch in a POSIX shell, the equivalent build commands are:
@@ -79,6 +82,8 @@ Read root agent instructions, the [specification index](../spec/README.md), and 
 Keep task worktrees together under the existing `.task-builds` directory beside the primary checkout, using short leaf names where native path limits require them. Reuse an idle clean task worktree when its ownership permits. Store new retained evidence and candidate packages under the primary checkout's `build/qualification` and `build/packages`; accepted delivery belongs in `dist`. Avoid loose task or output directories beside the primary checkout.
 
 Before writing output, budget the peak new bytes for the selected inputs, concurrent outputs and staging on each destination. Reuse existing exact archives and idle clean checkouts when ownership permits. Prepare only the files this job needs and clear completed staging before accumulating another batch.
+
+Run local batches that write under the primary checkout's `build` or `dist` through `Test-MIRDevelopmentHealth.ps1 -Mode AdmitOutput` with the output path, planned peak new bytes and the batch script. Account for other outstanding writes with `-OutstandingBytes`. The guard holds one lock for governed writers, checks the fixed directory allocation and filesystem reserve, and refuses incomplete accounting before starting the batch. It remeasures the directory at closeout and reports any overrun. Direct worktree output to the approved primary destination. Use the native runner's existing write plan for its separately governed external roots. Direct filesystem writes require a machine-level quota for hard enforcement.
 
 Finish each job by verifying custody of its required inputs, results and failure evidence, then removing its disposable copies and temporary staging on every machine that wrote them. Keep a verified retained copy with a locator for any recorded path that moved. After reviewed merge and exact remote readback, remove completed clean disposable worktrees after preserving their unique ignored outputs and authored commits. Retain dirty work and active inputs. Give interrupted or unique work an explicit preservation disposition and preserve original receipts with their original paths.
 
@@ -334,6 +339,8 @@ Prepare a new source version only for a new public release: align the canonical 
 GitHub's `prerelease` flag is the maturity decision. Select and review it explicitly before publication; no beta counter, RC suffix or minimum prerelease sequence exists. Prereleases stay GitHub-only and disclose the actual acceptance scope and unresolved gates. Stable releases still need complete applicable stable acceptance. Stable Portal uploads use the identical tested GitHub ZIPs and checksums for the nine Portal editions, without metadata conversion or rebuild. The maintainer owns those uploads; F018 and early best-effort editions remain GitHub-only.
 
 Until MIR5 reaches stable, aim to publish a qualified GitHub beta each day at 18:00 Australia/Sydney. Skip the slot if the candidate has outstanding prerelease checks. Publish a qualified emergency hotfix as soon as its checks pass, then resume the daily beta schedule.
+
+Before a newer patch supersedes a held candidate, stop its pending publisher and identify where its undelivered changes reach players. Preserve the exact hold, source tag, draft ID and asset hashes. Retire the matching draft by exact release ID when authorized, verify its absence on GitHub, and keep the original version reserved as history.
 
 Never replace a published version's ZIPs with different contents or move its tag. A corrected public package set needs a new source release. GitHub releases remain mutable for administration, while package bytes, original records and hashes are preserved. Numeric tags do not encode prerelease maturity: consumers must check GitHub release metadata. Historical MIR4 versions and prior inventories keep their exact original refs and mappings.
 
