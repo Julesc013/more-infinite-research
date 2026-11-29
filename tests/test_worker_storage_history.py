@@ -4672,6 +4672,69 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                       assert(not pcall(history.default_owner_on_load)and writes==0)
                     ''')
 
+    def published473_f210_unchanged_addon_world(self):
+        lua = self.older_world("f210")
+        lua.execute(r'''
+          script.active_mods.utility="0.1.2"
+          local read=prototypes.get_history
+          prototypes.get_history=function(kind,name)
+            local observed=read(kind,name)
+            if name==CANONICAL then observed.changed={"more-infinite-research"} end
+            return observed
+          end
+        ''')
+        return lua
+
+    def test_473_f210_unchanged_addons_adopt_empty_workers_and_preserve_unrelated_work(self):
+        for explicit_unchanged in (False, True):
+            with self.subTest(explicit_unchanged=explicit_unchanged):
+                lua = self.published473_f210_unchanged_addon_world()
+                lua.globals().explicit_unchanged = explicit_unchanged
+                lua.execute(r'''
+                  local event=older_event("4.7.21003",false)
+                  if explicit_unchanged then
+                    event.mod_changes.utility={old_version="0.1.2",new_version="0.1.2"}
+                    event.mod_changes.base={old_version="2.1.23",new_version="2.1.23"}
+                  end
+                  player.research_queue={OTHER};player.research_progress=.42
+                  detached.technologies[OTHER].saved_progress=.27
+                  uninvested.technologies[CANONICAL].enabled=false
+                  local before=all_frames();writes=0;queue_writes={};progress_writes={}
+                  local plan=history.default_owner_preflight(event,nil,true)
+                  assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+                  assert(plan.record.producer.kind=="published473-idle-default")
+                  assert(history.default_owner_apply(plan))
+                  history.default_owner_on_load()
+                  for _,force in pairs(game.forces)do
+                    local old,now=before[force.index],frame(force)
+                    assert(now.owner.level==4 and not now.owner.researched and now.owner.enabled==old.source.enabled)
+                    assert(now.bonus==old.bonus and now.other_saved==old.other_saved and same(now.private,old.private))
+                    assert(now.current==old.current and now.progress==old.progress and same(now.queue,old.queue))
+                    assert(queue_writes[force.index]==nil and progress_writes[force.index]==nil)
+                  end
+                ''')
+
+    def test_473_f210_unchanged_addon_route_refuses_unproven_contracts_and_worker_work(self):
+        opponents = (
+            'detached.technologies[CANONICAL].level=5',
+            'detached.technologies[CANONICAL].saved_progress=.27',
+            'detached.research_queue={OTHER,CANONICAL}',
+            'detached.research_queue={CANONICAL};detached.research_progress=.27',
+            'event.mod_changes.utility={old_version="0.1.1",new_version="0.1.2"}',
+            'event.mod_changes.removed={old_version="1"}',
+            'script.active_mods.base="2.1.24";event.mod_changes.base={old_version="2.1.23",new_version="2.1.24"}',
+            'creators[CANONICAL]="utility"',
+            'prototypes.get_history=nil',
+            'local read=prototypes.get_history;prototypes.get_history=function(kind,name) '
+            'local observed=read(kind,name);if name==CANONICAL then observed.changed={"utility"} end;'
+            'return observed end',
+            'prototypes.technology[CANONICAL].research_unit_count_formula="666*1.5^(L-4)"',
+        )
+        for opponent in opponents:
+            with self.subTest(opponent=opponent):
+                lua = self.published473_f210_unchanged_addon_world()
+                lua.execute('local event=older_event("4.7.21003",false);' + opponent + ';refuse_older(event)')
+
     def test_473_f210_rejects_ambiguous_or_unfinished_history_before_writes(self):
         opponents=(
             'script.active_mods.foreign="1"',

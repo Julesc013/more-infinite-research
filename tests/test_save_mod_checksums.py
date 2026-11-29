@@ -95,6 +95,8 @@ class SaveModChecksumControls(unittest.TestCase):
                              (ROOT / "tools/worker_storage_preparation.lua").read_text(encoding="utf-8").encode())
             self.assertEqual(package.read(f"{root}/research/worker_storage_checkpoint.lua"),
                              (ROOT / "source/research/worker_storage_checkpoint.lua").read_bytes())
+            self.assertEqual(package.read(f"{root}/research/native_credit_contracts.lua"),
+                             (ROOT / "source/research/native_credit_contracts.lua").read_bytes())
             self.assertNotIn(f"{root}/data.lua", package.namelist())
         priced = build(self.path, witness_path, self.path.parent / "priced", "1350*1.5^(L-4)")
         with zipfile.ZipFile(priced["archive"]) as package:

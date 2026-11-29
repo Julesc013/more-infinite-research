@@ -9,6 +9,7 @@ local catalogue = require("runtime.catalogue")
 local target = require("platform.target")
 local vectors = require("runtime.native_credit_vectors")
 local credit_work = require("runtime.native_credit_work")
+local CREDIT_CONTRACTS = require("research.native_credit_contracts")
 
 local M = {}
 
@@ -45,11 +46,7 @@ for _, row in ipairs(DESCRIPTORS) do
   end
 end
 local COLLECTED_BY_KEY, COLLECTED_BY_MAIN, history_seen = {}, {}, {}
-local FAMILY_IDS = {
-  research_low_density_structure="recipe-prod-research_low_density_structure-1",
-  research_plastic="recipe-prod-research_plastic-1", research_processing_unit="recipe-prod-research_processing_unit-1",
-  research_rocket_fuel="recipe-prod-research_rocket_fuel-1", research_steel="recipe-prod-research_steel-1",
-}
+local FAMILY_IDS = CREDIT_CONTRACTS.paid_family_ids()
 -- These are public native productivity identities, never MIR carrier rows.
 -- Scrap can be collected by a different product family (for example SIF).
 local VECTOR_REFERENCES = {
@@ -84,7 +81,6 @@ for _, row in ipairs(DESCRIPTORS) do
     end
   end
 end
-local CREDIT_CONTRACTS = require("research.native_credit_contracts")
 local SIF_RECIPES = next(COLLECTED_BY_MAIN) ~= nil
   and definitions.published_sif_paid_recipe_sets() or nil
 -- The exact published MIR4 Base origins below share this five-recipe vector
@@ -854,8 +850,9 @@ local function legacy_family_context(event)
     and (old == "4.7.20002" or old == "4.7.20003" or old == "4.7.21002" or old == "4.7.21003")
   local plain_base = true
   for name in pairs(active) do if name ~= "base" and name ~= MIR_MOD then plain_base = false end end
-  local f200_destination = type(active[MIR_MOD]) == "string" and active[MIR_MOD]:match("^5%.0%.200%d%d$") ~= nil
-  local f210_destination = type(active[MIR_MOD]) == "string" and active[MIR_MOD]:match("^5%.0%.210%d%d$") ~= nil
+  local current_destination = type(target.distribution_version) == "string" and active[MIR_MOD] == target.distribution_version
+  local f200_destination = current_destination and target.id == "f200"
+  local f210_destination = current_destination and target.id == "f210"
   local m4_base, data_only_base = false, nil
   local m4_mask = CREDIT_CONTRACTS.published_m4_base_paid_recipe_sets(old)
   local data_only_mask = CREDIT_CONTRACTS.published_data_only_base_paid_recipe_sets(old)
@@ -936,8 +933,54 @@ local function legacy_family_context(event)
     beta_added_base=beta_added_base,
     data_only_base=data_only_base, base_paid_recipes=data_only_base or m4_base and m4_mask
       or beta_base and PUBLISHED_BASE_RECIPES,
+    prepared_legacy=unchanged and f200_destination and old == "4.7.20002" and active.base == "2.0.77"
+      and active["space-exploration"] == "0.7.57",
     sif502=old == "5.0.20002" and previous_sif,
     sif473=unchanged and previous_sif and (old == "4.7.20002" or old == "4.7.20003")}
+end
+
+local function prepared_families(source, context)
+  if source == nil then return nil end
+  if not context.prepared_legacy or type(source) ~= "table" or source.schema ~= 1
+      or type(source.families) ~= "table" then family_failure("invalid prepared predecessor recipe history") end
+  for family in pairs(FAMILY_IDS) do
+    local previous = source.families[family]
+    local terms = type(previous) == "table" and previous.terms
+    if previous ~= false and (type(previous) ~= "table" or type(previous.effects) ~= "table"
+        or type(previous.invested) ~= "boolean" or type(terms) ~= "table" or type(terms.formula) ~= "string" or terms.formula == ""
+        or type(terms.energy) ~= "number" or not (terms.energy > 0 and terms.energy < math.huge)
+        or type(terms.ignore_price) ~= "boolean" or type(terms.science) ~= "table") then
+      family_failure("incomplete prepared predecessor recipe history for " .. family)
+    end
+    if previous and previous.invested and (not groups or not groups[family] or #groups[family] == 0) then
+      family_failure("prepared paid recipe family has no current carrier for " .. family)
+    end
+  end
+  for family in pairs(source.families) do
+    if FAMILY_IDS[family] == nil then family_failure("unknown family in prepared predecessor recipe history") end
+  end
+  return source.families
+end
+
+local function check_prepared_family(previous, family, prototype, invested)
+  if previous == false or prototype.hidden then
+    family_failure("prepared public recipe research is unavailable for " .. family)
+  end
+  for recipe, amount in pairs(previous.effects) do
+    if type(recipe) ~= "string" or recipe == "" then family_failure("invalid prepared recipe name for " .. family) end
+    local row = COLLECTED_BY_KEY[family .. "\0" .. recipe]
+    if not row or not close(amount, row.change) then
+      family_failure("prepared recipe contribution has no matching carrier for " .. family .. ":" .. recipe)
+    end
+  end
+  if invested then
+    local current = CREDIT_CONTRACTS.paid_family_terms(prototype)
+    local old = previous.terms
+    if old.formula ~= current.formula or old.energy ~= current.energy or old.ignore_price ~= current.ignore_price
+        or not same_basis(old.science, current.science) then
+      family_failure("prepared unfinished recipe research terms differ for " .. family)
+    end
+  end
 end
 
 -- The published betas' unchanged literal product binding included sulfur
@@ -1014,9 +1057,10 @@ end
 -- Preflight every affected force before any core or family level/state write.
 -- A complete previous recipe set proves a new recipe was not previously paid;
 -- an isolated schema-shaped record is not that proof.
-function M.preflight_family_transition(event, fresh, selected_force)
+function M.preflight_family_transition(event, fresh, selected_force, prepared_source)
   local current = existing_state()
   local context, plans = legacy_family_context(event), {fixed_credits=M.preflight_fixed_credits(selected_force)}
+  local prepared = prepared_families(prepared_source, context)
   plans.galore_baselines = preflight_galore(context, fresh, selected_force)
   preflight_fixed_offsets(plans.fixed_credits, plans.galore_baselines, fresh == true)
   if next(COLLECTED_BY_MAIN) == nil and (groups == nil or next(groups) == nil)
@@ -1071,12 +1115,18 @@ function M.preflight_family_transition(event, fresh, selected_force)
       end
       local observations = family_observations(force)
       local complete_sif_checked, complete_base_checked = false, false
+      local checked_prepared = {}
       for _, observation in ipairs(observations) do
         local descriptor = observation.descriptor
         local key, family = descriptor.key, descriptor.family
         local record, history = records and records[key], histories[family]
         local invested_count = invested[descriptor.main_id]
         preflight_basis(record,observation,force,queued)
+        if prepared and not record and not history and not checked_prepared[family]
+            and (observation.completed > 0 or invested_count > 0) then
+          check_prepared_family(prepared[family], family, force.technologies[descriptor.main_id].prototype, invested_count > 0)
+          checked_prepared[family] = true
+        end
         local prior_included, payable, pending
         if record then
           if record.offset ~= observation.offset then family_failure("saved offset differs from its native carriers") end
@@ -1125,6 +1175,8 @@ function M.preflight_family_transition(event, fresh, selected_force)
             end
             prior_included = context.base_paid_recipes[family]
               and context.base_paid_recipes[family][descriptor.recipe] == true or false
+          elseif prepared and not observation.private then
+            prior_included = prepared[family].effects[descriptor.recipe] ~= nil
           -- Unchanged engine/mod/settings inputs do not prove that a new MIR
           -- version emitted the old recipe mask. Only the known source masks
           -- above or a complete saved ledger can establish prior paid rights.
