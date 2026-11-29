@@ -1240,6 +1240,57 @@ class LibraryTests(unittest.TestCase):
           assert(list.items[1][3]==gear.localised_name)
         ''')
 
+    def test_visible_pages_observe_only_the_force_data_they_use(self):
+        self.lua.execute('''
+          boot()
+          script = {active_mods={base="2.1.23", discovery_tree="1.0.12"}}
+          package.preload["presentation.library_model"] = nil
+          package.loaded["presentation.library_model"], package.loaded["runtime.library"] = nil, nil
+          library = require("runtime.library")
+          local cap_reads, discovery_reads, revealed = 0, 0, false
+          library.set_cap_provider(function(force)
+            assert(force == player.force)
+            cap_reads = cap_reads + 1
+            return {[gear.name]=2}
+          end)
+          library.set_discovery_visibility_provider(function(force)
+            assert(force == player.force)
+            discovery_reads = discovery_reads + 1
+            return {[gear.name]=revealed}
+          end)
+
+          for _, tab in ipairs{"settings", "help", "availability"} do
+            assert(library.open(player, {tab=tab, settings_search="gear"}))
+            assert(cap_reads == 0 and discovery_reads == 0, tab .. " read unrelated force data")
+          end
+
+          local queue = player.force.research_queue
+          local root = library.open(player, {tab="queue"})
+          local content = root.mir_library_tabs.mir_library_queue_content
+          local list = content.mir_library_queue_list
+          assert(list.items[1][3][1] == "mir-browser.undiscovered-research")
+          assert(cap_reads == 0 and discovery_reads == 1, "Queue repeated or widened the discovery read")
+          revealed = true
+          library.open(player, {tab="queue"})
+          assert(list.items[1][3] == gear.localised_name and cap_reads == 0 and discovery_reads == 2)
+
+          player.force.research_queue = nil
+          library.open(player, {tab="queue"})
+          assert(content.mir_library_queue_unavailable.visible and not content.mir_library_queue_empty.visible)
+          player.force.research_queue = {}
+          library.open(player, {tab="queue"})
+          assert(content.mir_library_queue_empty.visible and not content.mir_library_queue_unavailable.visible)
+          assert(cap_reads == 0 and discovery_reads == 2, "Queue observed discovery without any displayable entries")
+
+          player.force.research_queue = queue
+          library.open(player, {tab="research", visibility=1, selected=gear.name})
+          local cap = research_content(root).mir_library_detail.mir_library_research_facts.mir_library_detail_cap
+          assert(cap.caption[1] == "mir-browser.cap-finite" and cap.caption[2] == 2)
+          assert(cap_reads == 1 and discovery_reads == 3, "Research lost its single force observation")
+          assert(player.force.research_queue == queue and player.force.current_research == gear
+            and player.force.research_progress == .5 and gear.enabled == false)
+        ''')
+
     def test_settings_explain_a_foreign_continuation_without_claiming_its_controls(self):
         self.lua.execute('''
           boot()
