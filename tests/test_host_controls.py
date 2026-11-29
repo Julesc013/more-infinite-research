@@ -411,14 +411,24 @@ class HostControlsTests(unittest.TestCase):
         self.assertNotIn("paths:", workflow)
         self.assertIn("verification-plan:\n    name: verification-plan", workflow)
         self.assertIn("host-controls:\n    name: host-controls\n    needs: verification-plan", workflow)
-        self.assertIn("git fetch --no-tags --depth=1 origin bd9774f323b6eb1561c1d9ff0c91ecc3f7acd1d1", workflow)
-        self.assertIn("git fetch --no-tags --depth=1 origin 8643cc91bc915e008556a5315dbb0a743247e7ab", workflow)
-        self.assertIn("git fetch --no-tags --depth=1 origin c37fca88667d550660f5b9c0efd7f272b56d6025", workflow)
+        setup = "run: ./tools/commands/workspace/Get-MIRHistoricalSources.ps1"
+        jobs = dict(re.findall(r"(?ms)^  ([a-z-]+):\n(.*?)(?=^  [a-z-]+:\n|\Z)", workflow))
+        for job in ("verification-plan", "host-controls"):
+            self.assertEqual(jobs[job].count(setup), 1, job)
+            self.assertNotIn("git fetch --no-tags --depth=1 origin", jobs[job])
+
+        declaration = json.loads((ROOT / "tests/historical-source-inputs.json").read_text(encoding="utf-8"))
+        self.assertEqual(declaration["kind"], "MIRHistoricalSourceInputsV1")
+        revisions = {row["revision"] for row in declaration["sources"]}
+        self.assertEqual(len(revisions), len(declaration["sources"]))
+        for row in declaration["sources"]:
+            self.assertRegex(row["revision"], r"^[0-9a-f]{40}$")
+            self.assertTrue(row["purpose"].strip())
+            if "peeled_commit" in row:
+                self.assertRegex(row["peeled_commit"], r"^[0-9a-f]{40}$")
         fixture_control = (ROOT / "tests/test_f200_foreign_cap_baseline_fixture.py").read_text(encoding="utf-8")
         fixture_revision = re.search(r'^FIXTURE_REVISION = "([0-9a-f]{40})"$', fixture_control, re.MULTILINE)
         self.assertIsNotNone(fixture_revision)
-        required_fetch = "git fetch --no-tags --depth=1 origin " + fixture_revision.group(1)
-        jobs = dict(re.findall(r"(?ms)^  ([a-z-]+):\n(.*?)(?=^  [a-z-]+:\n|\Z)", workflow))
         input_revisions = set()
         for name in ("library-input-order-neutral-prepared-r01.json", "library-input-removal-observed-prepared-r01.json"):
             declaration = json.loads((ROOT / "spec/evidence" / name).read_text(encoding="utf-8"))
@@ -457,42 +467,16 @@ class HostControlsTests(unittest.TestCase):
             r"fixture_source_revision='([0-9a-f]{40})'", multiplayer_wrapper))
         self.assertTrue(multiplayer_fixture_source_revisions)
 
-        def assert_multiplayer_historical_input_fetches(candidate_workflow: str) -> None:
-            candidate_jobs = dict(re.findall(
-                r"(?ms)^  ([a-z-]+):\n(.*?)(?=^  [a-z-]+:\n|\Z)", candidate_workflow))
-            for job in ("verification-plan", "host-controls"):
-                for revision in multiplayer_fixture_source_revisions | multiplayer_revisions:
-                    self.assertIn("git fetch --no-tags --depth=1 origin " + revision, candidate_jobs[job], (job, revision))
-
-        assert_multiplayer_historical_input_fetches(workflow)
-        missing_fixture_fetch = "git fetch --no-tags --depth=1 origin ef6e173a628fd8acd5e95975c40c515c2cc2ba23\n          if ($LASTEXITCODE -ne 0) { throw 'Exact responsive current Linux multiplayer fixture-source fetch failed.' }\n"
-        self.assertIn(missing_fixture_fetch, workflow)
-        with self.assertRaises(AssertionError):
-            assert_multiplayer_historical_input_fetches(workflow.replace(missing_fixture_fetch, "", 1))
-        missing_v014_fixture_fetch = "git fetch --no-tags --depth=1 origin b96435710ab415dcff9aa5614fc9868956f6d5af\n          if ($LASTEXITCODE -ne 0) { throw 'Exact responsive v014 current Linux multiplayer fixture-source fetch failed.' }\n"
-        self.assertIn(missing_v014_fixture_fetch, workflow)
-        with self.assertRaises(AssertionError):
-            assert_multiplayer_historical_input_fetches(workflow.replace(missing_v014_fixture_fetch, "", 1))
-        missing_v015_fixture_fetch = "git fetch --no-tags --depth=1 origin 0dac003903a317137cf993b5bd22074a3e5013a8\n          if ($LASTEXITCODE -ne 0) { throw 'Exact responsive v015 current Linux multiplayer fixture-source fetch failed.' }\n"
-        self.assertIn(missing_v015_fixture_fetch, workflow)
-        with self.assertRaises(AssertionError):
-            assert_multiplayer_historical_input_fetches(workflow.replace(missing_v015_fixture_fetch, "", 1))
-        missing_availability_actor_fetch = "git fetch --no-tags --depth=1 origin b8be5c1cdffcde416fe1afe03c294a7924a5e52c\n          if ($LASTEXITCODE -ne 0) { throw 'Exact retained direct Availability actor-source fetch failed.' }\n"
-        self.assertIn(missing_availability_actor_fetch, workflow)
-        with self.assertRaises(AssertionError):
-            assert_multiplayer_historical_input_fetches(workflow.replace(missing_availability_actor_fetch, "", 1))
-        for job in ("verification-plan", "host-controls"):
-            self.assertIn(required_fetch, jobs[job], job)
-            for revision in input_revisions:
-                self.assertRegex(revision, r"^[0-9a-f]{40}$")
-                self.assertIn("git fetch --no-tags --depth=1 origin " + revision, jobs[job], (job, revision))
-            for revision in observer_revisions:
-                self.assertRegex(revision, r"^[0-9a-f]{40}$")
-                self.assertIn("git fetch --no-tags --depth=1 origin " + revision, jobs[job], (job, revision))
-            for revision in render_revisions:
-                self.assertIn("git fetch --no-tags --depth=1 origin " + revision, jobs[job], (job, revision))
-            for revision in multiplayer_revisions:
-                self.assertIn("git fetch --no-tags --depth=1 origin " + revision, jobs[job], (job, revision))
+        required_revisions = (
+            input_revisions | observer_revisions | render_revisions
+            | multiplayer_revisions | multiplayer_fixture_source_revisions | {
+                fixture_revision.group(1),
+                "bd9774f323b6eb1561c1d9ff0c91ecc3f7acd1d1",
+                "8643cc91bc915e008556a5315dbb0a743247e7ab",
+                "c37fca88667d550660f5b9c0efd7f272b56d6025",
+            }
+        )
+        self.assertEqual(required_revisions - revisions, set(), "required historical commits missing")
         self.assertIn("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", workflow)
         self.assertIn("actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0", workflow)
         self.assertIn("python-version: '3.14'", workflow)
