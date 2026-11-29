@@ -5107,7 +5107,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
         lua = self.published473_f210_unchanged_addon_world(standalone_rails=True)
         lua.execute(r'''
           assembler="mir-auto-prod-manufacturing-assembling-machine-1"
-          prototypes.technology[assembler]={}
+          prototypes.technology[assembler]={level=1,max_level=4294967295,research_unit_count_formula="8000*2^(L-1)",
+            research_unit_energy=3600,effects={{type="change-recipe-productivity",recipe="assembling-machine-1",change=.02}}}
           creators[assembler]="more-infinite-research"
         ''')
         return lua
@@ -5146,6 +5147,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             'creators[CANONICAL]="utility"',
             'prototypes.technology[assembler]=nil',
             'creators[assembler]="utility"',
+            'prototypes.technology[assembler].research_unit_count_formula="1"',
+            'prototypes.technology[assembler].effects[1].change=.01',
         ):
             with self.subTest(opponent=opponent):
                 lua = self.published319_assembler_world()
