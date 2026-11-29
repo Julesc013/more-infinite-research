@@ -8,6 +8,7 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 ### Bugfixes
 
+- Fix a Factorio 2.1.24 upgrade refusal for MIR 4.7.3 saves with unchanged standalone Elevated Rails and no repeating worker cargo work.
 - Verify unrelated active and parked research before clearing a restored worker cargo queue record.
 - Recheck archived worker cargo before changing each force when a removed provider returns, including forces reset during its absence.
 - Recheck all affected forces before recording a legacy worker cargo preparation.
