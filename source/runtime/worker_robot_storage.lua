@@ -4,6 +4,7 @@
 local M = {}
 local KEY, MIR = "mir_worker_storage_route", "more-infinite-research"
 local engine_checkpoint = require("research.worker_storage_checkpoint")
+local target = require("platform.target")
 
 local function refuse(reason, route)
   error("MIR worker storage history: " .. reason .. "; restore the previous mod selection and original save"
@@ -104,6 +105,11 @@ local function same(left, right)
   return true
 end
 
+local function current_mir_destination(change, active)
+  local version = target.distribution_version
+  return type(version) == "string" and change.new_version == version and active[MIR] == version
+end
+
 -- Published F2104.7.3's transported-V3 emission record can prove the old
 -- continuation. A current prototype, settings-derived row or version alone
 -- cannot. Keep the upstream selection and startup settings unchanged here.
@@ -114,8 +120,7 @@ local function legacy_emission(event, route)
   local change = type(changes) == "table" and changes[MIR]
   local active = script and script.active_mods or {}
   if type(change) ~= "table" or change.old_version ~= "4.7.21003"
-      or change.new_version ~= active[MIR] or type(change.new_version) ~= "string"
-      or not change.new_version:match("^5%.0%.210%d%d$") then return false end
+      or target.id ~= "f210" or not current_mir_destination(change, active) then return false end
   for name, item in pairs(changes) do
     if name ~= MIR and type(item) == "table" and item.old_version ~= item.new_version then return false end
   end
@@ -147,7 +152,6 @@ end
 
 local recovery = require("research.worker_storage_recovery")
 local caps = require("runtime.caps")
-local target = require("platform.target")
 local effective_values = require("runtime.configuration")
 local configuration_context = require("runtime.configuration_change_context")
 local provider_queue = require("runtime.worker_storage_provider_queue")
@@ -601,10 +605,9 @@ local function unchanged_unrecorded_secretas(event, route)
     local f200 = old == "5.0.20009" or old == "5.0.20011"
     local f210 = old == "5.0.21009" or old == "5.0.21011"
     if not (f200 or f210) or route.owned ~= true or event.mod_startup_settings_changed ~= false
-        or mir.new_version ~= active[MIR] or type(mir.new_version) ~= "string"
-        or type(active.base) ~= "string"
-        or not (f200 and target.id == "f200" and mir.new_version:match("^5%.0%.200%d%d$") and active.base:match("^2%.0%.%d+$")
-          or f210 and target.id == "f210" and mir.new_version:match("^5%.0%.210%d%d$") and active.base:match("^2%.1%.%d+$")) then
+        or not current_mir_destination(mir, active) or type(active.base) ~= "string"
+        or not (f200 and target.id == "f200" and active.base:match("^2%.0%.%d+$")
+          or f210 and target.id == "f210" and active.base:match("^2%.1%.%d+$")) then
       return false
     end
     for name, change in pairs(changes) do
