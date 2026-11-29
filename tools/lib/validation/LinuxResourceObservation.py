@@ -204,8 +204,10 @@ def write_storage_usage(path: Path, device: str, library: bool) -> dict[str, Any
         elif stat.S_ISREG(info.st_mode):
             usage["bytes"] += info.st_size
             usage["files"] += 1
-        else:
+        elif library or not stat.S_ISSOCK(info.st_mode):
             return "unexpected-entry"
+        # Native controllers bind Unix sockets in their owned job roots.
+        # Charge any allocated blocks without opening the socket.
         allocate(info)
         return None
 
