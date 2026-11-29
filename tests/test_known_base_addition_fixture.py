@@ -304,7 +304,7 @@ class KnownBaseAdditionFixtureTests(unittest.TestCase):
         lua.execute('''
           local active={base="2.0.77",["more-infinite-research"]="5.0.20012",
             ["mir-fixture-mir5-known-base-addition"]="0.1.0"}
-          reload_credits(active,"f200")
+          reload_credits(active,"f200",nil,"5.0.20012")
           local mask={}
           for family,recipes in pairs(GROUPS)do
             if family~="research_plastic"then for _,row in ipairs(recipes)do mask[key(family,row.recipe)]=true end end

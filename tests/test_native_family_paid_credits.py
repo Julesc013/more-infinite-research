@@ -710,7 +710,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
         self._plain_beta_base(extra=True)
         self.lua.execute('''
           BASE_ACTIVE.base="2.1.24";BASE_ACTIVE["more-infinite-research"]="5.0.21028"
-          reload_credits(BASE_ACTIVE,"f210")
+          reload_credits(BASE_ACTIVE,"f210",nil,"5.0.21028")
           local force=make_collected_force(1,2,published_base_mask,false)
           local main=force.technologies["recipe-prod-research_low_density_structure-1"]
           main.saved_progress=.27;local queue={main,force.technologies.foreign}
@@ -756,7 +756,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   if opponent=="changed-extra" then BASE_ACTIVE.foreign="1.0.0";changes.foreign={old_version="0.9.0",new_version="1.0.0"} end
                   if opponent=="removed-extra" then changes.foreign={old_version="1.0.0"} end
                   if opponent=="incomplete-mask" then GROUPS.research_plastic=nil end
-                  reload_credits(BASE_ACTIVE,"f210")
+                  reload_credits(BASE_ACTIVE,"f210",nil,"5.0.21028")
                   local force=make_collected_force(1,2,published_base_mask,false)
                   local main=force.technologies["recipe-prod-research_low_density_structure-1"]
                   main.saved_progress=.27;local queue={main,force.technologies.foreign}
@@ -784,9 +784,10 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                         self.lua.globals().private_destination = private
                         self.lua.globals().old_level = level
                         self.lua.execute('''
-                          BASE_ACTIVE["more-infinite-research"]=base_edition=="f200" and "5.0.20012" or "5.0.21012"
+                          local destination=base_edition=="f200" and "5.0.20012" or "5.0.21012"
+                          BASE_ACTIVE["more-infinite-research"]=destination
                           BASE_ACTIVE.provider="1.0.0";BASE_ACTIVE.observer="2.0.0"
-                          reload_credits(BASE_ACTIVE,base_edition)
+                          reload_credits(BASE_ACTIVE,base_edition,nil,destination)
                           local force=make_collected_force(1,old_level,
                             private_destination and {} or published_base_mask,private_destination)
                           local main=force.technologies["recipe-prod-research_steel-1"]
@@ -812,7 +813,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                           end
                           preserved()
                           for _=1,2 do
-                            reload_credits(BASE_ACTIVE,base_edition);native_credits.on_load()
+                            reload_credits(BASE_ACTIVE,base_edition,nil,destination);native_credits.on_load()
                             native_credits.on_configuration_changed();preserved()
                           end
                           if private_destination then
@@ -1019,7 +1020,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           local version=data_destination=="f200" and "5.0.20006" or "5.0.21006"
           DATA_ACTIVE={base=data_destination=="f200" and "2.0.77" or "2.1.23",
             ["more-infinite-research"]=version}
-          reload_credits(DATA_ACTIVE,data_destination)
+          reload_credits(DATA_ACTIVE,data_destination,nil,version)
           force=make_collected_force(1,2,data_mask,false)
           advance(force,"recipe-prod-research_steel-1",1,false)
           plastic=force.technologies["recipe-prod-research_plastic-1"]
@@ -1087,7 +1088,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       -- A later settings reload replaces prototype coefficients,
                       -- while the engine retains completed/signed native levels.
                       GROUPS.research_plastic[1].change=selected
-                      reload_credits(DATA_ACTIVE,data_destination)
+                      local installed=require("platform.target").distribution_version
+                      reload_credits(DATA_ACTIVE,data_destination,nil,installed)
                       for _,d in ipairs(native_credit_definitions.collected_descriptors(GROUPS)) do
                         if d.family=="research_plastic" and d.recipe=="plastic-bar" then
                           for _,effect in ipairs(staged.technologies[d.main_id].prototype.effects) do
@@ -1178,11 +1180,17 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                 ''')
 
     def test_published_f200_m4_base_direct_upgrade_keeps_only_original_paid_mask(self):
-        for full_bootstrap in (False, True):
+        cases = ((False, "5.0.20003"), (True, "5.0.20003"), (False, "5.1.20000"), (True, "5.1.20000"))
+        for full_bootstrap, successor in cases:
             for explicit_base in (False, True):
-                with self.subTest(bootstrap=full_bootstrap, explicit_base=explicit_base):
+                with self.subTest(bootstrap=full_bootstrap, explicit_base=explicit_base, successor=successor):
                     self.setUp()
                     self._published_m4_base("f200", "f200")
+                    self.lua.globals().successor = successor
+                    self.lua.execute("""
+                      BASE_ACTIVE["more-infinite-research"]=successor
+                      require("platform.target").distribution_version=successor
+                    """)
                     if full_bootstrap:
                         install_bootstrap_control_world(self.lua, source_root=ROOT / "source")
                         self.lua.execute('''
@@ -1199,7 +1207,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       local main=force.technologies["recipe-prod-research_steel-1"]
                       main.saved_progress=.27;force.research_queue={main,force.technologies.foreign}
                       force.current_research=main;local queue=force.research_queue
-                      local changes={["more-infinite-research"]={old_version="4.7.20003",new_version="5.0.20003"}}
+                      local changes={["more-infinite-research"]={old_version="4.7.20003",new_version=successor}}
                       if explicit_base then changes.base={old_version="2.0.77",new_version="2.0.77"} end
                       local callback=full_bootstrap and handlers.configuration or native_credits.on_configuration_changed
                       callback({mod_startup_settings_changed=false,mod_changes=changes})
@@ -1372,14 +1380,16 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     ''')
 
     def test_published_m4_base_same_engine_and_exact_hop_preserve_only_old_paid_mask(self):
-        for origin, destination in (("f210", "5.0.21003"), ("f200", "5.0.21003"), ("f200", "5.0.21004")):
+        cases = (("f210", "5.0.21003"), ("f200", "5.0.21003"), ("f200", "5.0.21004"),
+                 ("f210", "5.1.21000"), ("f200", "5.1.21000"))
+        for origin, destination in cases:
             with self.subTest(origin=origin, destination=destination):
                 self.setUp()
                 self._published_m4_base(origin)
                 self.lua.globals().cross_engine = origin == "f200"
                 self.lua.globals().destination = destination
                 self.lua.execute('''
-                  BASE_ACTIVE["more-infinite-research"]=destination;reload_credits(BASE_ACTIVE,"f210")
+                  BASE_ACTIVE["more-infinite-research"]=destination;reload_credits(BASE_ACTIVE,"f210",nil,destination)
                   local force=make_collected_force(1,8,published_base_mask,false)
                   local main=force.technologies["recipe-prod-research_steel-1"]
                   main.saved_progress=.27;force.research_queue={main,force.technologies.foreign}
@@ -1416,7 +1426,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           if add_foreign then
             BASE_ACTIVE.foreign="1.0.0";changes.foreign={new_version="1.0.0"}
           end
-          reload_credits(BASE_ACTIVE,"f210")
+          reload_credits(BASE_ACTIVE,"f210",nil,successor)
           local force=make_collected_force(1,8,published_base_mask,false)
           local main=force.technologies["recipe-prod-research_steel-1"]
           main.saved_progress=.27;force.research_queue={main,force.technologies.foreign}
@@ -1463,7 +1473,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     BASE_ACTIVE.foreign="1.0.0";changes.foreign={old_version="0.9.0",new_version="1.0.0"}
                   end
                   if opponent=="invalid-settings-flag" then changed="false" end
-                  reload_credits(BASE_ACTIVE,"f210")
+                  reload_credits(BASE_ACTIVE,"f210",nil,"5.0.21015")
                   local fresh=make_collected_force(1,1,{},false)
                   local force=make_collected_force(2,8,published_base_mask,false)
                   local main=force.technologies["recipe-prod-research_steel-1"]
