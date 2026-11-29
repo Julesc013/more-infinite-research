@@ -95,6 +95,13 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
           tick_handler()
           assert(tick_handler==nil and env.global[checkpoint.key]==nil)
 
+          local mir = "more-infinite-research"
+          script.active_mods[mir]="5.1.11000"
+          command{parameter="prepare"}
+          local next_minor_saved = assert(env.global[checkpoint.key], reply)
+          assert(next_minor_saved.mir=="5.1.11000" and next_minor_saved.forces[1].current_progress==.125)
+          command{parameter="cancel"}
+
           script.active_mods={base="2.0.77", ["more-infinite-research"]="5.0.20024"}
           local target = {id="f200", minimum_base="2.0.77", distribution_version="5.0.20024"}
           local event = {mod_changes={base={old_version="1.1.110", new_version="2.0.77"},
@@ -122,6 +129,28 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
           valid, message = pcall(checkpoint.restore_frame, saved, force, native, equal)
           assert(not valid and message:find("surviving active research changed", 1, true))
           assert(native.current_progress==.25 and worker.saved_progress==0)
+
+          game.tick=101
+          local function claim_version(checkpoint_save, destination)
+            script.active_mods[mir]=destination
+            target.distribution_version=destination
+            event.mod_changes[mir]={old_version=checkpoint_save.mir, new_version=destination}
+            return pcall(checkpoint.claim, checkpoint_save, event, target)
+          end
+          assert(claim_version(saved, "5.0.20023"))
+          assert(claim_version(saved, "5.1.20000"))
+          assert(claim_version(next_minor_saved, "5.1.20000"))
+          for _, destination in ipairs{"5.0.20099", "5.1.21000", "5.1.2000", "5.01.20000"} do
+            valid, message = claim_version(next_minor_saved, destination)
+            assert(not valid and message:find("matching Factorio 2.0 edition", 1, true), destination)
+          end
+          for _, producer in ipairs{"5.1.11001", "5.1.20000", "5.01.11000", "5.65536.11000", "6.0.11000"} do
+            next_minor_saved.mir=producer
+            valid, message = claim_version(next_minor_saved, "5.1.20000")
+            assert(not valid and message:find("matching Factorio 2.0 edition", 1, true), producer)
+          end
+          assert(not game.tick_paused and env.global[checkpoint.key]==nil and tick_handler==nil)
+          assert(force.research_queue==original_queue and force.research_progress==.125 and worker.saved_progress==0)
         ''', checkpoint.as_posix())
 
     def test_private_preparation_entry_point_preserves_each_supported_checkpoint(self):

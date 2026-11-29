@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Bounded Linux resource observations for the MIR native-process governor.
 
-This helper deliberately reads only procfs accounting and cgroup-v2 control
-files.  It never reads process command lines, environments, open-file tables,
-or Factorio data.  JSON on stdout is the sole interface; callers treat every
-malformed or unavailable required observation as a refusal.
+This helper reads procfs accounting, cgroup-v2 control files and metadata
+under admitted storage roots. It never reads process command lines,
+environments, open-file tables or Factorio data. JSON on stdout is the sole
+interface. Callers refuse an unavailable required observation.
 """
 
 from __future__ import annotations
@@ -15,7 +15,9 @@ import math
 import os
 import posixpath
 import re
+import stat
 import sys
+import time
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -153,6 +155,98 @@ def mount_identity(proc_root: Path, path: str) -> dict[str, int | str]:
         fail("mir441-linux-mount-identity")
     _, _, mount_id, device, mount_point, filesystem_type = max(matches, key=lambda row: (row[0], row[1]))
     return {"mount_id": mount_id, "device": device, "mount_point": mount_point, "filesystem_type": filesystem_type}
+
+
+def write_storage_usage(path: Path, device: str, library: bool) -> dict[str, Any]:
+    usage = {"bytes": 0, "allocated_bytes": 0, "files": 0, "entries": 0,
+             "complete": True, "stopped_by": None, "reparse_points": 0}
+    deadline = time.monotonic() + 2
+    visited_blocks: set[int] = set()
+
+    def incomplete(reason: str) -> dict[str, Any]:
+        usage.update(complete=False, stopped_by=reason, reparse_points=int(reason == "reparse-point"))
+        return usage
+
+    def allocate(info: os.stat_result) -> None:
+        # Linux reports allocated blocks in units of 512 bytes. A hard-linked
+        # inode consumes its blocks once. Logical output still counts every name.
+        if info.st_nlink > 1:
+            if info.st_ino in visited_blocks:
+                return
+            visited_blocks.add(info.st_ino)
+        usage["allocated_bytes"] += info.st_blocks * 512
+
+    try:
+        root = path.lstat()
+    except FileNotFoundError:
+        return usage
+    if stat.S_ISLNK(root.st_mode):
+        return incomplete("reparse-point")
+    if not stat.S_ISDIR(root.st_mode) or f"{os.major(root.st_dev)}:{os.minor(root.st_dev)}" != device:
+        return incomplete("storage-root")
+
+    pending: list[tuple[Path, os.stat_result]] = []
+    if library:
+        controls = ("mod-list.json", "mod-settings.dat", "mod-settings.json", ".mir-active-profile.json")
+        entries = [path / (name + suffix) for name in controls for suffix in ("", ".mir-new")]
+    else:
+        allocate(root)
+        entries = []
+        pending.append((path, root))
+
+    def visit(name: Path, info: os.stat_result) -> str | None:
+        if stat.S_ISLNK(info.st_mode):
+            return "reparse-point"
+        if info.st_dev != root.st_dev:
+            return "mount-changed"
+        if stat.S_ISDIR(info.st_mode) and not library:
+            pending.append((name, info))
+        elif stat.S_ISREG(info.st_mode):
+            usage["bytes"] += info.st_size
+            usage["files"] += 1
+        elif library or not (stat.S_ISSOCK(info.st_mode) or stat.S_ISFIFO(info.st_mode)):
+            return "unexpected-entry"
+        # Native controllers create Unix sockets and named pipes in job roots.
+        # Charge any allocated blocks without opening the endpoint.
+        allocate(info)
+        return None
+
+    for entry in entries:
+        try:
+            info = entry.lstat()
+        except FileNotFoundError:
+            continue
+        if reason := visit(entry, info):
+            return incomplete(reason)
+    while pending:
+        directory, discovered = pending.pop()
+        if time.monotonic() >= deadline:
+            return incomplete("time-limit")
+        try:
+            descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except FileNotFoundError:
+            # Preparers can retire an owned directory between samples.
+            continue
+        try:
+            opened = os.fstat(descriptor)
+            if (opened.st_dev, opened.st_ino) != (discovered.st_dev, discovered.st_ino):
+                return incomplete("directory-changed")
+            with os.scandir(descriptor) as children:
+                for child in children:
+                    usage["entries"] += 1
+                    if time.monotonic() >= deadline:
+                        return incomplete("time-limit")
+                    try:
+                        info = child.stat(follow_symlinks=False)
+                    except FileNotFoundError:
+                        continue
+                    if reason := visit(directory / child.name, info):
+                        return incomplete(reason)
+                    if usage["files"] >= 10000:
+                        return incomplete("file-limit")
+        finally:
+            os.close(descriptor)
+    return usage
 
 
 def cgroup_leaf(mount_root: str, mount_point: Path, cgroup_path: str) -> Path:
@@ -598,9 +692,10 @@ def result(value: dict[str, Any]) -> int:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("snapshot", "mount-identity", "process-identity", "process-tree"))
+    parser.add_argument("command", choices=("snapshot", "mount-identity", "storage-usage", "process-identity", "process-tree"))
     parser.add_argument("--proc-root", default="/proc")
     parser.add_argument("--path")
+    parser.add_argument("--storage-role", choices=("control", "data", "library"))
     parser.add_argument("--pid", type=int)
     parser.add_argument("--root-start-ticks", type=int)
     parser.add_argument("--session-id", type=int)
@@ -609,10 +704,19 @@ def main(argv: list[str]) -> int:
     try:
         if args.command == "snapshot":
             return result({"memory": read_meminfo(proc_root), "cgroup_v2": cgroup_snapshot(proc_root)})
-        if args.command == "mount-identity":
+        if args.command in ("mount-identity", "storage-usage"):
             if args.path is None:
                 fail("mir441-linux-mount-identity")
-            return result(mount_identity(proc_root, args.path))
+            mount = mount_identity(proc_root, args.path)
+            if args.command == "mount-identity":
+                return result(mount)
+            if args.storage_role is None:
+                fail("mir441-linux-storage-usage")
+            try:
+                usage = write_storage_usage(Path(args.path), str(mount["device"]), args.storage_role == "library")
+            except OSError:
+                fail("mir441-linux-storage-usage")
+            return result({"mount": mount, "usage": usage})
         if args.pid is None:
             fail("mir441-linux-process-stat")
         if args.command == "process-identity":
