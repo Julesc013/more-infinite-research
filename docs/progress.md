@@ -157,6 +157,14 @@ The paired run used packet `C8EC0A2AFA7FDC4E2B2D7CC740733C51FD6E714818FF048E5A44
 
 The frozen 5.0.28 draft remains held. The separate 5.0.29 candidate has its own package and native evidence in [the qualification review](https://github.com/Julesc013/more-infinite-research/pull/2538).
 
+## MIR 5.0.30 Factorio 2.1 Base-only save continuity (2026-11-29)
+
+The released Factorio 2.1 archive `CD6B76C00F1A8631FFE2614D943BD2E78E5DF038881E4B75ED5C2BA237185D9C` also upgraded the protected normalized Base-only checkpoint on Factorio 2.1.24 and passed two cold loads. The independent comparison verified all 889 startup values, the three force frames and their nine disabled legacy holder records, the +10 percent low-density-structure recipe productivity, 0.42 active and 0.27 parked research units, and the retained queue. The original save rehashed, the direct library restored and all 186 originals verified. The readback is `build/qualification/mir530-imported-base-upgrade-gunmetal-r01/verified-native-upgrade.json` at SHA-256 `D187517E8DD58967A0112EC5C7296E34434C91A042148271A5E62B7B61C66B88`. The opt-in Lab manufacturing route on Factorio 2.1 and matched Library performance have separate evidence requirements.
+
+On a disposable copy of that completed upgrade, one ordinary lab with test power and temporary speed acceleration finished the retained gear research. It spent 8,000 of each of the four science packs, raised gear recipe productivity to +10 percent and advanced the native queue to plastic-bar research. Parked work, the previously earned low-density-structure bonus, foreign force state and startup settings matched through both independent cold loads. The protected input and all 187 originals rehashed, and the direct library restored. The readback is `build/qualification/mir530-imported-base-ordinary-lab-gunmetal-r01/verified-ordinary-lab.json` at SHA-256 `9AA825947E4B941815DBD36FD363A2DBF206E8CFFA8694F6B73BD553522E7B4C`.
+
+The replayed ZIP matches the anonymous GitHub download in the primary checkout. The independent delivery readback is `build/qualification/mir530-public-github-delivery-aero-r01/anonymous-readback.json` at SHA-256 `A38E06E1B2ABCF4F6AB1D609C83FDD5B1441282ED24E39DD18BA72EAD4F3D083`.
+
 ## MIR 5.0.29 candidate Base-only upgrade (2026-11-29)
 
 The proposed 5.0.29 beta froze from source commit `b454051311191d18fa3f577bcdb7d41100360806` with inventory file SHA-256 `02E5C34744F008741AC36F07C5FB3B59F3CE6CD1D3BD6482461A4DD291CF35BB`. Deterministic rebuild verification matched 17 player ZIPs and both checksum files. The Factorio 2.1 ZIP is `7883C0A682FF8970D971D4CD9D44BBA7ED1BB3CCBA6B755BC27E6B22A2ADAD6E`. All 254 member paths matched the held 5.0.28 Factorio 2.1 ZIP. The seven changed members cover distribution metadata, changelog and runtime repairs. [Candidate source](https://github.com/Julesc013/more-infinite-research/pull/2538)
