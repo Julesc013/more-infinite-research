@@ -153,6 +153,22 @@ class ImersiteMigrationTests(unittest.TestCase):
           assert(rows[E].level==1 and rows[T].level==4 and values.progress_writes==nil)
         ''')
 
+    def test_incomplete_native_queue_cannot_drop_a_foreign_follower_during_handoff(self):
+        self.lua.execute('''
+          local force, rows, values = world(5)
+          local follower = {name = "foreign-research", saved_progress = .23}
+          force.technologies[follower.name] = follower
+          local queue = {[1] = force.technologies[H], [3] = follower}
+          values.research_queue = queue
+          local records = {}
+          local ok, message = pcall(migration.reconcile_force, force, .02, records)
+          assert(not ok and tostring(message):find("incomplete native queue", 1, true),
+            "Imersite handoff accepted a truncated queue")
+          assert(force.research_queue == queue and queue[3] == follower and follower.saved_progress == .23)
+          assert(force.current_research.name == H and force.research_progress == .42)
+          assert(rows[H].level == 6 and rows[H].saved_progress == .42 and next(records) == nil)
+        ''')
+
     def test_batch_uses_current_work_after_an_earlier_native_setter(self):
         self.lua.execute('''
           local first,_,first_values=world(2)

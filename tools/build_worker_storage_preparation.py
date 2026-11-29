@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NAME = "mir-worker-storage-preparation"
 VERSION = "0.1.0"
 CHECKPOINT = "research/worker_storage_checkpoint.lua"
+NATIVE_QUEUE = "research/native_research_queue.lua"
 CREDIT_CONTRACTS = "research/native_credit_contracts.lua"
 
 
@@ -46,6 +47,7 @@ def build(save, witness_path, output, previous_formula=None):
             "control.lua": (ROOT / "tools/worker_storage_preparation.lua").read_text(encoding="utf-8"),
             "profile.lua": profile,
             CHECKPOINT: (ROOT / "source" / CHECKPOINT).read_bytes(),
+            NATIVE_QUEUE: (ROOT / "source" / NATIVE_QUEUE).read_bytes(),
             CREDIT_CONTRACTS: (ROOT / "source" / CREDIT_CONTRACTS).read_bytes(),
             "LICENSE": (ROOT / "source/LICENSE").read_bytes(),
         }

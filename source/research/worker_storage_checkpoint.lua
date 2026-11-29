@@ -1,5 +1,6 @@
 -- Validate native worker queue observations and retain research terms while
 -- the source copy is available. Factorio can discard work during conversion.
+local native_queue = require("research.native_research_queue")
 local M = {key="mir_worker_storage_engine_checkpoint", source_base="1.1.110",
   legacy_mir="4.7.20002", canonical_worker="worker-robots-storage-4", ordinary_worker="mir-worker-storage-default-4"}
 local MIR, WORKER, ORDINARY = "more-infinite-research", M.canonical_worker, M.ordinary_worker
@@ -31,20 +32,8 @@ function M.valid_progress(value)
   return type(value) == "number" and value >= 0 and value < 1
 end
 
--- A short read must never be saved or applied as an empty or truncated queue.
 function M.native_queue(force)
-  local queue = force.research_queue
-  if type(queue) ~= "table" then return nil, "native queue is unavailable" end
-  local length, count = #queue, 0
-  if length > 1000 then return nil, "unsupported native queue" end
-  for index in pairs(queue) do
-    if type(index) ~= "number" or index < 1 or index > length or index % 1 ~= 0 then
-      return nil, "incomplete native queue"
-    end
-    count = count + 1
-  end
-  if count ~= length then return nil, "incomplete native queue" end
-  return queue
+  return native_queue.validate(force.research_queue, 1000)
 end
 
 local function work_terms(technology)
