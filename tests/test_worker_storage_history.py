@@ -335,6 +335,50 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           assert(player.worker_robots_storage_bonus==bonus)
         ''')
 
+    def test_preparation_stops_before_overwriting_a_later_forces_changed_work(self):
+        for opponent in ("queued work", "private holder"):
+            with self.subTest(opponent=opponent):
+                self.setUp()
+                self.lua.globals().opponent = opponent
+                self.lua.execute(r'''
+                  seed()
+                  local mt = getmetatable(player)
+                  local write = mt.__newindex
+                  mt.__newindex = function(force, key, value)
+                    write(force, key, value)
+                    if key == "research_queue" then
+                      if opponent == "queued work" then
+                        suspended.research_progress = .69
+                      else
+                        suspended.technologies[ID].saved_progress = .16
+                      end
+                    end
+                  end
+                  local ok, failure = pcall(history.command, {parameter="prepare"}, nil)
+                  assert(not ok and tostring(failure):find("changed after preparation preflight", 1, true), tostring(failure))
+                  assert(tostring(failure):find("reload the original", 1, true))
+                  assert(storage.mir_worker_storage_route == nil and #messages == 0)
+                  assert(suspended.current_research.name == OTHER and suspended.research_queue[2].name == CANONICAL)
+                  assert(suspended.technologies[CANONICAL].level == 7 and suspended.technologies[CANONICAL].saved_progress == .27)
+                  assert(suspended.research_progress == (opponent == "queued work" and .69 or .42))
+                  assert(suspended.technologies[ID].saved_progress == (opponent == "private holder" and .16 or 0))
+                ''')
+
+    def test_preparation_does_not_record_a_transfer_when_active_work_was_not_retained(self):
+        self.lua.execute(r'''
+          seed()
+          local mt = getmetatable(suspended)
+          local write = mt.__newindex
+          mt.__newindex = function(force, key, value)
+            if key == "research_progress" then value = 0 end
+            write(force, key, value)
+          end
+          local ok, failure = pcall(history.command, {parameter="prepare"}, nil)
+          assert(not ok and tostring(failure):find("preparation did not preserve native work", 1, true), tostring(failure))
+          assert(tostring(failure):find("reload the original", 1, true))
+          assert(storage.mir_worker_storage_route == nil and #messages == 0)
+        ''')
+
     def test_prepare_refuses_unavailable_or_truncated_queues_before_any_force_writes(self):
         for incomplete in ("unavailable", "hole"):
             with self.subTest(incomplete=incomplete):

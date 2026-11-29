@@ -3518,12 +3518,12 @@ function M.default_owner_on_forces_merged(event)
   return true, "native-merge-metadata-only"
 end
 
-local function prepare(route, before_apply)
+local function plan_preparation(route)
   if storage[OWNER_KEY] ~= nil then recover_error("ordinary native default ownership cannot use legacy preparation") end
   local state = checked_state()
   if state and state.schema == 2 and state.kind == "prepared" then
     prepared_current(state, fact(route))
-    return false, "Already prepared; keep its protected copy and do not repeat the transfer."
+    return nil, "Already prepared; keep its protected copy and do not repeat the transfer."
   end
   if state and (state.schema ~= 2 or state.kind ~= "route" or state.current.kind ~= "default") then
     recover_error("saved worker route does not establish an unchanged default source")
@@ -3548,31 +3548,74 @@ local function prepare(route, before_apply)
       recover_error("unfinished default worker work exceeds the current enabled/cap policy")
     end
     requeueable(force, frame, true)
-    plans[#plans + 1] = {force=force, source=frame, private=item.technology}
+    local private = snapshot(force, recovery.id, frame)
+    plans[#plans + 1] = {force=force, source=frame, private=private, bonus=native_bonus(force)}
     next_state.forces[force.index] = {next_level=frame.next_level, limit=frame.next_level + frame.allowance - 1,
       pending=frame.allowance > 0, enabled=frame.allowance > 0 and frame.enabled or false, visible=frame.visible}
   end
   if #plans == 0 then recover_error("native force/private frames are unavailable") end
+  return {prior_state=state, record=next_state, forces=plans}
+end
+
+local function apply_preparation(preparation, before_apply)
   -- All forces/contracts/work were checked before the first native setter.
   if before_apply then before_apply() end
-  for _, plan in ipairs(plans) do
-    local frame, holder = plan.source, plan.private
+  for index, plan in ipairs(preparation.forces) do
+    local force, frame, holder = plan.force, plan.source, plan.private.technology
+    if index > 1 then
+      -- Queue setters on the previous force can run callbacks before this write.
+      local current = snapshot(force, recovery.canonical)
+      local private = snapshot(force, recovery.id, current)
+      if storage[KEY] ~= preparation.prior_state or storage[OWNER_KEY] ~= nil
+          or native_bonus(force) ~= plan.bonus or not equal_plain(frame_values(current), frame_values(frame))
+          or not equal_plain(technology_values(private), technology_values(plan.private)) then
+        recover_error("native worker work changed after preparation preflight; reload the original copy")
+      end
+      requeueable(force, current, true)
+    end
     holder.level = frame.next_level -- sole native materialization; clears researched=true.
-    holder.enabled, holder.visible_when_disabled = next_state.forces[plan.force.index].enabled, frame.visible
+    holder.enabled, holder.visible_when_disabled = preparation.record.forces[force.index].enabled, frame.visible
     frame.technology.level = 4
     frame.technology.enabled, frame.technology.visible_when_disabled = frame.enabled, frame.visible
     frame.technology.saved_progress = 0
-    assign_queue(plan.force, frame, nil, recovery.canonical, recovery.id)
+    assign_queue(force, frame, nil, recovery.canonical, recovery.id)
     -- Cancelling the old current through the final queue setter can cache its
     -- progress on canonical4 again. Only the transferred private row owns it.
     frame.technology.saved_progress = 0
     if holder.saved_progress ~= frame.saved_progress then holder.saved_progress = frame.saved_progress end
-    if frame.current == recovery.canonical then plan.force.research_progress = frame.current_progress end
+    if frame.current == recovery.canonical then force.research_progress = frame.current_progress end
     if not frame.researched and holder.research_unit_count ~= frame.count then recover_error("native transferred work price differs") end
   end
-  storage[KEY] = next_state
-  reconnect(next_state)
-  return true, "Prepared " .. #plans .. " forces. Save this COPY under a new name, exit immediately, then add the provider without changing MIR settings."
+  -- Read all settled forces before publishing the record. A later callback can
+  -- change a force that was already transferred.
+  for index, item in ipairs(prepared_frames(preparation.record)) do
+    local plan = preparation.forces[index]
+    local actual = item.frame
+    local source = snapshot(item.force, recovery.canonical, actual)
+    local expected = frame_values(plan.source)
+    expected.enabled, expected.researched = item.record.enabled, false
+    replace_queue_identity(expected, recovery.canonical, recovery.id)
+    -- A researched row's observed cost was for the previous level.
+    if plan.source.researched then expected.count = actual.count end
+    if item.force ~= plan.force or native_bonus(item.force) ~= plan.bonus
+        or not equal_plain(expected, frame_values(actual))
+        or source.next_level ~= 4 or source.researched or source.saved_progress ~= 0 or source.occurrences ~= 0
+        or source.enabled ~= plan.source.enabled or source.visible ~= plan.source.visible then
+      recover_error("preparation did not preserve native work; reload the original copy")
+    end
+  end
+  if storage[KEY] ~= preparation.prior_state or storage[OWNER_KEY] ~= nil then
+    recover_error("worker history changed during preparation; reload the original copy")
+  end
+  storage[KEY] = preparation.record
+  reconnect(preparation.record)
+end
+
+local function prepare(route, before_apply)
+  local preparation, message = plan_preparation(route)
+  if not preparation then return false, message end
+  apply_preparation(preparation, before_apply)
+  return true, "Prepared " .. #preparation.forces .. " forces. Save this COPY under a new name, exit immediately, then add the provider without changing MIR settings."
 end
 
 function M.prepare(route) return prepare(route) end
