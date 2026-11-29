@@ -1,4 +1,4 @@
-"""Verify anonymous GitHub release downloads and deliver the exact frozen files."""
+"""Verify MIR promotion and GitHub releases against the exact frozen files."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -24,6 +24,12 @@ ORIGIN = re.compile(r"(?:https://github\.com/|git@github\.com:|ssh://git@github\
                     + re.escape(REPOSITORY) + r"(?:\.git)?/?", re.IGNORECASE)
 SHA256 = re.compile(r"[0-9a-fA-F]{64}")
 COMMIT = re.compile(r"[0-9a-f]{40}")
+MAIN_CHECKS = {
+    "branch-policy": ".github/workflows/branch-policy.yml",
+    "verification-plan": ".github/workflows/validate.yml",
+    "native-tooling-controls": ".github/workflows/validate.yml",
+    "host-controls": ".github/workflows/validate.yml",
+}
 RETRYABLE_HTTP = {404, 429, 500, 502, 503, 504}
 LEGACY_NOTE_NAMES = {"release-notes.md": "RELEASE_NOTES.md", "upload-text.txt": "UPLOAD.txt"}
 RESERVED_NAMES = {name.lower() for name in (*LEGACY_NOTE_NAMES, *LEGACY_NOTE_NAMES.values())} | {".", ".."}
@@ -100,6 +106,40 @@ def _public_metadata(endpoint, receipt, name):
     data = _read(API + endpoint, 2 * 1024 * 1024, "application/vnd.github+json")
     (receipt / name).write_bytes(data)
     return json.loads(data)
+
+
+def _require_remote_main(primary, commit):
+    ref = "refs/heads/main"
+    if _git_text(primary, "ls-remote", "--heads", "origin", ref).split() != [commit, ref]:
+        raise ValueError(f"Current remote main differs from reviewed promotion {commit}")
+
+
+def _promotion_checks(primary, commit):
+    _require_remote_main(primary, commit)
+    runs_url = API + f"actions/runs?branch=main&event=push&head_sha={commit}&per_page=25"
+    runs = json.loads(_read(runs_url, 2 * 1024 * 1024, "application/vnd.github+json"))
+    suites = {run["check_suite_id"]: run["path"] for run in runs["workflow_runs"]
+              if (run["head_sha"], run["head_branch"], run["event"]) == (commit, "main", "push")}
+    endpoint = f"commits/{commit}/check-runs?filter=latest&per_page=100"
+    response = json.loads(_read(API + endpoint, 2 * 1024 * 1024, "application/vnd.github+json"))
+    latest = {}
+    for check in response["check_runs"]:
+        name = check["name"]
+        if name not in MAIN_CHECKS or check["head_sha"] != commit:
+            continue
+        if ((check.get("app") or {}).get("slug") != "github-actions"
+                or suites.get(check["check_suite"]["id"]) != MAIN_CHECKS[name]):
+            continue
+        if name not in latest or check["id"] > latest[name]["id"]:
+            latest[name] = check
+    for name in MAIN_CHECKS:
+        check = latest.get(name)
+        if check is None:
+            raise ValueError(f"Post-merge {name} is missing for {commit}")
+        if (check["status"], check["conclusion"]) != ("completed", "success"):
+            state = check["conclusion"] if check["status"] == "completed" else check["status"]
+            raise ValueError(f"Post-merge {name} is {state} for {commit}")
+    return {name: latest[name]["id"] for name in MAIN_CHECKS}
 
 
 def _public_assets(inventory):
@@ -310,6 +350,7 @@ def verify_draft(primary, frozen, inventory_sha256, commit, release_id, prerelea
     notes, _, _ = _notes(primary, commit, title)
     expected = _public_assets(inventory)
     _confirm_draft_account(primary)
+    promotion_checks = _promotion_checks(primary, commit)
     receipt.mkdir(parents=True, exist_ok=False)
     target = _draft_metadata("git/ref/tags/" + tag, receipt / "draft-tag.json")["object"]
     if target["type"] == "tag":
@@ -334,8 +375,10 @@ def verify_draft(primary, frozen, inventory_sha256, commit, release_id, prerelea
     after = _draft_metadata(endpoint, receipt / "draft-release-after.json")
     if assets != _draft_assets(after, release_id, tag, title, prerelease, notes, expected):
         raise ValueError("The draft assets changed during verification")
+    _require_remote_main(primary, commit)
     result = {
         "status": "complete-draft-bytes-verified", "id": release_id, "tag": tag, "source": commit,
+        "promotion_checks": promotion_checks,
         "inventory_sha256": inventory_sha256, "assets": len(assets), "verified_assets": list(assets.values()),
         "verified_at": datetime.now(timezone.utc).isoformat(), "downloads": str(downloads.resolve()),
     }
@@ -346,14 +389,29 @@ def verify_draft(primary, frozen, inventory_sha256, commit, release_id, prerelea
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--primary", type=Path, default=Path.cwd(), help="Primary checkout")
-    parser.add_argument("--frozen", type=Path, required=True, help="Directory containing the frozen inventory")
-    parser.add_argument("--inventory-sha256", required=True)
+    parser.add_argument("--frozen", type=Path, help="Directory containing the frozen inventory")
+    parser.add_argument("--inventory-sha256")
     parser.add_argument("--tag-commit", required=True)
-    parser.add_argument("--release-id", required=True, type=int)
-    parser.add_argument("--maturity", required=True, choices=("prerelease", "stable"))
-    parser.add_argument("--receipt", required=True, type=Path, help="New directory for the release readback")
-    parser.add_argument("--draft", action="store_true", help="Verify an authenticated private draft without installing files")
+    parser.add_argument("--release-id", type=int)
+    parser.add_argument("--maturity", choices=("prerelease", "stable"))
+    parser.add_argument("--receipt", type=Path, help="New directory for the release readback")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--draft", action="store_true", help="Verify an authenticated private draft without installing files")
+    modes.add_argument("--promotion-only", action="store_true", help="Verify the current remote main and required checks before tagging")
     args = parser.parse_args()
+    if args.promotion_only:
+        if not COMMIT.fullmatch(args.tag_commit):
+            parser.error("--tag-commit must be the full reviewed main commit")
+        primary = args.primary.resolve(strict=True)
+        _require_canonical_checkout(primary)
+        try:
+            checks = _promotion_checks(primary, args.tag_commit)
+        except ValueError as error:
+            parser.exit(1, f"{error}\n")
+        print(json.dumps({"main": args.tag_commit, "promotion_checks": checks}))
+        return
+    if None in (args.frozen, args.inventory_sha256, args.release_id, args.maturity, args.receipt):
+        parser.error("--frozen, --inventory-sha256, --release-id, --maturity and --receipt are required for release readback")
     if args.draft:
         result = verify_draft(args.primary, args.frozen, args.inventory_sha256, args.tag_commit,
                               args.release_id, args.maturity == "prerelease", args.receipt)

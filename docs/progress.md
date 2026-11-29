@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-11-29
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -16,7 +16,15 @@ source_of_truth_for:
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
 
-## MIR 5.0.31 candidate Base-only save continuity (2026-11-29)
+## MIR 5.0.31 prerelease delivery (2026-11-29)
+
+GitHub prerelease `462152779` points to `0f83672078fb81c3d2c4bca7f6bfd778c7368c1c`, the direct successor of published 5.0.30. The tagged tree matches the reviewed freeze inventory at SHA-256 `7DA6CE08CBA395AA57418AA9689D11A3328537391E79323D3FB501909332094D`. The promotion pull request passed its four required checks. The release was published at 07:39:29 UTC while the post-merge host check on the tagged main commit was still in progress. That job passed at 07:53:37 UTC. [Checked promotion](https://github.com/Julesc013/more-infinite-research/pull/2581) · [Post-merge host check](https://github.com/Julesc013/more-infinite-research/actions/runs/46238626362/job/141270414762)
+
+All 17 player ZIPs and both checksum files matched the freeze on anonymous download. Primary `dist/v5.0.31` contains those files and both matching tagged texts. The retained receipt is `E:/mir5-freeze/mir531-release-462152779-anonymous-aero-r01/anonymous-readback.json` at SHA-256 `FECFF77DF2A15BD28EA3BFA16108B79F894366ECCD658A24EEE80970F1D61EB1`. The duplicate freeze assets were removed after verification. The original inventory and the adjacent readback directory's `freeze-closeout.json` retain the delivery locator and hashes. [Published prerelease](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.31)
+
+The released Factorio 2.0 ZIP produced the same complete native data and settings dumps as 5.0.30 on Factorio 2.0.77 with Total Productivity 2.0.5 and the retained opt-in settings. The comparison rehashed 22 originals, restored the library and retained `/mnt/files/mir5-native/mir531-f200-lab-data-gunmetal-r01/verified-frozen-f200-lab-data.zip` at SHA-256 `D6364937778F7BE8A884BA7D8D5CF7227850096CA1E2D621AD086A94B7632A81`. This capture covers data and settings. The promotion records its separately verified save paths. The reporter's original Space Exploration factory and stable MIR5 acceptance remain open.
+
+## Earlier MIR 5.0.31 candidate Base-only save continuity (2026-11-29)
 
 The independent freeze from `c050c38c29c57d9d1cf08ce959866ba4e3676836` matched the reviewed inventory SHA-256 `2340D4E3999DDE02EA98EDE7EF7DE1612110B0626A7A27402991F409177800F6`. All 17 player ZIPs, both checksum sets and every recorded ZIP member rehashed. The readback is `build/qualification/mir531-imported-base-upgrade-aero-audit-r01/verified-frozen-inventory.json` at SHA-256 `9DAED6FC15FDC1479BA01B08A5229B560B88F94158B1ECC3AF5FB877E4C501D1`. [Checked candidate preparation](https://github.com/Julesc013/more-infinite-research/pull/2567)
 
@@ -24,7 +32,7 @@ On Factorio 2.1.24, the exact candidate archive `B1612EA06EB586B9E84645BC574D36F
 
 The same candidate continued from the verified Base-only successor with the existing scenario lab observer appended to the control script of a disposable copy. The lab used test power and speed, spent 8,000 of each of four science packs, earned +10% gear productivity and advanced the queue to plastics. The 0.27 parked units, the unrelated +10% low-density structure bonus, all startup values and the nine holders survived. Both cold loads matched the new save, both protected inputs rehashed and the library restored. The 187-file readback is `build/qualification/mir531-imported-base-ordinary-lab-aero-audit-r01/execution/verified-ordinary-lab.json` at SHA-256 `6C9EB9F099F4709EAC1136649DA863FBC6F59714BA65DED503A676A7CB0E2BFD`. The mod-backed historical Lab upgrade and matched Library performance remain open.
 
-The exact final 5.0.31 Factorio 2.1 archive refused the protected published 4.7.3 Lab save on Factorio 2.1.23 with the unchanged permission fixture and default startup profile. MIR rejected the prior mod selection during configuration change. Both original and working saves matched SHA-256 `438A16C6FBFD5CEACF9C6A99991F19D58B1E65DB4A1F2DC5BDB5BA2F0CDD8590`, no successor was written, and the direct library restored. The 17 original records and the duplicate-file locators are in `build/qualification/mir531-f210-protected-lab-aero-r01/verified-native-refusal.zip` at SHA-256 `FD757F5D4C2EFA932A8A871DB955298FF1F568CE976522641D33FBA88AA377D3`. The frozen package fails this upgrade gate. [Promotion hold](https://github.com/Julesc013/more-infinite-research/pull/2569)
+The earlier frozen 5.0.31 Factorio 2.1 archive refused the protected published 4.7.3 Lab save on Factorio 2.1.23 with the unchanged permission fixture and default startup profile. MIR rejected the prior mod selection during configuration change. Both original and working saves matched SHA-256 `438A16C6FBFD5CEACF9C6A99991F19D58B1E65DB4A1F2DC5BDB5BA2F0CDD8590`, no successor was written, and the direct library restored. The 17 original records and the duplicate-file locators are in `build/qualification/mir531-f210-protected-lab-aero-r01/verified-native-refusal.zip` at SHA-256 `FD757F5D4C2EFA932A8A871DB955298FF1F568CE976522641D33FBA88AA377D3`. This result held the original promotion. [Promotion hold](https://github.com/Julesc013/more-infinite-research/pull/2569)
 
 ## MIR 5.0.30 Lab manufacturing recovery (2026-11-29)
 
@@ -72,13 +80,15 @@ The 5.0.25 beta was held after Factorio 2.0.77 refused a protected Space Explora
 
 The 5.0.28 candidate was held after the protected Factorio 2.1.24 Base-only save hit the first-paid-mask refusal. The published 5.0.29 includes the repair and carries forward the cap and cargo queue checks, Imersite preflight, localized help, dropdown descriptions, mining explanation and Library scroll and render changes. Its player tree retains 58 of the 63 paths changed since 5.0.27 byte for byte. The other paths carry current metadata, history and the later runtime repairs. [Published 5.0.29](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.29)
 
-Both historical tags are on the first-parent line through published 5.0.30. The checked 5.0.31 promotion has 5.0.30 as its parent and carries the same player tree as the current development checkout. Every source path changed by either retired draft is present in the published 5.0.30 and checked 5.0.31 trees. The 5.0.31 publication gate remains on hold for the separately recorded protected Factorio 2.1 Lab replay. [Published 5.0.30](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.30) · [5.0.31 promotion](https://github.com/Julesc013/more-infinite-research/pull/2569)
+Both historical tags are on the first-parent line through published 5.0.30 and 5.0.31. Every source path changed by either retired draft is present in both release trees. The original 5.0.31 promotion held the failing Factorio 2.1 Lab replay. The replacement promotion used the corrected tree and its own protected replay. [Original hold](https://github.com/Julesc013/more-infinite-research/pull/2569) · [Replacement promotion](https://github.com/Julesc013/more-infinite-research/pull/2581)
 
 ## MIR 5.0.29 GitHub delivery (2026-11-29)
 
 MIR 5.0.29 was published as a mutable GitHub prerelease on 29 November at 09:33 AEDT under release ID `461904279`. The tag resolves to checked main commit `d529eabd3565bab9fa5fa883a6e10245c916492c`. The promoted tree equals the reviewed release tree and all 19 public assets match the tested freeze. Anonymous download verification passed for the 17 player ZIPs and both checksum files. All 21 files in `dist/v5.0.29` independently rehashed, including the exact tagged release notes and upload text. The primary receipt is `build/qualification/mir529-public-github-delivery-aero-r01/anonymous-readback.json` at SHA-256 `1A3A231F68EB66BC413006EEEE2E05438DF7B21076FE4357376871B5F67FA03D`. The earlier 5.0.28 draft was later retired. Stable acceptance remains open. [GitHub release](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.29) · [Checked promotion](https://github.com/Julesc013/more-infinite-research/pull/2543)
 
 ## Current release and qualification (2026-11-28)
+
+This checkpoint records the qualification observed at the time of the 5.0.27 release. See the [5.0.31 delivery](#mir-5031-prerelease-delivery-2026-11-29) above for current publication status.
 
 MIR 5.0.27 was published as a GitHub prerelease on 27 November at 18:01 AEDT under release ID `459314915`. Its tag resolves to checked main commit `30e2f04abd5e49d4efb7497e289335dd1434c698`. The anonymous readback verified 17 ZIPs and two checksum files. All 21 files in `dist/v5.0.27` rehashed against that receipt, including the matching notes and upload text. The original receipt is `build/qualification/mir527-release-cadence-r02/public-delivery-459314915-20261127T070048900/anonymous-readback.json` at SHA-256 `36776554B401538D98687BDEA6A9B5DD6DE5DE993342B829D7DE3D3CA4ADAC9D`. [GitHub release](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.27)
 
