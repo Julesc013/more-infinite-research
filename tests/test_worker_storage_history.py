@@ -3582,6 +3582,37 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(storage[OWNER_KEY]==owner and storage.mir_worker_storage_route==quota and storage[removal_key]==saved_removal)
         ''')
 
+    def test_prepared_removal_preserves_changed_quota_authority_during_native_writes(self):
+        for change in ("later force", "shared settings", "last setter"):
+            with self.subTest(change=change):
+                lua = self.removal_world()
+                lua.globals().quota_change = change
+                lua.execute(r'''
+                  local plan = history.default_owner_preflight(removal_event, nil, true)
+                  local owner, quota = storage[OWNER_KEY], storage.mir_worker_storage_route
+                  local before = frame(detached)
+                  local later_write = false
+                  local last = quota_change == "last setter"
+                  after_first_level_write(detached.technologies[ORDINARY], function() later_write = true end)
+                  after_first_level_write((last and detached or player).technologies[ID], function()
+                    if quota_change == "shared settings" then
+                      quota.family_enabled = not quota.family_enabled
+                    else
+                      quota.forces[detached.index].queue_tick = game.tick + 1
+                    end
+                  end)
+                  local ok, message = pcall(history.default_owner_apply, plan)
+                  assert(not ok, "prepared quota was consumed despite a native callback changing its authority")
+                  assert(tostring(message):find("prepared quota changed during native transfer", 1, true), message)
+                  assert(storage[OWNER_KEY] == owner and storage.mir_worker_storage_route == quota)
+                  assert(storage[removal_key] == saved_removal and game.tick_paused)
+                  if last then
+                    assert(later_write)
+                  else
+                    assert(not later_write and same(before, frame(detached)))
+                  end
+                ''')
+
 
     def returned_provider_world(self, during_absence=None):
         lua=self.removal_world()
