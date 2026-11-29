@@ -977,12 +977,12 @@ local function published473_space_age_selection(event, change, active)
   return worker_has_known_editors()
 end
 
-local function published473_unchanged_base_addon_selection(event, change, active, required_addon)
+local function published473_unchanged_addon_selection(event, change, active, required_addon, standalone_rails)
   if getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil
       or getmetatable(change) ~= nil then return false end
   local has_addon = false
   for name, version in pairs(active) do
-    if name ~= "base" and name ~= MIR then
+    if name ~= "base" and name ~= MIR and not (standalone_rails and name == "elevated-rails") then
       if ENGINE_MODS[name] or type(version) ~= "string" or version == ""
           or required_addon and name ~= required_addon then return false end
       has_addon = true
@@ -999,10 +999,10 @@ local function published473_f200_productivity_selection(event, change, active)
   -- Only this exact predecessor selection has an observed paid worker contract.
   return target.id == "f200" and change.old_version == producer_history.published473.f200
     and active.base == "2.0.77" and active.Productivity == "2.0.5"
-    and published473_unchanged_base_addon_selection(event, change, active, "Productivity")
+    and published473_unchanged_addon_selection(event, change, active, "Productivity")
 end
 
-local function older_default_origin(event, change, active, base_hop, state, current, empty_source)
+local function older_default_origin(event, change, active, base_hop, state, current, empty_source, standalone_rails)
   local source_edition = change.old_version == producer_history.published473.f210 and "f210" or "f200"
   local same_edition = target.id == source_edition and same_family_engine_patch(event)
   if not base_hop and (not same_edition or event.mod_startup_settings_changed ~= false and not empty_source) then
@@ -1017,7 +1017,9 @@ local function older_default_origin(event, change, active, base_hop, state, curr
     end
   elseif empty_source or not published473_f200_productivity_selection(event, change, active) then
     for _, name in ipairs({"quality", "elevated-rails", "recycler"}) do
-      if active[name] ~= nil then default_origin_error("older default source requires its Base-only profile", event, state, current) end
+      if active[name] ~= nil and not (standalone_rails and name == "elevated-rails") then
+        default_origin_error("older default source requires its Base-only profile", event, state, current)
+      end
     end
     if not empty_source then
       for name, version in pairs(active) do
@@ -1207,9 +1209,14 @@ local function default_origin(event, initializing, state, current, prepared_form
       or change.old_version == producer_history.published473.f210 or change.old_version == "5.0.20001" and new_selection) then
     -- Unchanged addons and current editor history cannot authenticate paid
     -- predecessor work. Reuse the all-force empty-worker preflight.
-    local idle_addons = target.id == "f210" and change.old_version == producer_history.published473.f210
-      and not new_selection and published473_unchanged_base_addon_selection(event, change, active)
-    return older_default_origin(event, change, active, base_hop, state, current, idle_addons)
+    local idle_candidate = target.id == "f210" and change.old_version == producer_history.published473.f210
+      and not new_selection
+    -- Published 4.7.21003 with standalone Elevated Rails on 2.1.24
+    -- emitted the Base worker contract. Only the empty route can use it.
+    local standalone_rails = idle_candidate and active.base == "2.1.24" and active["elevated-rails"] == active.base
+    local idle_addons = idle_candidate
+      and published473_unchanged_addon_selection(event, change, active, nil, standalone_rails)
+    return older_default_origin(event, change, active, base_hop, state, current, idle_addons, idle_addons and standalone_rails)
   end
   local engine_patch_valid = same_family_engine_patch(event)
   if not base_hop and not engine_patch_valid then
