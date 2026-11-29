@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.32
+Date: 2026-11-29
+
+  Bugfixes:
+
+    - Preserve the surviving force's worker robot cargo and paid research when a removed finite provider returns after a force reset
+      or merge.
+    - Match supported worker-storage migration records to the installed MIR release before applying them.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.31
 Date: 2026-11-29
 
