@@ -1,0 +1,12 @@
+{
+  "name": "mir-recipe-history",
+  "version": "0.1.0",
+  "title": "MIR Recipe History",
+  "author": "MIR maintainers",
+  "factorio_version": "2.0",
+  "dependencies": [
+    "base >= 2.0.77",
+    "more-infinite-research >= 4.7.20002",
+    "space-exploration = 0.7.57"
+  ]
+}

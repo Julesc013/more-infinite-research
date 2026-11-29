@@ -834,6 +834,52 @@ local function added_to_previous_base(changes, active)
   return true
 end
 
+local RECIPE_HISTORY_MOD = "mir-recipe-history"
+
+local function prepared_se_recipe_masks(event, active)
+  if active[RECIPE_HISTORY_MOD] ~= "0.1.0" then return nil end
+  if not remote or not remote.interfaces or not remote.interfaces[RECIPE_HISTORY_MOD]
+      or not remote.interfaces[RECIPE_HISTORY_MOD].read then
+    family_failure("prepared recipe history interface is missing")
+  end
+  local record = remote.call(RECIPE_HISTORY_MOD, "read")
+  if type(record) ~= "table" or getmetatable(record) ~= nil or record.schema ~= 1
+      or type(record.mods) ~= "table" or getmetatable(record.mods) ~= nil
+      or type(record.recipes) ~= "table" or getmetatable(record.recipes) ~= nil
+      or record.mods[MIR_MOD] ~= "4.7.20002" then
+    family_failure("prepared recipe history was not recorded in published MIR 4.7.20002")
+  end
+  for name, change in pairs(event.mod_changes) do
+    if name ~= MIR_MOD and (type(change) ~= "table" or getmetatable(change) ~= nil
+        or active[name] == nil or change.old_version ~= active[name] or change.new_version ~= active[name]) then
+      family_failure("prepared recipe history requires the same engine and add-ons")
+    end
+  end
+  for name, version in pairs(active) do
+    if name ~= MIR_MOD and record.mods[name] ~= version then
+      family_failure("prepared recipe history selection differs")
+    end
+  end
+  for name in pairs(record.mods) do
+    if active[name] == nil then family_failure("prepared recipe history selection differs") end
+  end
+  for family in pairs(FAMILY_IDS) do
+    if type(record.recipes[family]) ~= "table" or getmetatable(record.recipes[family]) ~= nil then
+      family_failure("prepared recipe history is incomplete")
+    end
+  end
+  for family, recipes in pairs(record.recipes) do
+    if not FAMILY_IDS[family] then family_failure("prepared recipe history contains an unknown family") end
+    for recipe, change in pairs(recipes) do
+      if type(recipe) ~= "string" or COLLECTED_BY_KEY[family .. "\0" .. recipe] == nil
+          or type(change) ~= "number" or change ~= change or change <= 0 or change == math.huge then
+        family_failure("prepared recipe history contains an unavailable or invalid recipe effect")
+      end
+    end
+  end
+  return record.recipes
+end
+
 local function legacy_family_context(event)
   local changes = type(event) == "table" and event.mod_changes
   local mir = type(changes) == "table" and changes[MIR_MOD]
@@ -937,6 +983,9 @@ local function legacy_family_context(event)
     beta_added_base=beta_added_base,
     data_only_base=data_only_base, base_paid_recipes=data_only_base or m4_base and m4_mask
       or beta_base and PUBLISHED_BASE_RECIPES,
+    prepared_paid_recipes=same_inputs and f200_destination and old == "4.7.20002"
+      and active.base == "2.0.77" and active["space-exploration"] == "0.7.57"
+      and prepared_se_recipe_masks(event, active),
     sif502=old == "5.0.20002" and previous_sif,
     sif473=unchanged and previous_sif and (old == "4.7.20002" or old == "4.7.20003")}
 end
@@ -1114,6 +1163,12 @@ function M.preflight_family_transition(event, fresh, selected_force)
               complete_sif_checked = true
             end
             prior_included = SIF_RECIPES[family][descriptor.recipe] == true
+          elseif context.prepared_paid_recipes then
+            local previous_change = context.prepared_paid_recipes[family][descriptor.recipe]
+            if previous_change and not close(previous_change, observation.scalar) then
+              family_failure("prepared recipe history effect differs from its native carrier")
+            end
+            prior_included = previous_change ~= nil
           elseif context.base_paid_recipes and (not observation.private or context.beta_added_base) then
             if not complete_base_checked then
               for old_family, recipes in pairs(context.base_paid_recipes) do

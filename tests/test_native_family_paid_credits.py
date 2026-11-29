@@ -1652,6 +1652,81 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                 self._same_engine_unknown_paid_mask(opponent)
                 self.lua.execute('assert_unknown_mask_refuses(native_credits.preflight_family_transition)')
 
+    def _prepared_se_recipe_history(self, originally_paid, currently_included):
+        self.setUp()
+        g = self.lua.globals()
+        g.orig_cast, g.current_cast = originally_paid, currently_included
+        g.history_tool = (ROOT / "tools/migration/mir-recipe-history/control.lua").as_posix()
+        self.lua.execute(r'''
+          family, casting, main = "research_low_density_structure", "casting-low-density-structure",
+            "recipe-prod-research_low_density_structure-1"
+          local mir, utility = "more-infinite-research", "mir-recipe-history"
+          local active = {base="2.0.77",["space-exploration"]="0.7.57",["sei-foundry"]="1.0.5",
+            [mir]="5.0.20031",[utility]="0.1.0"}
+          GROUPS={[family]={{recipe="low-density-structure",change=.1},{recipe=casting,change=.1}}}
+          reload_credits(active,"f200",nil,active[mir])
+          local old_mods = {}; for name, version in pairs(active) do old_mods[name] = version end
+          old_mods[mir] = "4.7.20002"
+          local effects = {{type="change-recipe-productivity",recipe="low-density-structure",change=fixture_effect(.1)}}
+          if orig_cast then
+            effects[#effects+1] = {type="change-recipe-productivity",recipe=casting,change=fixture_effect(.1)}
+          end
+          local capture, read
+          local env = setmetatable({storage={},log=function() end,
+            script={active_mods=old_mods,on_init=function(f) capture=f end,on_configuration_changed=function() end},
+            prototypes={technology={[main]={level=1,max_level=UINT32_MAX,effects=effects}},
+              get_history=function() return {created=mir} end},
+            remote={add_interface=function(n,api) assert(n==utility);read=api.read end}},
+            {__index=_G})
+          assert(loadfile(history_tool,"t",env))();capture();prepared=read()
+          remote={interfaces={[utility]={read=true}},call=function(n,f) assert(n==utility and f=="read");return prepared end}
+          event={mod_startup_settings_changed=false,mod_changes={[mir]={old_version=old_mods[mir],new_version=active[mir]}}}
+          force=make_collected_force(1,16,{[key(family,"low-density-structure")]=true,[key(family,casting)]=current_cast})
+          force.technologies[main].saved_progress=0
+          force.technologies.foreign.saved_progress=.27
+          queue={force.technologies.foreign};force.research_queue=queue
+        ''')
+
+    def test_prepared_se_history_keeps_only_the_actual_fifteen_paid_levels(self):
+        for old, new in ((True, True), (True, False), (False, True)):
+            with self.subTest(previously_paid=old, currently_included=new):
+                self._prepared_se_recipe_history(old, new)
+                self.lua.execute(r'''
+                  local plan = native_credits.preflight_family_transition(event,false)
+                  assert(storage.mir_native_credits==nil and force.research_queue==queue)
+                  for _,s in pairs(force._states) do assert(s.writes.level==0 and s.writes.enabled==0) end
+                  native_credits.on_configuration_changed(event,plan)
+                  close(own_contribution(force,family,"low-density-structure"),1.5)
+                  close(own_contribution(force,family,casting),orig_cast and 1.5 or 0)
+                  assert(record(force,family,casting).offset==((orig_cast and 1 or 0)-(current_cast and 1 or 0))*15)
+                  assert(force.technologies[main].level==16 and force.research_queue==queue
+                    and force.technologies.foreign.saved_progress==.27)
+                  no_foreign_write(force)
+                ''')
+
+    def test_prepared_se_history_refuses_unproven_inputs_before_writes(self):
+        cases = (
+            "prepared=nil",
+            "prepared.mods['sei-foundry']='1.0.4'",
+            "event.mod_changes['sei-foundry']={old_version='1.0.4',new_version='1.0.5'}",
+            "event.mod_startup_settings_changed=true",
+            "prepared.recipes.research_steel=nil",
+            "prepared.recipes[family]['unavailable-recipe']=.1",
+            "prepared.recipes[family][casting]=.2",
+        )
+        for case in cases:
+            with self.subTest(opponent=case):
+                self._prepared_se_recipe_history(True, True)
+                self.lua.execute(case + r'''
+                  local ok,msg=pcall(native_credits.preflight_family_transition,event,false)
+                  msg=tostring(msg)
+                  assert(not ok and (msg:find("recipe history",1,true)
+                    or msg:find("unknown first paid mask",1,true)),msg)
+                  assert(storage.mir_native_credits==nil and force.research_queue==queue)
+                  for _,s in pairs(force._states) do assert(s.writes.level==0 and s.writes.enabled==0) end
+                  no_foreign_write(force)
+                ''')
+
     def _add_published_sif_recipients(self):
         # The production boundary requires all five published identities and
         # eleven recipes, independently authored in the preserved SIF fixture.
