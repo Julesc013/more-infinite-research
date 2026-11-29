@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.30
+Date: 2026-11-29
+
+  Bugfixes:
+
+    - Restore Lab manufacturing research for eligible opt-in setups.
+    - Fix the MIR 4.7.3 upgrade on Factorio 2.0.77 with unchanged Total Productivity 2.0.5 and startup settings.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.29
 Date: 2026-11-29
 
