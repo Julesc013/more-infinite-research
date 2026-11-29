@@ -158,7 +158,7 @@ class ImersiteMigrationTests(unittest.TestCase):
           local first,_,first_values=world(2)
           local second,second_rows,second_values=world(5)
           second_values.index=2
-          local foreign={name="foreign-research"}
+          local foreign={name="foreign-research",level=3,saved_progress=.19}
           second_values.technologies[foreign.name]=foreign
           local callbacks=0
           first_values.after_queue_write=function()
@@ -175,7 +175,26 @@ class ImersiteMigrationTests(unittest.TestCase):
           assert(first.current_research.name==E and first.research_progress==.42)
           assert(second.current_research.name==T and second.research_progress==.31 and second_rows[T].saved_progress==.31)
           assert(#second.research_queue==3 and second.research_queue[2]==foreign and second.research_queue[3]==foreign)
+          assert(foreign.level==3 and foreign.saved_progress==.19)
           assert(records[2].progress_before==.31 and #records[2].queue_before==3)
+        ''')
+
+    def test_silent_loss_of_parked_foreign_work_cannot_complete_handoff(self):
+        self.lua.execute('''
+          local force,rows,values=world(5)
+          local follower={name="foreign-research",level=3,saved_progress=.19}
+          values.technologies[follower.name]=follower
+          values.research_queue={values.technologies[H],follower,follower}
+          values.after_queue_write=function()
+            -- The same queued identities can come back with a paid fraction lost.
+            follower.saved_progress=0
+          end
+          local records={}
+          local ok,message=pcall(migration.reconcile_force,force,.02,records)
+          assert(not ok and tostring(message):find("parked foreign research",1,true),tostring(message))
+          assert(next(records)==nil and rows[H].level==6 and rows[H].saved_progress==.42)
+          assert(force.current_research.name==H and force.research_progress==.42)
+          assert(#force.research_queue==3 and force.research_queue[2]==follower and force.research_queue[3]==follower)
         ''')
 
     def test_handoff_preserves_unqueued_public_disablement_and_visibility(self):
