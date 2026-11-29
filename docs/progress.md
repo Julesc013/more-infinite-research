@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-11-29
+last_reviewed: 2026-11-30
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -15,6 +15,12 @@ source_of_truth_for:
 # MIR 5 release progress
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
+
+## Development recipe-credit Base replay (2026-11-30)
+
+The private Factorio 2.1 ZIP `B741713978D94C289E7E082873BFC8A82582AF1C13436AAD9158850B33E65603` from `5dbcd4ff1d5a698c5c5006a9dbe2e29371e1fb80` loaded protected checkpoint `5E1C6C9BDB83C870CE9015BB9D1B1FD75488A1842E9B437DE93E915FB793AEB8` on Factorio 2.1.24. The upgrade and two cold loads matched all three force frames and 889 settings against the independently retained Base replay. They preserved +10 percent low-density-structure productivity, 0.42 active and 0.27 parked gear research units, the gear-to-plastic queue and nine disabled legacy holders. The 55-member successor `CC5C06CD96CCCE3F34FE46BA88ECE7E57E42253E4176F2FC223D5B6961CDF70E` passed CRC verification. The shared library restored and the protected save rehashed. The dispatcher matched the process exit and result. The paid electric and Tesla transition, host-injected cancellations, ordinary lab completion and public-package acceptance retain separate evidence requirements. [Recipe-credit source and host controls](https://github.com/Julesc013/more-infinite-research/pull/2609)
+
+The 200-file verified evidence archive `/mnt/files/mir5-native/mir-dev-recipe-credit-gunmetal-r01/verified-private-base-recipe-credit.zip` rehashed to `DCA05BF7C41A6B44C357986085C18305658F7778DE7B74300E78707E9608DC73`. The older runner allowed 49,676,288 allocated data bytes against a 33,554,432-byte plan. The current observer independently measured the overrun before cleanup. Use the allocated-block guard in the next run. Verified cleanup reclaimed 1,413,120 allocated bytes on `/home`, 49,676,288 on `/mnt/files` and the 1,197,131-byte temporary package on the staging volume. The remote archive retains the exact private ZIP and occupies 2,490,368 allocated bytes. [Allocated-block guard](https://github.com/Julesc013/more-infinite-research/pull/2589)
 
 ## MIR 5.0.33 candidate reconciliation (2026-11-30)
 
