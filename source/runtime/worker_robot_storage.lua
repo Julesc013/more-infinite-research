@@ -1014,9 +1014,14 @@ local function published319_empty_origin(event, change, active, current)
       default_origin_error("published 3.1.9 worker source requires " .. name .. " " .. version, event, nil, current)
     end
   end
-  local restored = archive.preserved_technology
-  if not (prototypes and prototypes.technology and prototypes.technology[restored] and creator(restored) == MIR) then
-    default_origin_error("published 3.1.9 requires its restored assembler research", event, nil, current)
+  local name = archive.preserved_technology
+  local restored = prototypes and prototypes.technology and prototypes.technology[name]
+  local effect = restored and restored.effects and #restored.effects == 1 and restored.effects[1]
+  if not (restored and creator(name) == MIR and restored.level == 1 and restored.max_level == 4294967295
+      and restored.research_unit_count_formula == "8000*2^(L-1)" and restored.research_unit_energy == 3600
+      and effect and effect.type == "change-recipe-productivity" and effect.recipe == "assembling-machine-1"
+      and type(effect.change) == "number" and math.abs(effect.change - .02) <= 1e-8) then
+    default_origin_error("published 3.1.9 requires its restored assembler research and price", event, nil, current)
   end
   -- Factorio reports a startup change across these packages even for identical
   -- file inputs. Admit only the current Base worker contract; the all-force
