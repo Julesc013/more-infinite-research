@@ -978,7 +978,7 @@ local function published473_space_age_selection(event, change, active)
   return worker_has_known_editors()
 end
 
-local function published473_unchanged_addon_selection(event, change, active, required_addon, standalone_rails)
+local function unchanged_worker_addon_selection(event, change, active, required_addon, standalone_rails)
   if getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil
       or getmetatable(change) ~= nil then return false end
   local has_addon = false
@@ -1000,7 +1000,25 @@ local function published473_f200_productivity_selection(event, change, active)
   -- Only this exact predecessor selection has an observed paid worker contract.
   return target.id == "f200" and change.old_version == producer_history.published473.f200
     and active.base == "2.0.77" and active.Productivity == "2.0.5"
-    and published473_unchanged_addon_selection(event, change, active, "Productivity")
+    and unchanged_worker_addon_selection(event, change, active, "Productivity")
+end
+
+local function published319_empty_origin(event, change, active, current)
+  local archive = recovery.archived_default_profiles[change.old_version]
+  if target.id ~= archive.edition or active.base ~= archive.base or active["elevated-rails"] ~= archive.base
+      or not unchanged_worker_addon_selection(event, change, active, nil, true) then
+    default_origin_error("published 3.1.9 worker source requires its unchanged Elevated Rails profile", event, nil, current)
+  end
+  for name, version in pairs(archive.mods) do
+    if active[name] ~= version then
+      default_origin_error("published 3.1.9 worker source requires " .. name .. " " .. version, event, nil, current)
+    end
+  end
+  -- Factorio reports a startup change across these packages even for identical
+  -- file inputs. Admit only the current Base worker contract; the all-force
+  -- transfer preflight separately refuses any earned or unfinished old work.
+  require_archived_default_contract(event, nil, current, "base", "published 3.1.9")
+  return {kind="archived-uninvested-default", old_version=change.old_version, new_version=active[MIR]}
 end
 
 local function older_default_origin(event, change, active, base_hop, state, current, empty_source, standalone_rails)
@@ -1198,6 +1216,9 @@ local function default_origin(event, initializing, state, current, prepared_form
     local empty = published503_sif_removal_origin(event, change, active, current)
     if empty then return empty end
   end
+  if state == nil and change and change.old_version == "3.1.9" then
+    return published319_empty_origin(event, change, active, current)
+  end
   if state == nil and event.mod_startup_settings_changed ~= false
       and not (base_hop and change.old_version == "4.7.20003") then
     default_origin_error("unrecorded default source requires unchanged startup settings", event, state, current)
@@ -1216,7 +1237,7 @@ local function default_origin(event, initializing, state, current, prepared_form
     -- emitted the Base worker contract. Only the empty route can use it.
     local standalone_rails = idle_candidate and active.base == "2.1.24" and active["elevated-rails"] == active.base
     local idle_addons = idle_candidate
-      and published473_unchanged_addon_selection(event, change, active, nil, standalone_rails)
+      and unchanged_worker_addon_selection(event, change, active, nil, standalone_rails)
     return older_default_origin(event, change, active, base_hop, state, current, idle_addons, idle_addons and standalone_rails)
   end
   local engine_patch_valid = same_family_engine_patch(event)
