@@ -40,7 +40,7 @@ function Write-ManagerControlText {
 }
 
 function New-ManagerControlPolicy {
-  param([Parameter(Mandatory)][string]$RequestId,[Parameter(Mandatory)][string]$PacketText,[int]$ExitCode=0)
+  param([Parameter(Mandatory)][string]$RequestId,[Parameter(Mandatory)][string]$PacketText,[int]$ExitCode=0,[switch]$CleanupBeforeRecording)
   $checkout = Join-Path $rootFull 'checkout'
   $resultRoot = Join-Path $rootFull 'results'
   $job = Join-Path $checkout ('jobs/'+$RequestId)
@@ -54,6 +54,19 @@ function New-ManagerControlPolicy {
   $packetTextJson = ([ordered]@{ kind = 'MIRGunmetalNativeDispatcherManagerControlPacketV1'; request_id = $RequestId; payload = $PacketText } | ConvertTo-Json -Compress) + "`n"
   Write-ManagerControlText -Path $packet -Text $packetTextJson
   $packetHash = (Get-FileHash -LiteralPath $packet -Algorithm SHA256).Hash.ToUpperInvariant()
+  $exitCommand = "/usr/bin/bash $exitRecorder $packetHash"
+  if ($CleanupBeforeRecording) {
+    $exitHook = Join-Path $job 'Exit-Hook.sh'
+    $marker = Join-Path $resultDirectory 'cleanup-complete.txt'
+    $hookText = @"
+#!/usr/bin/bash
+set -euo pipefail
+printf '%s\n' '$packetHash' > '$marker'
+exec /usr/bin/bash '$exitRecorder' '$packetHash'
+"@
+    Write-ManagerControlText -Path $exitHook -Text $hookText
+    $exitCommand = "/usr/bin/bash $exitHook"
+  }
   $controllerText = @"
 #!/usr/bin/env bash
 set -euo pipefail
@@ -65,7 +78,7 @@ exit $ExitCode
   $launcherText = @"
 #!/usr/bin/env bash
 set -euo pipefail
-/usr/bin/systemd-run --user --no-block --unit='$($script:unit)' --collect --property=Type=exec --property=StandardOutput=journal '--property=ExecStopPost=/usr/bin/bash $exitRecorder $packetHash' /usr/bin/bash '$controller'
+/usr/bin/systemd-run --user --no-block --unit='$($script:unit)' --collect --property=Type=exec --property=StandardOutput=journal '--property=ExecStopPost=$exitCommand' /usr/bin/bash '$controller'
 "@
   Write-ManagerControlText -Path $controller -Text $controllerText
   Write-ManagerControlText -Path $launcher -Text $launcherText
@@ -124,7 +137,7 @@ function Wait-ManagerControlTerminal {
 $cleanup = 'not-started'
 try {
   $first = New-ManagerControlPolicy -RequestId 'manager-control-first' -PacketText 'first'
-  $second = New-ManagerControlPolicy -RequestId 'manager-control-second' -PacketText 'second'
+  $second = New-ManagerControlPolicy -RequestId 'manager-control-second' -PacketText 'second' -CleanupBeforeRecording
   $submitted = Submit-MIRGunmetalDispatcherApproved -Policy $first
   Assert-ManagerControl ($submitted.status -ceq 'queued') 'first-queued'
   & /usr/bin/systemd-run --user --unit=$script:unit --collect --property=Type=exec -- /usr/bin/sleep 30 2>&1 | Out-Null
@@ -162,6 +175,8 @@ try {
   Assert-ManagerControl ($secondStarted.status -ceq 'submitted' -and $secondRunning.request_id -ceq $second.approval.request_id -and $secondRunning.packet_sha256 -ceq $second.approval.packet_sha256) 'second-distinct-packet-started'
   $secondTerminal = Wait-ManagerControlTerminal -Policy $first -RequestId $second.approval.request_id
   Assert-ManagerControl ($secondTerminal.status -ceq 'succeeded' -and $secondTerminal.result.result.packet_sha256 -ceq $second.approval.packet_sha256 -and $secondTerminal.result.journal.source -ceq 'systemd-exit-hook') 'second-collected-terminal-packet-bound'
+  $cleanupMarker = Join-Path (Split-Path -Parent $second.approval.result_path) 'cleanup-complete.txt'
+  Assert-ManagerControl ((Get-Content -LiteralPath $cleanupMarker -Raw).Trim() -ceq $second.approval.packet_sha256) 'cleanup-precedes-authenticated-exit'
   Assert-ManagerControl ($firstTerminal.result.journal.invocation_id -cne $secondTerminal.result.journal.invocation_id) 'distinct-collected-invocations'
 
   $third = New-ManagerControlPolicy -RequestId 'manager-control-failed' -PacketText 'failed' -ExitCode 7

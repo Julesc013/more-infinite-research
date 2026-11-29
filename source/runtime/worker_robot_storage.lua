@@ -4,6 +4,7 @@
 local M = {}
 local KEY, MIR = "mir_worker_storage_route", "more-infinite-research"
 local engine_checkpoint = require("research.worker_storage_checkpoint")
+local target = require("platform.target")
 
 local function refuse(reason, route)
   error("MIR worker storage history: " .. reason .. "; restore the previous mod selection and original save"
@@ -104,6 +105,11 @@ local function same(left, right)
   return true
 end
 
+local function current_mir_destination(change, active)
+  local version = target.distribution_version
+  return type(version) == "string" and change.new_version == version and active[MIR] == version
+end
+
 -- Published F2104.7.3's transported-V3 emission record can prove the old
 -- continuation. A current prototype, settings-derived row or version alone
 -- cannot. Keep the upstream selection and startup settings unchanged here.
@@ -114,8 +120,7 @@ local function legacy_emission(event, route)
   local change = type(changes) == "table" and changes[MIR]
   local active = script and script.active_mods or {}
   if type(change) ~= "table" or change.old_version ~= "4.7.21003"
-      or change.new_version ~= active[MIR] or type(change.new_version) ~= "string"
-      or not change.new_version:match("^5%.0%.210%d%d$") then return false end
+      or target.id ~= "f210" or not current_mir_destination(change, active) then return false end
   for name, item in pairs(changes) do
     if name ~= MIR and type(item) == "table" and item.old_version ~= item.new_version then return false end
   end
@@ -147,7 +152,6 @@ end
 
 local recovery = require("research.worker_storage_recovery")
 local caps = require("runtime.caps")
-local target = require("platform.target")
 local effective_values = require("runtime.configuration")
 local configuration_context = require("runtime.configuration_change_context")
 local provider_queue = require("runtime.worker_storage_provider_queue")
@@ -601,10 +605,9 @@ local function unchanged_unrecorded_secretas(event, route)
     local f200 = old == "5.0.20009" or old == "5.0.20011"
     local f210 = old == "5.0.21009" or old == "5.0.21011"
     if not (f200 or f210) or route.owned ~= true or event.mod_startup_settings_changed ~= false
-        or mir.new_version ~= active[MIR] or type(mir.new_version) ~= "string"
-        or type(active.base) ~= "string"
-        or not (f200 and target.id == "f200" and mir.new_version:match("^5%.0%.200%d%d$") and active.base:match("^2%.0%.%d+$")
-          or f210 and target.id == "f210" and mir.new_version:match("^5%.0%.210%d%d$") and active.base:match("^2%.1%.%d+$")) then
+        or not current_mir_destination(mir, active) or type(active.base) ~= "string"
+        or not (f200 and target.id == "f200" and active.base:match("^2%.0%.%d+$")
+          or f210 and target.id == "f210" and active.base:match("^2%.1%.%d+$")) then
       return false
     end
     for name, change in pairs(changes) do
@@ -1949,6 +1952,26 @@ local function provider_credit_frame(force, queue_frame)
   return frame
 end
 
+local function detached_provider_archive_for_force(index, name)
+  local archive = storage[REMOVAL_KEY]
+  if type(archive) ~= "table" or archive.schema ~= 1 or archive.detached == nil then return nil end
+  if type(archive.forces) ~= "table" or type(archive.detached) ~= "table" then
+    recover_error("detached provider archive has invalid force records")
+  end
+  local record, credit = archive.forces[index], archive.detached[index]
+  if record == nil and credit == nil then return nil end
+  if type(record) ~= "table" or type(name) ~= "string" or name == "" or record.name ~= name or type(credit) ~= "table" then
+    recover_error("detached provider archive does not match the affected force identity")
+  end
+  return archive
+end
+
+local function retire_detached_provider_force(archive, index)
+  if archive == nil then return end
+  if storage[REMOVAL_KEY] ~= archive then recover_error("detached provider archive changed during force retirement") end
+  archive.forces[index], archive.detached[index] = nil, nil
+end
+
 local function provider_removal_force(saved, force, prior, source, public, destination, gate, source_prototype)
   local old = saved.forces[force.index]
   if type(old) ~= "table" or old.name ~= force.name
@@ -2796,7 +2819,21 @@ local function plan_provider_handover(event, route)
   for index in pairs(owned.forces) do if not seen[index] then recover_error("stale provider handover force history", route) end end
   if #items == 0 then recover_error("provider handover requires native forces", route) end
   if archive then
-    for index in pairs(archive.forces) do if not seen[index] then recover_error("archived provider force is unavailable") end end
+    -- Earlier merges removed the source from the native owner roster and
+    -- left its provider archive behind. The complete live roster above must
+    -- corroborate the owner roster. Retire only paired, unique identities
+    -- absent by both index and name, with no work moved to another force.
+    local destroyed_names = {}
+    for index, old in pairs(archive.forces) do
+      if not seen[index] then
+        local name = type(old) == "table" and old.name
+        if not integer(index) or type(name) ~= "string" or name == "" or game.forces[name]
+            or destroyed_names[name] or type(archive.detached[index]) ~= "table" then
+          recover_error("archived provider force is unavailable or has ambiguous ownership")
+        end
+        destroyed_names[name] = true
+      end
+    end
     for index in pairs(archive.detached) do if archive.forces[index] == nil then recover_error("archived provider force credit is unmatched") end end
   end
   return {kind="default-native-provider-handover", event=clone(event), route=copy(route), current=current,
@@ -3373,8 +3410,17 @@ end
 
 function M.default_owner_on_force_reset(event)
   local state = owner_record()
-  if not state or state.kind == "provider-retired" or not event or not event.force then return false end
-  return M.apply_default_owner_transfer(M.plan_default_owner_transfer(nil, nil, false, {reset_force=event.force.index}))
+  local force = event and event.force
+  if not state or state.kind == "provider-retired" or not force then return false end
+  local archive = detached_provider_archive_for_force(force.index, force.name)
+  -- The reset event follows the native reset. Retire the archived research
+  -- only when the reset also cleared its native provider credit.
+  if archive and provider_credit_frame(force).next_level ~= 4 then
+    recover_error("force reset retained native provider credit")
+  end
+  local changed = M.apply_default_owner_transfer(M.plan_default_owner_transfer(nil, nil, false, {reset_force=force.index}))
+  if changed then retire_detached_provider_force(archive, force.index) end
+  return changed
 end
 
 local function default_owner_merge_frame(state, force)
@@ -3429,13 +3475,13 @@ function M.default_owner_on_forces_merging(event)
 end
 
 function M.default_owner_on_forces_merged(event)
-  local retired = owner_record()
-  if retired and retired.kind == "provider-retired" then return false end
   local state = owner_record()
-  if not state or not event or not event.destination then return false end
+  if not state or state.kind == "provider-retired" or not event or not event.destination then return false end
   local destination, source_index = event.destination, event.source_index
   if not integer(source_index) or source_index == destination.index or not state.forces[source_index]
       or not state.forces[destination.index] then recover_error("default native merge has unknown force identity") end
+  local archive = detached_provider_archive_for_force(source_index, event.source_name)
+  local next_state
   if state.schema == 4 then
     local plan = default_owner_merge_plans[source_index]
     if plan == nil then return false, "unqualified-native-merge-frame" end
@@ -3448,24 +3494,26 @@ function M.default_owner_on_forces_merged(event)
     -- of manufacturing an aggregate level or fractional historical price.
     local actual = default_owner_merge_frame(state, destination)
     if not equal_plain(plan.destination, actual) then recover_error("default native merge changed destination work") end
-    local next_state = clone(state)
+    next_state = clone(state)
     next_state.forces[source_index] = nil
-    if storage[OWNER_KEY] ~= state then recover_error("default native merge ownership changed") end
-    storage[OWNER_KEY] = next_state
-    reconnect_default(next_state)
-    return true, "native-merge-metadata-only"
+  else
+    local _, _, contract = default_contract()
+    if contract ~= state.contract then recover_error("default merge contract changed") end
+    local seen = {}
+    next_state = clone(state)
+    next_state.forces[source_index] = nil
+    for _, force in ipairs(forces()) do
+      if force.index == source_index or not next_state.forces[force.index] then return false, "unqualified-native-merge-frame" end
+      seen[force.index] = true
+      local head = snapshot(force, recovery.canonical)
+      if not full_pair(head, snapshot(force, recovery.ordinary_default_id, head), gate_frame(force, head)) then return false, "unqualified-native-merge-frame" end
+    end
+    for index in pairs(next_state.forces) do if not seen[index] then return false, "unqualified-native-merge-frame" end end
   end
-  local _, _, contract = default_contract()
-  if contract ~= state.contract then recover_error("default merge contract changed") end
-  local next_state, seen = clone(state), {}
-  next_state.forces[source_index] = nil
-  for _, force in ipairs(forces()) do
-    if force.index == source_index or not next_state.forces[force.index] then return false, "unqualified-native-merge-frame" end
-    seen[force.index] = true
-    local head = snapshot(force, recovery.canonical)
-    if not full_pair(head, snapshot(force, recovery.ordinary_default_id, head), gate_frame(force, head)) then return false, "unqualified-native-merge-frame" end
-  end
-  for index in pairs(next_state.forces) do if not seen[index] then return false, "unqualified-native-merge-frame" end end
+  if storage[OWNER_KEY] ~= state then recover_error("default native merge ownership changed") end
+  -- The native merge destroys the source's research ownership. Keep the
+  -- destination's separate archive and apply no research or effects here.
+  retire_detached_provider_force(archive, source_index)
   -- Preserve existing destination rights. Merged native levels/work alone do
   -- not create enablement rights for a previously external-disabled public row.
   storage[OWNER_KEY] = next_state

@@ -7,13 +7,13 @@ import sys
 import unittest
 
 from historical_sources import read_published_source
+from mir_test_versions import current_alias
 import test_generator as scaffold
 import test_lifecycle as lifecycle_fixture
 from worker_storage_recovery_fixture import MINIMAL_NATIVE_FACTS
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITIONS = json.loads((ROOT / "targets/editions.json").read_text())["targets"]
-SOURCE_VERSION = json.loads((ROOT / "source/info.json").read_text())["version"]
 NINE = "worker-robots-storage-9"
 PACKS = [name + "-science-pack" for name in (
     "automation", "logistic", "chemical", "production", "utility", "space",
@@ -52,8 +52,7 @@ class SecretasContinuationTests(unittest.TestCase):
             science_sources=scaffold.SCIENCE_SOURCE_ORACLE["profiles"],
             material_native=scaffold.K2SO_MATERIAL_NATIVE,
         )
-        major, minor, encoded_patch = SOURCE_VERSION.split(".")
-        version = f"{major}.{minor}.{int(target_id[1:]) * 100 + int(encoded_patch) % 100:05d}"
+        version = current_alias(target_id).distribution_version
         lua.globals().selected_target = scaffold.lua_table(lua, {
             **EDITIONS[target_id], "id": target_id, "distribution_version": version})
         lua.globals().finite_rows = scaffold.lua_table(lua, inputs if inputs is not None else finite_inputs())
@@ -295,17 +294,17 @@ class SecretasContinuationTests(unittest.TestCase):
                     lua.globals().player_root = (ROOT / "source").as_posix()
                     lua.globals().history_target = target_id
                     lua.globals().history_old_patch = old_patch
-                    lua.globals().source_patch = int(SOURCE_VERSION.split(".")[-1]) % 100
+                    lua.globals().current_version = current_alias(target_id).distribution_version
                     lua.execute('''
                       package.path=player_root.."/?.lua;"..player_root.."/?/init.lua"; package.cpath=""
                       package.loaded["platform.target"]={id=history_target,
-                        minimum_base=history_target=="f200"and"2.0.77"or"2.1.23"}
+                        minimum_base=history_target=="f200"and"2.0.77"or"2.1.23",
+                        distribution_version=current_version}
                       local codec=tonumber(history_target:sub(2))*100
                       local mir="more-infinite-research"
-                      local current=string.format("5.0.%05d",codec+source_patch)
                       local old=string.format("5.0.%05d",codec+history_old_patch)
                       script={active_mods={base=history_target=="f200" and "2.0.77" or "2.1.24",
-                        secretas="1.0.38",[mir]=current}}
+                        secretas="1.0.38",[mir]=current_version}}
                       storage={};game={forces={}}
                       function secretas_route()
                         local finite={}
@@ -316,7 +315,7 @@ class SecretasContinuationTests(unittest.TestCase):
                       end
                       function mir_update()
                         return {mod_startup_settings_changed=false,
-                          mod_changes={[mir]={old_version=old,new_version=current}}}
+                          mod_changes={[mir]={old_version=old,new_version=current_version}}}
                       end
                     ''')
                     lua.execute(MINIMAL_NATIVE_FACTS)

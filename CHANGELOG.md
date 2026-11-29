@@ -4,6 +4,13 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.32] - 2026-11-29
+
+### Bugfixes
+
+- Preserve the surviving force's worker robot cargo and paid research when a removed finite provider returns after a force reset or merge.
+- Match supported worker-storage migration records to the installed MIR release before applying them.
+
 ## [5.0.31] - 2026-11-29
 
 ### Bugfixes
