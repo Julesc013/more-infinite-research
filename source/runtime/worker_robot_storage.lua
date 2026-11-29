@@ -893,6 +893,7 @@ local function require_archived_default_contract(event, state, current, science,
 end
 
 local PUBLISHED473_F210_WORKER_ADDONS = {
+  ["alien-biomes-graphics"] = "0.8.0", -- This archive contains graphics and metadata only.
   CleanedConcrete = "2.1.0",
   ["even-distribution-fork"] = "2.1.2",
   pump = "2.2.6",
@@ -977,12 +978,12 @@ local function published473_space_age_selection(event, change, active)
   return worker_has_known_editors()
 end
 
-local function published473_unchanged_base_addon_selection(event, change, active, required_addon)
+local function published473_unchanged_addon_selection(event, change, active, required_addon, standalone_rails)
   if getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil
       or getmetatable(change) ~= nil then return false end
   local has_addon = false
   for name, version in pairs(active) do
-    if name ~= "base" and name ~= MIR then
+    if name ~= "base" and name ~= MIR and not (standalone_rails and name == "elevated-rails") then
       if ENGINE_MODS[name] or type(version) ~= "string" or version == ""
           or required_addon and name ~= required_addon then return false end
       has_addon = true
@@ -999,10 +1000,10 @@ local function published473_f200_productivity_selection(event, change, active)
   -- Only this exact predecessor selection has an observed paid worker contract.
   return target.id == "f200" and change.old_version == producer_history.published473.f200
     and active.base == "2.0.77" and active.Productivity == "2.0.5"
-    and published473_unchanged_base_addon_selection(event, change, active, "Productivity")
+    and published473_unchanged_addon_selection(event, change, active, "Productivity")
 end
 
-local function older_default_origin(event, change, active, base_hop, state, current, empty_source)
+local function older_default_origin(event, change, active, base_hop, state, current, empty_source, standalone_rails)
   local source_edition = change.old_version == producer_history.published473.f210 and "f210" or "f200"
   local same_edition = target.id == source_edition and same_family_engine_patch(event)
   if not base_hop and (not same_edition or event.mod_startup_settings_changed ~= false and not empty_source) then
@@ -1017,7 +1018,9 @@ local function older_default_origin(event, change, active, base_hop, state, curr
     end
   elseif empty_source or not published473_f200_productivity_selection(event, change, active) then
     for _, name in ipairs({"quality", "elevated-rails", "recycler"}) do
-      if active[name] ~= nil then default_origin_error("older default source requires its Base-only profile", event, state, current) end
+      if active[name] ~= nil and not (standalone_rails and name == "elevated-rails") then
+        default_origin_error("older default source requires its Base-only profile", event, state, current)
+      end
     end
     if not empty_source then
       for name, version in pairs(active) do
@@ -1207,9 +1210,14 @@ local function default_origin(event, initializing, state, current, prepared_form
       or change.old_version == producer_history.published473.f210 or change.old_version == "5.0.20001" and new_selection) then
     -- Unchanged addons and current editor history cannot authenticate paid
     -- predecessor work. Reuse the all-force empty-worker preflight.
-    local idle_addons = target.id == "f210" and change.old_version == producer_history.published473.f210
-      and not new_selection and published473_unchanged_base_addon_selection(event, change, active)
-    return older_default_origin(event, change, active, base_hop, state, current, idle_addons)
+    local idle_candidate = target.id == "f210" and change.old_version == producer_history.published473.f210
+      and not new_selection
+    -- Published 4.7.21003 with standalone Elevated Rails on 2.1.24
+    -- emitted the Base worker contract. Only the empty route can use it.
+    local standalone_rails = idle_candidate and active.base == "2.1.24" and active["elevated-rails"] == active.base
+    local idle_addons = idle_candidate
+      and published473_unchanged_addon_selection(event, change, active, nil, standalone_rails)
+    return older_default_origin(event, change, active, base_hop, state, current, idle_addons, idle_addons and standalone_rails)
   end
   local engine_patch_valid = same_family_engine_patch(event)
   if not base_hop and not engine_patch_valid then
@@ -2565,31 +2573,6 @@ local function provider_return_checkpoint(event, route, contract)
   return saved, names
 end
 
-local function unmet_provider_prerequisite(technology, projected, ready)
-  for _, prerequisite in pairs(technology.prerequisites or {}) do
-    local staged = projected and projected[prerequisite.name]
-    local earned = staged and staged.researched or not staged and prerequisite.researched
-    if not earned and not (ready and ready[prerequisite.name]) then
-      local proto = prerequisite.prototype
-      local next_level = staged and staged.next_level or prerequisite.level
-      if not (proto and proto.max_level == 4294967295 and integer(next_level) and next_level > proto.level) then
-        return prerequisite.name
-      end
-    end
-  end
-end
-
--- Factorio accepts a dependent when earlier entries will finish its
--- prerequisite. Only count entries retained in the planned native queue.
-local function record_queued_completion(technology, next_level, occurrences, ready)
-  local name, prototype = technology.name, technology.prototype
-  local count = (occurrences[name] or 0) + 1
-  occurrences[name] = count
-  if prototype and integer(prototype.max_level) and next_level + count > prototype.max_level then
-    ready[name] = true
-  end
-end
-
 local function provider_return_force(saved, names, force, frame, public)
   local old = saved.forces[force.index]
   local credit = provider_credit_frame(force, frame)
@@ -2647,24 +2630,8 @@ local function provider_return_force(saved, names, force, frame, public)
     row.saved_progress = progress_by_name[name]
     rows[name] = row
   end
-  local planned_head = rows[queue.current]
-  if planned_head and planned_head.saved_progress ~= 0 and planned_head.saved_progress ~= queue.current_progress then
-    recover_error("archived provider has distinct active and parked work: " .. queue.current)
-  end
-  local deferred, ready, occurrences = {}, {}, {}
-  for _, name in ipairs(queue.queue) do
-    local technology = force.technologies[name]
-    local row = rows[name]
-    local enabled = row and row.enabled or not row and technology.enabled
-    if not enabled or (row and row.researched) then recover_error("restored queue contains unavailable research: " .. name) end
-    local missing = unmet_provider_prerequisite(technology, rows, ready)
-    if missing then
-      if not row then recover_error("restored queue has an unmet prerequisite: " .. name) end
-      deferred[name] = true
-    else
-      record_queued_completion(technology, row and row.next_level or technology.level, occurrences, ready)
-    end
-  end
+  local deferred, problem = provider_queue.return_deferrals(force.technologies, queue, rows)
+  if not deferred then recover_error(problem) end
   local pending
   if next(deferred) then
     pending = {name=force.name, queue={}, technologies={}}
@@ -3687,33 +3654,21 @@ local function resume_provider_queue(force, route, before_apply)
     end
     frames[name] = frame
   end
-  local merged = provider_queue.merge(live, pending, nil, nil, true)
-  if #merged.queue > 1000 then recover_error("restored provider queue is too large") end
-  local ready, occurrences = {}, {}
-  for _, name in ipairs(merged.queue) do
-    local technology = force.technologies[name]
-    local frame = frames[name]
-    if frame then
-      local missing = unmet_provider_prerequisite(technology, nil, ready)
-      if missing then return false, name .. " is still waiting for " .. missing .. "." end
-    elseif not technology.enabled then
-      recover_error("native queue contains disabled research: " .. name)
-    end
-    record_queued_completion(technology, technology.level, occurrences, ready)
-  end
-  if frames[merged.current] then merged.queued_saved[merged.current] = 0 end
+  local plan, problem = provider_queue.plan_resume(force.technologies, live, pending, frames)
+  if not plan then recover_error(problem) end
+  if plan.waiting then return false, plan.waiting end
   local bonus = native_bonus(force)
   before_apply()
   for name, frame in pairs(frames) do frame.technology.enabled = pending.technologies[name].enabled end
-  assign_queue(force, merged)
+  assign_queue(force, plan.queue)
   local settled = snapshot(force, recovery.id)
-  if not same_queue_work(merged, settled) or native_bonus(force) ~= bonus then
+  if not same_queue_work(plan.queue, settled) or native_bonus(force) ~= bonus then
     recover_error("resumed provider queue changed native work; reload the original copy")
   end
   for name, previous in pairs(pending.technologies) do
     local actual = snapshot(force, name, settled)
     local paid = actual.current == name and actual.current_progress or actual.saved_progress
-    if paid ~= previous.saved_progress or actual.occurrences ~= occurrences[name] then
+    if paid ~= previous.saved_progress or actual.occurrences ~= plan.occurrences[name] then
       recover_error("resumed provider queue changed paid work: " .. name)
     end
   end

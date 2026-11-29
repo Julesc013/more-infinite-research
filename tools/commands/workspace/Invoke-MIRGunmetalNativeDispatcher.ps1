@@ -33,7 +33,8 @@ param(
   [ValidateSet('Consume','SubmitApproved','SubmitSuccessor','ReplaceHeldSuccessor','ValidatePolicy')][string]$Mode='Consume',
   [string]$PolicyPath='',
   [string]$SuccessorPolicyPath='',
-  [string]$DispositionReference=''
+  [string]$DispositionReference='',
+  [switch]$JournalJson
 )
 
 $ErrorActionPreference='Stop'
@@ -1036,6 +1037,11 @@ function Replace-MIRGunmetalDispatcherHeldSuccessor {
   } finally {$lock.Dispose()}
 }
 
+function ConvertTo-MIRGunmetalDispatcherJournalLine {
+  param([Parameter(Mandatory)]$Outcome)
+  $Outcome | Select-Object -Property status,side_effects,request_id,reason | ConvertTo-Json -Compress
+}
+
 if($MyInvocation.InvocationName -ne '.') {
   if([string]::IsNullOrWhiteSpace($PolicyPath)){throw '[mir-gunmetal-dispatcher-policy-required]'}
   if($Mode-ceq'ValidatePolicy'){
@@ -1049,6 +1055,10 @@ if($MyInvocation.InvocationName -ne '.') {
     'SubmitApproved' { Submit-MIRGunmetalDispatcherApproved -Policy $policy }
     'SubmitSuccessor' { if([string]::IsNullOrWhiteSpace($SuccessorPolicyPath)){throw '[mir-gunmetal-dispatcher-successor-policy-required]'};Submit-MIRGunmetalDispatcherSuccessor -BasePolicy $policy -SuccessorPolicyPath $SuccessorPolicyPath }
     'ReplaceHeldSuccessor' { if([string]::IsNullOrWhiteSpace($SuccessorPolicyPath)){throw '[mir-gunmetal-dispatcher-successor-policy-required]'};Replace-MIRGunmetalDispatcherHeldSuccessor -BasePolicy $policy -SuccessorPolicyPath $SuccessorPolicyPath -DispositionReference $DispositionReference }
-    default { Invoke-MIRGunmetalDispatcherConsume -Policy $policy }
+    default {
+      $outcome = Invoke-MIRGunmetalDispatcherConsume -Policy $policy
+      if ($JournalJson) { ConvertTo-MIRGunmetalDispatcherJournalLine -Outcome $outcome }
+      else { $outcome }
+    }
   }
 }

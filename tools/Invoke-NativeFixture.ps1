@@ -105,7 +105,10 @@ function Get-FixtureSettingsArguments([Collections.IDictionary]$ProfileDefinitio
     Assert-Fixture ($mode -cne 'File') 'file settings require explicit path and hash'
     return @{SettingsMode='Defaults'}
   }
-  Assert-Fixture (-not $RestrictedMode -and $InputSave -and $Case -ceq 'native-research-speed-finite' -and [string]$ProfileDefinition.target -ceq 'f210') 'file settings require the bounded modern finite-speed input-save case'
+  $finiteSpeedSave = $Case -ceq 'native-research-speed-finite' -and $InputSave
+  $paidLab = $Case -ceq 'f210-rails-optin-lab-paid' -and $ProfileDefinition['engine'] -is [Collections.IDictionary] -and
+    $ProfileDefinition['engine']['version'] -ceq '2.1.24'
+  Assert-Fixture (-not $RestrictedMode -and [string]$ProfileDefinition.target -ceq 'f210' -and ($finiteSpeedSave -or $paidLab)) 'file settings require an admitted modern fixture case'
   Assert-Fixture ($Path -and $Sha256 -cmatch '^[A-Fa-f0-9]{64}$' -and $mode -ceq 'File' -and $ProfileDefinition.Contains('settings_sha256') -and [string]$ProfileDefinition.settings_sha256 -ceq $Sha256.ToUpperInvariant()) 'file settings profile/path/hash declaration differs'
   $resolved=(Resolve-Path -LiteralPath $Path).Path
   Assert-Fixture ((Test-Path -LiteralPath $resolved -PathType Leaf) -and (Get-FixtureSha $resolved) -ceq $Sha256.ToUpperInvariant()) 'file settings hash differs'

@@ -4912,7 +4912,7 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                       assert(not pcall(history.default_owner_on_load)and writes==0)
                     ''')
 
-    def published473_f210_unchanged_addon_world(self):
+    def published473_f210_unchanged_addon_world(self, standalone_rails=False):
         lua = self.older_world("f210")
         lua.execute(r'''
           script.active_mods.utility="0.1.2"
@@ -4923,18 +4923,29 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             return observed
           end
         ''')
+        if standalone_rails:
+            lua.execute(r'''
+              script.active_mods.base="2.1.24"
+              script.active_mods["elevated-rails"]="2.1.24"
+              script.active_mods["recipe-tweaker"]="0.2.2"
+              script.active_mods.glib="0.2.3"
+            ''')
         return lua
 
     def test_473_f210_unchanged_addons_adopt_empty_workers_and_preserve_unrelated_work(self):
-        for explicit_unchanged in (False, True):
-            with self.subTest(explicit_unchanged=explicit_unchanged):
-                lua = self.published473_f210_unchanged_addon_world()
+        for standalone_rails, explicit_unchanged in ((False, False), (False, True), (True, False), (True, True)):
+            with self.subTest(standalone_rails=standalone_rails, explicit_unchanged=explicit_unchanged):
+                lua = self.published473_f210_unchanged_addon_world(standalone_rails)
                 lua.globals().explicit_unchanged = explicit_unchanged
                 lua.execute(r'''
                   local event=older_event("4.7.21003",false)
                   if explicit_unchanged then
                     event.mod_changes.utility={old_version="0.1.2",new_version="0.1.2"}
-                    event.mod_changes.base={old_version="2.1.23",new_version="2.1.23"}
+                    local base=script.active_mods.base
+                    event.mod_changes.base={old_version=base,new_version=base}
+                    if script.active_mods["elevated-rails"] then
+                      event.mod_changes["elevated-rails"]={old_version=base,new_version=base}
+                    end
                   end
                   player.research_queue={OTHER};player.research_progress=.42
                   detached.technologies[OTHER].saved_progress=.27
@@ -4971,8 +4982,21 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             'prototypes.technology[CANONICAL].research_unit_count_formula="666*1.5^(L-4)"',
         )
         for opponent in opponents:
+            for standalone_rails in (False, True):
+                with self.subTest(opponent=opponent, standalone_rails=standalone_rails):
+                    lua = self.published473_f210_unchanged_addon_world(standalone_rails)
+                    lua.execute('local event=older_event("4.7.21003",false);' + opponent + ';refuse_older(event)')
+
+    def test_473_f210_standalone_rails_refuses_unverified_official_or_startup_changes(self):
+        for opponent in (
+            'script.active_mods.quality="2.1.24"',
+            'script.active_mods["elevated-rails"]="2.1.23"',
+            'event.mod_changes["elevated-rails"]={new_version="2.1.24"}',
+            'event.mod_changes["elevated-rails"]={old_version="2.1.23",new_version="2.1.24"}',
+            'event.mod_startup_settings_changed=true',
+        ):
             with self.subTest(opponent=opponent):
-                lua = self.published473_f210_unchanged_addon_world()
+                lua = self.published473_f210_unchanged_addon_world(standalone_rails=True)
                 lua.execute('local event=older_event("4.7.21003",false);' + opponent + ';refuse_older(event)')
 
     def test_473_f210_rejects_ambiguous_or_unfinished_history_before_writes(self):
@@ -5090,6 +5114,7 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             ("f210", "4.7.21003", "space-age-engine-patch-raised-minimum", "2.1.25"),
             ("f210", "4.7.21003", "space-age-engine-patch-with-addons", "2.1.25"),
             ("f210", "4.7.21003", "space-age-engine-patch-with-reported-addons", "2.1.25"),
+            ("f210", "4.7.21003", "space-age-engine-patch-with-graphics", "2.1.25"),
         )
         for target, old, selection, engine_version in cases:
             with self.subTest(target=target, old=old, selection=selection, engine_version=engine_version):
@@ -5101,7 +5126,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                 lua.execute(r'''
                   seed_owner();player.research_queue={CANONICAL,CANONICAL,OTHER}
                   local event=older_event(old,false)
-                  local reported_addons=selection=="space-age-engine-patch-with-reported-addons"
+                  local graphics=selection=="space-age-engine-patch-with-graphics"
+                  local reported_addons=graphics or selection=="space-age-engine-patch-with-reported-addons"
                   local checked_addons=reported_addons or selection=="space-age-engine-patch-with-addons"
                   local raised_minimum=selection=="space-age-engine-patch-raised-minimum"
                   if raised_minimum then require("platform.target").minimum_base="2.1.25" end
@@ -5129,6 +5155,7 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                       addons.pump="2.2.6"
                       event.mod_changes.pump={old_version="2.2.6",new_version="2.2.6"}
                     end
+                    if graphics then addons["alien-biomes-graphics"]="0.8.0" end
                     for name,version in pairs(addons)do script.active_mods[name]=version end
                     event.mod_changes["Return-Inserter"]={old_version="1.0.0",new_version="1.0.0"}
                     local read=prototypes.get_history
@@ -5268,6 +5295,11 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
              "addon predecessor is unverified: unreviewed-addon=1.0.0"),
             ('script.active_mods["Return-Inserter"]="1.0.1"',
              "addon predecessor is unverified: Return-Inserter=1.0.1"),
+            ('script.active_mods["alien-biomes-graphics"]="0.8.1"',
+             "addon predecessor is unverified: alien-biomes-graphics=0.8.1"),
+            ('script.active_mods["alien-biomes-graphics"]="0.8.0"; '
+             'event.mod_changes["alien-biomes-graphics"]={old_version="0.7.2",new_version="0.8.0"}',
+             "addon selection changed: alien-biomes-graphics=0.7.2->0.8.0"),
             ('script.active_mods["Return-Inserter"]="1.0.0"; '
              'event.mod_changes["Return-Inserter"]={old_version="0.9.9",new_version="1.0.0"}',
              "addon selection changed: Return-Inserter=0.9.9->1.0.0"),

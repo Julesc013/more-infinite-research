@@ -1088,7 +1088,7 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
           end
         end
       end
-      local plan = {force=force, rows={}, retire={}, histories={}}
+      local plan = {force=force, invested=invested, rows={}, retire={}, histories={}}
       for family in pairs(groups or {}) do plan.histories[family] = {schema=1, recipes={}} end
       for family, history in pairs(histories) do
         plan.histories[family] = {schema=1, recipes={}}
@@ -1199,22 +1199,50 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
   return plans
 end
 
+local function require_current_family_work(plan)
+  if next(plan.invested) == nil then return end
+  local force = plan.force
+  if not valid_force(force) then family_failure("force disappeared before application; restore original save and inputs") end
+  local _, invested = research_counts(force)
+  for name, expected in pairs(plan.invested) do
+    if invested[name] ~= expected then
+      family_failure("unfinished work changed during transition for " .. name .. " on force " .. force.index
+        .. "; restore original save and inputs")
+    end
+  end
+end
+
+local function require_current_family_plans(plans)
+  for _, plan in ipairs(plans) do require_current_family_work(plan) end
+end
+
 local function apply_family_plans(plans)
-  if #plans == 0 then return end
-  local current = ensure_state()
-  current.families = current.families or {}
+  local current
   for _, plan in ipairs(plans) do
+    -- Fixed credits and earlier forces can write native carriers after preflight.
+    require_current_family_work(plan)
+    if current == nil then
+      current = ensure_state()
+      current.families = current.families or {}
+    end
     local old = current.forces[plan.force.index] or {}
     local records = {}
     for key, record in pairs(old) do records[key] = record end
     for _, key in ipairs(plan.retire) do records[key] = nil end
+    local wrote_carriers = false
     for _, row in ipairs(plan.rows) do
-      if row.record.offset ~= row.observation.offset then apply_offset(row.observation, row.record.offset) end
+      if row.record.offset ~= row.observation.offset then
+        apply_offset(row.observation, row.record.offset)
+        wrote_carriers = true
+      end
       records[row.observation.descriptor.key] = row.record
     end
+    -- Carrier offsets settle completed effects. The pending records separately
+    -- commit the rights to unfinished work, which a setter may have changed.
+    if wrote_carriers then require_current_family_work(plan) end
     current.forces[plan.force.index], current.families[plan.force.index] = records, plan.histories
   end
-  refresh_pending()
+  if current then refresh_pending() end
 end
 
 function M.on_research_finished(event)
@@ -1354,12 +1382,14 @@ end
 
 function M.on_init(plans)
   plans = plans or M.preflight_family_transition(nil, true)
+  require_current_family_plans(plans)
   reconcile_all(plans.galore_baselines, plans.fixed_credits)
   apply_family_plans(plans)
 end
 
 function M.on_configuration_changed(event, plans)
   plans = plans or M.preflight_family_transition(event)
+  require_current_family_plans(plans)
   reconcile_all(plans.galore_baselines, plans.fixed_credits)
   apply_family_plans(plans)
 end
@@ -1374,6 +1404,7 @@ function M.on_force_created(event, plans)
   local force = event and event.force
   if not valid_force(force) then return end
   plans = plans or M.preflight_force_created(event)
+  require_current_family_plans(plans)
   clear_force(force.index)
   reconcile_force(force, plans.galore_baselines, plans.fixed_credits[force.index].observations)
   apply_family_plans(plans)
@@ -1390,6 +1421,7 @@ function M.on_force_reset(event, plans)
   local force = event and event.force
   if not valid_force(force) then return end
   plans = plans or M.preflight_force_reset(event)
+  require_current_family_plans(plans)
   clear_force(force.index)
   reconcile_force(force, plans.galore_baselines, plans.fixed_credits[force.index].observations)
   apply_family_plans(plans)
@@ -1409,6 +1441,7 @@ function M.on_forces_merged(event, plans)
   local destination = event and event.destination
   if not valid_force(destination) then return end
   plans = plans or M.preflight_forces_merged(event)
+  require_current_family_plans(plans)
   clear_force(event and event.source_index)
   clear_force(destination.index)
   reconcile_force(destination, plans.galore_baselines, plans.fixed_credits[destination.index].observations)

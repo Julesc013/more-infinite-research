@@ -374,6 +374,9 @@ try {
       Assert-Dispatcher ($waitingForSlot.status -ceq 'waiting-for-native-slot' -and
         $waitingForSlot.reason -ceq $reason -and $waitingForSlot.request_id -ceq $job.approval.request_id -and
         $script:launches -eq $beforeLaunches) "$reason-defers-launch"
+      $journal = ConvertTo-MIRGunmetalDispatcherJournalLine -Outcome $waitingForSlot | ConvertFrom-Json
+      Assert-Dispatcher ($journal.status -ceq 'waiting-for-native-slot' -and $journal.side_effects -ceq 'pending-retained' -and
+        $journal.request_id -ceq $job.approval.request_id -and $journal.reason -ceq $reason) "$reason-journal-record"
       Assert-Dispatcher ((Get-FileHash -LiteralPath $pendingPath).Hash -ceq $pendingHash -and
         -not (Test-Path -LiteralPath (Join-Path $shared.spool 'state/pending.signal')) -and
         -not (Test-Path -LiteralPath (Join-Path $shared.spool 'state/intent.json')) -and
@@ -503,6 +506,7 @@ try {
   $timer = $plan.files['mir-native-dispatcher.timer']
   Assert-Dispatcher ($timer.Contains('OnActiveSec=1min') -and $timer.Contains('OnUnitInactiveSec=1min') -and
     $plan.files['mir-native-dispatcher.service'].Contains('NoNewPrivileges=yes')) 'bounded-timer-and-unit-hardening'
+  Assert-Dispatcher ($plan.files['mir-native-dispatcher.service'].Contains('-JournalJson')) 'service-emits-json-journal-records'
 
   # A failed enable keeps only this transaction's bytes for a byte-identical
   # resume. Existing unrelated unit data is neither replaced nor removed.
