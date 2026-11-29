@@ -2825,13 +2825,26 @@ local function verify_returned_provider(force, returning, gate, queue_frame)
   end
 end
 
+local function provider_archive_unchanged(plan)
+  return storage[REMOVAL_KEY] == plan.archive and equal_plain(plan.archive, plan.archive_snapshot)
+end
+
+local function require_current_provider_return(plan, item)
+  -- A missing archive or force entry is part of the admitted state too.
+  if not provider_archive_unchanged(plan)
+      or plan.archive and not equal_plain(item.returning,
+        provider_return_force(plan.archive, plan.returning_names, item.force, item.source, item.public)) then
+    recover_error("archived provider work changed during another force's transfer")
+  end
+end
+
 delegated_provider_apply = function(legacy)
   local plan, authorization = legacy.delegated_handover, provider_plans[legacy.delegated_handover]
   if not M.default_owner_delegated(plan) or not authorization.applied or authorization.legacy ~= legacy
       or storage[OWNER_KEY] ~= authorization.record then recover_error("native provider handover must precede legacy quota commit") end
   if authorization.committed and storage[KEY] == legacy.state then return end
   if storage[KEY] ~= plan.prior_state or not equal_plain(legacy.state, plan.prepared) then recover_error("provider quota state changed before commit") end
-  if storage[REMOVAL_KEY] ~= plan.archive or not equal_plain(plan.archive, plan.archive_snapshot) then
+  if not provider_archive_unchanged(plan) then
     recover_error("provider archive changed before quota commit")
   end
   prepared_frames(legacy.state)
@@ -2863,6 +2876,22 @@ delegated_provider_apply = function(legacy)
   authorization.committed = true
 end
 
+local function apply_returned_provider(force, names, returning)
+  local queue = returning.queue
+  for _, name in ipairs(names) do
+    local technology, row = force.technologies[name], returning.rows[name]
+    local level = row.next_level - (row.researched and 1 or 0)
+    if technology.level ~= level then technology.level = level end
+    if technology.researched ~= row.researched then technology.researched = row.researched end
+    technology.enabled, technology.visible_when_disabled = row.enabled, row.visible
+    technology.saved_progress = name == queue.current and queue.current_progress or row.saved_progress
+  end
+  set_gate_paid(force.technologies[recovery.head_id], returning.gate_paid)
+  local credit = force.technologies[recovery.provider_credit_id]
+  if credit.level ~= 4 then credit.level = 4 end
+  credit.enabled, credit.visible_when_disabled = false, false
+end
+
 local function apply_provider_handover(plan)
   if not M.default_owner_delegated(plan) then recover_error("unissued provider native handover") end
   local authorization = provider_plans[plan]
@@ -2877,13 +2906,11 @@ local function apply_provider_handover(plan)
     recover_error("provider quota delegation changed before native writes")
   end
   for index, item in ipairs(fresh.items) do
-    if index > 1 then require_current_transfer(fresh, item, false, true, item.source, item.destination, item.public) end
-    local returning = item.returning
-    if returning and (storage[REMOVAL_KEY] ~= fresh.archive
-        or not equal_plain(fresh.archive, fresh.archive_snapshot)
-        or not equal_plain(returning, provider_return_force(fresh.archive, fresh.returning_names, item.force, item.source, item.public))) then
-      recover_error("archived provider work changed during another force's transfer")
+    if index > 1 then
+      require_current_transfer(fresh, item, false, true, item.source, item.destination, item.public)
+      require_current_provider_return(fresh, item)
     end
+    local returning = item.returning
     local previous = default_mutating_force
     default_mutating_force = item.force.index
     local ok, message = pcall(function()
@@ -2897,18 +2924,7 @@ local function apply_provider_handover(plan)
       frame.technology.enabled, frame.technology.visible_when_disabled = false, false
       frame.technology.saved_progress = 0
       if returning then
-        for _, name in ipairs(fresh.returning_names) do
-          local technology, row = item.force.technologies[name], returning.rows[name]
-          local level = row.next_level - (row.researched and 1 or 0)
-          if technology.level ~= level then technology.level = level end
-          if technology.researched ~= row.researched then technology.researched = row.researched end
-          technology.enabled, technology.visible_when_disabled = row.enabled, row.visible
-          technology.saved_progress = name == queue_frame.current and queue_frame.current_progress or row.saved_progress
-        end
-        set_gate_paid(item.force.technologies[recovery.head_id], returning.gate_paid)
-        local credit = item.force.technologies[recovery.provider_credit_id]
-        if credit.level ~= 4 then credit.level = 4 end
-        credit.enabled, credit.visible_when_disabled = false, false
+        apply_returned_provider(item.force, fresh.returning_names, returning)
       else
         if item.release_public then item.public.technology.enabled = true end
         if item.gate_enabled then item.force.technologies[recovery.head_id].enabled = false end
@@ -2952,7 +2968,7 @@ local function apply_provider_handover(plan)
       owner=frame_values(owner), gate_paid=gate_paid(gate), bonus=item.bonus, returning=returning}
   end
   if storage[OWNER_KEY] ~= fresh.prior_owner or storage[KEY] ~= fresh.prior_state
-      or storage[REMOVAL_KEY] ~= fresh.archive or not equal_plain(fresh.archive, fresh.archive_snapshot) then
+      or not provider_archive_unchanged(fresh) then
     recover_error("provider history changed during native mutation")
   end
   storage[OWNER_KEY] = fresh.record

@@ -3828,6 +3828,42 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                   assert(writes==0 and storage[removal_key]==archived_removal)
                 ''')
 
+    def test_provider_return_revalidates_archived_and_reset_forces_before_their_writes(self):
+        for reset in (False, True):
+            with self.subTest(reset=reset):
+                during_absence = self.ABSENT_NATIVE_RESET + r'''
+                  native_reset(detached)
+                  assert(history.default_owner_on_force_reset{force=detached})
+                ''' if reset else None
+                lua = self.returned_provider_world(during_absence)
+                lua.globals().reset = reset
+                lua.execute(r'''
+                  local archive = storage[removal_key]
+                  local owner, quota = storage[OWNER_KEY], storage.mir_worker_storage_route
+                  assert((archive.forces[detached.index] == nil) == reset)
+                  assert(detached.index == suspended.index + 1)
+                  local plan, legacy = delegate(return_event, provider_route(5))
+                  local later = frame(detached)
+                  local earlier_writes, later_writes = 0, 0
+                  after_first_level_write(suspended.technologies[ID], function()
+                    if reset then
+                      archive.detached[detached.index] = {}
+                    else
+                      archive.forces[detached.index].technologies[tier6].saved_progress = .5
+                    end
+                    earlier_writes = earlier_writes + 1
+                  end)
+                  after_first_level_write(detached.technologies[ID], function()
+                    later_writes = later_writes + 1
+                  end)
+                  local ok, message = pcall(history.default_owner_apply, plan)
+                  assert(not ok and earlier_writes == 1 and later_writes == 0, tostring(message))
+                  assert(tostring(message):find("archived provider work changed during another force's transfer", 1, true))
+                  assert(same(frame(detached), later) and not history.default_owner_mutating{force=suspended})
+                  assert(storage[OWNER_KEY] == owner and storage.mir_worker_storage_route == quota)
+                  assert(not pcall(history.apply, legacy) and storage[removal_key] == archive)
+                ''')
+
     def test_provider_return_retains_a_dependent_behind_its_queued_prerequisite(self):
         self.returned_provider_world().execute(r'''
           local old = archived_removal.forces[player.index]
