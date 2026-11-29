@@ -721,6 +721,12 @@ Eight fresh Linux servers used the same protected save, published MIR 4.7.20002 
 
 The dispatcher authenticated normal exit. The exact original save, server settings, engine, profile and both readback copies rehashed. All 511 original files in `/mnt/files/mir5-native/mir-library-address-layout-gunmetal-r01/verified-address-diagnostic.zip` verified against the originals before cleanup. The archive SHA-256 is `01F3408961641072A5CD41F932E61B82A186DC144B065EF3090EFDB7A934DC4D`. The archived copy occupies 9,699,328 bytes. Cleanup reclaimed 21,368,832 bytes on the temporary data filesystem and 2,256,896 bytes on the checkout filesystem, including the completed sparse worktree. The original save is retained at its existing locator.
 
+### Lower allocator mmap cutoff (2026-11-30)
+
+Eight fresh Linux servers reused the published MIR 4.7.20002 workload, protected seed, archive selection and Factorio 2.0.77 executable from the earlier trimming diagnostic. Four starts used a 128 KiB mmap cutoff and four used 32 KiB, with default trimming in both arms. The configured cutoff was observed in each native process. Settled main-heap RSS spread rose from 36.16 to 45.25 MiB and settled whole-process RSS spread rose from 36.60 to 44.96 MiB. Both smaller-cutoff measures exceeded the predeclared 8 MiB diagnostic limit. The matched Library client and memory comparison remains open.
+
+The dispatcher authenticated normal exit, the protected save rehashed and the shared Library restored. The independent readback under `E:/mir5-freeze/native-evidence-20261129-r01/mir-library-mmap-threshold-gunmetal-r01` is `3168664968B7EDFD23D01F709139E477AA6BC38C2E26CAE9142CEA718D571CD6`. The Linux `build/p/mir-library-mmap-threshold-gunmetal-r01/verified-execution-evidence.zip` archive contains 480 verified originals and has SHA-256 `56DD4158431A7D74F369B418BBE42791F8717D9875B8F3ABE907CCA09A36D793`. Cleanup retired 19,091,456 allocated bytes of scratch output.
+
 ## Native preparation for legacy Space Exploration worker research (2026-11-26)
 
 The named preparation command ran in published MIR 4.7.20002 on Factorio 2.0.77 with Space Exploration 0.7.57. Each protected original matched its 21-mod checksum roster before capture. The normal MIR5 loader transferred both saves at their original 5,125- and 10,251-unit prices, with 200 paid units each, cargo capacity, queue order and the six conquest values. Both saved successors matched on cold load. The wrong same-version add-on refused before transfer.
