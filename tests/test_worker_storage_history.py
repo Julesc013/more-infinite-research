@@ -3987,6 +3987,41 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(player.current_research.name == OTHER and player.technologies[tier5].saved_progress == .1875)
         ''')
 
+    def test_resuming_parked_provider_work_checks_native_flags_and_archived_content(self):
+        for change, reason in (
+            ('local technology=force.technologies[tier5]; technology.visible_when_disabled=not technology.visible_when_disabled',
+             'resumed provider technology changed'),
+            ('pending.technologies[tier5].visible=not pending.technologies[tier5].visible',
+             'parked provider research history changed'),
+        ):
+            with self.subTest(change=change):
+                lua = self.returned_provider_world()
+                lua.globals().reason = reason
+                lua.execute(r'''
+                  local prerequisite = {name="provider-unlock", researched=false}
+                  player.technologies[tier5].prerequisites = {prerequisite}
+                  local plan, legacy = delegate(return_event, provider_route(5))
+                  assert(history.default_owner_apply(plan)); history.apply(legacy)
+                  local archive = storage[removal_key]
+                  local pending = archive.forces[player.index]
+                  local message_count = #messages
+                  prerequisite.researched = true
+                  local mt = getmetatable(player)
+                  local write = mt.__newindex
+                  mt.__newindex = function(force, key, value)
+                    write(force, key, value)
+                    if key == "research_queue" then
+                ''' + change + r'''
+                    end
+                  end
+                  local ok, failure = pcall(history.command, {parameter="resume player"}, provider_route(5))
+                  assert(not ok and tostring(failure):find(reason, 1, true), tostring(failure))
+                  assert(tostring(failure):find("reload the original", 1, true))
+                  assert(storage[removal_key] == archive and archive.forces[player.index] == pending)
+                  assert(#messages == message_count and player.current_research.name == OTHER)
+                  assert(player.research_progress == .41 and player.technologies[tier5].saved_progress == .1875)
+                ''')
+
     def test_provider_return_queue_weaves_saved_positions_without_reordering_current_work(self):
         self.world().execute(r'''
           local queue=require("runtime.worker_storage_provider_queue")

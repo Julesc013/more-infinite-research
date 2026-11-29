@@ -3698,21 +3698,25 @@ local function resume_provider_queue(force, route, before_apply)
   if not plan then recover_error(problem) end
   if plan.waiting then return false, plan.waiting end
   local bonus = native_bonus(force)
+  -- Queue setters can run callbacks. Keep the admitted archive separate from
+  -- the live row we will retire after observing the complete native result.
+  local admitted = clone(pending)
   before_apply()
-  for name, frame in pairs(frames) do frame.technology.enabled = pending.technologies[name].enabled end
+  for name, frame in pairs(frames) do frame.technology.enabled = admitted.technologies[name].enabled end
   assign_queue(force, plan.queue)
   local settled = snapshot(force, recovery.id)
   if not same_queue_work(plan.queue, settled) or native_bonus(force) ~= bonus then
     recover_error("resumed provider queue changed native work; reload the original copy")
   end
-  for name, previous in pairs(pending.technologies) do
+  for name, previous in pairs(admitted.technologies) do
     local actual = snapshot(force, name, settled)
-    local paid = actual.current == name and actual.current_progress or actual.saved_progress
-    if paid ~= previous.saved_progress or actual.occurrences ~= plan.occurrences[name] then
-      recover_error("resumed provider queue changed paid work: " .. name)
+    local observed = technology_values(actual)
+    if actual.current == name then observed.saved_progress = actual.current_progress end
+    if not equal_plain(observed, previous) or actual.occurrences ~= plan.occurrences[name] then
+      recover_error("resumed provider technology changed: " .. name)
     end
   end
-  if storage[REMOVAL_KEY] ~= saved or saved.forces[force.index] ~= pending then
+  if storage[REMOVAL_KEY] ~= saved or saved.forces[force.index] ~= pending or not equal_plain(pending, admitted) then
     recover_error("parked provider research history changed during resumption; reload the original copy")
   end
   saved.forces[force.index] = nil
