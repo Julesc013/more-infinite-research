@@ -4,6 +4,13 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.30] - 2026-11-29
+
+### Bugfixes
+
+- Restore Lab manufacturing research for eligible opt-in setups.
+- Fix the MIR 4.7.3 upgrade on Factorio 2.0.77 with unchanged Total Productivity 2.0.5 and startup settings.
+
 ## [5.0.29] - 2026-11-29
 
 ### Bugfixes

@@ -4564,6 +4564,70 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
           assert(player.worker_robots_storage_bonus==21 and not uninvested.technologies[ORDINARY].enabled)
         ''')
 
+    def published473_f200_productivity_world(self):
+        # The published 4.7.20003 capture with unchanged Productivity 2.0.5
+        # emitted the archived Base worker formula, science, effect and time.
+        lua = self.older_world()
+        lua.execute(r'''
+          paid_idle()
+          script.active_mods.Productivity="2.0.5"
+          local read=prototypes.get_history
+          prototypes.get_history=function(kind,name)
+            local observed=read(kind,name)
+            if name==CANONICAL then observed.changed={"more-infinite-research"} end
+            return observed
+          end
+        ''')
+        return lua
+
+    def test_473_f200_total_productivity_keeps_the_archived_default_worker_contract(self):
+        for explicit_unchanged in (False, True):
+            with self.subTest(explicit_unchanged=explicit_unchanged):
+                lua = self.published473_f200_productivity_world()
+                lua.globals().explicit_unchanged = explicit_unchanged
+                lua.execute(r'''
+                  local event=older_event("4.7.20003",false)
+                  if explicit_unchanged then
+                    event.mod_changes.Productivity={old_version="2.0.5",new_version="2.0.5"}
+                  end
+                  local before=all_frames()
+                  local plan=older_plan(event)
+                  assert(writes==0 and same(before,all_frames()))
+                  assert(plan.record.producer.kind=="published473-default")
+                  assert(history.apply_default_owner_transfer(plan))
+                  for _,force in pairs(game.forces) do
+                    local previous,now=before[force.index],frame(force)
+                    assert(now.owner.level==previous.source.level and now.owner.count==previous.source.count)
+                    assert(now.owner.enabled==previous.source.enabled and now.bonus==previous.bonus)
+                    assert(now.current==previous.current and now.progress==previous.progress)
+                    assert(same(now.queue,previous.queue) and now.other_saved==previous.other_saved)
+                    assert(queue_writes[force.index]==nil and progress_writes[force.index]==nil)
+                  end
+                ''')
+
+    def test_473_f200_total_productivity_withholds_unproven_worker_origins(self):
+        opponents = (
+            'script.active_mods.Productivity="2.0.6"',
+            'event.mod_changes.Productivity={old_version="2.0.4",new_version="2.0.5"}',
+            'script.active_mods.Productivity=nil;event.mod_changes.Productivity={old_version="2.0.5"}',
+            'script.active_mods.unknown="1.0.0"',
+            'event.mod_changes.extra={old_version="1.0.0"}',
+            'event.mod_startup_settings_changed=true',
+            'script.active_mods.base="2.0.78";event.mod_changes.base={old_version="2.0.77",new_version="2.0.78"}',
+            'event.mod_changes.Productivity=setmetatable({old_version="2.0.5",new_version="2.0.5"},{})',
+            'creators[CANONICAL]="foreign"',
+            'local read=prototypes.get_history;prototypes.get_history=function(kind,name) '
+            'local observed=read(kind,name);if name==CANONICAL then observed.changed={"Productivity"} end;'
+            'return observed end',
+            'prototypes.technology[CANONICAL].research_unit_count_formula="666*1.5^(L-4)"',
+        )
+        for opponent in opponents:
+            with self.subTest(opponent=opponent):
+                lua = self.published473_f200_productivity_world()
+                lua.execute(
+                    'local event=older_event("4.7.20003",false);' + opponent + ';refuse_older(event)'
+                )
+
     def test_473_f210_same_edition_preserves_empty_and_paid_idle_work_and_producer(self):
         # MIG-05 requires the published same-edition4.7.3 predecessor. The
         # existing4.7.20003 forward route does not cover4.7.21003.

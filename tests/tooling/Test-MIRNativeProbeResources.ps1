@@ -1,6 +1,6 @@
 # Current MIR5 native resource guard controls. No engine is launched.
 [CmdletBinding()]
-param([string]$RepoRoot=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path,[switch]$LinuxMountAdmissionOnly,[switch]$ConsoleStartupDeliveryFaultOnly)
+param([string]$RepoRoot=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path,[switch]$LinuxMountAdmissionOnly,[switch]$ConsoleStartupDeliveryFaultOnly,[switch]$InitialAdmissionWaitOnly)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $repo=(Resolve-Path -LiteralPath $RepoRoot).Path
@@ -11,6 +11,88 @@ $checks=0
 function Assert-Probe([bool]$Condition,[string]$Code){if(-not$Condition){throw "[mir5-native-probe-$Code]"};$script:checks++}
 function Refuses-Probe([scriptblock]$Action,[string]$Expected){$actual='';try{&$Action|Out-Null}catch{$actual=$_.Exception.Message};Assert-Probe ($actual.Contains($Expected)) "refusal-$Expected"}
 function Refuses-AnyProbe([scriptblock]$Action,[string]$Code){$refused=$false;try{&$Action|Out-Null}catch{$refused=$true};Assert-Probe $refused $Code}
+function Assert-InitialAdmissionWait {
+  $output=Join-Path $root 'initial-admission'
+  $options=@{RepoRoot=$repo;OutputRoot=$output;ExpectedPeakMemoryMiB=1536;MaxNewOutputMiB=64;UseExactOutputRoot=$true}
+  $calls=[pscustomobject]@{count=0;refusals=0;category='';arguments=$null;occupy_output=$false;created_output=$false}
+  $snapshot=[pscustomobject]@{sample='native-context-admission'}
+  $hadRoot=Test-Path -LiteralPath $root
+  $sentinel=Join-Path $output 'unexpected.txt'
+  $priorAdmission=${function:Assert-MIR441ResourceAdmission}
+  $priorSnapshot=${function:Get-MIR441ResourceSnapshot}
+  try {
+    # Mock the samples at the governor boundary. Exercise its real wait and
+    # exception-data path so these cases are independent of host pressure.
+    Set-Item -Path Function:Assert-MIR441ResourceAdmission -Value {
+      param($Policy,[string]$WorkRoot,[long]$EstimatedPeakBytes,[long]$ExpectedPeakMemoryBytes)
+      $calls.count++
+      $calls.arguments=@{policy=$Policy;work_root=$WorkRoot;output_bytes=$EstimatedPeakBytes;memory_bytes=$ExpectedPeakMemoryBytes}
+      if($calls.count -le $calls.refusals){throw [InvalidOperationException]::new($calls.category)}
+      if($calls.occupy_output){
+        [IO.Directory]::CreateDirectory($WorkRoot)|Out-Null
+        $calls.created_output=$true
+        [IO.File]::WriteAllText($sentinel,'separate owner')
+      }
+      $snapshot
+    }.GetNewClosure()
+    Set-Item -Path Function:Get-MIR441ResourceSnapshot -Value {
+      param([string]$WorkRoot)
+      $snapshot
+    }.GetNewClosure()
+
+    $context=New-MIRNativeProbeResourceContext @options
+    Assert-Probe ($calls.count -eq 1 -and $null -eq $context.PSObject.Properties['initial_admission_wait']) 'initial-admission-default-no-wait'
+    Assert-Probe ($calls.arguments.work_root -ceq $output -and $calls.arguments.output_bytes -eq 64MB -and
+      $calls.arguments.memory_bytes -eq 1536MB -and $calls.arguments.policy.minimum_free_ram_gib -eq 4) 'initial-admission-exact-budgets'
+
+    $calls.count=0;$calls.refusals=1;$calls.category='[mir441-resource-admission-commit]'
+    Refuses-Probe {New-MIRNativeProbeResourceContext @options} $calls.category
+    Assert-Probe ($calls.count -eq 1) 'initial-admission-default-commit-not-retried'
+
+    $calls.count=0
+    $context=New-MIRNativeProbeResourceContext @options -InitialAdmissionWaitSeconds 5
+    $receipt=$context.initial_admission_wait
+    Assert-Probe ($receipt.phase -ceq 'native-probe-context' -and $receipt.status -ceq 'admitted-after-wait' -and
+      $receipt.attempt_count -eq 2 -and $receipt.refusal_count -eq 1 -and $receipt.last_error -ceq $calls.category -and
+      $receipt.first_refusal.snapshot.sample -ceq $snapshot.sample -and $receipt.admission.sample -ceq $snapshot.sample) 'initial-admission-wait-receipt'
+    Assert-Probe ($context.process_index -eq 0 -and $context.runs.Count -eq 0) 'initial-admission-created-no-process'
+
+    $calls.count=0;$calls.refusals=0
+    $context=New-MIRNativeProbeResourceContext @options -InitialAdmissionWaitSeconds 5
+    Assert-Probe ($context.initial_admission_wait.status -ceq 'admitted-without-wait' -and $calls.count -eq 1) 'initial-admission-opt-in-immediate'
+
+    $calls.count=0;$calls.refusals=8;$calls.category='[mir441-resource-admission-work-disk]'
+    Refuses-Probe {New-MIRNativeProbeResourceContext @options -InitialAdmissionWaitSeconds 5} $calls.category
+    Assert-Probe ($calls.count -eq 1) 'initial-admission-disk-not-retried'
+
+    $calls.count=0;$calls.refusals=[int]::MaxValue;$calls.category='[mir441-resource-admission-memory]'
+    $failure=$null
+    try {New-MIRNativeProbeResourceContext @options -InitialAdmissionWaitSeconds 1 | Out-Null}
+    catch {$failure=$_.Exception}
+    Assert-Probe ($null -ne $failure -and $failure.Message -ceq $calls.category) 'initial-admission-timeout-original-category'
+    $receipt=$failure.Data['mir441_prestart_admission_wait']
+    Assert-Probe ($receipt.status -ceq 'capacity-timeout' -and $receipt.refusal_count -gt 0 -and
+      $receipt.last_error -ceq $calls.category) 'initial-admission-timeout-receipt'
+    Assert-Probe (!(Test-Path -LiteralPath $output)) 'initial-admission-no-output-or-launch'
+
+    $calls.count=0;$calls.refusals=1;$calls.occupy_output=$true
+    Refuses-Probe {New-MIRNativeProbeResourceContext @options -InitialAdmissionWaitSeconds 5} '[mir-native-probe-exact-output-not-empty]'
+    Assert-Probe ($calls.count -eq 2 -and [IO.File]::ReadAllText($sentinel) -ceq 'separate owner') 'initial-admission-rechecks-owned-output'
+  } finally {
+    if($calls.created_output){
+      [IO.File]::Delete($sentinel)
+      [IO.Directory]::Delete($output)
+      if(!$hadRoot){[IO.Directory]::Delete($root)}
+    }
+    Set-Item -Path Function:Assert-MIR441ResourceAdmission -Value $priorAdmission
+    Set-Item -Path Function:Get-MIR441ResourceSnapshot -Value $priorSnapshot
+  }
+}
+if($InitialAdmissionWaitOnly){
+  Assert-InitialAdmissionWait
+  Write-Output "MIR5 native-context admission controls passed: $checks"
+  return
+}
 function New-FactorioConsoleFastReplyWriter {
   param([Parameter(Mandatory)][IO.Stream]$Destination,[Parameter(Mandatory)][string]$ReplyPath,[Parameter(Mandatory)][string]$Reply)
   if($null-eq('MIR441FastReplyStreamWriter'-as[type])){
@@ -502,7 +584,7 @@ try {
   $invalidLaunch=Join-Path $consoleRoot 'invalid-launch.txt';$invalidPid=Join-Path $consoleRoot 'invalid.pid';$beforeIndex=$Context.process_index
   Refuses-Probe {Invoke-MIRNativeProbeFactorioProcess -Context $Context -FilePath $Child -Arguments @('-NoProfile','-File',$actor,'-Record',$invalidLaunch,'-PidPath',$invalidPid) -TimeoutSeconds 20 -ConsoleStartup ([ordered]@{command="/c invalid`nsecond";ready_marker='MIR_CONSOLE_READY'})} '[mir441-factorio-console-startup-newline]'
   Refuses-Probe {Invoke-MIRNativeProbeFactorioProcess -Context $Context -FilePath $Child -Arguments @('-NoProfile','-File',$actor,'-Record',$invalidLaunch,'-PidPath',$invalidPid) -TimeoutSeconds 20 -ConsoleStartup ([ordered]@{command=('/c '+('x'*16382));ready_marker='MIR_CONSOLE_READY'})} '[mir441-factorio-console-startup-command]'
-  Refuses-Probe {Invoke-MIRNativeProbeFactorioProcess -Context $Context -FilePath $Child -Arguments @('-NoProfile','-File',$actor,'-Record',$invalidLaunch,'-PidPath',$invalidPid) -TimeoutSeconds 20 -ConsoleStartup ([ordered]@{command=$command;ready_marker='MIR_CONSOLÉ_READY'})} '[mir441-factorio-console-startup-marker]'
+  Refuses-Probe {Invoke-MIRNativeProbeFactorioProcess -Context $Context -FilePath $Child -Arguments @('-NoProfile','-File',$actor,'-Record',$invalidLaunch,'-PidPath',$invalidPid) -TimeoutSeconds 20 -ConsoleStartup ([ordered]@{command=$command;ready_marker='MIR_CONSOLÃ‰_READY'})} '[mir441-factorio-console-startup-marker]'
   Assert-Probe ($Context.process_index-eq$beforeIndex-and-not(Test-Path -LiteralPath $invalidLaunch)-and-not(Test-Path -LiteralPath $invalidPid)) 'console-invalid-refused-before-launch'
   $failureRecord=Join-Path $consoleRoot 'failure-input.txt';$failurePid=Join-Path $consoleRoot 'failure.pid';$failureError=''
   try {Invoke-MIRNativeProbeFactorioProcess -Context $Context -FilePath $Child -Arguments @('-NoProfile','-File',$actor,'-Record',$failureRecord,'-PidPath',$failurePid,'-Mode','failure') -TimeoutSeconds 20 -ConsoleStartup $startup|Out-Null}catch{$failureError=$_.Exception.Message}
@@ -571,6 +653,7 @@ try {
     [pscustomobject]@{status='passed';checks=$checks;native_execution=$false;package_materialization=$false;scope='console-startup-delivery-faults'}|ConvertTo-Json -Compress
     return
   }
+  Assert-InitialAdmissionWait
   $scan=Join-Path $root 'scan-diagnostics';$scanTarget=Join-Path $root 'scan-target'
   [IO.Directory]::CreateDirectory($scan)|Out-Null;[IO.Directory]::CreateDirectory($scanTarget)|Out-Null
   [IO.File]::WriteAllBytes((Join-Path $scan 'regular.bin'),[byte[]]@(1,2,3))
