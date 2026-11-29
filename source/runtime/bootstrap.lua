@@ -447,7 +447,8 @@ local function on_configuration_changed(event)
     and finite_research_speed.preflight(event, finite_research_speed_provider())
   if native_credits then
     native_credits.preflight_legacy_preference_transition(event, relevant_competing_provider_transition(event))
-    family_credit_plan = native_credits.preflight_family_transition(event)
+    local checkpoint = worker_default_plan and worker_default_plan.from_preparation_mod and worker_default_plan.checkpoint
+    family_credit_plan = native_credits.preflight_family_transition(event, nil, nil, checkpoint and checkpoint.native_credit_source)
   end
   local module_credit_plan = legacy_module_credits and legacy_module_credits.preflight(event)
   local cannon_credit_plan = legacy_cannon_credits and legacy_cannon_credits.preflight(event)

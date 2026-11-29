@@ -1,5 +1,6 @@
 -- Control entry point for the private preparation mod built by build_worker_storage_preparation.py.
 local checkpoint = require("research.worker_storage_checkpoint")
+local credit_contracts = require("research.native_credit_contracts")
 local original = require("profile")
 local MIR = "more-infinite-research"
 
@@ -29,6 +30,38 @@ else
   script.on_configuration_changed(watch_addon_preparation)
 end
 local operation, identity = legacy and "prepare" or "prepare-addon-change", legacy and checkpoint.canonical_worker or checkpoint.ordinary_worker
+
+local function capture_recipe_credits(checkpoint_state)
+  local families = {}
+  for family, id in pairs(credit_contracts.paid_family_ids()) do
+    local prototype = prototypes.technology[id]
+    families[family] = false
+    if prototype then
+      local history = prototypes.get_history("technology", id)
+      assert(history and history.created == MIR and prototype.level == 1
+        and prototype.max_level == 4294967295 and not prototype.hidden,
+        "MIR cannot verify the original published recipe research " .. id)
+      local effects = {}
+      for _, effect in ipairs(prototype.effects or {}) do
+        local recipe, change = effect.recipe, effect.change
+        assert(effect.type == "change-recipe-productivity" and type(recipe) == "string" and recipe ~= ""
+          and effects[recipe] == nil and type(change) == "number" and change > 0 and change < math.huge,
+          "MIR cannot record the original recipe effect on " .. id)
+        effects[recipe] = change
+      end
+      local invested = false
+      for index, frame in pairs(checkpoint_state.forces) do
+        local current = game.forces[index].technologies[id]
+        assert(current, "MIR cannot read the original force recipe research " .. id)
+        invested = invested or current.level > 1 or current.researched or (current.saved_progress or 0) > 0
+          or frame.queued_saved[id] ~= nil
+      end
+      families[family] = {effects=effects, terms=credit_contracts.paid_family_terms(prototype), invested=invested}
+    end
+  end
+  return {schema=1, families=families}
+end
+
 local help = "Administrator or server. Usage: /mir-prepare-legacy-worker <" .. operation .. "|cancel>."
 commands.add_command("mir-prepare-legacy-worker", help, function(command)
   local player = command.player_index and game.get_player(command.player_index)
@@ -54,7 +87,11 @@ commands.add_command("mir-prepare-legacy-worker", help, function(command)
       return
     end
     state.formula, state.source_mods = formula, original
-    if not legacy then
+    if legacy then
+      local captured, source = pcall(capture_recipe_credits, state)
+      if captured then state.native_credit_source = source
+      else say("Recipe productivity preparation unavailable. " .. tostring(source)) end
+    else
       local holder = prototypes.technology["mir-worker-storage-prepared-paid-4"]
       if not holder or holder.research_unit_count_formula ~= formula then
         say("The worker preparation archive must include the previous research price.")
