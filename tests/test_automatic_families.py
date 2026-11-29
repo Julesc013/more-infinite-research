@@ -1,4 +1,4 @@
-"""F200 automatic-family non-emission controls; no automatic research is authored here."""
+"""Independent controls for historical F200 manufacturing research and its admission."""
 import argparse
 import hashlib
 import importlib.util
@@ -256,6 +256,97 @@ class AutomaticFamilyNonEmissionTests(unittest.TestCase):
             {str(name) for name in lua.globals().data.raw.recipe.keys()},
         )
         self.assertEqual(len(public), self.facts["published_raw"]["generated_technology_count"])
+
+    def test_lab_manufacturing_keeps_the_published_identity_in_an_eligible_opt_in(self):
+        # Observed in MIR 4.7.20003 with Total Productivity 2.0.5 on Base 2.0.77.
+        # Exact source data-raw SHA-256:
+        # 0065C700700855CA804B059CBFB791F550DF38BA30E21E0F1F5BDB0C041893C0.
+        lua = _load_generator_harness()
+        lua.execute(r'''
+          local target = require("platform.target")
+          target.id, target.factorio_version, target.minimum_base = "f200", "2.0", "2.0.77"
+          target.distribution_version, target.cargo_research = "5.0.20000", false
+          target.recipe_probability, target.receiver_limits = "probability", false
+          package.loaded["research.settings"] = nil
+          config = require("research.settings")
+
+          local lab_id = "mir-auto-prod-manufacturing-lab-1"
+          local assembler_id = "mir-auto-prod-manufacturing-assembling-machine-1"
+          local science = {"automation-science-pack", "logistic-science-pack",
+            "chemical-science-pack", "production-science-pack"}
+          local function run(overrides, alter_world)
+            mods = {base="2.0.77", Productivity="2.0.5"}
+            local startup = defaults()
+            for key, value in pairs(overrides) do startup[key].value = value end
+            settings, data, helpers, log = {startup=startup}, full_world(mods), nil, function() end
+            data.raw.item.lab = {place_result="lab"}
+            data.raw.lab.lab = {inputs=science}
+            for _, name in ipairs({"lab", "assembling-machine-1", "assembling-machine-2", "assembling-machine-3"}) do
+              data.raw.recipe[name] = {type="recipe", name=name, enabled=false, allow_productivity=true,
+                ingredients={{type="item", name="electronic-circuit", amount=10}},
+                results={{type="item", name=name, amount=1}}}
+            end
+            if alter_world then alter_world(data.raw) end
+            dofile(data_final_path)
+            assert(data.writes == 1)
+            local lab
+            for _, row in ipairs(data.emitted) do
+              assert(row.name ~= assembler_id, "the published closure withheld assembler manufacturing")
+              if row.name == lab_id then assert(lab == nil); lab = row end
+            end
+            return lab
+          end
+
+          local opt_in = {["mir-automatic-create-research"]=true, ["mir-automatic-require-reviewed-data"]=false}
+          local lab = assert(run(opt_in), "the published Lab manufacturing identity disappeared")
+          assert(lab.type == "technology" and lab.level == 1 and lab.max_level == "infinite" and lab.upgrade)
+          assert(lab.hidden ~= true and lab.enabled ~= false and lab.order == "p[research_auto_lab]")
+          assert(lab.localised_name[1] == "" and lab.localised_name[2] == "Lab manufacturing productivity")
+          assert(lab.localised_description[1] == "technology-description.more-infinite-research.recipe_productivity")
+          assert(lab.unit.count_formula == "8000*2^(L-1)" and lab.unit.time == 60)
+          assert(#lab.prerequisites == 4 and #lab.unit.ingredients == 4)
+          for index, pack in ipairs(science) do
+            assert(lab.prerequisites[index] == pack and lab.unit.ingredients[index][1] == pack
+              and lab.unit.ingredients[index][2] == 1)
+          end
+          assert(#lab.effects == 1 and lab.effects[1].type == "change-recipe-productivity"
+            and lab.effects[1].recipe == "lab" and lab.effects[1].change == .02)
+          assert(lab.icons[1].icon == "__base__/graphics/icons/lab.png" and lab.icons[1].icon_size == 64)
+
+          assert(run({["mir-automatic-compiler-mode"]="safe-generate"}), "legacy opt-in was lost")
+          assert(run({}) == nil, "default controls created an experimental prototype")
+          assert(run({["mir-automatic-create-research"]=true}) == nil, "reviewed data was still required")
+          for _, action in ipairs({"preview", "disabled"}) do
+            opt_in["mir-automatic-productivity-action"] = action
+            assert(run(opt_in) == nil, "automatic action " .. action .. " created research")
+          end
+          opt_in["mir-automatic-productivity-action"] = nil
+          assert(run(opt_in, function(raw) raw.recipe.lab.allow_productivity = false end) == nil)
+          assert(run(opt_in, function(raw) raw.recipe.lab.results[1].ignored_by_productivity = 1 end) == nil)
+          assert(run(opt_in, function(raw) raw.lab.lab = nil end) == nil)
+          assert(run(opt_in, function(raw) raw.recipe.lab = nil end) == nil)
+          assert(run(opt_in, function(raw) raw.lab.lab.inputs = {"automation-science-pack"} end) == nil)
+          local foreign = {type="technology", name=lab_id}
+          local ok, failure = pcall(run, opt_in, function(raw) raw.technology[lab_id] = foreign end)
+          assert(not ok and tostring(failure):find("duplicate technology " .. lab_id, 1, true))
+          assert(data.writes == 0 and data.raw.technology[lab_id] == foreign)
+
+          local function declaration(creator)
+            script = {active_mods=mods}
+            prototypes = {technology={[lab_id]=lab}, get_history=function(kind, name)
+              assert(kind == "technology" and name == lab_id)
+              return {created=creator}
+            end}
+            package.loaded["runtime.catalogue"] = nil
+            for _, row in ipairs(require("runtime.catalogue").declared()) do
+              if row.id == lab_id then return row end
+            end
+          end
+          local row = assert(declaration("more-infinite-research"))
+          assert(row.family == "research_auto_lab" and row.ownership_kind == "authored_generated"
+            and row.cap_setting == "ips-max-level-research_auto_lab")
+          assert(declaration("another-mod") == nil, "MIR adopted a foreign prototype by name")
+        ''')
 
 
 if __name__ == "__main__":
