@@ -372,6 +372,61 @@ class NativeGunCreditTests(unittest.TestCase):
           assert(storage.mir_native_gun_credits==nil and a.technologies[names.electric.positive].level==1)
         ''')
 
+    def test_paid_allowance_is_revalidated_before_holders_and_queue_reconciliation(self):
+        for phase in ("before-apply", "earlier-holder-write", "earlier-queue-write"):
+            with self.subTest(phase=phase):
+                self.lua.globals().phase = phase
+                self.lua.execute('''
+                  storage, game.forces = {}, {}
+                  reload()
+                  local a = make_force(1, 3, false, false)
+                  local b = make_force(2, 4, false, false)
+                  local main = b.technologies[main_id]
+                  if phase ~= "before-apply" then
+                    b.research_queue, b.current_research = {main, main}, main
+                  end
+                  local plans = credit.preflight(known_event())
+                  local after_cancel
+                  local function cancel_later_work()
+                    b.research_queue, b.current_research, main.saved_progress = {}, nil, 0
+                    after_cancel = public_snapshot(b)
+                  end
+                  local old_holder = a.technologies[names.electric.positive]
+                  local later_holder = b.technologies[names.electric.positive]
+                  local retired = 0
+                  credit.set_retirement_policy(function(force)
+                    assert(force == a, "cancelled work reached the later retirement policy")
+                    retired = retired + 1
+                    if phase == "earlier-queue-write" then cancel_later_work() end
+                  end)
+                  if phase == "before-apply" then
+                    cancel_later_work()
+                  elseif phase == "earlier-holder-write" then
+                    local level = old_holder.level
+                    old_holder.level = nil
+                    setmetatable(old_holder, {
+                      __index = function(_, key) if key == "level" then return level end end,
+                      __newindex = function(holder, key, value)
+                        if key == "level" then level = value; cancel_later_work()
+                        else rawset(holder, key, value) end
+                      end,
+                    })
+                  end
+                  local ok, message = pcall(credit.apply, plans)
+                  assert(not ok and tostring(message):find("stale unfinished work", 1, true), tostring(message))
+                  assert(after_cancel and main.saved_progress == 0)
+                  assert_public(b, after_cancel)
+                  if phase == "before-apply" then
+                    assert(storage.mir_native_gun_credits == nil and old_holder.level == 1 and later_holder.level == 1)
+                    assert(retired == 0)
+                  elseif phase == "earlier-holder-write" then
+                    assert(old_holder.level == 4 and later_holder.level == 1 and retired == 0)
+                    assert(storage.mir_native_gun_credits.forces[b.index] == nil)
+                  else
+                    assert(old_holder.level == 4 and later_holder.level == 5 and retired == 1)
+                  end
+                ''')
+
     def test_reset_only_restores_private_flags_and_does_not_repair_levels(self):
         self.lua.execute('''
           local f=make_force(1,4,false,true);configure(known_event())
