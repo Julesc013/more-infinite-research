@@ -567,6 +567,67 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           no_foreign_write(force)
         ''')
 
+    def test_configuration_refuses_stale_unfinished_recipe_work(self):
+        for timing in ("before_apply", "earlier_force_setter", "own_carrier_setter", "parked_work"):
+            with self.subTest(timing=timing):
+                self.setUp()
+                self.lua.globals().cancellation_timing = timing
+                self.lua.execute(r'''
+                  local family,id="research_steel","recipe-prod-research_steel-1"
+                  local recipe="alternate-steel"
+                  local descriptor
+                  for _,row in ipairs(native_credit_definitions.collected_descriptors(GROUPS)) do
+                    if row.family==family and row.recipe==recipe then descriptor=row end
+                  end
+                  local mask={[key(family,recipe)]=true}
+                  local a=make_collected_force(1,8,mask)
+                  local b=make_collected_force(2,8,mask)
+                  native_credits.on_init()
+                  for _,force in ipairs({a,b}) do
+                    local main=force.technologies[id]
+                    force.current_research=main;force.research_queue={main,force.technologies.foreign}
+                    main.saved_progress=.31
+                    set_mask(force,{},true)
+                  end
+                  local plans=native_credits.preflight_family_transition()
+                  local first,later=plans[1].force,plans[2].force
+                  local target=cancellation_timing=="earlier_force_setter" and later or first
+                  local original=record(target,family,recipe)
+                  if cancellation_timing=="parked_work" then
+                    local foreign=target.technologies.foreign
+                    target.research_queue={foreign};target.current_research=foreign
+                    native_credits.on_configuration_changed(nil,plans)
+                    local parked=record(target,family,recipe)
+                    assert(parked.pending==1 and parked.payable and not parked.included)
+                    assert(target.technologies[id].saved_progress==.31 and target.current_research==foreign)
+                    assert(target.research_queue[1]==foreign and #target.research_queue==1)
+                    no_foreign_write(target)
+                    return
+                  end
+                  local function cancel()
+                    local foreign=target.technologies.foreign
+                    target.research_queue={foreign};target.current_research=foreign
+                    target.technologies[id].saved_progress=0
+                  end
+                  if cancellation_timing=="before_apply" then cancel()
+                  else
+                    local positive=first.technologies[descriptor.positive_id]
+                    local meta=getmetatable(positive)
+                    local set=meta.__newindex
+                    meta.__newindex=function(object,field,value)
+                      set(object,field,value)
+                      if field=="level" then cancel() end
+                    end
+                  end
+                  local ok,message=pcall(native_credits.on_configuration_changed,nil,plans)
+                  assert(not ok and message:find("unfinished work changed during transition",1,true),tostring(message))
+                  assert(record(target,family,recipe)==original and original.pending==0)
+                  local levels=target._states[descriptor.positive_id].writes.level
+                  assert(levels==(cancellation_timing=="own_carrier_setter" and 1 or 0))
+                  assert(target.research_queue[1]==target.technologies.foreign and #target.research_queue==1)
+                  no_foreign_write(first);no_foreign_write(later)
+                ''')
+
     def test_unknown_first_paid_upgrade_refuses_before_storage_or_native_writes(self):
         self.lua.execute(r'''
           local fresh=make_collected_force(1,1,{})
@@ -2013,7 +2074,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           assert(again.research_steel["steel-plate"] and again.research_plastic["plastic-bar"])
         ''')
 
-    def test_configuration_counts_the_native_queue_once_per_force_not_per_recipe(self):
+    def test_configuration_counts_the_native_queue_per_force_and_phase(self):
         self.lua.execute(r'''
           local family,id="research_steel","recipe-prod-research_steel-1"
           local force=make_collected_force(1,8,{[key(family,"alternate-steel")]=true})
@@ -2026,7 +2087,9 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           end})
           force.current_research=main;set_mask(force,{},true)
           native_credits.on_configuration_changed()
-          assert(scans==1,"native queue was scanned once for every recipe")
+          -- Preflight, pre-write validation, application and post-setter
+          -- validation can each count the queue once across all five rows.
+          assert(scans<=4,"native queue counting exceeded the per-force phase bound")
           assert(record(force,family,"alternate-steel").pending==2)
           no_foreign_write(force)
         ''')
