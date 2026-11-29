@@ -138,6 +138,46 @@ class InputFilesystemBoundaries(unittest.TestCase):
         )
         self.assertEqual(result["admitted"], expected_admit, result)
 
+    def test_development_batch_requires_complete_accounting_and_a_fixed_allowance(self):
+        subprocess.run(["git", "init", "-q", str(self.directory)], check=True, capture_output=True, timeout=10)
+        allocated = self.directory / "build"
+        allocated.mkdir()
+        (allocated / "existing.bin").write_bytes(b"x" * 512)
+        (allocated / "other.bin").write_bytes(b"x" * 512)
+        output = allocated / "new.bin"
+        script = ROOT / "tools/commands/workspace/Test-MIRDevelopmentHealth.ps1"
+        base = (f"& {quote(script)} -RepoRoot {quote(self.directory)} -Mode AdmitOutput "
+                f"-OutputPath {quote(output)} -BuildBudgetMiB 1 -MinimumFreeMiB 1 ")
+        write = f"-RunBatch {{ [IO.File]::WriteAllBytes({quote(output)}, [byte[]]@(1,2,3)) }}"
+        for arguments, expected in (
+            ("-PlannedBytes 1MB", "exceeds the fixed"),
+            ("-PlannedBytes 512KB -OutstandingBytes 512KB", "exceeds the fixed"),
+            ("-PlannedBytes 4KB -MaxEntriesPerRoot 1", "incomplete allocation accounting"),
+        ):
+            with self.subTest(arguments=arguments):
+                result = self.ps(f"$result=try {{ {base}{arguments} {write} | Out-Null; @{{ran=$true}} }} "
+                                 "catch { @{ran=$false;reason=$_.Exception.Message} }; $result | ConvertTo-Json -Compress")
+                self.assertFalse(result["ran"])
+                self.assertIn(expected, result["reason"])
+                self.assertFalse(output.exists())
+        result = self.ps(f"@({base}-PlannedBytes 4KB {write}) | ConvertTo-Json -Compress")
+        self.assertEqual([row["kind"] for row in result],
+                         ["MIRDevelopmentOutputAdmissionV1", "MIRDevelopmentOutputCloseoutV1"])
+        self.assertEqual(result[1]["growth_bytes"], 3)
+        self.assertTrue(result[1]["batch_succeeded"])
+        self.assertEqual(output.read_bytes(), b"\x01\x02\x03")
+        output.unlink()
+        failing_write = write.replace(" }", "; throw 'controlled write failure' }")
+        overrun = self.ps(f"$result=try {{ {base}-PlannedBytes 2 {failing_write} | Out-Null; @{{closed=$true}} }} "
+                          "catch { @{closed=$false;reason=$_.Exception.Message;failure=$_.Exception.InnerException.Message} }; "
+                          "$result | ConvertTo-Json -Compress")
+        self.assertFalse(overrun["closed"])
+        self.assertIn("exceeded its admission", overrun["reason"])
+        self.assertEqual(overrun["failure"], "controlled write failure")
+        self.assertEqual(output.read_bytes(), b"\x01\x02\x03")
+        result = self.ps(f"@({base}-PlannedBytes 4KB {write}) | ConvertTo-Json -Compress")
+        self.assertEqual(result[1]["growth_bytes"], 0)
+
     @unittest.skipUnless(sys.platform == "linux", "Linux development-health mount accounting")
     def test_health_reports_the_checkout_filesystem(self):
         result = subprocess.run(
