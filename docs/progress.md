@@ -16,6 +16,12 @@ source_of_truth_for:
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
 
+## MIR 5.0.33 candidate reconciliation (2026-11-30)
+
+The earlier freeze at source `6d3b20f9fdf070caecbd8e132f814c9ff75e2184` and inventory SHA-256 `76F6E5790DFFD7AAC2966CE6311F1A54F70CC0E8E0F7B0D88236204489DF745C` remains at `E:/mir5-freeze/mir533-candidate-aero-r01`. Its promotion pull request returned to draft. Both modern ZIPs contain the guard that let a host-injected archive change reach a later reset force's setters before refusing. Keep the original native and package evidence under its original identity. [Earlier promotion and hold review](https://github.com/Julesc013/more-infinite-research/pull/2603#pullrequestreview-6103416358)
+
+The corrected runtime is in `d1585b8563e956829e42dc85e173daa2eeac7494`. The earlier private F210 replay of that runtime verified 31.25 percent paid cargo work, its prerequisite and return, 25 percent fixture-seeded unrelated research, ordinary payment and two cold loads on Factorio 2.1.25 with Ferrum 0.1.5. The evidence archive `/mnt/files/mir5-native/mir-provider-return-guard-gunmetal-r01/verified-provider-return.zip` rehashed to `197C9EE60A480873E602C582999E6809F2DC2F34CF721711145BA16686B9C0B6`. Its original package predates the refreshed changelog. Qualify the replacement freeze and record its own verdict before publication. [Guard integration and exact private evidence](https://github.com/Julesc013/more-infinite-research/pull/2602)
+
 ## MIR 5.0.32 prerelease delivery (2026-11-29)
 
 GitHub prerelease `462275194` points to `6b85972ef4fd139eade7d00bde0b3bb5cf084675`, the direct successor of published 5.0.31. Its tree matches the freeze from `f7df12ad790880ac22e295f89d63f9654d4ef16f` and inventory SHA-256 `C6C624D3A3B6BD367F00E7C78A43978C3D086939EEEA47B11E45F6014F894124`. All four post-merge checks passed. The release was mutable when published at 10:49:35 UTC. [Checked promotion](https://github.com/Julesc013/more-infinite-research/pull/2588) · [Published prerelease](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.32)
