@@ -1051,6 +1051,23 @@ local function published473_space_age_selection(event, change, active)
   return worker_has_known_editors()
 end
 
+local function published473_f200_productivity_selection(event, change, active)
+  -- This published predecessor used the archived Base worker contract with
+  -- the exact Total Productivity release installed throughout the upgrade.
+  if target.id ~= "f200" or change.old_version ~= PUBLISHED473_DEFAULT_ORIGINS.f200
+      or active.base ~= "2.0.77" or active.Productivity ~= "2.0.5"
+      or getmetatable(event) ~= nil or getmetatable(event.mod_changes) ~= nil
+      or getmetatable(change) ~= nil then return false end
+  for name in pairs(active) do
+    if name ~= "base" and name ~= MIR and name ~= "Productivity" then return false end
+  end
+  for name, item in pairs(event.mod_changes) do
+    if name ~= MIR and (active[name] == nil or type(item) ~= "table" or getmetatable(item) ~= nil
+        or item.old_version ~= active[name] or item.new_version ~= active[name]) then return false end
+  end
+  return worker_has_known_editors()
+end
+
 local function older_default_origin(event, change, active, base_hop, state, current, empty_source)
   local source_edition = change.old_version == PUBLISHED473_DEFAULT_ORIGINS.f210 and "f210" or "f200"
   local same_edition = target.id == source_edition and same_family_engine_patch(event)
@@ -1064,7 +1081,7 @@ local function older_default_origin(event, change, active, base_hop, state, curr
       default_origin_error("published473 Space Age worker origin or prototype history is unverified: " .. reason,
         event, state, current)
     end
-  else
+  elseif empty_source or not published473_f200_productivity_selection(event, change, active) then
     for _, name in ipairs({"quality", "elevated-rails", "recycler"}) do
       if active[name] ~= nil then default_origin_error("older default source requires its Base-only profile", event, state, current) end
     end
