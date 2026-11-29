@@ -771,6 +771,14 @@ Eight fresh Linux servers reused the published MIR 4.7.20002 workload, protected
 
 The dispatcher authenticated normal exit, the protected save rehashed and the shared Library restored. The independent readback under `E:/mir5-freeze/native-evidence-20261129-r01/mir-library-mmap-threshold-gunmetal-r01` is `3168664968B7EDFD23D01F709139E477AA6BC38C2E26CAE9142CEA718D571CD6`. The Linux `build/p/mir-library-mmap-threshold-gunmetal-r01/verified-execution-evidence.zip` archive contains 480 verified originals and has SHA-256 `56DD4158431A7D74F369B418BBE42791F8717D9875B8F3ABE907CCA09A36D793`. Cleanup retired 19,091,456 allocated bytes of scratch output.
 
+### Published Library control CPU affinity (2026-11-30)
+
+Separating resident huge-page bytes from the six archived arena-accounting heap snapshots left a 41.59 MiB heap spread. The next predeclared comparison tested cross-core scheduling. Eight fresh Factorio 2.0.77 servers reused published MIR 4.7.20002, the exact protected seed, complete archive selection, startup configuration, fixed 128 KiB mmap cutoff and default trimming. Four starts could use CPUs 0–7 and four were pinned to CPU 7. All eight native main-thread masks and all observed pinned threads matched their assigned scope.
+
+Settled heap RSS spread was 41.51 MiB across the unrestricted starts and 46.68 MiB across the pinned starts. Whole-process RSS spread was 42.27 and 46.99 MiB respectively. Both pinned endpoints exceeded the predeclared 8 MiB diagnostic limit. The experiment rules out this affinity setting as a repeatability condition for the measured server workload. The matched Library retained-memory and latency comparison remains open.
+
+The dispatcher authenticated exit zero. The original save rehashed and the direct mod library restored. The 482 records in `E:/mir5-freeze/native-evidence-20261129-r01/mir-library-cpu-affinity-gunmetal-r01/verified-cpu-affinity-native.zip` rehashed to `96914BDBD70FC90EF5F6A15C0BAF457953E7102B896BD125DAF7D9CEE21BD90E`. The independent readback SHA-256 is `2857768177273F66FE82DA6AEFB0C6C7EDA0BA40B52B5CFD60CF2BAC55E4D8DE`. Closeout retired 21,151,744 allocated bytes. [Library acceptance tracker](https://github.com/Julesc013/more-infinite-research/issues/1768)
+
 ## Native preparation for legacy Space Exploration worker research (2026-11-26)
 
 The named preparation command ran in published MIR 4.7.20002 on Factorio 2.0.77 with Space Exploration 0.7.57. Each protected original matched its 21-mod checksum roster before capture. The normal MIR5 loader transferred both saves at their original 5,125- and 10,251-unit prices, with 200 paid units each, cargo capacity, queue order and the six conquest values. Both saved successors matched on cold load. The wrong same-version add-on refused before transfer.
