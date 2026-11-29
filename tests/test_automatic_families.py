@@ -281,6 +281,8 @@ class AutomaticFamilyNonEmissionTests(unittest.TestCase):
             settings, data, helpers, log = {startup=startup}, full_world(mods), nil, function() end
             data.raw.item.lab = {place_result="lab"}
             data.raw.lab.lab = {inputs=science}
+            data.raw.item["assembling-machine-1"] = {place_result="assembling-machine-1"}
+            data.raw["assembling-machine"] = {["assembling-machine-1"]={}}
             for _, name in ipairs({"lab", "assembling-machine-1", "assembling-machine-2", "assembling-machine-3"}) do
               data.raw.recipe[name] = {type="recipe", name=name, enabled=false, allow_productivity=true,
                 ingredients={{type="item", name="electronic-circuit", amount=10}},
@@ -348,17 +350,19 @@ class AutomaticFamilyNonEmissionTests(unittest.TestCase):
           assert(declaration("another-mod") == nil, "MIR adopted a foreign prototype by name")
         ''')
 
-    def test_factorio_21_lab_manufacturing_accepts_science_items(self):
+    def test_factorio_21_historical_manufacturing_uses_its_named_recipe_and_science(self):
         lua = _load_generator_harness()
         lua.execute(r'''
           local target = require("platform.target")
           assert(target.id == "f210" and target.recipe_probability == "independent_probability")
           local lab_id = "mir-auto-prod-manufacturing-lab-1"
+          local assembler_id = "mir-auto-prod-manufacturing-assembling-machine-1"
+          local assembler = "assembling-machine-1"
           local science = {"automation-science-pack", "logistic-science-pack",
             "chemical-science-pack", "production-science-pack"}
 
-          local function emitted_lab(probability)
-            mods = {base="2.1.23"}
+          local function emitted_manufacturing(probability, alter_world)
+            mods = {base="2.1.24", ["elevated-rails"]="2.1.24", ["recipe-tweaker"]="0.2.2", glib="0.2.3"}
             local startup = defaults()
             startup["mir-automatic-create-research"].value = true
             startup["mir-automatic-require-reviewed-data"].value = false
@@ -372,15 +376,67 @@ class AutomaticFamilyNonEmissionTests(unittest.TestCase):
             data.raw.recipe.lab = {type="recipe", name="lab", allow_productivity=true,
               ingredients={{type="item", name="electronic-circuit", amount=10}},
               results={{type="item", name="lab", amount=1, independent_probability=probability}}}
+            data.raw.item[assembler] = {place_result=assembler}
+            data.raw["assembling-machine"] = {[assembler]={}}
+            data.raw.recipe[assembler] = {type="recipe", name=assembler, enabled=false, allow_productivity=true,
+              ingredients={{type="item", name="electronic-circuit", amount=3},
+                {type="item", name="iron-gear-wheel", amount=5}, {type="item", name="iron-plate", amount=9}},
+              results={{type="item", name=assembler, amount=1}}}
+            if alter_world then alter_world(data.raw, startup) end
             dofile(data_final_path)
+            local found = {}
             for _, row in ipairs(data.emitted) do
-              if row.name == lab_id then return row end
+              if row.name == lab_id or row.name == assembler_id then
+                assert(found[row.name] == nil)
+                found[row.name] = row
+              end
             end
+            return found
           end
 
-          assert(emitted_lab(1), "Factorio 2.1 science items must admit deterministic Lab research")
-          assert(emitted_lab(nil), "The omitted probability must admit deterministic Lab research")
-          assert(emitted_lab(0.5) == nil, "A random Lab recipe must stay ineligible")
+          assert(emitted_manufacturing(1)[lab_id], "Factorio 2.1 science items must admit deterministic Lab research")
+          local admitted = emitted_manufacturing(nil)
+          assert(admitted[lab_id], "The omitted probability must admit deterministic Lab research")
+          -- Published MIR 3.1.9 native data on 2.1.24 with Recipe Tweaker.
+          -- Verified archive SHA-256 CE7E094588E773FDDCF6EB95310E030C5A7CE2C14E65B4B917B229514F635B17.
+          local row = assert(admitted[assembler_id], "historical assembler manufacturing identity disappeared")
+          assert(row.type == "technology" and row.level == 1 and row.upgrade and row.max_level == "infinite")
+          assert(row.enabled ~= false and row.hidden ~= true and row.order == "p[research_auto_assembling_machine]")
+          assert(row.localised_name[1] == "" and row.localised_name[2] == "Assembling machine manufacturing productivity")
+          assert(row.icons[1].icon == "__base__/graphics/icons/assembling-machine-3.png" and row.icons[1].icon_size == 64)
+          assert(row.unit.count_formula == "8000*2^(L-1)" and row.unit.time == 60)
+          assert(#row.prerequisites == 4 and #row.unit.ingredients == 4)
+          for index, pack in ipairs(science) do
+            assert(row.prerequisites[index] == pack and row.unit.ingredients[index][1] == pack
+              and row.unit.ingredients[index][2] == 1)
+          end
+          assert(#row.effects == 1 and row.effects[1].type == "change-recipe-productivity"
+            and row.effects[1].recipe == assembler and row.effects[1].change == .02)
+
+          local random_lab = emitted_manufacturing(0.5)
+          assert(random_lab[lab_id] == nil and random_lab[assembler_id], "a random Lab recipe must affect only Lab research")
+          local denied_assembler = emitted_manufacturing(nil, function(raw) raw.recipe[assembler].allow_productivity = false end)
+          assert(denied_assembler[lab_id] and denied_assembler[assembler_id] == nil)
+          assert(emitted_manufacturing(nil, function(raw) raw.item[assembler].place_result = "other" end)[assembler_id] == nil)
+          assert(emitted_manufacturing(nil, function(raw, startup)
+            startup["mir-automatic-create-research"].value = false
+          end)[assembler_id] == nil)
+
+          local function declaration(creator)
+            script = {active_mods=mods}
+            prototypes = {technology={[assembler_id]=row}, get_history=function(kind, name)
+              assert(kind == "technology" and name == assembler_id)
+              return {created=creator}
+            end}
+            package.loaded["runtime.catalogue"] = nil
+            for _, candidate in ipairs(require("runtime.catalogue").declared()) do
+              if candidate.id == assembler_id then return candidate end
+            end
+          end
+          local owned = assert(declaration("more-infinite-research"))
+          assert(owned.family == "research_auto_assembling_machine" and owned.ownership_kind == "authored_generated"
+            and owned.cap_setting == "ips-max-level-research_auto_assembling_machine")
+          assert(declaration("another-mod") == nil, "MIR adopted a foreign assembler prototype by name")
         ''')
 
 

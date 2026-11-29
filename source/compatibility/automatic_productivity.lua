@@ -1,5 +1,21 @@
 -- Retained action and legacy-setting bridge for authored productivity.
-local M = {lab_technology_id = "mir-auto-prod-manufacturing-lab-1"}
+local M = {}
+
+local lab = {
+  id = "mir-auto-prod-manufacturing-lab-1", family = "research_auto_lab",
+  recipe = "lab", entity_type = "lab", icon_item = "lab", title = "Lab manufacturing productivity",
+}
+local assembler = {
+  id = "mir-auto-prod-manufacturing-assembling-machine-1", family = "research_auto_assembling_machine",
+  recipe = "assembling-machine-1", entity_type = "assembling-machine", icon_item = "assembling-machine-3",
+  title = "Assembling machine manufacturing productivity",
+}
+-- The archived Factorio 2.0 route emitted Lab research and withheld the assembler family.
+local manufacturing = {f200 = {lab}, f210 = {lab, assembler}}
+
+function M.manufacturing_routes(edition)
+  return manufacturing[edition] or {}
+end
 
 function M.applies(options)
   options = options or {}
