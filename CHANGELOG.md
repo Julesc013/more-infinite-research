@@ -9,6 +9,7 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 ### Bugfixes
 
 - Verify unrelated active and parked research before clearing a restored worker cargo queue record.
+- Recheck archived worker cargo before changing each force when a removed provider returns, including forces reset during its absence.
 - Recheck all affected forces before recording a legacy worker cargo preparation.
 - Use shared edition and version checks when restoring a Factorio 1.1 worker cargo checkpoint on Factorio 2.0.
 
