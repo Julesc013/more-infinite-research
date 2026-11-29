@@ -120,6 +120,23 @@ try{
       Refuses-Storage {Read-StorageControlPlan -ActiveJobRoots} '[mir441-resource-output-budget]'
       $plan.roots[0].peak_new_bytes=1MB
       Remove-Item -LiteralPath $sparse
+      $python=(Get-Command python3 -ErrorAction Stop).Source
+      $bindSocket='import os, socket, sys; os.chdir(sys.argv[1]); listener=socket.socket(socket.AF_UNIX); listener.bind(sys.argv[2])'
+      $ownedSocket=Join-Path $controlRoot 'runtime.sock'
+      & $python -I -B -c $bindSocket $controlRoot 'runtime.sock'
+      Assert-Storage ($LASTEXITCODE -eq 0) 'bind-owned-unix-socket'
+      try{
+        $observed=Get-MIRLinuxWriteStorageObservation -Storage $activeStorage
+        $controlGrowth=@($observed.roots | Where-Object role -CEQ 'control')[0]
+        $allocated=[int64]((& /usr/bin/du -sB1 -- $controlRoot) -split '\s+')[0]
+        Assert-Storage ($controlGrowth.logical_new_bytes -eq 0 -and $controlGrowth.used_new_bytes -eq $allocated) 'owned-unix-socket-metadata-only'
+      }finally{[IO.File]::Delete($ownedSocket)}
+      $librarySocket=Join-Path $LinuxLibraryRoot 'mod-list.json.mir-new'
+      Assert-Storage (-not (Test-Path -LiteralPath $librarySocket)) 'fresh-library-control-name'
+      & $python -I -B -c $bindSocket $LinuxLibraryRoot 'mod-list.json.mir-new'
+      Assert-Storage ($LASTEXITCODE -eq 0) 'bind-library-control-opponent'
+      try{Refuses-Storage {Get-MIRLinuxWriteStorageObservation -Storage $activeStorage} '[mir-linux-storage-library-control]'}
+      finally{[IO.File]::Delete($librarySocket)}
       $linkedOutput=Join-Path $controlRoot 'linked-output'
       New-Item -ItemType SymbolicLink -Path $linkedOutput -Target $external | Out-Null
       try{
@@ -208,16 +225,26 @@ try{
         $context=New-MIRNativeProbeResourceContext -RepoRoot $RepoRoot -OutputRoot $controlRoot -ExpectedPeakMemoryMiB 128 -MaxNewOutputMiB 4 -UseExactOutputRoot -LinuxStoragePlanPath $planPath -LinuxStoragePlanSha256 (Get-FileHash -LiteralPath $planPath).Hash -LibraryRoot $LinuxLibraryRoot
         $payload=Join-Path $context.root 'split-child.bin'
         $actor=@'
-import json, os, sys
+import json, os, socket, stat, sys, time
 with open(sys.argv[1], "xb") as output:
     output.write(b"Z" * 65536)
-print(json.dumps({"cwd": os.getcwd(), "temp": os.environ["TMPDIR"], "pid": os.getpid(), "session": os.getsid(0)}))
+cwd, temp = os.getcwd(), os.environ["TMPDIR"]
+with socket.socket(socket.AF_UNIX) as listener:
+    os.chdir(temp)
+    listener.bind("runtime.sock")
+    has_socket = stat.S_ISSOCK(os.lstat("runtime.sock").st_mode)
+    os.mkfifo("runtime.pipe", 0o600)
+    has_pipe = stat.S_ISFIFO(os.lstat("runtime.pipe").st_mode)
+    os.chdir(cwd)
+    time.sleep(2)
+print(json.dumps({"cwd": cwd, "temp": temp, "pid": os.getpid(), "session": os.getsid(0),
+                  "has_socket": has_socket, "has_pipe": has_pipe}))
 '@
         $run=Invoke-MIRNativeProbeProcess -Context $context -FilePath (Get-Command python3 -ErrorAction Stop).Source -Arguments @('-I','-B','-c',$actor,$payload) -TimeoutSeconds 30
         $witness=Get-Content -LiteralPath $run.stdout -Raw | ConvertFrom-Json
         Assert-Storage ($run.result.passed -and $run.result.exit_code -eq 0 -and $witness.cwd -ceq $controlRoot) 'governed-child-control-cwd'
         Assert-Storage ((Test-MIR441PathContained -Root $controlRoot -Path $witness.temp) -and -not (Test-Path -LiteralPath $witness.temp)) 'governed-child-owned-temp-cleanup'
-        Assert-Storage ($witness.pid -eq $witness.session) 'governed-child-owned-session'
+        Assert-Storage ($witness.pid -eq $witness.session -and $witness.has_socket -and $witness.has_pipe) 'governed-child-owned-session-and-ipc'
         foreach($capture in @($run.stdout,$run.stderr,$run.ledger)){
           Assert-Storage ((Test-MIR441PathContained -Root $external -Path $capture) -and (Test-Path -LiteralPath $capture -PathType Leaf)) 'governed-child-data-capture-file'
         }
