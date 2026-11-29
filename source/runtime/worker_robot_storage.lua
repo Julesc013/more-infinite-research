@@ -758,14 +758,10 @@ local DIRECT_DEFAULT_HOP_ORIGINS = {["5.0.20009"]=true, ["5.0.20010"]=true, ["5.
 -- and the separately checked, uninvested Base+MIR admission below.
 local PUBLISHED11_DEFAULT_ORIGINS = {f200="5.0.20011", f210="5.0.21011"}
 
--- Modern worker records use the MIR5 distribution codec. Source patches
--- occupy two digits, so the order includes the minor without the edition code.
+-- These records are written by the modern runtime.
 local function decode_worker_version(version)
-  if type(version) ~= "string" or #version > 13 then return nil end -- 5.65535.21099
-  local minor_text, edition, patch = version:match("^5%.(%d+)%.(2[01]0)(%d%d)$")
-  local minor = tonumber(minor_text)
-  if minor == nil or minor > 65535 or tostring(minor) ~= minor_text then return nil end
-  return "f" .. edition, minor * 100 + tonumber(patch)
+  local edition, order = engine_checkpoint.decode_worker_version(version)
+  if edition == "f200" or edition == "f210" then return edition, order end
 end
 
 -- Both editions used the unrecorded default producer contract through patch 11.
@@ -906,7 +902,8 @@ local function owner_record()
         and (edition ~= "f210" or value.producer.old_version ~= PUBLISHED473_DEFAULT_ORIGINS.f210)
       or published472_se and (legacy and not prepared_addon or value.producer.old_version ~= "4.7.20002" or edition ~= "f200")
       or prepared_addon and not published472_se
-      or prepared_engine and (edition ~= "f200" or not engine_checkpoint.source_version(value.producer.old_version))
+      or prepared_engine
+        and not engine_checkpoint.matches_engine_upgrade_versions(value.producer.old_version, value.producer.new_version)
       or sif_removal_empty and (value.producer.old_version ~= "5.0.20003" or edition ~= "f200"
         or producer_order <= 3)
       or (value.producer.kind == "unchanged-mir5-default" or prepared_default or published11_empty)
