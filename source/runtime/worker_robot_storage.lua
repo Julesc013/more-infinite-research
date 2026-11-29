@@ -151,6 +151,7 @@ local function legacy_init(route)
 end
 
 local recovery = require("research.worker_storage_recovery")
+local producer_history = require("runtime.worker_storage_producer")
 local caps = require("runtime.caps")
 local effective_values = require("runtime.configuration")
 local configuration_context = require("runtime.configuration_change_context")
@@ -747,48 +748,18 @@ end
 -- Explicit default-only native ownership; event wiring and caps have separate owners.
 -- Native research remains authoritative after this one-time identity transfer.
 -- The older route/preparation key and legacy private holder keep their meanings.
-local PUBLISHED473_DEFAULT_ORIGINS = {f200="4.7.20003", f210="4.7.21003"}
 local UNINVESTED_DEFAULT_PRODUCERS = {
   ["published511-empty-default"]="published11 empty default source has invested or queued worker work",
   ["published503-sif-empty-default"]="Space Is Fake removal requires every native worker4 to be uninvested",
   ["archived-uninvested-default"]="archived default source has earned, queued or unfinished worker work",
 }
-local DIRECT_DEFAULT_HOP_ORIGINS = {["5.0.20009"]=true, ["5.0.20010"]=true, ["5.0.20011"]=true}
--- These exact published11 producers support schema-2/default preparation
--- and the separately checked, uninvested Base+MIR admission below.
-local PUBLISHED11_DEFAULT_ORIGINS = {f200="5.0.20011", f210="5.0.21011"}
-
--- These records are written by the modern runtime.
-local function decode_worker_version(version)
-  local edition, order = engine_checkpoint.decode_worker_version(version)
-  if edition == "f200" or edition == "f210" then return edition, order end
-end
-
--- Both editions used the unrecorded default producer contract through patch 11.
-local function known_default_origin(version, edition)
-  local actual_edition, producer_order = decode_worker_version(version)
-  local _, last_order = decode_worker_version(PUBLISHED11_DEFAULT_ORIGINS[edition])
-  return last_order ~= nil and actual_edition == edition and producer_order <= last_order
-end
-
-local function recorded_default_versions_match(old_version, new_version)
-  local old_edition, old_order = decode_worker_version(old_version)
-  local new_edition, new_order = decode_worker_version(new_version)
-  if not old_edition or not new_edition then return false end
-  -- A recorded default route is checked against the surviving native contract.
-  -- The published-origin allowlist is still required when no route was saved.
-  local allowed_edition = old_edition == new_edition or old_edition == "f200" and new_edition == "f210"
-    and DIRECT_DEFAULT_HOP_ORIGINS[old_version] == true
-  return allowed_edition and old_order <= new_order
-end
-
 local function exact_base_hop(event, old_version, owned)
   local active = script and script.active_mods or {}
   local changes = event and event.mod_changes
   local base = type(changes) == "table" and changes.base
-  local old_edition, old_order = decode_worker_version(old_version)
-  local new_edition, new_order = decode_worker_version(target.distribution_version)
-  local known = old_version == "4.7.20003" or DIRECT_DEFAULT_HOP_ORIGINS[old_version]
+  local old_edition, old_order = producer_history.decode_version(old_version)
+  local new_edition, new_order = producer_history.decode_version(target.distribution_version)
+  local known = old_version == producer_history.published473.f200 or producer_history.direct_default_hops[old_version]
     or owned and old_edition == "f200" and new_edition == "f210" and old_order <= new_order
   if not known or target.id ~= "f210" or active.base ~= "2.1.23"
       or type(base) ~= "table" or base.old_version ~= "2.0.77" or base.new_version ~= "2.1.23" then return false end
@@ -867,53 +838,8 @@ local function owner_record()
     if value.current.kind ~= "finite" then recover_error("retired default owner has no admitted finite route") end
   elseif value.current ~= nil then recover_error("ordinary default owner has a provider route") end
   fields(value.producer, {kind=true, old_version=true, new_version=true})
-  local older_empty = value.producer.kind == "older-mir501-empty-default"
-  local older_idle = value.producer.kind == "published473-idle-default"
-  local archived_paid = value.producer.kind == "archived-default"
-  local archived = archived_paid or value.producer.kind == "archived-uninvested-default"
-  local archive = recovery.archived_default_profiles[value.producer.old_version]
-  local published_default = value.producer.kind == "published473-default"
-  local published472_se = value.producer.kind == "published472-se-default"
-  local prepared_addon = legacy and value.legacy.kind == "prepared-addon-paid"
-  local prepared_default = value.producer.kind == "prepared-default"
-  local prepared_engine = value.producer.kind == "f110-prepared-default"
-  local published11_empty = value.producer.kind == "published511-empty-default"
-  local sif_removal_empty = value.producer.kind == "published503-sif-empty-default"
-  if (value.producer.kind ~= "initial-empty" and value.producer.kind ~= "recorded-default"
-      and value.producer.kind ~= "unchanged-mir5-default" and not prepared_default and not prepared_engine
-      and not older_empty and not older_idle and not archived and not published_default and not published472_se
-      and not published11_empty and not sif_removal_empty)
-      or type(value.producer.new_version) ~= "string" or #value.producer.new_version > 64
-      or value.producer.kind == "initial-empty" and value.producer.old_version ~= nil
-      or value.producer.kind ~= "initial-empty" and type(value.producer.old_version) ~= "string" then
-    recover_error("invalid default native-owner producer")
-  end
-  -- Producer facts describe their historical package, not the current
-  -- edition. A valid F200-owned native record survives the supported forward
-  -- engine hop; it is not rewritten into a fictional F210 producer.
-  local edition, producer_order = decode_worker_version(value.producer.new_version)
-  local current_edition, current_order = decode_worker_version(target.distribution_version)
-  local _, previous_order = decode_worker_version(value.producer.old_version)
-  if not edition or edition ~= target.id and not (edition == "f200" and target.id == "f210")
-      or current_edition ~= target.id or producer_order > current_order
-      or older_empty and (edition ~= "f200" or value.producer.old_version ~= "5.0.20001")
-      or archived and (not archive or edition ~= archive.edition or archived_paid and not archive.paid)
-      or (older_idle or published_default) and value.producer.old_version ~= PUBLISHED473_DEFAULT_ORIGINS.f200
-        and (edition ~= "f210" or value.producer.old_version ~= PUBLISHED473_DEFAULT_ORIGINS.f210)
-      or published472_se and (legacy and not prepared_addon or value.producer.old_version ~= "4.7.20002" or edition ~= "f200")
-      or prepared_addon and not published472_se
-      or prepared_engine
-        and not engine_checkpoint.matches_engine_upgrade_versions(value.producer.old_version, value.producer.new_version)
-      or sif_removal_empty and (value.producer.old_version ~= "5.0.20003" or edition ~= "f200"
-        or producer_order <= 3)
-      or (value.producer.kind == "unchanged-mir5-default" or prepared_default or published11_empty)
-        and (not known_default_origin(value.producer.old_version, edition)
-        or previous_order > producer_order)
-      or (prepared_default or published11_empty) and value.producer.old_version ~= PUBLISHED11_DEFAULT_ORIGINS[edition]
-      or value.producer.kind == "recorded-default"
-        and not recorded_default_versions_match(value.producer.old_version, value.producer.new_version) then
-    recover_error("unknown default native-owner producer")
-  end
+  local problem = producer_history.producer_error(value.producer, target, legacy and value.legacy.kind or nil)
+  if problem then recover_error(problem) end
   if type(value.forces) ~= "table" or getmetatable(value.forces) ~= nil then
     recover_error("invalid default native-owner forces")
   end
@@ -1071,13 +997,13 @@ end
 
 local function published473_f200_productivity_selection(event, change, active)
   -- Only this exact predecessor selection has an observed paid worker contract.
-  return target.id == "f200" and change.old_version == PUBLISHED473_DEFAULT_ORIGINS.f200
+  return target.id == "f200" and change.old_version == producer_history.published473.f200
     and active.base == "2.0.77" and active.Productivity == "2.0.5"
     and published473_unchanged_base_addon_selection(event, change, active, "Productivity")
 end
 
 local function older_default_origin(event, change, active, base_hop, state, current, empty_source)
-  local source_edition = change.old_version == PUBLISHED473_DEFAULT_ORIGINS.f210 and "f210" or "f200"
+  local source_edition = change.old_version == producer_history.published473.f210 and "f210" or "f200"
   local same_edition = target.id == source_edition and same_family_engine_patch(event)
   if not base_hop and (not same_edition or event.mod_startup_settings_changed ~= false and not empty_source) then
     default_origin_error("older default source requires its qualified Base engine and unchanged settings", event, state, current)
@@ -1136,7 +1062,7 @@ local function published503_sif_removal_origin(event, change, active, current)
   -- The exact predecessor selection kept MIR's canonical worker continuation.
   -- Reconstruct that selection from the two removals and unchanged official
   -- mods; the all-force plan still requires a wholly uninvested worker source.
-  local edition, current_order = decode_worker_version(active[MIR])
+  local edition, current_order = producer_history.decode_version(active[MIR])
   if target.id ~= "f200"
       or type(change) ~= "table" or getmetatable(change) ~= nil or change.old_version ~= "5.0.20003"
       or edition ~= "f200" or current_order <= 3
@@ -1165,10 +1091,10 @@ local function published11_empty_origin(event, change, active)
   -- that exact prior selection; an unchanged foreign mod is not an addition.
   -- Settings need not be reconstructed only because every force must still
   -- prove zero worker investment before this producer can be committed.
-  local edition, current_order = decode_worker_version(active[MIR])
-  local _, published_order = decode_worker_version(PUBLISHED11_DEFAULT_ORIGINS[target.id])
+  local edition, current_order = producer_history.decode_version(active[MIR])
+  local _, published_order = producer_history.decode_version(producer_history.published511[target.id])
   if type(change) ~= "table" or getmetatable(change) ~= nil
-      or change.old_version ~= PUBLISHED11_DEFAULT_ORIGINS[target.id]
+      or change.old_version ~= producer_history.published511[target.id]
       or published_order == nil or edition ~= target.id or published_order > current_order
       or getmetatable(event.mod_changes) ~= nil then return nil end
   for name, item in pairs(event.mod_changes) do
@@ -1262,7 +1188,7 @@ local function default_origin(event, initializing, state, current, prepared_form
   -- the predecessor's worker levels, queued work and paid progress to be empty.
   if state == nil and change and event.mod_startup_settings_changed == true
       and (target.id == "f200" and active.base == "2.0.77" or target.id == "f210")
-      and change.old_version == PUBLISHED473_DEFAULT_ORIGINS[target.id] then
+      and change.old_version == producer_history.published473[target.id] then
     return older_default_origin(event, change, active, false, state, current, true)
   end
   if state == nil and change and change.old_version == "5.0.20003" then
@@ -1277,11 +1203,11 @@ local function default_origin(event, initializing, state, current, prepared_form
       and active["space-exploration"] ~= nil then
     return published472_se_origin(event, change, active, state, current, prepared_formula)
   end
-  if state == nil and change and (change.old_version == PUBLISHED473_DEFAULT_ORIGINS.f200
-      or change.old_version == PUBLISHED473_DEFAULT_ORIGINS.f210 or change.old_version == "5.0.20001" and new_selection) then
+  if state == nil and change and (change.old_version == producer_history.published473.f200
+      or change.old_version == producer_history.published473.f210 or change.old_version == "5.0.20001" and new_selection) then
     -- Unchanged addons and current editor history cannot authenticate paid
     -- predecessor work. Reuse the all-force empty-worker preflight.
-    local idle_addons = target.id == "f210" and change.old_version == PUBLISHED473_DEFAULT_ORIGINS.f210
+    local idle_addons = target.id == "f210" and change.old_version == producer_history.published473.f210
       and not new_selection and published473_unchanged_base_addon_selection(event, change, active)
     return older_default_origin(event, change, active, base_hop, state, current, idle_addons)
   end
@@ -1297,7 +1223,7 @@ local function default_origin(event, initializing, state, current, prepared_form
     if prepared and base_hop then
       default_origin_error("prepared default engine hop remains unqualified", event, state, current)
     end
-    if prepared and (not change or change.old_version ~= PUBLISHED11_DEFAULT_ORIGINS[target.id]) then
+    if prepared and (not change or change.old_version ~= producer_history.published511[target.id]) then
       default_origin_error("prepared default requires its published11 producer package event", event, state, current)
     end
     -- This saved fact authenticates the old MIR default. The caller also
@@ -1321,8 +1247,8 @@ local function default_origin(event, initializing, state, current, prepared_form
       default_origin_error("recorded default source cannot be a first-install event", event, state, current)
     end
     local old = change and change.old_version or active[MIR]
-    if decode_worker_version(old) ~= (base_hop and "f200" or target.id)
-        or not recorded_default_versions_match(old, active[MIR]) then
+    if producer_history.decode_version(old) ~= (base_hop and "f200" or target.id)
+        or not producer_history.recorded_default_versions_match(old, active[MIR]) then
       default_origin_error("recorded default source has an inconsistent producer event", event, state, current)
     end
     return {kind=prepared and "prepared-default" or "recorded-default", old_version=old, new_version=active[MIR]}
@@ -1373,7 +1299,7 @@ local function default_origin(event, initializing, state, current, prepared_form
     end
     return {kind=kind, old_version=change.old_version, new_version=active[MIR]}
   end
-  if not change or not known_default_origin(change.old_version, target.id) or not engine_patch_valid then
+  if not change or not producer_history.known_default_origin(change.old_version, target.id) or not engine_patch_valid then
     default_origin_error("unrecorded default source has no qualified MIR5 producer", event, state, current)
   end
   for name, version in pairs(active) do
@@ -2107,7 +2033,7 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
       end
     end
   end
-  local owned_edition, owned_order = decode_worker_version(owned and owned.producer.new_version)
+  local owned_edition, owned_order = producer_history.decode_version(owned and owned.producer.new_version)
   if context.configuration and owned_edition == "f200" and target.id == "f210"
       and event.mod_changes.base ~= nil then
     local base, mir = event.mod_changes.base, event.mod_changes[MIR]
@@ -2117,7 +2043,7 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     end
     local same_family = base.old_version:match("^2%.1%.%d+$") and base.new_version:match("^2%.1%.%d+$")
     if base.old_version ~= base.new_version and not same_family then
-      local _, previous_order = decode_worker_version(type(mir) == "table" and mir.old_version)
+      local _, previous_order = producer_history.decode_version(type(mir) == "table" and mir.old_version)
       if type(mir) ~= "table" or mir.new_version ~= script.active_mods[MIR]
           or not exact_base_hop(event, mir.old_version, true)
           or previous_order == nil or previous_order < owned_order then
@@ -2540,9 +2466,9 @@ local function provider_addition(event, route, owned)
       route, details, checked_state(), fact(route))
   end
   local mir = event.mod_changes[MIR]
-  local previous_edition, previous_order = decode_worker_version(type(mir) == "table" and mir.old_version)
-  local _, producer_order = decode_worker_version(owned.producer.new_version)
-  local _, current_order = decode_worker_version(target.distribution_version)
+  local previous_edition, previous_order = producer_history.decode_version(type(mir) == "table" and mir.old_version)
+  local _, producer_order = producer_history.decode_version(owned.producer.new_version)
+  local _, current_order = producer_history.decode_version(target.distribution_version)
   -- The producer is immutable origin evidence, including across the admitted
   -- engine hop. The event names the immediately preceding installed package.
   -- Current native ownership survives intervening updates; the event must still
@@ -2899,13 +2825,26 @@ local function verify_returned_provider(force, returning, gate, queue_frame)
   end
 end
 
+local function provider_archive_unchanged(plan)
+  return storage[REMOVAL_KEY] == plan.archive and equal_plain(plan.archive, plan.archive_snapshot)
+end
+
+local function require_current_provider_return(plan, item)
+  -- A missing archive or force entry is part of the admitted state too.
+  if not provider_archive_unchanged(plan)
+      or plan.archive and not equal_plain(item.returning,
+        provider_return_force(plan.archive, plan.returning_names, item.force, item.source, item.public)) then
+    recover_error("archived provider work changed during another force's transfer")
+  end
+end
+
 delegated_provider_apply = function(legacy)
   local plan, authorization = legacy.delegated_handover, provider_plans[legacy.delegated_handover]
   if not M.default_owner_delegated(plan) or not authorization.applied or authorization.legacy ~= legacy
       or storage[OWNER_KEY] ~= authorization.record then recover_error("native provider handover must precede legacy quota commit") end
   if authorization.committed and storage[KEY] == legacy.state then return end
   if storage[KEY] ~= plan.prior_state or not equal_plain(legacy.state, plan.prepared) then recover_error("provider quota state changed before commit") end
-  if storage[REMOVAL_KEY] ~= plan.archive or not equal_plain(plan.archive, plan.archive_snapshot) then
+  if not provider_archive_unchanged(plan) then
     recover_error("provider archive changed before quota commit")
   end
   prepared_frames(legacy.state)
@@ -2937,6 +2876,22 @@ delegated_provider_apply = function(legacy)
   authorization.committed = true
 end
 
+local function apply_returned_provider(force, names, returning)
+  local queue = returning.queue
+  for _, name in ipairs(names) do
+    local technology, row = force.technologies[name], returning.rows[name]
+    local level = row.next_level - (row.researched and 1 or 0)
+    if technology.level ~= level then technology.level = level end
+    if technology.researched ~= row.researched then technology.researched = row.researched end
+    technology.enabled, technology.visible_when_disabled = row.enabled, row.visible
+    technology.saved_progress = name == queue.current and queue.current_progress or row.saved_progress
+  end
+  set_gate_paid(force.technologies[recovery.head_id], returning.gate_paid)
+  local credit = force.technologies[recovery.provider_credit_id]
+  if credit.level ~= 4 then credit.level = 4 end
+  credit.enabled, credit.visible_when_disabled = false, false
+end
+
 local function apply_provider_handover(plan)
   if not M.default_owner_delegated(plan) then recover_error("unissued provider native handover") end
   local authorization = provider_plans[plan]
@@ -2951,13 +2906,11 @@ local function apply_provider_handover(plan)
     recover_error("provider quota delegation changed before native writes")
   end
   for index, item in ipairs(fresh.items) do
-    if index > 1 then require_current_transfer(fresh, item, false, true, item.source, item.destination, item.public) end
-    local returning = item.returning
-    if returning and (storage[REMOVAL_KEY] ~= fresh.archive
-        or not equal_plain(fresh.archive, fresh.archive_snapshot)
-        or not equal_plain(returning, provider_return_force(fresh.archive, fresh.returning_names, item.force, item.source, item.public))) then
-      recover_error("archived provider work changed during another force's transfer")
+    if index > 1 then
+      require_current_transfer(fresh, item, false, true, item.source, item.destination, item.public)
+      require_current_provider_return(fresh, item)
     end
+    local returning = item.returning
     local previous = default_mutating_force
     default_mutating_force = item.force.index
     local ok, message = pcall(function()
@@ -2971,18 +2924,7 @@ local function apply_provider_handover(plan)
       frame.technology.enabled, frame.technology.visible_when_disabled = false, false
       frame.technology.saved_progress = 0
       if returning then
-        for _, name in ipairs(fresh.returning_names) do
-          local technology, row = item.force.technologies[name], returning.rows[name]
-          local level = row.next_level - (row.researched and 1 or 0)
-          if technology.level ~= level then technology.level = level end
-          if technology.researched ~= row.researched then technology.researched = row.researched end
-          technology.enabled, technology.visible_when_disabled = row.enabled, row.visible
-          technology.saved_progress = name == queue_frame.current and queue_frame.current_progress or row.saved_progress
-        end
-        set_gate_paid(item.force.technologies[recovery.head_id], returning.gate_paid)
-        local credit = item.force.technologies[recovery.provider_credit_id]
-        if credit.level ~= 4 then credit.level = 4 end
-        credit.enabled, credit.visible_when_disabled = false, false
+        apply_returned_provider(item.force, fresh.returning_names, returning)
       else
         if item.release_public then item.public.technology.enabled = true end
         if item.gate_enabled then item.force.technologies[recovery.head_id].enabled = false end
@@ -3026,7 +2968,7 @@ local function apply_provider_handover(plan)
       owner=frame_values(owner), gate_paid=gate_paid(gate), bonus=item.bonus, returning=returning}
   end
   if storage[OWNER_KEY] ~= fresh.prior_owner or storage[KEY] ~= fresh.prior_state
-      or storage[REMOVAL_KEY] ~= fresh.archive or not equal_plain(fresh.archive, fresh.archive_snapshot) then
+      or not provider_archive_unchanged(fresh) then
     recover_error("provider history changed during native mutation")
   end
   storage[OWNER_KEY] = fresh.record
