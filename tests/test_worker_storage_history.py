@@ -45,6 +45,7 @@ class WorkerStorageHistoryTests(unittest.TestCase):
         self.lua.execute(r'''
           package.path=player_root.."/?.lua;"..player_root.."/?/init.lua";package.cpath=""
           storage={};script={active_mods={base="2.1.24",["more-infinite-research"]="5.0.21009"}}
+          require("platform.target").distribution_version=script.active_mods["more-infinite-research"]
           function route(last,owner)
             return {technology="worker-robots-storage-"..(last+1),level=last+1,
               predecessor="worker-robots-storage-4",owned=owner~=false,legacy_compatible=true,
@@ -142,6 +143,8 @@ class WorkerStorageHistoryTests(unittest.TestCase):
     def test_exact_transported_legacy_emission_is_admitted_but_lookalikes_are_not(self):
         self.lua.execute(r'''
           local selected=route(9)
+          local mir="more-infinite-research"
+          local target=require("platform.target")
           local row={technology=selected.technology,setting="mir-max-level-worker-robots-storage",
             source="base-continuation",operation="emit_base_extension",policy_transport="transported-v3",
             ownership_kind="transported-v3",legacy=false,native_finite_stage=false,
@@ -160,6 +163,15 @@ class WorkerStorageHistoryTests(unittest.TestCase):
           assert(not pcall(history.preflight,upgrade("4.7.21003"),route(9,false)))
           selected.legacy_compatible=false
           assert(not pcall(history.preflight,upgrade("4.7.21003"),selected))
+          selected.legacy_compatible=true
+          local minor=upgrade("4.7.21003")
+          target.distribution_version="5.1.21000"
+          script.active_mods[mir]=target.distribution_version
+          minor.mod_changes[mir].new_version=target.distribution_version
+          local minor_plan=history.preflight(minor,selected)
+          assert(minor_plan and minor_plan.route.technology==selected.technology)
+          target.distribution_version="5.1.21001"
+          assert(not pcall(history.preflight,minor,selected))
           assert(storage.mir_worker_storage_route==nil)
         ''')
 
@@ -407,15 +419,19 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
 
     def test_known_secretas_upgrade_records_route_and_survives_the_next_upgrade(self):
         for prefix, base in (("210", "2.1.23"), ("200", "2.0.77")):
-            for patch in ("09", "10", "11"):
-                with self.subTest(prefix=prefix, patch=patch):
+            for patch, minor, first, second in (
+                ("09", 0, "12", "13"), ("10", 0, "12", "13"), ("11", 0, "12", "13"),
+                ("09", 1, "00", "01"), ("11", 1, "00", "01"),
+            ):
+                with self.subTest(prefix=prefix, patch=patch, minor=minor):
                     self.setUp()
                     self.lua = self.sdk_world("f200" if prefix == "200" else "f210")
                     self.lua.globals().old_version = "5.0." + prefix + patch
-                    self.lua.globals().new_version = "5.0." + prefix + "12"
-                    self.lua.globals().later_version = "5.0." + prefix + "13"
+                    self.lua.globals().new_version = f"5.{minor}.{prefix}{first}"
+                    self.lua.globals().later_version = f"5.{minor}.{prefix}{second}"
                     self.lua.globals().engine_version = base
                     self.lua.execute(r'''
+                      require("platform.target").distribution_version=new_version
                       script.active_mods={base=engine_version,secretas="1.0.38",['more-infinite-research']=new_version}
                       add_provider(8);local route=provider_route(8);writes=0
                       local plan=history.preflight({mod_startup_settings_changed=false,mod_changes={
@@ -431,6 +447,7 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
                         package.loaded['runtime.worker_robot_storage']=nil;history=require('runtime.worker_robot_storage')
                         history.on_load();assert(storage.mir_worker_storage_route==saved and writes==0)
                       end
+                      require("platform.target").distribution_version=later_version
                       script.active_mods['more-infinite-research']=later_version
                       local next_plan=history.preflight({mod_startup_settings_changed=false,mod_changes={
                         ['more-infinite-research']={old_version=new_version,new_version=later_version}}},provider_route(8))
@@ -441,12 +458,14 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
     def test_new_known_secretas_readers_require_old_profile_provenance_before_writes(self):
         for patch in ("09", "11"):
             for opponent in ("startup", "unknown-startup", "base-change", "added", "removed", "updated",
-                             "missing-secretas", "foreign-tail", "endpoint", "wrong-new", "wrong-edition", "wrong-target", "unknown-origin"):
+                             "missing-secretas", "foreign-tail", "endpoint", "wrong-new", "wrong-build",
+                             "wrong-edition", "wrong-target", "unknown-origin"):
                 with self.subTest(patch=patch, opponent=opponent):
                     self.setUp()
                     self.lua.globals().old_version = "5.0.210" + patch
                     self.lua.globals().opponent = opponent
                     self.lua.execute(r'''
+                      require("platform.target").distribution_version="5.0.21012"
                       script.active_mods={base="2.1.23",secretas="1.0.38",['more-infinite-research']='5.0.21012'}
                       add_provider(8);local route=provider_route(8)
                       local e={mod_startup_settings_changed=false,mod_changes={
@@ -461,6 +480,7 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
                       if opponent=='foreign-tail' then route.owned=false;route.provider='foreign' end
                       if opponent=='endpoint' then route=provider_route(5) end
                       if opponent=='wrong-new' then e.mod_changes['more-infinite-research'].new_version='5.0.21013' end
+                      if opponent=='wrong-build' then require('platform.target').distribution_version='5.0.21013' end
                       if opponent=='wrong-edition' then
                         script.active_mods['more-infinite-research']='5.0.20012'
                         e.mod_changes['more-infinite-research'].new_version='5.0.20012'
