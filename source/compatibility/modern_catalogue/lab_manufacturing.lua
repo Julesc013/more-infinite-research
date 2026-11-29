@@ -28,7 +28,8 @@ function M.admits(raw)
   local inputs = {}
   for _, name in ipairs(lab.inputs) do inputs[name] = true end
   for _, name in ipairs(require("compatibility.modern_catalogue").science_names(M.definition.science)) do
-    if not (inputs[name] and raw.tool and raw.tool[name] and raw.technology and raw.technology[name]) then
+    local pack = (raw.tool and raw.tool[name]) or raw.item[name]
+    if not (inputs[name] and pack and raw.technology and raw.technology[name]) then
       return false
     end
   end

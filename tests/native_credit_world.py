@@ -165,9 +165,11 @@ def install_native_family_paid_world(lua, *, target):
       function fixture_effect(value)
         return require("platform.target").id=="f200" and fixture_float32(value) or value
       end
-      function reload_credits(active,target_id,fixed)
+      function reload_credits(active,target_id,fixed,distribution_version)
         script={active_mods=active or {base="2.1.23",["space-age"]="2.1.23",["more-infinite-research"]="5.0.21003"}}
-        require("platform.target").id=target_id or paid_credit_target
+        local target=require("platform.target")
+        target.id=target_id or paid_credit_target
+        target.distribution_version=distribution_version or (target.id=="f200" and "5.0.20003" or "5.0.21003")
         prototypes={technology={},mod_data={
           ["more-infinite-research-native-adoptions"]={data={schema=1,owners={},withheld={},credits=copy(GROUPS),
             fixed_credits=copy(fixed or {})}}},
