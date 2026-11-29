@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-11-29
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -15,6 +15,17 @@ source_of_truth_for:
 # MIR 5 release progress
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
+
+## Superseded candidate reconciliation (2026-11-29)
+
+The maintainer retired the unpublished 5.0.25 and 5.0.28 candidates after 5.0.30 shipped. Both tagged commits are ancestors of 5.0.30, and their affected implementation remains in dev `462f766acc2e0d5c7c78516b711a0847d5ee519c`; no duplicate merge into 5.0.31 is needed. This establishes source containment, not new native qualification.
+
+| Retired candidate | Recorded draft ID | Published successor acknowledging its changes | Verified ancestry into 5.0.30 |
+| --- | --- | --- | --- |
+| 5.0.25 | 458825037 | [5.0.26](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.26): prepared Factorio 1.1-to-2.0 worker-cargo transfer | [Five commits ahead, zero behind](https://github.com/Julesc013/more-infinite-research/compare/f8b968be32d57ccc6e0bf8b91564379dab01b7fb...a1510a12dcc7a5cd8b3fcd39b4e26aad12d87511) |
+| 5.0.28 | 461773825 | [5.0.29](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.29): queue, worker-cargo, Imersite and Library changes | [Two commits ahead, zero behind](https://github.com/Julesc013/more-infinite-research/compare/ab7dde3c558a06d4062a09e1d39f0ad34e7b3a8b...a1510a12dcc7a5cd8b3fcd39b4e26aad12d87511) |
+
+Preserve both tags and the original failed Space Exploration worker-price and Base-save `unknown first paid mask` observations. Match each draft ID/tag before deletion, retire its number and stop its pending publisher. Authenticated deletion and publisher/machine access were unavailable in this session: draft removal, publisher cancellation and local cleanup are **not performed**. The earlier dated hold entries below are historical evidence, not authorization to resume superseded publication.
 
 ## MIR 5.0.31 candidate Base-only save continuity (2026-11-29)
 
@@ -60,7 +71,7 @@ On Factorio 2.1.23 with Unlimited Productivity Fork 2.1.0 and its recipe-permiss
 
 MIR 5.0.29 was published as a mutable GitHub prerelease on 29 November at 09:33 AEDT under release ID `461904279`. The tag resolves to checked main commit `d529eabd3565bab9fa5fa883a6e10245c916492c`. The promoted tree equals the reviewed release tree and all 19 public assets match the tested freeze. Anonymous download verification passed for the 17 player ZIPs and both checksum files. All 21 files in `dist/v5.0.29` independently rehashed, including the exact tagged release notes and upload text. The primary receipt is `build/qualification/mir529-public-github-delivery-aero-r01/anonymous-readback.json` at SHA-256 `1A3A231F68EB66BC413006EEEE2E05438DF7B21076FE4357376871B5F67FA03D`. The 5.0.28 draft remains on hold. Stable acceptance remains open. [GitHub release](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.29) · [Checked promotion](https://github.com/Julesc013/more-infinite-research/pull/2543)
 
-## Current release and qualification (2026-11-28)
+## Historical release and qualification snapshot (2026-11-28)
 
 MIR 5.0.27 was published as a GitHub prerelease on 27 November at 18:01 AEDT under release ID `459314915`. Its tag resolves to checked main commit `30e2f04abd5e49d4efb7497e289335dd1434c698`. The anonymous readback verified 17 ZIPs and two checksum files. All 21 files in `dist/v5.0.27` rehashed against that receipt, including the matching notes and upload text. The original receipt is `build/qualification/mir527-release-cadence-r02/public-delivery-459314915-20261127T070048900/anonymous-readback.json` at SHA-256 `36776554B401538D98687BDEA6A9B5DD6DE5DE993342B829D7DE3D3CA4ADAC9D`. [GitHub release](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.27)
 

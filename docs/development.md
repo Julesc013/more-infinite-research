@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: how-to
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-11-29
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -94,6 +94,16 @@ Stop condition:
 ```
 
 For the first port, recover actual identity/tuning/settings from the pinned baseline. Do not invent a cleaner-looking replacement ID. Host expected output must not be generated from the candidate and then declared independent.
+
+## Resource and task closeout limits
+
+Free disk capacity is not a project allocation. Before a write-heavy job, declare its actual destination, maximum additional bytes including temporary/final overlap, and host reserve. Reuse existing inputs and checkouts. No speculative worktree, dependency-library copy, backup tree or overflow directory. Unknown bounds or ownership hold that job; read-only inspection, synchronization and cleanup may continue.
+
+The development health checker and SessionStart/Stop hook are advisory, and native storage watchdogs are not filesystem quotas. Hard limits require installation and verification on each actual host. Do not describe these scripts or this policy as enforcing host capacity or account usage.
+
+Use one bounded task and risk-driven independent review. Reuse current evidence; ordinary programs perform builds, hashes and waiting. No unchanged failing retries or wider campaigns without a named hypothesis or required gate. Report an unreadable account allowance as unknown.
+
+Cleanup belongs to the same task: preserve unique source, original saves and required reproduction/adverse evidence, verify custody, then remove exact owned disposable scratch and completed clean worktrees. Retain compact results; bulky originals need a named active consumer and review point. Never delete dirty work, unique commits, active inputs or irreplaceable evidence by age alone. Report retained/deleted paths and measured bytes, or inaccessible machines. Unresolved retention holds further storage-heavy work. Do not recreate maintainer-deleted directories without a current need.
 
 ## Community bugs and request continuity
 
@@ -330,6 +340,8 @@ Prepare a new source version only for a new public release: align the canonical 
 GitHub's `prerelease` flag is the maturity decision. Select and review it explicitly before publication; no beta counter, RC suffix or minimum prerelease sequence exists. Prereleases stay GitHub-only and disclose the actual acceptance scope and unresolved gates. Stable releases still need complete applicable stable acceptance. Stable Portal uploads use the identical tested GitHub ZIPs and checksums for the nine Portal editions, without metadata conversion or rebuild. The maintainer owns those uploads; F018 and early best-effort editions remain GitHub-only.
 
 Until MIR5 reaches stable, aim to publish a qualified GitHub beta each day at 18:00 Australia/Sydney. Skip the slot if the candidate has outstanding prerelease checks. Publish a qualified emergency hotfix as soon as its checks pass, then resume the daily beta schedule.
+
+Before staging or publishing a newer version, reconcile older drafts by release ID and tag. A superseded candidate number is retired: retain its tag and original failure record, identify the published successor containing its changes in `docs/progress.md`, and remove the obsolete draft under the maintainer's authorization. Stop any pending publisher for that candidate. Do not later publish a superseded draft or reuse its number. Verify deletion by authenticated readback; a public release listing cannot prove that a private draft is absent.
 
 Never replace a published version's ZIPs with different contents or move its tag. A corrected public package set needs a new source release. GitHub releases remain mutable for administration, while package bytes, original records and hashes are preserved. Numeric tags do not encode prerelease maturity: consumers must check GitHub release metadata. Historical MIR4 versions and prior inventories keep their exact original refs and mappings.
 
