@@ -409,6 +409,7 @@ local function on_configuration_changed(event)
   local cap_plan = lifecycle.preflight(true)
   local changes = event and event.mod_changes
   local muria = type(changes) == "table" and changes.Muria
+  local electronic_locomotives = type(changes) == "table" and changes.Electronic_Locomotives
   local mir = type(changes) == "table" and changes["more-infinite-research"]
   local secretas = type(changes) == "table" and changes.secretas
   local worker_route = worker_storage_route()
@@ -438,6 +439,11 @@ local function on_configuration_changed(event)
     -- identities. After native prototype migration, old levels cannot be
     -- inferred safely. Refuse before MIR writes state; keep the original save.
     error("MIR cannot safely add or remove Muria on an existing MIR save; restore the previous mod selection and original save", 2)
+  end
+  if target.id == "f210" and type(electronic_locomotives) == "table"
+      and ((electronic_locomotives.old_version ~= nil) ~= (electronic_locomotives.new_version ~= nil))
+      and (mir == nil or mir.old_version ~= nil) then
+    error("MIR cannot safely add or remove Electronic_Locomotives on an existing MIR save; restore the previous mod selection and original save", 2)
   end
   -- The first published-MIR4 preference transition has no durable old setting.
   -- This preflight must run before any lifecycle reconciler can write a level,

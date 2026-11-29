@@ -143,6 +143,15 @@ if modern_target then
         end
       end
     end
+    if modern.has_electronic_locomotives(script and script.active_mods)
+        and live_technologies["braking-force-12"] == nil then
+      for level = 8, 11 do
+        local foreign = foreign_technology_prototypes["braking-force-" .. level]
+        if foreign ~= nil and foreign.max_level == 4294967295 then
+          foreign_technology_prototypes["braking-force-12"] = true
+        end
+      end
+    end
   end
   if worker_storage ~= nil and live_technologies == nil then
     error("MIR worker robot storage: missing admitted technology prototypes", 2)
