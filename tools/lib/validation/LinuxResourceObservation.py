@@ -204,10 +204,10 @@ def write_storage_usage(path: Path, device: str, library: bool) -> dict[str, Any
         elif stat.S_ISREG(info.st_mode):
             usage["bytes"] += info.st_size
             usage["files"] += 1
-        elif library or not stat.S_ISSOCK(info.st_mode):
+        elif library or not (stat.S_ISSOCK(info.st_mode) or stat.S_ISFIFO(info.st_mode)):
             return "unexpected-entry"
-        # Native controllers bind Unix sockets in their owned job roots.
-        # Charge any allocated blocks without opening the socket.
+        # Native controllers create Unix sockets and named pipes in job roots.
+        # Charge any allocated blocks without opening the endpoint.
         allocate(info)
         return None
 

@@ -233,15 +233,18 @@ with socket.socket(socket.AF_UNIX) as listener:
     os.chdir(temp)
     listener.bind("runtime.sock")
     has_socket = stat.S_ISSOCK(os.lstat("runtime.sock").st_mode)
+    os.mkfifo("runtime.pipe", 0o600)
+    has_pipe = stat.S_ISFIFO(os.lstat("runtime.pipe").st_mode)
     os.chdir(cwd)
     time.sleep(2)
-print(json.dumps({"cwd": cwd, "temp": temp, "pid": os.getpid(), "session": os.getsid(0), "has_socket": has_socket}))
+print(json.dumps({"cwd": cwd, "temp": temp, "pid": os.getpid(), "session": os.getsid(0),
+                  "has_socket": has_socket, "has_pipe": has_pipe}))
 '@
         $run=Invoke-MIRNativeProbeProcess -Context $context -FilePath (Get-Command python3 -ErrorAction Stop).Source -Arguments @('-I','-B','-c',$actor,$payload) -TimeoutSeconds 30
         $witness=Get-Content -LiteralPath $run.stdout -Raw | ConvertFrom-Json
         Assert-Storage ($run.result.passed -and $run.result.exit_code -eq 0 -and $witness.cwd -ceq $controlRoot) 'governed-child-control-cwd'
         Assert-Storage ((Test-MIR441PathContained -Root $controlRoot -Path $witness.temp) -and -not (Test-Path -LiteralPath $witness.temp)) 'governed-child-owned-temp-cleanup'
-        Assert-Storage ($witness.pid -eq $witness.session -and $witness.has_socket) 'governed-child-owned-session-and-socket'
+        Assert-Storage ($witness.pid -eq $witness.session -and $witness.has_socket -and $witness.has_pipe) 'governed-child-owned-session-and-ipc'
         foreach($capture in @($run.stdout,$run.stderr,$run.ledger)){
           Assert-Storage ((Test-MIR441PathContained -Root $external -Path $capture) -and (Test-Path -LiteralPath $capture -PathType Leaf)) 'governed-child-data-capture-file'
         }

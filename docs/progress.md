@@ -34,6 +34,12 @@ The first controller's private fixture still expected the older destination vers
 
 Matched Library performance, outstanding original player reports and the full stable acceptance verdict remain open. [Library acceptance](https://github.com/Julesc013/more-infinite-research/issues/1768) · [Stable acceptance](https://github.com/Julesc013/more-infinite-research/issues/446)
 
+### Linux Library storage and display recovery
+
+The 5.0.32 paid-worker tab and export controller exposed a storage-observer refusal before physical input. A standalone Unix socket reproduced the refusal. Allowing sockets exposed a second refusal on the named pipes created by an actual PowerShell child. The split observer now accounts for both entry types by metadata in owned job roots. Direct-library control filenames remain restricted to regular files. On Gunmetal, 59 exFAT and ext4 controls passed, and the observer measured both real PowerShell pipes with zero logical bytes and 4,096 bytes of directory allocation.
+
+The protected save rehashed, and the shared library restored after each attempt. The verified adverse bundles at `/mnt/files/mir5-native/mir532-library-tabs-adverse-gunmetal-r01-r02/verified-library-tabs-adverse.tar.xz` and `/mnt/files/mir5-native/mir532-library-tabs-runtime-pipe-adverse-gunmetal-r03/verified-library-pipe-adverse.tar.xz` have SHA-256 `E8A759C9A8686D85EF2CD04E09EBBADF7DF3ED037546B8680C79F594710CA9E7` and `2FF4A62DBF8BF620EF6F9BF841D8591E65AE973C49D724BB288851C5D7068E6D`. Their receipts include the zero-native selection refusal and both stopped native invocations. Both display pairs were recovered, four temporary display recovery directories were retired and 7,344,128 allocated bytes of native scratch were removed. The shared source save remains at its protected locator.
+
 ## MIR 5.0.31 prerelease delivery (2026-11-29)
 
 GitHub prerelease `462152779` points to `0f83672078fb81c3d2c4bca7f6bfd778c7368c1c`, the direct successor of published 5.0.30. The tagged tree matches the reviewed freeze inventory at SHA-256 `7DA6CE08CBA395AA57418AA9689D11A3328537391E79323D3FB501909332094D`. The promotion pull request passed its four required checks. The release was published at 07:39:29 UTC while the post-merge host check on the tagged main commit was still in progress. That job passed at 07:53:37 UTC. [Checked promotion](https://github.com/Julesc013/more-infinite-research/pull/2581) · [Post-merge host check](https://github.com/Julesc013/more-infinite-research/actions/runs/46238626362/job/141270414762)
