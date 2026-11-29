@@ -549,6 +549,14 @@ Two unattended Factorio 2.0.77 server starts used the exact same protected B res
 
 The first controller failed its byte-equality check after Factorio saved the disposable copy on a normal shutdown. The reviewed successor verified the protected input hash and recorded the ordinary shutdown save separately. Both native processes exited normally and the library controls restored. All 22 retained native files and both dispatcher terminals rehash. The combined readback is `build/qualification/mir-library-loader-phase-gunmetal-r02/verified-phase-readback.json` at SHA-256 `19FDD5FE765CC57A94A8236F2458AEFC77826803EB982B7232131FCAF22CEA28`. The earlier exFAT result and failed repeatability verdict retain their identities. Matched Library client latency, retained memory and the Windows qualification remain open. [Library tracker](https://github.com/Julesc013/more-infinite-research/issues/1768)
 
+### Published restart memory with one CPU
+
+Eight fresh Factorio 2.0.77 server processes loaded the same protected published MIR 4.7.20002 restart save `010817683366D96E812364EAA4082F35F9B7C69562905417F7DF1D2E709A91EB`. The fixed order used four launches with the ordinary eight-CPU allocation and four restricted to logical CPU 3. The native runner checked the CPU allocation of every observed engine thread at the memory snapshot. All eight logs matched the prototype-list checksum, map version and loaded script checksums.
+
+Across the four launches per arm, the settled main-heap spread was 64.48 MiB under the ordinary allocation and 38.15 MiB with one CPU. The corresponding total resident-memory spreads were 68.69 and 38.69 MiB. Neither arm showed swap. The one-CPU runs still varied substantially with identical save and prototype identities. Matched Library client latency and retained-memory acceptance remain open.
+
+The protected save rehashed and the library restored. The independent readback rehashed 478 originals and records the measured process identities and raw archive location. It is `build/qualification/mir-library-affinity-control-aero-r01/verified-affinity-control.json` at SHA-256 `23154A0BF598ABADAE2689691D3368EF30F549879E210E8E23A48E11804CC322`. The initial dispatcher policy used Windows path separators for two Linux roots. It was rejected before launch and retained in the same directory. The corrected policy submitted the same measurement packet.
+
 ## Native preparation for legacy Space Exploration worker research (2026-11-26)
 
 The named preparation command ran in published MIR 4.7.20002 on Factorio 2.0.77 with Space Exploration 0.7.57. Each protected original matched its 21-mod checksum roster before capture. The normal MIR5 loader transferred both saves at their original 5,125- and 10,251-unit prices, with 200 paid units each, cargo capacity, queue order and the six conquest values. Both saved successors matched on cold load. The wrong same-version add-on refused before transfer.
