@@ -5114,6 +5114,7 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             ("f210", "4.7.21003", "space-age-engine-patch-raised-minimum", "2.1.25"),
             ("f210", "4.7.21003", "space-age-engine-patch-with-addons", "2.1.25"),
             ("f210", "4.7.21003", "space-age-engine-patch-with-reported-addons", "2.1.25"),
+            ("f210", "4.7.21003", "space-age-engine-patch-with-graphics", "2.1.25"),
         )
         for target, old, selection, engine_version in cases:
             with self.subTest(target=target, old=old, selection=selection, engine_version=engine_version):
@@ -5125,7 +5126,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                 lua.execute(r'''
                   seed_owner();player.research_queue={CANONICAL,CANONICAL,OTHER}
                   local event=older_event(old,false)
-                  local reported_addons=selection=="space-age-engine-patch-with-reported-addons"
+                  local graphics=selection=="space-age-engine-patch-with-graphics"
+                  local reported_addons=graphics or selection=="space-age-engine-patch-with-reported-addons"
                   local checked_addons=reported_addons or selection=="space-age-engine-patch-with-addons"
                   local raised_minimum=selection=="space-age-engine-patch-raised-minimum"
                   if raised_minimum then require("platform.target").minimum_base="2.1.25" end
@@ -5153,6 +5155,7 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                       addons.pump="2.2.6"
                       event.mod_changes.pump={old_version="2.2.6",new_version="2.2.6"}
                     end
+                    if graphics then addons["alien-biomes-graphics"]="0.8.0" end
                     for name,version in pairs(addons)do script.active_mods[name]=version end
                     event.mod_changes["Return-Inserter"]={old_version="1.0.0",new_version="1.0.0"}
                     local read=prototypes.get_history
@@ -5292,6 +5295,11 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
              "addon predecessor is unverified: unreviewed-addon=1.0.0"),
             ('script.active_mods["Return-Inserter"]="1.0.1"',
              "addon predecessor is unverified: Return-Inserter=1.0.1"),
+            ('script.active_mods["alien-biomes-graphics"]="0.8.1"',
+             "addon predecessor is unverified: alien-biomes-graphics=0.8.1"),
+            ('script.active_mods["alien-biomes-graphics"]="0.8.0"; '
+             'event.mod_changes["alien-biomes-graphics"]={old_version="0.7.2",new_version="0.8.0"}',
+             "addon selection changed: alien-biomes-graphics=0.7.2->0.8.0"),
             ('script.active_mods["Return-Inserter"]="1.0.0"; '
              'event.mod_changes["Return-Inserter"]={old_version="0.9.9",new_version="1.0.0"}',
              "addon selection changed: Return-Inserter=0.9.9->1.0.0"),
