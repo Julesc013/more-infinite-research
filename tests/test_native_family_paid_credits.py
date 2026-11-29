@@ -1615,6 +1615,69 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       end
                     ''')
 
+    def _prepared_se_credit_world(self):
+        self.lua.execute(r'''
+          local lds, processing = "research_low_density_structure", "research_processing_unit"
+          local cast = "casting-low-density-structure"
+          GROUPS = {
+            [lds]={{recipe="low-density-structure",change=.1},{recipe=cast,change=.1}},
+            [processing]={{recipe="se-processing-unit-holmium",change=.1}},
+          }
+          reload_credits({base="2.0.77",["space-exploration"]="0.7.57",
+            ["more-infinite-research"]="5.0.20031"}, "f200", nil, "5.0.20031")
+          force = make_collected_force(1,16,{
+            [key(lds,"low-density-structure")]=true,[key(lds,cast)]=true,
+            [key(processing,"se-processing-unit-holmium")]=true,
+          },false)
+          local terms={formula="8000*2^(L-1)",energy=3600,ignore_price=false,science={test=1}}
+          prepared = {schema=1, families={research_plastic=false,research_rocket_fuel=false,research_steel=false,
+            [lds]={effects={["low-density-structure"]=.1},terms=terms,invested=true},
+            [processing]={effects={["se-processing-unit-holmium"]=.1},terms=terms,invested=true}}}
+          event={mod_startup_settings_changed=false,mod_changes={
+            ["more-infinite-research"]={old_version="4.7.20002",new_version="5.0.20031"}}}
+        ''')
+
+    def test_prepared_se_masks_keep_casting_credit_only_when_the_source_earned_it(self):
+        for paid_casting in (False, True):
+            with self.subTest(paid_casting=paid_casting):
+                self.setUp()
+                self._prepared_se_credit_world()
+                self.lua.globals().paid_casting = paid_casting
+                self.lua.execute(r'''
+                  local lds, cast = "research_low_density_structure", "casting-low-density-structure"
+                  if paid_casting then prepared.families[lds].effects[cast]=.1 end
+                  assert(not pcall(native_credits.preflight_family_transition,event))
+                  assert(next(storage)==nil)
+                  local plan=native_credits.preflight_family_transition(event,nil,nil,prepared)
+                  assert(next(storage)==nil)
+                  native_credits.on_configuration_changed(event,plan)
+                  close(own_contribution(force,lds,cast),paid_casting and 1.5 or 0)
+                  close(own_contribution(force,lds,"low-density-structure"),1.5)
+                  close(own_contribution(force,"research_processing_unit","se-processing-unit-holmium"),1.5)
+                  assert(record(force,lds,cast).offset==(paid_casting and 0 or -15))
+                  no_foreign_write(force)
+                ''')
+
+    def test_prepared_se_credit_rejects_unverified_history_before_writes(self):
+        for opponent in (
+            'event.mod_startup_settings_changed=true',
+            'prepared.families.research_plastic=nil',
+            'prepared.families.research_low_density_structure.effects["retired-recipe"]=.1',
+            'prepared.families.research_low_density_structure.effects["low-density-structure"]=.2',
+            'local main=force.technologies["recipe-prod-research_low_density_structure-1"];'
+            'main.saved_progress=.25;main.prototype.research_unit_count_formula="4000*2^(L-1)";'
+            'main.prototype.research_unit_energy=3600;main.prototype.ignore_tech_cost_multiplier=false;'
+            'main.prototype.research_unit_ingredients={{name="test",amount=1}}',
+        ):
+            with self.subTest(opponent=opponent):
+                self.setUp()
+                self._prepared_se_credit_world()
+                self.lua.execute(opponent + r'''
+                  assert(not pcall(native_credits.preflight_family_transition,event,nil,nil,prepared))
+                  assert(next(storage)==nil)
+                  for _,row in pairs(force._states) do assert(row.writes.level==0 and row.writes.enabled==0) end
+                ''')
+
     def _same_engine_unknown_paid_mask(self, opponent):
         self._published_m4_base("f210")
         self.lua.globals().unchanged_mod = opponent
