@@ -854,8 +854,9 @@ local function legacy_family_context(event)
     and (old == "4.7.20002" or old == "4.7.20003" or old == "4.7.21002" or old == "4.7.21003")
   local plain_base = true
   for name in pairs(active) do if name ~= "base" and name ~= MIR_MOD then plain_base = false end end
-  local f200_destination = type(active[MIR_MOD]) == "string" and active[MIR_MOD]:match("^5%.0%.200%d%d$") ~= nil
-  local f210_destination = type(active[MIR_MOD]) == "string" and active[MIR_MOD]:match("^5%.0%.210%d%d$") ~= nil
+  local current_destination = type(target.distribution_version) == "string" and active[MIR_MOD] == target.distribution_version
+  local f200_destination = current_destination and target.id == "f200"
+  local f210_destination = current_destination and target.id == "f210"
   local m4_base, data_only_base = false, nil
   local m4_mask = CREDIT_CONTRACTS.published_m4_base_paid_recipe_sets(old)
   local data_only_mask = CREDIT_CONTRACTS.published_data_only_base_paid_recipe_sets(old)
