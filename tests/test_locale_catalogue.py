@@ -633,11 +633,18 @@ class LocaleCatalogueTests(unittest.TestCase):
     def test_current_option_help_restores_applicable_historical_values(self) -> None:
         keys = {f"{name}-{value}" for name, values in OPTION_VALUES.items() for value in values.split()}
         self.assertEqual(len(keys), 110)
-        english = parse_cfg(LOCALE_ROOT / "en" / "more-infinite-research.cfg")["string-mod-setting-description"]
+        locale = parse_cfg(LOCALE_ROOT / "en" / "more-infinite-research.cfg")
+        english = locale["string-mod-setting-description"]
         self.assertEqual(set(english), keys)
         self.assertTrue(all(english[key].strip() for key in keys))
         self.assertIn("declared", english["mir-science-pack-ingredient-policy-mod-progression"])
         self.assertNotIn("Discovers", english["mir-automatic-productivity-action-apply"])
+        settings = locale["mod-setting-description"]
+        lab_help = [settings["mir-automatic-create-research"], settings["mir-automatic-productivity-action"],
+                    settings["mir-automatic-require-reviewed-data"], english["mir-automatic-productivity-action-apply"]]
+        for description in lab_help:
+            self.assertIn("Lab manufacturing", description)
+            self.assertIn("Factorio 2.0 and 2.1", description)
         self.assertIn("eligible", english["mir-prototype-productivity-cap-percent-25"])
         # Changed meanings use English fallback until separately translated.
         translated = {key for key in keys if not key.startswith("mir-automatic-productivity-action-")
