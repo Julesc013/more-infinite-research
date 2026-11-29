@@ -335,6 +335,50 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           assert(player.worker_robots_storage_bonus==bonus)
         ''')
 
+    def test_preparation_stops_before_overwriting_a_later_forces_changed_work(self):
+        for opponent in ("queued work", "private holder"):
+            with self.subTest(opponent=opponent):
+                self.setUp()
+                self.lua.globals().opponent = opponent
+                self.lua.execute(r'''
+                  seed()
+                  local mt = getmetatable(player)
+                  local write = mt.__newindex
+                  mt.__newindex = function(force, key, value)
+                    write(force, key, value)
+                    if key == "research_queue" then
+                      if opponent == "queued work" then
+                        suspended.research_progress = .69
+                      else
+                        suspended.technologies[ID].saved_progress = .16
+                      end
+                    end
+                  end
+                  local ok, failure = pcall(history.command, {parameter="prepare"}, nil)
+                  assert(not ok and tostring(failure):find("changed after preparation preflight", 1, true), tostring(failure))
+                  assert(tostring(failure):find("reload the original", 1, true))
+                  assert(storage.mir_worker_storage_route == nil and #messages == 0)
+                  assert(suspended.current_research.name == OTHER and suspended.research_queue[2].name == CANONICAL)
+                  assert(suspended.technologies[CANONICAL].level == 7 and suspended.technologies[CANONICAL].saved_progress == .27)
+                  assert(suspended.research_progress == (opponent == "queued work" and .69 or .42))
+                  assert(suspended.technologies[ID].saved_progress == (opponent == "private holder" and .16 or 0))
+                ''')
+
+    def test_preparation_does_not_record_a_transfer_when_active_work_was_not_retained(self):
+        self.lua.execute(r'''
+          seed()
+          local mt = getmetatable(suspended)
+          local write = mt.__newindex
+          mt.__newindex = function(force, key, value)
+            if key == "research_progress" then value = 0 end
+            write(force, key, value)
+          end
+          local ok, failure = pcall(history.command, {parameter="prepare"}, nil)
+          assert(not ok and tostring(failure):find("preparation did not preserve native work", 1, true), tostring(failure))
+          assert(tostring(failure):find("reload the original", 1, true))
+          assert(storage.mir_worker_storage_route == nil and #messages == 0)
+        ''')
+
     def test_prepare_refuses_unavailable_or_truncated_queues_before_any_force_writes(self):
         for incomplete in ("unavailable", "hole"):
             with self.subTest(incomplete=incomplete):
@@ -3851,6 +3895,29 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(storage[removal_key]==nil and #player.research_queue==1)
           assert(player.current_research.name==tier5 and player.research_progress==.1875)
           assert(player.technologies[tier5].saved_progress==0)
+        ''')
+
+    def test_resuming_parked_provider_work_checks_the_unrelated_active_research(self):
+        self.returned_provider_world().execute(r'''
+          local prerequisite = {name="provider-unlock", researched=false}
+          player.technologies[tier5].prerequisites = {prerequisite}
+          local plan, legacy = delegate(return_event, provider_route(5))
+          assert(history.default_owner_apply(plan)); history.apply(legacy)
+          local pending = storage[removal_key]
+          local message_count = #messages
+          assert(pending and player.research_progress == .41)
+          prerequisite.researched = true
+          local mt = getmetatable(player)
+          local write = mt.__newindex
+          mt.__newindex = function(force, key, value)
+            if key == "research_progress" then value = 0 end
+            write(force, key, value)
+          end
+          local ok, failure = pcall(history.command, {parameter="resume player"}, provider_route(5))
+          assert(not ok and tostring(failure):find("resumed provider queue changed native work", 1, true), tostring(failure))
+          assert(tostring(failure):find("reload the original", 1, true))
+          assert(storage[removal_key] == pending and pending.forces[player.index] and #messages == message_count)
+          assert(player.current_research.name == OTHER and player.technologies[tier5].saved_progress == .1875)
         ''')
 
     def test_provider_return_queue_weaves_saved_positions_without_reordering_current_work(self):
