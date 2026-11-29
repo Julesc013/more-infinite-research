@@ -893,6 +893,7 @@ local function require_archived_default_contract(event, state, current, science,
 end
 
 local PUBLISHED473_F210_WORKER_ADDONS = {
+  ["alien-biomes-graphics"] = "0.8.0", -- This archive contains graphics and metadata only.
   CleanedConcrete = "2.1.0",
   ["even-distribution-fork"] = "2.1.2",
   pump = "2.2.6",
