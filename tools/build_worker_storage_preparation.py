@@ -6,21 +6,29 @@ from io import BytesIO
 import json
 from pathlib import Path
 import zipfile
+import zlib
 
-from read_save_mod_checksums import verify_save
+from read_save_mod_checksums import PREPARATION_MOD, verify_save, verify_save_log
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "mir-worker-storage-preparation"
+NAME = PREPARATION_MOD
 VERSION = "0.1.0"
 CHECKPOINT = "research/worker_storage_checkpoint.lua"
 NATIVE_QUEUE = "research/native_research_queue.lua"
 CREDIT_CONTRACTS = "research/native_credit_contracts.lua"
 
 
-def build(save, witness_path, output, previous_formula=None):
-    witness_bytes = witness_path.read_bytes()
-    proof = verify_save(save, json.loads(witness_bytes.decode("utf-8-sig")))
+def build(save, witness_path, output, previous_formula=None, *, factorio_log=None):
+    if (witness_path is None) == (factorio_log is None):
+        raise ValueError("provide one witness JSON file or Factorio startup log")
+    if factorio_log is not None:
+        proof = verify_save_log(save, factorio_log)
+        evidence = {"factorio_log_sha256": proof["factorio_log_sha256"]}
+    else:
+        witness_bytes = witness_path.read_bytes()
+        proof = verify_save(save, json.loads(witness_bytes.decode("utf-8-sig")))
+        evidence = {"witness_sha256": sha256(witness_bytes).hexdigest()}
     selection = {name: row["version"] for name, row in proof["mods"].items()}
     if selection.get("more-infinite-research") != "4.7.20002" or selection.get("space-exploration") != "0.7.57":
         raise ValueError("expected the published MIR 4.7.20002 and Space Exploration 0.7.57 predecessor")
@@ -67,7 +75,7 @@ def build(save, witness_path, output, previous_formula=None):
         file.write(payload)
     return {
         "original_save_sha256": proof["save_sha256"],
-        "witness_sha256": sha256(witness_bytes).hexdigest(),
+        **evidence,
         "archive": str(archive),
         "archive_sha256": sha256(payload).hexdigest(),
     }
@@ -76,13 +84,16 @@ def build(save, witness_path, output, previous_formula=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("save", type=Path, help="Protected Factorio 2.0.77 predecessor")
-    parser.add_argument("--witness", type=Path, required=True, help="Mod versions and data checksums from the original native setup")
+    evidence = parser.add_mutually_exclusive_group(required=True)
+    evidence.add_argument("--witness", type=Path, help="Mod versions and data checksums from the original native setup")
+    evidence.add_argument("--factorio-log", type=Path, help="Startup log from the original mod selection")
     parser.add_argument("--output-directory", type=Path, required=True, help="Private output outside the active mod library")
     parser.add_argument("--previous-formula", help="Exact worker price formula observed in the verified predecessor")
     args = parser.parse_args()
     try:
-        result = build(args.save, args.witness, args.output_directory, args.previous_formula)
-    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        result = build(args.save, args.witness, args.output_directory, args.previous_formula,
+                       factorio_log=args.factorio_log)
+    except (OSError, ValueError, zipfile.BadZipFile, zlib.error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, sort_keys=True))
 

@@ -82,7 +82,7 @@ Use the normal save-loading procedure for ordinary MIR updates within the same F
 
 ### Preparing a Space Exploration save
 
-For MIR 4.7.2 saves on Factorio 2.0.77 with Space Exploration 0.7.57, use witnessed preparation if `MIR-CREDIT-HISTORY` directs you here. The tool records which recipes your earned research applied to and the original terms of unfinished research while the old mods are loaded. Keep the original save and prepare a copy with the original archives and startup settings. Keep that same selection when opening the paused copy with the supported MIR5 package, then check earned bonuses and unfinished research before saving the successor separately. [Witnessed save preparation](development.md#prepare-a-witnessed-legacy-worker-save)
+For MIR 4.7.2 saves on Factorio 2.0.77 with Space Exploration 0.7.57, use witnessed preparation if `MIR-CREDIT-HISTORY` directs you here. Use the original save and Factorio startup log to build the preparation mod. It records which recipes your earned research applied to and the original terms of unfinished research while the old mods are loaded. Prepare a copy using the original archives and startup settings. Keep that same selection when opening the paused copy with the supported MIR5 package, then check earned bonuses and unfinished research before saving the successor separately. [Witnessed save preparation](development.md#prepare-a-witnessed-legacy-worker-save)
 
 ### Productivity providers and preferences
 

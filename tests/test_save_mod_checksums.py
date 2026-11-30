@@ -12,7 +12,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from read_save_mod_checksums import verify_save
+from read_save_mod_checksums import verify_save, verify_save_log
 from build_worker_storage_preparation import build
 
 
@@ -28,6 +28,16 @@ WITNESS = {
     "more-infinite-research": {"version": "4.7.20002", "data_checksum": 457280981},
     "editor": {"version": "0.1.0", "data_checksum": 0},
 }
+STARTUP_LOG = (
+    b"   0.000 2026-11-30 15:52:27; Factorio 2.0.77 (build 84539, win64, steam, space-age)\n"
+    b"   0.586 Loading mod base 2.0.77 (data.lua)\n"
+    b"   0.986 Loading mod more-infinite-research 4.7.20002 (data.lua)\n"
+    b"   1.137 Loading mod more-infinite-research 4.7.20002 (data-updates.lua)\n"
+    b"   2.892 Checksum of base: 1879415942\n"
+    b"   2.892 Checksum of more-infinite-research: 457280981\n"
+    b"   2.892 Checksum of editor: 0\n"
+)
+PREPARATION_LOG_ROW = b"   2.917 Checksum of mir-worker-storage-preparation: 0\n"
 
 
 class SaveModChecksumControls(unittest.TestCase):
@@ -70,6 +80,40 @@ class SaveModChecksumControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one root"):
             verify_save(self.path, WITNESS)
 
+    def test_log_matches_saved_checksums_before_and_after_enabling_preparation(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK)
+        log = self.path.with_name("factorio-current.log")
+        log.write_bytes(STARTUP_LOG)
+        result = verify_save_log(self.path, log)
+        self.assertEqual(result["mods"], WITNESS)
+        self.assertEqual(result["factorio_log_sha256"], sha256(STARTUP_LOG).hexdigest())
+        with self.assertRaisesRegex(ValueError, "preparation mode"):
+            verify_save_log(self.path, log, with_preparation=True)
+        log.write_bytes(STARTUP_LOG + PREPARATION_LOG_ROW)
+        with self.assertRaisesRegex(ValueError, "preparation mode"):
+            verify_save_log(self.path, log)
+        self.assertEqual(verify_save_log(self.path, log, with_preparation=True)["mods"], WITNESS)
+
+    def test_log_rejects_changed_checksums_versions_and_incomplete_startup(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK)
+        log = self.path.with_name("factorio-current.log")
+        cases = (
+            (STARTUP_LOG.replace(b"Checksum of editor: 0", b"Checksum of editor: 4280181345"),
+             "differs from witness for editor"),
+            (STARTUP_LOG.replace(b"4.7.20002", b"4.7.20003"), "differs from witness for more-infinite-research"),
+            (STARTUP_LOG.replace(b"Checksum of editor: 0", b"Checksum of injected: 0"),
+             "differs from witness for editor, injected"),
+            (STARTUP_LOG.rpartition(b"   2.892")[0], "different row count"),
+            (STARTUP_LOG.replace(b"Factorio 2.0.77", b"Factorio 2.0.78"), "startup log"),
+            (STARTUP_LOG + STARTUP_LOG, "one Factorio startup"),
+            (STARTUP_LOG + b"   2.892 Checksum of editor: 0\n", "duplicate or invalid"),
+        )
+        for contents, message in cases:
+            with self.subTest(message=message):
+                log.write_bytes(contents)
+                with self.assertRaisesRegex(ValueError, message):
+                    verify_save_log(self.path, log)
+
     def test_preparation_builder_checks_the_original_and_keeps_it_untouched(self):
         witness = dict(WITNESS)
         witness["space-exploration"] = {"version": "0.7.57", "data_checksum": 67305985}
@@ -86,6 +130,11 @@ class SaveModChecksumControls(unittest.TestCase):
         first = build(self.path, witness_path, output)
         second = build(self.path, witness_path, self.path.parent / "repeat")
         self.assertEqual(first["archive_sha256"], second["archive_sha256"])
+        log = self.path.with_name("factorio-current.log")
+        log.write_bytes(STARTUP_LOG + b"   2.892 Checksum of space-exploration: 67305985\n")
+        from_log = build(self.path, None, self.path.parent / "from-log", factorio_log=log)
+        self.assertEqual(first["archive_sha256"], from_log["archive_sha256"])
+        self.assertEqual(from_log["factorio_log_sha256"], sha256(log.read_bytes()).hexdigest())
         self.assertEqual(first["original_save_sha256"], sha256(original).hexdigest())
         with zipfile.ZipFile(first["archive"]) as package:
             root = "mir-worker-storage-preparation_0.1.0"

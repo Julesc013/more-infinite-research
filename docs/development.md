@@ -270,15 +270,21 @@ Probes claiming the complete loaded-mod selection check its observability before
 
 ## Prepare a witnessed legacy worker save
 
-The preparation command covers the published MIR 4.7.20002 and Space Exploration 0.7.57 combination on Factorio 2.0.77. Keep the original save, exact original archives and startup settings. Record each old mod's version and native data checksum in the witness JSON accepted by `tools/read_save_mod_checksums.py`. The data checksums bind the configuration. Retain exact archive SHA-256 values for the source package and dependencies.
+The preparation command covers the published MIR 4.7.20002 and Space Exploration 0.7.57 combination on Factorio 2.0.77. Keep the untouched save, exact original mod archives and startup settings. Start Factorio with that installation and selection and retain its `factorio-current.log` as `original-factorio.log`. The builder compares the log's native checksums and reported versions with the original save. Keep the archive hashes and startup settings with the original. Asset-only mods may have no version line in the log. The preparation mod also checks the complete live version selection when the command runs.
 
 The builder packages `tools/worker_storage_preparation.lua` as the private mod's `control.lua`. The player editions share the checkpoint reader, and the Factorio 1.1 edition registers its own engine-upgrade command. Keep earlier preparation archives with their original witness and hash.
 
 ```powershell
-python -B tools/build_worker_storage_preparation.py path/to/original-save.zip --witness path/to/original-mods.json --output-directory build/worker-preparation
+python -B tools/build_worker_storage_preparation.py path/to/original-save.zip --factorio-log path/to/original-factorio.log --output-directory build/worker-preparation
 ```
 
-Enable the generated preparation mod when opening a copy with the verified original selection. Compare the loaded native checksum roster with the witness before invoking `/mir-prepare-legacy-worker prepare` as an administrator. Save the paused copy under a new name and exit. Load it with the candidate MIR5 archive, the same preparation mod and the same old add-ons and settings. Verify the preserved research, then save the successor separately. The results of later add-on or settings changes have their own acceptance cases.
+Enable the generated ZIP and restart with the original selection and settings. Open a separate copy of the original save. Before invoking the command, check the new startup log against the untouched save. The check allows the one preparation-mod row and requires the original checksums for all other mods.
+
+```powershell
+python -B tools/read_save_mod_checksums.py path/to/original-save.zip --factorio-log path/to/factorio-current.log --with-preparation
+```
+
+When that check passes, run `/mir-prepare-legacy-worker prepare` as an administrator. If it reports that recipe productivity preparation is unavailable, stop and keep the original save. Otherwise, save the paused copy under a new name and exit. Load it with the qualified MIR5 archive, the same preparation mod and the same old add-ons and settings. Verify the earned effects, unfinished research and queue, then save the successor separately. For an existing JSON witness, the builder and the checksum reader still accept `--witness path/to/original-mods.json`. Later add-on or settings changes have separate acceptance cases.
 
 For a later add-on change that affects the worker price, the qualification build accepts `--previous-formula` with the exact formula observed in the witnessed predecessor. Use that preparation archive from the beginning. With MIR5 and the old add-on still loaded, run `/mir-prepare-legacy-worker prepare-addon-change` and save another paused copy. Keep the same engine, MIR5 archive, Space Exploration, preparation mod and startup settings for the add-on change. Retain the preparation mod until the old-priced work has finished and the ordinary worker owns the earned levels again. Verify the pack cost, earned cargo, remaining queue and cold loads in this case before offering the procedure to players.
 

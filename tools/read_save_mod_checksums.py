@@ -5,10 +5,11 @@ requires SHA-256 verification against the original input inventory.
 """
 
 import argparse
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 import io
 import json
 from pathlib import Path
+import re
 import struct
 import zipfile
 import zlib
@@ -18,6 +19,10 @@ ENGINE = "2.0.77"
 MAP_VERSION = struct.pack("<4H", 2, 0, 77, 0)
 BASE_ROW_PREFIX = b"\x04base\x02\x00\x4d"
 HEADER_LIMIT = 128 * 1024
+PREPARATION_MOD = "mir-worker-storage-preparation"
+LOG_ENGINE = re.compile(rb"^\s*\d+\.\d+ [^;\r\n]+; Factorio (\d+\.\d+\.\d+) \(")
+LOG_VERSION = re.compile(rb"^\s*\d+\.\d+ Loading mod (.+) (\d+\.\d+\.\d+) \([^)]+\)\s*$")
+LOG_CHECKSUM = re.compile(rb"^\s*\d+\.\d+ Checksum of (.+): (\d+)\s*$")
 
 
 def read_prefix(save):
@@ -76,6 +81,23 @@ def read_rows(header, count):
     return rows
 
 
+def verify_configuration(path, witness):
+    if not 1 <= len(witness) < 255:
+        raise ValueError("expected a witnessed roster with 1 to 254 mods")
+    with path.open("rb") as save:
+        rows = read_rows(read_prefix(save), len(witness))
+        different = rows.keys() ^ witness.keys()
+        for name in rows.keys() & witness.keys():
+            row, observed = rows[name], witness[name]
+            if (row["data_checksum"] != observed["data_checksum"]
+                    or observed["version"] is not None and row["version"] != observed["version"]):
+                different.add(name)
+        if different:
+            raise ValueError("saved configuration differs from witness for " + ", ".join(sorted(different)))
+        save.seek(0)
+        return {"engine": ENGINE, "save_sha256": file_digest(save, "sha256").hexdigest(), "mods": rows}
+
+
 def verify_save(path, witness):
     if not isinstance(witness, dict) or not 1 <= len(witness) < 255:
         raise ValueError("expected a witnessed roster with 1 to 254 mods")
@@ -86,25 +108,62 @@ def verify_save(path, witness):
             raise ValueError("witness rows require a version and an unsigned 32-bit data checksum")
     if witness.get("base", {}).get("version") != ENGINE:
         raise ValueError(f"witness must record Base {ENGINE}")
-    with path.open("rb") as save:
-        rows = read_rows(read_prefix(save), len(witness))
-        different = sorted(name for name in rows.keys() | witness.keys()
-                           if rows.get(name) != witness.get(name))
-        if different:
-            raise ValueError("saved configuration differs from witness for " + ", ".join(different))
-        save.seek(0)
-        return {"engine": ENGINE, "save_sha256": file_digest(save, "sha256").hexdigest(), "mods": rows}
+    return verify_configuration(path, witness)
+
+
+def verify_save_log(path, log_path, with_preparation=False):
+    checksums, versions = {}, {}
+    engine = None
+    digest = sha256()
+    with log_path.open("rb") as log:
+        for line in log:
+            digest.update(line)
+            if match := LOG_ENGINE.match(line):
+                if engine is not None:
+                    raise ValueError("expected a log from one Factorio startup")
+                engine = match[1].decode("ascii")
+            elif match := LOG_VERSION.match(line):
+                name, version = match[1].decode("utf-8"), match[2].decode("ascii")
+                if versions.setdefault(name, version) != version:
+                    raise ValueError("conflicting loaded mod versions in log for " + name)
+            elif match := LOG_CHECKSUM.match(line):
+                name, checksum = match[1].decode("utf-8"), int(match[2])
+                if name in checksums or not 0 <= checksum < 2**32:
+                    raise ValueError("duplicate or invalid mod checksum in log for " + name)
+                checksums[name] = checksum
+    if engine != ENGINE:
+        raise ValueError(f"expected a Factorio {ENGINE} startup log")
+    if "base" not in checksums:
+        raise ValueError("the log does not contain the native mod checksums")
+    if with_preparation != (PREPARATION_MOD in checksums):
+        raise ValueError("the log must match the original selection in the requested preparation mode")
+    if with_preparation:
+        del checksums[PREPARATION_MOD]
+    # Asset-only mods can lack a Loading mod row. The save supplies those
+    # versions and the preparation mod checks the complete live selection.
+    witness = {name: {"version": versions.get(name), "data_checksum": checksum}
+               for name, checksum in checksums.items()}
+    return {**verify_configuration(path, witness), "factorio_log_sha256": digest.hexdigest()}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("save", type=Path, help="Protected original save ZIP")
-    parser.add_argument("--witness", type=Path, required=True,
-                        help="JSON object keyed by mod name with version and data_checksum fields")
+    evidence = parser.add_mutually_exclusive_group(required=True)
+    evidence.add_argument("--witness", type=Path,
+                          help="JSON object keyed by mod name with version and data_checksum fields")
+    evidence.add_argument("--factorio-log", type=Path, help="Startup log from the original mod selection")
+    parser.add_argument("--with-preparation", action="store_true",
+                        help="Check the startup log after enabling only the preparation mod")
     args = parser.parse_args()
+    if args.with_preparation and args.factorio_log is None:
+        parser.error("--with-preparation requires --factorio-log")
     try:
-        witness = json.loads(args.witness.read_text(encoding="utf-8-sig"))
-        result = verify_save(args.save, witness)
+        if args.factorio_log is not None:
+            result = verify_save_log(args.save, args.factorio_log, args.with_preparation)
+        else:
+            witness = json.loads(args.witness.read_text(encoding="utf-8-sig"))
+            result = verify_save(args.save, witness)
     except (OSError, ValueError, zipfile.BadZipFile, zlib.error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, sort_keys=True))
