@@ -793,7 +793,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           message=tostring(message)
           for _,text in ipairs({"MIR-CREDIT-HISTORY", "family=research_steel", "recipe=steel-plate",
             "technology=recipe-prod-research_steel-1", "force=2", "completed=7", "included=false",
-            "private=true", "queued=1", "saved_progress=0.27", "offset=0",
+            "private=true", "queued=1", "current_research=recipe-prod-research_steel-1",
+            "active_progress=0.42", "saved_progress=0.27", "offset=0",
             "source=4.7.21003", "destination=5.0.21009", "base=2.1.24",
             "startup_changed=true", "ledger=absent", "family_history=absent"}) do
             assert(message:find(text,1,true),"copied error omits "..text..": "..message)
@@ -803,6 +804,25 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           assert(force.research_queue==queue and force.current_research==main
             and main.saved_progress==.27 and force.research_progress==.42)
           for _,state in pairs(force._states) do assert(state.writes.level==0 and state.writes.enabled==0) end
+          no_foreign_write(force)
+        ''')
+
+    def test_unknown_paid_mask_error_does_not_attribute_unrelated_work(self):
+        self.lua.execute(r'''
+          GROUPS={research_steel={{recipe="steel-plate",change=.17}}}
+          reload_credits({base="2.1.24",["more-infinite-research"]="5.0.21009"})
+          local force=make_collected_force(1,3,{},true)
+          local foreign=force.technologies.foreign
+          force.current_research=foreign;force.research_queue={foreign}
+          local ok,message=pcall(native_credits.on_configuration_changed)
+          assert(not ok and tostring(message):find("current_research=foreign",1,true)
+            and tostring(message):find("active_progress=not-current",1,true),tostring(message))
+          assert(force.current_research==foreign and force.research_progress==.42)
+          force.current_research=nil;force.research_queue={}
+          ok,message=pcall(native_credits.on_configuration_changed)
+          assert(not ok and tostring(message):find("current_research=none",1,true)
+            and tostring(message):find("active_progress=not-current",1,true),tostring(message))
+          assert(storage.mir_native_credits==nil)
           no_foreign_write(force)
         ''')
 

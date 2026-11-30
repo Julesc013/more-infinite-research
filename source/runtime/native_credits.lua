@@ -788,11 +788,15 @@ local function unknown_paid_mask(event, force, observation, queued, current, can
   if type(event) == "table" then startup_changed = event.mod_startup_settings_changed end
   local descriptor = observation.descriptor
   local main = force.technologies[descriptor.main_id]
+  local active_research = force.current_research
+  local active_name = active_research and active_research.name or "none"
+  local active_progress = active_name == descriptor.main_id and value(force.research_progress) or "not-current"
   local fields = {
     "MIR-CREDIT-HISTORY", "family=" .. value(descriptor.family), "recipe=" .. value(descriptor.recipe),
     "technology=" .. value(descriptor.main_id), "force=" .. value(force.index),
     "completed=" .. value(observation.completed), "included=" .. value(observation.included),
     "private=" .. value(observation.private), "queued=" .. value(queued[descriptor.main_id] or 0),
+    "current_research=" .. value(active_name), "active_progress=" .. active_progress,
     "saved_progress=" .. value(main and main.saved_progress), "offset=" .. value(observation.offset),
     "source=" .. value(source), "destination=" .. value(active[MIR_MOD]), "base=" .. value(active.base),
     "startup_changed=" .. value(startup_changed),
