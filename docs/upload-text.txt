@@ -3,6 +3,7 @@ Channel: GitHub prerelease (beta).
 
 This beta fixes save upgrade refusals with Elevated Rails and Alien Biomes Graphics and improves preservation of queued research during worker cargo recovery.
 
+- On Factorio 2.1.24, MIR 3.1.9 saves with unchanged standalone Elevated Rails and Recipe Tweaker keep their assembler productivity and paid research. This route requires that no force has started or queued repeating worker cargo research.
 - On Factorio 2.1.24, the verified MIR 4.7.3 upgrade keeps earned Lab productivity and paid Lab research with unchanged standalone Elevated Rails and Recipe Tweaker. This route requires that no force has started repeating worker cargo research.
 - The MIR 4.7.3 Space Age upgrade from Factorio 2.1.24 to 2.1.25 admits unchanged Alien Biomes Graphics 0.8.0 and keeps paid worker cargo research on the supported mod selection.
 - MIR verifies queue order, active progress and parked work before clearing the saved recovery record. Legacy cargo preparation rechecks each force before recording the transfer.
