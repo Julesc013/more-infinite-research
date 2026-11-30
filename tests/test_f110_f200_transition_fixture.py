@@ -180,8 +180,8 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               current_research=worker, research_progress=.125, research_queue={worker}}
             local game = {tick=100, tick_paused=false, forces={[1]=force},
               get_player=function() return {admin=false, print=function() end} end}
-            local callback, inspect, tick_handler
-            local env = setmetatable({game=game, storage={}, log=function() end,
+            local callback, inspect, tick_handler, message
+            local env = setmetatable({game=game, storage={}, log=function(text) message=text end,
               defines={events={on_tick=1}},
               script={active_mods={base=original.base, [mir]=version, ["space-exploration"]="0.7.57", [helper]="0.1.0"},
                 on_load=function() end, on_configuration_changed=function() end,
@@ -209,6 +209,14 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             callback{parameter=operation}
             assert(inspect()==nil and not game.tick_paused)
             env.script.active_mods.extra=nil
+            local effect = paid_prototype.effects[1]
+            if operation=="prepare" then
+              effect.type="unlock-recipe"
+              callback{parameter=operation}
+              assert(message:find("Recipe productivity preparation unavailable.", 1, true), message)
+              assert(inspect()==nil and not game.tick_paused)
+              effect.type="change-recipe-productivity"
+            end
             callback{parameter=operation}
             local state = assert(inspect())
             assert(game.tick_paused and state.mir==version and state.formula==formula)
@@ -226,6 +234,11 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               assert(row.completed[1]==15)
               assert(row.detached[1].level==16 and row.detached[1].progress==.27)
               assert(state.forces[1].queued_saved[paid_id]==nil and force.technologies[paid_id].saved_progress==.27)
+              effect.type="unlock-recipe"
+              callback{parameter=operation}
+              assert(message:find("Recipe productivity preparation unavailable.", 1, true), message)
+              assert(inspect()==state and game.tick_paused)
+              effect.type="change-recipe-productivity"
               local alternate = force.technologies[paid_id]
               alternate.level, alternate.researched, alternate.saved_progress = 15, true, 0
               callback{parameter=operation}
