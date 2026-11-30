@@ -270,6 +270,8 @@ Probes claiming the complete loaded-mod selection check its observability before
 
 ## Prepare a witnessed legacy worker save
 
+If the old startup log is missing, run `python -B tools/read_save_mod_checksums.py <save.zip> --list-saved-mods`. Use the saved versions to locate the old archives, then start Factorio with that selection and the original startup settings. Check the new startup log against the untouched save before loading the predecessor. The roster includes saved data checksums for comparison. Archive bytes, startup settings and old research effects still require their own verification.
+
 The preparation command covers the qualified MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77. The verified route used a worker robot storage maximum of 10 with the other worker settings at their original defaults. Use this procedure with the settings already in that save. Keep the untouched save, exact original mod archives and startup settings. Start Factorio with that installation and selection and retain its `factorio-current.log` as `original-factorio.log`. The builder compares the log's native checksums and reported versions with the original save. Keep the archive hashes and startup settings with the original. Asset-only mods may have no version line in the log. The preparation mod also checks the complete live version selection when the command runs.
 
 The builder packages `tools/worker_storage_preparation.lua` as the private mod's `control.lua`. The player editions share the checkpoint reader, and the Factorio 1.1 edition registers its own engine-upgrade command. Keep earlier preparation archives with their original witness and hash.
