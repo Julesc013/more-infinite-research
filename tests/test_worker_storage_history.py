@@ -610,6 +610,47 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           assert(f.technologies[ID].saved_progress==.27)
         ''')
 
+    def test_detached_partial_resume_into_empty_queue_uses_only_current_progress(self):
+        self.lua.execute(r'''
+          seed();local f=suspended
+          f.research_queue={};assert(history.prepare(nil))
+          local holder=f.technologies[ID]
+          assert(holder.saved_progress==.27 and f.current_research==nil)
+          assert(history.command({parameter="resume suspended"},nil))
+          assert(f.current_research==holder and #f.research_queue==1 and f.research_progress==.27)
+          assert(holder.saved_progress==0 and holder.level==7 and f.worker_robots_storage_bonus==6)
+          assert(f.technologies[OTHER].saved_progress==.42)
+          local before=writes
+          assert(not history.command({parameter="resume suspended"},nil) and writes==before)
+        ''')
+
+    def test_resume_refuses_when_native_readback_loses_parked_or_active_work(self):
+        for operator in ("parked", "active"):
+            with self.subTest(operator=operator):
+                self.setUp()
+                self.lua.globals().lost_work = operator
+                self.lua.execute(r'''
+                  seed();local f=suspended
+                  f.research_queue={OTHER};f.research_progress=.42
+                  assert(history.prepare(nil))
+                  local holder=f.technologies[ID]
+                  local frame, tech=getmetatable(f),getmetatable(holder)
+                  local write_force, write_holder=frame.__newindex,tech.__newindex
+                  frame.__newindex=function(o,k,v)
+                    write_force(o,k,lost_work=="active" and k=="research_progress" and 0 or v)
+                    if lost_work=="parked" and k=="research_queue" then write_holder(holder,"saved_progress",0) end
+                  end
+                  tech.__newindex=function(o,k,v)
+                    write_holder(o,k,lost_work=="parked" and k=="saved_progress" and 0 or v)
+                  end
+                  local record=storage.mir_worker_storage_route
+                  local ok,message=pcall(history.command,{parameter="resume suspended"},nil)
+                  assert(not ok and tostring(message):find("resumed worker queue changed native work",1,true),tostring(message))
+                  assert(tostring(message):find("reload the original protected save COPY",1,true))
+                  assert(storage.mir_worker_storage_route==record and record.forces[3].pending and #messages==0)
+                  assert(f.research_queue[1].name==OTHER and f.research_queue[2]==holder)
+                ''')
+
     def test_resume_command_requires_an_existing_explicit_force(self):
         self.lua.execute(r'''
           seed();suspended.research_queue={OTHER};suspended.research_progress=.42
