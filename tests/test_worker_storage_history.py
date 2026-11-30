@@ -4400,6 +4400,124 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   assert(writes == 0 and same(settled,all_frames()) and reads == reads_after_apply)
                 ''')
 
+    def test_473_space_age_checkpoint_guards_paid_work_without_an_addon_allowlist(self):
+        cases = {
+            "paid": ("", None),
+            "uninvested": ("", None),
+            "missing witness": ("script.active_mods[helper]=nil", "addon predecessor is unverified"),
+            "changed add-on": ('event.mod_changes.EditorExtensions={old_version="2.7.0",new_version="2.7.1"}',
+                                "different mod-change event"),
+            "changed worker prerequisite": ('''
+                for _,id in ipairs{CANONICAL,ORDINARY} do
+                  prototypes.technology[id].prerequisites={["worker-robots-storage-3"]={name="worker-robots-storage-3"}}
+                end
+            ''', "Space Age worker terms or startup settings changed"),
+            "changed worker flags": ("saved.forces[uninvested.index].visible=true", "enablement or visibility changed"),
+            "changed worker price": ("saved.forces[detached.index].terms[1]=1", "worker price or science changed"),
+            "lost active work": ("player.research_progress=0", "same-engine checkpoint progress or queue changed"),
+            "foreign tail": ('prototypes.technology["worker-robots-storage-5"]=prototypes.technology[CANONICAL]',
+                             "foreign worker tail"),
+            "later force mutation": ("", None),
+        }
+        for setting in ("enabled", "base_cost", "linear_increment", "growth_factor", "max_level",
+                        "research_time", "effect_percent"):
+            cases[f"changed {setting}"] = (
+                'saved.settings.enabled=false' if setting == "enabled"
+                else f"saved.settings.{setting}=saved.settings.{setting}+1",
+                "Space Age worker terms or startup settings changed",
+            )
+        for case, (mutation, message) in cases.items():
+            with self.subTest(case=case):
+                lua = self.older_world("f210")
+                self.enable_space_age(lua, "2.1.24")
+                lua.globals().checkpoint_case = case
+                lua.globals().expected_refusal = message
+                lua.execute(r'''
+                  local checkpoint = require("research.worker_storage_checkpoint")
+                  local helper,mir = checkpoint.preparation_mod,"more-infinite-research"
+                  local successor = script.active_mods[mir]
+                  if checkpoint_case ~= "uninvested" then
+                    seed_owner()
+                    player.research_queue={CANONICAL,CANONICAL,OTHER}
+                    player.research_progress=.36
+                  else
+                    player.research_queue={OTHER}
+                    player.research_progress=.42
+                  end
+                  uninvested.technologies[CANONICAL].enabled=false
+                  uninvested.technologies[CANONICAL].visible_when_disabled=false
+                  for _,force in pairs(game.forces) do
+                    local worker=force.technologies[CANONICAL]
+                    worker.research_unit_energy=worker.prototype.research_unit_energy
+                    worker.research_unit_ingredients=worker.prototype.research_unit_ingredients
+                    local other=force.technologies[OTHER]
+                    other.research_unit_count=240
+                    other.research_unit_energy=1800
+                    other.research_unit_ingredients={{name="automation-science-pack",amount=1}}
+                  end
+                  settings={startup={}}
+                  for name,value in pairs{
+                    enable=true, ["cost-base"]=200, ["cost-linear-increment"]=0, ["cost-growth"]=1.5,
+                    ["max-level"]=0, ["research-time"]=60, ["effect-per-level"]=1,
+                  } do
+                    settings.startup["mir-"..name.."-worker-robots-storage"]={value=value}
+                  end
+                  game.tick,game.tick_paused=200,false
+                  script.active_mods[mir]="4.7.21003"
+                  script.active_mods.EditorExtensions="2.7.1"
+                  local saved=checkpoint.capture_published_space_age(function(_,technology) return technology.saved_progress end)
+                  saved.source_mods=copy(script.active_mods)
+                  assert(saved.purpose=="published473-space-age" and saved.formula==nil)
+                  assert(saved.settings.base_cost==200 and saved.settings.max_level==0)
+                  assert(not saved.forces[uninvested.index].enabled and not saved.forces[uninvested.index].visible)
+                  script.active_mods[mir]=successor
+                  script.active_mods[helper]=checkpoint.preparation_version
+                  local reads=0
+                  remote={interfaces={[helper]={checkpoint=true}},call=function(name,method)
+                    assert(name==helper and method=="checkpoint")
+                    reads=reads+1
+                    return copy(saved)
+                  end}
+                  local event=older_event("4.7.21003")
+                  event.mod_startup_settings_changed=true
+                ''' + mutation + r'''
+                  local before=all_frames()
+                  writes=0
+                  local ok,plan=pcall(history.default_owner_preflight,event,nil,true)
+                  assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+                  if expected_refusal then
+                    assert(not ok and tostring(plan):find(expected_refusal,1,true),tostring(plan))
+                    return
+                  end
+                  assert(ok,plan)
+                  assert(plan.record.producer.kind=="published473-prepared-space-age")
+                  if checkpoint_case=="later force mutation" then
+                    after_first_level_write(player.technologies[ORDINARY],function()
+                      saved.forces[detached.index].saved_progress=.71
+                    end)
+                    local applied,reason=pcall(history.default_owner_apply,plan)
+                    assert(not applied and tostring(reason):find("checkpoint changed during native transfer",1,true),tostring(reason))
+                    assert(same(frame(detached),before[detached.index]) and storage[OWNER_KEY]==nil)
+                    return
+                  end
+                  assert(history.default_owner_apply(plan))
+                  for _,force in pairs(game.forces) do
+                    local after,old=frame(force),before[force.index]
+                    local expected_queue={}
+                    for i,name in ipairs(old.queue) do expected_queue[i]=name==CANONICAL and ORDINARY or name end
+                    assert(after.owner.level==old.source.level and after.owner.count==old.source.count)
+                    assert(after.owner.enabled==old.source.enabled and after.owner.visible==old.source.visible)
+                    assert(after.owner.saved==old.source.saved and after.progress==old.progress)
+                    assert(after.other_saved==old.other_saved and after.bonus==old.bonus and same(after.queue,expected_queue))
+                  end
+                  local settled,prior_reads=all_frames(),reads
+                  script.active_mods[helper]=nil
+                  writes=0
+                  history.default_owner_on_load()
+                  history.default_owner_on_load()
+                  assert(writes==0 and same(settled,all_frames()) and reads==prior_reads)
+                ''')
+
     def test_472_se_uncapped_worker_requires_preparation(self):
         lua = self.published472_se_world()
         lua.execute(r'''

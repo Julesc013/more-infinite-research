@@ -17,6 +17,8 @@ VERSION = "0.1.0"
 CHECKPOINT = "research/worker_storage_checkpoint.lua"
 NATIVE_QUEUE = "research/native_research_queue.lua"
 CREDIT_CONTRACTS = "research/native_credit_contracts.lua"
+WORKER_CONTRACT = "research/worker_storage_contract.lua"
+SPACE_AGE_MODS = ("base", "elevated-rails", "quality", "recycler", "space-age")
 
 
 def build(save, witness_path, output, previous_formula=None, *, factorio_log=None):
@@ -30,9 +32,21 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         proof = verify_save(save, json.loads(witness_bytes.decode("utf-8-sig")))
         evidence = {"witness_sha256": sha256(witness_bytes).hexdigest()}
     selection = {name: row["version"] for name, row in proof["mods"].items()}
-    if (proof["engine"] != "2.0.77" or selection.get("more-infinite-research") != "4.7.20002"
-            or selection.get("space-exploration") != "0.7.57"):
-        raise ValueError("expected the published MIR 4.7.20002 and Space Exploration 0.7.57 predecessor on Factorio 2.0.77")
+    engine = proof["engine"]
+    mir = selection.get("more-infinite-research")
+    if engine == "2.0.77" and mir == "4.7.20002" and selection.get("space-exploration") == "0.7.57":
+        factorio_version = "2.0"
+        dependencies = ["base = 2.0.77", "more-infinite-research >= 4.7.20002", "space-exploration = 0.7.57"]
+    elif (engine in ("2.1.24", "2.1.25") and mir == "4.7.21003"
+          and all(selection.get(name) == engine for name in SPACE_AGE_MODS)):
+        if previous_formula is not None:
+            raise ValueError("previous-formula preparation is available only for Space Exploration on Factorio 2.0.77")
+        factorio_version = "2.1"
+        dependencies = [f"{name} = {engine}" for name in SPACE_AGE_MODS]
+        dependencies.append("more-infinite-research >= 4.7.21003")
+    else:
+        raise ValueError("expected the published MIR 4.7.20002 Space Exploration predecessor on Factorio 2.0.77 "
+                         "or MIR 4.7.21003 with synchronized official Space Age mods on Factorio 2.1.24 or 2.1.25")
     if NAME in selection:
         raise ValueError("start with the original save before worker preparation")
     if not all(name.isprintable() and version.isprintable() for name, version in selection.items()):
@@ -45,8 +59,7 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
     ) + "}\n"
     info = {
         "name": NAME, "version": VERSION, "title": "MIR Worker Storage Preparation",
-        "author": "Julesc013", "factorio_version": "2.0",
-        "dependencies": ["base = 2.0.77", "more-infinite-research >= 4.7.20002", "space-exploration = 0.7.57"],
+        "author": "Julesc013", "factorio_version": factorio_version, "dependencies": dependencies,
     }
     root = f"{NAME}_{VERSION}"
     buffer = BytesIO()
@@ -58,6 +71,7 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
             CHECKPOINT: (ROOT / "source" / CHECKPOINT).read_bytes(),
             NATIVE_QUEUE: (ROOT / "source" / NATIVE_QUEUE).read_bytes(),
             CREDIT_CONTRACTS: (ROOT / "source" / CREDIT_CONTRACTS).read_bytes(),
+            WORKER_CONTRACT: (ROOT / "source" / WORKER_CONTRACT).read_bytes(),
             "LICENSE": (ROOT / "source/LICENSE").read_bytes(),
         }
         if previous_formula is not None:
@@ -85,7 +99,7 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("save", type=Path, help="Protected Factorio 2.0.77 predecessor")
+    parser.add_argument("save", type=Path, help="Protected Factorio predecessor save")
     evidence = parser.add_mutually_exclusive_group(required=True)
     evidence.add_argument("--witness", type=Path, help="Mod versions and data checksums from the original native setup")
     evidence.add_argument("--factorio-log", type=Path, help="Startup log from the original mod selection")

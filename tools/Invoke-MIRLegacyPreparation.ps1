@@ -1,4 +1,4 @@
-# Prepare a separate copy under the original Factorio 2.0.77 configuration.
+# Prepare a separate copy under its verified original Factorio configuration.
 [CmdletBinding()]
 param(
   [Parameter(Mandatory)][string]$OriginalSave,
@@ -22,7 +22,9 @@ $saveHash=Get-MIRImmutableInputSha256 -Path $original.FullName
 $engine=(Resolve-Path -LiteralPath $FactorioBin).Path
 $engineData=Join-Path (Get-Item -LiteralPath $engine).Directory.Parent.Parent.FullName 'data'
 $engineIdentity=Get-MIRDirectLibraryStartupEngineIdentity -FactorioBin $engine -EngineDataDirectory $engineData
-if($engineIdentity.base_version -cne '2.0.77'){throw 'Use the Factorio 2.0.77 installation that produced the protected save.'}
+if($engineIdentity.base_version -cnotin @('2.0.77','2.1.24','2.1.25')){
+  throw 'Use the exact Factorio 2.0.77, 2.1.24 or 2.1.25 installation that produced the protected save.'
+}
 $library=(Resolve-Path -LiteralPath $ArchiveLibrary).Path
 $budget=[Math]::Ceiling((2 * $original.Length)/1MB)+64
 if($budget -gt 8192){throw 'The protected save exceeds the preparation output bound.'}
@@ -42,10 +44,21 @@ function Invoke-PreparationPython([string]$Script,[string[]]$Arguments) {
 $settings=Join-Path $ctx.root 'recovered-startup.dat'
 $saved=Invoke-PreparationPython $reader @($original.FullName,'--write-saved-startup',$settings)
 if($saved.engine -cne $engineIdentity.base_version -or $saved.save_sha256.ToUpperInvariant() -cne $saveHash `
-    -or -not $saved.mods.Contains('more-infinite-research') `
-    -or -not $saved.mods.Contains('space-exploration') -or $saved.mods['more-infinite-research'].version -cne '4.7.20002' `
-    -or $saved.mods['space-exploration'].version -cne '0.7.57' -or $saved.mods.Contains('mir-worker-storage-preparation')){
-  throw 'Use an untouched MIR 4.7.20002 and Space Exploration 0.7.57 predecessor save.'
+    -or -not $saved.mods.Contains('more-infinite-research') -or $saved.mods.Contains('mir-worker-storage-preparation')){
+  throw 'Use an untouched predecessor save and its exact Factorio installation.'
+}
+$mirVersion=$saved.mods['more-infinite-research'].version
+if($saved.engine -ceq '2.0.77'){
+  if($mirVersion -cne '4.7.20002' -or -not $saved.mods.Contains('space-exploration') -or $saved.mods['space-exploration'].version -cne '0.7.57'){
+    throw 'Use an untouched MIR 4.7.20002 and Space Exploration 0.7.57 predecessor save.'
+  }
+}else{
+  if($mirVersion -cne '4.7.21003'){throw 'Use an untouched MIR 4.7.21003 Space Age predecessor save.'}
+  foreach($name in @('base','elevated-rails','quality','recycler','space-age')){
+    if(-not $saved.mods.Contains($name) -or $saved.mods[$name].version -cne $saved.engine){
+      throw "The predecessor must include $name at Factorio $($saved.engine)."
+    }
+  }
 }
 $working=Join-Path $ctx.root 'protected-copy.zip'
 $rows=@($saved.mods.GetEnumerator() | ForEach-Object {
@@ -174,7 +187,8 @@ try{
 
 $prepared=Join-Path $prepareDir 'saves/mir-prepared.zip'
 $preparedRoster=Invoke-PreparationPython $reader @($prepared,'--list-saved-mods')
-if($preparedRoster.mods.Count -ne $saved.mods.Count+1 -or -not $preparedRoster.mods.Contains('mir-worker-storage-preparation') `
+if($preparedRoster.engine -cne $saved.engine -or $preparedRoster.mods.Count -ne $saved.mods.Count+1 `
+    -or -not $preparedRoster.mods.Contains('mir-worker-storage-preparation') `
     -or $preparedRoster.mods['mir-worker-storage-preparation'].version -cne '0.1.0'){
   throw 'The new save does not record the preparation helper.'
 }

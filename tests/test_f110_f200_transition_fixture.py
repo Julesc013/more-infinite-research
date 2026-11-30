@@ -249,6 +249,71 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
           end
         ''', checkpoint.as_posix(), credit_contracts.as_posix(), control.as_posix())
 
+    def test_private_space_age_preparation_captures_worker_only_and_is_inactive_on_successor(self):
+        checkpoint = ROOT / "source/research/worker_storage_checkpoint.lua"
+        control = ROOT / "tools/worker_storage_preparation.lua"
+        self.lua.execute(r'''
+          local checkpoint_path, control_path = ...
+          local mir, helper = "more-infinite-research", "mir-worker-storage-preparation"
+          local original = {base="2.1.24", ["elevated-rails"]="2.1.24", quality="2.1.24",
+            recycler="2.1.24", ["space-age"]="2.1.24", [mir]="4.7.21003", editor="2.7.1"}
+          local active = {[helper]="0.1.0"}
+          for name, version in pairs(original) do active[name] = version end
+          local id = "worker-robots-storage-4"
+          local science = {{name="automation-science-pack", amount=1}}
+          local prototype = {level=4, max_level=4294967295, research_unit_count_formula="675*1.5^(L-4)",
+            research_unit_energy=3600, research_unit_ingredients=science, ignore_tech_cost_multiplier=false,
+            prerequisites={{name="worker-robots-storage-3"}},
+            effects={{type="worker-robot-storage", modifier=1, hidden=false}}}
+          local worker = {name=id, level=5, researched=false, saved_progress=0,
+            research_unit_count=1012, research_unit_energy=3600, research_unit_ingredients=science,
+            prototype=prototype, enabled=true, visible_when_disabled=false}
+          local force = {index=1, name="player", worker_robots_storage_bonus=4, technologies={[id]=worker},
+            research_queue={worker}, current_research=worker, research_progress=.375}
+          local startup = {}
+          for suffix, value in pairs({enable=true, ["cost-base"]=200, ["cost-linear-increment"]=0,
+            ["cost-growth"]=1.5, ["max-level"]=0, ["research-time"]=60, ["effect-per-level"]=1}) do
+            startup["mir-" .. suffix .. "-worker-robots-storage"] = {value=value}
+          end
+          local callback, inspect
+          local env = setmetatable({game={tick=110, tick_paused=false, forces={force}}, storage={},
+            log=function() end, settings={startup=startup}, prototypes={technology={[id]=prototype}},
+            script={active_mods=active, on_configuration_changed=function() end},
+            commands={add_command=function(name, help, command)
+              assert(name=="mir-prepare-legacy-worker" and help:find("<prepare|cancel>",1,true))
+              callback=command end},
+            remote={add_interface=function(name, entries) assert(name==helper); inspect=entries.checkpoint end}}, {__index=_G})
+          local checkpoint = assert(loadfile(checkpoint_path, "t", env))()
+          env.require = function(name)
+            if name=="profile" then return original end
+            if name=="research.worker_storage_checkpoint" then return checkpoint end
+            assert(name=="research.native_credit_contracts")
+            return {paid_family_ids=function() error("Space Age worker preparation has no recipe-credit authority") end}
+          end
+          assert(loadfile(control_path, "t", env))()
+          active.editor="2.7.2"
+          callback{parameter="prepare"}
+          assert(inspect()==nil and not env.game.tick_paused)
+          active.editor=original.editor
+          callback{parameter="prepare"}
+          local saved=assert(inspect())
+          assert(env.game.tick_paused and saved.purpose=="published473-space-age" and saved.source_mods==original)
+          assert(saved.formula==nil and saved.native_credit_source==nil and saved.fingerprint:find("worker-storage-1",1,true))
+          assert(saved.settings.enabled and saved.settings.max_level==0)
+          local frame=saved.forces[1]
+          assert(frame.enabled and not frame.visible and frame.bonus==4 and frame.current_progress==.375)
+          assert(frame.queue[1]==id and force.current_research==worker and force.research_progress==.375)
+          callback{parameter="cancel"}
+          assert(inspect()==nil and not env.game.tick_paused)
+          callback{parameter="prepare"}
+          saved=assert(inspect())
+          callback=nil
+          active[mir]="5.0.21033"
+          assert(loadfile(control_path, "t", env))()
+          assert(callback==nil and inspect().fingerprint==saved.fingerprint)
+          assert(inspect().forces[1].current_progress==saved.forces[1].current_progress)
+        ''', checkpoint.as_posix(), control.as_posix())
+
     def f110_effects(self):
         direct = json.loads((ROOT / "tests/fixtures/historical-direct-native-oracle.json").read_text(encoding="utf-8"))
         continuations = json.loads((ROOT / "tests/fixtures/historical-continuation-native-oracle.json").read_text(encoding="utf-8"))
