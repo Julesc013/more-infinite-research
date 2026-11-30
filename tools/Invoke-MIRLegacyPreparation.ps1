@@ -65,7 +65,7 @@ $serverSettings.description=''
 $serverSettings.visibility=@{public=$false;lan=$false}
 foreach($field in @('username','password','token','game_password')){$serverSettings[$field]=''}
 $serverSettings.require_user_verification=$false
-$serverSettings.auto_pause=$false
+$serverSettings.auto_pause=$true
 $serverSettings.autosave_interval=0
 $serverSettings.max_players=1
 [IO.File]::WriteAllText($server,($serverSettings | ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))
@@ -91,6 +91,7 @@ function Invoke-PreparationPhase([string]$Directory,[object[]]$Mods,[Collections
     $arguments+=@('--start-server',$working,'--bind','127.0.0.1','--port',[string]$port,'--server-settings',$server,
       '--rcon-bind',"127.0.0.1:$rconPort",'--rcon-password',$password)
     $target=Join-Path $Directory 'saves/mir-prepared.zip'
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $target))
     $verification=@{python=$Python;reader=$reader;original=$original.FullName;rcon=$rconHelper}
     $state=@{sent=$false;saving=$false}
     $done={
