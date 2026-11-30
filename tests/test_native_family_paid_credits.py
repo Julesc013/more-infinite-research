@@ -1875,7 +1875,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                 ''')
 
     def test_prepared_se_checks_detached_recipe_work_before_any_credit_write(self):
-        for change in ("unchanged", "forgot-progress", "changed-level", "queued", "malformed", "stale"):
+        for change in ("unchanged", "forgot-progress", "changed-level", "queued", "malformed", "unexpected", "stale"):
             with self.subTest(change=change):
                 self.setUp()
                 self._prepared_se_credit_world()
@@ -1902,7 +1902,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   if change=="forgot-progress" then last.saved_progress=0
                   elseif change=="changed-level" then prepared.families[processing].detached[2].level=15
                   elseif change=="queued" then second.research_queue={last};second.current_research=last
-                  elseif change=="malformed" then prepared.families[processing].detached[2]=false end
+                  elseif change=="malformed" then prepared.families[processing].detached[2]=false
+                  elseif change=="unexpected" then prepared.families[processing].detached={} end
                   local ok, result=pcall(native_credits.preflight_family_transition,event,nil,nil,prepared)
                   if change=="stale" then
                     assert(ok,result)
@@ -1920,7 +1921,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     close(own_contribution(force,lds,"low-density-structure"),1.5)
                     close(own_contribution(second,processing,"se-processing-unit-holmium"),1.5)
                   else
-                    assert(not ok and tostring(result):find("prepared detached recipe research changed",1,true),result)
+                    assert(not ok and tostring(result):find("prepared detached recipe research changed",1,true),tostring(result))
                   end
                 ''')
 
