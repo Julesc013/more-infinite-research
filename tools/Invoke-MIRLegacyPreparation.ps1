@@ -28,10 +28,6 @@ if($engineIdentity.base_version -cnotin @('2.0.77','2.1.24','2.1.25')){
 $library=(Resolve-Path -LiteralPath $ArchiveLibrary).Path
 $budget=[Math]::Ceiling((2 * $original.Length)/1MB)+64
 if($budget -gt 8192){throw 'The protected save exceeds the preparation output bound.'}
-$ctx=New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot $OutputRoot -UseExactOutputRoot `
-  -ExpectedPeakMemoryMiB 4096 -MaxNewOutputMiB $budget -LibraryRoot $library `
-  -LinuxStoragePlanPath $LinuxStoragePlanPath -LinuxStoragePlanSha256 $LinuxStoragePlanSha256
-
 $reader=Join-Path $repo 'tools/read_save_mod_checksums.py'
 $builder=Join-Path $repo 'tools/build_worker_storage_preparation.py'
 function Invoke-PreparationPython([string]$Script,[string[]]$Arguments) {
@@ -40,9 +36,7 @@ function Invoke-PreparationPython([string]$Script,[string[]]$Arguments) {
   ($output -join "`n") | ConvertFrom-Json -AsHashtable -ErrorAction Stop
 }
 
-[void][IO.Directory]::CreateDirectory($ctx.root)
-$settings=Join-Path $ctx.root 'recovered-startup.dat'
-$saved=Invoke-PreparationPython $reader @($original.FullName,'--write-saved-startup',$settings)
+$saved=Invoke-PreparationPython $reader @($original.FullName,'--list-saved-mods')
 if($saved.engine -cne $engineIdentity.base_version -or $saved.save_sha256.ToUpperInvariant() -cne $saveHash `
     -or -not $saved.mods.Contains('more-infinite-research') -or $saved.mods.Contains('mir-worker-storage-preparation')){
   throw 'Use an untouched predecessor save and its exact Factorio installation.'
@@ -62,13 +56,21 @@ if($saved.engine -ceq '2.0.77'){
     }
   }
 }
-$working=Join-Path $ctx.root 'protected-copy.zip'
 $rows=@($saved.mods.GetEnumerator() | ForEach-Object {
   [pscustomobject]@{name=$_.Key;version=$_.Value.version;enabled=$true}
 })
 $hashes=Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData `
   -BaseRows $rows -MirArchive $null
-$settingsHash=$saved.settings_sha256.ToUpperInvariant()
+
+$ctx=New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot $OutputRoot -UseExactOutputRoot `
+  -ExpectedPeakMemoryMiB 4096 -MaxNewOutputMiB $budget -LibraryRoot $library `
+  -LinuxStoragePlanPath $LinuxStoragePlanPath -LinuxStoragePlanSha256 $LinuxStoragePlanSha256
+[void][IO.Directory]::CreateDirectory($ctx.root)
+$settings=Join-Path $ctx.root 'recovered-startup.dat'
+$recovered=Invoke-PreparationPython $reader @($original.FullName,'--write-saved-startup',$settings)
+if($recovered.save_sha256.ToUpperInvariant() -cne $saveHash){throw 'The protected save changed before preparation.'}
+$settingsHash=$recovered.settings_sha256.ToUpperInvariant()
+$working=Join-Path $ctx.root 'protected-copy.zip'
 $witnessDir=Join-Path $ctx.root 'witness'
 $prepareDir=Join-Path $ctx.root 'prepare'
 $server=Join-Path $ctx.root 'server.json'

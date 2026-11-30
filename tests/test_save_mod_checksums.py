@@ -359,10 +359,20 @@ class SaveModChecksumControls(unittest.TestCase):
 function Get-MIRImmutableInputSha256($Path) { (Get-FileHash -LiteralPath $Path).Hash }
 function Get-MIRDirectLibraryStartupEngineIdentity($FactorioBin,$EngineDataDirectory) { @{base_version='2.0.77'} }
 function New-MIRNativeProbeResourceContext($RepoRoot,$OutputRoot,[switch]$UseExactOutputRoot,
-    $ExpectedPeakMemoryMiB,$MaxNewOutputMiB,$LibraryRoot,$LinuxStoragePlanPath,$LinuxStoragePlanSha256) { @{root=$OutputRoot;policy=@{}} }
+    $ExpectedPeakMemoryMiB,$MaxNewOutputMiB,$LibraryRoot,$LinuxStoragePlanPath,$LinuxStoragePlanSha256) {
+    switch (Split-Path -Leaf $LibraryRoot) {
+        'missing' { throw 'test memory refusal' }
+        'memory' { throw 'test memory refusal' }
+        'occupied' {
+            [void][IO.Directory]::CreateDirectory($OutputRoot)
+            Set-Content -LiteralPath (Join-Path $OutputRoot 'protected-copy.zip') -Value 'other owner'
+        }
+    }
+    @{root=$OutputRoot;policy=@{}}
+}
 function Get-MIRDirectLibraryStartupArchiveHashes($LibraryDirectory,$EngineDataDirectory,$BaseRows,$MirArchive) {
-    if ((Split-Path -Leaf $LibraryDirectory) -ceq 'occupied') {
-        Set-Content -LiteralPath (Join-Path $ctx.root 'protected-copy.zip') -Value 'other owner'
+    if ((Split-Path -Leaf $LibraryDirectory) -ceq 'missing') {
+        throw 'test required archive missing'
     }
     @{}
 }
@@ -380,7 +390,7 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
     throw 'test native refusal'
 }
 """, encoding="utf-8")
-        for case in ("refused", "occupied"):
+        for case in ("missing", "memory", "refused", "occupied"):
             with self.subTest(case=case):
                 archives = root / case
                 archives.mkdir()
@@ -392,6 +402,12 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                 result = subprocess.run(command, capture_output=True, text=True, timeout=30)
                 self.assertNotEqual(0, result.returncode)
                 self.assertEqual(original, self.path.read_bytes())
+                if case in ("missing", "memory"):
+                    expected = "test required archive missing" if case == "missing" else "test memory refusal"
+                    self.assertIn(expected, result.stderr)
+                    self.assertFalse(output.exists())
+                    self.assertEqual([], list(archives.iterdir()))
+                    continue
                 self.assertTrue((output / "recovered-startup.dat").is_file(), result.stderr)
                 working = output / "protected-copy.zip"
                 if case == "refused":
