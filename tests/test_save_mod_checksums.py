@@ -3,6 +3,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
@@ -227,6 +228,71 @@ class SaveModChecksumControls(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             build(self.path, witness_path, output)
         self.assertEqual(self.path.read_bytes(), original)
+
+    def test_local_preparation_discards_only_its_working_copy_after_refusal(self):
+        pwsh = shutil.which("pwsh")
+        if not pwsh:
+            self.skipTest("PowerShell 7 is unavailable")
+        self.write_map(HEADER + b"\x03" + BASE + MIR + SE + STOCK + SAVED_STARTUP)
+        original = self.path.read_bytes()
+        root = self.path.parent
+        ps_library = root / "tools/lib/validation"
+        ps_library.mkdir(parents=True)
+        for tool in ("read_save_mod_checksums.py", "read_mod_settings_dat.py", "write_mod_settings_dat.py"):
+            shutil.copyfile(ROOT / "tools" / tool, root / "tools" / tool)
+        engine_root = root / "engine"
+        engine = engine_root / "bin/x64/factorio"
+        engine.parent.mkdir(parents=True)
+        engine.touch()
+        (engine_root / "data").mkdir()
+        (engine_root / "data/server-settings.example.json").write_text("{}", encoding="utf-8")
+        (ps_library / "DirectLibraryStartupMeasurement.ps1").write_text(r"""
+function Get-MIRImmutableInputSha256($Path) { (Get-FileHash -LiteralPath $Path).Hash }
+function Get-MIRDirectLibraryStartupEngineIdentity($FactorioBin,$EngineDataDirectory) { @{base_version='2.0.77'} }
+function New-MIRNativeProbeResourceContext($RepoRoot,$OutputRoot,[switch]$UseExactOutputRoot,
+    $ExpectedPeakMemoryMiB,$MaxNewOutputMiB,$LibraryRoot,$LinuxStoragePlanPath,$LinuxStoragePlanSha256) { @{root=$OutputRoot;policy=@{}} }
+function Get-MIRDirectLibraryStartupArchiveHashes($LibraryDirectory,$EngineDataDirectory,$BaseRows,$MirArchive) {
+    if ((Split-Path -Leaf $LibraryDirectory) -ceq 'occupied') {
+        Set-Content -LiteralPath (Join-Path $ctx.root 'protected-copy.zip') -Value 'other owner'
+    }
+    @{}
+}
+function New-MIRDirectLibraryStartupConfig($Path,$EngineDataDirectory,$WriteDataDirectory) {}
+function Start-MIRLibraryActivation($LibraryDirectory,$EngineDataDirectory,$ProfilePath,$ArchiveHashes,
+    $SettingsMode,$SettingsPath,$SettingsSha256,$LibraryLock) { @{} }
+function Add-MIRNativeProbeLibraryActivation($Context,$Activation) {}
+function Assert-MIRLibraryLaunch($Activation,$FactorioBin,$Arguments,$WriteStoragePolicy) {}
+function Complete-MIRLibraryActivation($Activation) {
+    Set-Content -LiteralPath (Join-Path $ctx.root 'library-restored.txt') -Value 'restored'
+}
+function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$TimeoutSeconds,$CompletionPredicate) {
+    if ((Get-FileHash -LiteralPath $working).Hash -cne $saveHash) { throw 'Missing protected working copy' }
+    Set-Content -LiteralPath (Join-Path $Context.root 'witness/factorio-current.log') -Value 'native refusal'
+    throw 'test native refusal'
+}
+""", encoding="utf-8")
+        for case in ("refused", "occupied"):
+            with self.subTest(case=case):
+                archives = root / case
+                archives.mkdir()
+                output = root / f"output-{case}"
+                command = [pwsh, "-NoProfile", "-File", str(ROOT / "tools/Invoke-MIRLegacyPreparation.ps1"),
+                           "-OriginalSave", str(self.path), "-FactorioBin", str(engine),
+                           "-ArchiveLibrary", str(archives), "-OutputRoot", str(output),
+                           "-RepoRoot", str(root), "-Python", sys.executable]
+                result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+                self.assertNotEqual(0, result.returncode)
+                self.assertEqual(original, self.path.read_bytes())
+                self.assertTrue((output / "recovered-startup.dat").is_file(), result.stderr)
+                working = output / "protected-copy.zip"
+                if case == "refused":
+                    self.assertIn("test native refusal", result.stderr)
+                    self.assertFalse(working.exists())
+                    self.assertEqual("native refusal", (output / "witness/factorio-current.log").read_text().strip())
+                    self.assertTrue((output / "library-restored.txt").is_file())
+                else:
+                    self.assertEqual("other owner", working.read_text().strip())
+                    self.assertFalse((output / "witness").exists())
 
 
 if __name__ == "__main__":
