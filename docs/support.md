@@ -82,9 +82,9 @@ Use the normal save-loading procedure for ordinary MIR updates within the same F
 
 ### Preparing a Space Exploration save
 
-For MIR 4.7.2 saves on Factorio 2.0.77 with Space Exploration 0.7.57, the verified preparation route used a worker robot storage maximum of 10 and default values for the other worker settings. If `MIR-CREDIT-HISTORY` directs you here, use your original save and Factorio startup log to build the preparation mod. It records which recipes your research applied to and the terms of unfinished research while the old mods are loaded. Prepare a copy using the original archives and startup settings. Keep that selection when opening the paused copy with the supported MIR5 package. Check earned bonuses and unfinished research before saving the successor separately. [Witnessed save preparation](development.md#prepare-a-witnessed-legacy-worker-save)
+For MIR 4.7.20002 saves on Factorio 2.0.77 with Space Exploration 0.7.57, a controlled replay used a worker robot storage maximum of 10 and default values for the other worker settings. If `MIR-CREDIT-HISTORY` directs you here, prepare a copy with your original save and exact old mod ZIPs. The local command recovers the saved startup settings and records which recipes your paid research applied to while the old mods are loaded. The save stays on your machine. Keep the recovered settings, original add-ons and preparation ZIP when opening the paused copy with MIR 5.0.20032. Check earned bonuses, unfinished research and the queue before saving the successor separately. [Local and manual preparation](development.md#prepare-a-witnessed-legacy-worker-save) · [Verified replay and its scope](progress.md#local-preparation-of-the-protected-foundry-save)
 
-If the original startup log is gone, the save can still list the mod versions it used. Use that list to recover the old selection and verify a fresh startup log before preparing a save copy. [Find and check the saved mod versions](development.md#prepare-a-witnessed-legacy-worker-save)
+If you need to locate the old ZIPs, read the saved mod versions from the original save. The manual procedure verifies a fresh startup log before preparing the copy. [Find and check the saved mod versions](development.md#manual-preparation)
 
 ### Productivity providers and preferences
 
