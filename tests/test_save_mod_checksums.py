@@ -1,4 +1,4 @@
-"""Independent Factorio 2.0.77 save configuration controls."""
+"""Independent controls for the supported Factorio save configurations."""
 
 from hashlib import sha256
 import json
@@ -82,6 +82,64 @@ class SaveModChecksumControls(unittest.TestCase):
             "save_sha256": sha256(original).hexdigest(),
         })
         self.assertEqual(self.path.read_bytes(), original)
+
+    def test_factorio_21_save_verifies_matching_roster_and_recovers_startup_settings(self):
+        for patch, revision in ((24, 1), (25, 10)):
+            with self.subTest(patch=patch):
+                engine = f"2.1.{patch}"
+                header = struct.pack("<4H", 2, 1, patch, revision) + HEADER[8:]
+                base = b"\x04base" + bytes((2, 1, patch)) + bytes.fromhex("869c0570")
+                self.write_map(header + b"\x03" + base + MIR + FIXTURE + STOCK + STOCK + SAVED_STARTUP)
+                original = self.path.read_bytes()
+                roster = WITNESS | {"base": {"version": engine, "data_checksum": 1879415942}}
+                expected = {"engine": engine, "mods": roster, "save_sha256": sha256(original).hexdigest()}
+                self.assertEqual(verify_save(self.path, roster), expected)
+                self.assertEqual(inspect_save(self.path), expected | {"evidence": "saved-mod-roster-only"})
+
+                log = self.path.with_name("startup.log")
+                log.write_bytes(STARTUP_LOG.replace(b"2.0.77", engine.encode("ascii")))
+                self.assertEqual(verify_save_log(self.path, log), expected | {
+                    "factorio_log_sha256": sha256(log.read_bytes()).hexdigest(),
+                })
+                output = self.path.with_name(f"recovered-{patch}.dat")
+                record = write_saved_startup(self.path, output)
+                self.assertEqual(record["settings_format"], "2.1.23")
+                self.assertEqual(decode(output.read_bytes()), {
+                    "engine": "2.1.23", "startup": {"cap": 10, "label": ""},
+                })
+                self.assertEqual(self.path.read_bytes(), original)
+
+    def test_factorio_21_witness_must_match_patch_and_map_revision_must_be_known(self):
+        base = b"\x04base\x02\x01\x18" + bytes.fromhex("869c0570")
+        body = HEADER[8:] + b"\x03" + base + MIR + FIXTURE + STOCK
+        self.write_map(struct.pack("<4H", 2, 1, 24, 1) + body)
+        log = self.path.with_name("startup.log")
+        log.write_bytes(STARTUP_LOG.replace(b"2.0.77", b"2.1.25"))
+        with self.assertRaisesRegex(ValueError, "save requires Factorio 2.1.24 but witness used 2.1.25"):
+            verify_save_log(self.path, log)
+
+        self.write_map(struct.pack("<4H", 2, 1, 24, 0) + body)
+        output = self.path.with_name("recovered.dat")
+        with self.assertRaisesRegex(ValueError, "unsupported Factorio map version"):
+            write_saved_startup(self.path, output)
+        self.assertFalse(output.exists())
+
+    def test_factorio_21_witness_does_not_authorize_the_factorio_20_preparation_helper(self):
+        header = struct.pack("<4H", 2, 1, 24, 1) + HEADER[8:]
+        base = b"\x04base\x02\x01\x18" + bytes.fromhex("869c0570")
+        self.write_map(header + b"\x03" + base + MIR + SE + STOCK)
+        original = self.path.read_bytes()
+        witness = self.path.with_name("witness.json")
+        witness.write_text(json.dumps({
+            "base": {"version": "2.1.24", "data_checksum": 1879415942},
+            "more-infinite-research": WITNESS["more-infinite-research"],
+            "space-exploration": {"version": "0.7.57", "data_checksum": 67305985},
+        }), encoding="utf-8")
+        output = self.path.with_name("preparation")
+        with self.assertRaisesRegex(ValueError, "predecessor on Factorio 2.0.77"):
+            build(self.path, witness, output)
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertFalse(output.exists())
 
     def test_saved_roster_refuses_ambiguous_or_incomplete_mod_table(self):
         for suffix, message in (
@@ -171,7 +229,8 @@ class SaveModChecksumControls(unittest.TestCase):
                                  b"   2.892 Checksum of base:"),
              "unmatched loaded mod versions: injected"),
             (STARTUP_LOG.rpartition(b"   2.892")[0], "different row count"),
-            (STARTUP_LOG.replace(b"Factorio 2.0.77", b"Factorio 2.0.78"), "startup log"),
+            (STARTUP_LOG.replace(b"Factorio 2.0.77", b"Factorio 2.0.78"),
+             "save requires Factorio 2.0.77 but witness used 2.0.78"),
             (STARTUP_LOG + STARTUP_LOG, "one Factorio startup"),
             (STARTUP_LOG + b"   2.892 Checksum of editor: 0\n", "duplicate or invalid"),
         )

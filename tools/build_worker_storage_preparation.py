@@ -30,8 +30,9 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         proof = verify_save(save, json.loads(witness_bytes.decode("utf-8-sig")))
         evidence = {"witness_sha256": sha256(witness_bytes).hexdigest()}
     selection = {name: row["version"] for name, row in proof["mods"].items()}
-    if selection.get("more-infinite-research") != "4.7.20002" or selection.get("space-exploration") != "0.7.57":
-        raise ValueError("expected the published MIR 4.7.20002 and Space Exploration 0.7.57 predecessor")
+    if (proof["engine"] != "2.0.77" or selection.get("more-infinite-research") != "4.7.20002"
+            or selection.get("space-exploration") != "0.7.57"):
+        raise ValueError("expected the published MIR 4.7.20002 and Space Exploration 0.7.57 predecessor on Factorio 2.0.77")
     if NAME in selection:
         raise ValueError("start with the original save before worker preparation")
     if not all(name.isprintable() and version.isprintable() for name, version in selection.items()):
