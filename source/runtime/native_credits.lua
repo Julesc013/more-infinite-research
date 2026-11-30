@@ -765,7 +765,7 @@ end
 -- A failed configuration cannot open the Library's report exporter. Put the
 -- already-observed earning identity and transition in the ordinary error;
 -- do not allocate history, inspect the whole force, or guess the old mask.
-local function unknown_paid_mask(event, force, observation, queued, current)
+local function unknown_paid_mask(event, force, observation, queued, current, can_prepare)
   local function value(item)
     if type(item) == "string" then
       -- Escape bounded raw bytes so control characters and a split UTF8
@@ -797,8 +797,10 @@ local function unknown_paid_mask(event, force, observation, queued, current)
     "startup_changed=" .. value(startup_changed),
     "ledger=" .. (current and "present" or "absent"), "family_history=absent",
   }
-  family_failure("unknown first paid mask; restore original save and inputs; an independently known historical mask is required ["
-    .. table.concat(fields, " ") .. "]")
+  local recovery = can_prepare
+    and "Keep the original save. Follow Preparing a Space Exploration save in the MIR support guide to capture recipe research on a copy with the original mods and startup settings before upgrading."
+    or "Restore the original save and inputs. An independently known historical mask is required."
+  family_failure("unknown first paid mask. " .. recovery .. " [" .. table.concat(fields, " ") .. "]")
 end
 
 local function research_counts(force)
@@ -1212,7 +1214,9 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
           -- Unchanged engine/mod/settings inputs do not prove that a new MIR
           -- version emitted the old recipe mask. Only the known source masks
           -- above or a complete saved ledger can establish prior paid rights.
-          else unknown_paid_mask(event, force, observation, queued, current) end
+          else
+            unknown_paid_mask(event, force, observation, queued, current, context.prepared_legacy and not observation.private)
+          end
           payable, pending = prior_included, invested_count
         end
         local offset = observation.offset + ((prior_included and 1 or 0) - (observation.included and 1 or 0)) * observation.completed

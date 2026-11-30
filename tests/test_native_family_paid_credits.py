@@ -745,6 +745,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
             "startup_changed=true", "ledger=absent", "family_history=absent"}) do
             assert(message:find(text,1,true),"copied error omits "..text..": "..message)
           end
+          assert(not message:find("Preparing a Space Exploration save",1,true))
           assert(storage.mir_native_credits==nil,"diagnostics allocated credit state")
           assert(force.research_queue==queue and force.current_research==main
             and main.saved_progress==.27 and force.research_progress==.42)
@@ -1786,7 +1787,9 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                 self.lua.execute(r'''
                   local lds, cast = "research_low_density_structure", "casting-low-density-structure"
                   if paid_casting then prepared.families[lds].effects[cast]=.1 end
-                  assert(not pcall(native_credits.preflight_family_transition,event))
+                  local ok, message=pcall(native_credits.preflight_family_transition,event)
+                  assert(not ok and tostring(message):find("Preparing a Space Exploration save",1,true), message)
+                  assert(tostring(message):find("MIR-CREDIT-HISTORY",1,true), message)
                   assert(next(storage)==nil)
                   local plan=native_credits.preflight_family_transition(event,nil,nil,prepared)
                   assert(next(storage)==nil)
