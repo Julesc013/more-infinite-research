@@ -223,6 +223,7 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               assert(row.invested and row.effects["se-low-density-structure-beryllium"]==.1)
               assert(row.effects["casting-low-density-structure"]==nil and families.research_plastic==false)
               assert(row.terms.formula==paid_prototype.research_unit_count_formula and row.terms.science["automation-science-pack"]==1)
+              assert(row.completed[1]==15)
               assert(row.detached[1].level==16 and row.detached[1].progress==.27)
               assert(state.forces[1].queued_saved[paid_id]==nil and force.technologies[paid_id].saved_progress==.27)
             else
