@@ -3070,9 +3070,12 @@ local function apply_retired_gate_settlement(plan)
   -- Legacy prepared quota commit legitimately replaces its schema2 table
   -- before this operation. This plan owns no quota field; retain the current
   -- table exactly while settling only the sealed native H flag.
-  local prior_state = storage[KEY]
-  for _, item in ipairs(fresh.items) do
+  local authority = {prior_owner=fresh.prior_owner, prior_state=storage[KEY]}
+  for index, item in ipairs(fresh.items) do
     if item.gate_enabled then
+      if index > 1 then
+        require_current_transfer(authority, item, false, true, item.owner, item.public, item.private)
+      end
       local previous = default_mutating_force
       default_mutating_force = item.force.index
       local ok, message = pcall(function() item.force.technologies[recovery.head_id].enabled = false end)
@@ -3089,7 +3092,9 @@ local function apply_retired_gate_settlement(plan)
       recover_error("retired head flag settlement changed native work/contribution")
     end
   end
-  if storage[OWNER_KEY] ~= fresh.prior_owner or storage[KEY] ~= prior_state then recover_error("retired head authority changed during settlement") end
+  if storage[OWNER_KEY] ~= authority.prior_owner or storage[KEY] ~= authority.prior_state then
+    recover_error("retired head authority changed during settlement")
+  end
   authorization.applied = true
   return true
 end
