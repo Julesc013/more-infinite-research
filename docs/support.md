@@ -82,9 +82,12 @@ Use the normal save-loading procedure for ordinary MIR updates within the same F
 
 ### Preparing a Space Exploration save
 
-If `MIR-CREDIT-HISTORY` directs you here from MIR 4.7.20002 on Factorio 2.0.77 with Space Exploration 0.7.57, use your untouched save and exact old mod ZIPs to prepare a copy. The local command reads the startup settings from the save and records which recipes your paid research affected while the old mods are loaded. Your save stays on your machine and the procedure requires no GitHub account. A controlled replay on MIR 5.0.20032 verified the route with a worker cargo research cap of 10 and the other worker settings at their defaults. Keep the recovered settings, original add-ons and preparation ZIP with the paused copy for its first upgrade. Check the earned bonuses, unfinished research and queue before saving the upgraded copy separately. [Local and manual preparation](development.md#prepare-a-witnessed-legacy-worker-save) · [Verified replay and its scope](progress.md#local-preparation-of-the-protected-foundry-save)
+If an upgrade from MIR 4.7.20002 stops with `MIR-CREDIT-HISTORY` on Factorio 2.0.77 and Space Exploration 0.7.57, prepare a copy before upgrading. Factorio recalculates recipe bonuses during a direct upgrade. Preparation records the recipes your research affected while the old mods are still running. Your save stays on your machine, and the procedure works without a GitHub account or a separate old settings file.
 
-If you need to locate the old ZIPs, read the saved mod versions from the original save. The manual procedure verifies a fresh startup log before preparing the copy. [Find and check the saved mod versions](development.md#manual-preparation)
+1. Keep the untouched save that still opens in MIR 4.7.20002 and the exact mod ZIPs it used. The preparation command reads the old startup settings from the save and checks the old mod versions. Use the saved mod list to locate any missing ZIPs. [Local command](development.md#prepare-a-witnessed-legacy-worker-save) · [Find the saved mod versions](development.md#manual-preparation)
+2. Keep the prepared save, recovered settings and preparation ZIP together. Open the prepared save with MIR 5.0.20032 on Factorio 2.0.77 with the same add-ons. Check the recipe bonuses, unfinished research and queue. Save under a new name and reload it before adopting it.
+
+The controlled Linux replays on MIR 5.0.20032 preserved 15 earned levels, 25% of level 16 and the next queued research in two saves with different recipe bonuses. They used Space Exploration 0.7.57, a worker cargo research cap of 10 and default values for the other worker settings. Windows preparation and the complete reported mod selection still need verification. [Replay evidence](progress.md#local-preparation-of-the-protected-foundry-save)
 
 ### Productivity providers and preferences
 

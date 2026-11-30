@@ -102,11 +102,18 @@ function Get-MIRDirectLibraryStartupArchiveHashes {
   $inventory=@(Get-MIRLibraryInventory -LibraryDirectory $LibraryDirectory -EngineDataDirectory $EngineDataDirectory)
   $wanted=@($BaseRows|Where-Object enabled)
   if($null -ne $MirArchive){$wanted+=,[pscustomobject]@{name='more-infinite-research';version=[string]$MirArchive.version;enabled=$true}}
+  $unresolved=[Collections.Generic.List[string]]::new()
   $selected=@(foreach($row in $wanted){
     $matches=@($inventory|Where-Object {$_.name -ceq [string]$row.name -and $_.version -ceq [string]$row.version})
-    Assert-MIRDirectLibraryStartupMeasurement ($matches.Count -eq 1) 'selected-archive-missing'
-    $matches[0]
+    if($matches.Count -eq 1){
+      $matches[0]
+    }else{
+      $unresolved.Add("$($row.name) $($row.version) ($($matches.Count) found)")
+    }
   })
+  if($unresolved.Count -gt 0){
+    throw "[mir-direct-startup-selected-archive-missing] Each required mod version must appear once. $($unresolved -join ', ')"
+  }
   # Comparison callers can collect the shared archive hashes before choosing an arm.
   if($ValidateDependencies){Assert-MIRLibraryDependencies -Selected $selected}
   $hashes=@{}
