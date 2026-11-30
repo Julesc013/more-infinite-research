@@ -1,0 +1,170 @@
+# Prepare a separate copy under the original Factorio 2.0.77 configuration.
+[CmdletBinding()]
+param(
+  [Parameter(Mandatory)][string]$OriginalSave,
+  [Parameter(Mandatory)][string]$FactorioBin,
+  [Parameter(Mandatory)][string]$ArchiveLibrary,
+  [Parameter(Mandatory)][string]$OutputRoot,
+  [string]$RepoRoot=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path,
+  [string]$Python='python',
+  [string]$LinuxStoragePlanPath='',
+  [string]$LinuxStoragePlanSha256=''
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference='Stop'
+$repo=(Resolve-Path -LiteralPath $RepoRoot).Path
+. (Join-Path $repo 'tools/lib/validation/DirectLibraryStartupMeasurement.ps1')
+
+$original=(Get-Item -LiteralPath $OriginalSave -ErrorAction Stop)
+if($original -isnot [IO.FileInfo]){throw 'Supply the original Factorio save ZIP.'}
+$saveHash=Get-MIRImmutableInputSha256 -Path $original.FullName
+$engine=(Resolve-Path -LiteralPath $FactorioBin).Path
+$engineData=Join-Path (Get-Item -LiteralPath $engine).Directory.Parent.Parent.FullName 'data'
+$engineIdentity=Get-MIRDirectLibraryStartupEngineIdentity -FactorioBin $engine -EngineDataDirectory $engineData
+if($engineIdentity.base_version -cne '2.0.77'){throw 'Use the Factorio 2.0.77 installation that produced the protected save.'}
+$library=(Resolve-Path -LiteralPath $ArchiveLibrary).Path
+$budget=[Math]::Ceiling((2 * $original.Length)/1MB)+64
+if($budget -gt 8192){throw 'The protected save exceeds the preparation output bound.'}
+$ctx=New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot $OutputRoot -UseExactOutputRoot `
+  -ExpectedPeakMemoryMiB 4096 -MaxNewOutputMiB $budget -LibraryRoot $library `
+  -LinuxStoragePlanPath $LinuxStoragePlanPath -LinuxStoragePlanSha256 $LinuxStoragePlanSha256
+
+$reader=Join-Path $repo 'tools/read_save_mod_checksums.py'
+$builder=Join-Path $repo 'tools/build_worker_storage_preparation.py'
+function Invoke-PreparationPython([string]$Script,[string[]]$Arguments) {
+  $output=& $Python -B $Script @Arguments
+  if($LASTEXITCODE-ne0){throw "The save or startup witness failed verification in $(Split-Path -Leaf $Script)."}
+  ($output -join "`n") | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+}
+
+[void][IO.Directory]::CreateDirectory($ctx.root)
+$settings=Join-Path $ctx.root 'recovered-startup.dat'
+$saved=Invoke-PreparationPython $reader @($original.FullName,'--write-saved-startup',$settings)
+if($saved.save_sha256.ToUpperInvariant() -cne $saveHash -or -not $saved.mods.Contains('more-infinite-research') `
+    -or -not $saved.mods.Contains('space-exploration') -or $saved.mods['more-infinite-research'].version -cne '4.7.20002' `
+    -or $saved.mods['space-exploration'].version -cne '0.7.57' -or $saved.mods.Contains('mir-worker-storage-preparation')){
+  throw 'Use an untouched MIR 4.7.20002 and Space Exploration 0.7.57 predecessor save.'
+}
+$working=Join-Path $ctx.root 'protected-copy.zip'
+[IO.File]::Copy($original.FullName,$working,$false)
+if((Get-MIRImmutableInputSha256 -Path $working) -cne $saveHash){throw 'The working copy differs from the protected save.'}
+$rows=@($saved.mods.GetEnumerator() | ForEach-Object {
+  [pscustomobject]@{name=$_.Key;version=$_.Value.version;enabled=$true}
+})
+$hashes=Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData `
+  -BaseRows $rows -MirArchive $null -ValidateDependencies
+$settingsHash=$saved.settings_sha256.ToUpperInvariant()
+$witnessDir=Join-Path $ctx.root 'witness'
+$prepareDir=Join-Path $ctx.root 'prepare'
+$server=Join-Path $ctx.root 'server.json'
+@{visibility=@{public=$false;lan=$false};auto_pause=$false;autosave_interval=0} | ConvertTo-Json |
+  Set-Content -LiteralPath $server -Encoding utf8
+$rconHelper=Join-Path $repo 'tools/lib/validation/LoopbackRcon.ps1'
+
+function Invoke-PreparationPhase([string]$Directory,[object[]]$Mods,[Collections.IDictionary]$ArchiveHashes,[bool]$Prepare) {
+  if((Get-MIRImmutableInputSha256 -Path $working) -cne $saveHash){throw 'The working copy changed before loading.'}
+  [void][IO.Directory]::CreateDirectory($Directory)
+  $profile=Join-Path $Directory 'profile.json'
+  @{mods=$Mods;archive_sha256=$ArchiveHashes} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $profile -Encoding utf8
+  $config=Join-Path $Directory 'config.ini'
+  New-MIRDirectLibraryStartupConfig -Path $config -EngineDataDirectory $engineData -WriteDataDirectory $Directory
+  $log=Join-Path $Directory 'factorio-current.log'
+  $arguments=@('--config',$config,'--mod-directory',$library,'--no-log-rotation')
+  $done=$null
+  if($Prepare){
+    $udp=[Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback,0))
+    try{$port=$udp.Client.LocalEndPoint.Port}finally{$udp.Dispose()}
+    $tcp=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
+    $tcp.Start()
+    try{$rconPort=$tcp.LocalEndpoint.Port}finally{$tcp.Stop()}
+    $password=[guid]::NewGuid().ToString('N')
+    $arguments+=@('--start-server',$working,'--bind','127.0.0.1','--port',[string]$port,'--server-settings',$server,
+      '--rcon-bind',"127.0.0.1:$rconPort",'--rcon-password',$password)
+    $target=Join-Path $Directory 'saves/mir-prepared.zip'
+    $state=@{sent=$false;saving=$false}
+    $done={
+      if(-not (Test-Path -LiteralPath $log -PathType Leaf)){return $false}
+      $text=[IO.File]::ReadAllText($log)
+      if($text.Contains('Recipe productivity preparation unavailable')){throw 'MIR could not verify the old recipe history.'}
+      if($text.Contains('The old mod selection or startup settings changed') -or $text.Contains('Error while running event')){
+        throw 'The predecessor rejected preparation. See the local Factorio log.'
+      }
+      if(-not $state.sent -and $text.Contains('Starting RCON interface')){
+        $null=& $Python -B $reader $original.FullName --factorio-log $log --with-preparation
+        if($LASTEXITCODE-ne0){throw 'The preparation process did not load the verified predecessor configuration.'}
+        . $rconHelper
+        $null=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $password -Commands @('/mir-prepare-legacy-worker prepare')
+        $state.sent=$true
+        return $false
+      }
+      if($state.sent -and -not $state.saving -and $text.Contains('Worker research recorded.')){
+        . $rconHelper
+        $null=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $password -Commands @('/save mir-prepared')
+        $state.saving=$true
+        return $false
+      }
+      return $state.saving -and (Test-Path -LiteralPath $target -PathType Leaf) -and $text.Contains('Saving finished')
+    }.GetNewClosure()
+  }else{
+    $arguments+=@('--benchmark',$working,'--benchmark-ticks','1','--benchmark-runs','1')
+  }
+  $activation=Start-MIRLibraryActivation -LibraryDirectory $library -EngineDataDirectory $engineData `
+    -ProfilePath $profile -ArchiveHashes $ArchiveHashes -SettingsMode File -SettingsPath $settings `
+    -SettingsSha256 $settingsHash -LibraryLock $lease
+  try{
+    Add-MIRNativeProbeLibraryActivation -Context $ctx -Activation $activation
+    Assert-MIRLibraryLaunch -Activation $activation -FactorioBin $engine -Arguments $arguments -WriteStoragePolicy $ctx.policy
+    $null=Invoke-MIRNativeProbeFactorioProcess -Context $ctx -FilePath $engine -Arguments $arguments `
+      -TimeoutSeconds 180 -CompletionPredicate $done
+  }finally{
+    $null=Complete-MIRLibraryActivation -Activation $activation
+  }
+  return $log
+}
+
+$lease=[IO.File]::Open((Join-Path $library '.mir-library.lock'),'OpenOrCreate','ReadWrite','None')
+$installed=$null
+try{
+  $log=Invoke-PreparationPhase $witnessDir $rows $hashes $false
+  $package=Invoke-PreparationPython $builder @($original.FullName,'--factorio-log',$log,'--output-directory',$ctx.root)
+  if($package.original_save_sha256.ToUpperInvariant() -cne $saveHash){throw 'The protected save changed during preparation.'}
+  $leaf=Split-Path -Leaf $package.archive
+  $helperPath=Join-Path $library $leaf
+  $helperHash=$package.archive_sha256.ToUpperInvariant()
+  if(-not (Test-Path -LiteralPath $helperPath)){
+    [IO.File]::Copy($package.archive,$helperPath,$false)
+    $installed=$helperPath
+  }
+  if((Get-MIRImmutableInputSha256 -Path $helperPath) -cne $helperHash){throw 'A different preparation helper already occupies the archive filename.'}
+  $hashes[$leaf]=$helperHash
+  $rows+=,[pscustomobject]@{name='mir-worker-storage-preparation';version='0.1.0';enabled=$true}
+  $null=Invoke-PreparationPhase $prepareDir $rows $hashes $true
+  if((Get-MIRImmutableInputSha256 -Path $original.FullName) -cne $saveHash){throw 'The protected original changed.'}
+}finally{
+  try{
+    if($null-ne$installed){
+      if((Get-MIRImmutableInputSha256 -Path $installed) -cne $helperHash){throw 'The temporary helper changed before cleanup.'}
+      Remove-Item -LiteralPath $installed -ErrorAction Stop
+    }
+  }finally{$lease.Dispose()}
+}
+
+$prepared=Join-Path $prepareDir 'saves/mir-prepared.zip'
+$preparedRoster=Invoke-PreparationPython $reader @($prepared,'--list-saved-mods')
+if($preparedRoster.mods.Count -ne $saved.mods.Count+1 -or -not $preparedRoster.mods.Contains('mir-worker-storage-preparation') `
+    -or $preparedRoster.mods['mir-worker-storage-preparation'].version -cne '0.1.0'){
+  throw 'The new save does not record the preparation helper.'
+}
+foreach($name in $saved.mods.Keys){
+  if(-not $preparedRoster.mods.Contains($name) -or $preparedRoster.mods[$name].version -cne $saved.mods[$name].version `
+      -or $preparedRoster.mods[$name].data_checksum -ne $saved.mods[$name].data_checksum){
+    throw "The prepared save changed the predecessor configuration for $name."
+  }
+}
+$receipt=[ordered]@{kind='MIRLegacyPreparationResultV1';status='prepared';original_sha256=$saveHash;
+  archive=$package.archive;archive_sha256=$helperHash;prepared_save=$prepared;
+  prepared_sha256=$preparedRoster.save_sha256.ToUpperInvariant();startup_settings=$settings;startup_sha256=$settingsHash}
+Write-MIRNativeProbeResult -Context $ctx -Record $receipt
+Remove-Item -LiteralPath $working -ErrorAction Stop
+$receipt | ConvertTo-Json -Compress
