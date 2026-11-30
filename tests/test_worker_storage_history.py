@@ -5835,6 +5835,36 @@ class WorkerPaidHeadConfigurationFlagTests(unittest.TestCase):
               writes=0;assert(history.default_owner_preflight(default_config(),provider_route(5),true)==nil and writes==0)
             ''')
 
+    def test_retired_head_settlement_rechecks_later_force_before_changing_its_flag(self):
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                lua = self.world(target)
+                lua.execute(r'''
+                  full_source(1,true);finite_entry(2);handover();reenable_paid_heads()
+                  local route = provider_route(5)
+                  local plan = history.default_owner_preflight(default_config(),route,true)
+                  history.apply(history.preflight(default_config(),route))
+                  local owner, quota = storage[OWNER_KEY], storage.mir_worker_storage_route
+                  local first = player.technologies[HEAD]
+                  local later = detached.technologies[HEAD]
+                  assert(first.enabled and later.enabled and player.index < detached.index)
+                  local expected
+                  local mt = getmetatable(first)
+                  local write = mt.__newindex
+                  mt.__newindex = function(object,key,value)
+                    write(object,key,value)
+                    if object == first and key == "enabled" and value == false then
+                      detached.technologies[ID].saved_progress = .71
+                      expected = frame(detached)
+                    end
+                  end
+                  local ok, message = pcall(history.default_owner_apply,plan)
+                  assert(expected and same(frame(detached),expected), "later head changed after its paid work drifted")
+                  assert(not ok and tostring(message):find("work changed during another force's transfer",1,true), tostring(message))
+                  assert(storage[OWNER_KEY] == owner and storage.mir_worker_storage_route == quota)
+                  assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                ''')
+
     def test_config_flag_admission_keeps_unpaid_malformed_and_foreign_heads_strict(self):
         opponents=("uninvested.technologies[HEAD].enabled=true", "h.enabled='true'", "h.level=6;h.enabled=true",
                    "h.researched=true", "h.saved_progress=.01", "h.visible_when_disabled=true",
