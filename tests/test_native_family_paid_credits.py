@@ -629,7 +629,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                 ''')
 
     def test_recipe_ledger_requires_unchanged_paid_levels_and_verified_carrier_writes(self):
-        for change in ("unchanged", "offset_cancels", "later_main", "ignored_carrier_write"):
+        for change in ("unchanged", "offset_cancels", "later_main", "ignored_carrier_write", "carrier_left_enabled"):
             with self.subTest(change=change):
                 self.setUp()
                 self.lua.globals().paid_change = change
@@ -656,12 +656,13 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     local meta=getmetatable(first.technologies[descriptor.positive_id])
                     local set=meta.__newindex
                     meta.__newindex=function(object,field,value)
+                      if paid_change=="carrier_left_enabled" and field=="enabled" then return end
                       local level=first_positive.level
                       set(object,field,value)
                       if field=="level" then
                         if paid_change=="later_main" then
                           later._states[descriptor.main_id].level=9
-                        else
+                        elseif paid_change=="ignored_carrier_write" then
                           first_positive.level=level
                         end
                       end
@@ -678,12 +679,64 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     assert(not ok and message:find("paid levels changed during transition",1,true),tostring(message))
                     assert(record(target,family,recipe)==original and original.offset==0)
                     local writes=target._states[descriptor.positive_id].writes.level
-                    assert(writes==(paid_change=="ignored_carrier_write" and 1 or 0))
+                    local attempted=paid_change=="ignored_carrier_write" or paid_change=="carrier_left_enabled"
+                    assert(writes==(attempted and 1 or 0))
                     assert(target._states[descriptor.negative_id].writes.level==0)
                     if paid_change=="later_main" then assert(record(first,family,recipe).offset==7) end
                   end
                   no_foreign_write(first);no_foreign_write(later)
                 ''')
+
+    def test_pending_recipe_completion_settles_only_after_both_carriers_are_verified(self):
+        for fault in ("none", "ignored_level", "carrier_left_enabled", "earlier_level_changes"):
+            with self.subTest(fault=fault):
+                self.setUp()
+                self.lua.execute(r'''
+                  local fault=...
+                  local family,id="research_steel","recipe-prod-research_steel-1"
+                  GROUPS={[family]={{recipe="alternate-steel",change=.17},{recipe="steel-plate",change=.17}}}
+                  reload_credits()
+                  local descriptors=native_credit_definitions.collected_descriptors(GROUPS)
+                  local first,last=descriptors[1],descriptors[2]
+                  local force=make_collected_force(1,8,{[first.key]=true,[last.key]=true})
+                  local main=force.technologies[id]
+                  force.research_queue={main,force.technologies.foreign};force.current_research=main
+                  native_credits.on_init();set_mask(force,{},true);native_credits.on_configuration_changed()
+                  local before_first=record(force,family,first.recipe)
+                  local before_last=record(force,family,last.recipe)
+                  assert(before_first.offset==7 and before_first.pending==1)
+                  assert(before_last.offset==7 and before_last.pending==1)
+                  local carrier=force.technologies[last.positive_id]
+                  local meta=getmetatable(carrier)
+                  local set=meta.__newindex
+                  meta.__newindex=function(object,field,value)
+                    if fault=="carrier_left_enabled" and field=="enabled" then return end
+                    if fault=="ignored_level" and field=="level" then return end
+                    set(object,field,value)
+                    if fault=="earlier_level_changes" and field=="level" then
+                      force._states[first.positive_id].level=8
+                    end
+                  end
+                  advance(force,id,8,true)
+                  local ok,message=pcall(native_credits.on_research_finished,{research=main})
+                  if fault=="none" then
+                    assert(ok,tostring(message))
+                    for _,descriptor in ipairs({first,last}) do
+                      close(own_contribution(force,family,descriptor.recipe),8*.17)
+                      assert(record(force,family,descriptor.recipe).pending==0)
+                    end
+                    assert(not native_credits.needs_research_events())
+                  else
+                    assert(not ok and tostring(message):find("paid levels changed during transition",1,true),tostring(message))
+                    assert(record(force,family,first.recipe)==before_first)
+                    assert(record(force,family,last.recipe)==before_last)
+                    for _,saved in ipairs({before_first,before_last}) do
+                      assert(saved.offset==7 and saved.completed==7 and saved.pending==1 and saved.payable)
+                    end
+                    assert(native_credits.needs_research_events())
+                  end
+                  no_foreign_write(force)
+                ''', fault)
 
     def test_unknown_first_paid_upgrade_refuses_before_storage_or_native_writes(self):
         self.lua.execute(r'''

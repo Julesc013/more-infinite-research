@@ -313,12 +313,14 @@ local function completed_infinite(technology)
   return technology.level - 1 + (technology.researched and 1 or 0)
 end
 
-local function paid_levels_match(force, observation, positive_count, negative_count)
+local function paid_levels_match(force, observation, positive_count, negative_count, positive_written, negative_written)
   local technologies, descriptor = force.technologies, observation.descriptor
   local positive, negative = technologies[descriptor.positive_id], technologies[descriptor.negative_id]
   return completed_infinite(technologies[descriptor.main_id]) == observation.completed
     and positive == observation.positive and negative == observation.negative
     and completed_infinite(positive) == positive_count and completed_infinite(negative) == negative_count
+    and (not positive_written or positive.enabled == false)
+    and (not negative_written or negative.enabled == false)
 end
 
 local function inspect_with_mask(force, descriptor, scope)
@@ -717,9 +719,8 @@ local function reconcile_force(force, galore_baselines, prepared_observations)
   end
   for _, plan in ipairs(plans) do
     local observation = plan.observation
-    if not paid_levels_match(force, observation, plan.positive_count, plan.negative_count)
-        or (plan.positive_written and observation.positive.enabled ~= false)
-        or (plan.negative_written and observation.negative.enabled ~= false) then
+    if not paid_levels_match(force, observation, plan.positive_count, plan.negative_count,
+        plan.positive_written, plan.negative_written) then
       fixed_settlement_failure(force, observation, "unverified native fixed credit write")
     end
   end
@@ -1231,6 +1232,22 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
   return plans
 end
 
+local function require_family_credit_state(force, observation, offset, positive_written, negative_written)
+  local positive_count, negative_count = observation.positive_completed, observation.negative_completed
+  if offset ~= observation.offset then positive_count, negative_count = signed_counts(offset) end
+  if not paid_levels_match(force, observation, positive_count, negative_count, positive_written, negative_written) then
+    local descriptor = observation.descriptor
+    family_failure("paid levels changed during transition or a rewritten carrier stayed enabled for "
+      .. descriptor.family .. ":" .. descriptor.recipe .. " on force " .. force.index
+      .. "; restore original save and inputs")
+  end
+end
+
+local function write_family_offset(force, observation, offset)
+  require_family_credit_state(force, observation, observation.offset)
+  return apply_offset(observation, offset)
+end
+
 local function require_current_family_plan(plan, carriers_applied)
   if next(plan.invested) == nil then return end
   local force = plan.force
@@ -1244,15 +1261,9 @@ local function require_current_family_plan(plan, carriers_applied)
   end
   for _, row in ipairs(plan.rows) do
     local observation = row.observation
-    local descriptor = observation.descriptor
-    local positive_count, negative_count = observation.positive_completed, observation.negative_completed
-    if carriers_applied and row.record.offset ~= observation.offset then
-      positive_count, negative_count = signed_counts(row.record.offset)
-    end
-    if not paid_levels_match(force, observation, positive_count, negative_count) then
-      family_failure("paid levels changed during transition for " .. descriptor.family .. ":" .. descriptor.recipe
-        .. " on force " .. force.index .. "; restore original save and inputs")
-    end
+    local offset = carriers_applied and row.record.offset or observation.offset
+    require_family_credit_state(force, observation, offset,
+      carriers_applied and row.positive_written, carriers_applied and row.negative_written)
   end
 end
 
@@ -1276,7 +1287,7 @@ local function apply_family_plans(plans)
     local wrote_carriers = false
     for _, row in ipairs(plan.rows) do
       if row.record.offset ~= row.observation.offset then
-        apply_offset(row.observation, row.record.offset)
+        row.positive_written, row.negative_written = write_family_offset(plan.force, row.observation, row.record.offset)
         wrote_carriers = true
       end
       records[row.observation.descriptor.key] = row.record
@@ -1316,7 +1327,16 @@ function M.on_research_finished(event)
     end
   end
   for _, plan in ipairs(plans) do
-    if plan.offset ~= plan.observation.offset then apply_offset(plan.observation, plan.offset) end
+    if plan.offset ~= plan.observation.offset then
+      plan.positive_written, plan.negative_written = write_family_offset(force, plan.observation, plan.offset)
+    end
+  end
+  -- A later carrier write can invalidate an earlier observation. Settle the
+  -- event's saved rights only after the complete native result is verified.
+  for _, plan in ipairs(plans) do
+    require_family_credit_state(force, plan.observation, plan.offset, plan.positive_written, plan.negative_written)
+  end
+  for _, plan in ipairs(plans) do
     local record = plan.record
     record.offset, record.completed, record.pending = plan.offset, plan.observation.completed, record.pending - 1
     if record.pending == 0 then record.payable = record.included end
