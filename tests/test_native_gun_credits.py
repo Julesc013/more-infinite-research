@@ -328,6 +328,31 @@ class NativeGunCreditTests(unittest.TestCase):
           end
         ''')
 
+    def test_incomplete_queue_refuses_before_gun_credit_writes(self):
+        self.lua.execute(r'''
+          for _,mode in ipairs({"incomplete", "unavailable"}) do
+            storage={};game.forces={}
+            local first=make_force(1,0,false,true)
+            local later=make_force(2,0,false,true)
+            first.technologies[main_id].saved_progress=0
+            later.technologies[main_id].saved_progress=0
+            local foreign=later.technologies.foreign
+            later.current_research=foreign
+            later.research_queue=mode=="incomplete" and {foreign,[3]=later.technologies[main_id]} or nil
+            local before_first,before_later=public_snapshot(first),public_snapshot(later)
+            local ok,message=pcall(configure,{})
+            assert(not ok and tostring(message):find("native queue",1,true)
+              and tostring(message):find(mode,1,true),tostring(message))
+            assert(storage.mir_native_gun_credits==nil)
+            for _,force in ipairs({first,later}) do
+              for _,row in pairs(names) do
+                assert(force.technologies[row.positive].level==1 and force.technologies[row.negative].level==1)
+              end
+            end
+            assert_public(first,before_first);assert_public(later,before_later)
+          end
+        ''')
+
     def test_known_beta_input_opponents_and_native_shape_drift_refuse(self):
         self.lua.execute('''
           for _,kind in ipairs({"setting","provider","version","destination","foreign","scalar","missing"}) do

@@ -3,6 +3,7 @@
 local definitions = require("research.native_gun_credit_definitions")
 local target = require("platform.target")
 local credit_work = require("runtime.native_credit_work")
+local native_queue = require("research.native_research_queue")
 local M = {}
 local MAIN, ROWS = definitions.main_id, definitions.descriptors()
 local KEY, MAX, MIR = "mir_native_gun_credits", 4294967295, "more-infinite-research"
@@ -188,8 +189,10 @@ local function observe(force)
 end
 
 local function queued(force)
+  local queue, reason = native_queue.validate(force.research_queue)
+  if not queue then refuse(reason .. "; reload the original save") end
   local value, current_seen = 0, false
-  for _, technology in ipairs(force.research_queue or {}) do
+  for _, technology in ipairs(queue) do
     if technology.name == MAIN then value = value + 1 end
     if technology == force.current_research then current_seen = true end
   end

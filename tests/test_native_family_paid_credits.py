@@ -641,6 +641,28 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           end end
         ''')
 
+    def test_incomplete_queue_refuses_before_family_credit_writes(self):
+        self.lua.execute(r'''
+          for _,mode in ipairs({"incomplete", "unavailable"}) do
+            storage={};game.forces={}
+            local first=make_collected_force(1,1,{},true)
+            local later=make_collected_force(2,1,{},true)
+            local main=later.technologies["recipe-prod-research_steel-1"]
+            local foreign=later.technologies.foreign
+            later.current_research=foreign
+            later.research_queue=mode=="incomplete" and {foreign,[3]=main} or nil
+            local queue=later.research_queue
+            local ok,message=pcall(native_credits.on_configuration_changed)
+            assert(not ok and tostring(message):find("native queue",1,true)
+              and tostring(message):find(mode,1,true),tostring(message))
+            assert(storage.mir_native_credits==nil)
+            for _,force in ipairs({first,later}) do for _,state in pairs(force._states) do
+              assert(state.writes.level==0 and state.writes.enabled==0)
+            end end
+            assert(later.research_queue==queue and later.current_research==foreign)
+          end
+        ''')
+
     def test_unknown_paid_mask_error_contains_the_failed_identity_and_transition(self):
         # A normal copied error must identify the refused earning history;
         # opening the Library or exporting a report is impossible after this.
