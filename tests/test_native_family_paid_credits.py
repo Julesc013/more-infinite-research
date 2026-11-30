@@ -1875,7 +1875,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                 ''')
 
     def test_prepared_se_checks_completed_recipe_levels_before_any_credit_write(self):
-        for change in ("unchanged", "lost-level", "extra-level", "empty-to-paid", "missing-force", "stale"):
+        for change in ("unchanged", "lost-level", "extra-level", "empty-to-paid",
+                       "missing-force", "later-force", "stale"):
             with self.subTest(change=change):
                 self.setUp()
                 self._prepared_se_credit_world()
@@ -1883,17 +1884,23 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                 self.lua.execute(r'''
                   local lds, processing = "research_low_density_structure", "research_processing_unit"
                   local families=prepared.families
-                  families[lds].completed={[force.index]=15}
-                  families[processing].completed={[force.index]=15}
-                  local function set_level(level) advance(force,"recipe-prod-"..lds.."-1",level,false) end
-                  if change=="lost-level" then set_level(15)
-                  elseif change=="extra-level" then set_level(17)
+                  local other=make_collected_force(2,8,{
+                    [key(lds,"low-density-structure")]=true,
+                    [key(lds,"casting-low-density-structure")]=true,
+                    [key(processing,"se-processing-unit-holmium")]=true,
+                  },false)
+                  families[lds].completed={[force.index]=15,[other.index]=7}
+                  families[processing].completed={[force.index]=15,[other.index]=7}
+                  local function set_level(owner,level) advance(owner,"recipe-prod-"..lds.."-1",level,false) end
+                  if change=="lost-level" then set_level(force,15)
+                  elseif change=="extra-level" then set_level(force,17)
                   elseif change=="empty-to-paid" then families[lds].completed[force.index]=0
-                  elseif change=="missing-force" then families[processing].completed={} end
+                  elseif change=="missing-force" then families[processing].completed[force.index]=nil
+                  elseif change=="later-force" then set_level(other,7) end
                   local ok,result=pcall(native_credits.preflight_family_transition,event,nil,nil,prepared)
                   if change=="stale" then
                     assert(ok,result)
-                    set_level(15)
+                    set_level(force,15)
                     ok,result=pcall(native_credits.on_configuration_changed,event,result)
                   end
                   if change=="unchanged" then
@@ -1902,12 +1909,18 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     close(own_contribution(force,lds,"low-density-structure"),1.5)
                     close(own_contribution(force,lds,"casting-low-density-structure"),0)
                     close(own_contribution(force,processing,"se-processing-unit-holmium"),1.5)
+                    close(own_contribution(other,lds,"low-density-structure"),.7)
+                    close(own_contribution(other,lds,"casting-low-density-structure"),0)
+                    close(own_contribution(other,processing,"se-processing-unit-holmium"),.7)
                   else
                     assert(not ok and tostring(result):find("prepared completed recipe levels changed",1,true),tostring(result))
+                    if change=="later-force" then assert(tostring(result):find("on force 2:",1,true),tostring(result)) end
                     assert(next(storage)==nil)
-                    for _,row in pairs(force._states) do assert(row.writes.level==0 and row.writes.enabled==0) end
+                    for _,owner in ipairs({force,other}) do
+                      for _,row in pairs(owner._states) do assert(row.writes.level==0 and row.writes.enabled==0) end
+                    end
                   end
-                  no_foreign_write(force)
+                  no_foreign_write(force);no_foreign_write(other)
                 ''')
 
     def test_prepared_se_checks_detached_recipe_work_before_any_credit_write(self):
