@@ -22,7 +22,9 @@ The maintainer requested this consolidated programme on 28 November 2026, includ
 
 **Evidence baseline:** the five supplied audits and source atlas largely inspect `7a61a657bfc61f10a57ff6e4434ee8db2c070bde`. Repository inspection for this synthesis starts at `cf9403eccd42192b4049a3ada4634f5aba4b98d0`, whose additional [PR #2500](https://github.com/Julesc013/more-infinite-research/pull/2500) identifies failed legacy-worker admission predicates. That is a diagnostic change, not proof of original-save admission. Refresh the actual branch and active PRs before each implementation batch. Supplied pasted texts are earlier assistant reports, not a complete authenticated transcript of every user conversation. Their observations are dated evidence; their suggestions become requirements only through the decisions and existing contracts identified here.
 
-## Current facts, limits and existing work
+## Intake facts, limits and existing work
+
+[Progress](../progress.md) records current releases, held candidates and evidence. [TODO](../todo.md) selects the next execution batch.
 
 | Subject | Observation at intake | Consequence |
 | --- | --- | --- |
@@ -101,7 +103,8 @@ Adopt #2501's ordinary-cap setter counterexample and common readback path. Enume
 | [#1944](https://github.com/Julesc013/more-infinite-research/issues/1944), worker upgrade/fresh initialization | Split reporter routes, including the reported 157-mod history and each fresh-init operation; reuse retained inputs before requesting them again. | Fresh and historical ownership are different admissions. Another reporter's success does not close this one. |
 | [#1959](https://github.com/Julesc013/more-infinite-research/issues/1959), SE extraction | Credit existing scoped native measurements; recover actual factory/settings for the reported discrepancy. | Prototype or representative extraction success is not original-factory verification. |
 | [#1961](https://github.com/Julesc013/more-infinite-research/issues/1961), K2SE science | Identify exact recipes/profile and native productivity permissions. | Do not override upstream denial or claim all advanced cards from a tested subset. |
-| Freaky_Lord and #2500 | Use the failed-predicate diagnostic to identify the actual predecessor/history requirement. | Diagnostics, host checks and DEMEMZEA's separate reproducer do not prove repair. |
+| [Freaky_Lord and DEMEMZEA](https://mods.factorio.com/mod/more-infinite-research/discussion/6af888ce0e266ead1a557049) | Carry the [verified 5.0.33 graphics predecessor repair](../progress.md#5033-paid-assembler-replacement) into the next qualified Factorio 2.1 package. Check each original save if it becomes available. | The controlled replays cover the named unchanged graphics archive and DEMEMZEA's listed selection separately. Keep both original reports open for their own applicability. |
+| [Gamer433's unprepared 4.7.20002 upgrade](../progress.md#5033-hold-on-unprepared-space-exploration-recipe-history) | Verify the old paid recipe set under authenticated predecessor inputs before admitting a direct upgrade. The retained Foundry fixture identifies the old generated research through its cap record. That record carries cap ownership and settings, with no recipe effects. | The direct native read already shows that Factorio recomputes bonuses from the new prototype before MIR can observe them. Preserve the [prepared transfer evidence](../progress.md#controlled-foundry-casting-upgrade-through-witnessed-preparation) and require an opposing old recipe set before any new direct admission. |
 
 Retain DEMEMZEA/imkas's exact successes and changed-dev applicability; Jivaii/Sandeep's distinct initialization cases; and Driku's nondefault **2x research-cost** boundary. Preserve `SCI-UNLOCK-01`, `SCI-RESEARCH-01`, `COMP-TRUE-NUKES-01` and `MP-JOIN-01` in their existing ledger. Reporter silence is not acceptance.
 
