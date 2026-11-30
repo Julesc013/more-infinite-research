@@ -47,8 +47,6 @@ if($saved.save_sha256.ToUpperInvariant() -cne $saveHash -or -not $saved.mods.Con
   throw 'Use an untouched MIR 4.7.20002 and Space Exploration 0.7.57 predecessor save.'
 }
 $working=Join-Path $ctx.root 'protected-copy.zip'
-[IO.File]::Copy($original.FullName,$working,$false)
-if((Get-MIRImmutableInputSha256 -Path $working) -cne $saveHash){throw 'The working copy differs from the protected save.'}
 $rows=@($saved.mods.GetEnumerator() | ForEach-Object {
   [pscustomobject]@{name=$_.Key;version=$_.Value.version;enabled=$true}
 })
@@ -137,7 +135,14 @@ function Invoke-PreparationPhase([string]$Directory,[object[]]$Mods,[Collections
 
 $lease=[IO.File]::Open((Join-Path $library '.mir-library.lock'),'OpenOrCreate','ReadWrite','None')
 $installed=$null
+$workingCreated=$false
 try{
+  $originalStream=[IO.File]::OpenRead($original.FullName)
+  try{
+    $workingStream=[IO.File]::Open($working,'CreateNew','Write','None')
+    $workingCreated=$true
+    try{$originalStream.CopyTo($workingStream)}finally{$workingStream.Dispose()}
+  }finally{$originalStream.Dispose()}
   $log=Invoke-PreparationPhase $witnessDir $rows $hashes $false
   $package=Invoke-PreparationPython $builder @($original.FullName,'--factorio-log',$log,'--output-directory',$ctx.root)
   if($package.original_save_sha256.ToUpperInvariant() -cne $saveHash){throw 'The protected save changed during preparation.'}
@@ -159,7 +164,11 @@ try{
       if((Get-MIRImmutableInputSha256 -Path $installed) -cne $helperHash){throw 'The temporary helper changed before cleanup.'}
       Remove-Item -LiteralPath $installed -ErrorAction Stop
     }
-  }finally{$lease.Dispose()}
+  }finally{
+    try{$lease.Dispose()}finally{
+      if($workingCreated){Remove-Item -LiteralPath $working -ErrorAction Stop}
+    }
+  }
 }
 
 $prepared=Join-Path $prepareDir 'saves/mir-prepared.zip'
@@ -178,5 +187,4 @@ $receipt=[ordered]@{kind='MIRLegacyPreparationResultV1';status='prepared';origin
   archive=$package.archive;archive_sha256=$helperHash;prepared_save=$prepared;
   prepared_sha256=$preparedRoster.save_sha256.ToUpperInvariant();startup_settings=$settings;startup_sha256=$settingsHash}
 Write-MIRNativeProbeResult -Context $ctx -Record $receipt
-Remove-Item -LiteralPath $working -ErrorAction Stop
 $receipt | ConvertTo-Json -Compress
