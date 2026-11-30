@@ -662,6 +662,31 @@ try {{
                     self.assertEqual(10 * 1024, value["private_bytes"])
                     self.assertEqual([], value["released_address_space_members"])
 
+    def test_live_private_memory_refusal_keeps_bounded_cause(self) -> None:
+        cases = (
+            (None, {"reason": "read-error", "errno": errno.ENOENT}),
+            (b"\xff", {"reason": "invalid-encoding"}),
+            (b"Private_Clean: 2 kB\n", {"reason": "missing-counter"}),
+            (b"Private_Clean: 2 kB\nPrivate_Clean: 3 kB\n",
+             {"reason": "duplicate-counter", "counter": "Private_Clean"}),
+        )
+        for contents, detail in cases:
+            with self.subTest(detail=detail), tempfile.TemporaryDirectory(prefix="mir-linux-memory-refusal-") as directory:
+                proc = Path(directory)
+                process_files(proc, 100, 1, 1000, {100: ""})
+                smaps = proc / "100/smaps_rollup"
+                if contents is None:
+                    smaps.unlink()
+                else:
+                    smaps.write_bytes(contents)
+                exit_code, failure = self.run_helper(
+                    "process-tree", "--proc-root", directory, "--pid", "100", "--root-start-ticks", "1000"
+                )
+                self.assertEqual(2, exit_code)
+                self.assertEqual({
+                    "ok": False, "code": "mir441-linux-process-smaps", "detail": {"pid": 100, **detail},
+                }, failure)
+
     def test_missing_rss_needs_readable_unambiguous_pid_state_and_exit_flags(self) -> None:
         base = "Name:\towned\nState:\tR (running)\nPid:\t100\n"
         opponents = {

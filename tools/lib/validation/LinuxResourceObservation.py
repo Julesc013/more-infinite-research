@@ -34,11 +34,12 @@ class ReleasedAddressSpace(NamedTuple):
 
 
 class ObservationFailure(Exception):
-    """A stable, non-diagnostic failure code for the PowerShell boundary."""
+    """A stable failure code with optional bounded observation details."""
 
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, detail: dict[str, int | str | None] | None = None) -> None:
         super().__init__(code)
         self.code = code
+        self.detail = detail
 
 
 def fail(code: str) -> None:
@@ -474,18 +475,25 @@ def read_status_rss(proc_root: Path, pid: int) -> int | ReleasedAddressSpace:
 
 
 def read_private_memory(proc_root: Path, pid: int) -> tuple[int, int]:
+    code = "mir441-linux-process-smaps"
     wanted = {"Private_Clean", "Private_Dirty", "Private_Hugetlb", "Swap"}
     values: dict[str, int] = {}
-    for line in read_text(proc_root / str(pid) / "smaps_rollup", "mir441-linux-process-smaps").splitlines():
+    try:
+        content = (proc_root / str(pid) / "smaps_rollup").read_text(encoding="utf-8")
+    except OSError as error:
+        raise ObservationFailure(code, {"pid": pid, "reason": "read-error", "errno": error.errno}) from error
+    except UnicodeError as error:
+        raise ObservationFailure(code, {"pid": pid, "reason": "invalid-encoding"}) from error
+    for line in content.splitlines():
         match = re.fullmatch(r"([A-Za-z_]+):\s*([0-9]+)\s+kB\s*", line)
         if match is None or match.group(1) not in wanted:
             continue
         name = match.group(1)
         if name in values:
-            fail("mir441-linux-process-smaps")
-        values[name] = parse_uint(match.group(2), "mir441-linux-process-smaps") * 1024
+            raise ObservationFailure(code, {"pid": pid, "reason": "duplicate-counter", "counter": name})
+        values[name] = parse_uint(match.group(2), code) * 1024
     if not {"Private_Clean", "Private_Dirty", "Swap"}.issubset(values):
-        fail("mir441-linux-process-smaps")
+        raise ObservationFailure(code, {"pid": pid, "reason": "missing-counter"})
     resident = values["Private_Clean"] + values["Private_Dirty"] + values.get("Private_Hugetlb", 0)
     return resident, values["Swap"]
 
@@ -725,7 +733,10 @@ def main(argv: list[str]) -> int:
             fail("mir441-linux-process-stat")
         return result(process_tree(proc_root, args.pid, args.root_start_ticks, args.session_id))
     except ObservationFailure as error:
-        print(json.dumps({"ok": False, "code": error.code}, separators=(",", ":"), sort_keys=True))
+        failure: dict[str, Any] = {"ok": False, "code": error.code}
+        if error.detail is not None:
+            failure["detail"] = error.detail
+        print(json.dumps(failure, separators=(",", ":"), sort_keys=True))
         return 2
 
 

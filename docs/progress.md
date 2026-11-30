@@ -921,6 +921,14 @@ Settled whole-process RSS spread measured 47.73 MiB with seven cached chunks and
 
 The dispatcher passed packet `D059D2B4F18DEC116ABEC0ACE75BAF3D99E79464949DFEC053AE6CEE108121D4`. The 482-file archive under `E:/mir5-freeze/native-evidence-20261129-r01/mir-library-tcache-gunmetal-r01/verified-tcache-native.zip` rehashed to `F16A34B863567E91AF9F8FC7F319FA8A0CEABE73E7AA9C0D79C10875C50D47B9`. The protected save rehashed, the shared library restored, and closeout retired 21,147,648 allocated scratch bytes. [glibc cache tunable semantics](https://sourceware.org/glibc/manual/latest/html_node/Memory-Allocation-Tunables.html)
 
+### Paired Library allocator run interrupted by the Linux observer (2026-11-30)
+
+The matched Factorio 2.0.77 workload completed both bilingual warmups with 32 measurements each. The published warmup reused the earlier stock run's exact seed bytes. All six measured Factorio processes in each completed session mapped the pinned jemalloc library. The first identical-package control stopped during server startup when the process observer reported `mir441-linux-process-smaps`. Neither control completed and the batch supplied no repeatability or performance verdict.
+
+Dispatcher packet `A99FDF5498CD61EB7616416551BD4D241B453550F11A35D382AD1A6C1FE10901` and the 513-file native archive `E:/mir5-freeze/native-evidence-20261129-r01/library-allocator-paired-gunmetal-r02-verified.zip`, SHA-256 `48EE5578E5F626EA32B4A28A3263D8187DC8533A62AB6F82C946C4594C3ACE2B`, retain the two warmups and the interruption. The direct library restored and hash-verified closeout retired 65,794,048 allocated scratch bytes. The earlier stale-mount refusal remains in `library-allocator-paired-r01-storage-preflight.zip` at `D4957BB8400B8043C70B5A0C69CB70977C9582DB74638AF7622597E983B9B9E1`.
+
+The observer now records the PID and a bounded reason for a private-memory refusal in the interruption ledger. A controlled Linux process returned `EACCES` through the PowerShell adapter while unreadable, then yielded a complete sample under the same PID when it became readable. The original native refusal predates that detail and its cause is still unknown. Preserve the existing memory and identity checks and use the detail to distinguish the next observed failure before changing the observer or repeating the comparison.
+
 ## Native preparation for legacy Space Exploration worker research (2026-11-26)
 
 The named preparation command ran in published MIR 4.7.20002 on Factorio 2.0.77 with Space Exploration 0.7.57. Each protected original matched its 21-mod checksum roster before capture. The normal MIR5 loader transferred both saves at their original 5,125- and 10,251-unit prices, with 200 paid units each, cargo capacity, queue order and the six conquest values. Both saved successors matched on cold load. The wrong same-version add-on refused before transfer.
