@@ -27,6 +27,12 @@ try {
   Assert-Direct (@($selected|Where-Object {$_.name-ceq'more-infinite-research'-and$_.version-ceq'5.0.0'-and$_.enabled}).Count-eq1) 'profile-write'
   $hashes=Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $data -BaseRows $base -MirArchive $null
   Assert-Direct ($hashes.Count-eq1-and$hashes.ContainsKey('controlled_1.0.0.zip')-and$hashes['controlled_1.0.0.zip']-ceq(Get-MIRImmutableInputSha256 $archive)) 'archive-hash'
+  $missing=$base+@(
+    [pscustomobject]@{name='controlled';version='2.0.0';enabled=$true},
+    [pscustomobject]@{name='missing-addon';version='1.2.3';enabled=$true},
+    [pscustomobject]@{name='disabled-addon';version='1.0.0';enabled=$false}
+  )
+  Refuses-Direct {Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $data -BaseRows $missing -MirArchive $null} 'controlled 2.0.0 (0 found), missing-addon 1.2.3 (0 found)'
   $config=Join-Path $root 'fresh.ini';$write=Join-Path $root 'write';New-MIRDirectLibraryStartupConfig -Path $config -EngineDataDirectory $data -WriteDataDirectory $write
   Assert-Direct ((Get-Content -Raw -LiteralPath $config)-match'(?m)^enable-new-mods=false$') 'fresh-config'
   $engine=Get-MIRDirectLibraryStartupEngineIdentity -FactorioBin $factorio -EngineDataDirectory $data
