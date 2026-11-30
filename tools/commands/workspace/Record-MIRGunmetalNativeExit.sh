@@ -26,6 +26,10 @@ for (( index=$#; index>=1; index-- )); do
         plan="$case_root/display-$role-plan.json"
         ready="$case_root/build/p/client-$role/display-ready.json"
         if [[ ! -f $ready ]]; then continue; fi
+        if [[ ! -e $plan && ! -L $plan ]]; then
+            [[ ! -L "$case_root/display-plans" ]]
+            plan="$case_root/display-plans/client-$role.json"
+        fi
         [[ -f $plan && ! -L $plan && ! -L $ready ]]
         plan_sha=$(sha256sum -- "$plan")
         ready_sha=$(sha256sum -- "$ready")
