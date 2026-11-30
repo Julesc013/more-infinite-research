@@ -91,8 +91,10 @@ function Invoke-PreparationPhase([string]$Directory,[object[]]$Mods,[Collections
     $arguments+=@('--start-server',$working,'--bind','127.0.0.1','--port',[string]$port,'--server-settings',$server,
       '--rcon-bind',"127.0.0.1:$rconPort",'--rcon-password',$password)
     $target=Join-Path $Directory 'saves/mir-prepared.zip'
+    $verification=@{python=$Python;reader=$reader;original=$original.FullName;rcon=$rconHelper}
     $state=@{sent=$false;saving=$false}
     $done={
+      Set-StrictMode -Version Latest
       if(-not (Test-Path -LiteralPath $log -PathType Leaf)){return $false}
       $text=[IO.File]::ReadAllText($log)
       if($text.Contains('Recipe productivity preparation unavailable')){throw 'MIR could not verify the old recipe history.'}
@@ -100,15 +102,15 @@ function Invoke-PreparationPhase([string]$Directory,[object[]]$Mods,[Collections
         throw 'The predecessor rejected preparation. See the local Factorio log.'
       }
       if(-not $state.sent -and $text.Contains('Starting RCON interface')){
-        $null=& $Python -B $reader $original.FullName --factorio-log $log --with-preparation
+        $null=& $verification.python -B $verification.reader $verification.original --factorio-log $log --with-preparation
         if($LASTEXITCODE-ne0){throw 'The preparation process did not load the verified predecessor configuration.'}
-        . $rconHelper
+        . $verification.rcon
         $null=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $password -Commands @('/mir-prepare-legacy-worker prepare')
         $state.sent=$true
         return $false
       }
       if($state.sent -and -not $state.saving -and $text.Contains('Worker research recorded.')){
-        . $rconHelper
+        . $verification.rcon
         $null=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $password -Commands @('/save mir-prepared')
         $state.saving=$true
         return $false
