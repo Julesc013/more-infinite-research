@@ -3845,28 +3845,34 @@ end
 
 local function settle_prepared_work(state, force, record, frame, finished_context)
   local remaining = math.min(frame.allowance, math.max(0, record.limit - frame.next_level + 1))
-  record.next_level, record.limit, record.pending = frame.next_level, frame.next_level + remaining - 1, remaining > 0
+  local limit = frame.next_level + remaining - 1
+  local has_work = remaining > 0
+  local enabled, visible = has_work and record.enabled, record.visible
+  local force_index = force.index
   local previous_owner = owned_queue_force
-  owned_queue_force = force.index
+  owned_queue_force = force_index
   local queue_changed = false
   local ok, message = pcall(function()
-    if not record.pending then
+    if not has_work then
       queue_changed = caps.remove_unavailable_from_queue(force, {[recovery.id]=true}).queue_changed
       frame.technology.enabled = false
-      frame.technology.visible_when_disabled = record.visible
-      record.enabled = false
     else
-      local _, result = caps.reconcile(force, {[recovery.id]=record.limit}, {})
+      local _, result = caps.reconcile(force, {[recovery.id]=limit}, {})
       queue_changed = result.queue_changed
-      frame.technology.visible_when_disabled = record.visible
     end
+    frame.technology.visible_when_disabled = visible
   end)
   owned_queue_force = previous_owner
   if not ok then error(message, 0) end
+  if storage[KEY] ~= state or state.forces[force_index] ~= record then
+    recover_error("private worker history changed during owned queue mutation")
+  end
   local settled = snapshot(force, recovery.id, nil, finished_context and not queue_changed)
-  if settled.next_level ~= record.next_level or settled.enabled ~= record.enabled or settled.visible ~= record.visible then
+  if settled.technology ~= frame.technology or settled.next_level ~= frame.next_level
+      or settled.enabled ~= enabled or settled.visible ~= visible then
     recover_error("private worker frame changed during owned queue mutation")
   end
+  record.next_level, record.limit, record.pending, record.enabled = frame.next_level, limit, has_work, enabled
   record.queue_tick = nil
   reconnect(state)
   return true
