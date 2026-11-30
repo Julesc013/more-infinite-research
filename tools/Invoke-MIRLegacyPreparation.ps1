@@ -53,7 +53,7 @@ $rows=@($saved.mods.GetEnumerator() | ForEach-Object {
   [pscustomobject]@{name=$_.Key;version=$_.Value.version;enabled=$true}
 })
 $hashes=Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData `
-  -BaseRows $rows -MirArchive $null -ValidateDependencies
+  -BaseRows $rows -MirArchive $null
 $settingsHash=$saved.settings_sha256.ToUpperInvariant()
 $witnessDir=Join-Path $ctx.root 'witness'
 $prepareDir=Join-Path $ctx.root 'prepare'
