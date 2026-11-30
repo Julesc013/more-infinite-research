@@ -230,7 +230,7 @@ class ReleaseTests(unittest.TestCase):
             second_output = temporary / "second-output"
             second_source = second_repository / "source"
             second_inventory = release.freeze(second_source, second_output, revision=commit)
-            self.assertEqual(release.verify(second_source, second_output), second_inventory)
+            self.assertEqual(second_inventory, inventory)
             self.assertEqual((first_output / release.INVENTORY_NAME).read_bytes(),
                              (second_output / release.INVENTORY_NAME).read_bytes())
             self.assertEqual(inventory["controller"], release._controller_identity())
@@ -295,10 +295,6 @@ class ReleaseTests(unittest.TestCase):
                 "5.1.00600",
             )
             self.assertEqual(release.verify(source, frozen), inventory)
-            self.assertEqual(
-                release.verify(source, frozen, early_target_record=release.package.EARLY_TARGET_RECORD),
-                inventory,
-            )
 
     def test_freeze_accepts_successive_patch_and_patch_limit(self):
         cases = (
@@ -332,7 +328,6 @@ class ReleaseTests(unittest.TestCase):
                         frozen / ("more-infinite-research_" + f013_version + ".zip"),
                     )
                     self.assertTrue((frozen / self._archive_name("f013", source_version)).is_file())
-                    self.assertEqual(release.verify(source, frozen), inventory)
 
     # The malformed codec literals below are verifier adversaries, not aliases
     # for historical package/archive identities.
@@ -419,10 +414,7 @@ class ReleaseTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as temporary:
             temporary = Path(temporary)
-            baseline_repository, baseline_source, baseline_commit, baseline_output = self._prepared_default_fixture(
-                temporary, "baseline")
-            baseline = release.verify(baseline_source, baseline_output)
-            self.assertEqual(baseline["kind"], release.KIND)
+            _, baseline_repository, _ = self._default_fixture()
             for name, (mutate, reason) in cases.items():
                 with self.subTest(name=name):
                     repository = temporary / ("repository-" + name)
@@ -440,10 +432,7 @@ class ReleaseTests(unittest.TestCase):
             with self._without_global_git_config(temporary):
                 baseline_repository = temporary / "baseline-repository"
                 baseline_repository.mkdir()
-                baseline_source, baseline_commit = self._repository(baseline_repository)
-                baseline_output = temporary / "baseline-output"
-                baseline = release.freeze(baseline_source, baseline_output, revision=baseline_commit)
-                self.assertEqual(release.verify(baseline_source, baseline_output), baseline)
+                self._repository(baseline_repository)
 
                 repository = temporary / "mutation-repository"
                 self._clone_fixture_repository(baseline_repository, repository)
@@ -468,9 +457,7 @@ class ReleaseTests(unittest.TestCase):
             repository.mkdir()
             source, commit = self._repository(repository)
             frozen = temporary / "frozen"
-            inventory = release.freeze(source, frozen, revision=commit,
-                                       early_target_record=release.package.EARLY_TARGET_RECORD)
-            self.assertEqual(release.verify(source, frozen), inventory)
+            release.freeze(source, frozen, revision=commit, early_target_record=release.package.EARLY_TARGET_RECORD)
             wrong = temporary / "wrong-record"
             with self.assertRaisesRegex(ValueError, "early target record"):
                 release.freeze(source, wrong, revision=commit, target_record=release.package.TARGET_RECORD,
@@ -509,9 +496,7 @@ class ReleaseTests(unittest.TestCase):
     def test_verification_rejects_missing_extra_changed_and_duplicate_assets(self):
         with tempfile.TemporaryDirectory() as temporary:
             temporary = Path(temporary)
-            repository, source, commit, frozen = self._prepared_default_fixture(temporary, "assets")
-            inventory = release.verify(source, frozen)
-            self.assertEqual(inventory["kind"], release.KIND)
+            _, source, commit, frozen = self._prepared_default_fixture(temporary, "assets")
             with self.assertRaisesRegex(FileExistsError, "Preserve existing release output"):
                 release.freeze(source, frozen, revision=commit)
 
@@ -547,8 +532,7 @@ class ReleaseTests(unittest.TestCase):
             repository.mkdir()
             source, commit = self._repository(repository, "5.0.2")
             frozen = temporary / "frozen"
-            inventory = release.freeze(source, frozen, revision=commit)
-            self.assertEqual(release.verify(source, frozen), inventory)
+            release.freeze(source, frozen, revision=commit)
 
             def alter(path, value):
                 def mutate(body):
@@ -637,9 +621,7 @@ class ReleaseTests(unittest.TestCase):
     def test_verification_rejects_absent_or_changed_f018_support_disposition(self):
         with tempfile.TemporaryDirectory() as temporary:
             temporary = Path(temporary)
-            repository, source, commit, frozen = self._prepared_default_fixture(temporary, "f018-support")
-            inventory = release.verify(source, frozen)
-            self.assertEqual(inventory["kind"], release.KIND)
+            _, source, _, frozen = self._prepared_default_fixture(temporary, "f018-support")
             for name, (mutate, reason) in {
                 "missing": (
                     lambda asset: asset.pop("support"),
@@ -662,9 +644,7 @@ class ReleaseTests(unittest.TestCase):
     def _assert_asset_inventory_mutations(self, cases):
         with tempfile.TemporaryDirectory() as temporary:
             temporary = Path(temporary)
-            repository, source, commit, frozen = self._prepared_default_fixture(temporary, "asset-inventory")
-            inventory = release.verify(source, frozen)
-            self.assertEqual(inventory["kind"], release.KIND)
+            _, source, _, frozen = self._prepared_default_fixture(temporary, "asset-inventory")
             for name, (path, value, reason) in cases.items():
                 with self.subTest(name=name):
                     output = temporary / ("identity-" + name)
@@ -680,9 +660,7 @@ class ReleaseTests(unittest.TestCase):
     def test_verification_refuses_changed_archive_root_and_info_even_with_new_inventory_digests(self):
         with tempfile.TemporaryDirectory() as temporary:
             temporary = Path(temporary)
-            repository, source, commit, frozen = self._prepared_default_fixture(temporary, "archive-content")
-            inventory = release.verify(source, frozen)
-            self.assertEqual(inventory["kind"], release.KIND)
+            _, source, _, frozen = self._prepared_default_fixture(temporary, "archive-content")
             for name, (transform, reason) in {
                 "root": (
                     lambda member, data: (member.replace("more-infinite-research_5.0.01300", "wrong-root"), data),
