@@ -905,6 +905,22 @@ Settled heap RSS spread was 41.51 MiB across the unrestricted starts and 46.68 M
 
 The dispatcher authenticated exit zero. The original save rehashed and the direct mod library restored. The 482 records in `E:/mir5-freeze/native-evidence-20261129-r01/mir-library-cpu-affinity-gunmetal-r01/verified-cpu-affinity-native.zip` rehashed to `96914BDBD70FC90EF5F6A15C0BAF457953E7102B896BD125DAF7D9CEE21BD90E`. The independent readback SHA-256 is `2857768177273F66FE82DA6AEFB0C6C7EDA0BA40B52B5CFD60CF2BAC55E4D8DE`. Closeout retired 21,151,744 allocated bytes. [Library acceptance tracker](https://github.com/Julesc013/more-infinite-research/issues/1768)
 
+### Published Library control allocator comparison (2026-11-30)
+
+Eight fresh starts reused the protected Factorio 2.0.77 save, published MIR 4.7.20002 selection, executable, startup options and 12–18 second observation window. Both arms used the same CPU mask and configured 128 KiB glibc mmap threshold. Four starts used glibc allocation and four used the installed jemalloc 5.3.0 library with a process-local preload. The loader bound the exact engine's allocation calls to jemalloc during the preflight, and each native mapping capture confirmed the assigned arm.
+
+Settled whole-process RSS spread fell from 41.55 MiB to 2.60 MiB, below the predeclared 8 MiB diagnostic limit. The jemalloc arm still had 36.33 MiB of peak-RSS spread. This identifies an allocator-sensitive part of the settled-server comparison. The stock baseline, matched client comparison and performance verdict remain open.
+
+The dispatcher passed packet `1B70CA704B4ED7D75B67DEEED03BC920016FC74ADAA0E0D7F840CE8B1C830601`. The 482-file archive under `E:/mir5-freeze/native-evidence-20261129-r01/mir-library-allocator-gunmetal-r01/verified-allocator-native.zip` rehashed to `7B5D99EE8A7711A9BCF3E376294DC576160F5C88C099473BD935D2BC7EE48A84`. The protected save rehashed, the shared library restored, and closeout retired 21,123,072 allocated scratch bytes.
+
+### Stock glibc thread-cache comparison (2026-11-30)
+
+The next eight starts reused the same published save, selection, executable, CPU mask, mmap threshold and observation window. Each used stock glibc allocation. Four starts set the per-thread cache count to seven and four set it to zero. The installed loader reported both explicit values before execution and every process exposed its assigned value in the native observation.
+
+Settled whole-process RSS spread measured 47.73 MiB with seven cached chunks and 36.00 MiB with the cache disabled. Both arms exceeded the predeclared 8 MiB limit. This setting did not make the stock-allocator server control repeatable. The jemalloc comparison remains a separate diagnostic and there are no client performance scores from either experiment.
+
+The dispatcher passed packet `D059D2B4F18DEC116ABEC0ACE75BAF3D99E79464949DFEC053AE6CEE108121D4`. The 482-file archive under `E:/mir5-freeze/native-evidence-20261129-r01/mir-library-tcache-gunmetal-r01/verified-tcache-native.zip` rehashed to `F16A34B863567E91AF9F8FC7F319FA8A0CEABE73E7AA9C0D79C10875C50D47B9`. The protected save rehashed, the shared library restored, and closeout retired 21,147,648 allocated scratch bytes. [glibc cache tunable semantics](https://sourceware.org/glibc/manual/latest/html_node/Memory-Allocation-Tunables.html)
+
 ## Native preparation for legacy Space Exploration worker research (2026-11-26)
 
 The named preparation command ran in published MIR 4.7.20002 on Factorio 2.0.77 with Space Exploration 0.7.57. Each protected original matched its 21-mod checksum roster before capture. The normal MIR5 loader transferred both saves at their original 5,125- and 10,251-unit prices, with 200 paid units each, cargo capacity, queue order and the six conquest values. Both saved successors matched on cold load. The wrong same-version add-on refused before transfer.
