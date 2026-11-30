@@ -58,8 +58,17 @@ $settingsHash=$saved.settings_sha256.ToUpperInvariant()
 $witnessDir=Join-Path $ctx.root 'witness'
 $prepareDir=Join-Path $ctx.root 'prepare'
 $server=Join-Path $ctx.root 'server.json'
-@{visibility=@{public=$false;lan=$false};auto_pause=$false;autosave_interval=0} | ConvertTo-Json |
-  Set-Content -LiteralPath $server -Encoding utf8
+$serverSettings=Get-Content -LiteralPath (Join-Path $engineData 'server-settings.example.json') -Raw |
+  ConvertFrom-Json -AsHashtable
+$serverSettings.name='MIR local save preparation'
+$serverSettings.description=''
+$serverSettings.visibility=@{public=$false;lan=$false}
+foreach($field in @('username','password','token','game_password')){$serverSettings[$field]=''}
+$serverSettings.require_user_verification=$false
+$serverSettings.auto_pause=$false
+$serverSettings.autosave_interval=0
+$serverSettings.max_players=1
+[IO.File]::WriteAllText($server,($serverSettings | ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))
 $rconHelper=Join-Path $repo 'tools/lib/validation/LoopbackRcon.ps1'
 
 function Invoke-PreparationPhase([string]$Directory,[object[]]$Mods,[Collections.IDictionary]$ArchiveHashes,[bool]$Prepare) {
