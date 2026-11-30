@@ -3628,8 +3628,8 @@ local function resume(force, route, before_apply)
   local state = checked_state()
   if not state or state.schema ~= 2 or state.kind ~= "prepared" then recover_error("no prepared work exists") end
   local all = prepared_current(state, fact(route))
-  local selected
-  for _, item in ipairs(all) do if item.force == force then selected = item; break end end
+  local selected, position
+  for index, item in ipairs(all) do if item.force == force then selected, position = item, index; break end end
   if not selected then recover_error("requested prepared force is unavailable") end
   local frame, record = selected.frame, selected.record
   if frame.occurrences > 0 then return false, "Preserved worker work is already queued."
@@ -3639,12 +3639,23 @@ local function resume(force, route, before_apply)
   for _, prerequisite in pairs(frame.technology.prerequisites or {}) do
     if not prerequisite.researched then recover_error("preserved worker prerequisite is unavailable") end
   end
-  local queue = clone(frame.queue); queue[#queue + 1] = recovery.id
+  local expected = frame_values(frame)
+  expected.queue[#expected.queue + 1] = recovery.id
+  if not expected.current then
+    -- An empty queue starts the parked level as active research.
+    expected.current, expected.current_progress = recovery.id, expected.saved_progress
+    expected.saved_progress = 0
+  end
+  expected.queued_saved[recovery.id] = expected.saved_progress
+  local bonus = native_bonus(force)
   if before_apply then before_apply() end
-  assign_queue(force, frame, queue)
-  frame.technology.saved_progress = frame.saved_progress
-  if frame.current then force.research_progress = frame.current_progress end
-  prepared_current(state, fact(route))
+  assign_queue(force, expected, expected.queue)
+  local settled = prepared_current(state, fact(route))[position]
+  if storage[KEY] ~= state or not settled or settled.force ~= force or settled.record ~= record
+      or not same_queue_work(expected, settled.frame) or native_bonus(force) ~= bonus
+      or not equal_plain(technology_values(expected), technology_values(settled.frame)) then
+    recover_error("resumed worker queue changed native work; reload the original copy")
+  end
   return true, "Queued the preserved worker partial work for force " .. force.name .. "."
 end
 
