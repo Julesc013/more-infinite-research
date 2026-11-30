@@ -808,7 +808,7 @@ local function unknown_paid_mask(event, force, observation, queued, current, can
   family_failure("unknown first paid mask. " .. recovery .. " [" .. table.concat(fields, " ") .. "]")
 end
 
-local function research_counts(force)
+local function observe_family_work(force)
   local queue, reason = native_queue.validate(force.research_queue)
   if not queue then family_failure(reason .. "; reload the original save and inputs") end
   local queued = {}
@@ -818,12 +818,14 @@ local function research_counts(force)
   end
   local current = force.current_research
   if current and COLLECTED_BY_MAIN[current.name] ~= nil and queued[current.name] == nil then queued[current.name] = 1 end
-  local invested = {}
+  local work = {}
   for name in pairs(COLLECTED_BY_MAIN) do
     local main = force.technologies[name]
-    invested[name] = credit_work.invested_count(queued[name] or 0, main and main.saved_progress)
+    local saved = main and main.saved_progress or 0
+    local active = current and current.name == name and force.research_progress or 0
+    work[name] = {count=credit_work.invested_count(queued[name] or 0, saved), active=active, saved=saved}
   end
-  return queued, invested
+  return queued, work
 end
 
 local function family_histories(current, index)
@@ -1140,7 +1142,7 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
       local records = not fresh and current and current.forces[force.index] or {}
       validate_records(records)
       local histories = family_histories(not fresh and current or nil, force.index)
-      local queued, invested = research_counts(force)
+      local queued, work = observe_family_work(force)
       if prepared then check_prepared_work(prepared, force, queued) end
       for family, recipes in pairs(groups or {}) do
         if #recipes == 0 then
@@ -1158,7 +1160,7 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
           end
         end
       end
-      local plan = {force=force, invested=invested, rows={}, retire={}, histories={},
+      local plan = {force=force, work=work, rows={}, retire={}, histories={},
         prepared_recipe_work=prepared}
       for family in pairs(groups or {}) do plan.histories[family] = {schema=1, recipes={}} end
       for family, history in pairs(histories) do
@@ -1191,7 +1193,7 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
         local descriptor = observation.descriptor
         local key, family = descriptor.key, descriptor.family
         local record, history = records and records[key], histories[family]
-        local invested_count = invested[descriptor.main_id]
+        local invested_count = work[descriptor.main_id].count
         preflight_basis(record,observation,force,queued)
         if prepared and not record and not history and not checked_prepared[family]
             and (observation.completed > 0 or invested_count > 0) then
@@ -1289,13 +1291,18 @@ local function write_family_offset(force, observation, offset)
 end
 
 local function require_current_family_plan(plan, carriers_applied)
-  if next(plan.invested) == nil then return end
+  if next(plan.work) == nil then return end
   local force = plan.force
   if not valid_force(force) then family_failure("force disappeared before application; restore original save and inputs") end
-  local queued, invested = research_counts(force)
+  local queued, work = observe_family_work(force)
   if plan.prepared_recipe_work then check_prepared_work(plan.prepared_recipe_work, force, queued) end
-  for name, expected in pairs(plan.invested) do
-    if invested[name] ~= expected then
+  for name, expected in pairs(plan.work) do
+    local observed = work[name]
+    local same_progress = observed.active == expected.active and observed.saved == expected.saved
+    -- Native queue changes can park or resume the same unfinished level.
+    local moved_progress = (expected.active == 0 or expected.saved == 0)
+      and observed.active == expected.saved and observed.saved == expected.active
+    if observed.count ~= expected.count or not (same_progress or moved_progress) then
       family_failure("unfinished work changed during transition for " .. name .. " on force " .. force.index
         .. "; restore original save and inputs")
     end
