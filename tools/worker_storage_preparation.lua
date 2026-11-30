@@ -98,8 +98,11 @@ commands.add_command("mir-prepare-legacy-worker", help, function(command)
       state.formula = formula
       if legacy then
         local captured, source = pcall(capture_recipe_credits, state)
-        if captured then state.native_credit_source = source
-        else say("Recipe productivity preparation unavailable. " .. tostring(source)) end
+        if not captured then
+          say("Recipe productivity preparation unavailable. " .. tostring(source))
+          return
+        end
+        state.native_credit_source = source
       else
         local holder = prototypes.technology["mir-worker-storage-prepared-paid-4"]
         if not holder or holder.research_unit_count_formula ~= formula then
