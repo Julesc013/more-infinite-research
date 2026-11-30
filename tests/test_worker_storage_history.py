@@ -4266,7 +4266,7 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
     def test_472_se_checkpoint_authenticates_the_paid_native_frame(self):
         cases = ("matching", "same-version wrong price", "missing active work", "changed queue",
                  "planned conquest bonus", "different conquest bonus", "missing conquest plan",
-                 "preparation mod", "missing preparation", "changed preparation selection",
+                 "preparation mod", "uncapped preparation", "missing preparation", "changed preparation selection",
                  "later checkpoint row", "later preparation row", "later checkpoint pause")
         for case in cases:
             with self.subTest(case=case):
@@ -4276,6 +4276,10 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   local checkpoint = require("research.worker_storage_checkpoint")
                   local mir = "more-infinite-research"
                   local successor = script.active_mods[mir]
+                  if checkpoint_case == "uncapped preparation" then
+                    require("runtime.configuration").streams["worker-robots-storage"].max_level=0
+                    history.configure(0,true)
+                  end
                   local factor = 1350
                   local formula = "1350*1.5^(L-4)"
                   for _,id in ipairs{CANONICAL,ORDINARY}do
@@ -4350,7 +4354,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   assert(writes == 0 and same(before,all_frames()) and storage[checkpoint.key] == stored)
                   local changed_during_apply = checkpoint_case:sub(1,6) == "later "
                   if checkpoint_case ~= "matching" and checkpoint_case ~= "planned conquest bonus"
-                      and checkpoint_case ~= "preparation mod" and not changed_during_apply then
+                      and checkpoint_case ~= "preparation mod" and checkpoint_case ~= "uncapped preparation"
+                      and not changed_during_apply then
                     local reason = checkpoint_case == "same-version wrong price" and "work contract differs"
                       or check_conquest and "worker cargo changed"
                       or from_preparation and "the worker preparation is missing or its mod selection changed"
@@ -4394,6 +4399,18 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   history.default_owner_on_load()
                   assert(writes == 0 and same(settled,all_frames()) and reads == reads_after_apply)
                 ''')
+
+    def test_472_se_uncapped_worker_requires_preparation(self):
+        lua = self.published472_se_world()
+        lua.execute(r'''
+          require("runtime.configuration").streams["worker-robots-storage"].max_level=0
+          history.configure(0,true)
+          seed_owner()
+          local before=all_frames();writes=0
+          local ok,refusal=pcall(history.default_owner_preflight,older_event("4.7.20002",false),nil,true)
+          assert(not ok and tostring(refusal):find("source worker settings differ",1,true),tostring(refusal))
+          assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+        ''')
 
     def test_prepared_addon_change_preserves_old_price_and_refuses_unverified_work(self):
         cases = {"repriced": None, "unchanged": None, "repriced two forces": None,

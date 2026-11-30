@@ -868,10 +868,10 @@ local function matches_archived_worker_settings(values, cap)
   return true
 end
 
-local function require_archived_default_contract(event, state, current, science, label, formula)
+local function require_archived_default_contract(event, state, current, science, label, formula, cap)
   local profile = archived_default_work.profiles[science]
   local values = effective_values.streams and effective_values.streams["worker-robots-storage"]
-  if not matches_archived_worker_settings(values, profile.cap) then
+  if not matches_archived_worker_settings(values, cap or profile.cap) then
     default_origin_error(label .. " source worker settings differ", event, state, current)
   end
   local prototype = native_prototype(recovery.canonical)
@@ -1172,7 +1172,10 @@ local function published472_se_origin(event, change, active, state, current, pre
       default_origin_error("published472 SE source requires the unchanged mod selection", event, state, current)
     end
   end
-  require_archived_default_contract(event, state, current, "f200_se", "published472 SE", prepared_formula)
+  -- Both packages retain the same uncapped native contract. Admit it only
+  -- with the authenticated legacy checkpoint that supplies actual paid work.
+  local prepared_cap = prepared_formula ~= nil and selected_cap == 0 and 0 or nil
+  require_archived_default_contract(event, state, current, "f200_se", "published472 SE", prepared_formula, prepared_cap)
   return {kind="published472-se-default", old_version=change.old_version, new_version=active[MIR]}
 end
 
