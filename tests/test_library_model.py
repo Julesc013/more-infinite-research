@@ -761,6 +761,39 @@ class LibraryModelTests(unittest.TestCase):
           assert(#model.rows(force, declared, {family = "unknown-family"}, {}) == 0)
         ''')
 
+    def test_library_rows_observe_only_visible_families_and_read_each_prototype_once(self):
+        self.lua.execute('''
+          local technologies, reads = {}, {}
+          local function add(id)
+            local native = technology(id)
+            technologies[id] = setmetatable({}, {__index=function(_, field)
+              if field == "prototype" then reads[id] = (reads[id] or 0) + 1 end
+              return native[field]
+            end})
+          end
+          add("gears")
+          add("plates")
+          add("other")
+          local force = {technologies = technologies, research_queue = {}}
+          local declared = {{id = "gears", family = "research_gears"}, {id = "plates", family = "research_plates"}}
+          local function check(view, expected)
+            reads = {}
+            local rows, reason = model.rows(force, declared, view, {})
+            assert(reason == nil and #rows == #expected)
+            for index, id in ipairs(expected) do
+              assert(rows[index].id == id and reads[id] == 1, id .. " must be observed once")
+              reads[id] = nil
+            end
+            assert(next(reads) == nil, "excluded research must not require prototype observations")
+          end
+          check({}, {"gears", "plates"})
+          check({family = "research_gears"}, {"gears"})
+          check({family = "external"}, {"other"})
+          check({family = "all", hidden = {gears = true}}, {"other", "plates"})
+          check({family = "all", visibility = 2, hidden = {gears = true}}, {"gears"})
+          check({family = "unrecognized"}, {})
+        ''')
+
     def test_absent_declared_technology_is_not_a_library_row_or_availability_placeholder(self):
         self.lua.execute('''
           local present_id = "recipe-prod-research_gears-1"

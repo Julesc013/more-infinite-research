@@ -292,13 +292,6 @@ local function prerequisite_facts(technology)
   return names, ready, true
 end
 
-local function native_maximum(technology)
-  local prototype = native_read(technology, "prototype")
-  local maximum = native_read(prototype, "max_level")
-  if finite_integer(maximum) then return maximum, maximum >= INFINITE_MAX_LEVEL end
-  return nil, nil
-end
-
 local function display_name(translations, declaration, id)
   local translated = type(translations) == "table" and bounded_string(translations[id], MAX_SEARCH_TEXT) or nil
   if translated then
@@ -321,17 +314,18 @@ end
 
 local function row_for(force, declaration, id, technology, queue_count, queue_index, current, translations, context)
   local cap, cap_state = cap_fact(context, force, id)
-  local maximum, native_infinite = native_maximum(technology)
-  local finite = nil
-  if native_infinite ~= nil then finite = not native_infinite end
-  if cap then finite = true end
+  local prototype = native_read(technology, "prototype")
+  local maximum = native_read(prototype, "max_level")
+  if not finite_integer(maximum) then maximum = nil end
+  local finite
+  if cap then finite = true
+  elseif maximum then finite = maximum < INFINITE_MAX_LEVEL end
   local prerequisites, ready, prerequisites_complete = prerequisite_facts(technology)
   local queued_count = queue_count and (queue_count[id] or 0)
   local is_current
   if current ~= nil then is_current = current == id end
   local researched = native_read(technology, "researched") == true
   local enabled = native_read(technology, "enabled") == true
-  local prototype = native_read(technology, "prototype")
   local native_hidden = native_read(prototype, "hidden") == true
   -- Only the host's explicit engine capability admits this modern field.
   -- Historical prototypes must never be probed for research_trigger.
@@ -462,10 +456,10 @@ local function recipe_benefits(force, technology, row, context)
   return result, "available", eligible, any_benefit, only_productivity
 end
 
-local function family_matches(row, family)
-  if family == "all" then return true end
-  if family == "mir" then return row.family ~= "external" end
-  return row.family == family
+local function family_matches(family, scope)
+  if scope == "all" then return true end
+  if scope == "mir" then return family ~= "external" end
+  return family == scope
 end
 
 local function status_matches(row, status)
@@ -504,9 +498,7 @@ local function recipe_id_matches(technology, search, context)
 end
 
 local function row_matches(row, view, technology, context)
-  if not family_matches(row, view.family) or not mode_matches(row, view.mode) then return false end
-  if view.visibility == 1 and view.hidden[row.id] then return false end
-  if view.visibility == 2 and not view.hidden[row.id] then return false end
+  if not mode_matches(row, view.mode) then return false end
   local status = status_matches(row, view.status)
   if status == false or view.search == "" then return status end
   local search_text = row.id .. " " .. row.family .. " " .. row.name .. " " .. (row.search_text or "")
@@ -545,43 +537,34 @@ function M.rows(force, catalogue, view, translations, context)
   local technologies = native_read(force, "technologies")
   if technologies == nil then return {}, "research" end
   local candidates = {}
-  if wants_native_catalogue(normalized.family) then
-    local count = 0
-    local ok = pcall(function()
+  local ok = pcall(function()
+    if wants_native_catalogue(normalized.family) then
+      local count = 0
       for name, technology in pairs(technologies) do
         count = count + 1
         if count > MAX_NATIVE_ROWS then error("MIR Library native catalogue limit") end
         local id = bounded_string(name, MAX_SEARCH) or technology_name(technology)
         if id then candidates[id] = technology end
       end
-    end)
-    if not ok then return {}, "research" end
-  else
-    local ok = pcall(function()
-      for index = 1, #declared do
-        local id = declared[index].id
-        candidates[index] = {id = id, technology = technologies[id]}
+    else
+      for _, declaration in ipairs(declared) do
+        local id = declaration.id
+        candidates[id] = technologies[id]
       end
-    end)
-    if not ok then return {}, "research" end
-  end
-  local selected = {}
-  if wants_native_catalogue(normalized.family) then
-    local native_candidates = candidates
-    candidates = {}
-    for id, technology in pairs(native_candidates) do
-      candidates[#candidates + 1] = {id = id, technology = technology}
     end
-  end
-  for _, candidate in ipairs(candidates) do
-    local id, technology = candidate.id, candidate.technology
-    -- The Library lists research that exists for this force.  A declared
-    -- technology can be unavailable on the current platform; that is not a
-    -- synthetic "missing" row or an availability state.  Detail still
-    -- reports technology_not_found for a direct selection.
-    if technology ~= nil and not private_credit(context, id) and M.technology_visible(technology, id, context) then
-      local row = row_for(force, by_id[id], id, technology, queue_count, queue_index, current, translations, context)
-      row.hidden = normalized.hidden[id] == true
+  end)
+  if not ok then return {}, "research" end
+
+  local selected = {}
+  for id, technology in pairs(candidates) do
+    local declaration = by_id[id]
+    local family = declaration and declaration.family or "external"
+    local hidden = normalized.hidden[id] == true
+    if family_matches(family, normalized.family)
+        and (normalized.visibility ~= 1 or not hidden) and (normalized.visibility ~= 2 or hidden)
+        and not private_credit(context, id) and M.technology_visible(technology, id, context) then
+      local row = row_for(force, declaration, id, technology, queue_count, queue_index, current, translations, context)
+      row.hidden = hidden
       local matched = row_matches(row, normalized, technology, context)
       if matched == nil then return {}, "research-requirements" end
       if matched then selected[#selected + 1] = row end
