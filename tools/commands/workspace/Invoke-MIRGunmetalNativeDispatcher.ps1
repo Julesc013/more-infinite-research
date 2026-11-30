@@ -7,9 +7,10 @@ exact same-directory `Launch-Transient.sh`/`packet.json` hashes, expected
 
 `SubmitApproved` makes one immutable request snapshot and atomically points at
 it. `SubmitSuccessor` may make one further distinct snapshot while one request
-is active. The systemd path/timer runs `-Mode Consume`; it invokes only that
-hash-pinned launcher and retains a terminal record. A launcher return is never
-a pass: success additionally needs its PID/invocation acknowledgement, the
+is active. `WithdrawPending` retires the exact unissued request and preserves
+its pending pointer as a receipt. The systemd path/timer runs `-Mode Consume`;
+it invokes only the hash-pinned launcher and retains a terminal record. Success
+additionally needs the launcher's PID/invocation acknowledgement, the
 expected packet-bound controller result, and explicit terminal systemd
 evidence. An incomplete unit or journal query keeps the issued request for
 the next observation. A confirmed replacement or collected unit lacking
@@ -30,10 +31,12 @@ acceptance, or permits timing/performance work.
 #>
 [CmdletBinding()]
 param(
-  [ValidateSet('Consume','SubmitApproved','SubmitSuccessor','ReplaceHeldSuccessor','ValidatePolicy')][string]$Mode='Consume',
+  [ValidateSet('Consume','SubmitApproved','SubmitSuccessor','ReplaceHeldSuccessor','WithdrawPending','ValidatePolicy')][string]$Mode='Consume',
   [string]$PolicyPath='',
   [string]$SuccessorPolicyPath='',
   [string]$DispositionReference='',
+  [string]$ExpectedRequestId='',
+  [string]$ExpectedPolicySha256='',
   [switch]$JournalJson
 )
 
@@ -262,6 +265,9 @@ function New-MIRGunmetalDispatcherRequestSnapshot {
   Assert-MIRGunmetalDispatcherSchedulingIdentity -Base $BasePolicy -Candidate $CandidatePolicy
   $id=$CandidatePolicy.approval.request_id
   $directory=Get-MIRGunmetalDispatcherRequestDirectory -Policy $BasePolicy -RequestId $id
+  if (Test-Path -LiteralPath (Join-Path $BasePolicy.spool "state/withdrawn-$id.json")) {
+    throw '[mir-gunmetal-dispatcher-withdrawn-request-duplicate]'
+  }
   $policyCopy=Join-Path $directory 'policy.json'
   $requestPath=Join-Path $directory 'request.json'
   $sourceBytes=[IO.File]::ReadAllBytes($CandidatePolicy.path)
@@ -997,6 +1003,50 @@ function Submit-MIRGunmetalDispatcherSuccessor {
   try { return Submit-MIRGunmetalDispatcherPolicy -BasePolicy $BasePolicy -CandidatePolicy $successor } finally {$lock.Dispose()}
 }
 
+function Withdraw-MIRGunmetalDispatcherPending {
+  param(
+    [Parameter(Mandatory)]$Policy,
+    [Parameter(Mandatory)][string]$RequestId,
+    [Parameter(Mandatory)][string]$PolicySha256
+  )
+  $null = Get-MIRGunmetalDispatcherRequestDirectory -Policy $Policy -RequestId $RequestId
+  if ($PolicySha256 -cnotmatch '^[A-Fa-f0-9]{64}$') { throw '[mir-gunmetal-dispatcher-withdrawal-policy-hash]' }
+  $PolicySha256 = $PolicySha256.ToUpperInvariant()
+  New-MIRGunmetalDispatcherDirectories -Policy $Policy
+  $lock = Enter-MIRGunmetalDispatcherLock -Policy $Policy
+  if ($null -eq $lock) { return [pscustomobject]@{status='busy';side_effects='none'} }
+  try {
+    $name = "withdrawn-$RequestId"
+    $receipt = Join-Path $Policy.spool "state/$name.json"
+    $previous = Get-MIRGunmetalDispatcherStateRecord -Policy $Policy -Name $name
+    if ($null -ne $previous) {
+      if ($previous.schema -ne 1 -or $previous.kind -cne 'MIRGunmetalNativeDispatcherPendingV1' -or
+          $previous.request_id -cne $RequestId -or $previous.policy_sha256 -cne $PolicySha256) {
+        throw '[mir-gunmetal-dispatcher-withdrawal-identity]'
+      }
+      return [pscustomobject]@{status='already-withdrawn';request_id=$RequestId;policy_sha256=$PolicySha256;receipt_path=$receipt}
+    }
+    $pending = Get-MIRGunmetalDispatcherPending -Policy $Policy
+    if ($null -eq $pending -or $pending.pending.request_id -cne $RequestId -or
+        $pending.pending.policy_sha256 -cne $PolicySha256) {
+      throw '[mir-gunmetal-dispatcher-withdrawal-identity]'
+    }
+    foreach ($state in @('intent','running','hold')) {
+      $record = Get-MIRGunmetalDispatcherStateRecord -Policy $Policy -Name $state
+      if ($null -ne $record -and $record.request_id -ceq $RequestId) {
+        throw '[mir-gunmetal-dispatcher-withdrawal-ineligible]'
+      }
+    }
+    if (Test-Path -LiteralPath (Join-Path $Policy.spool "terminal/$RequestId.json")) {
+      throw '[mir-gunmetal-dispatcher-withdrawal-ineligible]'
+    }
+    # Both names are in the state directory. The lock and the checked absent
+    # destination allow one rename to retire the pointer and retain its bytes.
+    [IO.File]::Move((Join-Path $Policy.spool 'state/pending.json'), $receipt, $true)
+    return [pscustomobject]@{status='withdrawn';request_id=$RequestId;policy_sha256=$PolicySha256;receipt_path=$receipt}
+  } finally { $lock.Dispose() }
+}
+
 function Replace-MIRGunmetalDispatcherHeldSuccessor {
   param([Parameter(Mandatory)]$BasePolicy,[Parameter(Mandatory)][string]$SuccessorPolicyPath,[Parameter(Mandatory)][string]$DispositionReference)
   if([string]::IsNullOrWhiteSpace($DispositionReference)-or$DispositionReference.Length-gt1024){throw '[mir-gunmetal-dispatcher-disposition-reference]'}
@@ -1054,6 +1104,7 @@ if($MyInvocation.InvocationName -ne '.') {
   switch($Mode) {
     'SubmitApproved' { Submit-MIRGunmetalDispatcherApproved -Policy $policy }
     'SubmitSuccessor' { if([string]::IsNullOrWhiteSpace($SuccessorPolicyPath)){throw '[mir-gunmetal-dispatcher-successor-policy-required]'};Submit-MIRGunmetalDispatcherSuccessor -BasePolicy $policy -SuccessorPolicyPath $SuccessorPolicyPath }
+    'WithdrawPending' { Withdraw-MIRGunmetalDispatcherPending -Policy $policy -RequestId $ExpectedRequestId -PolicySha256 $ExpectedPolicySha256 }
     'ReplaceHeldSuccessor' { if([string]::IsNullOrWhiteSpace($SuccessorPolicyPath)){throw '[mir-gunmetal-dispatcher-successor-policy-required]'};Replace-MIRGunmetalDispatcherHeldSuccessor -BasePolicy $policy -SuccessorPolicyPath $SuccessorPolicyPath -DispositionReference $DispositionReference }
     default {
       $outcome = Invoke-MIRGunmetalDispatcherConsume -Policy $policy
