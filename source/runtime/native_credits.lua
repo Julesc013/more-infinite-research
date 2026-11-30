@@ -313,6 +313,14 @@ local function completed_infinite(technology)
   return technology.level - 1 + (technology.researched and 1 or 0)
 end
 
+local function paid_levels_match(force, observation, positive_count, negative_count)
+  local technologies, descriptor = force.technologies, observation.descriptor
+  local positive, negative = technologies[descriptor.positive_id], technologies[descriptor.negative_id]
+  return completed_infinite(technologies[descriptor.main_id]) == observation.completed
+    and positive == observation.positive and negative == observation.negative
+    and completed_infinite(positive) == positive_count and completed_infinite(negative) == negative_count
+end
+
 local function inspect_with_mask(force, descriptor, scope)
   local technologies = force and force.technologies
   if technologies == nil then return nil end
@@ -424,6 +432,7 @@ local function inspect_fixed_credit(force, descriptor, expected, record)
   return {
     descriptor=descriptor, included=effect ~= nil, completed=main_completed,
     offset=positive_completed-negative_completed, positive=positive, negative=negative,
+    positive_completed=positive_completed, negative_completed=negative_completed,
     private=prototype.hidden == true, scalar=positive_scalar, basis={[descriptor.recipe]=1},
   }
 end
@@ -646,21 +655,31 @@ local function set_level_and_disable(technology, wanted)
   -- A level-one infinite carrier can also report one completed level through
   -- researched=true. Assign its level in that case too, so the native level
   -- setter is the sole materialization operation and clears that completion.
-  if technology.level == wanted and technology.researched ~= true then return end
+  if technology.level == wanted and technology.researched ~= true then return false end
   technology.level = wanted
   -- F200's native setter enables a hidden carrier.  Re-disable only after our
   -- own named-carrier write; this changes neither native units nor effects.
   technology.enabled = false
+  return true
+end
+
+local function signed_counts(offset)
+  return math.max(0, offset), math.max(0, -offset)
 end
 
 local function apply_offset(observation, offset)
   if not integer(offset) or offset <= -UINT32_MAX or offset >= UINT32_MAX then
     error("MIR native credit offset exceeds the uint32 carrier setter range", 3)
   end
-  local positive = offset > 0 and offset or 0
-  local negative = offset < 0 and -offset or 0
-  set_level_and_disable(observation.positive, 1 + positive)
-  set_level_and_disable(observation.negative, 1 + negative)
+  local positive, negative = signed_counts(offset)
+  local positive_written = set_level_and_disable(observation.positive, 1 + positive)
+  local negative_written = set_level_and_disable(observation.negative, 1 + negative)
+  return positive_written, negative_written
+end
+
+local function fixed_settlement_failure(force, observation, reason)
+  error("MIR " .. reason .. " for " .. observation.descriptor.recipe
+    .. " on force " .. force.index .. "; restore original save and inputs", 3)
 end
 
 local function reconcile_force(force, galore_baselines, prepared_observations)
@@ -674,33 +693,41 @@ local function reconcile_force(force, galore_baselines, prepared_observations)
   local observations = prepared_observations or fixed_observations(force)
   if #observations == 0 then return end
 
-  local records = existing or records_for(force, true)
   local plans = {}
   for index = 1, #observations do
     local observation = observations[index]
-    local record = records[observation.descriptor.recipe]
+    local record = existing and existing[observation.descriptor.recipe]
     local offset = projected_fixed_offset(force, observation, record, galore_baselines)
-    if record == nil then
-      -- MIR4 did not persist the prior preference.  Current inclusion and
-      -- native carrier levels are the only honest first-upgrade baseline.
-      record = {
-        included = observation.included,
-        offset = offset,
-      }
-      records[observation.descriptor.recipe] = record
-      if offset ~= observation.offset then
-        plans[#plans + 1] = {observation=observation, record=record, offset=offset}
-      end
-    else
-      plans[#plans + 1] = {observation = observation, record = record, offset = offset}
-    end
+    plans[index] = {observation=observation, record=record, offset=offset}
   end
 
-  -- Every affected pair was validated before this first technology-level write.
-  for index = 1, #plans do
-    local plan = plans[index]
-    apply_offset(plan.observation, plan.offset)
-    plan.record.included, plan.record.offset = plan.observation.included, plan.offset
+  -- Recheck the observed levels immediately before applying each offset.
+  for _, plan in ipairs(plans) do
+    local observation = plan.observation
+    plan.positive_count, plan.negative_count = observation.positive_completed, observation.negative_completed
+    if not paid_levels_match(force, observation, plan.positive_count, plan.negative_count) then
+      fixed_settlement_failure(force, observation, "stale native fixed credit levels")
+    end
+    -- A first observation with no adjustment preserves the observed signed
+    -- pair, including an older baseline with credit on both holders.
+    if plan.record or plan.offset ~= observation.offset then
+      plan.positive_written, plan.negative_written = apply_offset(observation, plan.offset)
+      plan.positive_count, plan.negative_count = signed_counts(plan.offset)
+    end
+  end
+  for _, plan in ipairs(plans) do
+    local observation = plan.observation
+    if not paid_levels_match(force, observation, plan.positive_count, plan.negative_count)
+        or (plan.positive_written and observation.positive.enabled ~= false)
+        or (plan.negative_written and observation.negative.enabled ~= false) then
+      fixed_settlement_failure(force, observation, "unverified native fixed credit write")
+    end
+  end
+  local records = existing or records_for(force, true)
+  for _, plan in ipairs(plans) do
+    local record = plan.record or {}
+    record.included, record.offset = plan.observation.included, plan.offset
+    records[plan.observation.descriptor.recipe] = record
   end
 end
 
@@ -1215,18 +1242,14 @@ local function require_current_family_plan(plan, carriers_applied)
         .. "; restore original save and inputs")
     end
   end
-  local technologies = force.technologies
   for _, row in ipairs(plan.rows) do
     local observation = row.observation
     local descriptor = observation.descriptor
-    local positive, negative = technologies[descriptor.positive_id], technologies[descriptor.negative_id]
     local positive_count, negative_count = observation.positive_completed, observation.negative_completed
     if carriers_applied and row.record.offset ~= observation.offset then
-      positive_count, negative_count = math.max(0, row.record.offset), math.max(0, -row.record.offset)
+      positive_count, negative_count = signed_counts(row.record.offset)
     end
-    if completed_infinite(technologies[descriptor.main_id]) ~= observation.completed
-        or positive ~= observation.positive or negative ~= observation.negative
-        or completed_infinite(positive) ~= positive_count or completed_infinite(negative) ~= negative_count then
+    if not paid_levels_match(force, observation, positive_count, negative_count) then
       family_failure("paid levels changed during transition for " .. descriptor.family .. ":" .. descriptor.recipe
         .. " on force " .. force.index .. "; restore original save and inputs")
     end
