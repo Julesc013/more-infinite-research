@@ -53,7 +53,9 @@ if($saved.engine -ceq '2.0.77'){
     throw 'Use an untouched MIR 4.7.20002 and Space Exploration 0.7.57 predecessor save.'
   }
 }else{
-  if($mirVersion -cne '4.7.21003'){throw 'Use an untouched MIR 4.7.21003 Space Age predecessor save.'}
+  if($mirVersion -cne '4.7.21003' -or $saved.mods.Contains('space-exploration')){
+    throw 'Use an untouched MIR 4.7.21003 Space Age predecessor save.'
+  }
   foreach($name in @('base','elevated-rails','quality','recycler','space-age')){
     if(-not $saved.mods.Contains($name) -or $saved.mods[$name].version -cne $saved.engine){
       throw "The predecessor must include $name at Factorio $($saved.engine)."
@@ -111,7 +113,8 @@ function Invoke-PreparationPhase([string]$Directory,[object[]]$Mods,[Collections
       if(-not (Test-Path -LiteralPath $log -PathType Leaf)){return $false}
       $text=[IO.File]::ReadAllText($log)
       if($text.Contains('Recipe productivity preparation unavailable')){throw 'MIR could not verify the old recipe history.'}
-      if($text.Contains('The old mod selection or startup settings changed') -or $text.Contains('Error while running event')){
+      if($text.Contains('The old mod selection or startup settings changed') -or
+         $text.Contains('Worker preparation refused:') -or $text.Contains('Error while running event')){
         throw 'The predecessor rejected preparation. See the local Factorio log.'
       }
       if(-not $state.sent -and $text.Contains('Starting RCON interface')){

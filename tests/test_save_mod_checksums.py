@@ -185,9 +185,10 @@ class SaveModChecksumControls(unittest.TestCase):
                 refused = self.path.with_name(f"refused-{patch}")
                 with self.assertRaisesRegex(ValueError, "previous-formula.*only for Space Exploration"):
                     build(self.path, witness_path, refused, "675*1.5^(L-4)")
-                write_predecessor(versions | {"quality": "2.1.23"})
-                with self.assertRaisesRegex(ValueError, "synchronized official Space Age mods"):
-                    build(self.path, witness_path, refused)
+                for change in ({"quality": "2.1.23"}, {"space-exploration": "0.7.57"}):
+                    write_predecessor(versions | change)
+                    with self.assertRaisesRegex(ValueError, "synchronized official Space Age mods"):
+                        build(self.path, witness_path, refused)
                 self.assertFalse(refused.exists())
 
     def test_saved_roster_refuses_ambiguous_or_incomplete_mod_table(self):

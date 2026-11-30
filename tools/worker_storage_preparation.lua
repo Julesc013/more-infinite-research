@@ -87,7 +87,7 @@ commands.add_command("mir-prepare-legacy-worker", help, function(command)
     end
     local capture = space_age and checkpoint.capture_published_space_age or checkpoint.capture
     local ok, state = pcall(capture, function(_, technology) return technology.saved_progress end, identity)
-    if not ok then say(state); return end
+    if not ok then say("Worker preparation refused: " .. tostring(state)); return end
     state.source_mods = original
     if not space_age then
       local formula = prototypes.technology[identity].research_unit_count_formula

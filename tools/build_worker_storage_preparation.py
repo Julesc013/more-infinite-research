@@ -38,6 +38,7 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         factorio_version = "2.0"
         dependencies = ["base = 2.0.77", "more-infinite-research >= 4.7.20002", "space-exploration = 0.7.57"]
     elif (engine in ("2.1.24", "2.1.25") and mir == "4.7.21003"
+          and "space-exploration" not in selection
           and all(selection.get(name) == engine for name in SPACE_AGE_MODS)):
         if previous_formula is not None:
             raise ValueError("previous-formula preparation is available only for Space Exploration on Factorio 2.0.77")
