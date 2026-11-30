@@ -1,4 +1,4 @@
-"""Read the saved mod roster or check it against a Factorio 2.0.77 witness.
+"""Read the saved mod roster or check it against a matching Factorio witness.
 
 Treat saved data checksums as configuration evidence. Archive custody still
 requires SHA-256 verification against the original input inventory.
@@ -15,9 +15,14 @@ import zipfile
 import zlib
 
 
-ENGINE = "2.0.77"
-MAP_VERSION = struct.pack("<4H", 2, 0, 77, 0)
-BASE_ROW_PREFIX = b"\x04base\x02\x00\x4d"
+# Map revision and settings-file encoding are separate. The supported 2.1
+# builds read the existing 2.1.23 scalar startup settings format.
+SETTINGS_FORMAT_BY_MAP_VERSION = {
+    (2, 0, 77, 0): "2.0.77",
+    (2, 1, 24, 1): "2.1.23",
+    (2, 1, 25, 10): "2.1.23",
+}
+MAP_VERSION_HEADER = struct.Struct("<4H")
 HEADER_LIMIT = 128 * 1024
 PREPARATION_MOD = "mir-worker-storage-preparation"
 LOG_ENGINE = re.compile(rb"^\s*\d+\.\d+ [^;\r\n]+; Factorio (\d+\.\d+\.\d+) \(")
@@ -59,20 +64,18 @@ def read_version(stream):
     return ".".join(components)
 
 
-def read_rows(header, count):
-    if not header.startswith(MAP_VERSION):
-        raise ValueError(f"expected Factorio {ENGINE} map version")
+def read_rows(header, count, base_row_prefix):
     opening = header[:4096]
     if count is None:
-        marker = opening.find(BASE_ROW_PREFIX)
-        if marker <= len(MAP_VERSION) or opening.count(BASE_ROW_PREFIX) != 1:
+        marker = opening.find(base_row_prefix)
+        if marker <= MAP_VERSION_HEADER.size or opening.count(base_row_prefix) != 1:
             raise ValueError("saved mod table is missing or ambiguous")
-        # On this map version the Base row begins the one-byte-count table.
+        # In these layouts the Base row begins the one-byte-count table.
         count = opening[marker - 1]
         if not 1 <= count < 255:
             raise ValueError("saved mod table row count is outside the supported range")
     else:
-        signature = bytes((count,)) + BASE_ROW_PREFIX
+        signature = bytes((count,)) + base_row_prefix
         if opening.count(signature) != 1:
             raise ValueError("saved mod table is missing, ambiguous, or has a different row count")
         marker = opening.index(signature) + 1
@@ -91,13 +94,22 @@ def read_rows(header, count):
     return rows, stream.tell()
 
 
-def read_configuration(path, witness, *, include_startup=False):
+def read_configuration(path, witness, *, include_startup=False, expected_engine=None):
     count = None if witness is None else len(witness)
     if count is not None and not 1 <= count < 255:
         raise ValueError("expected a witnessed roster with 1 to 254 mods")
     with path.open("rb") as save:
         header = read_prefix(save)
-        rows, roster_end = read_rows(header, count)
+        if len(header) < MAP_VERSION_HEADER.size:
+            raise ValueError("truncated Factorio map version")
+        map_version = MAP_VERSION_HEADER.unpack_from(header)
+        settings_format = SETTINGS_FORMAT_BY_MAP_VERSION.get(map_version)
+        if settings_format is None:
+            raise ValueError("unsupported Factorio map version: " + ".".join(map(str, map_version)))
+        engine = ".".join(map(str, map_version[:3]))
+        if expected_engine is not None and engine != expected_engine:
+            raise ValueError(f"save requires Factorio {engine} but witness used {expected_engine}")
+        rows, roster_end = read_rows(header, count, b"\x04base" + bytes(map_version[:3]))
         if witness is not None:
             different = rows.keys() ^ witness.keys()
             for name in rows.keys() & witness.keys():
@@ -111,13 +123,14 @@ def read_configuration(path, witness, *, include_startup=False):
         if include_startup:
             from read_mod_settings_dat import Reader, startup_values
 
-            # The Factorio 2.0.77 map stores four bytes after the roster, then
-            # the startup property tree. Some saved empty strings use size zero.
+            # The supported maps store four bytes after the roster, then the
+            # startup property tree. Some saved empty strings use size zero.
             reader = Reader(header, allow_length_zero=True)
             reader.pos = roster_end + 4
             settings["startup"] = startup_values(reader.tree())
+            settings["settings_format"] = settings_format
         save.seek(0)
-        return {"engine": ENGINE, "save_sha256": file_digest(save, "sha256").hexdigest(), "mods": rows, **settings}
+        return {"engine": engine, "save_sha256": file_digest(save, "sha256").hexdigest(), "mods": rows, **settings}
 
 
 def inspect_save(path):
@@ -129,7 +142,10 @@ def write_saved_startup(path, output):
 
     record = read_configuration(path, None, include_startup=True)
     startup = record.pop("startup")
-    data = encode(ENGINE, startup)
+    settings_format = record.pop("settings_format")
+    data = encode(settings_format, startup)
+    if settings_format != record["engine"]:
+        record["settings_format"] = settings_format
     with output.open("xb") as stream:
         stream.write(data)
     return {"evidence": "saved-startup-settings-only", **record,
@@ -144,9 +160,9 @@ def verify_save(path, witness):
                 or not isinstance(row["version"], str) or type(row["data_checksum"]) is not int
                 or not 0 <= row["data_checksum"] < 2**32):
             raise ValueError("witness rows require a version and an unsigned 32-bit data checksum")
-    if witness.get("base", {}).get("version") != ENGINE:
-        raise ValueError(f"witness must record Base {ENGINE}")
-    return read_configuration(path, witness)
+    if "base" not in witness:
+        raise ValueError("witness must record Base")
+    return read_configuration(path, witness, expected_engine=witness["base"]["version"])
 
 
 def verify_save_log(path, log_path, with_preparation=False):
@@ -169,8 +185,8 @@ def verify_save_log(path, log_path, with_preparation=False):
                 if name in checksums or not 0 <= checksum < 2**32:
                     raise ValueError("duplicate or invalid mod checksum in log for " + name)
                 checksums[name] = checksum
-    if engine != ENGINE:
-        raise ValueError(f"expected a Factorio {ENGINE} startup log")
+    if engine is None:
+        raise ValueError("expected a Factorio startup log")
     if "base" not in checksums:
         raise ValueError("the log does not contain the native mod checksums")
     # Factorio's built-in core loads data.lua but has no mod checksum row.
@@ -185,7 +201,7 @@ def verify_save_log(path, log_path, with_preparation=False):
     # versions and the preparation mod checks the complete live selection.
     witness = {name: {"version": versions.get(name), "data_checksum": checksum}
                for name, checksum in checksums.items()}
-    return {**read_configuration(path, witness), "factorio_log_sha256": digest.hexdigest()}
+    return {**read_configuration(path, witness, expected_engine=engine), "factorio_log_sha256": digest.hexdigest()}
 
 
 def main():

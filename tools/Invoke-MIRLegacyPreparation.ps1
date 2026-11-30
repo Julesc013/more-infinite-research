@@ -41,7 +41,8 @@ function Invoke-PreparationPython([string]$Script,[string[]]$Arguments) {
 [void][IO.Directory]::CreateDirectory($ctx.root)
 $settings=Join-Path $ctx.root 'recovered-startup.dat'
 $saved=Invoke-PreparationPython $reader @($original.FullName,'--write-saved-startup',$settings)
-if($saved.save_sha256.ToUpperInvariant() -cne $saveHash -or -not $saved.mods.Contains('more-infinite-research') `
+if($saved.engine -cne $engineIdentity.base_version -or $saved.save_sha256.ToUpperInvariant() -cne $saveHash `
+    -or -not $saved.mods.Contains('more-infinite-research') `
     -or -not $saved.mods.Contains('space-exploration') -or $saved.mods['more-infinite-research'].version -cne '4.7.20002' `
     -or $saved.mods['space-exploration'].version -cne '0.7.57' -or $saved.mods.Contains('mir-worker-storage-preparation')){
   throw 'Use an untouched MIR 4.7.20002 and Space Exploration 0.7.57 predecessor save.'
