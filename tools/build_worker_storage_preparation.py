@@ -62,7 +62,8 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         if previous_formula is not None:
             formula = json.dumps(previous_formula, ensure_ascii=False)
             members["data.lua"] = (
-                'if mods["more-infinite-research"]:match("^5%.0%.200%d%d$") then\n'
+                'local checkpoint = require("research.worker_storage_checkpoint")\n'
+                'if checkpoint.decode_worker_version(mods["more-infinite-research"]) == "f200" then\n'
                 f'  data:extend{{{{type="mod-data", name="{NAME}", data={{formula={formula}}}}}}}\n'
                 'end\n'
             )

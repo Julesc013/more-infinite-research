@@ -168,7 +168,8 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             research_unit_ingredients={{name="automation-science-pack", amount=1}},
             effects={{type="change-recipe-productivity", recipe="se-low-density-structure-beryllium", change=.1}}}
           for _, mode in ipairs{{"4.7.20002", "prepare", "worker-robots-storage-4"},
-                               {"5.0.20027", "prepare-addon-change", "mir-worker-storage-default-4"}} do
+                               {"5.0.20027", "prepare-addon-change", "mir-worker-storage-default-4"},
+                               {"5.1.20000", "prepare-addon-change", "mir-worker-storage-default-4"}} do
             local version, operation, identity = mode[1], mode[2], mode[3]
             local worker = {name=identity, level=9, researched=false, saved_progress=.25,
               enabled=true, visible_when_disabled=true, research_unit_count=5125, research_unit_energy=3600,
@@ -201,6 +202,7 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               assert(name=="research.worker_storage_checkpoint"); return checkpoint
             end
             assert(loadfile(control_path, "t", env))()
+            assert(callback, "preparation command is unavailable for " .. version)
             callback{parameter=operation, player_index=1}
             assert(inspect()==nil and not game.tick_paused)
             env.script.active_mods.extra="1.0.0"
@@ -230,6 +232,14 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             callback{parameter="cancel"}
             assert(inspect()==nil and not game.tick_paused and tick_handler==nil)
             assert(force.research_queue[1]==worker and force.research_progress==.125 and worker.saved_progress==.25)
+            if version=="5.1.20000" then
+              for _, unsupported in ipairs{"4.7.20003", "5.1.21000", "5.01.20000", "6.0.20000"} do
+                callback=nil
+                env.script.active_mods[mir]=unsupported
+                assert(loadfile(control_path, "t", env))()
+                assert(callback==nil and inspect()==nil and not game.tick_paused and tick_handler==nil)
+              end
+            end
           end
         ''', checkpoint.as_posix(), credit_contracts.as_posix(), control.as_posix())
 

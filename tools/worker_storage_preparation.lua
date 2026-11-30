@@ -7,7 +7,7 @@ local MIR = "more-infinite-research"
 remote.add_interface(checkpoint.preparation_mod, {checkpoint=function() return storage[checkpoint.key] end})
 local version = script.active_mods[MIR]
 local legacy = version == checkpoint.legacy_mir
-if not legacy and not (type(version) == "string" and version:match("^5%.0%.200%d%d$")) then return end
+if not legacy and checkpoint.decode_worker_version(version) ~= "f200" then return end
 local function watch_addon_preparation()
   local saved = storage[checkpoint.key]
   script.on_event(defines.events.on_tick, saved and saved.purpose == "addon-change" and function(event)
