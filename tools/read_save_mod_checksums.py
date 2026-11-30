@@ -88,15 +88,16 @@ def read_rows(header, count):
             "version": read_version(stream),
             "data_checksum": int.from_bytes(take(stream, 4), "little"),
         }
-    return rows
+    return rows, stream.tell()
 
 
-def read_configuration(path, witness):
+def read_configuration(path, witness, *, include_startup=False):
     count = None if witness is None else len(witness)
     if count is not None and not 1 <= count < 255:
         raise ValueError("expected a witnessed roster with 1 to 254 mods")
     with path.open("rb") as save:
-        rows = read_rows(read_prefix(save), count)
+        header = read_prefix(save)
+        rows, roster_end = read_rows(header, count)
         if witness is not None:
             different = rows.keys() ^ witness.keys()
             for name in rows.keys() & witness.keys():
@@ -106,12 +107,33 @@ def read_configuration(path, witness):
                     different.add(name)
             if different:
                 raise ValueError("saved configuration differs from witness for " + ", ".join(sorted(different)))
+        settings = {}
+        if include_startup:
+            from read_mod_settings_dat import Reader, startup_values
+
+            # The Factorio 2.0.77 map stores four bytes after the roster, then
+            # the startup property tree. Some saved empty strings use size zero.
+            reader = Reader(header, allow_length_zero=True)
+            reader.pos = roster_end + 4
+            settings["startup"] = startup_values(reader.tree())
         save.seek(0)
-        return {"engine": ENGINE, "save_sha256": file_digest(save, "sha256").hexdigest(), "mods": rows}
+        return {"engine": ENGINE, "save_sha256": file_digest(save, "sha256").hexdigest(), "mods": rows, **settings}
 
 
 def inspect_save(path):
     return {"evidence": "saved-mod-roster-only", **read_configuration(path, None)}
+
+
+def write_saved_startup(path, output):
+    from write_mod_settings_dat import encode
+
+    record = read_configuration(path, None, include_startup=True)
+    startup = record.pop("startup")
+    data = encode(ENGINE, startup)
+    with output.open("xb") as stream:
+        stream.write(data)
+    return {"evidence": "saved-startup-settings-only", **record,
+            "startup_count": len(startup), "settings_sha256": sha256(data).hexdigest()}
 
 
 def verify_save(path, witness):
@@ -175,6 +197,8 @@ def main():
     evidence.add_argument("--factorio-log", type=Path, help="Startup log from the original mod selection")
     evidence.add_argument("--list-saved-mods", action="store_true",
                           help="List the saved versions and data checksums without a live witness")
+    evidence.add_argument("--write-saved-startup", type=Path, metavar="FILE",
+                          help="Write a fresh startup settings file from the protected save")
     parser.add_argument("--with-preparation", action="store_true",
                         help="Check the startup log after enabling only the preparation mod")
     args = parser.parse_args()
@@ -183,6 +207,8 @@ def main():
     try:
         if args.list_saved_mods:
             result = inspect_save(args.save)
+        elif args.write_saved_startup is not None:
+            result = write_saved_startup(args.save, args.write_saved_startup)
         elif args.factorio_log is not None:
             result = verify_save_log(args.save, args.factorio_log, args.with_preparation)
         else:

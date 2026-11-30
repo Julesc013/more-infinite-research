@@ -298,6 +298,16 @@ When that check passes, run `/mir-prepare-legacy-worker prepare` as an administr
 
 For a later add-on change that affects the worker price, the qualification build accepts `--previous-formula` with the exact formula observed in the witnessed predecessor. Use that preparation archive from the beginning. With MIR5 and the old add-on still loaded, run `/mir-prepare-legacy-worker prepare-addon-change` and save another paused copy. Keep the same engine, MIR5 archive, Space Exploration, preparation mod and startup settings for the add-on change. Retain the preparation mod until the old-priced work has finished and the ordinary worker owns the earned levels again. Verify the pack cost, earned cargo, remaining queue and cold loads in this case before offering the procedure to players.
 
+### Recover a missing Factorio 2.0.77 startup settings file
+
+Use the protected save to reconstruct its startup settings when the original `mod-settings.dat` is missing. The reader writes a startup settings file at a new path and reports both hashes and the saved roster. Keep the output with the protected save and exact predecessor archives.
+
+```powershell
+python -B tools/read_save_mod_checksums.py path/to/original-save.zip --write-saved-startup path/to/recovered/mod-settings.dat
+```
+
+Use the recovered settings with the exact archived versions and verify a fresh startup log before witnessing paid research. The [protected Foundry replay](progress.md#saved-startup-settings-recovery-on-the-protected-foundry-predecessor) matched all 22 saved mod checksums. For settings beyond the bounded reader's format or size, use Factorio's `--sync-mods` in a disposable setup with the exact archives available. [Factorio command reference](https://wiki.factorio.com/Command_line_parameters)
+
 ## Recover an exact published catalogue
 
 `tools/recover_modern_catalogue.py recover` accepts `--published-version` for an exact same-target MIR4.7 numeric distribution, such as `4.7.21003` or `4.7.20003`. Omitting it retains the original `4.7.21000`/`4.7.20000` recovery contract. Every supplied published arm, including optional K2SO, must match that version; engine, archive, capture-hash and paired-input checks still apply. MIR5 is never admitted as the published oracle.

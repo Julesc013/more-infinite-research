@@ -3,6 +3,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -13,7 +14,8 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from read_save_mod_checksums import inspect_save, verify_save, verify_save_log
+from read_mod_settings_dat import decode
+from read_save_mod_checksums import inspect_save, verify_save, verify_save_log, write_saved_startup
 from build_worker_storage_preparation import build
 
 
@@ -41,6 +43,11 @@ STARTUP_LOG = (
     b"   2.892 Checksum of editor: 0\n"
 )
 PREPARATION_LOG_ROW = b"   2.917 Checksum of mir-worker-storage-preparation: 0\n"
+SAVED_STARTUP = (
+    b"\x05\x00\x02\0\0\0"
+    b"\x00\x03cap\x05\x00\x01\0\0\0\x00\x05value\x06\x00" + struct.pack("<q", 10)
+    + b"\x00\x05label\x05\x00\x01\0\0\0\x00\x05value\x03\0\0\0"
+)
 
 
 class SaveModChecksumControls(unittest.TestCase):
@@ -85,6 +92,31 @@ class SaveModChecksumControls(unittest.TestCase):
                 self.write_map(HEADER + suffix)
                 with self.assertRaisesRegex(ValueError, message):
                     inspect_save(self.path)
+
+    def test_write_saved_startup_keeps_original_and_existing_output(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK + STOCK + SAVED_STARTUP)
+        original = self.path.read_bytes()
+        output = self.path.with_name("recovered.dat")
+        command = [sys.executable, "-B", str(ROOT / "tools/read_save_mod_checksums.py"),
+                   str(self.path), "--write-saved-startup", str(output)]
+        result = subprocess.run(command, check=True, capture_output=True, timeout=15)
+        evidence = json.loads(result.stdout)
+        content = output.read_bytes()
+        self.assertEqual(decode(content), {"engine": "2.0.77", "startup": {"cap": 10, "label": ""}})
+        self.assertEqual(evidence["evidence"], "saved-startup-settings-only")
+        self.assertEqual(evidence["settings_sha256"], sha256(content).hexdigest())
+        self.assertEqual(evidence["save_sha256"], sha256(original).hexdigest())
+        with self.assertRaises(FileExistsError):
+            write_saved_startup(self.path, output)
+        self.assertEqual(output.read_bytes(), content)
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_write_saved_startup_refuses_incomplete_settings(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK + STOCK + SAVED_STARTUP[:-1])
+        output = self.path.with_name("recovered.dat")
+        with self.assertRaisesRegex(ValueError, "truncated"):
+            write_saved_startup(self.path, output)
+        self.assertFalse(output.exists())
 
     def test_same_version_with_different_data_checksum_refuses(self):
         self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + EDITED)
