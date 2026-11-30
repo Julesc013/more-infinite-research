@@ -4640,66 +4640,6 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
                 ''')
 
-    def test_319_standalone_rails_admits_only_uninvested_worker_history(self):
-        for case, refusal in (
-            ("protected-profile", None),
-            ("unrelated-unchanged-addon", None),
-            ("paid-worker", "earned, queued or unfinished worker work"),
-            ("changed-addon", "requires the unchanged mod selection"),
-            ("official-selection-changed", "official selection differs: quality=2.1.24 expected=absent"),
-        ):
-            with self.subTest(case=case):
-                lua = self.older_world("f210")
-                lua.globals().admission_case = case
-                lua.globals().expected_refusal = refusal
-                lua.execute(r'''
-                  -- The paid 3.1.9 assembler save kept the standalone Rails
-                  -- profile and triggered Factorio's global startup-change flag.
-                  script.active_mods.base="2.1.24"
-                  script.active_mods["elevated-rails"]="2.1.24"
-                  script.active_mods["recipe-tweaker"]="0.2.2"
-                  script.active_mods.glib="0.2.3"
-                  local get_history=prototypes.get_history
-                  prototypes.get_history=function(kind,name)
-                    if kind=="technology" and name==CANONICAL then
-                      return {created="more-infinite-research",changed={"more-infinite-research"}}
-                    end
-                    return get_history(kind,name)
-                  end
-                  local event=older_event("3.1.9",false);event.mod_startup_settings_changed=true
-                  player.research_queue={OTHER};player.research_progress=.42
-                  suspended.technologies[OTHER].saved_progress=.27
-                  if admission_case=="unrelated-unchanged-addon" then
-                    script.active_mods["recipe-tweaker"]=nil
-                    script.active_mods.glib=nil
-                    script.active_mods["neutral-addon"]="1.0.0"
-                  elseif admission_case=="paid-worker" then
-                    detached.technologies[CANONICAL].saved_progress=.125
-                  elseif admission_case=="changed-addon" then
-                    event.mod_changes["recipe-tweaker"]={old_version="0.2.1",new_version="0.2.2"}
-                  elseif admission_case=="official-selection-changed" then
-                    script.active_mods.quality="2.1.24"
-                  end
-                  local before=all_frames();writes=0;queue_writes={};progress_writes={}
-                  local ok,plan=pcall(history.default_owner_preflight,event,nil,true)
-                  assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
-                  if expected_refusal then
-                    assert(not ok and tostring(plan):find(expected_refusal,1,true),tostring(plan))
-                    return
-                  end
-                  assert(ok,plan)
-                  assert(plan.record.producer.kind=="archived-uninvested-default"
-                    and plan.record.producer.old_version=="3.1.9")
-                  assert(history.default_owner_apply(plan))
-                  history.default_owner_on_load()
-                  for _,force in pairs(game.forces)do
-                    local old,now=before[force.index],frame(force)
-                    assert(now.owner.level==4 and not now.owner.researched and now.bonus==old.bonus)
-                    assert(now.other_saved==old.other_saved and now.current==old.current and now.progress==old.progress)
-                    assert(same(now.queue,old.queue) and queue_writes[force.index]==nil and progress_writes[force.index]==nil)
-                  end
-                ''')
-
     def test_473_startup_change_adopts_empty_workers_and_preserves_unrelated_work(self):
         for target, legacy_version, base, space_age in (
             ("f200", "4.7.20003", "2.0.77", False),
@@ -5046,6 +4986,58 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                 with self.subTest(opponent=opponent, standalone_rails=standalone_rails):
                     lua = self.published473_f210_unchanged_addon_world(standalone_rails)
                     lua.execute('local event=older_event("4.7.21003",false);' + opponent + ';refuse_older(event)')
+
+    def published319_assembler_world(self):
+        lua = self.published473_f210_unchanged_addon_world(standalone_rails=True)
+        lua.execute(r'''
+          assembler="mir-auto-prod-manufacturing-assembling-machine-1"
+          prototypes.technology[assembler]={level=1,max_level=4294967295,research_unit_count_formula="8000*2^(L-1)",
+            research_unit_energy=3600,effects={{type="change-recipe-productivity",recipe="assembling-machine-1",change=.02}}}
+          creators[assembler]="more-infinite-research"
+        ''')
+        return lua
+
+    def test_319_assembler_upgrade_transfers_only_empty_worker_history(self):
+        lua = self.published319_assembler_world()
+        lua.execute(r'''
+          local event=older_event("3.1.9",false)
+          event.mod_startup_settings_changed=true
+          player.research_queue={OTHER};player.research_progress=.42
+          detached.technologies[OTHER].saved_progress=.27
+          local before=all_frames();writes=0;queue_writes={};progress_writes={}
+          local plan=history.default_owner_preflight(event,nil,true)
+          assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+          assert(plan.record.producer.kind=="archived-uninvested-default")
+          assert(plan.record.producer.old_version=="3.1.9")
+          assert(history.default_owner_apply(plan))
+          history.default_owner_on_load()
+          for _,force in pairs(game.forces)do local old,now=before[force.index],frame(force)
+            assert(now.owner.level==4 and now.bonus==old.bonus and now.other_saved==old.other_saved)
+            assert(now.current==old.current and now.progress==old.progress and same(now.queue,old.queue))
+            assert(queue_writes[force.index]==nil and progress_writes[force.index]==nil)
+          end
+        ''')
+
+    def test_319_assembler_upgrade_refuses_investment_and_other_worker_contracts(self):
+        for opponent in (
+            'detached.technologies[CANONICAL].level=5',
+            'detached.technologies[CANONICAL].saved_progress=.27',
+            'detached.research_queue={OTHER,CANONICAL}',
+            'script.active_mods.glib="0.2.4"',
+            'script.active_mods["recipe-tweaker"]=nil',
+            'event.mod_changes["recipe-tweaker"]={old_version="0.2.1",new_version="0.2.2"}',
+            'script.active_mods.quality="2.1.24"',
+            'event.mod_changes.base={old_version="2.1.23",new_version="2.1.24"}',
+            'creators[CANONICAL]="utility"',
+            'prototypes.technology[assembler]=nil',
+            'creators[assembler]="utility"',
+            'prototypes.technology[assembler].research_unit_count_formula="1"',
+            'prototypes.technology[assembler].effects[1].change=.01',
+        ):
+            with self.subTest(opponent=opponent):
+                lua = self.published319_assembler_world()
+                lua.execute('local event=older_event("3.1.9",false);event.mod_startup_settings_changed=true;'
+                            + opponent + ';refuse_older(event)')
 
     def test_473_f210_standalone_rails_refuses_unverified_official_or_startup_changes(self):
         for opponent in (
