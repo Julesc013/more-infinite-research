@@ -272,6 +272,14 @@ Probes claiming the complete loaded-mod selection check its observability before
 
 The preparation command covers the qualified MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77. The verified route used a worker robot storage maximum of 10 with the other worker settings at their original defaults. Use this procedure with the settings already in that save. Keep the untouched save, exact original mod archives and startup settings. Start Factorio with that installation and selection and retain its `factorio-current.log` as `original-factorio.log`. The builder compares the log's native checksums and reported versions with the original save. Keep the archive hashes and startup settings with the original. Asset-only mods may have no version line in the log. The preparation mod also checks the complete live version selection when the command runs.
 
+If the original `mod-settings.dat` is missing, use the matching Factorio 2.0.77 headless installation to sync a protected save copy. First verify that the exact saved mod versions are available in the test setup. Use a disposable configuration and mod directory because Factorio rewrites the mod selection and settings. The shared direct-library runner deliberately refuses sync operations.
+
+```powershell
+& path/to/factorio --config path/to/test-config.ini --mod-directory path/to/test-mods --sync-mods path/to/protected-copy.zip
+```
+
+Start Factorio again with the recovered settings and exact selection to produce a fresh startup log. Verify that log against the untouched save before using it as the preparation witness. The [native sync observation](progress.md#factorio-2077-recovery-of-saved-startup-settings) verifies a nondefault saved startup value on the exact headless engine. The predecessor still supplies the paid research evidence during preparation.
+
 The builder packages `tools/worker_storage_preparation.lua` as the private mod's `control.lua`. The player editions share the checkpoint reader, and the Factorio 1.1 edition registers its own engine-upgrade command. Keep earlier preparation archives with their original witness and hash.
 
 ```powershell

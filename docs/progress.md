@@ -188,6 +188,12 @@ The exact Factorio 2.0 ZIP `EC576F19F8EF4269669DEF55BF52ADDE5A01424F9DEBDC3877F8
 
 The separate direct-entry diagnostic on the protected cap-10 Foundry save observed +150% productivity on both scrapping recipes before the migration's first check, after the predecessor recorded zero for both. Factorio's current recipe bonus is therefore insufficient to establish the old earned mask in this observed route. The direct save remained protected and the prepared worker and Foundry results retain their individual inputs. The 5.0.33 hold remains active. [Direct observation](https://github.com/Julesc013/more-infinite-research/pull/2665)
 
+#### Factorio 2.0.77 recovery of saved startup settings
+
+The exact Factorio 2.0.77 headless engine `C9AC91D318BDBCCE5AFAAC30D48F4B71DC38AF257712A5D4D4C4FEB625737198` created a disposable save with a fixture startup value of 37 and a declared default of 1. With the old settings file removed and the one installed fixture disabled, `--sync-mods` re-enabled the fixture and restored 37 to the new `mod-settings.dat`. The engine did not change the protected save or fixture archive. The shared direct library was outside the run. [Factorio command reference](https://wiki.factorio.com/Command_line_parameters)
+
+The dispatcher completed packet `B24ED22A01F14B04C69C1A1351DCB80A1000FB852AF499954804EF508046E9BF`. The 26-file archive `E:/mir5-freeze/native-evidence-20261129-r01/factorio-f200-saved-startup-sync-gunmetal-r01-verified.zip` rehashed to `729DE5246F657639B5625F446A21F032DFE160484EA389AD87002B7D7B868725`, and closeout retired 978,944 allocated bytes. The sync operation recovers startup settings when the original save and archives are available. The paid Space Exploration migration and original reporter applicability retain the hold above.
+
 ## MIR 5.0.32 prerelease delivery (2026-11-29)
 
 GitHub prerelease `462275194` points to `6b85972ef4fd139eade7d00bde0b3bb5cf084675`, the direct successor of published 5.0.31. Its tree matches the freeze from `f7df12ad790880ac22e295f89d63f9654d4ef16f` and inventory SHA-256 `C6C624D3A3B6BD367F00E7C78A43978C3D086939EEEA47B11E45F6014F894124`. All four post-merge checks passed. The release was mutable when published at 10:49:35 UTC. [Checked promotion](https://github.com/Julesc013/more-infinite-research/pull/2588) · [Published prerelease](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.32)
