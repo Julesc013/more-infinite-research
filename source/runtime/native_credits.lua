@@ -9,6 +9,7 @@ local catalogue = require("runtime.catalogue")
 local target = require("platform.target")
 local vectors = require("runtime.native_credit_vectors")
 local credit_work = require("runtime.native_credit_work")
+local native_queue = require("research.native_research_queue")
 local CREDIT_CONTRACTS = require("research.native_credit_contracts")
 
 local M = {}
@@ -772,8 +773,10 @@ local function unknown_paid_mask(event, force, observation, queued, current)
 end
 
 local function research_counts(force)
+  local queue, reason = native_queue.validate(force.research_queue)
+  if not queue then family_failure(reason .. "; reload the original save and inputs") end
   local queued = {}
-  for _, technology in ipairs(force.research_queue or {}) do
+  for _, technology in ipairs(queue) do
     local name = technology.name
     if COLLECTED_BY_MAIN[name] ~= nil then queued[name] = (queued[name] or 0) + 1 end
   end
