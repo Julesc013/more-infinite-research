@@ -6696,6 +6696,46 @@ class WorkerPrivateQueueEventContextTests(unittest.TestCase):
               assert(f.research_queue[1].name==OTHER and f.research_queue[2].name==ID and f.research_progress==.42)
             """)
 
+    def test_failed_retirement_keeps_the_prepared_record_until_native_readback(self):
+        for target in ("f200", "f210"):
+            for completed in (False, True):
+                with self.subTest(target=target, completed=completed):
+                    lua = self.world(target)
+                    lua.globals().completed = completed
+                    lua.execute(r"""
+                      full_source(1,true);finite_entry(1);handover()
+                      local f=player;local p=f.technologies[ID]
+                      f.research_progress=0;p.saved_progress=0
+                      f.research_queue={OTHER};f.research_progress=.42
+                      local record=storage.mir_worker_storage_route.forces[f.index]
+                      local settle
+                      if completed then
+                        p.level=9
+                        settle=function()history.on_research_event({research=p,by_script=false},true)end
+                      else
+                        assert(history.on_research_event({force=f,research={[ID]=1},name=27,tick=312}))
+                        settle=function()history.on_prepared_queue_tick({tick=313})end
+                      end
+
+                      local before=copy(record)
+                      local mt=getmetatable(p);local write=mt.__newindex
+                      mt.__newindex=function(o,k,v)
+                        if k=="enabled" and v==false then return end
+                        return write(o,k,v)
+                      end
+                      local ok,message=pcall(settle)
+                      assert(not ok and tostring(message):find("frame changed during owned queue mutation",1,true))
+                      assert(storage.mir_worker_storage_route.forces[f.index]==record and same(before,record),
+                        "failed native retirement consumed the saved worker record")
+                      assert(p.enabled and f.current_research.name==OTHER and f.research_progress==.42)
+
+                      mt.__newindex=write
+                      settle()
+                      assert(record.next_level==p.level and record.limit==p.level-1)
+                      assert(not record.pending and not record.enabled and record.queue_tick==nil and not p.enabled)
+                      assert(f.current_research.name==OTHER and f.research_progress==.42)
+                    """)
+
     def test_real_cancellation_retires_and_configuration_restores_only_that_owned_flag(self):
         for opponent in (False,True):
             lua=self.world();lua.globals().opponent=opponent;lua.execute(r"""
