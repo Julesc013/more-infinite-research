@@ -1004,13 +1004,14 @@ end
 local function check_prepared_detached(prepared, force, queued)
   for family, previous in pairs(prepared) do
     local detached = previous and previous.detached or nil
-    local work = detached and detached[force.index]
-    if work ~= nil then
+    if detached then
+      local work = detached[force.index]
       local id = FAMILY_IDS[family]
       local technology = force.technologies[id]
-      if type(work) ~= "table" or type(work.progress) ~= "number" or not (work.progress > 0 and work.progress < 1)
-          or type(work.level) ~= "number" or not technology or technology.level ~= work.level
-          or technology.saved_progress ~= work.progress or queued[id] ~= nil then
+      local progress = technology and queued[id] == nil and technology.saved_progress or 0
+      if (work ~= nil or progress ~= 0) and (type(work) ~= "table" or type(work.progress) ~= "number"
+          or not (work.progress > 0 and work.progress < 1) or type(work.level) ~= "number"
+          or progress ~= work.progress or not technology or technology.level ~= work.level) then
         family_failure("prepared detached recipe research changed on force " .. force.index .. ": " .. family)
       end
     end
