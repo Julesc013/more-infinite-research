@@ -985,6 +985,7 @@ local function prepared_families(source, context)
         or type(previous.invested) ~= "boolean" or type(terms) ~= "table" or type(terms.formula) ~= "string" or terms.formula == ""
         or type(terms.energy) ~= "number" or not (terms.energy > 0 and terms.energy < math.huge)
         or type(terms.ignore_price) ~= "boolean" or type(terms.science) ~= "table"
+        or previous.completed ~= nil and type(previous.completed) ~= "table"
         or previous.detached ~= nil and (type(previous.detached) ~= "table"
           or next(previous.detached) ~= nil and not previous.invested)) then
       family_failure("incomplete prepared predecessor recipe history for " .. family)
@@ -1000,14 +1001,22 @@ local function prepared_families(source, context)
 end
 
 -- The worker checkpoint already compares the queue and its active work.
--- Compare parked recipe work outside the queue against the same old save.
-local function check_prepared_detached(prepared, force, queued)
+-- Verify witnessed completed levels and parked work outside that queue.
+local function check_prepared_work(prepared, force, queued)
   for family, previous in pairs(prepared) do
+    local id = FAMILY_IDS[family]
+    local technology = force.technologies[id]
+    -- Earlier preparation archives recorded effects and detached work only.
+    if previous and previous.completed then
+      local expected = previous.completed[force.index]
+      local actual = technology == nil and 0 or completed_infinite(technology)
+      if not integer(expected) or expected < 0 or actual ~= expected then
+        family_failure("prepared completed recipe levels changed on force " .. force.index .. ": " .. family)
+      end
+    end
     local detached = previous and previous.detached or nil
     if detached then
       local work = detached[force.index]
-      local id = FAMILY_IDS[family]
-      local technology = force.technologies[id]
       local progress = technology and queued[id] == nil and technology.saved_progress or 0
       if (work ~= nil or progress ~= 0) and (type(work) ~= "table" or type(work.progress) ~= "number"
           or not (work.progress > 0 and work.progress < 1) or type(work.level) ~= "number"
@@ -1128,7 +1137,7 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
       validate_records(records)
       local histories = family_histories(not fresh and current or nil, force.index)
       local queued, invested = research_counts(force)
-      if prepared then check_prepared_detached(prepared, force, queued) end
+      if prepared then check_prepared_work(prepared, force, queued) end
       for family, recipes in pairs(groups or {}) do
         if #recipes == 0 then
           local id = FAMILY_IDS[family]
@@ -1280,7 +1289,7 @@ local function require_current_family_plan(plan, carriers_applied)
   local force = plan.force
   if not valid_force(force) then family_failure("force disappeared before application; restore original save and inputs") end
   local queued, invested = research_counts(force)
-  if plan.prepared_recipe_work then check_prepared_detached(plan.prepared_recipe_work, force, queued) end
+  if plan.prepared_recipe_work then check_prepared_work(plan.prepared_recipe_work, force, queued) end
   for name, expected in pairs(plan.invested) do
     if invested[name] ~= expected then
       family_failure("unfinished work changed during transition for " .. name .. " on force " .. force.index
