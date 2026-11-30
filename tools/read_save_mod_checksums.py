@@ -135,6 +135,10 @@ def verify_save_log(path, log_path, with_preparation=False):
         raise ValueError(f"expected a Factorio {ENGINE} startup log")
     if "base" not in checksums:
         raise ValueError("the log does not contain the native mod checksums")
+    # Factorio's built-in core loads data.lua but has no mod checksum row.
+    unmatched_versions = versions.keys() - checksums.keys() - {"core"}
+    if unmatched_versions:
+        raise ValueError("unmatched loaded mod versions: " + ", ".join(sorted(unmatched_versions)))
     if with_preparation != (PREPARATION_MOD in checksums):
         raise ValueError("the log must match the original selection in the requested preparation mode")
     if with_preparation:
