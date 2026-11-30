@@ -276,7 +276,21 @@ try {
   try { & $checker -RepoRoot (Join-Path $fixture 'build') -AsJson | Out-Null } catch { $descendantRejected = $_.Exception.Message -match 'Git worktree root' }
   if (-not $descendantRejected) { throw '[mir-development-health-root-boundary]' }
 
-  [pscustomobject]@{ status='passed'; assertions=44; fixture=$fixture; hook_budget_seconds=[int]$hookReport.scan_limits.max_scan_seconds; mutations='none' } | ConvertTo-Json -Compress
+  $retainedPackage = 'build/packages/accepted-freeze'
+  $disposablePackage = 'build/packages/disposable-preview'
+  foreach ($relativePath in @($retainedPackage, $disposablePackage)) {
+    $directory = [IO.Directory]::CreateDirectory((Join-Path $fixture $relativePath))
+    [IO.File]::WriteAllText((Join-Path $directory.FullName 'inventory.txt'), 'fixture inventory')
+  }
+  [IO.File]::AppendAllText((Join-Path $fixture 'tracked.txt'), "`nAccepted freeze at $retainedPackage/inventory.txt.`n")
+  $cleaner = Join-Path $repo 'tools/commands/workspace/Remove-MIRStaleArtifacts.ps1'
+  $packageRows = @(& $cleaner -RepoRoot $fixture -ArtifactType package -OlderThanDays 0 -PassThru)
+  $retained = @($packageRows | Where-Object relative_path -ceq $retainedPackage)
+  $disposable = @($packageRows | Where-Object relative_path -ceq $disposablePackage)
+  if ($retained.Count -ne 1 -or $retained[0].status -cne 'pinned-reference') { throw '[mir-cleanup-referenced-package-unpinned]' }
+  if ($disposable.Count -ne 1 -or $disposable[0].status -cne 'eligible') { throw '[mir-cleanup-disposable-package-pinned]' }
+
+  [pscustomobject]@{ status='passed'; assertions=46; fixture=$fixture; hook_budget_seconds=[int]$hookReport.scan_limits.max_scan_seconds; mutations='none' } | ConvertTo-Json -Compress
 } finally {
   if ($null -ne $previousAuthorDate) { $env:GIT_AUTHOR_DATE = $previousAuthorDate } else { Remove-Item Env:GIT_AUTHOR_DATE -ErrorAction SilentlyContinue }
   if ($null -ne $previousCommitterDate) { $env:GIT_COMMITTER_DATE = $previousCommitterDate } else { Remove-Item Env:GIT_COMMITTER_DATE -ErrorAction SilentlyContinue }
