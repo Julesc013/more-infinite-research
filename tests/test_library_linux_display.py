@@ -41,6 +41,43 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest().upper()
 
 
+class ExitRecorderRecoveryTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "linux", "systemd exit recorder uses Linux paths")
+    def test_recovery_uses_retained_fixture_and_legacy_plans(self):
+        recorder = ROOT / "tools" / "commands" / "workspace" / "Record-MIRGunmetalNativeExit.sh"
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            old, current = root / "legacy", root / "fixture"
+            selected = []
+            for case, relative in ((old, "display-en-plan.json"), (current, "display-plans/client-en.json")):
+                plan = case / relative
+                ready = case / "build/p/client-en/display-ready.json"
+                plan.parent.mkdir(parents=True)
+                ready.parent.mkdir(parents=True)
+                plan.write_text(case.name, encoding="utf-8")
+                ready.write_text(relative, encoding="utf-8")
+                selected.append((case, plan, ready))
+
+            display_cli = root / "report.py"
+            display_cli.write_text("import json, sys\nprint(json.dumps(sys.argv[1:]))\n", encoding="utf-8")
+            result = subprocess.run(
+                ["bash", str(recorder), "A" * 64, "--recover-displays", sys.executable,
+                 str(display_cli), "B" * 64, str(old), str(current)],
+                capture_output=True, text=True, check=False, timeout=10,
+                env=dict(os.environ, INVOCATION_ID="c" * 32, SERVICE_RESULT="exit-code",
+                         EXIT_CODE="exited", EXIT_STATUS="1"),
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            terminal, *receipts = result.stdout.splitlines()
+            self.assertIn("result=exit-code code=exited status=1", terminal)
+            self.assertEqual(
+                [json.loads(record) for record in receipts],
+                [["--module-sha256", "B" * 64, "--mode", "recover", "--checkout", str(case),
+                  "--plan", str(plan), "--plan-sha256", digest(plan), "--ready-sha256", digest(ready)]
+                 for case, plan, ready in reversed(selected)],
+            )
+
+
 class FakeProcess:
     def __init__(self, pid=40193):
         self.pid = pid
