@@ -18,7 +18,7 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Next GitHub beta
 
-Hold the [frozen MIR 5.0.33 replacement](progress.md#5033-paid-assembler-replacement) for the [unprepared Space Exploration save-load refusal](progress.md#5033-hold-on-unprepared-space-exploration-recipe-history). Resolve the original paid-recipe history for the affected load before selecting a beta for the 18:00 Australia/Sydney slot. The [main promotion](https://github.com/Julesc013/more-infinite-research/pull/2643) matches the frozen tree. Preserve the qualified assembler, Lab, Alien Biomes Graphics and prepared bridge results against their exact inputs. After qualifying and publishing a candidate, verify the 17 ZIPs and both checksum files anonymously and deliver those same bytes with the matching notes and upload text.
+Hold the [frozen MIR 5.0.33 replacement](progress.md#5033-paid-assembler-replacement) for the [unprepared Space Exploration save-load refusal](progress.md#5033-hold-on-unprepared-space-exploration-recipe-history). The [controlled Foundry replay](progress.md#controlled-foundry-casting-upgrade-through-witnessed-preparation) establishes that recorded history can preserve the casting bonuses and unfinished research. Resolve the affected unprepared load before selecting the next beta. The [main promotion](https://github.com/Julesc013/more-infinite-research/pull/2643) matches the frozen tree. Preserve the qualified assembler, Lab, Alien Biomes Graphics and prepared bridge results against their exact inputs. After qualifying and publishing a candidate, verify the 17 ZIPs and both checksum files anonymously and deliver those same bytes with the matching notes and upload text.
 
 ## First bounded batch
 
