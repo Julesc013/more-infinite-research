@@ -175,7 +175,7 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               research_unit_ingredients={{name="automation-science-pack", amount=1}},
               prototype={max_level=4294967295, effects={{type="worker-robot-storage", modifier=1}}}}
             local force = {name="player", index=1, worker_robots_storage_bonus=8,
-              technologies={[identity]=worker, [paid_id]={level=16, researched=false, saved_progress=0}},
+              technologies={[identity]=worker, [paid_id]={level=16, researched=false, saved_progress=.27}},
               current_research=worker, research_progress=.125, research_queue={worker}}
             local game = {tick=100, tick_paused=false, forces={[1]=force},
               get_player=function() return {admin=false, print=function() end} end}
@@ -214,11 +214,15 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             assert(state.forces[1].queue[1]==identity and state.forces[1].bonus==8)
             if operation=="prepare" then
               assert(state.source_mods==original and state.purpose==nil and not tick_handler)
-              local families = assert(state.native_credit_source).families
+              local source = assert(state.native_credit_source)
+              assert(source.schema==1)
+              local families = source.families
               local row = assert(families.research_low_density_structure)
               assert(row.invested and row.effects["se-low-density-structure-beryllium"]==.1)
               assert(row.effects["casting-low-density-structure"]==nil and families.research_plastic==false)
               assert(row.terms.formula==paid_prototype.research_unit_count_formula and row.terms.science["automation-science-pack"]==1)
+              assert(row.detached[1].level==16 and row.detached[1].progress==.27)
+              assert(state.forces[1].queued_saved[paid_id]==nil and force.technologies[paid_id].saved_progress==.27)
             else
               assert(state.source_mods[helper]=="0.1.0" and state.purpose=="addon-change" and type(tick_handler)=="function")
               assert(state.native_credit_source==nil)
