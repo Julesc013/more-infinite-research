@@ -3,6 +3,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,7 +13,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from read_save_mod_checksums import verify_save, verify_save_log
+from read_save_mod_checksums import inspect_save, verify_save, verify_save_log
 from build_worker_storage_preparation import build
 
 
@@ -59,6 +60,31 @@ class SaveModChecksumControls(unittest.TestCase):
         result = verify_save(self.path, WITNESS)
         self.assertEqual(result["mods"], WITNESS)
         self.assertEqual(result["save_sha256"], sha256(self.path.read_bytes()).hexdigest())
+
+    def test_list_saved_mods_without_startup_log(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK)
+        original = self.path.read_bytes()
+        command = [sys.executable, "-B", str(ROOT / "tools/read_save_mod_checksums.py"),
+                   str(self.path), "--list-saved-mods"]
+        result = subprocess.run(command, check=True, capture_output=True, timeout=15)
+        self.assertEqual(json.loads(result.stdout), {
+            "engine": "2.0.77",
+            "evidence": "saved-mod-roster-only",
+            "mods": WITNESS,
+            "save_sha256": sha256(original).hexdigest(),
+        })
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_saved_roster_refuses_ambiguous_or_incomplete_mod_table(self):
+        for suffix, message in (
+            (b"\x03" + BASE + MIR + FIXTURE + STOCK + b"\x01" + BASE, "ambiguous"),
+            (b"\xff" + BASE, "row count"),
+            (b"\x03" + BASE + MIR + FIXTURE + b"\0", "truncated"),
+        ):
+            with self.subTest(message=message):
+                self.write_map(HEADER + suffix)
+                with self.assertRaisesRegex(ValueError, message):
+                    inspect_save(self.path)
 
     def test_same_version_with_different_data_checksum_refuses(self):
         self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + EDITED)

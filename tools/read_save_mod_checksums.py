@@ -1,4 +1,4 @@
-"""Check a Factorio 2.0.77 save against a witnessed mod configuration.
+"""Read the saved mod roster or check it against a Factorio 2.0.77 witness.
 
 Treat saved data checksums as configuration evidence. Archive custody still
 requires SHA-256 verification against the original input inventory.
@@ -62,13 +62,23 @@ def read_version(stream):
 def read_rows(header, count):
     if not header.startswith(MAP_VERSION):
         raise ValueError(f"expected Factorio {ENGINE} map version")
-    signature = bytes((count,)) + BASE_ROW_PREFIX
     opening = header[:4096]
-    if opening.count(signature) != 1:
-        raise ValueError("saved mod table is missing, ambiguous, or has a different row count")
+    if count is None:
+        marker = opening.find(BASE_ROW_PREFIX)
+        if marker <= len(MAP_VERSION) or opening.count(BASE_ROW_PREFIX) != 1:
+            raise ValueError("saved mod table is missing or ambiguous")
+        # On this map version the Base row begins the one-byte-count table.
+        count = opening[marker - 1]
+        if not 1 <= count < 255:
+            raise ValueError("saved mod table row count is outside the supported range")
+    else:
+        signature = bytes((count,)) + BASE_ROW_PREFIX
+        if opening.count(signature) != 1:
+            raise ValueError("saved mod table is missing, ambiguous, or has a different row count")
+        marker = opening.index(signature) + 1
     rows = {}
     stream = io.BytesIO(header)
-    stream.seek(opening.index(signature) + 1)
+    stream.seek(marker)
     for _ in range(count):
         name_length = take(stream, 1)[0]
         name = take(stream, name_length).decode("utf-8")
@@ -81,21 +91,27 @@ def read_rows(header, count):
     return rows
 
 
-def verify_configuration(path, witness):
-    if not 1 <= len(witness) < 255:
+def read_configuration(path, witness):
+    count = None if witness is None else len(witness)
+    if count is not None and not 1 <= count < 255:
         raise ValueError("expected a witnessed roster with 1 to 254 mods")
     with path.open("rb") as save:
-        rows = read_rows(read_prefix(save), len(witness))
-        different = rows.keys() ^ witness.keys()
-        for name in rows.keys() & witness.keys():
-            row, observed = rows[name], witness[name]
-            if (row["data_checksum"] != observed["data_checksum"]
-                    or observed["version"] is not None and row["version"] != observed["version"]):
-                different.add(name)
-        if different:
-            raise ValueError("saved configuration differs from witness for " + ", ".join(sorted(different)))
+        rows = read_rows(read_prefix(save), count)
+        if witness is not None:
+            different = rows.keys() ^ witness.keys()
+            for name in rows.keys() & witness.keys():
+                row, observed = rows[name], witness[name]
+                if (row["data_checksum"] != observed["data_checksum"]
+                        or observed["version"] is not None and row["version"] != observed["version"]):
+                    different.add(name)
+            if different:
+                raise ValueError("saved configuration differs from witness for " + ", ".join(sorted(different)))
         save.seek(0)
         return {"engine": ENGINE, "save_sha256": file_digest(save, "sha256").hexdigest(), "mods": rows}
+
+
+def inspect_save(path):
+    return {"evidence": "saved-mod-roster-only", **read_configuration(path, None)}
 
 
 def verify_save(path, witness):
@@ -108,7 +124,7 @@ def verify_save(path, witness):
             raise ValueError("witness rows require a version and an unsigned 32-bit data checksum")
     if witness.get("base", {}).get("version") != ENGINE:
         raise ValueError(f"witness must record Base {ENGINE}")
-    return verify_configuration(path, witness)
+    return read_configuration(path, witness)
 
 
 def verify_save_log(path, log_path, with_preparation=False):
@@ -147,7 +163,7 @@ def verify_save_log(path, log_path, with_preparation=False):
     # versions and the preparation mod checks the complete live selection.
     witness = {name: {"version": versions.get(name), "data_checksum": checksum}
                for name, checksum in checksums.items()}
-    return {**verify_configuration(path, witness), "factorio_log_sha256": digest.hexdigest()}
+    return {**read_configuration(path, witness), "factorio_log_sha256": digest.hexdigest()}
 
 
 def main():
@@ -157,13 +173,17 @@ def main():
     evidence.add_argument("--witness", type=Path,
                           help="JSON object keyed by mod name with version and data_checksum fields")
     evidence.add_argument("--factorio-log", type=Path, help="Startup log from the original mod selection")
+    evidence.add_argument("--list-saved-mods", action="store_true",
+                          help="List the saved versions and data checksums without a live witness")
     parser.add_argument("--with-preparation", action="store_true",
                         help="Check the startup log after enabling only the preparation mod")
     args = parser.parse_args()
     if args.with_preparation and args.factorio_log is None:
         parser.error("--with-preparation requires --factorio-log")
     try:
-        if args.factorio_log is not None:
+        if args.list_saved_mods:
+            result = inspect_save(args.save)
+        elif args.factorio_log is not None:
             result = verify_save_log(args.save, args.factorio_log, args.with_preparation)
         else:
             witness = json.loads(args.witness.read_text(encoding="utf-8-sig"))
