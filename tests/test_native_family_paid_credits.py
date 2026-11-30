@@ -1874,6 +1874,56 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   for _,row in pairs(force._states) do assert(row.writes.level==0 and row.writes.enabled==0) end
                 ''')
 
+    def test_prepared_se_checks_detached_recipe_work_before_any_credit_write(self):
+        for change in ("unchanged", "forgot-progress", "changed-level", "queued", "malformed", "stale"):
+            with self.subTest(change=change):
+                self.setUp()
+                self._prepared_se_credit_world()
+                self.lua.globals().change = change
+                self.lua.execute(r'''
+                  local lds, processing = "research_low_density_structure", "research_processing_unit"
+                  local second = make_collected_force(2,16,{
+                    [key(lds,"low-density-structure")]=true,[key(lds,"casting-low-density-structure")]=true,
+                    [key(processing,"se-processing-unit-holmium")]=true,
+                  },false)
+                  local function parked(owner, family, progress)
+                    local row=prepared.families[family]
+                    row.detached = {[owner.index]={level=16,progress=progress}}
+                    local technology=owner.technologies["recipe-prod-"..family.."-1"]
+                    local terms=technology.prototype
+                    terms.research_unit_count_formula="8000*2^(L-1)"
+                    terms.research_unit_energy=3600; terms.ignore_tech_cost_multiplier=false
+                    terms.research_unit_ingredients={{name="test",amount=1}}
+                    technology.saved_progress=progress
+                    return technology
+                  end
+                  local first=parked(force,lds,.27)
+                  local last=parked(second,processing,.31)
+                  if change=="forgot-progress" then last.saved_progress=0
+                  elseif change=="changed-level" then prepared.families[processing].detached[2].level=15
+                  elseif change=="queued" then second.research_queue={last};second.current_research=last
+                  elseif change=="malformed" then prepared.families[processing].detached[2]=false end
+                  local ok, result=pcall(native_credits.preflight_family_transition,event,nil,nil,prepared)
+                  if change=="stale" then
+                    assert(ok,result)
+                    last.saved_progress=.34
+                    ok, result=pcall(native_credits.on_configuration_changed,event,result)
+                  end
+                  assert(next(storage)==nil)
+                  for _,owner in ipairs({force,second}) do
+                    for _,row in pairs(owner._states) do assert(row.writes.level==0 and row.writes.enabled==0) end
+                  end
+                  if change=="unchanged" then
+                    assert(ok,result)
+                    native_credits.on_configuration_changed(event,result)
+                    assert(first.saved_progress==.27 and last.saved_progress==.31)
+                    close(own_contribution(force,lds,"low-density-structure"),1.5)
+                    close(own_contribution(second,processing,"se-processing-unit-holmium"),1.5)
+                  else
+                    assert(not ok and tostring(result):find("prepared detached recipe research changed",1,true),result)
+                  end
+                ''')
+
     def _same_engine_unknown_paid_mask(self, opponent):
         self._published_m4_base("f210")
         self.lua.globals().unchanged_mod = opponent

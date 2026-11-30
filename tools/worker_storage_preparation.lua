@@ -49,14 +49,17 @@ local function capture_recipe_credits(checkpoint_state)
           "MIR cannot record the original recipe effect on " .. id)
         effects[recipe] = change
       end
-      local invested = false
+      local invested, detached = false, {}
       for index, frame in pairs(checkpoint_state.forces) do
         local current = game.forces[index].technologies[id]
         assert(current, "MIR cannot read the original force recipe research " .. id)
-        invested = invested or current.level > 1 or current.researched or (current.saved_progress or 0) > 0
-          or frame.queued_saved[id] ~= nil
+        local progress, queued = current.saved_progress or 0, frame.queued_saved[id] ~= nil
+        assert(checkpoint.valid_progress(progress), "MIR cannot record the original recipe progress on " .. id)
+        if progress > 0 and not queued then detached[index] = {level=current.level, progress=progress} end
+        invested = invested or current.level > 1 or current.researched or progress > 0 or queued
       end
-      families[family] = {effects=effects, terms=credit_contracts.paid_family_terms(prototype), invested=invested}
+      families[family] = {effects=effects, terms=credit_contracts.paid_family_terms(prototype), invested=invested,
+        detached=detached}
     end
   end
   return {schema=1, families=families}
