@@ -30,6 +30,7 @@ WITNESS = {
 }
 STARTUP_LOG = (
     b"   0.000 2026-11-30 15:52:27; Factorio 2.0.77 (build 84539, win64, steam, space-age)\n"
+    b"   0.495 Loading mod settings more-infinite-research 4.7.20002 (settings.lua)\n"
     b"   0.501 Loading mod core 0.0.0 (data.lua)\n"
     b"   0.586 Loading mod base 2.0.77 (data.lua)\n"
     b"   0.986 Loading mod more-infinite-research 4.7.20002 (data.lua)\n"
@@ -102,6 +103,8 @@ class SaveModChecksumControls(unittest.TestCase):
             (STARTUP_LOG.replace(b"Checksum of editor: 0", b"Checksum of editor: 4280181345"),
              "differs from witness for editor"),
             (STARTUP_LOG.replace(b"4.7.20002", b"4.7.20003"), "differs from witness for more-infinite-research"),
+            (STARTUP_LOG.replace(b"4.7.20002 (settings.lua)", b"4.7.20003 (settings.lua)"),
+             "conflicting loaded mod versions in log for more-infinite-research"),
             (STARTUP_LOG.replace(b"Checksum of editor: 0", b"Checksum of injected: 0"),
              "differs from witness for editor, injected"),
             (STARTUP_LOG.replace(b"   2.892 Checksum of base:",

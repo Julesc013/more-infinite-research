@@ -21,7 +21,7 @@ BASE_ROW_PREFIX = b"\x04base\x02\x00\x4d"
 HEADER_LIMIT = 128 * 1024
 PREPARATION_MOD = "mir-worker-storage-preparation"
 LOG_ENGINE = re.compile(rb"^\s*\d+\.\d+ [^;\r\n]+; Factorio (\d+\.\d+\.\d+) \(")
-LOG_VERSION = re.compile(rb"^\s*\d+\.\d+ Loading mod (.+) (\d+\.\d+\.\d+) \([^)]+\)\s*$")
+LOG_VERSION = re.compile(rb"^\s*\d+\.\d+ Loading mod (?:settings )?(.+) (\d+\.\d+\.\d+) \([^)]+\)\s*$")
 LOG_CHECKSUM = re.compile(rb"^\s*\d+\.\d+ Checksum of (.+): (\d+)\s*$")
 
 
