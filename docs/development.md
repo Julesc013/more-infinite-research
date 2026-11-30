@@ -270,6 +270,20 @@ Probes claiming the complete loaded-mod selection check its observability before
 
 ## Prepare a witnessed legacy worker save
 
+To prepare the copy locally, run the command below with PowerShell 7 and Python 3. Use the exact Factorio 2.0.77 installation, the untouched MIR 4.7.20002 and Space Exploration 0.7.57 save, and a writable directory containing the original mod ZIPs. Use a fresh output directory under `build/tmp` or `build/p`.
+
+```powershell
+& ./tools/Invoke-MIRLegacyPreparation.ps1 `
+  -OriginalSave path/to/original-save.zip `
+  -FactorioBin path/to/factorio/bin/x64/factorio `
+  -ArchiveLibrary path/to/original-mod-archives `
+  -OutputRoot build/tmp/legacy-preparation
+```
+
+The command recovers the startup settings from the save, checks the old data checksums with Factorio and records the original research on a paused copy. The result names the prepared save, recovered settings and preparation ZIP. Keep these three files together for the first MIR5 load with the original add-ons. The original save stays on your machine and the command restores the archive directory controls. Managed Linux runs with a separate data destination use the existing `-LinuxStoragePlanPath` and `-LinuxStoragePlanSha256` options.
+
+### Manual preparation
+
 If the old startup log is missing, run `python -B tools/read_save_mod_checksums.py <save.zip> --list-saved-mods`. Use the saved versions to locate the old archives, then start Factorio with that selection and the original startup settings. Check the new startup log against the untouched save before loading the predecessor. The roster includes saved data checksums for comparison. Archive bytes, startup settings and old research effects still require their own verification.
 
 The preparation command covers the qualified MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77. The verified route used a worker robot storage maximum of 10 with the other worker settings at their original defaults. Use this procedure with the settings already in that save. Keep the untouched save, exact original mod archives and startup settings. Start Factorio with that installation and selection and retain its `factorio-current.log` as `original-factorio.log`. The builder compares the log's native checksums and reported versions with the original save. Keep the archive hashes and startup settings with the original. Asset-only mods may have no version line in the log. The preparation mod also checks the complete live version selection when the command runs.
