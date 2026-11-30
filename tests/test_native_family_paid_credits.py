@@ -628,6 +628,63 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   no_foreign_write(first);no_foreign_write(later)
                 ''')
 
+    def test_recipe_ledger_requires_unchanged_paid_levels_and_verified_carrier_writes(self):
+        for change in ("unchanged", "offset_cancels", "later_main", "ignored_carrier_write"):
+            with self.subTest(change=change):
+                self.setUp()
+                self.lua.globals().paid_change = change
+                self.lua.execute(r'''
+                  local family,recipe="research_steel","alternate-steel"
+                  local descriptor
+                  for _,row in ipairs(native_credit_definitions.collected_descriptors(GROUPS)) do
+                    if row.family==family and row.recipe==recipe then descriptor=row end
+                  end
+                  local mask={[key(family,recipe)]=true}
+                  local a=make_collected_force(1,8,mask)
+                  local b=make_collected_force(2,8,mask)
+                  native_credits.on_init()
+                  set_mask(a,{},true);set_mask(b,{},true)
+                  local plans=native_credits.preflight_family_transition()
+                  local first,later=plans[1].force,plans[2].force
+                  local target=paid_change=="later_main" and later or first
+                  local original=record(target,family,recipe)
+                  local first_positive=first._states[descriptor.positive_id]
+                  if paid_change=="offset_cancels" then
+                    first_positive.level=2
+                    first._states[descriptor.negative_id].level=2
+                  elseif paid_change~="unchanged" then
+                    local meta=getmetatable(first.technologies[descriptor.positive_id])
+                    local set=meta.__newindex
+                    meta.__newindex=function(object,field,value)
+                      local level=first_positive.level
+                      set(object,field,value)
+                      if field=="level" then
+                        if paid_change=="later_main" then
+                          later._states[descriptor.main_id].level=9
+                        else
+                          first_positive.level=level
+                        end
+                      end
+                    end
+                  end
+                  local ok,message=pcall(native_credits.on_configuration_changed,nil,plans)
+                  if paid_change=="unchanged" then
+                    assert(ok,tostring(message))
+                    for _,force in ipairs({first,later}) do
+                      assert(record(force,family,recipe).offset==7)
+                      assert(force.technologies[descriptor.positive_id].level==8)
+                    end
+                  else
+                    assert(not ok and message:find("paid levels changed during transition",1,true),tostring(message))
+                    assert(record(target,family,recipe)==original and original.offset==0)
+                    local writes=target._states[descriptor.positive_id].writes.level
+                    assert(writes==(paid_change=="ignored_carrier_write" and 1 or 0))
+                    assert(target._states[descriptor.negative_id].writes.level==0)
+                    if paid_change=="later_main" then assert(record(first,family,recipe).offset==7) end
+                  end
+                  no_foreign_write(first);no_foreign_write(later)
+                ''')
+
     def test_unknown_first_paid_upgrade_refuses_before_storage_or_native_writes(self):
         self.lua.execute(r'''
           local fresh=make_collected_force(1,1,{})

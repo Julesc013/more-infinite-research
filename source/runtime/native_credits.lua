@@ -362,6 +362,8 @@ local function inspect_with_mask(force, descriptor, scope)
     offset = positive_completed - negative_completed,
     positive = positive,
     negative = negative,
+    positive_completed = positive_completed,
+    negative_completed = negative_completed,
     private = prototype.hidden == true,
     vector = vector,
     scalar = positive_scalar,
@@ -1202,7 +1204,7 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
   return plans
 end
 
-local function require_current_family_work(plan)
+local function require_current_family_plan(plan, carriers_applied)
   if next(plan.invested) == nil then return end
   local force = plan.force
   if not valid_force(force) then family_failure("force disappeared before application; restore original save and inputs") end
@@ -1213,17 +1215,33 @@ local function require_current_family_work(plan)
         .. "; restore original save and inputs")
     end
   end
+  local technologies = force.technologies
+  for _, row in ipairs(plan.rows) do
+    local observation = row.observation
+    local descriptor = observation.descriptor
+    local positive, negative = technologies[descriptor.positive_id], technologies[descriptor.negative_id]
+    local positive_count, negative_count = observation.positive_completed, observation.negative_completed
+    if carriers_applied and row.record.offset ~= observation.offset then
+      positive_count, negative_count = math.max(0, row.record.offset), math.max(0, -row.record.offset)
+    end
+    if completed_infinite(technologies[descriptor.main_id]) ~= observation.completed
+        or positive ~= observation.positive or negative ~= observation.negative
+        or completed_infinite(positive) ~= positive_count or completed_infinite(negative) ~= negative_count then
+      family_failure("paid levels changed during transition for " .. descriptor.family .. ":" .. descriptor.recipe
+        .. " on force " .. force.index .. "; restore original save and inputs")
+    end
+  end
 end
 
 local function require_current_family_plans(plans)
-  for _, plan in ipairs(plans) do require_current_family_work(plan) end
+  for _, plan in ipairs(plans) do require_current_family_plan(plan) end
 end
 
 local function apply_family_plans(plans)
   local current
   for _, plan in ipairs(plans) do
     -- Fixed credits and earlier forces can write native carriers after preflight.
-    require_current_family_work(plan)
+    require_current_family_plan(plan)
     if current == nil then
       current = ensure_state()
       current.families = current.families or {}
@@ -1240,9 +1258,8 @@ local function apply_family_plans(plans)
       end
       records[row.observation.descriptor.key] = row.record
     end
-    -- Carrier offsets settle completed effects. The pending records separately
-    -- commit the rights to unfinished work, which a setter may have changed.
-    if wrote_carriers then require_current_family_work(plan) end
+    -- Verify both signed counts and unfinished work before recording any rights.
+    if wrote_carriers then require_current_family_plan(plan, true) end
     current.forces[plan.force.index], current.families[plan.force.index] = records, plan.histories
   end
   if current then refresh_pending() end
