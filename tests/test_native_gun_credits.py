@@ -452,6 +452,48 @@ class NativeGunCreditTests(unittest.TestCase):
                   end
                 ''')
 
+    def test_unverified_gun_writes_do_not_replace_saved_credit(self):
+        for phase in ("configuration", "retired-completion", "own-work"):
+            with self.subTest(phase=phase):
+                self.setUp()
+                self.lua.execute('''
+                  local phase=...
+                  local f=make_force(1,2,true,true)
+                  credit.on_init()
+                  local main=f.technologies[main_id]
+                  f.research_queue={main};f.current_research=main
+                  local complete=phase=="retired-completion"
+                  set_mask(f,not complete,false)
+                  if complete then
+                    configure({})
+                    main.level=4;main.saved_progress=0
+                    f.research_queue={};f.current_research=nil
+                  end
+                  local ledger=storage.mir_native_gun_credits.forces
+                  local record=ledger[f.index]
+                  local before=copy(record)
+                  local holder=f.technologies[names.tesla.positive]
+                  local level=holder.level;holder.level=nil
+                  local attempted=false
+                  setmetatable(holder,{
+                    __index=function(_,key) if key=="level" then return level end end,
+                    __newindex=function(row,key,value)
+                      if key~="level" then rawset(row,key,value);return end
+                      attempted=true
+                      if phase=="own-work" then
+                        level=value;main.saved_progress=0
+                        f.research_queue={};f.current_research=nil
+                      end
+                    end,
+                  })
+                  local ok,message=pcall(function()
+                    if complete then credit.on_research_finished({research=main}) else configure({}) end
+                  end)
+                  local reason=phase=="own-work" and "stale unfinished work" or "native credit write verification failed"
+                  assert(attempted and not ok and tostring(message):find(reason,1,true),tostring(message))
+                  assert(ledger[f.index]==record and same(record,before),"unverified write changed the saved record")
+                ''', phase)
+
     def test_reset_only_restores_private_flags_and_does_not_repair_levels(self):
         self.lua.execute('''
           local f=make_force(1,4,false,true);configure(known_event())
