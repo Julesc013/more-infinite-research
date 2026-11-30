@@ -270,7 +270,7 @@ Probes claiming the complete loaded-mod selection check its observability before
 
 ## Prepare a witnessed legacy worker save
 
-To prepare the copy locally, run the command below with PowerShell 7 and Python 3. Use the exact Factorio 2.0.77 installation, the untouched MIR 4.7.20002 and Space Exploration 0.7.57 save, and a writable directory containing the original mod ZIPs. Use a fresh output directory under `build/tmp` or `build/p`.
+To prepare the copy locally, run the command below with PowerShell 7 and Python 3. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
 
 ```powershell
 & ./tools/Invoke-MIRLegacyPreparation.ps1 `
@@ -282,7 +282,7 @@ To prepare the copy locally, run the command below with PowerShell 7 and Python 
 
 The command recovers the startup settings from the save, checks the old data checksums with Factorio and records the original research on a paused copy. It uses the original save and exact old mod archives. A separate old settings file or startup log is unnecessary. The result names the prepared save, recovered settings and preparation ZIP. Keep these three files together for the first MIR5 load with the original add-ons. The original save stays on your machine and the command restores the archive directory controls. Managed Linux runs with a separate data destination use the existing `-LinuxStoragePlanPath` and `-LinuxStoragePlanSha256` options.
 
-After the upgrade has preserved the earned effects, unfinished research and queue, save a new copy. Disable the preparation mod and load that new copy with the same settings and remaining mods. Save and reload once more before adopting it. [Verified 5.0.32 casting route](progress.md#local-preparation-of-the-protected-foundry-save) · [Development verification for uncapped worker research and helper removal](progress.md#current-local-preparation-and-helper-removal-for-uncapped-worker-research)
+For the verified Space Exploration workflow, save a new copy after the upgrade has preserved the earned effects, unfinished research and queue. Disable the preparation mod and load that new copy with the same settings and remaining mods. Save and reload once more before adopting it. [Verified 5.0.32 casting route](progress.md#local-preparation-of-the-protected-foundry-save) · [Development verification for uncapped worker research and helper removal](progress.md#current-local-preparation-and-helper-removal-for-uncapped-worker-research)
 
 ### Manual preparation
 
@@ -290,7 +290,9 @@ If the old startup log is missing, run `python -B tools/read_save_mod_checksums.
 
 The save reader supports the observed Factorio 2.0.77, 2.1.24 and 2.1.25 map formats. Use `--write-saved-startup <new-file>` to recover the scalar startup settings and `--factorio-log <log-file>` to verify the exact engine patch and saved mod checksums. The receipt identifies the settings-file format separately when it differs from the save's engine. These operations establish the predecessor configuration. Paid research effects and unfinished work still come from the running predecessor.
 
-The manual procedure applies to the same MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77. Use the settings already in that save. Keep the untouched save, exact original mod archives and startup settings. Start Factorio with that installation and selection and retain its `factorio-current.log` as `original-factorio.log`. The builder compares the log's native checksums and reported versions with the original save. Keep the archive hashes and startup settings with the original. Asset-only mods may have no version line in the log. The preparation mod also checks the complete live version selection when the command runs.
+The manual procedure uses the same predecessor profiles as the local command. Use the settings already in the save. Keep the untouched save, exact mod archives and startup settings. Start Factorio with that installation and selection and retain its `factorio-current.log` as `original-factorio.log`. The builder compares the log's native checksums and reported versions with the original save. Keep the archive hashes and startup settings with the original. Asset-only mods may have no version line in the log. The preparation mod also checks the complete live version selection when the command runs.
+
+For the Space Age worker route, keep the exact engine patch and add-on selection when opening the prepared copy in MIR5. The checkpoint records the worker contract, settings, force flags and paid work. The verified 2.1.24 replay kept the preparation mod selected through both cold loads. [Prepared Space Age worker replay](progress.md#prepared-space-age-worker-transfer-with-an-unlisted-add-on)
 
 If the original `mod-settings.dat` is missing, use the matching Factorio 2.0.77 headless installation to sync a protected save copy. First verify that the exact saved mod versions are available in the test setup. Use a disposable configuration and mod directory because Factorio rewrites the mod selection and settings. The shared direct-library runner deliberately refuses sync operations.
 

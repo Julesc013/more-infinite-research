@@ -19,6 +19,7 @@ local producers = {
   ["archived-default"]=true,
   ["archived-uninvested-default"]=true,
   ["published473-default"]=true,
+  ["published473-prepared-space-age"]=true,
   ["published472-se-default"]=true,
   ["published511-empty-default"]=true,
   ["published503-sif-empty-default"]=true
@@ -69,6 +70,7 @@ function M.producer_error(producer, target, legacy_kind)
       or kind == "older-mir501-empty-default" and (edition ~= "f200" or old_version ~= "5.0.20001")
       or archived and (not archive or edition ~= archive.edition or archived_paid and not archive.paid)
       or published473 and old_version ~= M.published473.f200 and (edition ~= "f210" or old_version ~= M.published473.f210)
+      or kind == "published473-prepared-space-age" and (edition ~= "f210" or old_version ~= M.published473.f210)
       or published472_se and (legacy_kind ~= nil and not prepared_addon or old_version ~= "4.7.20002" or edition ~= "f200")
       or prepared_addon and not published472_se
       or kind == "f110-prepared-default" and not checkpoint.matches_engine_upgrade_versions(old_version, new_version)

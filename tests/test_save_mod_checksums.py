@@ -141,6 +141,56 @@ class SaveModChecksumControls(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), original)
         self.assertFalse(output.exists())
 
+    def test_factorio_21_preparation_builder_pins_the_official_space_age_predecessor(self):
+        official = ("base", "elevated-rails", "quality", "space-age", "recycler")
+        witness_path = self.path.with_name("witness.json")
+        for patch, revision in ((24, 1), (25, 10)):
+            with self.subTest(patch=patch):
+                engine = f"2.1.{patch}"
+                versions = dict.fromkeys(official, engine) | {
+                    "more-infinite-research": "4.7.21003", "editor": "0.1.0",
+                }
+
+                def write_predecessor(versions):
+                    rows = bytearray()
+                    witness = {}
+                    for index, (name, version) in enumerate(versions.items(), start=1):
+                        rows.extend(bytes((len(name),)) + name.encode("ascii"))
+                        for component in map(int, version.split(".")):
+                            rows.extend(bytes((component,)) if component < 255 else b"\xff" + struct.pack("<H", component))
+                        rows.extend(struct.pack("<I", index))
+                        witness[name] = {"version": version, "data_checksum": index}
+                    header = struct.pack("<4H", 2, 1, patch, revision) + HEADER[8:]
+                    self.write_map(header + bytes((len(versions),)) + rows)
+                    witness_path.write_text(json.dumps(witness), encoding="utf-8")
+
+                write_predecessor(versions)
+                original = self.path.read_bytes()
+                output = self.path.with_name(f"prepared-{patch}")
+                record = build(self.path, witness_path, output)
+                self.assertEqual(record["original_save_sha256"], sha256(original).hexdigest())
+                with zipfile.ZipFile(record["archive"]) as package:
+                    root = "mir-worker-storage-preparation_0.1.0"
+                    info = json.loads(package.read(f"{root}/info.json"))
+                    self.assertEqual(info["factorio_version"], "2.1")
+                    self.assertCountEqual(info["dependencies"], [
+                        *(f"{name} = {engine}" for name in official), "more-infinite-research >= 4.7.21003",
+                    ])
+                    self.assertIn(b'["editor"] = "0.1.0"', package.read(f"{root}/profile.lua"))
+                    contract = "research/worker_storage_contract.lua"
+                    self.assertEqual(package.read(f"{root}/{contract}"), (ROOT / "source" / contract).read_bytes())
+                    self.assertNotIn(f"{root}/data.lua", package.namelist())
+                self.assertEqual(self.path.read_bytes(), original)
+
+                refused = self.path.with_name(f"refused-{patch}")
+                with self.assertRaisesRegex(ValueError, "previous-formula.*only for Space Exploration"):
+                    build(self.path, witness_path, refused, "675*1.5^(L-4)")
+                for change in ({"quality": "2.1.23"}, {"space-exploration": "0.7.57"}):
+                    write_predecessor(versions | change)
+                    with self.assertRaisesRegex(ValueError, "synchronized official Space Age mods"):
+                        build(self.path, witness_path, refused)
+                self.assertFalse(refused.exists())
+
     def test_saved_roster_refuses_ambiguous_or_incomplete_mod_table(self):
         for suffix, message in (
             (b"\x03" + BASE + MIR + FIXTURE + STOCK + b"\x01" + BASE, "ambiguous"),

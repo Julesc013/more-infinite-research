@@ -2060,9 +2060,13 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     checkpoint = engine_checkpoint.read_legacy_preparation(event, target)
     from_preparation_mod = checkpoint ~= nil
   end
+  local prepared_space_age = checkpoint ~= nil and checkpoint.purpose == engine_checkpoint.published_space_age
   local prepared_formula
   if checkpoint ~= nil then
     if initializing or owned or state or removal then recover_error("worker engine checkpoint conflicts with recorded ownership") end
+    if prepared_space_age and not from_preparation_mod then
+      recover_error("Space Age preparation requires the verified predecessor helper")
+    end
     prepared_formula = engine_checkpoint.claim(checkpoint, event, target)
   end
   local prepared = removal ~= nil or not owned and state and state.schema == 2 and state.kind == "prepared"
@@ -2075,6 +2079,8 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     if bridge then return bridge end
   end
   local producer = owned and owned.producer
+    or prepared_space_age
+      and {kind="published473-prepared-space-age", old_version=checkpoint.mir, new_version=script.active_mods[MIR]}
     or checkpoint and not prepared_formula
       and {kind="f110-prepared-default", old_version=checkpoint.mir, new_version=script.active_mods[MIR]}
     or default_origin(event, initializing, state, current, prepared_formula)
@@ -2086,6 +2092,10 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     recover_error("current default configuration event is unavailable")
   end
   local current_settings = relevant_worker_configuration()
+  if prepared_space_age and (checkpoint.fingerprint ~= contract
+      or not same_worker_configuration(checked_worker_configuration(checkpoint.settings), current_settings)) then
+    recover_error("the prepared Space Age worker terms or startup settings changed")
+  end
   if owned and owned.contract ~= contract then
     if not context.configuration then
       recover_error("default native-owner contract changed")
