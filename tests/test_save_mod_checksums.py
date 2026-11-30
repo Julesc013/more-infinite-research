@@ -220,6 +220,8 @@ class SaveModChecksumControls(unittest.TestCase):
             script = package.read(f"{root}/data.lua")
             self.assertIn(b'formula="1350*1.5^(L-4)"', script)
             self.assertIn(b'type="mod-data"', script)
+            self.assertIn(b'require("research.worker_storage_checkpoint")', script)
+            self.assertIn(b'checkpoint.decode_worker_version(mods["more-infinite-research"]) == "f200"', script)
         with self.assertRaisesRegex(ValueError, "formula"):
             build(self.path, witness_path, self.path.parent / "invalid", "113\n")
         with self.assertRaises(FileExistsError):
