@@ -4,6 +4,7 @@ Date: 2026-11-30
 
   Bugfixes:
 
+    - Preserve paid assembler research when upgrading MIR 3.1.9 with unchanged Elevated Rails and Recipe Tweaker on Factorio 2.1.24.
     - Fix a Factorio 2.1.24 upgrade refusal for MIR 4.7.3 saves with unchanged standalone Elevated Rails and no repeating worker
       cargo work.
     - Fix a Space Age worker cargo upgrade refusal with unchanged Alien Biomes Graphics 0.8.0 on Factorio 2.1.24 to 2.1.25.
