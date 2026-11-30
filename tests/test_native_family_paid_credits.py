@@ -568,7 +568,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
         ''')
 
     def test_configuration_refuses_stale_unfinished_recipe_work(self):
-        for timing in ("before_apply", "earlier_force_setter", "own_carrier_setter", "parked_work"):
+        for timing in ("before_apply", "earlier_force_setter", "own_carrier_setter",
+                       "active_fraction", "saved_fraction", "parked_work", "resumed_work"):
             with self.subTest(timing=timing):
                 self.setUp()
                 self.lua.globals().cancellation_timing = timing
@@ -587,20 +588,39 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     local main=force.technologies[id]
                     force.current_research=main;force.research_queue={main,force.technologies.foreign}
                     main.saved_progress=.31
+                    if cancellation_timing=="parked_work" then main.saved_progress=0 end
+                    if cancellation_timing=="resumed_work" then
+                      force.current_research=force.technologies.foreign
+                      force.research_queue={force.current_research}
+                    end
                     set_mask(force,{},true)
                   end
                   local plans=native_credits.preflight_family_transition()
                   local first,later=plans[1].force,plans[2].force
                   local target=cancellation_timing=="earlier_force_setter" and later or first
                   local original=record(target,family,recipe)
-                  if cancellation_timing=="parked_work" then
+                  if cancellation_timing=="parked_work" or cancellation_timing=="resumed_work" then
                     local foreign=target.technologies.foreign
-                    target.research_queue={foreign};target.current_research=foreign
+                    local main=target.technologies[id]
+                    local parked=cancellation_timing=="parked_work"
+                    if parked then
+                      main.saved_progress=target.research_progress
+                      target.research_queue={foreign};target.current_research=foreign
+                    else
+                      target.research_progress=main.saved_progress
+                      target.research_queue={main,foreign};target.current_research=main
+                      main.saved_progress=0
+                    end
+                    local queue=target.research_queue
                     native_credits.on_configuration_changed(nil,plans)
-                    local parked=record(target,family,recipe)
-                    assert(parked.pending==1 and parked.payable and not parked.included)
-                    assert(target.technologies[id].saved_progress==.31 and target.current_research==foreign)
-                    assert(target.research_queue[1]==foreign and #target.research_queue==1)
+                    local settled=record(target,family,recipe)
+                    assert(settled.pending==1 and settled.payable and not settled.included)
+                    assert(target.research_queue==queue)
+                    if parked then
+                      assert(target.current_research==foreign and main.saved_progress==.42)
+                    else
+                      assert(target.current_research==main and target.research_progress==.31 and main.saved_progress==0)
+                    end
                     no_foreign_write(target)
                     return
                   end
@@ -610,6 +630,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     target.technologies[id].saved_progress=0
                   end
                   if cancellation_timing=="before_apply" then cancel()
+                  elseif cancellation_timing=="active_fraction" then target.research_progress=.13
+                  elseif cancellation_timing=="saved_fraction" then target.technologies[id].saved_progress=.13
                   else
                     local positive=first.technologies[descriptor.positive_id]
                     local meta=getmetatable(positive)
@@ -624,7 +646,11 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   assert(record(target,family,recipe)==original and original.pending==0)
                   local levels=target._states[descriptor.positive_id].writes.level
                   assert(levels==(cancellation_timing=="own_carrier_setter" and 1 or 0))
-                  assert(target.research_queue[1]==target.technologies.foreign and #target.research_queue==1)
+                  if cancellation_timing=="active_fraction" or cancellation_timing=="saved_fraction" then
+                    assert(target.research_queue[1]==target.technologies[id] and #target.research_queue==2)
+                  else
+                    assert(target.research_queue[1]==target.technologies.foreign and #target.research_queue==1)
+                  end
                   no_foreign_write(first);no_foreign_write(later)
                 ''')
 
