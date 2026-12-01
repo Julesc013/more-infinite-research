@@ -1092,7 +1092,7 @@ local function preflight_galore(context, fresh, selected_force)
 end
 
 local function refresh_pending()
-  local needed = false
+  local was_pending = pending_active
   local current = storage and storage[STORAGE_KEY]
   if type(current) == "table" and current.schema == SCHEMA and type(current.forces) == "table" then
     for _, records in pairs(current.forces) do
@@ -1100,14 +1100,16 @@ local function refresh_pending()
         for key in pairs(COLLECTED_BY_KEY) do
           local record = records[key]
           if type(record) == "table" and record.private == true and type(record.pending) == "number"
-              and record.pending > 0 and record.payable ~= record.included then needed = true end
+              and record.pending > 0 and record.payable ~= record.included then
+            pending_active = true
+            return not was_pending
+          end
         end
       end
     end
   end
-  local changed = pending_active ~= needed
-  pending_active = needed
-  return changed
+  pending_active = false
+  return was_pending
 end
 
 function M.needs_research_events() return pending_active end
@@ -1399,16 +1401,17 @@ end
 function M.on_research_cancelled(event)
   local force, cancelled = event and event.force, event and event.research
   if not pending_active or not valid_force(force) or type(cancelled) ~= "table" then return false end
-  local records = records_for(force, false)
-  validate_records(records)
+  local records
   local plans = {}
   for name, count in pairs(cancelled) do
-    if COLLECTED_BY_MAIN[name] then
+    local selected = COLLECTED_BY_MAIN[name]
+    if selected then
       if not integer(count) or count < 0 then family_failure("invalid native cancellation count") end
+      records = records or records_for(force, false) or {}
       local main = force.technologies[name]
       local progress = main and main.saved_progress
-      for _, descriptor in ipairs(COLLECTED_BY_MAIN[name]) do
-        local record = records and records[descriptor.key]
+      for _, descriptor in ipairs(selected) do
+        local record = records[descriptor.key]
         if record then
           plans[#plans + 1] = {record=record,
             pending=credit_work.remaining_after_cancellation(record.pending, count, progress)}
@@ -1416,6 +1419,7 @@ function M.on_research_cancelled(event)
       end
     end
   end
+  if #plans == 0 then return false end
   for _, plan in ipairs(plans) do
     plan.record.pending = plan.pending
     if plan.pending == 0 then plan.record.payable = plan.record.included end
