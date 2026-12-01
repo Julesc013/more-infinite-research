@@ -11,6 +11,7 @@
     "(?) bobelectronics",
     "? discovery_tree >= 1.0.10",
     "(?) bobtech",
+    "(?) Electronic_Locomotives",
     "(?) elevated-rails",
     "(?) angelssmelting",
     "? recycler >= 2.1.23",

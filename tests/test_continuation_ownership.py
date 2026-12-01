@@ -655,6 +655,72 @@ class ContinuationOwnershipTests(unittest.TestCase):
           for _, name in ipairs(tail_names) do assert(calls[name] == 1, "creator lookup work " .. name) end
         ''')
 
+    def test_electronic_locomotives_inherits_the_published_braking_chain(self):
+        self.lua.execute('''
+          local active = {Electronic_Locomotives="4.0.2", ["space-age"]="2.1.25"}
+          local raw = {technology={}}
+          local native = raw.technology
+          for level = 8, 11 do
+            local name = "braking-force-" .. level
+            native[name] = {type="technology", name=name, prerequisites={"braking-force-" .. (level - 1)},
+              effects={{type="train-braking-force-bonus", modifier=.15}},
+              unit={count=level * 100 - 50, time=60, ingredients={{"production-science-pack",1},
+                {"utility-science-pack",1}}}}
+          end
+          local definition
+          for _, row in ipairs(modern.continuations(active, raw)) do
+            assert(row.id ~= "braking-force-8")
+            if row.id == "braking-force-12" then assert(not definition); definition = row end
+          end
+          assert(definition.level==12 and definition.predecessor=="braking-force-11")
+          assert(definition.inheritance.last_count==1050 and definition.inheritance.previous_count==950)
+          local config, startup = require("research.settings"), {}
+          for _, row in ipairs(config.prototypes()) do startup[row.name]={value=row.default_value} end
+          local emitted = require("research.modern").continuation(definition, config.resolve(startup))
+          assert(emitted.name=="braking-force-12" and emitted.max_level=="infinite")
+          assert(emitted.effects[1].modifier==.15 and emitted.unit.time==60)
+          assert(native["braking-force-11"].unit.count==1050 and native["braking-force-11"].max_level==nil)
+          assert(ids(modern.continuations({}, nil))["braking-force-8"])
+
+          local eight, eleven = native["braking-force-8"], native["braking-force-11"]
+          eight.max_level = "infinite"
+          assert(not ids(modern.continuations(active, raw))["braking-force-12"])
+          eight.max_level = nil
+          eleven.prerequisites = {"braking-force-9"}
+          local ok, message = pcall(modern.continuations, active, raw)
+          assert(not ok and tostring(message):find("unsupported progression at braking-force-11",1,true))
+          eleven.prerequisites = {"braking-force-10"}
+          eleven.effects[2] = {type="laboratory-speed", modifier=.1}
+          ok, message = pcall(modern.continuations, active, raw)
+          assert(not ok and tostring(message):find("single train-braking-force-bonus",1,true))
+        ''')
+
+    def test_electronic_locomotives_runtime_checks_final_braking_owner(self):
+        self.lua.execute('''
+          local eight, twelve = "braking-force-8", "braking-force-12"
+          local creator = "more-infinite-research"
+          for _, mode in ipairs({"mir", "foreign", "earlier", "finite", "missing"}) do
+            script = {active_mods={base="2.1.25", Electronic_Locomotives="4.0.2"}}
+            prototypes = {technology={}, get_history=function(_, name)
+              return {created=name==twelve and mode~="foreign" and creator or "Electronic_Locomotives"}
+            end}
+            if mode=="earlier" then
+              prototypes.technology[eight] = {max_level=4294967295}
+            elseif mode~="missing" then
+              prototypes.technology[twelve] = {level=12,max_level=mode=="finite" and 12 or 4294967295}
+            end
+            package.loaded["runtime.catalogue"],package.loaded["research.catalogue"] = nil,nil
+            local ok, catalogue = pcall(require,"runtime.catalogue")
+            if mode=="finite" or mode=="missing" then
+              assert(not ok and tostring(catalogue):find("requires",1,true), tostring(catalogue))
+            else
+              assert(ok, tostring(catalogue))
+              local rows=ids(catalogue.declared())
+              assert(not rows[eight] and (rows[twelve]~=nil)==(mode=="mir"))
+            end
+          end
+        ''')
+
     def test_mir_creator_retains_ownership_after_science_spread_modifications(self):
         self.lua.execute('''
           local technologies = {}
@@ -667,25 +733,27 @@ class ContinuationOwnershipTests(unittest.TestCase):
           for _, name in ipairs(tail_names) do assert(calls[name] == 1, "creator lookup work " .. name) end
         ''')
 
-    def test_unqualified_muria_provider_changes_refuse_before_mir_state_writes(self):
+    def test_unqualified_finite_provider_changes_refuse_before_mir_state_writes(self):
         import test_lifecycle as fixture
         fixture.LuaRuntime = LuaRuntime
         harness = fixture.LifecycleTests()
         harness.setUp()
         harness.lua.execute('''
           local world=force(1,{}, {},nil,nil)
-          for _, change in ipairs({{new_version="1.8.5"},{old_version="1.8.5"}}) do
-            local saved=setmetatable({}, {__newindex=function() error("MIR wrote state before provider guard") end})
-            boot({[1]=world},0,"",saved,nil,0,{base="2.1.23"})
-            local ok,message=pcall(handlers.configuration,{mod_changes={Muria=change}})
-            assert(not ok and tostring(message):find("cannot safely add or remove Muria",1,true),tostring(message))
-            assert(next(saved)==nil and #world.research_queue==0)
+          for _, provider in ipairs({{"Muria","1.8.5"},{"Electronic_Locomotives","4.0.2"}}) do
+            local name, version = provider[1], provider[2]
+            for _, change in ipairs({{new_version=version},{old_version=version}}) do
+              local saved=setmetatable({}, {__newindex=function() error("MIR wrote state before provider guard") end})
+              boot({[1]=world},0,"",saved,nil,0,{base="2.1.23"})
+              local ok,message=pcall(handlers.configuration,{mod_changes={[name]=change}})
+              assert(not ok and tostring(message):find("cannot safely add or remove "..name,1,true),tostring(message))
+              assert(next(saved)==nil and #world.research_queue==0)
+            end
+            -- First installation has no prior MIR continuation identity.
+            boot({[1]=world},0,"",nil,nil,0,{base="2.1.23"})
+            handlers.configuration({mod_changes={[name]={new_version=version},
+              ["more-infinite-research"]={new_version="5.0.21002"}}})
           end
-          -- Installing MIR for the first time beside an existing Muria world
-          -- does not replace a previous MIR-owned weapon identity.
-          boot({[1]=world},0,"",nil,nil,0,{base="2.1.23"})
-          handlers.configuration({mod_changes={Muria={new_version="1.8.5"},
-            ["more-infinite-research"]={new_version="5.0.21002"}}})
         ''')
 
     def test_all_six_foreign_creators_stay_out_of_real_cap_admission(self):

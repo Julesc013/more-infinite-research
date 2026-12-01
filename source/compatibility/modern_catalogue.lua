@@ -1151,6 +1151,11 @@ function M.has_secretas(active_mods)
     and type(active_mods) == "table" and active_mods.secretas ~= nil
 end
 
+function M.has_electronic_locomotives(active_mods)
+  return target.id == "f210" and type(active_mods) == "table"
+    and active_mods.Electronic_Locomotives ~= nil
+end
+
 function M.continuation_names(active_mods)
   local names = {}
   for index, row in ipairs(CONTINUATIONS) do names[index] = row.id end
@@ -1160,6 +1165,9 @@ function M.continuation_names(active_mods)
   end
   if M.has_secretas(active_mods) then
     for level = 5, 9 do names[#names + 1] = "worker-robots-storage-" .. level end
+  end
+  if M.has_electronic_locomotives(active_mods) then
+    for level = 9, 12 do names[#names + 1] = "braking-force-" .. level end
   end
   return names
 end
@@ -1205,6 +1213,7 @@ function M.omit_existing_continuations(rows, technology_prototypes, worker_stora
   for _, row in ipairs(CONTINUATIONS) do shared[row.id] = true end
   shared["research-speed-8"] = true
   shared["worker-robots-storage-9"] = true
+  shared["braking-force-12"] = true
   if worker_storage ~= nil then shared[worker_storage.technology] = true end
   local retained = {}
   for _, row in ipairs(rows) do
@@ -1218,6 +1227,7 @@ end
 function M.continuations(active_mods, raw, external_continuations, worker_storage)
   local rows = copy(CONTINUATIONS)
   local secretas_external = false
+  local electronic_locomotives_external = false
   local worker_route
   local bob_angel_f210 = M.bob_angel_f210_profile(active_mods)
   local bob_angel_f200_combined = M.bob_angel_f200_combined_profile(active_mods)
@@ -1308,6 +1318,22 @@ function M.continuations(active_mods, raw, external_continuations, worker_storag
     changed = overrides_by_id[row.id]
     if changed then for key, value in pairs(changed) do row[key] = copy(value) end end
     append_native_weapon_categories(row, raw)
+    if row.id == "braking-force-8" and M.has_electronic_locomotives(active_mods) then
+      local existing = type(raw) == "table" and raw.technology
+      if type(existing) == "table" then
+        local candidate = copy(row)
+        for level = 8, 12 do
+          candidate.id, candidate.level = "braking-force-" .. level, level
+          candidate.predecessor = "braking-force-" .. (level - 1)
+          if existing_infinite_owner(candidate, existing[candidate.id]) then
+            electronic_locomotives_external = true
+          end
+        end
+      end
+      require("compatibility.modern_catalogue.electronic_locomotives").braking_continuation(row,
+        not electronic_locomotives_external and raw or nil,
+        raw ~= nil and M.science_ingredients(row.science, row.science_amounts) or nil)
+    end
     if row.id == "weapon-shooting-speed-7" and M.is_ironclad(active_mods) then
       row.effects[#row.effects + 1] = require("compatibility.ironclad").continuation_effect()
     end
@@ -1361,6 +1387,7 @@ function M.continuations(active_mods, raw, external_continuations, worker_storag
   local admitted = {}
   if type(existing) == "table" then
     if secretas_external then admitted["worker-robots-storage-9"] = true end
+    if electronic_locomotives_external then admitted["braking-force-12"] = true end
     for _, row in ipairs(rows) do
       if existing_infinite_owner(row, existing[row.id]) then admitted[row.id] = existing[row.id] end
     end
