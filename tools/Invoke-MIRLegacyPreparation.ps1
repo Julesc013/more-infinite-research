@@ -167,10 +167,26 @@ try{
   $leaf=Split-Path -Leaf $package.archive
   $helperPath=Join-Path $library $leaf
   if(-not (Test-Path -LiteralPath $helperPath)){
-    [IO.File]::Copy($package.archive,$helperPath,$false)
-    $installed=$helperPath
+    # Validate bytes beside the destination before the library can see the ZIP.
+    $temporary=$helperPath+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
+    $temporaryCreated=$false
+    try{
+      $source=[IO.File]::OpenRead($package.archive)
+      try{
+        $destination=[IO.File]::Open($temporary,'CreateNew','Write','None')
+        $temporaryCreated=$true
+        try{$source.CopyTo($destination);$destination.Flush($true)}finally{$destination.Dispose()}
+      }finally{$source.Dispose()}
+      if((Get-MIRImmutableInputSha256 -Path $temporary) -cne $helperHash){throw 'The staged preparation helper changed before installation.'}
+      [IO.File]::Move($temporary,$helperPath,$false)
+      $installed=$helperPath
+      $temporaryCreated=$false
+    }finally{
+      if($temporaryCreated){[IO.File]::Delete($temporary)}
+    }
+  }elseif((Get-MIRImmutableInputSha256 -Path $helperPath) -cne $helperHash){
+    throw 'A different preparation helper already occupies the archive filename.'
   }
-  if((Get-MIRImmutableInputSha256 -Path $helperPath) -cne $helperHash){throw 'A different preparation helper already occupies the archive filename.'}
   $hashes[$leaf]=$helperHash
   $rows+=,[pscustomobject]@{name='mir-worker-storage-preparation';version='0.1.0';enabled=$true}
   $null=Invoke-PreparationServer $prepareDir $rows $hashes $prepared

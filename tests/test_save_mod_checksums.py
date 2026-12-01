@@ -392,7 +392,19 @@ function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands) {
         (engine_root / "data").mkdir()
         (engine_root / "data/server-settings.example.json").write_text("{}", encoding="utf-8")
         (ps_library / "DirectLibraryStartupMeasurement.ps1").write_text(r"""
-function Get-MIRImmutableInputSha256($Path) { (Get-FileHash -LiteralPath $Path).Hash }
+function Get-MIRImmutableInputSha256($Path) {
+    $directory=Split-Path -Parent $Path
+    if ((Split-Path -Leaf $directory) -ceq 'tampered-helper' -and
+        (Split-Path -Leaf $Path) -like 'mir-worker-storage-preparation_0.1.0.zip*') {
+        [IO.File]::WriteAllText($Path, 'corrupted staged copy')
+    }
+    if ((Split-Path -Leaf $directory) -ceq 'helper-race' -and
+        (Split-Path -Leaf $Path) -like 'mir-worker-storage-preparation_0.1.0.zip.*.tmp') {
+        [IO.File]::WriteAllText((Join-Path $directory 'mir-worker-storage-preparation_0.1.0.zip'),
+            'archive owned by another caller')
+    }
+    (Get-FileHash -LiteralPath $Path).Hash
+}
 function Get-MIRDirectLibraryStartupEngineIdentity($FactorioBin,$EngineDataDirectory) { @{base_version='2.0.77'} }
 function New-MIRNativeProbeResourceContext($RepoRoot,$OutputRoot,[switch]$UseExactOutputRoot,
     $ExpectedPeakMemoryMiB,$MaxNewOutputMiB,$LibraryRoot,$LinuxStoragePlanPath,$LinuxStoragePlanSha256) {
@@ -434,7 +446,7 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
         $null=& $CompletionPredicate
         throw 'Expected checksum refusal before RCON'
     }
-    if((Split-Path -Leaf $library) -ceq 'verified'){
+    if((Split-Path -Leaf $library) -cin @('verified','matching-helper')){
         [IO.File]::Copy((Join-Path $repo 'matching-checksum.log'),$logFile,$false)
         $stream=[IO.File]::Open($logFile,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
         $writer=[IO.StreamWriter]::new($stream)
@@ -456,10 +468,17 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
     throw 'test native refusal'
 }
 """, encoding="utf-8")
-        for case in ("missing", "memory", "busy", "refused", "checksum", "occupied", "verified"):
+        for case in ("missing", "memory", "busy", "refused", "checksum", "occupied",
+                     "tampered-helper", "foreign-helper", "helper-race", "matching-helper", "verified"):
             with self.subTest(case=case):
                 archives = root / case
                 archives.mkdir()
+                foreign = archives / "mir-worker-storage-preparation_0.1.0.zip"
+                if case == "foreign-helper":
+                    foreign.write_bytes(b"archive owned by another caller")
+                if case == "matching-helper":
+                    build(self.path, None, archives, verify_at_startup=True)
+                    matching_bytes = foreign.read_bytes()
                 output = root / f"output-{case}"
                 command = [pwsh, "-NoProfile", "-File", str(ROOT / "tools/Invoke-MIRLegacyPreparation.ps1"),
                            "-OriginalSave", str(self.path), "-FactorioBin", str(engine),
@@ -467,14 +486,18 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                            "-RepoRoot", str(root), "-Python", sys.executable]
                 result = subprocess.run(command, capture_output=True, text=True, timeout=30)
                 self.assertEqual(original, self.path.read_bytes())
-                if case == "verified":
+                if case in ("verified", "matching-helper"):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     receipt = json.loads(result.stdout)
                     self.assertEqual(receipt["status"], "prepared")
                     self.assertEqual(Path(receipt["prepared_save"]).read_bytes(), (root / "sample-prepared.zip").read_bytes())
                     self.assertTrue(Path(receipt["archive"]).is_file())
                     self.assertFalse((output / "protected-copy.zip").exists())
-                    self.assertFalse(list(archives.glob("mir-worker-storage-preparation_*.zip")))
+                    expected_files = [".mir-library.lock"]
+                    if case == "matching-helper":
+                        self.assertEqual(foreign.read_bytes(), matching_bytes)
+                        expected_files.append(foreign.name)
+                    self.assertEqual(expected_files, sorted(path.name for path in archives.iterdir()))
                     continue
                 self.assertNotEqual(0, result.returncode)
                 if case in ("missing", "memory"):
@@ -492,6 +515,21 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                 if case == "occupied":
                     self.assertEqual("other owner", working.read_text().strip())
                     self.assertEqual([working], list(output.iterdir()))
+                    continue
+                if case in ("tampered-helper", "foreign-helper", "helper-race"):
+                    expected_files = [".mir-library.lock"]
+                    if case in ("foreign-helper", "helper-race"):
+                        self.assertEqual(foreign.read_bytes(), b"archive owned by another caller")
+                        expected_files.append(foreign.name)
+                        if case == "foreign-helper":
+                            self.assertIn("different preparation helper already occupies", result.stderr)
+                    else:
+                        self.assertFalse(foreign.exists(), "Corrupt copy reached the library's live ZIP filename")
+                        self.assertIn("staged preparation helper changed", result.stderr)
+                    self.assertEqual(expected_files, sorted(path.name for path in archives.iterdir()))
+                    self.assertFalse(working.exists())
+                    self.assertFalse((output / "prepare").exists())
+                    self.assertFalse(list(output.glob("mir-worker-storage-preparation_*.zip")))
                     continue
                 self.assertTrue((output / "recovered-startup.dat").is_file(), result.stderr)
                 expected = "test native refusal" if case == "refused" else "did not load the verified predecessor"
