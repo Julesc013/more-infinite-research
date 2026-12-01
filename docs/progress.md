@@ -292,6 +292,26 @@ The in-memory comparison from held promotion `6cf502ac68f0b561b64a139b377e646309
 
 Packet `86435BCA7F4CAC153A2B401298BB73C4C0D95BBC4DE415AD9E7CCA282E11BAC2` passed on the current `9FAB1C42` Factorio 2.0.77 package. The original and synthetic checkpoints retained their earned effects, paid active and parked work and queue order. Both ordinary lab stages and all four cold loads passed, with paired cold checksums `3042679027` and `1154580540`. The verified 57-path archive `E:/mir5-freeze/native-evidence-20261129-r01/mir-current-f110-f200-bridge-gunmetal-r03/verified-current-f110-f200-bridge.zip` rehashed to `9B35929EF15BACE0825AE09AEDFDB4818A1BE713EE94D1A20477014799D3F564`. Library restoration passed and closeout retired 6,672,384 allocated scratch bytes.
 
+#### Applicability of the named 4.7.3 same-edition upgrades
+
+The [5.0.24 frontier](../spec/evidence/candidate524-same-edition-save-frontier.json) records nine named upgrades and their exact engine, predecessor, protected save, fixture or harness, and cold-load evidence. In-memory packaging used the committed packer and target record at each revision. It reproduced all nine published archive SHA-256s in that record and compared the selected members to development `1978f1142e6ff5a30cc8472c67725c416657eb1a`. The target record tree was identical across the historical release, held main promotion and development. The comparison created no ZIPs on disk.
+
+For the six editions through Factorio 1.0, package membership is identical. Each has exactly 53 changed members since the tested 5.0.24 release. They are `info.json`, `platform/target.lua`, `changelog.txt` and 50 locale files. The first two differ only in the generated distribution version. The only Lua readers of that value report the product version through the data and runtime API. The retained fixture reads MIR presence, numerical lab and effect results, and research state by native identity. The locale changes affect only displayed strings. Against held main `6cf502ac68f0b561b64a139b377e64630962094b`, the six development projections differ only in `changelog.txt`.
+
+| Factorio in the original route | Development projection SHA-256 | Disposition for that route |
+| --- | --- | --- |
+| 0.13.20 | `5D65E730E3AB5712A86D75634FB5774911482B4920C7809BB356D78BFADBEB81` | Reuse the named save, lab where applicable, and two cold-load results. |
+| 0.14.23 | `B65C6B7F80D833897AE71357F99144C0A2E45774AE894CB60E28ADC5430B6264` | Reuse the named save, lab where applicable, and two cold-load results. |
+| 0.15.40 | `62FEB828E02DF5B94BFBD4007A2A2DCAF6FFEB4BF49B708B6D8349225C710DEA` | Reuse the named save, lab where applicable, and two cold-load results. |
+| 0.16.51 | `C85F9E45BD993D1C5632DA40A33C05E1ECE1493F4FC369377178484CCB9B90DF` | Reuse the named save, lab where applicable, and two cold-load results. |
+| 0.17.79 | `FF5AE92ACAF9962D937FEE4CAD8066572FE1CC2A98DC6023563423C60A08D6C2` | Reuse the named save, lab where applicable, and two cold-load results. |
+| 1.0.0 | `283D65AB2B5024888289C6D90753BECF5620A22DBE70D1BDF6D4E8F9A10258CA` | Reuse the named save, lab where applicable, and two cold-load results. |
+| 1.1.110 | `0EB867083B6DCCC956AB609F1B4908E5DD1E1C481709E29FEABEEB7C0E0F3F91` | Check the ordinary same-edition route with the changed checkpoint module imported. |
+| 2.0.77 | `9FAB1C42A8C978F5A9852E2957A89C95822527B8E3C88CA0F3037CAB59701D59` | Bind the exact minimum-engine route to the changed modern runtime. |
+| 2.1.23 | `3E8CAE31CC0ED5171C239D00A92070E4095D3CD6AB18350782BF3BB6EB695888` | Bind the exact minimum-engine route to the changed modern runtime and optional dependency metadata. |
+
+The 1.1 package imports the changed worker checkpoint and two new validation modules. Its separately verified [bridge writer](#current-factorio-11-to-20-bridge) uses the exact development ZIP, but that test exercises checkpoint writing and a 2.0 successor. The modern packages have changed configuration, credit, cap and worker code that the minimum-engine routes can consume. Keep their [current scoped upgrades](#current-factorio-21-package-readback) and [cap evidence](#paid-cap-round-trip-on-the-current-development-packages) tied to the inputs recorded there. This comparison leaves those three named same-edition applicability decisions open. Carry the six reviewed results into the final verdict only if the frozen package preserves the reviewed inputs.
+
 #### Current Factorio 2.1 worker transfer with Alien Biomes Graphics
 
 The development Factorio 2.1 ZIP `29B8640FD2DDC9A3D652885D0063CD09FFF70BD2BA7FF49BF61A36A4C82D4FF6` from `befce3a9b8d133cf68f45487bd8c6368bcc0e1a0` loaded the existing protected 4.7.21003 Space Age save `5A4FF9E84BA2FC37A2035ABB37DE607E685E022DE651FD4FA02F7F9AEA23BA7E` on Factorio 2.1.25 with the unchanged Alien Biomes Graphics 0.8.0 profile. The original save from Factorio 2.1.24 and the published 5.0.32 refusal remain in their existing evidence. The current ZIP kept the 1,012-unit price, 36% active and 23% parked work, and the original bonuses and queue order. Ordinary labs spent 647 of each of the six science packs, increased cargo from four to five and left the next worker level ahead of Physical Projectile Damage. Both independent cold loads matched successor `BE1CE4542511C0B7D86388A8BF7F6A1140BF13715D6EFE9E81F67033B5247A51`.
