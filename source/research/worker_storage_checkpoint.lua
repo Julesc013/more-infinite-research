@@ -7,6 +7,7 @@ local M = {key="mir_worker_storage_engine_checkpoint", source_base="1.1.110",
 local MIR, WORKER, ORDINARY = "more-infinite-research", M.canonical_worker, M.ordinary_worker
 M.preparation_mod, M.preparation_version = "mir-worker-storage-preparation", "0.1.0"
 local LEGACY_BASE, LEGACY_SE = "2.0.77", "0.7.57"
+local SPACE_AGE_ENGINE_MODS = {base=true, ["elevated-rails"]=true, quality=true, recycler=true, ["space-age"]=true}
 M.published_space_age = "published473-space-age"
 M.published_space_age_mir = "4.7.21003"
 
@@ -175,21 +176,30 @@ function M.legacy_preparation_profile(original)
   end
   if original[MIR] ~= M.published_space_age_mir or (original.base ~= "2.1.24" and original.base ~= "2.1.25")
       or original["space-exploration"] ~= nil then return nil end
-  for _, name in ipairs{"elevated-rails", "quality", "recycler", "space-age"} do
+  for name in pairs(SPACE_AGE_ENGINE_MODS) do
     if original[name] ~= original.base then return nil end
   end
   return M.published_space_age
 end
 
-function M.matches_preparation_selection(active, original)
+local function advances_space_age_patch(active, original)
+  return type(original) == "table" and original.base == "2.1.24" and active.base == "2.1.25"
+end
+
+local function matches_preparation_selection(active, original, patch_upgrade)
   if M.legacy_preparation_profile(original) == nil then return false end
   for name, version in pairs(original) do
-    if name ~= MIR and active[name] ~= version then return false end
+    local expected = patch_upgrade and SPACE_AGE_ENGINE_MODS[name] and active.base or version
+    if name ~= MIR and active[name] ~= expected then return false end
   end
-  for name, version in pairs(active) do
-    if name ~= MIR and name ~= M.preparation_mod and original[name] ~= version then return false end
+  for name in pairs(active) do
+    if name ~= MIR and name ~= M.preparation_mod and original[name] == nil then return false end
   end
   return true
+end
+
+function M.matches_preparation_selection(active, original)
+  return matches_preparation_selection(active, original, false)
 end
 
 local function preparation_snapshot(active)
@@ -209,7 +219,8 @@ function M.read_legacy_preparation(event, target)
   local saved = preparation_snapshot(active)
   local prepared = type(saved) == "table" and (space_age and saved.purpose == M.published_space_age
     or not space_age and saved.formula ~= nil and saved.purpose ~= M.published_space_age)
-  require_frame(prepared and M.matches_preparation_selection(active, saved.source_mods),
+  require_frame(prepared and matches_preparation_selection(active, saved.source_mods,
+      space_age and advances_space_age_patch(active, saved.source_mods)),
     "the worker preparation is missing or its mod selection changed")
   return saved
 end
@@ -258,16 +269,24 @@ function M.claim(saved, event, target)
   local matching_mir = type(mir) == "table" and mir.old_version == saved.mir and mir.new_version == active[MIR]
     and active[MIR] == target.distribution_version
   if saved.purpose == M.published_space_age then
+    local original = saved.source_mods
+    local patch_upgrade = advances_space_age_patch(active, original)
     require_frame(target.id == "f210" and matching_mir and saved.mir == M.published_space_age_mir
       and getmetatable(event) == nil and getmetatable(changes) == nil
       and type(event.mod_startup_settings_changed) == "boolean"
-      and M.legacy_preparation_profile(saved.source_mods) == M.published_space_age
-      and M.matches_preparation_selection(active, saved.source_mods)
+      and M.legacy_preparation_profile(original) == M.published_space_age
+      and matches_preparation_selection(active, original, patch_upgrade)
       and saved.formula == nil and saved.native_credit_source == nil,
-      "open the prepared Space Age copy with its original engine and mod selection")
+      "open the prepared Space Age copy with its matching engine and mod selection")
+    if patch_upgrade then
+      for name in pairs(SPACE_AGE_ENGINE_MODS) do
+        require_frame(changes[name] ~= nil, "the prepared Space Age copy has a different mod-change event")
+      end
+    end
     for name, change in pairs(changes) do
+      local previous = patch_upgrade and SPACE_AGE_ENGINE_MODS[name] and original[name] or active[name]
       require_frame(type(change) == "table" and getmetatable(change) == nil and (name == MIR
-        or active[name] ~= nil and change.old_version == active[name] and change.new_version == active[name]),
+        or active[name] ~= nil and change.old_version == previous and change.new_version == active[name]),
         "the prepared Space Age copy has a different mod-change event")
     end
     require_fresh(saved)
