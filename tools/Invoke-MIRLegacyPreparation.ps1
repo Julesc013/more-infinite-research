@@ -110,7 +110,8 @@ function Invoke-PreparationServer([string]$Directory,[object[]]$Mods,[Collection
   $done={
     Set-StrictMode -Version Latest
     if(-not (Test-Path -LiteralPath $log -PathType Leaf)){return $false}
-    $text=[IO.File]::ReadAllText($log)
+    # PowerShell reads with sharing enabled while Factorio keeps its log writer open.
+    $text=[string](Get-Content -LiteralPath $log -Raw -Encoding utf8)
     if($text.Contains('Recipe productivity preparation unavailable')){throw 'MIR could not verify the old recipe history.'}
     if($text.Contains('The old mod selection or startup settings changed') -or
        $text.Contains('Worker preparation refused:') -or $text.Contains('Error while running event')){
