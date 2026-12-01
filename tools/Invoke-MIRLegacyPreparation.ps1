@@ -191,7 +191,7 @@ try{
   $rows+=,[pscustomobject]@{name='mir-worker-storage-preparation';version='0.1.0';enabled=$true}
   $null=Invoke-PreparationServer $prepareDir $rows $hashes $prepared
   if((Get-MIRImmutableInputSha256 -Path $original.FullName) -cne $saveHash){throw 'The protected original changed.'}
-  $preparedRoster=Invoke-PreparationPython $reader @($prepared,'--list-saved-mods')
+  $preparedRoster=Invoke-PreparationPython $reader @($prepared,'--inspect-saved-startup')
   if($preparedRoster.engine -cne $saved.engine -or $preparedRoster.mods.Count -ne $saved.mods.Count+1 `
       -or -not $preparedRoster.mods.Contains('mir-worker-storage-preparation') `
       -or $preparedRoster.mods['mir-worker-storage-preparation'].version -cne '0.1.0'){
@@ -202,6 +202,9 @@ try{
         -or $preparedRoster.mods[$name].data_checksum -ne $saved.mods[$name].data_checksum){
       throw "The prepared save changed the predecessor configuration for $name."
     }
+  }
+  if($preparedRoster.settings_sha256.ToUpperInvariant() -cne $settingsHash){
+    throw 'The prepared save changed the predecessor startup settings. Keep using the original save.'
   }
   $verified=$true
 }finally{

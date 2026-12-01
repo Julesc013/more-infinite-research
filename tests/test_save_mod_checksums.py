@@ -16,7 +16,7 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from read_mod_settings_dat import decode
-from read_save_mod_checksums import inspect_save, verify_save, verify_save_log, write_saved_startup
+from read_save_mod_checksums import inspect_save, read_saved_startup, verify_save, verify_save_log
 from build_worker_storage_preparation import build
 
 
@@ -102,7 +102,7 @@ class SaveModChecksumControls(unittest.TestCase):
                     "factorio_log_sha256": sha256(log.read_bytes()).hexdigest(),
                 })
                 output = self.path.with_name(f"recovered-{patch}.dat")
-                record = write_saved_startup(self.path, output)
+                record = read_saved_startup(self.path, output)
                 if patch == 23:
                     self.assertNotIn("settings_format", record)
                 else:
@@ -126,7 +126,7 @@ class SaveModChecksumControls(unittest.TestCase):
             with self.subTest(patch=patch, revision=revision):
                 self.write_map(struct.pack("<4H", 2, 1, patch, revision) + body)
                 with self.assertRaisesRegex(ValueError, "unsupported Factorio map version"):
-                    write_saved_startup(self.path, output)
+                    read_saved_startup(self.path, output)
                 self.assertFalse(output.exists())
 
     def test_factorio_21_witness_does_not_authorize_the_factorio_20_preparation_helper(self):
@@ -225,7 +225,7 @@ class SaveModChecksumControls(unittest.TestCase):
         self.assertEqual(evidence["settings_sha256"], sha256(content).hexdigest())
         self.assertEqual(evidence["save_sha256"], sha256(original).hexdigest())
         with self.assertRaises(FileExistsError):
-            write_saved_startup(self.path, output)
+            read_saved_startup(self.path, output)
         self.assertEqual(output.read_bytes(), content)
         self.assertEqual(self.path.read_bytes(), original)
 
@@ -233,7 +233,7 @@ class SaveModChecksumControls(unittest.TestCase):
         self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK + STOCK + SAVED_STARTUP[:-1])
         output = self.path.with_name("recovered.dat")
         with self.assertRaisesRegex(ValueError, "truncated"):
-            write_saved_startup(self.path, output)
+            read_saved_startup(self.path, output)
         self.assertFalse(output.exists())
 
     def test_same_version_with_different_data_checksum_refuses(self):
@@ -375,9 +375,12 @@ class SaveModChecksumControls(unittest.TestCase):
             (root / "wrong-checksum.log").read_bytes().replace(b"67305986", b"67305985"))
         helper = b"mir-worker-storage-preparation"
         helper_row = bytes((len(helper),)) + helper + b"\x00\x01\x00" + bytes(4)
-        with zipfile.ZipFile(root / "sample-prepared.zip", "w") as archive:
-            archive.writestr("prepared/level.dat0", zlib.compress(
-                HEADER + b"\x04" + BASE + MIR + SE + helper_row + SAVED_STARTUP))
+        prepared_header = HEADER + b"\x04" + BASE + MIR + SE + helper_row + STOCK
+        changed_startup = SAVED_STARTUP.replace(struct.pack("<q", 10), struct.pack("<q", 11), 1)
+        for filename, startup in (("sample-prepared.zip", SAVED_STARTUP),
+                                  ("changed-startup.zip", changed_startup)):
+            with zipfile.ZipFile(root / filename, "w") as archive:
+                archive.writestr("prepared/level.dat0", zlib.compress(prepared_header + startup))
         (ps_library / "LoopbackRcon.ps1").write_text(r"""
 function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands) {
     if($Commands.Count -ne 1 -or $Commands[0] -cnotin @('/mir-prepare-legacy-worker prepare','/save mir-prepared')){
@@ -446,7 +449,8 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
         $null=& $CompletionPredicate
         throw 'Expected checksum refusal before RCON'
     }
-    if((Split-Path -Leaf $library) -cin @('verified','matching-helper')){
+    $case=Split-Path -Leaf $library
+    if($case -cin @('verified','matching-helper','changed-startup')){
         [IO.File]::Copy((Join-Path $repo 'matching-checksum.log'),$logFile,$false)
         $stream=[IO.File]::Open($logFile,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
         $writer=[IO.StreamWriter]::new($stream)
@@ -455,7 +459,8 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
             $writer.WriteLine('Worker research recorded.')
             $writer.Flush()
             if(& $CompletionPredicate){throw 'Preparation ended before saving'}
-            [IO.File]::Copy((Join-Path $repo 'sample-prepared.zip'),(Join-Path $Context.root 'prepare/saves/mir-prepared.zip'),$false)
+            $sample=if($case -ceq 'changed-startup'){'changed-startup.zip'}else{'sample-prepared.zip'}
+            [IO.File]::Copy((Join-Path $repo $sample),(Join-Path $Context.root 'prepare/saves/mir-prepared.zip'),$false)
             $writer.WriteLine('Saving finished')
             $writer.Flush()
             if(-not (& $CompletionPredicate)){throw 'Closed preparation was not accepted'}
@@ -469,7 +474,8 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
 }
 """, encoding="utf-8")
         for case in ("missing", "memory", "busy", "refused", "checksum", "occupied",
-                     "tampered-helper", "foreign-helper", "helper-race", "matching-helper", "verified"):
+                     "tampered-helper", "foreign-helper", "helper-race", "matching-helper", "verified",
+                     "changed-startup"):
             with self.subTest(case=case):
                 archives = root / case
                 archives.mkdir()
@@ -532,6 +538,13 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                     self.assertFalse(list(output.glob("mir-worker-storage-preparation_*.zip")))
                     continue
                 self.assertTrue((output / "recovered-startup.dat").is_file(), result.stderr)
+                if case == "changed-startup":
+                    self.assertIn("The prepared save changed the predecessor startup settings", result.stderr)
+                    self.assertTrue((output / "library-restored.txt").is_file())
+                    self.assertFalse(working.exists())
+                    self.assertFalse(list(output.glob("mir-worker-storage-preparation_*.zip")))
+                    self.assertEqual([".mir-library.lock"], [path.name for path in archives.iterdir()])
+                    continue
                 expected = "test native refusal" if case == "refused" else "did not load the verified predecessor"
                 self.assertIn(expected, result.stderr)
                 self.assertFalse(working.exists())
