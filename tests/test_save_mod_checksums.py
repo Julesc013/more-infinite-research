@@ -394,6 +394,10 @@ function New-MIRNativeProbeResourceContext($RepoRoot,$OutputRoot,[switch]$UseExa
     switch (Split-Path -Leaf $LibraryRoot) {
         'missing' { throw 'test memory refusal' }
         'memory' { throw 'test memory refusal' }
+        'busy' {
+            $script:testLibraryLease=[IO.File]::Open((Join-Path $LibraryRoot '.mir-library.lock'),
+                'OpenOrCreate','ReadWrite','None')
+        }
         'occupied' {
             [void][IO.Directory]::CreateDirectory($OutputRoot)
             Set-Content -LiteralPath (Join-Path $OutputRoot 'protected-copy.zip') -Value 'other owner'
@@ -447,7 +451,7 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
     throw 'test native refusal'
 }
 """, encoding="utf-8")
-        for case in ("missing", "memory", "refused", "checksum", "occupied", "verified"):
+        for case in ("missing", "memory", "busy", "refused", "checksum", "occupied", "verified"):
             with self.subTest(case=case):
                 archives = root / case
                 archives.mkdir()
@@ -474,20 +478,25 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                     self.assertFalse(output.exists())
                     self.assertEqual([], list(archives.iterdir()))
                     continue
-                self.assertTrue((output / "recovered-startup.dat").is_file(), result.stderr)
+                if case == "busy":
+                    self.assertIn(".mir-library.lock", result.stderr)
+                    self.assertFalse(output.exists())
+                    self.assertEqual([".mir-library.lock"], [path.name for path in archives.iterdir()])
+                    continue
                 working = output / "protected-copy.zip"
-                if case in ("refused", "checksum"):
-                    expected = "test native refusal" if case == "refused" else "did not load the verified predecessor"
-                    self.assertIn(expected, result.stderr)
-                    self.assertFalse(working.exists())
-                    log = output / "prepare/factorio-current.log"
-                    self.assertIn("native refusal" if case == "refused" else "67305986", log.read_text())
-                    self.assertTrue((output / "library-restored.txt").is_file())
-                    self.assertFalse(list(output.glob("mir-worker-storage-preparation_*.zip")))
-                    self.assertFalse(list(archives.glob("mir-worker-storage-preparation_*.zip")))
-                else:
+                if case == "occupied":
                     self.assertEqual("other owner", working.read_text().strip())
-                    self.assertFalse((output / "prepare").exists())
+                    self.assertEqual([working], list(output.iterdir()))
+                    continue
+                self.assertTrue((output / "recovered-startup.dat").is_file(), result.stderr)
+                expected = "test native refusal" if case == "refused" else "did not load the verified predecessor"
+                self.assertIn(expected, result.stderr)
+                self.assertFalse(working.exists())
+                log = output / "prepare/factorio-current.log"
+                self.assertIn("native refusal" if case == "refused" else "67305986", log.read_text())
+                self.assertTrue((output / "library-restored.txt").is_file())
+                self.assertFalse(list(output.glob("mir-worker-storage-preparation_*.zip")))
+                self.assertFalse(list(archives.glob("mir-worker-storage-preparation_*.zip")))
 
 
 if __name__ == "__main__":

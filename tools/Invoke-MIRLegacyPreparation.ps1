@@ -65,26 +65,11 @@ $hashes=Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -Eng
 $ctx=New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot $OutputRoot -UseExactOutputRoot `
   -ExpectedPeakMemoryMiB 4096 -MaxNewOutputMiB $budget -LibraryRoot $library `
   -LinuxStoragePlanPath $LinuxStoragePlanPath -LinuxStoragePlanSha256 $LinuxStoragePlanSha256
-[void][IO.Directory]::CreateDirectory($ctx.root)
 $settings=Join-Path $ctx.root 'recovered-startup.dat'
-$recovered=Invoke-PreparationPython $reader @($original.FullName,'--write-saved-startup',$settings)
-if($recovered.save_sha256.ToUpperInvariant() -cne $saveHash){throw 'The protected save changed before preparation.'}
-$settingsHash=$recovered.settings_sha256.ToUpperInvariant()
 $working=Join-Path $ctx.root 'protected-copy.zip'
 $prepareDir=Join-Path $ctx.root 'prepare'
 $prepared=Join-Path $prepareDir 'saves/mir-prepared.zip'
 $server=Join-Path $ctx.root 'server.json'
-$serverSettings=Get-Content -LiteralPath (Join-Path $engineData 'server-settings.example.json') -Raw |
-  ConvertFrom-Json -AsHashtable
-$serverSettings.name='MIR local save preparation'
-$serverSettings.description=''
-$serverSettings.visibility=@{public=$false;lan=$false}
-foreach($field in @('username','password','token','game_password')){$serverSettings[$field]=''}
-$serverSettings.require_user_verification=$false
-$serverSettings.auto_pause=$true
-$serverSettings.autosave_interval=0
-$serverSettings.max_players=1
-[IO.File]::WriteAllText($server,($serverSettings | ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))
 $rconHelper=Join-Path $repo 'tools/lib/validation/LoopbackRcon.ps1'
 
 function Invoke-PreparationServer([string]$Directory,[object[]]$Mods,[Collections.IDictionary]$ArchiveHashes,[string]$PreparedPath) {
@@ -154,12 +139,28 @@ $workingCreated=$false
 $package=$null
 $verified=$false
 try{
+  [void][IO.Directory]::CreateDirectory($ctx.root)
   $originalStream=[IO.File]::OpenRead($original.FullName)
   try{
+    # CreateNew claims the output before writing any settings or helper archive.
     $workingStream=[IO.File]::Open($working,'CreateNew','Write','None')
     $workingCreated=$true
     try{$originalStream.CopyTo($workingStream)}finally{$workingStream.Dispose()}
   }finally{$originalStream.Dispose()}
+  $recovered=Invoke-PreparationPython $reader @($original.FullName,'--write-saved-startup',$settings)
+  if($recovered.save_sha256.ToUpperInvariant() -cne $saveHash){throw 'The protected save changed before preparation.'}
+  $settingsHash=$recovered.settings_sha256.ToUpperInvariant()
+  $serverSettings=Get-Content -LiteralPath (Join-Path $engineData 'server-settings.example.json') -Raw |
+    ConvertFrom-Json -AsHashtable
+  $serverSettings.name='MIR local save preparation'
+  $serverSettings.description=''
+  $serverSettings.visibility=@{public=$false;lan=$false}
+  foreach($field in @('username','password','token','game_password')){$serverSettings[$field]=''}
+  $serverSettings.require_user_verification=$false
+  $serverSettings.auto_pause=$true
+  $serverSettings.autosave_interval=0
+  $serverSettings.max_players=1
+  [IO.File]::WriteAllText($server,($serverSettings | ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))
   $package=Invoke-PreparationPython $builder @($original.FullName,'--verify-at-startup','--output-directory',$ctx.root)
   $helperHash=$package.archive_sha256.ToUpperInvariant()
   if($package.original_save_sha256.ToUpperInvariant() -cne $saveHash){throw 'The protected save changed during preparation.'}
