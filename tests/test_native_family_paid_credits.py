@@ -2051,7 +2051,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                 ''')
 
     def test_prepared_changed_price_finishes_one_old_level_and_credits_the_old_mask(self):
-        for case in ("active", "parked", "stale-quote", "repeated"):
+        for case in ("active", "parked", "stale-quote", "repeated", "same-price-retirement", "unsupported-effect"):
             with self.subTest(case=case):
                 self.setUp()
                 self._prepared_se_credit_world()
@@ -2061,6 +2061,14 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   local family="research_low_density_structure"
                   local id="recipe-prod-"..family.."-1"
                   local main, foreign=force.technologies[id],force.technologies.foreign
+                  local same_price=case=="same-price-retirement" or case=="unsupported-effect"
+                  if same_price then
+                    set_mask(force,{[key(family,"casting-low-density-structure")]=true,
+                      [key("research_processing_unit","se-processing-unit-holmium")]=true},false)
+                    main.prototype.research_unit_count_formula="8000*2^(L-1)"
+                    main.prototype.research_unit_energy,main.prototype.ignore_tech_cost_multiplier=3600,false
+                    main.prototype.research_unit_ingredients={{name="test",amount=1}}
+                  end
                   local series=case=="repeated" and {first=16,last=17,formula="128*2^(L-16)",ignore_price=true,multiplier=1}
                   local holder_id=contracts.prepared_work_id(id,1,series and series.first)
                   local holder=make_technology(holder_id,{effects={}},1,false,false)
@@ -2071,14 +2079,15 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     holder.enabled=false
                   end
                   force.technologies[holder_id]=holder; holder.force=force
-                  main.research_unit_count, main.saved_progress=8000,0
+                  local current_price=same_price and 128 or 8000
+                  main.research_unit_count, main.saved_progress=current_price,0
                   holder.research_unit_count, holder.research_unit_energy, holder.saved_progress=128,3600,0
                   holder.research_unit_ingredients={{name="test",amount=1}}
                   local active = case~="parked"
                   local queue = active and {main,foreign} or {foreign}
                   if series then queue[3]=main end
                   force.research_queue=nil
-                  force.current_research=queue[1]; force.research_progress=active and .004 or .31
+                  force.current_research=queue[1]; force.research_progress=active and (same_price and .25 or .004) or .31
                   foreign.saved_progress=.19
                   local row=prepared.families[family]
                   if not active then
@@ -2095,15 +2104,28 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       else rawset(self,key,value) end
                     end,
                   })
-                  local transfer={id=id,holder=holder_id,level=16,terms={128,3600,"test",1},current_count=8000,
+                  local transfer={id=id,holder=holder_id,level=16,terms={128,3600,"test",1},current_count=current_price,
                     active=active and .25 or 0,parked=active and 0 or .25,
-                    queued=series and 2 or active and 1 or 0,effects=row.effects,series=series or nil}
+                    queued=series and 2 or active and 1 or 0,effects=row.effects,series=series or nil,
+                    includes_current_effects=same_price}
                   local transfers={[1]={[id]=transfer}}
                   if case=="stale-quote" then
                     holder.research_unit_count=129
                     local ok,reason=pcall(native_credits.preflight_family_transition,event,nil,nil,prepared,transfers)
                     assert(not ok and tostring(reason):find("changed before transfer",1,true),reason)
                     assert(next(storage)==nil and not holder.enabled and main.enabled and queue[1]==main)
+                    return
+                  end
+                  if same_price then
+                    local ok,reason=pcall(native_credits.preflight_family_transition,event,nil,nil,prepared)
+                    assert(not ok and tostring(reason):find("lost an effect",1,true),reason)
+                    assert(next(storage)==nil and main.enabled and not holder.enabled)
+                  end
+                  if case=="unsupported-effect" then
+                    table.insert(main.prototype.effects,{type="worker-robot-storage",modifier=1})
+                    local ok,reason=pcall(native_credits.preflight_family_transition,event,nil,nil,prepared,transfers)
+                    assert(not ok and tostring(reason):find("unsupported successor effect",1,true),reason)
+                    assert(next(storage)==nil and main.enabled and not holder.enabled)
                     return
                   end
                   local plan=native_credits.preflight_family_transition(event,nil,nil,prepared,transfers)
@@ -2142,12 +2164,12 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   assert(changed and ordinary==main and main.level==final and main.enabled and not holder.enabled)
                   assert(not native_credits.needs_research_events() and queue[1]==foreign and foreign.saved_progress==.19)
                   close(own_contribution(force,family,"low-density-structure"),final==18 and 1.7 or 1.6)
-                  close(own_contribution(force,family,"casting-low-density-structure"),0)
+                  close(own_contribution(force,family,"casting-low-density-structure"),same_price and .1 or 0)
                   native_credits.on_research_finished({research=holder,by_script=false})
                   assert(main.level==final)
                   force.technologies[holder_id]=nil
                   native_credits.on_configuration_changed({})
-                  assert(main.level==final and main.research_unit_count==8000)
+                  assert(main.level==final and main.research_unit_count==current_price)
                   no_foreign_write(force)
                 ''')
 

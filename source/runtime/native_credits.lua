@@ -18,7 +18,6 @@ local M = {}
 local STORAGE_KEY = "mir_native_credits"
 local SCHEMA = 1
 local UINT32_MAX = 4294967295
-local EFFECT_TOLERANCE = .00000001
 local PRODUCTIVITY_EFFECT = "change-recipe-productivity"
 local MIR_MOD = "more-infinite-research"
 local PUBLISHED_F200_M4_VERSIONS = {
@@ -83,10 +82,7 @@ local PUBLISHED_BASE_RECIPES = next(COLLECTED_BY_MAIN) ~= nil
   and CREDIT_CONTRACTS.published_beta_base_paid_recipe_sets() or nil
 local pending_active = false
 
-local function close(left, right)
-  return type(left) == "number" and type(right) == "number"
-    and math.abs(left - right) <= EFFECT_TOLERANCE
-end
+local close = CREDIT_CONTRACTS.close_effect
 
 -- IEEE binary32 round-to-nearest, ties-to-even. F200 converts the input,
 -- multiplication and final division separately; Lua arithmetic is double.
@@ -1032,7 +1028,7 @@ local function check_prepared_work(prepared, force, queued, transfers)
   end
 end
 
-local function check_prepared_family(previous, family, prototype, invested)
+local function check_prepared_family(previous, family, prototype, invested, transfer)
   if previous == false or prototype.hidden then
     family_failure("prepared public recipe research is unavailable for " .. family)
   end
@@ -1043,12 +1039,22 @@ local function check_prepared_family(previous, family, prototype, invested)
       family_failure("prepared recipe contribution has no matching carrier for " .. family .. ":" .. recipe)
     end
   end
-  if invested then
+  if transfer then
+    for _, effect in ipairs(prototype.effects or {}) do
+      local row = type(effect.recipe) == "string" and COLLECTED_BY_KEY[family .. "\0" .. effect.recipe]
+      if effect.type ~= PRODUCTIVITY_EFFECT or not row or not native_effect_change_matches(effect.change, row.change) then
+        family_failure("prepared recipe transition has an unsupported successor effect for " .. family)
+      end
+    end
+  elseif invested then
     local current = CREDIT_CONTRACTS.paid_family_terms(prototype)
     local old = previous.terms
     if old.formula ~= current.formula or old.energy ~= current.energy or old.ignore_price ~= current.ignore_price
         or not same_basis(old.science, current.science) then
       family_failure("prepared unfinished recipe research terms differ for " .. family)
+    end
+    if not CREDIT_CONTRACTS.covers_prepared_recipe_effects(previous.effects, prototype.effects) then
+      family_failure("prepared unfinished recipe research lost an effect. Prepare the original again to supply its holder")
     end
   end
 end
@@ -1242,14 +1248,20 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
         local key, family = descriptor.key, descriptor.family
         local record, history = records and records[key], histories[family]
         local invested_count = work[descriptor.main_id].count
+        local transfer = transfers and transfers[descriptor.main_id]
         preflight_basis(record,observation,force,queued)
         if prepared and not record and not history and not checked_prepared[family]
             and (observation.completed > 0 or invested_count > 0) then
-          local transfer = transfers and transfers[descriptor.main_id]
           check_prepared_family(prepared[family], family, force.technologies[descriptor.main_id].prototype,
-            invested_count > 0 and not transfer)
-          if transfer then transfer.family = family end
+            invested_count > 0, transfer)
+          if transfer then
+            transfer.family, transfer.owed = family, {}
+            for recipe, amount in pairs(transfer.effects) do transfer.owed[recipe] = amount end
+          end
           checked_prepared[family] = true
+        end
+        if transfer and transfer.owed and transfer.includes_current_effects and observation.included then
+          transfer.owed[descriptor.recipe] = descriptor.change
         end
         local prior_included, payable, pending
         if record then
@@ -1402,7 +1414,7 @@ local function apply_family_plans(plans)
       for name, transfer in pairs(plan.transfers) do
         require_held_recipe(plan.force, name, transfer, false)
         plan.held[name] = {holder=transfer.holder, level=transfer.level,
-          terms=transfer.terms, family=transfer.family, effects=transfer.effects, series=transfer.series}
+          terms=transfer.terms, family=transfer.family, effects=transfer.owed, series=transfer.series}
       end
     end
     if plan.held then

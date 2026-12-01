@@ -349,6 +349,16 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             force.technologies[holder.name] = {name=holder.name, enabled=false, researched=false, saved_progress=0,
               research_unit_count=128,research_unit_energy=3600,research_unit_ingredients=science,prototype={effects={}}}
             assert(with_holders.restore_frame(saved,force,native,equal)==native)
+            local history=saved.native_credit_source.families.research_low_density_structure
+            recipe.prototype.effects={{type="change-recipe-productivity",recipe="new-recipe",change=.1}}
+            -- Receiving a new effect preserves the matching-price public route.
+            assert(with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers==nil)
+            history.effects["retired-recipe"]=.1
+            local effect_move=with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
+            assert(effect_move.includes_current_effects and effect_move.current_count==128)
+            history.effects["retired-recipe"]=nil
+            recipe.prototype.effects=nil
+            native.prepared_recipe_transfers=nil
             issued.level=2
             local usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
             assert(not usable and tostring(reason):find("holder does not match the original quote",1,true), tostring(reason))

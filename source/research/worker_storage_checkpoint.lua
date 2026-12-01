@@ -90,7 +90,11 @@ local function prepared_recipe_transfers(saved, row, force, equal)
           "prepared recipe sequence differs from the original queue or price on " .. force.name .. ": " .. quote.id)
       end
       local current = M.work_terms(source)
-      if not equal(original.terms, current) or history.terms.formula ~= source.research_unit_count_formula then
+      local matching_terms = equal(original.terms, current)
+        and history.terms.formula == source.research_unit_count_formula
+        and history.terms.ignore_price == source.prototype.ignore_tech_cost_multiplier
+      local keeps_effects = credit_contracts.covers_prepared_recipe_effects(history.effects, source.prototype.effects)
+      if not matching_terms or not keeps_effects then
         local parked = queued > 0 and row.queued_saved[quote.id]
           or history.detached and history.detached[force.index] and history.detached[force.index].progress or 0
         local active = row.queue[1] == quote.id and row.current_progress or 0
@@ -98,7 +102,8 @@ local function prepared_recipe_transfers(saved, row, force, equal)
           and source.enabled and not source.researched,
           "prepared recipe transfer requires the original terms of all outstanding levels on " .. force.name .. ": " .. quote.id)
         transfers[quote.id] = {id=quote.id, holder=name, level=quote.level, terms=original.terms,
-          current_count=current[1], active=active, parked=parked, queued=queued, effects=history.effects, series=series}
+          current_count=current[1], active=active, parked=parked, queued=queued, effects=history.effects, series=series,
+          includes_current_effects=matching_terms}
       end
     end
   end

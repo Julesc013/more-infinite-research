@@ -88,6 +88,23 @@ function M.matches_prepared_series(holder, series, multiplier)
     and (series.ignore_price or series.multiplier == multiplier)
 end
 
+function M.close_effect(left, right)
+  return type(left) == "number" and type(right) == "number" and math.abs(left - right) <= .00000001
+end
+
+function M.covers_prepared_recipe_effects(old, effects)
+  local retained = {}
+  for _, effect in ipairs(effects or {}) do
+    if effect.type == "change-recipe-productivity" and M.close_effect(old[effect.recipe], effect.change) then
+      retained[effect.recipe] = true
+    end
+  end
+  for recipe in pairs(old) do
+    if not retained[recipe] then return false end
+  end
+  return true
+end
+
 function M.matches_prepared_progress(original, observed, transfer)
   if original == observed then return true end
   return transfer ~= nil and type(original) == "number" and original >= 0 and original < 1
