@@ -560,8 +560,18 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           local main=force.technologies[id]
           force.research_queue={main,main};force.current_research=main
           native_credits.on_init();set_mask(force,{},true);native_credits.on_configuration_changed()
+          assert(native_credits.needs_research_events())
+          local saved=storage
+          storage=setmetatable({}, {__index=function(_,name)
+            assert(name~="mir_native_credits", "unrelated cancellation read the credit ledger")
+            return saved[name]
+          end})
+          assert(not native_credits.on_research_cancelled({force=force,research={foreign=1}}))
+          storage=saved
+          assert(record(force,family,"alternate-steel").pending==2)
           force.research_queue={force.technologies.foreign};force.current_research=force.technologies.foreign
-          native_credits.on_research_cancelled({force=force,research={[id]=2}})
+          assert(native_credits.on_research_cancelled({force=force,research={[id]=2,foreign=1}}))
+          assert(not native_credits.needs_research_events())
           advance(force,id,9,false);native_credits.on_research_finished({research=main,by_script=true})
           close(own_contribution(force,family,"alternate-steel"),7*.17)
           no_foreign_write(force)
