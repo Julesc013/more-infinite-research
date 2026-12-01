@@ -8,7 +8,7 @@ from pathlib import Path
 import zipfile
 import zlib
 
-from read_save_mod_checksums import PREPARATION_MOD, verify_save, verify_save_log
+from read_save_mod_checksums import PREPARATION_MOD, inspect_save, verify_save, verify_save_log
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,10 +21,15 @@ WORKER_CONTRACT = "research/worker_storage_contract.lua"
 SPACE_AGE_MODS = ("base", "elevated-rails", "quality", "recycler", "space-age")
 
 
-def build(save, witness_path, output, previous_formula=None, *, factorio_log=None):
-    if (witness_path is None) == (factorio_log is None):
-        raise ValueError("provide one witness JSON file or Factorio startup log")
-    if factorio_log is not None:
+def build(save, witness_path, output, previous_formula=None, *, factorio_log=None, verify_at_startup=False):
+    if sum((witness_path is not None, factorio_log is not None, verify_at_startup)) != 1:
+        raise ValueError("choose a witness JSON file, a Factorio startup log or live startup verification")
+    if verify_at_startup:
+        if previous_formula is not None:
+            raise ValueError("previous-formula preparation requires a verified predecessor")
+        proof = inspect_save(save)
+        evidence = {"evidence": "pending-live-startup"}
+    elif factorio_log is not None:
         proof = verify_save_log(save, factorio_log)
         evidence = {"factorio_log_sha256": proof["factorio_log_sha256"]}
     else:
@@ -104,12 +109,14 @@ def main():
     evidence = parser.add_mutually_exclusive_group(required=True)
     evidence.add_argument("--witness", type=Path, help="Mod versions and data checksums from the original native setup")
     evidence.add_argument("--factorio-log", type=Path, help="Startup log from the original mod selection")
+    evidence.add_argument("--verify-at-startup", action="store_true",
+                          help="Stage an archive for the local runner to verify before recording a checkpoint")
     parser.add_argument("--output-directory", type=Path, required=True, help="Private output outside the active mod library")
     parser.add_argument("--previous-formula", help="Exact worker price formula observed in the verified predecessor")
     args = parser.parse_args()
     try:
         result = build(args.save, args.witness, args.output_directory, args.previous_formula,
-                       factorio_log=args.factorio_log)
+                       factorio_log=args.factorio_log, verify_at_startup=args.verify_at_startup)
     except (OSError, ValueError, zipfile.BadZipFile, zlib.error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, sort_keys=True))
