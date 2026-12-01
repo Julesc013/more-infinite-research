@@ -71,8 +71,8 @@ $recovered=Invoke-PreparationPython $reader @($original.FullName,'--write-saved-
 if($recovered.save_sha256.ToUpperInvariant() -cne $saveHash){throw 'The protected save changed before preparation.'}
 $settingsHash=$recovered.settings_sha256.ToUpperInvariant()
 $working=Join-Path $ctx.root 'protected-copy.zip'
-$witnessDir=Join-Path $ctx.root 'witness'
 $prepareDir=Join-Path $ctx.root 'prepare'
+$prepared=Join-Path $prepareDir 'saves/mir-prepared.zip'
 $server=Join-Path $ctx.root 'server.json'
 $serverSettings=Get-Content -LiteralPath (Join-Path $engineData 'server-settings.example.json') -Raw |
   ConvertFrom-Json -AsHashtable
@@ -87,7 +87,7 @@ $serverSettings.max_players=1
 [IO.File]::WriteAllText($server,($serverSettings | ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))
 $rconHelper=Join-Path $repo 'tools/lib/validation/LoopbackRcon.ps1'
 
-function Invoke-PreparationPhase([string]$Directory,[object[]]$Mods,[Collections.IDictionary]$ArchiveHashes,[bool]$Prepare) {
+function Invoke-PreparationServer([string]$Directory,[object[]]$Mods,[Collections.IDictionary]$ArchiveHashes,[string]$PreparedPath) {
   if((Get-MIRImmutableInputSha256 -Path $working) -cne $saveHash){throw 'The working copy changed before loading.'}
   [void][IO.Directory]::CreateDirectory($Directory)
   $profile=Join-Path $Directory 'profile.json'
@@ -95,49 +95,45 @@ function Invoke-PreparationPhase([string]$Directory,[object[]]$Mods,[Collections
   $config=Join-Path $Directory 'config.ini'
   New-MIRDirectLibraryStartupConfig -Path $config -EngineDataDirectory $engineData -WriteDataDirectory $Directory
   $log=Join-Path $Directory 'factorio-current.log'
-  $arguments=@('--config',$config,'--mod-directory',$library,'--no-log-rotation')
-  $done=$null
-  if($Prepare){
-    $udp=[Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback,0))
-    try{$port=$udp.Client.LocalEndPoint.Port}finally{$udp.Dispose()}
-    $tcp=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
-    $tcp.Start()
-    try{$rconPort=$tcp.LocalEndpoint.Port}finally{$tcp.Stop()}
-    $password=[guid]::NewGuid().ToString('N')
-    $arguments+=@('--start-server',$working,'--bind','127.0.0.1','--port',[string]$port,'--server-settings',$server,
-      '--rcon-bind',"127.0.0.1:$rconPort",'--rcon-password',$password)
-    $target=Join-Path $Directory 'saves/mir-prepared.zip'
-    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $target))
-    $verification=@{python=$Python;reader=$reader;original=$original.FullName;rcon=$rconHelper}
-    $state=@{sent=$false;saving=$false}
-    $done={
-      Set-StrictMode -Version Latest
-      if(-not (Test-Path -LiteralPath $log -PathType Leaf)){return $false}
-      $text=[IO.File]::ReadAllText($log)
-      if($text.Contains('Recipe productivity preparation unavailable')){throw 'MIR could not verify the old recipe history.'}
-      if($text.Contains('The old mod selection or startup settings changed') -or
-         $text.Contains('Worker preparation refused:') -or $text.Contains('Error while running event')){
-        throw 'The predecessor rejected preparation. See the local Factorio log.'
-      }
-      if(-not $state.sent -and $text.Contains('Starting RCON interface')){
-        $null=& $verification.python -B $verification.reader $verification.original --factorio-log $log --with-preparation
-        if($LASTEXITCODE-ne0){throw 'The preparation process did not load the verified predecessor configuration.'}
-        . $verification.rcon
-        $null=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $password -Commands @('/mir-prepare-legacy-worker prepare')
-        $state.sent=$true
-        return $false
-      }
-      if($state.sent -and -not $state.saving -and $text.Contains('Worker research recorded.')){
-        . $verification.rcon
-        $null=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $password -Commands @('/save mir-prepared')
-        $state.saving=$true
-        return $false
-      }
-      return $state.saving -and (Test-Path -LiteralPath $target -PathType Leaf) -and $text.Contains('Saving finished')
-    }.GetNewClosure()
-  }else{
-    $arguments+=@('--benchmark',$working,'--benchmark-ticks','1','--benchmark-runs','1')
-  }
+  $udp=[Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback,0))
+  try{$port=$udp.Client.LocalEndPoint.Port}finally{$udp.Dispose()}
+  $tcp=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
+  $tcp.Start()
+  try{$rconPort=$tcp.LocalEndpoint.Port}finally{$tcp.Stop()}
+  $password=[guid]::NewGuid().ToString('N')
+  $arguments=@('--config',$config,'--mod-directory',$library,'--no-log-rotation',
+    '--start-server',$working,'--bind','127.0.0.1','--port',[string]$port,'--server-settings',$server,
+    '--rcon-bind',"127.0.0.1:$rconPort",'--rcon-password',$password)
+  [void][IO.Directory]::CreateDirectory((Split-Path -Parent $PreparedPath))
+  $verification=@{python=$Python;reader=$reader;original=$original.FullName;rcon=$rconHelper;save_hash=$saveHash}
+  $state=@{sent=$false;saving=$false}
+  $done={
+    Set-StrictMode -Version Latest
+    if(-not (Test-Path -LiteralPath $log -PathType Leaf)){return $false}
+    $text=[IO.File]::ReadAllText($log)
+    if($text.Contains('Recipe productivity preparation unavailable')){throw 'MIR could not verify the old recipe history.'}
+    if($text.Contains('The old mod selection or startup settings changed') -or
+       $text.Contains('Worker preparation refused:') -or $text.Contains('Error while running event')){
+      throw 'The predecessor rejected preparation. See the local Factorio log.'
+    }
+    if(-not $state.sent -and $text.Contains('Starting RCON interface')){
+      $result=& $verification.python -B $verification.reader $verification.original --factorio-log $log --with-preparation
+      if($LASTEXITCODE-ne0){throw 'The preparation process did not load the verified predecessor configuration.'}
+      $proof=($result -join "`n") | ConvertFrom-Json -AsHashtable
+      if($proof.save_sha256.ToUpperInvariant() -cne $verification.save_hash){throw 'The protected original changed before preparation.'}
+      . $verification.rcon
+      $null=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $password -Commands @('/mir-prepare-legacy-worker prepare')
+      $state.sent=$true
+      return $false
+    }
+    if($state.sent -and -not $state.saving -and $text.Contains('Worker research recorded.')){
+      . $verification.rcon
+      $null=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $password -Commands @('/save mir-prepared')
+      $state.saving=$true
+      return $false
+    }
+    return $state.saving -and (Test-Path -LiteralPath $PreparedPath -PathType Leaf) -and $text.Contains('Saving finished')
+  }.GetNewClosure()
   $activation=Start-MIRLibraryActivation -LibraryDirectory $library -EngineDataDirectory $engineData `
     -ProfilePath $profile -ArchiveHashes $ArchiveHashes -SettingsMode File -SettingsPath $settings `
     -SettingsSha256 $settingsHash -LibraryLock $lease
@@ -149,12 +145,13 @@ function Invoke-PreparationPhase([string]$Directory,[object[]]$Mods,[Collections
   }finally{
     $null=Complete-MIRLibraryActivation -Activation $activation
   }
-  return $log
 }
 
 $lease=[IO.File]::Open((Join-Path $library '.mir-library.lock'),'OpenOrCreate','ReadWrite','None')
 $installed=$null
 $workingCreated=$false
+$package=$null
+$verified=$false
 try{
   $originalStream=[IO.File]::OpenRead($original.FullName)
   try{
@@ -162,12 +159,11 @@ try{
     $workingCreated=$true
     try{$originalStream.CopyTo($workingStream)}finally{$workingStream.Dispose()}
   }finally{$originalStream.Dispose()}
-  $log=Invoke-PreparationPhase $witnessDir $rows $hashes $false
-  $package=Invoke-PreparationPython $builder @($original.FullName,'--factorio-log',$log,'--output-directory',$ctx.root)
+  $package=Invoke-PreparationPython $builder @($original.FullName,'--verify-at-startup','--output-directory',$ctx.root)
+  $helperHash=$package.archive_sha256.ToUpperInvariant()
   if($package.original_save_sha256.ToUpperInvariant() -cne $saveHash){throw 'The protected save changed during preparation.'}
   $leaf=Split-Path -Leaf $package.archive
   $helperPath=Join-Path $library $leaf
-  $helperHash=$package.archive_sha256.ToUpperInvariant()
   if(-not (Test-Path -LiteralPath $helperPath)){
     [IO.File]::Copy($package.archive,$helperPath,$false)
     $installed=$helperPath
@@ -175,8 +171,21 @@ try{
   if((Get-MIRImmutableInputSha256 -Path $helperPath) -cne $helperHash){throw 'A different preparation helper already occupies the archive filename.'}
   $hashes[$leaf]=$helperHash
   $rows+=,[pscustomobject]@{name='mir-worker-storage-preparation';version='0.1.0';enabled=$true}
-  $null=Invoke-PreparationPhase $prepareDir $rows $hashes $true
+  $null=Invoke-PreparationServer $prepareDir $rows $hashes $prepared
   if((Get-MIRImmutableInputSha256 -Path $original.FullName) -cne $saveHash){throw 'The protected original changed.'}
+  $preparedRoster=Invoke-PreparationPython $reader @($prepared,'--list-saved-mods')
+  if($preparedRoster.engine -cne $saved.engine -or $preparedRoster.mods.Count -ne $saved.mods.Count+1 `
+      -or -not $preparedRoster.mods.Contains('mir-worker-storage-preparation') `
+      -or $preparedRoster.mods['mir-worker-storage-preparation'].version -cne '0.1.0'){
+    throw 'The new save does not record the preparation helper.'
+  }
+  foreach($name in $saved.mods.Keys){
+    if(-not $preparedRoster.mods.Contains($name) -or $preparedRoster.mods[$name].version -cne $saved.mods[$name].version `
+        -or $preparedRoster.mods[$name].data_checksum -ne $saved.mods[$name].data_checksum){
+      throw "The prepared save changed the predecessor configuration for $name."
+    }
+  }
+  $verified=$true
 }finally{
   try{
     if($null-ne$installed){
@@ -185,22 +194,15 @@ try{
     }
   }finally{
     try{$lease.Dispose()}finally{
-      if($workingCreated){Remove-Item -LiteralPath $working -ErrorAction Stop}
+      try{
+        if($workingCreated){Remove-Item -LiteralPath $working -ErrorAction Stop}
+      }finally{
+        if(-not $verified -and $null-ne$package){
+          if((Get-MIRImmutableInputSha256 -Path $package.archive) -cne $helperHash){throw 'The staged helper changed before cleanup.'}
+          Remove-Item -LiteralPath $package.archive -ErrorAction Stop
+        }
+      }
     }
-  }
-}
-
-$prepared=Join-Path $prepareDir 'saves/mir-prepared.zip'
-$preparedRoster=Invoke-PreparationPython $reader @($prepared,'--list-saved-mods')
-if($preparedRoster.engine -cne $saved.engine -or $preparedRoster.mods.Count -ne $saved.mods.Count+1 `
-    -or -not $preparedRoster.mods.Contains('mir-worker-storage-preparation') `
-    -or $preparedRoster.mods['mir-worker-storage-preparation'].version -cne '0.1.0'){
-  throw 'The new save does not record the preparation helper.'
-}
-foreach($name in $saved.mods.Keys){
-  if(-not $preparedRoster.mods.Contains($name) -or $preparedRoster.mods[$name].version -cne $saved.mods[$name].version `
-      -or $preparedRoster.mods[$name].data_checksum -ne $saved.mods[$name].data_checksum){
-    throw "The prepared save changed the predecessor configuration for $name."
   }
 }
 $receipt=[ordered]@{kind='MIRLegacyPreparationResultV1';status='prepared';original_sha256=$saveHash;
