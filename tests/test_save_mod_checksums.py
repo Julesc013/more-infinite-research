@@ -392,7 +392,13 @@ function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands) {
         (engine_root / "data").mkdir()
         (engine_root / "data/server-settings.example.json").write_text("{}", encoding="utf-8")
         (ps_library / "DirectLibraryStartupMeasurement.ps1").write_text(r"""
-function Get-MIRImmutableInputSha256($Path) { (Get-FileHash -LiteralPath $Path).Hash }
+function Get-MIRImmutableInputSha256($Path) {
+    if ((Split-Path -Leaf (Split-Path -Parent $Path)) -ceq 'tampered-helper' -and
+        (Split-Path -Leaf $Path) -like 'mir-worker-storage-preparation_0.1.0.zip*') {
+        [IO.File]::WriteAllText($Path, 'corrupted staged copy')
+    }
+    (Get-FileHash -LiteralPath $Path).Hash
+}
 function Get-MIRDirectLibraryStartupEngineIdentity($FactorioBin,$EngineDataDirectory) { @{base_version='2.0.77'} }
 function New-MIRNativeProbeResourceContext($RepoRoot,$OutputRoot,[switch]$UseExactOutputRoot,
     $ExpectedPeakMemoryMiB,$MaxNewOutputMiB,$LibraryRoot,$LinuxStoragePlanPath,$LinuxStoragePlanSha256) {
@@ -456,10 +462,14 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
     throw 'test native refusal'
 }
 """, encoding="utf-8")
-        for case in ("missing", "memory", "busy", "refused", "checksum", "occupied", "verified"):
+        for case in ("missing", "memory", "busy", "refused", "checksum", "occupied",
+                     "tampered-helper", "foreign-helper", "verified"):
             with self.subTest(case=case):
                 archives = root / case
                 archives.mkdir()
+                foreign = archives / "mir-worker-storage-preparation_0.1.0.zip"
+                if case == "foreign-helper":
+                    foreign.write_bytes(b"archive owned by another caller")
                 output = root / f"output-{case}"
                 command = [pwsh, "-NoProfile", "-File", str(ROOT / "tools/Invoke-MIRLegacyPreparation.ps1"),
                            "-OriginalSave", str(self.path), "-FactorioBin", str(engine),
@@ -492,6 +502,19 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                 if case == "occupied":
                     self.assertEqual("other owner", working.read_text().strip())
                     self.assertEqual([working], list(output.iterdir()))
+                    continue
+                if case in ("tampered-helper", "foreign-helper"):
+                    if case == "foreign-helper":
+                        self.assertEqual(foreign.read_bytes(), b"archive owned by another caller")
+                        self.assertIn("different preparation helper already occupies", result.stderr)
+                    else:
+                        self.assertFalse(foreign.exists(), "Corrupt copy reached the library's live ZIP filename")
+                        self.assertIn("staged preparation helper changed", result.stderr)
+                    expected_files = [".mir-library.lock", foreign.name] if case == "foreign-helper" else [".mir-library.lock"]
+                    self.assertEqual(expected_files, sorted(path.name for path in archives.iterdir()))
+                    self.assertFalse(working.exists())
+                    self.assertFalse((output / "prepare").exists())
+                    self.assertFalse(list(output.glob("mir-worker-storage-preparation_*.zip")))
                     continue
                 self.assertTrue((output / "recovered-startup.dat").is_file(), result.stderr)
                 expected = "test native refusal" if case == "refused" else "did not load the verified predecessor"
