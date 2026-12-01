@@ -284,7 +284,7 @@ Set-Location mir-recovery
 
 If you prefer a ZIP download, extract the [same pinned source snapshot](https://codeload.github.com/Julesc013/more-infinite-research/zip/7b83fae4bdbe02145198cea55e40353bb09f2eb8) into a writable folder and open that folder in PowerShell 7. The full source download is about 122 MiB.
 
-To prepare the copy locally, run the command below with PowerShell 7 and Python 3. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
+To prepare the copy locally, run the command below with PowerShell 7 and Python 3.11 or later. Check the interpreter with `python --version`. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
 
 ```powershell
 & ./tools/Invoke-MIRLegacyPreparation.ps1 `
