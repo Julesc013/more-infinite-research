@@ -456,12 +456,29 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
         $writer=[IO.StreamWriter]::new($stream)
         try {
             if(& $CompletionPredicate){throw 'Preparation ended before capture'}
+            if($case -ceq 'verified'){
+                $writer.WriteLine('   3.010 Info AppManagerStates.cpp:2111: Saving finished')
+            }
             $writer.WriteLine('Worker research recorded.')
             $writer.Flush()
             if(& $CompletionPredicate){throw 'Preparation ended before saving'}
             $sample=if($case -ceq 'changed-startup'){'changed-startup.zip'}else{'sample-prepared.zip'}
-            [IO.File]::Copy((Join-Path $repo $sample),(Join-Path $Context.root 'prepare/saves/mir-prepared.zip'),$false)
-            $writer.WriteLine('Saving finished')
+            $preparedPath=Join-Path $Context.root 'prepare/saves/mir-prepared.zip'
+            [IO.File]::Copy((Join-Path $repo $sample),$preparedPath,$false)
+            if($case -ceq 'verified'){
+                if(& $CompletionPredicate){throw 'An earlier save completion ended preparation'}
+                $otherSave=Join-Path $Context.root 'other/saves/mir-prepared'
+                $writer.WriteLine("   3.020 Info AppManager.cpp:416: Saving game as $otherSave")
+                $writer.WriteLine('   3.030 Info AppManagerStates.cpp:2111: Saving finished')
+                $writer.Flush()
+                if(& $CompletionPredicate){throw 'A different save completion ended preparation'}
+            }
+            $saveName=[IO.Path]::GetFileNameWithoutExtension($preparedPath)
+            $saveTarget=(Join-Path (Split-Path -Parent $preparedPath) $saveName).Replace('\','/')
+            $writer.WriteLine("   3.040 Info AppManager.cpp:416: Saving game as $saveTarget")
+            $writer.Flush()
+            if(& $CompletionPredicate){throw 'Preparation ended before the requested save finished'}
+            $writer.WriteLine('   3.050 Info AppManagerStates.cpp:2111: Saving finished')
             $writer.Flush()
             if(-not (& $CompletionPredicate)){throw 'Closed preparation was not accepted'}
         } finally {
