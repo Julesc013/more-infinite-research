@@ -3850,11 +3850,17 @@ end
 
 function M.on_forces_merged(event)
   local state = checked_state()
-  if not state or state.schema ~= 2 or state.kind ~= "prepared" or not event or not event.destination then return end
-  -- Native merge semantics own the surviving level/effects/queue/partials.
-  -- Do not combine two old progress values or write any native state here.
+  local destination = event and event.destination
+  if not state or state.schema ~= 2 or state.kind ~= "prepared" or not destination then return end
+  local index = destination.index
+  local record = state.forces[index]
+  -- The next-tick check owns an unsettled queue. Keep its original paid limit
+  -- until it can inspect the surviving force's completed native queue.
+  if not record or record.queue_tick == nil then
+    record = actual_record(destination)
+  end
   state.forces[event.source_index] = nil
-  state.forces[event.destination.index] = actual_record(event.destination)
+  state.forces[index] = record
   reconnect(state)
 end
 
