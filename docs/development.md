@@ -278,13 +278,13 @@ If Git is installed, run these commands in PowerShell 7 to fetch the pinned reco
 
 ```powershell
 git clone --branch dev --depth 1 --no-tags --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
-git -C mir-recovery fetch --depth 1 --no-tags --filter=blob:none origin f3128359bcd7f1b454639cd4bdbd693cdfa0c9c6
+git -C mir-recovery fetch --depth 1 --no-tags --filter=blob:none origin 5ce159421169e8e8e424e3d1b7ec2a4e8212b403
 git -C mir-recovery switch --detach FETCH_HEAD
 git -C mir-recovery sparse-checkout set tools source/research
 Set-Location mir-recovery
 ```
 
-If you prefer a ZIP download, extract the same pinned source snapshot into a writable folder and open that folder in PowerShell 7. The full source download is about 122 MiB. [Download the pinned source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/f3128359bcd7f1b454639cd4bdbd693cdfa0c9c6)
+If you prefer a ZIP download, extract the same pinned source snapshot into a writable folder and open that folder in PowerShell 7. The full source download is about 122 MiB. [Download the pinned source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/5ce159421169e8e8e424e3d1b7ec2a4e8212b403)
 
 To prepare the copy locally, run the command below with PowerShell 7 and Python 3.11 or later. Check the interpreter with `python --version`. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
 
@@ -296,7 +296,7 @@ To prepare the copy locally, run the command below with PowerShell 7 and Python 
   -OutputRoot build/tmp/legacy-preparation
 ```
 
-The command checks the saved mod versions before reserving resources for Factorio or creating output. It recovers the startup settings and uses one private Factorio server launch. The command compares that server's startup checksums with the untouched save before asking it to record the original research on a paused copy. A separate old settings file or startup log is unnecessary. The result names the prepared save, recovered settings and preparation ZIP. Keep these three files together for the first MIR5 load with the original add-ons. The original save stays on your machine and the command restores the archive directory controls. Managed Linux runs with a separate data destination use the existing `-LinuxStoragePlanPath` and `-LinuxStoragePlanSha256` options.
+The command checks the saved mod versions before reserving resources for Factorio or creating output. It recovers the startup settings and uses one private Factorio server launch. The command compares that server's startup checksums with the untouched save before asking it to record the original research on a paused copy. A separate old settings file or startup log is unnecessary. The command waits for Factorio to finish writing the requested save before it verifies the saved mod selection and startup settings. The result names the prepared save, recovered settings and preparation ZIP. Keep these three files together for the first MIR5 load with the original add-ons. The original save stays on your machine and the command restores the archive directory controls. Managed Linux runs with a separate data destination use the existing `-LinuxStoragePlanPath` and `-LinuxStoragePlanSha256` options.
 
 For a prepared Space Age save, keep the original Factorio patch or move from 2.1.24 to 2.1.25 with all five official mods updated together. If an older helper requires 2.1.24 exactly, prepare again from the untouched original with the current command. Keep the original third-party add-ons and worker settings on the first MIR5 load. The worker checkpoint still needs its original research terms, bonuses, progress and queue to agree with the loaded copy.
 
