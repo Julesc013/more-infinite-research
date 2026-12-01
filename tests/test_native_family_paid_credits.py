@@ -567,6 +567,47 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           no_foreign_write(force)
         ''')
 
+    def test_paid_recipe_completion_only_observes_its_own_native_family(self):
+        for fault in ("unrelated", "affected", "no_pending_in_family"):
+            with self.subTest(fault=fault):
+                self.setUp()
+                self.lua.execute(r'''
+                  local fault=...
+                  local steel,lds="research_steel","research_low_density_structure"
+                  local selected,unrelated
+                  for _,row in ipairs(native_credit_definitions.collected_descriptors(GROUPS)) do
+                    if row.family==steel and row.recipe=="alternate-steel" then selected=row end
+                    if row.family==lds then unrelated=row end
+                  end
+                  local force=make_collected_force(1,8,{[selected.key]=true})
+                  local main=force.technologies[selected.main_id]
+                  force.research_queue={main,force.technologies.foreign};force.current_research=main
+                  native_credits.on_init();set_mask(force,{},true);native_credits.on_configuration_changed()
+                  local owed=record(force,steel,selected.recipe)
+                  assert(owed.pending==1 and owed.payable and native_credits.needs_research_events())
+
+                  local broken=fault=="affected" and selected or unrelated
+                  force.technologies[broken.positive_id]=nil
+                  local valid,diagnostic=pcall(native_credits.preflight_family_transition)
+                  assert(not valid and tostring(diagnostic):find(broken.positive_id,1,true),tostring(diagnostic))
+
+                  if fault=="no_pending_in_family" then main=force.technologies[unrelated.main_id] end
+                  advance(force,main.name,8,true)
+                  local accepted,result=pcall(native_credits.on_research_finished,{research=main,by_script=false})
+                  if fault=="affected" then
+                    assert(not accepted and tostring(result):find(broken.positive_id,1,true),tostring(result))
+                  else
+                    assert(accepted,tostring(result))
+                  end
+                  if fault=="unrelated" then
+                    assert(owed.pending==0 and owed.completed==8 and not native_credits.needs_research_events())
+                    close(own_contribution(force,steel,selected.recipe),8*.17)
+                  else
+                    assert(owed.pending==1 and owed.completed==7 and native_credits.needs_research_events())
+                  end
+                  no_foreign_write(force)
+                ''', fault)
+
     def test_configuration_refuses_stale_unfinished_recipe_work(self):
         for timing in ("before_apply", "earlier_force_setter", "own_carrier_setter",
                        "active_fraction", "saved_fraction", "parked_work", "resumed_work"):
