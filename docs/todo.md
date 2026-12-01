@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-01
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -18,7 +18,19 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Next GitHub beta
 
+The public [`v5.0.32` tag](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.32) resolves to `6b85972ef4fd139eade7d00bde0b3bb5cf084675`, which is already an ancestor of `origin/main`. Cut subsequent GitHub releases from the checked promotion on `main`, following the [publication procedure](development.md#github-publication-after-a-reviewed-verdict).
+
 Hold the [frozen MIR 5.0.33 replacement](progress.md#5033-paid-assembler-replacement) for the [unprepared Space Exploration save-load refusal](progress.md#5033-hold-on-unprepared-space-exploration-recipe-history). The [direct comparison](progress.md#different-paid-histories-at-the-direct-upgrade-boundary) found identical upgrade observations for different earned recipe bonuses. Qualify a source of old effects before changing direct admission. The [local preparation](progress.md#local-preparation-of-the-protected-foundry-save) preserved casting bonuses and unfinished work on Linux. The [current Factorio 2.0 package](progress.md#current-factorio-20-replay-of-the-prepared-foundry-checkpoint) passed the protected cap-ten Foundry recovery through ordinary labs and two cold loads. The [earlier development package](progress.md#both-uncapped-space-exploration-upgrades-on-the-current-development-package) now has both prepared uncapped replays on the same bytes. The [current end-to-end Linux run](progress.md#factorio-20-replay-after-the-shared-worker-contract-changed) used the updated command and player package with the untouched uncapped worker save and stayed valid after disabling the helper. Verify the Windows route when memory admission passes. The [main promotion](https://github.com/Julesc013/more-infinite-research/pull/2643) matches the frozen tree. Preserve the qualified assembler, Lab, Alien Biomes Graphics and prepared bridge results against their exact inputs. After qualifying and publishing a candidate, verify the 17 ZIPs and both checksum files anonymously and deliver those same bytes with the matching notes and upload text.
+
+## Work by machine
+
+| Machine | Assigned work | Handoff |
+| --- | --- | --- |
+| Aero 15X | Own the source investigation for the Space Exploration save-load blocker. Compare the two authenticated predecessor histories and establish which old fields can support a preservation decision. Own any resulting source and focused host checks. | Give the native executor one exact candidate or diagnostic packet with an independent expected result. Record the decision in the existing beta or player-issue record. |
+| Black Glass | Check custody for the two protected Foundry predecessors at the recorded [archive locator](progress.md#different-paid-histories-at-the-direct-upgrade-boundary). Verify Windows local preparation and successor reloads when the exact inputs and resource admission are available. | Send the verified locator, hashes and Windows readback to Aero. After this Windows assignment, pick up the existing Windows Library comparison when admitted. Use the existing maintainer Windows context for release readback when a promotion qualifies. |
+| Gunmetal | Run the next reviewed Space Exploration native diagnostic when the exact input and expected observation are available. Use the existing Linux Library comparison for the next selected performance change. | The coordinator submits the pinned packet, confirms the live systemd invocation, and collects terminal, hashes and cleanup over SSH. Gunmetal has no resident agent by default. The installed dispatcher executes approved packets. |
+
+The coordinator selects one active native job and at most one pending native job across these assignments. Record the actual runner handle in the existing PR or progress entry when a job starts. An assignment in this table can be waiting for inputs or admission.
 
 ## First bounded batch
 
