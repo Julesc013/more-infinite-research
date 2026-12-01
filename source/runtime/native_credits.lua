@@ -962,12 +962,15 @@ local function legacy_family_context(event)
     end
   end
   local beta_base = beta_origin and (same_inputs and plain_base or beta_added_base or beta_patch24)
+  local se_version = active["space-exploration"]
+  local se_change = type(changes) == "table" and changes["space-exploration"]
+  local old_se = se_change == nil and se_version or type(se_change) == "table" and se_change.old_version
+  local legacy_se = f200_destination and old == "4.7.20002" and active.base == "2.0.77" and old_se == "0.7.57"
   return {beta_base=beta_base, beta_unchanged=beta_unchanged, m4_base=m4_base,
     beta_added_base=beta_added_base,
     data_only_base=data_only_base, base_paid_recipes=data_only_base or m4_base and m4_mask
       or beta_base and PUBLISHED_BASE_RECIPES,
-    prepared_legacy=unchanged and f200_destination and old == "4.7.20002" and active.base == "2.0.77"
-      and active["space-exploration"] == "0.7.57",
+    legacy_se=legacy_se, prepared_legacy=legacy_se and unchanged and se_version == "0.7.57",
     sif502=old == "5.0.20002" and previous_sif,
     sif473=unchanged and previous_sif and (old == "4.7.20002" or old == "4.7.20003")}
 end
@@ -1214,11 +1217,10 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
               and (observation.completed > 0 or invested_count > 0) then
             family_failure("unproven investment in a family absent from the published data-only source")
           end
-          local invested_private = observation.private and invested_count > 0
-          -- Zero earned levels do not prove the absence of original queued or
-          -- detached work. Known source contracts must resolve that old mask;
-          -- an unknown first investment cannot baseline from the new output.
-          if fresh or observation.completed == 0 and not invested_private then prior_included = observation.included
+          -- The legacy Space Exploration checkpoint verifies the price of
+          -- unfinished public work, including research at the first level.
+          local needs_history = invested_count > 0 and (observation.private or context.legacy_se)
+          if fresh or observation.completed == 0 and not needs_history then prior_included = observation.included
           elseif context.sif502 or context.sif473 and observation.private then
             if not complete_sif_checked then
               for old_family, recipes in pairs(SIF_RECIPES) do
