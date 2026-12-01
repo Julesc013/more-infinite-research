@@ -87,7 +87,7 @@ $serverSettings.max_players=1
 [IO.File]::WriteAllText($server,($serverSettings | ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))
 $rconHelper=Join-Path $repo 'tools/lib/validation/LoopbackRcon.ps1'
 
-function Invoke-PreparationServer([string]$Directory,[object[]]$Mods,[Collections.IDictionary]$ArchiveHashes) {
+function Invoke-PreparationServer([string]$Directory,[object[]]$Mods,[Collections.IDictionary]$ArchiveHashes,[string]$PreparedPath) {
   if((Get-MIRImmutableInputSha256 -Path $working) -cne $saveHash){throw 'The working copy changed before loading.'}
   [void][IO.Directory]::CreateDirectory($Directory)
   $profile=Join-Path $Directory 'profile.json'
@@ -104,7 +104,7 @@ function Invoke-PreparationServer([string]$Directory,[object[]]$Mods,[Collection
   $arguments=@('--config',$config,'--mod-directory',$library,'--no-log-rotation',
     '--start-server',$working,'--bind','127.0.0.1','--port',[string]$port,'--server-settings',$server,
     '--rcon-bind',"127.0.0.1:$rconPort",'--rcon-password',$password)
-  [void][IO.Directory]::CreateDirectory((Split-Path -Parent $prepared))
+  [void][IO.Directory]::CreateDirectory((Split-Path -Parent $PreparedPath))
   $verification=@{python=$Python;reader=$reader;original=$original.FullName;rcon=$rconHelper;save_hash=$saveHash}
   $state=@{sent=$false;saving=$false}
   $done={
@@ -132,7 +132,7 @@ function Invoke-PreparationServer([string]$Directory,[object[]]$Mods,[Collection
       $state.saving=$true
       return $false
     }
-    return $state.saving -and (Test-Path -LiteralPath $prepared -PathType Leaf) -and $text.Contains('Saving finished')
+    return $state.saving -and (Test-Path -LiteralPath $PreparedPath -PathType Leaf) -and $text.Contains('Saving finished')
   }.GetNewClosure()
   $activation=Start-MIRLibraryActivation -LibraryDirectory $library -EngineDataDirectory $engineData `
     -ProfilePath $profile -ArchiveHashes $ArchiveHashes -SettingsMode File -SettingsPath $settings `
@@ -171,7 +171,7 @@ try{
   if((Get-MIRImmutableInputSha256 -Path $helperPath) -cne $helperHash){throw 'A different preparation helper already occupies the archive filename.'}
   $hashes[$leaf]=$helperHash
   $rows+=,[pscustomobject]@{name='mir-worker-storage-preparation';version='0.1.0';enabled=$true}
-  $null=Invoke-PreparationServer $prepareDir $rows $hashes
+  $null=Invoke-PreparationServer $prepareDir $rows $hashes $prepared
   if((Get-MIRImmutableInputSha256 -Path $original.FullName) -cne $saveHash){throw 'The protected original changed.'}
   $preparedRoster=Invoke-PreparationPython $reader @($prepared,'--list-saved-mods')
   if($preparedRoster.engine -cne $saved.engine -or $preparedRoster.mods.Count -ne $saved.mods.Count+1 `

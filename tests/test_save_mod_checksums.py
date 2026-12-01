@@ -344,7 +344,7 @@ class SaveModChecksumControls(unittest.TestCase):
             build(self.path, witness_path, output)
         self.assertEqual(self.path.read_bytes(), original)
 
-    def test_local_preparation_refusal_preserves_original_and_removes_staged_inputs(self):
+    def test_local_preparation_validates_before_capturing_and_cleans_staged_inputs(self):
         pwsh = shutil.which("pwsh")
         if not pwsh:
             self.skipTest("PowerShell 7 is unavailable")
@@ -362,6 +362,20 @@ class SaveModChecksumControls(unittest.TestCase):
             shutil.copyfile(ROOT / name, target)
         bad_log = STARTUP_LOG.replace(b"Checksum of editor: 0", b"Checksum of space-exploration: 67305986")
         (root / "wrong-checksum.log").write_bytes(bad_log + PREPARATION_LOG_ROW + b"   3.000 Starting RCON interface\n")
+        (root / "matching-checksum.log").write_bytes(
+            (root / "wrong-checksum.log").read_bytes().replace(b"67305986", b"67305985"))
+        helper = b"mir-worker-storage-preparation"
+        helper_row = bytes((len(helper),)) + helper + b"\x00\x01\x00" + bytes(4)
+        with zipfile.ZipFile(root / "sample-prepared.zip", "w") as archive:
+            archive.writestr("prepared/level.dat0", zlib.compress(
+                HEADER + b"\x04" + BASE + MIR + SE + helper_row + SAVED_STARTUP))
+        (ps_library / "LoopbackRcon.ps1").write_text(r"""
+function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands) {
+    if($Commands.Count -ne 1 -or $Commands[0] -cnotin @('/mir-prepare-legacy-worker prepare','/save mir-prepared')){
+        throw 'unexpected preparation command'
+    }
+}
+""", encoding="utf-8")
         engine_root = root / "engine"
         engine = engine_root / "bin/x64/factorio"
         engine.parent.mkdir(parents=True)
@@ -394,6 +408,7 @@ function Start-MIRLibraryActivation($LibraryDirectory,$EngineDataDirectory,$Prof
     $SettingsMode,$SettingsPath,$SettingsSha256,$LibraryLock) { @{} }
 function Add-MIRNativeProbeLibraryActivation($Context,$Activation) {}
 function Assert-MIRLibraryLaunch($Activation,$FactorioBin,$Arguments,$WriteStoragePolicy) {}
+function Write-MIRNativeProbeResult($Context,$Record) {}
 function Complete-MIRLibraryActivation($Activation) {
     Set-Content -LiteralPath (Join-Path $ctx.root 'library-restored.txt') -Value 'restored'
 }
@@ -406,11 +421,21 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
         $null=& $CompletionPredicate
         throw 'Expected checksum refusal before RCON'
     }
+    if((Split-Path -Leaf $library) -ceq 'verified'){
+        [IO.File]::Copy((Join-Path $repo 'matching-checksum.log'),$logFile,$false)
+        if(& $CompletionPredicate){throw 'Preparation ended before capture'}
+        Add-Content -LiteralPath $logFile -Value 'Worker research recorded.'
+        if(& $CompletionPredicate){throw 'Preparation ended before saving'}
+        [IO.File]::Copy((Join-Path $repo 'sample-prepared.zip'),(Join-Path $Context.root 'prepare/saves/mir-prepared.zip'),$false)
+        Add-Content -LiteralPath $logFile -Value 'Saving finished'
+        if(-not (& $CompletionPredicate)){throw 'Closed preparation was not accepted'}
+        return
+    }
     Set-Content -LiteralPath $logFile -Value 'native refusal'
     throw 'test native refusal'
 }
 """, encoding="utf-8")
-        for case in ("missing", "memory", "refused", "checksum", "occupied"):
+        for case in ("missing", "memory", "refused", "checksum", "occupied", "verified"):
             with self.subTest(case=case):
                 archives = root / case
                 archives.mkdir()
@@ -420,8 +445,17 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                            "-ArchiveLibrary", str(archives), "-OutputRoot", str(output),
                            "-RepoRoot", str(root), "-Python", sys.executable]
                 result = subprocess.run(command, capture_output=True, text=True, timeout=30)
-                self.assertNotEqual(0, result.returncode)
                 self.assertEqual(original, self.path.read_bytes())
+                if case == "verified":
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    receipt = json.loads(result.stdout)
+                    self.assertEqual(receipt["status"], "prepared")
+                    self.assertEqual(Path(receipt["prepared_save"]).read_bytes(), (root / "sample-prepared.zip").read_bytes())
+                    self.assertTrue(Path(receipt["archive"]).is_file())
+                    self.assertFalse((output / "protected-copy.zip").exists())
+                    self.assertFalse(list(archives.glob("mir-worker-storage-preparation_*.zip")))
+                    continue
+                self.assertNotEqual(0, result.returncode)
                 if case in ("missing", "memory"):
                     expected = "test required archive missing" if case == "missing" else "test memory refusal"
                     self.assertIn(expected, result.stderr)
