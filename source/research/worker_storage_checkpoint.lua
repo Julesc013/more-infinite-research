@@ -65,7 +65,7 @@ local function prepared_recipe_transfers(saved, row, force, equal)
   for _, quote in ipairs(prepared_recipe_work.data.quotes) do
     if quote.force == force.index then
       local original = row.paid[quote.id]
-      local name = credit_contracts.prepared_work_id(quote.id, force.index)
+      local name = credit_contracts.prepared_work_id(quote.id, force.index, quote.count and quote.level)
       local source = force.technologies[quote.id]
       local holder = force.technologies[name]
       require_frame(original and original.level == quote.level and equal(original.terms, quote.terms)
@@ -76,18 +76,29 @@ local function prepared_recipe_transfers(saved, row, force, equal)
       local history = saved.native_credit_source.families[family]
       require_frame(source and source.level == quote.level and history and source.prototype,
         "prepared recipe history or level changed on " .. force.name .. ": " .. quote.id)
+      local queued = 0
+      for _, id in ipairs(row.queue) do if id == quote.id then queued = queued + 1 end end
+      local series
+      if quote.count then
+        series = {first=quote.level, last=quote.level + quote.count - 1,
+          formula=quote.formula, ignore_price=quote.ignore_price, multiplier=quote.multiplier}
+        local difficulty = game.difficulty_settings
+        require_frame(queued == quote.count and queued > 1 and series.last < 4294967295
+          and series.formula == history.terms.formula and series.ignore_price == history.terms.ignore_price
+          and series.multiplier == original.multiplier and holder.level == series.first
+          and credit_contracts.matches_prepared_series(holder, series, difficulty and difficulty.technology_price_multiplier),
+          "prepared recipe sequence differs from the original queue or price on " .. force.name .. ": " .. quote.id)
+      end
       local current = M.work_terms(source)
       if not equal(original.terms, current) or history.terms.formula ~= source.research_unit_count_formula then
-        local queued = 0
-        for _, id in ipairs(row.queue) do if id == quote.id then queued = queued + 1 end end
         local parked = queued > 0 and row.queued_saved[quote.id]
           or history.detached and history.detached[force.index] and history.detached[force.index].progress or 0
         local active = row.queue[1] == quote.id and row.current_progress or 0
-        require_frame(queued <= 1 and (queued == 1 or parked > 0) and quote.level < 4294967295
+        require_frame((queued <= 1 or series) and (queued > 0 or parked > 0) and quote.level < 4294967295
           and source.enabled and not source.researched,
-          "prepared recipe transfer requires one outstanding level on " .. force.name .. ": " .. quote.id)
+          "prepared recipe transfer requires the original terms of all outstanding levels on " .. force.name .. ": " .. quote.id)
         transfers[quote.id] = {id=quote.id, holder=name, level=quote.level, terms=original.terms,
-          current_count=current[1], active=active, parked=parked, queued=queued, effects=history.effects}
+          current_count=current[1], active=active, parked=parked, queued=queued, effects=history.effects, series=series}
       end
     end
   end

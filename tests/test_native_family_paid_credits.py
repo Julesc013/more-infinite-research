@@ -2051,7 +2051,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                 ''')
 
     def test_prepared_changed_price_finishes_one_old_level_and_credits_the_old_mask(self):
-        for case in ("active", "parked", "stale-quote"):
+        for case in ("active", "parked", "stale-quote", "repeated"):
             with self.subTest(case=case):
                 self.setUp()
                 self._prepared_se_credit_world()
@@ -2061,14 +2061,22 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   local family="research_low_density_structure"
                   local id="recipe-prod-"..family.."-1"
                   local main, foreign=force.technologies[id],force.technologies.foreign
-                  local holder_id=contracts.prepared_work_id(id,1)
+                  local series=case=="repeated" and {first=16,last=17,formula="128*2^(L-16)",ignore_price=true,multiplier=1}
+                  local holder_id=contracts.prepared_work_id(id,1,series and series.first)
                   local holder=make_technology(holder_id,{effects={}},1,false,false)
+                  if series then
+                    holder.prototype.level,holder.prototype.max_level=16,17
+                    holder.prototype.ignore_tech_cost_multiplier=true
+                    holder.research_unit_count_formula,holder.level=series.formula,16
+                    holder.enabled=false
+                  end
                   force.technologies[holder_id]=holder; holder.force=force
                   main.research_unit_count, main.saved_progress=8000,0
                   holder.research_unit_count, holder.research_unit_energy, holder.saved_progress=128,3600,0
                   holder.research_unit_ingredients={{name="test",amount=1}}
                   local active = case~="parked"
                   local queue = active and {main,foreign} or {foreign}
+                  if series then queue[3]=main end
                   force.research_queue=nil
                   force.current_research=queue[1]; force.research_progress=active and .004 or .31
                   foreign.saved_progress=.19
@@ -2088,7 +2096,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     end,
                   })
                   local transfer={id=id,holder=holder_id,level=16,terms={128,3600,"test",1},current_count=8000,
-                    active=active and .25 or 0,parked=active and 0 or .25,queued=active and 1 or 0,effects=row.effects}
+                    active=active and .25 or 0,parked=active and 0 or .25,
+                    queued=series and 2 or active and 1 or 0,effects=row.effects,series=series or nil}
                   local transfers={[1]={[id]=transfer}}
                   if case=="stale-quote" then
                     holder.research_unit_count=129
@@ -2103,6 +2112,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   assert(holder.enabled and not holder.researched and holder.saved_progress==(active and 0 or .25))
                   assert(queue[1]==(active and holder or foreign) and (not active or queue[2]==foreign))
                   assert(force.research_progress==(active and .25 or .31) and foreign.saved_progress==.19)
+                  if series then assert(queue[3]==holder and #queue==3) end
                   close(own_contribution(force,family,"low-density-structure"),1.5)
                   close(own_contribution(force,family,"casting-low-density-structure"),0)
                   -- Removing the helper while the debt is outstanding must be refused before writes.
@@ -2114,17 +2124,30 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     force.research_queue={holder_id,"foreign"}
                     force.research_progress=.25; holder.saved_progress=0
                   end
+                  local final=17
+                  if series then
+                    holder.level,holder.research_unit_count=17,256
+                    force.research_queue={"foreign",holder_id}
+                    local changed, ordinary=native_credits.on_research_finished({research=holder,by_script=false})
+                    assert(not changed and ordinary==main and main.level==17 and not main.enabled)
+                    assert(holder.enabled and force.research_queue[2]==holder and foreign.saved_progress==.19)
+                    close(own_contribution(force,family,"low-density-structure"),1.6)
+                    native_credits.on_load()
+                    native_credits.on_configuration_changed({})
+                    assert(native_credits.needs_research_events() and not main.enabled)
+                    final=18
+                  end
                   holder.researched=true; force.research_queue={"foreign"}
                   local changed,ordinary=native_credits.on_research_finished({research=holder,by_script=false})
-                  assert(changed and ordinary==main and main.level==17 and main.enabled and not holder.enabled)
+                  assert(changed and ordinary==main and main.level==final and main.enabled and not holder.enabled)
                   assert(not native_credits.needs_research_events() and queue[1]==foreign and foreign.saved_progress==.19)
-                  close(own_contribution(force,family,"low-density-structure"),1.6)
+                  close(own_contribution(force,family,"low-density-structure"),final==18 and 1.7 or 1.6)
                   close(own_contribution(force,family,"casting-low-density-structure"),0)
                   native_credits.on_research_finished({research=holder,by_script=false})
-                  assert(main.level==17)
+                  assert(main.level==final)
                   force.technologies[holder_id]=nil
                   native_credits.on_configuration_changed({})
-                  assert(main.level==17 and main.research_unit_count==8000)
+                  assert(main.level==final and main.research_unit_count==8000)
                   no_foreign_write(force)
                 ''')
 

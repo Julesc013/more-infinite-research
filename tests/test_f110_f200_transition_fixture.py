@@ -180,6 +180,7 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
                 research_unit_count=128, research_unit_energy=3600, research_unit_ingredients=paid_prototype.research_unit_ingredients}},
               current_research=worker, research_progress=.125, research_queue={worker}}
             local game = {tick=100, tick_paused=false, forces={[1]=force},
+              difficulty_settings={technology_price_multiplier=2},
               get_player=function() return {admin=false, print=function() end} end}
             local callback, inspect, tick_handler, message, exported
             local env = setmetatable({game=game, storage={}, log=function(text) message=text end,
@@ -270,7 +271,13 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               local queued = assert(inspect())
               assert(queued.forces[1].queued_saved[paid_id]==0)
               assert(queued.forces[1].paid[paid_id].level==1 and queued.forces[1].paid[paid_id].terms[1]==128)
-              force.research_queue[2]=nil
+              force.research_queue[3]=alternate
+              callback{parameter=operation}
+              local repeated=assert(inspect())
+              assert(repeated.forces[1].paid[paid_id].multiplier==2 and #exported==1
+                and exported[1].count==2 and exported[1].formula==paid_prototype.research_unit_count_formula
+                and exported[1].ignore_price==false and exported[1].multiplier==2)
+              force.research_queue[2],force.research_queue[3]=nil,nil
             else
               assert(state.source_mods[helper]=="0.1.0" and state.purpose=="addon-change" and type(tick_handler)=="function")
               assert(state.native_credit_source==nil)
@@ -304,7 +311,7 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             research_unit_count_formula="128", prototype={}}
           local force = {name="player", index=1, worker_robots_storage_bonus=3, research_progress=0,
             technologies={[worker_id]=worker,[recipe_id]=recipe}}
-          local env = setmetatable({game={tick=100, tick_paused=true, forces={force}},
+          local env = setmetatable({game={tick=100, tick_paused=true, forces={force},difficulty_settings={technology_price_multiplier=1}},
             script={active_mods={["more-infinite-research"]="4.7.20002"}}}, {__index=_G})
           local checkpoint = assert(loadfile(path,"t",env))()
           local function equal(a,b)
@@ -355,6 +362,26 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             local moved = with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
             assert(moved.holder==holder.name and moved.current_count==8000 and moved.queued==(queued and 1 or 0))
             assert(moved.parked==(queued and 0 or .25) and moved.active==0)
+            if queued then
+              frame.queue[2]=recipe_id
+              usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
+              assert(not usable and tostring(reason):find("all outstanding levels",1,true), tostring(reason))
+              issued.count,issued.formula,issued.ignore_price,issued.multiplier=2,"128",false,1
+              quote.multiplier=1
+              saved.native_credit_source.families.research_low_density_structure.terms.ignore_price=false
+              local series_id=contracts.prepared_work_id(recipe_id,1,1)
+              local series_holder=force.technologies[holder.name]
+              series_holder.level,series_holder.research_unit_count_formula=1,"128"
+              series_holder.prototype={level=1,max_level=2,ignore_tech_cost_multiplier=false,effects={}}
+              force.technologies[series_id]=series_holder
+              local series_move=with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
+              assert(series_move.holder==series_id and series_move.queued==2 and series_move.series.last==2)
+              env.game.difficulty_settings.technology_price_multiplier=2
+              usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
+              assert(not usable and tostring(reason):find("sequence differs",1,true), tostring(reason))
+              frame.queue[2]=nil
+              env.game.difficulty_settings.technology_price_multiplier=1
+            end
             local ok, message=pcall(checkpoint.restore_frame,saved,force,native,equal)
             assert(not ok and tostring(message):find("prepared research price changed",1,true), tostring(message))
             assert(recipe.saved_progress==(queued and 0 or .25) and frame.paid[recipe_id].terms[1]==128)

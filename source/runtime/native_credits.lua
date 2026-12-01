@@ -1137,19 +1137,29 @@ local function require_held_recipe(force, name, held, finished)
   if type(held) ~= "table" or type(held.terms) ~= "table" or type(held.holder) ~= "string" then
     family_failure("invalid prepared recipe work record")
   end
+  local series = held.series
+  local continuing = series ~= nil and held.level < series.last
   local main, holder = force.technologies[name], force.technologies[held.holder]
   if not main or main.enabled or main.researched or main.level ~= held.level or main.saved_progress ~= 0
-      or not holder or not holder.enabled or holder.researched ~= finished
-      or held.holder ~= CREDIT_CONTRACTS.prepared_work_id(name, force.index)
+      or not holder or not holder.enabled or holder.researched ~= (finished and not continuing)
+      or held.holder ~= CREDIT_CONTRACTS.prepared_work_id(name, force.index, series and series.first)
       or #(holder.prototype.effects or {}) ~= 0 then
-    family_failure("prepared recipe holder or owner changed; keep the preparation mod installed until the paid level finishes")
+    family_failure("prepared recipe holder or owner changed. Keep the preparation mod installed until the paid work finishes")
+  end
+  if series then
+    local difficulty = game.difficulty_settings
+    local expected = finished and continuing and held.level + 1 or held.level
+    if holder.level ~= expected or not CREDIT_CONTRACTS.matches_prepared_series(holder, series,
+        difficulty and difficulty.technology_price_multiplier) then family_failure("prepared recipe sequence or pricing changed") end
   end
   local terms = checkpoint.work_terms(holder)
   if #terms ~= #held.terms then family_failure("prepared recipe science changed") end
   for index, value in ipairs(held.terms) do
-    if terms[index] ~= value then family_failure("prepared recipe holder quote changed") end
+    if (index ~= 1 or not series or holder.level == series.first) and terms[index] ~= value then
+      family_failure("prepared recipe holder quote changed")
+    end
   end
-  return main, holder
+  return main, holder, continuing
 end
 
 function M.preflight_family_transition(event, fresh, selected_force, prepared_source, recipe_transfers)
@@ -1392,7 +1402,7 @@ local function apply_family_plans(plans)
       for name, transfer in pairs(plan.transfers) do
         require_held_recipe(plan.force, name, transfer, false)
         plan.held[name] = {holder=transfer.holder, level=transfer.level,
-          terms=transfer.terms, family=transfer.family, effects=transfer.effects}
+          terms=transfer.terms, family=transfer.family, effects=transfer.effects, series=transfer.series}
       end
     end
     if plan.held then
@@ -1407,7 +1417,7 @@ end
 local settling_prepared
 local function finish_prepared_recipe(event, force, held, name, pending)
   if event.by_script ~= false then family_failure("prepared recipe level must finish through native research") end
-  local main, holder = require_held_recipe(force, name, pending, true)
+  local main, holder, continuing = require_held_recipe(force, name, pending, true)
   local selected = COLLECTED_BY_MAIN[name]
   local records = records_for(force, false)
   if not selected or not records then family_failure("prepared recipe completion is missing its credit ledger") end
@@ -1440,14 +1450,22 @@ local function finish_prepared_recipe(event, force, held, name, pending)
       local key = observation.descriptor.key
       require_family_credit_state(force, observation, offsets[key], observation.positive_written, observation.negative_written)
     end
-    holder.enabled = false
-    if holder.enabled then family_failure("settled recipe holder did not retire") end
+    if continuing then
+      main.enabled = false
+      if main.enabled then family_failure("ordinary recipe reopened before its prepared work finished") end
+    else
+      holder.enabled = false
+      if holder.enabled then family_failure("settled recipe holder did not retire") end
+    end
     for key, offset in pairs(offsets) do records[key].offset, records[key].completed = offset, pending.level end
   end)
   settling_prepared = nil
   if not ok then error(message, 0) end
-  held[name] = nil
-  if not next(held) then existing_state().prepared[force.index] = nil end
+  if continuing then pending.level = pending.level + 1
+  else
+    held[name] = nil
+    if not next(held) then existing_state().prepared[force.index] = nil end
+  end
   return refresh_pending(), main
 end
 

@@ -33,7 +33,7 @@ else
 end
 local operation, identity = legacy and "prepare" or "prepare-addon-change", legacy and checkpoint.canonical_worker or checkpoint.ordinary_worker
 
-local function capture_recipe_work(forces, id, quotes)
+local function capture_recipe_work(forces, prototype, id, quotes)
   local invested, completed, detached = false, {}, {}
   for index, frame in pairs(forces) do
     local current = game.forces[index].technologies[id]
@@ -47,7 +47,18 @@ local function capture_recipe_work(forces, id, quotes)
     if progress > 0 or queued then
       local quote = frame.paid[id] or {level=current.level, terms=checkpoint.work_terms(current)}
       frame.paid[id] = quote
-      quotes[#quotes + 1] = {force=index, id=id, level=quote.level, terms=quote.terms}
+      local exported = {force=index, id=id, level=quote.level, terms=quote.terms}
+      if queued then
+        local count = 0
+        for _, name in ipairs(frame.queue) do if name == id then count = count + 1 end end
+        if count > 1 then
+          exported.count, exported.formula = count, prototype.research_unit_count_formula
+          exported.ignore_price = prototype.ignore_tech_cost_multiplier
+          quote.multiplier = exported.ignore_price and 1 or game.difficulty_settings.technology_price_multiplier
+          exported.multiplier = quote.multiplier
+        end
+      end
+      quotes[#quotes + 1] = exported
     end
     invested = invested or completed[index] > 0 or progress > 0 or queued
   end
@@ -60,7 +71,7 @@ local function capture_recipe_credits(checkpoint_state)
     local prototype = prototypes.technology[id]
     families[family] = false
     local invested, completed, detached
-    if prototype then invested, completed, detached = capture_recipe_work(checkpoint_state.forces, id, quotes) end
+    if prototype then invested, completed, detached = capture_recipe_work(checkpoint_state.forces, prototype, id, quotes) end
     -- A family with no investment on any force has no old effects or terms to transfer.
     if invested then
       local history = prototypes.get_history("technology", id)

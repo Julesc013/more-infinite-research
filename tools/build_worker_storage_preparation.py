@@ -42,7 +42,9 @@ def recipe_work_lua(path):
     seen = set()
     serialized = []
     for row in rows:
-        if not isinstance(row, dict) or row.keys() != {"force", "id", "level", "terms"}:
+        fields = {"force", "id", "level", "terms"}
+        repeated = {"count", "formula", "ignore_price", "multiplier"}
+        if not isinstance(row, dict) or row.keys() not in (fields, fields | repeated):
             raise ValueError("invalid prepared recipe quote")
         force, tech, level, terms = (row[key] for key in ("force", "id", "level", "terms"))
         if (not positive_uint(force) or not positive_uint(level) or not isinstance(tech, str)
@@ -57,7 +59,17 @@ def recipe_work_lua(path):
             raise ValueError("duplicate prepared recipe work or science")
         seen.add((force, tech))
         encoded_terms = ",".join(json.dumps(value, ensure_ascii=False) for value in [int(terms[0]), *terms[1:]])
-        serialized.append((force, tech, f'{{force={int(force)},id="{tech}",level={int(level)},terms={{{encoded_terms}}}}}'))
+        extra = ""
+        if "count" in row:
+            count, formula, ignore_price, multiplier = (row[key] for key in ("count", "formula", "ignore_price", "multiplier"))
+            if (not positive_uint(count) or not 2 <= count <= 1000 or level + count >= 2**32
+                    or not isinstance(formula, str) or not formula.isprintable() or len(formula.encode("utf-8")) > 1024
+                    or type(ignore_price) is not bool or not positive_number(multiplier)
+                    or ignore_price and multiplier != 1):
+                raise ValueError("invalid repeated recipe research terms")
+            formula = json.dumps(formula, ensure_ascii=False)
+            extra = f',count={int(count)},formula={formula},ignore_price={str(ignore_price).lower()},multiplier={multiplier}'
+        serialized.append((force, tech, f'{{force={int(force)},id="{tech}",level={int(level)},terms={{{encoded_terms}}}{extra}}}'))
     return "{" + ",\n".join(entry[2] for entry in sorted(serialized)) + "}"
 
 
