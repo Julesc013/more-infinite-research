@@ -867,6 +867,21 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           assert(state.forces[2]==nil and state.forces[1].next_level==8 and state.forces[1].limit==8)
         ''')
 
+    def test_native_merge_refuses_unreadable_destination_before_retiring_history(self):
+        self.lua.execute(r'''
+          seed();history.prepare(nil)
+          game.forces.suspended=nil
+          local state=storage.mir_worker_storage_route
+          local source,destination=state.forces[3],state.forces[1]
+          assert(source.pending)
+          local mt=getmetatable(player);local read=mt.__index
+          mt.__index=function(o,k)if k=="current_research"then return nil end;return read(o,k)end
+          writes=0
+          local ok,message=pcall(history.on_forces_merged,{source_index=3,destination=player})
+          assert(not ok and tostring(message):find("inconsistent native current/queue frame",1,true))
+          assert(writes==0 and state.forces[3]==source and state.forces[1]==destination)
+        ''')
+
     def test_completed_investment_retires_future_private_work_and_new_force_stays_empty(self):
         self.lua.execute(r'''
           player.technologies[CANONICAL].level=8
@@ -6888,6 +6903,40 @@ class WorkerPrivateQueueEventContextTests(unittest.TestCase):
               assert(not history.prepared_queue_pending() and p.enabled and record.pending and record.limit==limit)
               assert(f.research_queue[1].name==OTHER and f.research_queue[2].name==ID and f.research_progress==.42)
             """)
+
+    def test_merge_during_queue_replacement_keeps_destination_settlement(self):
+        for target in ("f200", "f210"):
+            for append_tail in (False, True):
+                with self.subTest(target=target, append_tail=append_tail):
+                    lua = self.world(target)
+                    lua.globals().append_tail = append_tail
+                    lua.execute(r"""
+                      full_source(1,true);finite_entry(1);handover()
+                      local f=player;local p=f.technologies[ID]
+                      local state=storage.mir_worker_storage_route
+                      local record=state.forces[f.index]
+                      local limit=record.limit;local cargo=f.worker_robots_storage_bonus
+                      f.research_progress=0;p.saved_progress=0
+                      f.research_queue={OTHER};f.research_progress=.42
+                      assert(history.on_research_event({research=f.technologies[OTHER],name=26,tick=312}))
+                      local source_index=uninvested.index
+                      game.forces.uninvested=nil;writes=0
+                      history.on_forces_merged({source_index=source_index,destination=f})
+                      assert(writes==0 and state.forces[source_index]==nil and state.forces[f.index]==record)
+                      assert(record.queue_tick==312 and record.limit==limit and history.prepared_queue_pending())
+
+                      if append_tail then f.research_queue={OTHER,ID,ID};f.research_progress=.42 end
+                      history.on_prepared_queue_tick({tick=313})
+                      assert(not history.prepared_queue_pending() and record.queue_tick==nil)
+                      assert(p.enabled==append_tail and record.pending==append_tail)
+                      if append_tail then
+                        assert(#f.research_queue==2 and f.research_queue[2].name==ID and record.limit==limit)
+                      else
+                        assert(#f.research_queue==1 and record.limit==record.next_level-1)
+                      end
+                      assert(f.current_research.name==OTHER and f.research_progress==.42)
+                      assert(f.worker_robots_storage_bonus==cargo)
+                    """)
 
     def test_failed_retirement_keeps_the_prepared_record_until_native_readback(self):
         for target in ("f200", "f210"):
