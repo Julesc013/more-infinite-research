@@ -173,10 +173,14 @@ class SaveModChecksumControls(unittest.TestCase):
                     root = "mir-worker-storage-preparation_0.1.0"
                     info = json.loads(package.read(f"{root}/info.json"))
                     self.assertEqual(info["factorio_version"], "2.1")
+                    operator = ">=" if engine == "2.1.24" else "="
                     self.assertCountEqual(info["dependencies"], [
-                        *(f"{name} = {engine}" for name in official), "more-infinite-research >= 4.7.21003",
+                        *(f"{name} {operator} {engine}" for name in official), "more-infinite-research >= 4.7.21003",
                     ])
-                    self.assertIn(b'["editor"] = "0.1.0"', package.read(f"{root}/profile.lua"))
+                    profile = package.read(f"{root}/profile.lua")
+                    self.assertIn(b'["editor"] = "0.1.0"', profile)
+                    for name in official:
+                        self.assertIn(f'["{name}"] = "{engine}"'.encode(), profile)
                     contract = "research/worker_storage_contract.lua"
                     self.assertEqual(package.read(f"{root}/{contract}"), (ROOT / "source" / contract).read_bytes())
                     self.assertNotIn(f"{root}/data.lua", package.namelist())

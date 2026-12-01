@@ -48,7 +48,10 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         if previous_formula is not None:
             raise ValueError("previous-formula preparation is available only for Space Exploration on Factorio 2.0.77")
         factorio_version = "2.1"
-        dependencies = [f"{name} = {engine}" for name in SPACE_AGE_MODS]
+        # Let the original 2.1.24 helper load on 2.1.25. The saved profile and
+        # MIR's checkpoint reader still require the exact synchronized patch.
+        operator = ">=" if engine == "2.1.24" else "="
+        dependencies = [f"{name} {operator} {engine}" for name in SPACE_AGE_MODS]
         dependencies.append("more-infinite-research >= 4.7.21003")
     else:
         raise ValueError("expected the published MIR 4.7.20002 Space Exploration predecessor on Factorio 2.0.77 "
