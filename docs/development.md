@@ -284,6 +284,8 @@ The command checks the saved mod versions before reserving resources for Factori
 
 For a prepared Space Age save, keep the original Factorio patch or move from 2.1.24 to 2.1.25 with all five official mods updated together. If an older helper requires 2.1.24 exactly, prepare again from the untouched original with the current command. Keep the original third-party add-ons and worker settings on the first MIR5 load. The worker checkpoint still needs its original research terms, bonuses, progress and queue to agree with the loaded copy.
 
+On the verified development route, finish the transferred active worker level and save the 2.1.25 upgrade before disabling the preparation mod. Open a separate copy with the same settings and remaining mods. Check the cargo bonus, unfinished research and queue, then save and reload the copy before adopting it. [Space Age replay](progress.md#factorio-21-prepared-worker-upgrade-and-helper-removal)
+
 For the verified Space Exploration workflow, save a new copy after the upgrade has preserved the earned effects, unfinished research and queue. Disable the preparation mod and load that new copy with the same settings and remaining mods. Save and reload once more before adopting it. [Verified 5.0.32 casting route](progress.md#local-preparation-of-the-protected-foundry-save) · [Development verification for uncapped worker research and helper removal](progress.md#current-local-preparation-and-helper-removal-for-uncapped-worker-research)
 
 ### Manual preparation
