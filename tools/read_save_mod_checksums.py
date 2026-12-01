@@ -138,7 +138,7 @@ def inspect_save(path):
     return {"evidence": "saved-mod-roster-only", **read_configuration(path, None)}
 
 
-def write_saved_startup(path, output):
+def read_saved_startup(path, output=None):
     from write_mod_settings_dat import encode
 
     record = read_configuration(path, None, include_startup=True)
@@ -147,8 +147,9 @@ def write_saved_startup(path, output):
     data = encode(settings_format, startup)
     if settings_format != record["engine"]:
         record["settings_format"] = settings_format
-    with output.open("xb") as stream:
-        stream.write(data)
+    if output is not None:
+        with output.open("xb") as stream:
+            stream.write(data)
     return {"evidence": "saved-startup-settings-only", **record,
             "startup_count": len(startup), "settings_sha256": sha256(data).hexdigest()}
 
@@ -216,6 +217,8 @@ def main():
                           help="List the saved versions and data checksums without a live witness")
     evidence.add_argument("--write-saved-startup", type=Path, metavar="FILE",
                           help="Write a fresh startup settings file from the protected save")
+    evidence.add_argument("--inspect-saved-startup", action="store_true",
+                          help="Report the saved mod roster and startup settings hash without writing a file")
     parser.add_argument("--with-preparation", action="store_true",
                         help="Check the startup log after enabling only the preparation mod")
     args = parser.parse_args()
@@ -224,8 +227,8 @@ def main():
     try:
         if args.list_saved_mods:
             result = inspect_save(args.save)
-        elif args.write_saved_startup is not None:
-            result = write_saved_startup(args.save, args.write_saved_startup)
+        elif args.inspect_saved_startup or args.write_saved_startup is not None:
+            result = read_saved_startup(args.save, args.write_saved_startup)
         elif args.factorio_log is not None:
             result = verify_save_log(args.save, args.factorio_log, args.with_preparation)
         else:
