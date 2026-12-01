@@ -1040,6 +1040,30 @@ class LibraryModelTests(unittest.TestCase):
             "raw ID search changed native research state")
         ''')
 
+    def test_prepared_declarations_are_detached_and_keep_first_valid_entry(self):
+        self.lua.execute('''
+          local id = "authored-research"
+          local native = technology(id)
+          local force = {technologies={[id]=native}, research_queue={}}
+          local authored = {
+            {id=id, family="invalid", settings={false}},
+            {id=id, family="original", settings={"mir-original"}},
+            {id=id, family="duplicate", settings={"mir-duplicate"}}
+          }
+          local view = {family="mir"}
+          local indexed = model.prepare_declarations(authored)
+          local rows = model.rows(force, authored, view, {}, nil, indexed)
+          assert(#rows==1 and rows[1].family=="original" and rows[1].settings[1]=="mir-original")
+          authored[2].family, authored[2].settings[1] = "updated", "mir-updated"
+          rows[1].settings[1] = "changed-by-caller"
+          native.level = 2
+          rows = model.rows(force, authored, view, {}, nil, indexed)
+          assert(#rows==1 and rows[1].family=="original" and rows[1].settings[1]=="mir-original")
+          assert(rows[1].current_level==2, "prepared declarations cached live research")
+          local plain = model.rows(force, authored, view, {}, nil)
+          assert(#plain==1 and plain[1].family=="updated" and plain[1].settings[1]=="mir-updated")
+        ''')
+
     def test_recipe_search_cache_keeps_only_complete_observations_within_budget(self):
         self.lua.execute('''
           local id = "generated-technology"

@@ -168,16 +168,18 @@ local function copy_declaration(value)
   }
 end
 
-local function declarations(catalogue)
+-- The host can retain this detached index for one immutable configuration.
+function M.prepare_declarations(catalogue)
   local rows, by_id = {}, {}
-  if type(catalogue) ~= "table" then return rows, by_id end
-  for index = 1, #catalogue do
-    local entry = copy_declaration(catalogue[index])
-    if entry and not by_id[entry.id] then
-      rows[#rows + 1], by_id[entry.id] = entry, entry
+  if type(catalogue) == "table" then
+    for index = 1, #catalogue do
+      local entry = copy_declaration(catalogue[index])
+      if entry and not by_id[entry.id] then
+        rows[#rows + 1], by_id[entry.id] = entry, entry
+      end
     end
   end
-  return rows, by_id
+  return {rows = rows, by_id = by_id}
 end
 
 -- The runtime host supplies this compact exact set from its authored
@@ -554,11 +556,12 @@ end
 -- Default `mir` and explicit authored descriptors build from declarations
 -- only. Explicit external or all views may enumerate the native catalogue
 -- exactly once.
-function M.rows(force, catalogue, view, translations, context)
+function M.rows(force, catalogue, view, translations, context, prepared)
   local normalized = M.normalize(view, context)
   -- Separator normalization cannot introduce a missing word or lengthen the text.
   normalized.required_search_term = normalized.search:match("[^ ]+$")
-  local declared, by_id = declarations(catalogue)
+  local index = prepared or M.prepare_declarations(catalogue)
+  local declared, by_id = index.rows, index.by_id
   local queue_count, queue_index, current = queue_facts(force)
   if queue_count == nil and normalized.status == 4 then return {}, "queue" end
   local technologies = native_read(force, "technologies")

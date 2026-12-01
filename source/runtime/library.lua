@@ -78,8 +78,8 @@ local private_credit_ids = catalogue.internal_credit_ids()
 -- Authored metadata is immutable within a loaded configuration. Build its
 -- private copy only for actual UI use; force/research/cap facts stay live.
 local function authored_declarations()
-  if declaration_cache == nil then declaration_cache = catalogue.declared() end
-  return declaration_cache
+  if declaration_cache == nil then declaration_cache = {rows = catalogue.declared()} end
+  return declaration_cache.rows
 end
 
 M.translation_maintenance_ticks = TRANSLATION_MAINTENANCE_TICKS
@@ -1006,7 +1006,14 @@ local function rows_for(player, view, context, labels)
     if recipe_search_cache == nil then recipe_search_cache = {remaining_bytes = MAX_RECIPE_SEARCH_CACHE_BYTES, recipes = {}} end
     context.recipe_search_cache = recipe_search_cache
   end
-  local rows, unavailable = library_model.rows(player.force, authored_declarations(), model_view(view, context), labels or EMPTY_TRANSLATIONS, context)
+  local authored = authored_declarations()
+  -- Keep the full authored rows for stage labels. Reuse the list's detached
+  -- projection for this configuration.
+  if declaration_cache.prepared == nil then
+    declaration_cache.prepared = library_model.prepare_declarations(authored)
+  end
+  local rows, unavailable = library_model.rows(player.force, authored, model_view(view, context),
+    labels or EMPTY_TRANSLATIONS, context, declaration_cache.prepared)
   if type(rows) ~= "table" then return {}, "research" end
   return rows, unavailable
 end
