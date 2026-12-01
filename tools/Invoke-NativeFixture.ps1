@@ -868,7 +868,11 @@ $inventory=@(Get-MIRLibraryInventory -LibraryDirectory $library -EngineDataDirec
 $mirRows=@($rows | Where-Object {$_.name -ceq 'more-infinite-research' -and $_.enabled})
 $f110CrossSourceFixture=$null
 if($f110PublishedCrossSource -or $f110SameEditionSuccessor){
-  $f110CrossSourceFixture=Get-F110PublishedCrossSourceFixture -Repo $repo -ProfileDefinition $profileDefinition -ProfileRows $rows -Sources $FixtureSources -EngineData $engineData -Engine $engine -ExpectedMIRSha256 $ExpectedMIRArchiveSha256 -Case $CaseName -Historical $historical -HistoricalTransition $historicalTransition -Create $CreateOnly -Absent $MIRAbsent -Active $activeSeed -ActiveKind $ActiveSeedKind -InputSave $InputSavePath -InputSaveSha256 $ExpectedInputSaveSha256 -Observer $activeModsObserverName -Markers $ConsumerMarkers -HistoricalTarget $HistoricalTarget -HistoricalMetadata $HistoricalFixtureMetadataPath -TransitionStage $HistoricalTransitionStage -TransitionMetadata $HistoricalTransitionFixtureMetadataPath -SameEditionSuccessor $f110SameEditionSuccessor
+  $f110Engine=@{}
+  if($IsLinux -and $f110SameEditionSuccessor){
+    $f110Engine.ExpectedEngineSha256='5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104'
+  }
+  $f110CrossSourceFixture=Get-F110PublishedCrossSourceFixture -Repo $repo -ProfileDefinition $profileDefinition -ProfileRows $rows -Sources $FixtureSources -EngineData $engineData -Engine $engine -ExpectedMIRSha256 $ExpectedMIRArchiveSha256 -Case $CaseName -Historical $historical -HistoricalTransition $historicalTransition -Create $CreateOnly -Absent $MIRAbsent -Active $activeSeed -ActiveKind $ActiveSeedKind -InputSave $InputSavePath -InputSaveSha256 $ExpectedInputSaveSha256 -Observer $activeModsObserverName -Markers $ConsumerMarkers -HistoricalTarget $HistoricalTarget -HistoricalMetadata $HistoricalFixtureMetadataPath -TransitionStage $HistoricalTransitionStage -TransitionMetadata $HistoricalTransitionFixtureMetadataPath -SameEditionSuccessor $f110SameEditionSuccessor @f110Engine
 }
 $mir=@()
 if($MIRAbsent){
