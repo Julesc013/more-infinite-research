@@ -2527,8 +2527,7 @@ local function render(player, view, context, preserve_query, observed)
     view.family, selected_family = "mir", family_index(families, "mir") or 1
   end
   if valid(family) then
-    family.items = family_items(families, player)
-    family.selected_index = selected_family
+    update_list_items(family, family_items(families, player), selected_family)
   end
   local visibility = research_filter_control(filters, "visibility")
   if valid(visibility) then visibility.selected_index = view.visibility end

@@ -103,8 +103,21 @@ class LibraryTests(unittest.TestCase):
           local family=grid.mir_library_family_field.mir_library_family
           assert(initial_count==0,"Family choices must be applied by render")
           assert(family.items[4]==gear.localised_name)
+          local items,writes=family.items,0
+          rawset(family,"items",nil)
+          local meta=getmetatable(family)
+          local read,write=meta.__index,meta.__newindex
+          meta.__index=function(target,key)
+            if key=="items" then return items end
+            return read(target,key)
+          end
+          meta.__newindex=function(target,key,value)
+            if key=="items" then items=value;writes=writes+1;return end
+            write(target,key,value)
+          end
+          assert(library.open(player)==root and writes==0,"unchanged family choices were rewritten")
           gear.localised_name="Updated family"
-          assert(library.open(player)==root and family.items[4]==gear.localised_name)
+          assert(library.open(player)==root and family.items[4]==gear.localised_name and writes==1)
         ''')
 
     def test_title_caption_and_handle_share_the_owned_header_drag_target(self):
