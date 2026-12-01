@@ -1,4 +1,6 @@
 local M = {}
+local native_queue = require("research.native_research_queue")
+local contracts = require("research.native_credit_contracts")
 
 local function saved_levels(progress)
   return type(progress) == "number" and progress > 0 and 1 or 0
@@ -13,6 +15,73 @@ function M.remaining_after_cancellation(pending, cancelled, progress)
   -- Cancelling queue entries can leave one invested level in native storage.
   -- Keep that existing obligation without granting a new one.
   return math.max(pending - cancelled, math.min(pending, saved_levels(progress)))
+end
+
+function M.prepare_move(force, transfers, fail)
+  local queue, reason = native_queue.validate(force.research_queue, 1000)
+  if not queue then fail(reason) end
+  local current = force.current_research
+  local head, progress = current and current.name, current and force.research_progress or 0
+  local move = {queue={}, saved={}, names={}, head=head, progress=progress}
+  local occurrences = {}
+  for index, technology in ipairs(queue) do
+    local name = technology.name
+    local transfer = transfers[name]
+    move.queue[index] = transfer and transfer.holder or name
+    move.saved[name] = technology.saved_progress or 0
+    occurrences[name] = (occurrences[name] or 0) + 1
+  end
+  if (head ~= nil and (not queue[1] or queue[1].name ~= head)) or not head and #queue > 0 then
+    fail("prepared recipe work requires a settled native queue")
+  end
+  for name, transfer in pairs(transfers) do
+    local source, holder = force.technologies[name], force.technologies[transfer.holder]
+    if not source or not source.enabled or source.researched or source.level ~= transfer.level
+        or source.research_unit_count ~= transfer.current_count or not holder or holder.enabled or holder.researched
+        or holder.saved_progress ~= 0 or holder.research_unit_count ~= transfer.terms[1]
+        or (occurrences[name] or 0) ~= transfer.queued
+        or not contracts.matches_prepared_progress(transfer.active, head == name and progress or 0, transfer)
+        or not contracts.matches_prepared_progress(transfer.parked, source.saved_progress or 0, transfer) then
+      fail("prepared recipe work changed before transfer for " .. name)
+    end
+    if transfer.queued > 0 then move.replace_queue = true end
+    move.saved[name], move.saved[transfer.holder] = nil, transfer.parked
+    if head == name then move.head, move.progress = transfer.holder, transfer.active end
+    move.names[#move.names + 1] = name
+  end
+  table.sort(move.names)
+  return move
+end
+
+function M.move_prepared(force, transfers, fail)
+  local move = M.prepare_move(force, transfers, fail)
+  for _, name in ipairs(move.names) do force.technologies[transfers[name].holder].enabled = true end
+  if move.replace_queue then force.research_queue = move.queue end
+  local queue = native_queue.validate(force.research_queue, 1000)
+  if not queue or #queue ~= #move.queue then fail("native queue dropped prepared recipe work") end
+  for index, name in ipairs(move.queue) do
+    if queue[index].name ~= name then fail("native queue reordered prepared recipe work") end
+  end
+  for _, name in ipairs(move.names) do
+    local source = force.technologies[name]
+    source.saved_progress, source.enabled = 0, false
+  end
+  for _, name in ipairs(move.queue) do
+    local technology = force.technologies[name]
+    local parked = move.saved[name]
+    if technology.saved_progress ~= parked then technology.saved_progress = parked end
+  end
+  for _, name in ipairs(move.names) do
+    local transfer = transfers[name]
+    if transfer.queued == 0 then force.technologies[transfer.holder].saved_progress = transfer.parked end
+  end
+  local head = force.current_research
+  if (head and head.name) ~= move.head then fail("native head changed during prepared recipe transfer") end
+  if head and force.research_progress ~= move.progress then force.research_progress = move.progress end
+  if head and force.research_progress ~= move.progress then fail("native active progress changed during prepared recipe transfer") end
+  for name, progress in pairs(move.saved) do
+    if (force.technologies[name].saved_progress or 0) ~= progress then fail("native parked progress changed for " .. name) end
+  end
 end
 
 return M

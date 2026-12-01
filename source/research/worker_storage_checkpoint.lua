@@ -59,19 +59,45 @@ function M.work_terms(technology)
   return terms
 end
 
-local function verify_prepared_recipe_holders(force, paid, equal)
+local function prepared_recipe_transfers(saved, row, force, equal)
   if not prepared_recipe_work then return end
+  local transfers = {}
   for _, quote in ipairs(prepared_recipe_work.data.quotes) do
     if quote.force == force.index then
-      local original = paid[quote.id]
+      local original = row.paid[quote.id]
       local name = credit_contracts.prepared_work_id(quote.id, force.index)
+      local source = force.technologies[quote.id]
       local holder = force.technologies[name]
       require_frame(original and original.level == quote.level and equal(original.terms, quote.terms)
         and holder and not holder.researched and not holder.enabled and holder.saved_progress == 0
         and #(holder.prototype.effects or {}) == 0 and equal(original.terms, M.work_terms(holder)),
         "prepared recipe holder does not match the original quote on " .. force.name .. ": " .. quote.id)
+      local family = quote.id:match("^recipe%-prod%-(.+)%-1$")
+      local history = saved.native_credit_source.families[family]
+      require_frame(source and source.level == quote.level and history and source.prototype,
+        "prepared recipe history or level changed on " .. force.name .. ": " .. quote.id)
+      local current = M.work_terms(source)
+      if not equal(original.terms, current) or history.terms.formula ~= source.research_unit_count_formula then
+        local queued = 0
+        for _, id in ipairs(row.queue) do if id == quote.id then queued = queued + 1 end end
+        local parked = queued > 0 and row.queued_saved[quote.id]
+          or history.detached and history.detached[force.index] and history.detached[force.index].progress or 0
+        local active = row.queue[1] == quote.id and row.current_progress or 0
+        require_frame(queued <= 1 and (queued == 1 or parked > 0) and quote.level < 4294967295
+          and source.enabled and not source.researched,
+          "prepared recipe transfer requires one outstanding level on " .. force.name .. ": " .. quote.id)
+        transfers[quote.id] = {id=quote.id, holder=name, level=quote.level, terms=original.terms,
+          current_count=current[1], active=active, parked=parked, queued=queued, effects=history.effects}
+      end
     end
   end
+  if next(transfers) then return transfers end
+end
+
+-- Loading a changed price can scale a fraction while retaining paid units.
+-- The paused original owns both the quote and the fraction used for transfer.
+local function expected_progress(original, observed, transfer)
+  return original == observed or transfer and credit_contracts.matches_prepared_progress(original, observed, transfer)
 end
 
 local function worker_terms(technology)
@@ -354,24 +380,37 @@ function M.restore_frame(saved, force, native, equal, planned_bonus)
       "prepared worker enablement or visibility changed on " .. force.name)
   end
   local same_engine = space_age or saved.formula ~= nil
+  local transfers
   if same_engine then
     -- The same engine can corroborate the entire checkpoint. Missing work
     -- does not get the restoration allowance used across the 1.1 boundary.
-    require_frame(native.saved_progress == row.saved_progress and native.current_progress == row.current_progress
-      and equal(row.queue, native.queue) and equal(row.queued_saved, native.queued_saved),
-      "same-engine checkpoint progress or queue changed on " .. force.name)
     if saved.mir == M.legacy_mir and saved.native_credit_source ~= nil then
-      verify_prepared_recipe_holders(force, row.paid, equal)
+      transfers = prepared_recipe_transfers(saved, row, force, equal)
       -- An unchanged fraction, including zero for queued research, does not
       -- establish that the original force's native quote survived.
       for name, paid in pairs(row.paid) do
         local technology = force.technologies[name]
         local count = type(paid) == "table" and type(paid.terms) == "table" and paid.terms[1]
         require_frame(type(count) == "number" and count > 0 and count % 1 == 0
-          and technology and paid.level == technology.level and count == technology.research_unit_count,
+          and technology and paid.level == technology.level
+          and (count == technology.research_unit_count or transfers and transfers[name]),
           "prepared research price changed on " .. force.name .. ": " .. name)
       end
     end
+    local head = transfers and transfers[row.queue[1]]
+    local observed_saved = native.queued_saved
+    if transfers then
+      observed_saved = {}
+      for name, value in pairs(native.queued_saved) do
+        local transfer = transfers[name]
+        observed_saved[name] = transfer and expected_progress(row.queued_saved[name], value, transfer)
+          and row.queued_saved[name] or value
+      end
+    end
+    require_frame(native.saved_progress == row.saved_progress
+      and expected_progress(row.current_progress, native.current_progress, head)
+      and equal(row.queue, native.queue) and equal(row.queued_saved, observed_saved),
+      "same-engine checkpoint progress or queue changed on " .. force.name)
   end
   require_frame(native.saved_progress == 0 or native.saved_progress == row.saved_progress,
     "surviving worker progress changed on " .. force.name)
@@ -386,24 +425,29 @@ function M.restore_frame(saved, force, native, equal, planned_bonus)
     if name == WORKER then occurrences = occurrences + 1 end
     local active = name == row.queue[1] and row.current_progress or parked
     local native_parked = technology.saved_progress
-    require_frame(native_parked == 0 or native_parked == parked or native_parked == active,
+    local transfer = transfers and transfers[name]
+    require_frame(native_parked == 0 or expected_progress(parked, native_parked, transfer)
+      or expected_progress(active, native_parked, transfer),
       "surviving queued research changed on " .. force.name)
     if native.current == name then
-      require_frame(native.current_progress == 0 or native.current_progress == active,
+      require_frame(native.current_progress == 0 or expected_progress(active, native.current_progress, transfer),
         "surviving active research changed on " .. force.name)
     end
-    if name ~= WORKER and (parked > 0 or active > 0) and (worker_queued or space_age) then
+    if name ~= WORKER and not transfer and (parked > 0 or active > 0) and (worker_queued or space_age) then
       local paid = row.paid[name]
       require_frame(type(paid) == "table" and paid.level == technology.level
         and equal(paid.terms, M.work_terms(technology)), "queued research price changed on " .. force.name .. ": " .. name)
     end
   end
   require_frame(index == #native.queue + 1, "surviving queue order changed on " .. force.name)
-  if occurrences == 0 then
+  if occurrences == 0 and not transfers then
     require_frame(not queue_changed and native.current_progress == row.current_progress
       and equal(native.queued_saved, row.queued_saved), "unrelated native research changed on " .. force.name)
   end
-  if same_engine then return native end
+  if same_engine then
+    if transfers then native.prepared_recipe_transfers = transfers end
+    return native
+  end
   local restored = {}
   for key, value in pairs(native) do restored[key] = value end
   restored.saved_progress, restored.occurrences = row.saved_progress, occurrences

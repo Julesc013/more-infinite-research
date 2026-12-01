@@ -2050,6 +2050,84 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   for _,row in pairs(force._states) do assert(row.writes.level==0 and row.writes.enabled==0) end
                 ''')
 
+    def test_prepared_changed_price_finishes_one_old_level_and_credits_the_old_mask(self):
+        for case in ("active", "parked", "stale-quote"):
+            with self.subTest(case=case):
+                self.setUp()
+                self._prepared_se_credit_world()
+                self.lua.globals().case = case
+                self.lua.execute(r'''
+                  local contracts=require("research.native_credit_contracts")
+                  local family="research_low_density_structure"
+                  local id="recipe-prod-"..family.."-1"
+                  local main, foreign=force.technologies[id],force.technologies.foreign
+                  local holder_id=contracts.prepared_work_id(id,1)
+                  local holder=make_technology(holder_id,{effects={}},1,false,false)
+                  force.technologies[holder_id]=holder; holder.force=force
+                  main.research_unit_count, main.saved_progress=8000,0
+                  holder.research_unit_count, holder.research_unit_energy, holder.saved_progress=128,3600,0
+                  holder.research_unit_ingredients={{name="test",amount=1}}
+                  local active = case~="parked"
+                  local queue = active and {main,foreign} or {foreign}
+                  force.research_queue=nil
+                  force.current_research=queue[1]; force.research_progress=active and .004 or .31
+                  foreign.saved_progress=.19
+                  local row=prepared.families[family]
+                  if not active then
+                    main.saved_progress=.004
+                    row.detached={[1]={level=16,progress=.25}}
+                  end
+                  setmetatable(force,{
+                    __index=function(_,key) if key=="research_queue" then return queue end end,
+                    __newindex=function(self,key,value)
+                      if key=="research_queue" then
+                        queue={}
+                        for i,name in ipairs(value) do queue[i]=assert(self.technologies[name]) end
+                        self.current_research=queue[1]; self.research_progress=0
+                      else rawset(self,key,value) end
+                    end,
+                  })
+                  local transfer={id=id,holder=holder_id,level=16,terms={128,3600,"test",1},current_count=8000,
+                    active=active and .25 or 0,parked=active and 0 or .25,queued=active and 1 or 0,effects=row.effects}
+                  local transfers={[1]={[id]=transfer}}
+                  if case=="stale-quote" then
+                    holder.research_unit_count=129
+                    local ok,reason=pcall(native_credits.preflight_family_transition,event,nil,nil,prepared,transfers)
+                    assert(not ok and tostring(reason):find("changed before transfer",1,true),reason)
+                    assert(next(storage)==nil and not holder.enabled and main.enabled and queue[1]==main)
+                    return
+                  end
+                  local plan=native_credits.preflight_family_transition(event,nil,nil,prepared,transfers)
+                  native_credits.on_configuration_changed(event,plan)
+                  assert(native_credits.needs_research_events() and not main.enabled and main.saved_progress==0)
+                  assert(holder.enabled and not holder.researched and holder.saved_progress==(active and 0 or .25))
+                  assert(queue[1]==(active and holder or foreign) and (not active or queue[2]==foreign))
+                  assert(force.research_progress==(active and .25 or .31) and foreign.saved_progress==.19)
+                  close(own_contribution(force,family,"low-density-structure"),1.5)
+                  close(own_contribution(force,family,"casting-low-density-structure"),0)
+                  -- Removing the helper while the debt is outstanding must be refused before writes.
+                  force.technologies[holder_id]=nil
+                  assert(not pcall(native_credits.preflight_family_transition,{}))
+                  force.technologies[holder_id]=holder
+                  native_credits.on_load()
+                  if not active then
+                    force.research_queue={holder_id,"foreign"}
+                    force.research_progress=.25; holder.saved_progress=0
+                  end
+                  holder.researched=true; force.research_queue={"foreign"}
+                  local changed,ordinary=native_credits.on_research_finished({research=holder,by_script=false})
+                  assert(changed and ordinary==main and main.level==17 and main.enabled and not holder.enabled)
+                  assert(not native_credits.needs_research_events() and queue[1]==foreign and foreign.saved_progress==.19)
+                  close(own_contribution(force,family,"low-density-structure"),1.6)
+                  close(own_contribution(force,family,"casting-low-density-structure"),0)
+                  native_credits.on_research_finished({research=holder,by_script=false})
+                  assert(main.level==17)
+                  force.technologies[holder_id]=nil
+                  native_credits.on_configuration_changed({})
+                  assert(main.level==17 and main.research_unit_count==8000)
+                  no_foreign_write(force)
+                ''')
+
     def test_prepared_se_checks_completed_recipe_levels_before_any_credit_write(self):
         for change in ("unchanged", "lost-level", "extra-level", "empty-to-paid",
                        "missing-force", "later-force", "stale"):

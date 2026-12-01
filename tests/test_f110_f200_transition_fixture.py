@@ -300,7 +300,8 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             research_unit_count=675, research_unit_energy=3600, research_unit_ingredients=science,
             prototype={max_level=4294967295, effects={{type="worker-robot-storage", modifier=1}}}}
           local recipe = {name=recipe_id, level=1, researched=false, research_unit_count=128,
-            research_unit_energy=3600, research_unit_ingredients=science}
+            research_unit_energy=3600, research_unit_ingredients=science, enabled=true,
+            research_unit_count_formula="128", prototype={}}
           local force = {name="player", index=1, worker_robots_storage_bonus=3, research_progress=0,
             technologies={[worker_id]=worker,[recipe_id]=recipe}}
           local env = setmetatable({game={tick=100, tick_paused=true, forces={force}},
@@ -320,7 +321,8 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             force.current_research=queued and recipe or nil
             local saved=checkpoint.capture(function(_, technology) return technology.saved_progress end)
             saved.formula="675*1.5^(L-4)"
-            saved.native_credit_source={schema=1,families={}}
+            saved.native_credit_source={schema=1,families={research_low_density_structure={effects={},terms={formula="128"},
+              detached=not queued and {[1]={level=1,progress=.25}} or nil}}}
             local frame=saved.forces[1]
             frame.paid[recipe_id]={level=1,terms={128,3600,"automation-science-pack",1}}
             local native={technology=worker,next_level=4,researched=false,current_progress=0,
@@ -347,13 +349,19 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             force.technologies[holder.name].research_unit_count=320
             usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
             assert(not usable and tostring(reason):find("holder does not match the original quote",1,true), tostring(reason))
+            force.technologies[holder.name].research_unit_count=128
             recipe.research_unit_count=8000
+            recipe.research_unit_count_formula="8000"
+            local moved = with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
+            assert(moved.holder==holder.name and moved.current_count==8000 and moved.queued==(queued and 1 or 0))
+            assert(moved.parked==(queued and 0 or .25) and moved.active==0)
             local ok, message=pcall(checkpoint.restore_frame,saved,force,native,equal)
             assert(not ok and tostring(message):find("prepared research price changed",1,true), tostring(message))
             assert(recipe.saved_progress==(queued and 0 or .25) and frame.paid[recipe_id].terms[1]==128)
             -- Older helpers recorded neither detached nor zero-progress quotes.
             frame.paid[recipe_id]=nil
             recipe.research_unit_count=128
+            recipe.research_unit_count_formula="128"
             assert(checkpoint.restore_frame(saved,force,native,equal)==native)
           end
         ''', checkpoint.as_posix())

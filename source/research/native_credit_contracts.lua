@@ -80,6 +80,13 @@ function M.prepared_work_id(id, force)
   return "mir-prepared-" .. id .. "-force-" .. force .. "-paid"
 end
 
+function M.matches_prepared_progress(original, observed, transfer)
+  if original == observed then return true end
+  return transfer ~= nil and type(original) == "number" and original >= 0 and original < 1
+    and type(observed) == "number" and observed >= 0 and observed < 1
+    and math.abs(original * transfer.terms[1] - observed * transfer.current_count) < .00001
+end
+
 -- The preparation helper supplies the per-force scalar from the verified
 -- original runtime. A holder ignores the map multiplier because the scalar
 -- already includes it. MIR applies rights only when the live force claims it.
