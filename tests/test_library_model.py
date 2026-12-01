@@ -1086,9 +1086,17 @@ class LibraryModelTests(unittest.TestCase):
           local first = rows({search="stable route 1"})
           assert(#first==1 and effect_reads==2 and array_reads==#actual+1051,
             "raw ID search did not stop on its first match")
+          local prerequisite_reads = 0
+          native.prerequisites = nil
+          setmetatable(native, {__index=function(_, key)
+            if key == "prerequisites" then prerequisite_reads = prerequisite_reads + 1; return {} end
+          end})
           actual[#actual] = {type="laboratory-speed",recipe="unrelated-field"}
           assert(#rows({search="unrelated field"})==0,
             "a non-recipe native modifier supplied a searchable recipe field")
+          assert(prerequisite_reads == 0, "unmatched research read native readiness")
+          assert(rows({search="primary route"})[1].prerequisites_complete and prerequisite_reads == 1,
+            "matching research lost its live readiness fields")
           effects = setmetatable({}, {__len=function() error("invalid native array") end})
           assert(#rows({search="stable route 600"})==0,
             "an unavailable native effect array must not abort the Library")
