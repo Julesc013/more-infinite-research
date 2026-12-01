@@ -8,13 +8,7 @@ local native_credit_definitions = require("research.native_credit_definitions")
 local worker_robot_storage = require("compatibility.worker_robot_storage")
 local M = {prototype_name="more-infinite-research-native-adoptions"}
 
-local NATIVE_FAMILIES = {
-  ["low-density-structure-productivity"]="research_low_density_structure",
-  ["plastic-bar-productivity"]="research_plastic",
-  ["processing-unit-productivity"]="research_processing_unit",
-  ["rocket-fuel-productivity"]="research_rocket_fuel",
-  ["steel-plate-productivity"]="research_steel",
-}
+local NATIVE_FAMILIES = native_credit_definitions.public_owner_families()
 
 local function fail(message) error("MIR native adoption data: " .. message, 3) end
 local function finite(value)

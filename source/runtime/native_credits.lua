@@ -48,14 +48,6 @@ for _, row in ipairs(DESCRIPTORS) do
 end
 local COLLECTED_BY_KEY, COLLECTED_BY_MAIN, history_seen = {}, {}, {}
 local FAMILY_IDS = CREDIT_CONTRACTS.paid_family_ids()
--- These are public native productivity identities, never MIR carrier rows.
--- Scrap can be collected by a different product family (for example SIF).
-local VECTOR_REFERENCES = {
-  research_low_density_structure="low-density-structure-productivity",
-  research_plastic="plastic-bar-productivity", research_processing_unit="processing-unit-productivity",
-  research_rocket_fuel="rocket-fuel-productivity", research_steel="steel-plate-productivity",
-}
-local RECIPE_VECTOR_REFERENCES = {["scrap-recycling"]="scrap-recycling-productivity"}
 local function require_creation_history(name)
   if history_seen[name] then return end
   if not prototypes or type(prototypes.get_history) ~= "function" then
@@ -288,7 +280,7 @@ local function carrier_vector(positive, negative, descriptor)
   if not p then return reject("carrier-shape","positive") end
   if not n then return reject("carrier-shape","negative") end
   if #p < 2 then return reject("vector-not-expanded","positive") end
-  local name = RECIPE_VECTOR_REFERENCES[descriptor.recipe] or VECTOR_REFERENCES[descriptor.family]
+  local name = definitions.vector_reference(descriptor.family, descriptor.recipe)
   local reference = prototypes and prototypes.technology and prototypes.technology[name]
   history = reference and prototypes.get_history("technology", name)
   history_observed = reference ~= nil
@@ -545,7 +537,7 @@ local function family_failure_detail(force, descriptor, scope, rejection)
       if rejection[name] ~= nil then add("rejection." .. name,rejection[name]) end
     end
   end
-  local reference_id = RECIPE_VECTOR_REFERENCES[descriptor.recipe] or VECTOR_REFERENCES[descriptor.family]
+  local reference_id = definitions.vector_reference(descriptor.family, descriptor.recipe)
   local reference = prototypes and prototypes.technology and prototypes.technology[reference_id]
   add("reference.id",reference_id)
   add("reference.present",reference ~= nil)
