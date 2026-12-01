@@ -1040,6 +1040,37 @@ class LibraryModelTests(unittest.TestCase):
             "raw ID search changed native research state")
         ''')
 
+    def test_recipe_search_cache_keeps_only_complete_observations_within_budget(self):
+        self.lua.execute('''
+          local id = "generated-technology"
+          local tech = technology(id)
+          local reads, available = 0, true
+          tech.prototype = setmetatable({max_level=20,hidden=false}, {__index=function(_, key)
+            if key ~= "effects" then return nil end
+            reads = reads + 1
+            if not available then error("prototype effects temporarily unavailable") end
+            return {{type="unlock-recipe",recipe="first-recipe"},
+                    {type="change-recipe-productivity",recipe="last-recipe"}}
+          end})
+          local force = {technologies={[id]=tech},research_queue={}}
+          local declarations = {{id=id,family="research_test"}}
+          local cache = {remaining_bytes=4096, recipes={}}
+          local context = {recipe_search_cache=cache}
+          local function count(query) return #(model.rows(force,declarations,{search=query},{},context)) end
+          assert(count("first recipe")==1 and reads==1)
+          available = false
+          assert(count("last recipe")==0 and reads==2, "an early match retained partial data")
+          available = true
+          assert(count("unknown recipe")==0 and reads==3)
+          assert(count("last recipe")==1 and reads==3, "a complete miss should retain all recipe IDs")
+          context.search_normalizer = function(value) return (value:gsub("last", "other")) end
+          assert(count("other recipe")==1 and reads==3, "cache must preserve raw recipe IDs")
+          context.search_normalizer = nil
+          context.recipe_search_cache = {remaining_bytes=1, recipes={}}
+          assert(count("unknown recipe")==0 and count("last recipe")==1 and reads==5,
+            "the cache budget must preserve fallback search")
+        ''')
+
     def test_raw_recipe_search_is_lazy_linear_and_independent_of_preview_limits(self):
         self.lua.execute('''
           local id = "recipe-prod-research_gears-1"

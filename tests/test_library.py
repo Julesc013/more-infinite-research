@@ -1913,17 +1913,20 @@ class LibraryTests(unittest.TestCase):
           local root = library.open(player, {selected=gear.name})
           assert(builds == 1, "one Library open rebuilt authored catalogue "..builds.." times")
           local model = require("presentation.library_model")
-          local original_rows, observed_level = model.rows, nil
-          model.rows = function(force, ...)
+          local original_rows, observed_level, observed_cache = model.rows, nil, nil
+          model.rows = function(force, catalogue, view, labels, context)
             observed_level = force.technologies[gear.name].level
-            return original_rows(force, ...)
+            observed_cache = context.recipe_search_cache
+            return original_rows(force, catalogue, view, labels, context)
           end
           gear.level = 4
           local query = research_filters(root)["mir_library_query"]
           query.text = "gear"
           library.on_gui_text_changed({player_index=1,element=query})
+          local original_cache = assert(observed_cache)
           library.close(player)
           library.open(player)
+          assert(observed_cache == original_cache, "reopen rebuilt the same prototype search cache")
           assert(builds == 1, "refresh/reopen rebuilt unchanged authored metadata")
           assert(observed_level == 4, "metadata cache retained stale native research facts")
 
@@ -1931,9 +1934,10 @@ class LibraryTests(unittest.TestCase):
           family = "research_updated"
           library.on_configuration_changed()
           assert(builds == 1, "configuration rebuilt metadata for a closed Library")
-          library.open(player, {family=family})
+          library.open(player, {family=family, search="gear"})
           assert(builds == 2 and storage.mir_library.players[1].family == family,
             "configuration retained stale authored metadata")
+          assert(observed_cache and observed_cache ~= original_cache, "configuration retained stale recipe IDs")
           assert(player.force.research_queue == queue and player.force.current_research == current
             and player.force.research_progress == progress,
             "metadata reuse changed native research state")

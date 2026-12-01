@@ -477,23 +477,46 @@ local function mode_matches(row, mode)
 end
 
 -- Raw affected recipe IDs remain searchable before/without translation.
--- Inspect only this eligible research's finite native array, lazily after a
--- text miss. Detail previews and localized-subject limits must not truncate
--- identity search; no recipe objects or live productivity values are needed.
-local function recipe_id_matches(technology, view, context)
+-- Inspect this eligible research's native array lazily after a text miss.
+-- Cache complete raw identities for the host's current prototype lifetime.
+local function recipe_id_matches(id, technology, view, context)
+  local cache = type(context) == "table" and context.recipe_search_cache or nil
+  local cached = cache and cache.recipes[id]
+  if cached then
+    for _, recipe in ipairs(cached) do
+      if M.matches_search(recipe, view.search, context, view.required_search_term) then return true end
+    end
+    return false
+  end
+
   local effects = native_read(native_read(technology, "prototype"), "effects")
   if effects == nil then return false end
+  -- Charge the identity and conservative table overhead as well as recipe bytes.
+  local bytes = #id + 96
+  local recipes = cache and bytes <= cache.remaining_bytes and {} or nil
   local ok, matched = pcall(function()
     for index = 1, #effects do
       local effect = effects[index]
       local kind = native_read(effect, "type")
       if kind == "unlock-recipe" or kind == "change-recipe-productivity" then
-        local id = bounded_string(native_read(effect, "recipe"), MAX_TEXT)
-        if id and M.matches_search(id, view.search, context, view.required_search_term) then return true end
+        local recipe = bounded_string(native_read(effect, "recipe"), MAX_TEXT)
+        if recipe and M.matches_search(recipe, view.search, context, view.required_search_term) then return true end
+        if recipes then
+          bytes = bytes + (recipe and #recipe or 0) + 24
+          if recipe and bytes <= cache.remaining_bytes then recipes[#recipes + 1] = recipe
+          else recipes = nil end
+        end
+      elseif type(kind) ~= "string" then
+        recipes = nil
       end
     end
     return false
   end)
+  -- A complete miss supplies every recipe ID. A match keeps the native early exit.
+  if ok and not matched and recipes then
+    cache.recipes[id] = recipes
+    cache.remaining_bytes = cache.remaining_bytes - bytes
+  end
   return ok and matched == true
 end
 
@@ -501,7 +524,7 @@ local function query_matches(row, technology, view, context)
   local search_text = row.id .. " " .. row.family .. " " .. row.name .. " " .. (row.search_text or "")
     .. " " .. (row.recipe or "") .. " " .. (row.locale_key or "")
   return M.matches_search(search_text, view.search, context, view.required_search_term)
-    or recipe_id_matches(technology, view, context)
+    or recipe_id_matches(row.id, technology, view, context)
 end
 
 local function row_matches(row, view, technology, context)
