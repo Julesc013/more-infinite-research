@@ -2005,6 +2005,12 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   native_credits.on_configuration_changed(event,plan)
                   assert_work_kept()
                   close(own_contribution(force,family,recipe),0)
+                  if work_case == "active" then
+                    advance(force,main.name,2,false)
+                    native_credits.on_research_finished({research=main,by_script=false})
+                    close(own_contribution(force,family,recipe),.1)
+                    close(own_contribution(force,family,"casting-low-density-structure"),.1)
+                  end
                 ''')
 
     def test_prepared_se_masks_keep_casting_credit_only_when_the_source_earned_it(self):
