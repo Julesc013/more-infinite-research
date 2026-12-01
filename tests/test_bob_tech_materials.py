@@ -559,11 +559,11 @@ class BobTechMaterialTests(unittest.TestCase):
               assert(context==science_context and context.environment==environment and context.ownership_checked==true)
             end}
           end
-          package.preload["research.native_credit_definitions"] = function()
-            return {append=function() end, collected_descriptors=function(groups)
-              assert(next(groups)==nil,"isolated material hook unexpectedly collected native families")
-              return {}
-            end}
+          local native_credits = require("research.native_credit_definitions")
+          native_credits.append = function() end
+          native_credits.collected_descriptors = function(groups)
+            assert(next(groups)==nil,"isolated material hook unexpectedly collected native families")
+            return {}
           end
           require("data-final-fixes")
         ''')
