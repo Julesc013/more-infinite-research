@@ -19,6 +19,7 @@ import zlib
 # builds read the existing 2.1.23 scalar startup settings format.
 SETTINGS_FORMAT_BY_MAP_VERSION = {
     (2, 0, 77, 0): "2.0.77",
+    (2, 1, 23, 2): "2.1.23",
     (2, 1, 24, 1): "2.1.23",
     (2, 1, 25, 10): "2.1.23",
 }
