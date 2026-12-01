@@ -63,8 +63,12 @@ local function normalize_search_separators(value)
   return normalized:gsub("^ ", ""):gsub(" $", "")
 end
 
-function M.matches_search(value, search, context)
+function M.matches_search(value, search, context, required_term)
   local folded = M.search_text(value, context)
+  if required_term then
+    if #folded < #search or not string.find(folded, required_term, 1, true) then return false end
+    if required_term == search then return true end
+  end
   if string.find(folded, search, 1, true) then return true end
   return string.find(normalize_search_separators(folded), search, 1, true) ~= nil
 end
@@ -476,7 +480,7 @@ end
 -- Inspect only this eligible research's finite native array, lazily after a
 -- text miss. Detail previews and localized-subject limits must not truncate
 -- identity search; no recipe objects or live productivity values are needed.
-local function recipe_id_matches(technology, search, context)
+local function recipe_id_matches(technology, view, context)
   local effects = native_read(native_read(technology, "prototype"), "effects")
   if effects == nil then return false end
   local ok, matched = pcall(function()
@@ -485,7 +489,7 @@ local function recipe_id_matches(technology, search, context)
       local kind = native_read(effect, "type")
       if kind == "unlock-recipe" or kind == "change-recipe-productivity" then
         local id = bounded_string(native_read(effect, "recipe"), MAX_TEXT)
-        if id and M.matches_search(id, search, context) then return true end
+        if id and M.matches_search(id, view.search, context, view.required_search_term) then return true end
       end
     end
     return false
@@ -493,16 +497,17 @@ local function recipe_id_matches(technology, search, context)
   return ok and matched == true
 end
 
-local function query_matches(row, technology, search, context)
+local function query_matches(row, technology, view, context)
   local search_text = row.id .. " " .. row.family .. " " .. row.name .. " " .. (row.search_text or "")
     .. " " .. (row.recipe or "") .. " " .. (row.locale_key or "")
-  return M.matches_search(search_text, search, context) or recipe_id_matches(technology, search, context)
+  return M.matches_search(search_text, view.search, context, view.required_search_term)
+    or recipe_id_matches(technology, view, context)
 end
 
 local function row_matches(row, view, technology, context)
   if not mode_matches(row, view.mode) then return false end
   local status = status_matches(row, view.status)
-  if status == false or view.search == "" or query_matches(row, technology, view.search, context) then return status end
+  if status == false or view.search == "" or query_matches(row, technology, view, context) then return status end
   return false
 end
 
@@ -528,6 +533,8 @@ end
 -- exactly once.
 function M.rows(force, catalogue, view, translations, context)
   local normalized = M.normalize(view, context)
+  -- Separator normalization cannot introduce a missing word or lengthen the text.
+  normalized.required_search_term = normalized.search:match("[^ ]+$")
   local declared, by_id = declarations(catalogue)
   local queue_count, queue_index, current = queue_facts(force)
   if queue_count == nil and normalized.status == 4 then return {}, "queue" end
@@ -563,7 +570,7 @@ function M.rows(force, catalogue, view, translations, context)
         and (normalized.visibility ~= 1 or not hidden) and (normalized.visibility ~= 2 or hidden)
         and not private_credit(context, id) and M.technology_visible(technology, id, context) then
       local row = row_identity(declaration, id, translations)
-      if not search_first or query_matches(row, technology, normalized.search, context) then
+      if not search_first or query_matches(row, technology, normalized, context) then
         populate_row_state(row, force, declaration, technology, queue_count, queue_index, current, context)
         row.hidden = hidden
         local matched = search_first or row_matches(row, normalized, technology, context)
