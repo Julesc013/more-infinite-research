@@ -58,14 +58,15 @@ function M.search_text(value, context)
   return (value:gsub("\195\159", "ss"))
 end
 
-local function searchable(value, context)
-  local normalized = string.gsub(M.search_text(value, context), "[%s_-]+", " ")
+local function normalize_search_separators(value)
+  local normalized = string.gsub(value, "[%s_-]+", " ")
   return normalized:gsub("^ ", ""):gsub(" $", "")
 end
 
 function M.matches_search(value, search, context)
-  if string.find(M.search_text(value, context), search, 1, true) then return true end
-  return string.find(searchable(value, context), search, 1, true) ~= nil
+  local folded = M.search_text(value, context)
+  if string.find(folded, search, 1, true) then return true end
+  return string.find(normalize_search_separators(folded), search, 1, true) ~= nil
 end
 
 local function copy_hidden(value)
@@ -120,7 +121,7 @@ function M.normalize(view, context)
     mode = mode,
     status = status,
     page = page,
-    search = searchable(search, context),
+    search = normalize_search_separators(M.search_text(search, context)),
     tab = accepted(view.tab, {"research", "settings", "queue", "help"}, "research"),
     settings_scope = accepted(view.settings_scope, {"research", "options"}, "research"),
     effect_page = finite_integer(effect_page) and math.max(1, math.floor(effect_page)) or 1,
@@ -130,7 +131,7 @@ function M.normalize(view, context)
     family = bounded_string(view.family, MAX_SEARCH) or "mir",
     sort = accepted(view.sort, {"progression", "native", "name-asc", "name-desc"}, "progression"),
     stable_sort = accepted(view.stable_sort, {"progression", "native"}, "progression"),
-    settings_search = searchable(settings_search, context),
+    settings_search = normalize_search_separators(M.search_text(settings_search, context)),
     visibility = visibility,
     hidden = copy_hidden(view.hidden)
   }
