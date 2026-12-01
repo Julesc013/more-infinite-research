@@ -33,12 +33,31 @@ else
 end
 local operation, identity = legacy and "prepare" or "prepare-addon-change", legacy and checkpoint.canonical_worker or checkpoint.ordinary_worker
 
+local function capture_recipe_work(forces, id)
+  local invested, completed, detached = false, {}, {}
+  for index, frame in pairs(forces) do
+    local current = game.forces[index].technologies[id]
+    assert(current, "MIR cannot read the original force recipe research " .. id)
+    local progress, queued = current.saved_progress or 0, frame.queued_saved[id] ~= nil
+    assert(type(current.level) == "number" and current.level >= 1 and current.level % 1 == 0
+      and type(current.researched) == "boolean" and checkpoint.valid_progress(progress),
+      "MIR cannot record the original recipe progress on " .. id)
+    completed[index] = current.level - 1 + (current.researched and 1 or 0)
+    if progress > 0 and not queued then detached[index] = {level=current.level, progress=progress} end
+    invested = invested or completed[index] > 0 or progress > 0 or queued
+  end
+  return invested, completed, detached
+end
+
 local function capture_recipe_credits(checkpoint_state)
   local families = {}
   for family, id in pairs(credit_contracts.paid_family_ids()) do
     local prototype = prototypes.technology[id]
     families[family] = false
-    if prototype then
+    local invested, completed, detached
+    if prototype then invested, completed, detached = capture_recipe_work(checkpoint_state.forces, id) end
+    -- A family with no investment on any force has no old effects or terms to transfer.
+    if invested then
       local history = prototypes.get_history("technology", id)
       assert(history and history.created == MIR and prototype.level == 1
         and prototype.max_level == 4294967295 and not prototype.hidden,
@@ -51,17 +70,7 @@ local function capture_recipe_credits(checkpoint_state)
           "MIR cannot record the original recipe effect on " .. id)
         effects[recipe] = change
       end
-      local invested, completed, detached = false, {}, {}
-      for index, frame in pairs(checkpoint_state.forces) do
-        local current = game.forces[index].technologies[id]
-        assert(current, "MIR cannot read the original force recipe research " .. id)
-        local progress, queued = current.saved_progress or 0, frame.queued_saved[id] ~= nil
-        assert(checkpoint.valid_progress(progress), "MIR cannot record the original recipe progress on " .. id)
-        completed[index] = current.level - 1 + (current.researched and 1 or 0)
-        if progress > 0 and not queued then detached[index] = {level=current.level, progress=progress} end
-        invested = invested or completed[index] > 0 or progress > 0 or queued
-      end
-      families[family] = {effects=effects, terms=credit_contracts.paid_family_terms(prototype), invested=invested,
+      families[family] = {effects=effects, terms=credit_contracts.paid_family_terms(prototype), invested=true,
         completed=completed, detached=detached}
     end
   end
