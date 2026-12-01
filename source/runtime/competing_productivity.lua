@@ -137,9 +137,9 @@ local function can_retire_unearned(technology, item, queued)
     and queued[item.id] ~= true
 end
 
-local function retire_unearned(force, current, item)
+local function retire_unearned(force, current, item, queued)
   local technology = force.technologies[item.id]
-  if technology == nil or technology.enabled ~= true then return end
+  if not technology or technology.valid == false or not can_retire_unearned(technology, item, queued) then return end
   local record = ensure_owned_record(current.owned_disabled, force.index, item.id)
   if DISCOVERY_TREE then
     record.discovery_enabled = true
@@ -157,7 +157,7 @@ local function retire_unearned(force, current, item)
   technology.enabled = false
 end
 
-local function reconcile_item(force, current, item, limits, unearned, queued)
+local function reconcile_item(force, current, item, limits, initial_candidates)
   local technology = force.technologies[item.id]
   if not runtime_foreign_admitted(technology, item) then
     -- A changed provider identity/effect makes historic ownership unknowable.
@@ -180,22 +180,22 @@ local function reconcile_item(force, current, item, limits, unearned, queued)
     -- existing MIR record is retained until a valid false-preference release.
     return
   end
-  if can_retire_unearned(technology, item, queued) then
-    unearned[#unearned + 1] = item
-  elseif technology.level ~= item.first_level or technology.researched == true then
+  if technology.level ~= item.first_level or technology.researched == true then
     -- The first native level is already earned. Keep that credit, then use the
     -- common cap path to retire only subsequent levels.
     limits[item.id] = item.first_level
+  else
+    initial_candidates[#initial_candidates + 1] = item
   end
 end
 
 local function apply_force(force, current, selected_item, discovery_observed, queued)
-  local limits, unearned = {}, {}
+  local limits, initial_candidates = {}, {}
   if selected_item then
-    reconcile_item(force, current, selected_item, limits, unearned, queued)
+    reconcile_item(force, current, selected_item, limits, initial_candidates)
   else
     for _, item in ipairs(CONTRACT.bindings) do
-      reconcile_item(force, current, item, limits, unearned, queued)
+      reconcile_item(force, current, item, limits, initial_candidates)
     end
   end
   if next(limits) ~= nil then
@@ -206,8 +206,10 @@ local function apply_force(force, current, selected_item, discovery_observed, qu
       error("MIR unsupported native research queue state for competing productivity: "
         .. result.unresolved_current, 2)
     end
+    -- The queue setter can run research-start handlers before returning.
+    if result.queue_changed and #initial_candidates > 0 then queued = queued_names(force) end
   end
-  for _, item in ipairs(unearned) do retire_unearned(force, current, item) end
+  for _, item in ipairs(initial_candidates) do retire_unearned(force, current, item, queued) end
 end
 
 local function reconcile_force(force, target_name, discovery_observed, queued)

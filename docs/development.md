@@ -63,6 +63,8 @@ The native-fixture runner has a Linux write-destination mode selected with `-Lin
 
 Submit a reviewed job to the installed dispatcher with `-Mode SubmitSuccessor -PolicyPath <installed policy> -SuccessorPolicyPath <reviewed job policy>`. This verifies the execution account, spool, scheduling checkout, result root and native unit before writing the pending request. When a native case uses a separate short checkout for display sockets, keep its scheduled launcher under the installed checkout and pin the separate launcher by hash.
 
+Withdraw an unissued request owned by that dispatcher account with `-Mode WithdrawPending -PolicyPath <installed policy> -ExpectedRequestId <queued ID> -ExpectedPolicySha256 <queued policy SHA-256>`. The dispatcher moves the exact pointer to `state/withdrawn-<ID>.json` under its normal lock and leaves the immutable request snapshot in place. A retry with the same identity returns the receipt. Held requests still require reviewed disposition, and a withdrawn ID stays retired. A separate running request continues normally. Retain the receipt before cleaning the withdrawn job's inputs.
+
 The dispatcher retains the same pending request while the native unit is occupied, the manager cannot confirm its absence, or a Factorio process is visible. On Gunmetal, it also reads the service's cgroup state across systemd user accounts. This keeps the slot reserved while a timing controller is alive between samples, even when it has released the direct-library lease. Set the installed policy's optional `shared_library_roots` array to the absolute direct-library directories that share the machine. The dispatcher waits while any of their `.mir-library.lock` files is held or unavailable to inspect. The timer checks again without changing the approved packet. The runner still takes its own library lock at launch. [Linux cgroup state](https://docs.kernel.org/admin-guide/cgroup-v2.html#un-populated-notification)
 
 Launch memory-heavy cases on the dedicated Linux execution host with `MIR_NATIVE_USE_HOST_MEMORY=1` and `MemoryMax=infinity` on the native service. Read the service's `EffectiveMemoryMax` to account for parent cgroups. Linux manages memory pressure while the runner records host and process memory and cgroup events alongside disk, output and timeout controls. The disk monitor records filesystem and inode availability every five minutes. [Full-memory Foundation III dispatch](https://github.com/Julesc013/more-infinite-research/issues/446#issuecomment-7074902249)
@@ -227,7 +229,7 @@ The [Linux Library input child](../tools/Invoke-LibraryNativeInputLinux.py) cons
 
 The [Linux Library display child](../tools/Invoke-LibraryLinuxDisplay.py) starts one hash-bound private local display for a fixed English or German client role. Its schema mode does not launch X. The governed parent owns host-idle checks, resource and campaign admission, the finite peer-display receipts, client lifecycle and Library assertions. The child verifies only its selected display's absence, binary/helper pins, spawned process lifetime, local socket/lock, restricted viewer socket, authority file and absence of network listeners; it stops on caller control, EOF or a bounded deadline and preserves changed foreign objects during cleanup. A successful display receipt proves infrastructure custody only and does not qualify a client, GUI, export or stable behavior.
 
-For unattended forced-stop cleanup, a reviewed graphical launcher opts into the guarded recovery in the [Linux exit recorder](../tools/commands/workspace/Record-MIRGunmetalNativeExit.sh). Bind `--recover-displays` with the exact Python and display entrypoint paths, matching display module SHA-256 and actual case root. The recovery verifies the retained process, listener and filesystem identities before moving an abandoned slot into custody. The exit recorder keeps the original service outcome. The paired native rehearsal forced a stop and reused both recovered addresses. [Display recovery rehearsal](https://github.com/Julesc013/more-infinite-research/pull/2339)
+For unattended forced-stop cleanup, a reviewed graphical launcher opts into the guarded recovery in the [Linux exit recorder](../tools/commands/workspace/Record-MIRGunmetalNativeExit.sh). Bind `--recover-displays` with the exact Python and display entrypoint paths, matching display module SHA-256 and actual case root. Pass the session directory for multiplayer runs so the recorder can find the fixture's `display-plans/client-*.json` and the matching readiness receipts. The recovery verifies the retained process, listener and filesystem identities before moving an abandoned slot into custody. The exit recorder keeps the original service outcome. The paired native rehearsal forced a stop and reused both recovered addresses. [Display recovery rehearsal](https://github.com/Julesc013/more-infinite-research/pull/2339)
 
 When a job supplies its own `ExecStopPost` cleanup, wait for cleanup to finish and end the wrapper with `exec /usr/bin/bash <exit-recorder> <packet-sha256>`. The recorder keeps the stop process identity required for systemd journal attribution. A child process can emit the same text without the trusted unit and invocation fields. Let cleanup errors exit before recording success, and retain the controller output and dispatcher terminal if attribution is missing. [Systemd journal fields](https://www.freedesktop.org/software/systemd/man/latest/systemd.journal-fields.html#Trusted%20Journal%20Fields)
 
@@ -268,17 +270,67 @@ Probes claiming the complete loaded-mod selection check its observability before
 
 ## Prepare a witnessed legacy worker save
 
-The preparation command covers the published MIR 4.7.20002 and Space Exploration 0.7.57 combination on Factorio 2.0.77. Keep the original save, exact original archives and startup settings. Record each old mod's version and native data checksum in the witness JSON accepted by `tools/read_save_mod_checksums.py`. The data checksums bind the configuration. Retain exact archive SHA-256 values for the source package and dependencies.
+To prepare the copy locally, run the command below with PowerShell 7 and Python 3. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
+
+```powershell
+& ./tools/Invoke-MIRLegacyPreparation.ps1 `
+  -OriginalSave path/to/original-save.zip `
+  -FactorioBin path/to/factorio/bin/x64/factorio `
+  -ArchiveLibrary path/to/original-mod-archives `
+  -OutputRoot build/tmp/legacy-preparation
+```
+
+The command checks the saved mod versions before reserving resources for Factorio or creating output. It recovers the startup settings and uses one private Factorio server launch. The command compares that server's startup checksums with the untouched save before asking it to record the original research on a paused copy. A separate old settings file or startup log is unnecessary. The result names the prepared save, recovered settings and preparation ZIP. Keep these three files together for the first MIR5 load with the original add-ons. The original save stays on your machine and the command restores the archive directory controls. Managed Linux runs with a separate data destination use the existing `-LinuxStoragePlanPath` and `-LinuxStoragePlanSha256` options.
+
+For a prepared Space Age save, keep the original Factorio patch or move from 2.1.24 to 2.1.25 with all five official mods updated together. If an older helper requires 2.1.24 exactly, prepare again from the untouched original with the current command. Keep the original third-party add-ons and worker settings on the first MIR5 load. The worker checkpoint still needs its original research terms, bonuses, progress and queue to agree with the loaded copy.
+
+On the verified development route, finish the transferred active worker level and save the 2.1.25 upgrade before disabling the preparation mod. Open a separate copy with the same settings and remaining mods. Check the cargo bonus, unfinished research and queue, then save and reload the copy before adopting it. [Space Age replay](progress.md#factorio-21-prepared-worker-upgrade-and-helper-removal)
+
+For the verified Space Exploration workflow, save a new copy after the upgrade has preserved the earned effects, unfinished research and queue. Disable the preparation mod and load that new copy with the same settings and remaining mods. Save and reload once more before adopting it. [Verified 5.0.32 casting route](progress.md#local-preparation-of-the-protected-foundry-save) · [Development verification for uncapped worker research and helper removal](progress.md#current-local-preparation-and-helper-removal-for-uncapped-worker-research)
+
+### Manual preparation
+
+If the old startup log is missing, run `python -B tools/read_save_mod_checksums.py <save.zip> --list-saved-mods`. Use the saved versions to locate the old archives, then start Factorio with that selection and the original startup settings. Check the new startup log against the untouched save before loading the predecessor. The roster includes saved data checksums for comparison. Archive bytes, startup settings and old research effects still require their own verification.
+
+The save reader supports the observed Factorio 2.0.77, 2.1.24 and 2.1.25 map formats. Use `--write-saved-startup <new-file>` to recover the scalar startup settings and `--factorio-log <log-file>` to verify the exact engine patch and saved mod checksums. The receipt identifies the settings-file format separately when it differs from the save's engine. These operations establish the predecessor configuration. Paid research effects and unfinished work still come from the running predecessor.
+
+The manual procedure uses the same predecessor profiles as the local command. Use the settings already in the save. Keep the untouched save, exact mod archives and startup settings. Start Factorio with that installation and selection and retain its `factorio-current.log` as `original-factorio.log`. The builder compares the log's native checksums and reported versions with the original save. Keep the archive hashes and startup settings with the original. Asset-only mods may have no version line in the log. The preparation mod also checks the complete live version selection when the command runs.
+
+For the Space Age worker route, keep the exact engine patch and add-on selection when opening the prepared copy in MIR5. The checkpoint records the worker contract, settings, force flags and paid work. Both the verified 2.1.24 and 2.1.25 replays kept the preparation mod selected through both cold loads. [Prepared Space Age worker replays](progress.md#prepared-space-age-worker-transfer-with-an-unlisted-add-on)
+
+If the original `mod-settings.dat` is missing, use the matching Factorio 2.0.77 headless installation to sync a protected save copy. First verify that the exact saved mod versions are available in the test setup. Use a disposable configuration and mod directory because Factorio rewrites the mod selection and settings. The shared direct-library runner deliberately refuses sync operations.
+
+```powershell
+& path/to/factorio --config path/to/test-config.ini --mod-directory path/to/test-mods --sync-mods path/to/protected-copy.zip
+```
+
+Start Factorio again with the recovered settings and exact selection to produce a fresh startup log. Verify that log against the untouched save before using it as the preparation witness. The [native sync observation](progress.md#factorio-2077-recovery-of-saved-startup-settings) verifies a nondefault saved startup value on the exact headless engine. The predecessor still supplies the paid research evidence during preparation.
 
 The builder packages `tools/worker_storage_preparation.lua` as the private mod's `control.lua`. The player editions share the checkpoint reader, and the Factorio 1.1 edition registers its own engine-upgrade command. Keep earlier preparation archives with their original witness and hash.
 
 ```powershell
-python -B tools/build_worker_storage_preparation.py path/to/original-save.zip --witness path/to/original-mods.json --output-directory build/worker-preparation
+python -B tools/build_worker_storage_preparation.py path/to/original-save.zip --factorio-log path/to/original-factorio.log --output-directory build/worker-preparation
 ```
 
-Enable the generated preparation mod when opening a copy with the verified original selection. Compare the loaded native checksum roster with the witness before invoking `/mir-prepare-legacy-worker prepare` as an administrator. Save the paused copy under a new name and exit. Load it with the candidate MIR5 archive, the same preparation mod and the same old add-ons and settings. Verify the preserved research, then save the successor separately. The results of later add-on or settings changes have their own acceptance cases.
+Enable the generated ZIP and restart with the original selection and settings. Open a separate copy of the original save. Before invoking the command, check the new startup log against the untouched save. The check allows the one preparation-mod row and requires the original checksums for all other mods.
+
+```powershell
+python -B tools/read_save_mod_checksums.py path/to/original-save.zip --factorio-log path/to/factorio-current.log --with-preparation
+```
+
+When that check passes, run `/mir-prepare-legacy-worker prepare` as an administrator. If it reports that recipe productivity preparation is unavailable, stop and keep the original save. Otherwise, save the paused copy under a new name and exit. Load it with the qualified MIR5 archive, the same preparation mod and the same old add-ons and settings. Verify the earned effects, unfinished research and queue, then save the successor separately. For an existing JSON witness, the builder and the checksum reader still accept `--witness path/to/original-mods.json`. Later add-on or settings changes have separate acceptance cases.
 
 For a later add-on change that affects the worker price, the qualification build accepts `--previous-formula` with the exact formula observed in the witnessed predecessor. Use that preparation archive from the beginning. With MIR5 and the old add-on still loaded, run `/mir-prepare-legacy-worker prepare-addon-change` and save another paused copy. Keep the same engine, MIR5 archive, Space Exploration, preparation mod and startup settings for the add-on change. Retain the preparation mod until the old-priced work has finished and the ordinary worker owns the earned levels again. Verify the pack cost, earned cargo, remaining queue and cold loads in this case before offering the procedure to players.
+
+### Recover a missing Factorio 2.0.77 startup settings file
+
+Use the protected save to reconstruct its startup settings when the original `mod-settings.dat` is missing. The reader writes a startup settings file at a new path and reports both hashes and the saved roster. Keep the output with the protected save and exact predecessor archives.
+
+```powershell
+python -B tools/read_save_mod_checksums.py path/to/original-save.zip --write-saved-startup path/to/recovered/mod-settings.dat
+```
+
+Use the recovered settings with the exact archived versions and verify a fresh startup log before witnessing paid research. The [protected Foundry replay](progress.md#saved-startup-settings-recovery-on-the-protected-foundry-predecessor) matched all 22 saved mod checksums. For settings beyond the bounded reader's format or size, use Factorio's `--sync-mods` in a disposable setup with the exact archives available. [Factorio command reference](https://wiki.factorio.com/Command_line_parameters)
 
 ## Recover an exact published catalogue
 

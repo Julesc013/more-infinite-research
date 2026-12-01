@@ -286,6 +286,49 @@ try {
   $script:fakeState='gone';$script:nextLaunchState='active';$null=Invoke-MIRGunmetalDispatcherConsume -Policy $normal.base
   Assert-Dispatcher ($script:launches-eq2-and(Get-MIRGunmetalDispatcherStateRecord -Policy $normal.base -Name running).request_id-ceq$successor.approval.request_id) 'successor-starts-only-after-prior-success'
 
+  $withdrawal = New-DispatcherControl -Name 'withdrawal'; $controls += @($withdrawal)
+  $null = Submit-MIRGunmetalDispatcherApproved -Policy $withdrawal.base
+  $script:fakeState = 'gone'
+  $null = Invoke-MIRGunmetalDispatcherConsume -Policy $withdrawal.base
+  $beforeLaunches = $script:launches
+  $duplicate = New-DispatcherPolicy -Control $withdrawal -RequestId 'native-control-withdrawal-duplicate' -PacketText 'duplicate'
+  $queued = Submit-MIRGunmetalDispatcherSuccessor -BasePolicy $withdrawal.base -SuccessorPolicyPath $duplicate.path
+  $withdrawArgs = @{Policy=$withdrawal.base; RequestId=$queued.request_id; PolicySha256=$queued.policy_sha256}
+  $pendingPath = Join-Path $withdrawal.spool 'state/pending.json'
+  $runningPath = Join-Path $withdrawal.spool 'state/running.json'
+  $pendingHash = Get-MIRGunmetalDispatcherSha256 $pendingPath
+  $runningHash = Get-MIRGunmetalDispatcherSha256 $runningPath
+  Refuses-Dispatcher { Withdraw-MIRGunmetalDispatcherPending -Policy $withdrawal.base -RequestId 'native-control-withdrawal-other' -PolicySha256 $queued.policy_sha256 } '[mir-gunmetal-dispatcher-withdrawal-identity]'
+  Refuses-Dispatcher { Withdraw-MIRGunmetalDispatcherPending -Policy $withdrawal.base -RequestId $queued.request_id -PolicySha256 ('0'*64) } '[mir-gunmetal-dispatcher-withdrawal-identity]'
+  $heldLock = Enter-MIRGunmetalDispatcherLock -Policy $withdrawal.base
+  try {
+    Assert-Dispatcher ((Withdraw-MIRGunmetalDispatcherPending @withdrawArgs).status -ceq 'busy') 'withdrawal-uses-dispatcher-lock'
+  } finally { $heldLock.Dispose() }
+  foreach ($state in @('hold','intent')) {
+    $statePath = Join-Path $withdrawal.spool "state/$state.json"
+    Write-MIRGunmetalDispatcherJson -Path $statePath -Value @{request_id=$queued.request_id}
+    Refuses-Dispatcher { Withdraw-MIRGunmetalDispatcherPending @withdrawArgs } '[mir-gunmetal-dispatcher-withdrawal-ineligible]'
+    Remove-Item -LiteralPath $statePath
+  }
+  Assert-Dispatcher ((Get-MIRGunmetalDispatcherSha256 $pendingPath) -ceq $pendingHash) 'withdrawal-refusals-preserve-pending-bytes'
+  $withdrawn = Withdraw-MIRGunmetalDispatcherPending @withdrawArgs
+  Assert-Dispatcher ($withdrawn.status -ceq 'withdrawn' -and -not (Test-Path -LiteralPath $pendingPath) -and
+    (Get-MIRGunmetalDispatcherSha256 $withdrawn.receipt_path) -ceq $pendingHash -and
+    (Get-MIRGunmetalDispatcherSha256 $runningPath) -ceq $runningHash) 'withdrawal-retires-exact-pointer-and-preserves-unrelated-running'
+  Refuses-Dispatcher { Submit-MIRGunmetalDispatcherSuccessor -BasePolicy $withdrawal.base -SuccessorPolicyPath $duplicate.path } '[mir-gunmetal-dispatcher-withdrawn-request-duplicate]'
+  $replacement = New-DispatcherPolicy -Control $withdrawal -RequestId 'native-control-withdrawal-replacement' -PacketText 'different reviewed work'
+  $null = Submit-MIRGunmetalDispatcherSuccessor -BasePolicy $withdrawal.base -SuccessorPolicyPath $replacement.path
+  $replacementHash = Get-MIRGunmetalDispatcherSha256 $pendingPath
+  Assert-Dispatcher ((Withdraw-MIRGunmetalDispatcherPending @withdrawArgs).status -ceq 'already-withdrawn' -and
+    (Get-MIRGunmetalDispatcherSha256 $pendingPath) -ceq $replacementHash -and
+    $script:launches -eq $beforeLaunches) 'withdrawal-retry-preserves-new-pending-request'
+  Write-DispatcherResult -Policy $withdrawal.base
+  $script:fakeState = 'gone'
+  $null = Invoke-MIRGunmetalDispatcherConsume -Policy $withdrawal.base
+  $null = Invoke-MIRGunmetalDispatcherConsume -Policy $withdrawal.base
+  Assert-Dispatcher ($script:launches -eq ($beforeLaunches+1) -and
+    (Get-MIRGunmetalDispatcherStateRecord -Policy $withdrawal.base -Name running).request_id -ceq $replacement.approval.request_id) 'only-new-request-launches-after-withdrawal'
+
   # A retained user-systemd oneshot reports ActiveState=active/SubState=exited.
   # That is a terminal property result, not a still-running native session.
   $retained=New-DispatcherControl -Name 'retained-exit';$controls+=@($retained)

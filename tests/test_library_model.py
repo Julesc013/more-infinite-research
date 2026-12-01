@@ -761,6 +761,39 @@ class LibraryModelTests(unittest.TestCase):
           assert(#model.rows(force, declared, {family = "unknown-family"}, {}) == 0)
         ''')
 
+    def test_library_rows_observe_only_visible_families_and_read_each_prototype_once(self):
+        self.lua.execute('''
+          local technologies, reads = {}, {}
+          local function add(id)
+            local native = technology(id)
+            technologies[id] = setmetatable({}, {__index=function(_, field)
+              if field == "prototype" then reads[id] = (reads[id] or 0) + 1 end
+              return native[field]
+            end})
+          end
+          add("gears")
+          add("plates")
+          add("other")
+          local force = {technologies = technologies, research_queue = {}}
+          local declared = {{id = "gears", family = "research_gears"}, {id = "plates", family = "research_plates"}}
+          local function check(view, expected)
+            reads = {}
+            local rows, reason = model.rows(force, declared, view, {})
+            assert(reason == nil and #rows == #expected)
+            for index, id in ipairs(expected) do
+              assert(rows[index].id == id and reads[id] == 1, id .. " must be observed once")
+              reads[id] = nil
+            end
+            assert(next(reads) == nil, "excluded research must not require prototype observations")
+          end
+          check({}, {"gears", "plates"})
+          check({family = "research_gears"}, {"gears"})
+          check({family = "external"}, {"other"})
+          check({family = "all", hidden = {gears = true}}, {"other", "plates"})
+          check({family = "all", visibility = 2, hidden = {gears = true}}, {"gears"})
+          check({family = "unrecognized"}, {})
+        ''')
+
     def test_absent_declared_technology_is_not_a_library_row_or_availability_placeholder(self):
         self.lua.execute('''
           local present_id = "recipe-prod-research_gears-1"
@@ -952,6 +985,8 @@ class LibraryModelTests(unittest.TestCase):
             value = value:gsub(cyrillic_upper, cyrillic_lower):gsub(greek_upper, greek_lower)
             return (value:gsub("[A-Z]", function(letter) return string.char(string.byte(letter) + 32) end))
           end
+          assert(model.matches_search("Iron-Gear", "iron gear", {search_normalizer = native_lower}))
+          assert(#calls == 1, "separator-insensitive matching repeated native casefolding")
           local translated = {[id] = "Fu" .. sharp_s .. " Gr" .. lower_o .. sharp_s .. "e "
             .. upper_a .. "rger " .. upper_u .. "bung " .. cyrillic_upper .. " " .. greek_upper}
           for _, search in ipairs{
@@ -1051,9 +1086,17 @@ class LibraryModelTests(unittest.TestCase):
           local first = rows({search="stable route 1"})
           assert(#first==1 and effect_reads==2 and array_reads==#actual+1051,
             "raw ID search did not stop on its first match")
+          local prerequisite_reads = 0
+          native.prerequisites = nil
+          setmetatable(native, {__index=function(_, key)
+            if key == "prerequisites" then prerequisite_reads = prerequisite_reads + 1; return {} end
+          end})
           actual[#actual] = {type="laboratory-speed",recipe="unrelated-field"}
           assert(#rows({search="unrelated field"})==0,
             "a non-recipe native modifier supplied a searchable recipe field")
+          assert(prerequisite_reads == 0, "unmatched research read native readiness")
+          assert(rows({search="primary route"})[1].prerequisites_complete and prerequisite_reads == 1,
+            "matching research lost its live readiness fields")
           effects = setmetatable({}, {__len=function() error("invalid native array") end})
           assert(#rows({search="stable route 600"})==0,
             "an unavailable native effect array must not abort the Library")

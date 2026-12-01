@@ -610,6 +610,47 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           assert(f.technologies[ID].saved_progress==.27)
         ''')
 
+    def test_detached_partial_resume_into_empty_queue_uses_only_current_progress(self):
+        self.lua.execute(r'''
+          seed();local f=suspended
+          f.research_queue={};assert(history.prepare(nil))
+          local holder=f.technologies[ID]
+          assert(holder.saved_progress==.27 and f.current_research==nil)
+          assert(history.command({parameter="resume suspended"},nil))
+          assert(f.current_research==holder and #f.research_queue==1 and f.research_progress==.27)
+          assert(holder.saved_progress==0 and holder.level==7 and f.worker_robots_storage_bonus==6)
+          assert(f.technologies[OTHER].saved_progress==.42)
+          local before=writes
+          assert(not history.command({parameter="resume suspended"},nil) and writes==before)
+        ''')
+
+    def test_resume_refuses_when_native_readback_loses_parked_or_active_work(self):
+        for operator in ("parked", "active"):
+            with self.subTest(operator=operator):
+                self.setUp()
+                self.lua.globals().lost_work = operator
+                self.lua.execute(r'''
+                  seed();local f=suspended
+                  f.research_queue={OTHER};f.research_progress=.42
+                  assert(history.prepare(nil))
+                  local holder=f.technologies[ID]
+                  local frame, tech=getmetatable(f),getmetatable(holder)
+                  local write_force, write_holder=frame.__newindex,tech.__newindex
+                  frame.__newindex=function(o,k,v)
+                    write_force(o,k,lost_work=="active" and k=="research_progress" and 0 or v)
+                    if lost_work=="parked" and k=="research_queue" then write_holder(holder,"saved_progress",0) end
+                  end
+                  tech.__newindex=function(o,k,v)
+                    write_holder(o,k,lost_work=="parked" and k=="saved_progress" and 0 or v)
+                  end
+                  local record=storage.mir_worker_storage_route
+                  local ok,message=pcall(history.command,{parameter="resume suspended"},nil)
+                  assert(not ok and tostring(message):find("resumed worker queue changed native work",1,true),tostring(message))
+                  assert(tostring(message):find("reload the original protected save COPY",1,true))
+                  assert(storage.mir_worker_storage_route==record and record.forces[3].pending and #messages==0)
+                  assert(f.research_queue[1].name==OTHER and f.research_queue[2]==holder)
+                ''')
+
     def test_resume_command_requires_an_existing_explicit_force(self):
         self.lua.execute(r'''
           seed();suspended.research_queue={OTHER};suspended.research_progress=.42
@@ -3987,6 +4028,41 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(player.current_research.name == OTHER and player.technologies[tier5].saved_progress == .1875)
         ''')
 
+    def test_resuming_parked_provider_work_checks_native_flags_and_archived_content(self):
+        for change, reason in (
+            ('local technology=force.technologies[tier5]; technology.visible_when_disabled=not technology.visible_when_disabled',
+             'resumed provider technology changed'),
+            ('pending.technologies[tier5].visible=not pending.technologies[tier5].visible',
+             'parked provider research history changed'),
+        ):
+            with self.subTest(change=change):
+                lua = self.returned_provider_world()
+                lua.globals().reason = reason
+                lua.execute(r'''
+                  local prerequisite = {name="provider-unlock", researched=false}
+                  player.technologies[tier5].prerequisites = {prerequisite}
+                  local plan, legacy = delegate(return_event, provider_route(5))
+                  assert(history.default_owner_apply(plan)); history.apply(legacy)
+                  local archive = storage[removal_key]
+                  local pending = archive.forces[player.index]
+                  local message_count = #messages
+                  prerequisite.researched = true
+                  local mt = getmetatable(player)
+                  local write = mt.__newindex
+                  mt.__newindex = function(force, key, value)
+                    write(force, key, value)
+                    if key == "research_queue" then
+                ''' + change + r'''
+                    end
+                  end
+                  local ok, failure = pcall(history.command, {parameter="resume player"}, provider_route(5))
+                  assert(not ok and tostring(failure):find(reason, 1, true), tostring(failure))
+                  assert(tostring(failure):find("reload the original", 1, true))
+                  assert(storage[removal_key] == archive and archive.forces[player.index] == pending)
+                  assert(#messages == message_count and player.current_research.name == OTHER)
+                  assert(player.research_progress == .41 and player.technologies[tier5].saved_progress == .1875)
+                ''')
+
     def test_provider_return_queue_weaves_saved_positions_without_reordering_current_work(self):
         self.world().execute(r'''
           local queue=require("runtime.worker_storage_provider_queue")
@@ -4231,7 +4307,7 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
     def test_472_se_checkpoint_authenticates_the_paid_native_frame(self):
         cases = ("matching", "same-version wrong price", "missing active work", "changed queue",
                  "planned conquest bonus", "different conquest bonus", "missing conquest plan",
-                 "preparation mod", "missing preparation", "changed preparation selection",
+                 "preparation mod", "uncapped preparation", "missing preparation", "changed preparation selection",
                  "later checkpoint row", "later preparation row", "later checkpoint pause")
         for case in cases:
             with self.subTest(case=case):
@@ -4241,6 +4317,10 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   local checkpoint = require("research.worker_storage_checkpoint")
                   local mir = "more-infinite-research"
                   local successor = script.active_mods[mir]
+                  if checkpoint_case == "uncapped preparation" then
+                    require("runtime.configuration").streams["worker-robots-storage"].max_level=0
+                    history.configure(0,true)
+                  end
                   local factor = 1350
                   local formula = "1350*1.5^(L-4)"
                   for _,id in ipairs{CANONICAL,ORDINARY}do
@@ -4315,7 +4395,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   assert(writes == 0 and same(before,all_frames()) and storage[checkpoint.key] == stored)
                   local changed_during_apply = checkpoint_case:sub(1,6) == "later "
                   if checkpoint_case ~= "matching" and checkpoint_case ~= "planned conquest bonus"
-                      and checkpoint_case ~= "preparation mod" and not changed_during_apply then
+                      and checkpoint_case ~= "preparation mod" and checkpoint_case ~= "uncapped preparation"
+                      and not changed_during_apply then
                     local reason = checkpoint_case == "same-version wrong price" and "work contract differs"
                       or check_conquest and "worker cargo changed"
                       or from_preparation and "the worker preparation is missing or its mod selection changed"
@@ -4359,6 +4440,153 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   history.default_owner_on_load()
                   assert(writes == 0 and same(settled,all_frames()) and reads == reads_after_apply)
                 ''')
+
+    def test_473_space_age_checkpoint_guards_paid_work_without_an_addon_allowlist(self):
+        cases = {
+            "paid": ("", None),
+            "uninvested": ("", None),
+            "missing witness": ("script.active_mods[helper]=nil", "addon predecessor is unverified"),
+            "changed add-on": ('event.mod_changes.EditorExtensions={old_version="2.7.0",new_version="2.7.1"}',
+                                "different mod-change event"),
+            "next engine patch": ("", None),
+            "next engine patch missing event": ('event.mod_changes.quality=nil', "different mod-change event"),
+            "next engine patch mismatched event": ('event.mod_changes.recycler.old_version="2.1.23"',
+                                                   "different mod-change event"),
+            "next engine patch missing official mod": ('script.active_mods["elevated-rails"]=nil',
+                                                        "mod selection changed"),
+            "next engine patch changed add-on": ('script.active_mods.EditorExtensions="2.7.2"',
+                                                 "mod selection changed"),
+            "next engine patch unknown destination": ('script.active_mods.base="2.1.26"', "mod selection changed"),
+            "next engine patch changed price": ("saved.settings.base_cost=saved.settings.base_cost+1",
+                                                "Space Age worker terms or startup settings changed"),
+            "changed worker prerequisite": ('''
+                for _,id in ipairs{CANONICAL,ORDINARY} do
+                  prototypes.technology[id].prerequisites={["worker-robots-storage-3"]={name="worker-robots-storage-3"}}
+                end
+            ''', "Space Age worker terms or startup settings changed"),
+            "changed worker flags": ("saved.forces[uninvested.index].visible=true", "enablement or visibility changed"),
+            "changed worker price": ("saved.forces[detached.index].terms[1]=1", "worker price or science changed"),
+            "lost active work": ("player.research_progress=0", "same-engine checkpoint progress or queue changed"),
+            "foreign tail": ('prototypes.technology["worker-robots-storage-5"]=prototypes.technology[CANONICAL]',
+                             "foreign worker tail"),
+            "later force mutation": ("", None),
+        }
+        for setting in ("enabled", "base_cost", "linear_increment", "growth_factor", "max_level",
+                        "research_time", "effect_percent"):
+            cases[f"changed {setting}"] = (
+                'saved.settings.enabled=false' if setting == "enabled"
+                else f"saved.settings.{setting}=saved.settings.{setting}+1",
+                "Space Age worker terms or startup settings changed",
+            )
+        for case, (mutation, message) in cases.items():
+            with self.subTest(case=case):
+                lua = self.older_world("f210")
+                self.enable_space_age(lua, "2.1.24")
+                lua.globals().checkpoint_case = case
+                lua.globals().expected_refusal = message
+                lua.execute(r'''
+                  local checkpoint = require("research.worker_storage_checkpoint")
+                  local helper,mir = checkpoint.preparation_mod,"more-infinite-research"
+                  local successor = script.active_mods[mir]
+                  if checkpoint_case ~= "uninvested" then
+                    seed_owner()
+                    player.research_queue={CANONICAL,CANONICAL,OTHER}
+                    player.research_progress=.36
+                  else
+                    player.research_queue={OTHER}
+                    player.research_progress=.42
+                  end
+                  uninvested.technologies[CANONICAL].enabled=false
+                  uninvested.technologies[CANONICAL].visible_when_disabled=false
+                  for _,force in pairs(game.forces) do
+                    local worker=force.technologies[CANONICAL]
+                    worker.research_unit_energy=worker.prototype.research_unit_energy
+                    worker.research_unit_ingredients=worker.prototype.research_unit_ingredients
+                    local other=force.technologies[OTHER]
+                    other.research_unit_count=240
+                    other.research_unit_energy=1800
+                    other.research_unit_ingredients={{name="automation-science-pack",amount=1}}
+                  end
+                  settings={startup={}}
+                  for name,value in pairs{
+                    enable=true, ["cost-base"]=200, ["cost-linear-increment"]=0, ["cost-growth"]=1.5,
+                    ["max-level"]=0, ["research-time"]=60, ["effect-per-level"]=1,
+                  } do
+                    settings.startup["mir-"..name.."-worker-robots-storage"]={value=value}
+                  end
+                  game.tick,game.tick_paused=200,false
+                  script.active_mods[mir]="4.7.21003"
+                  script.active_mods.EditorExtensions="2.7.1"
+                  local saved=checkpoint.capture_published_space_age(function(_,technology) return technology.saved_progress end)
+                  saved.source_mods=copy(script.active_mods)
+                  assert(saved.purpose=="published473-space-age" and saved.formula==nil)
+                  assert(saved.settings.base_cost==200 and saved.settings.max_level==0)
+                  assert(not saved.forces[uninvested.index].enabled and not saved.forces[uninvested.index].visible)
+                  script.active_mods[mir]=successor
+                  script.active_mods[helper]=checkpoint.preparation_version
+                  local reads=0
+                  remote={interfaces={[helper]={checkpoint=true}},call=function(name,method)
+                    assert(name==helper and method=="checkpoint")
+                    reads=reads+1
+                    return copy(saved)
+                  end}
+                  local event=older_event("4.7.21003")
+                  event.mod_startup_settings_changed=true
+                  if checkpoint_case:find("next engine patch",1,true) == 1 then
+                    for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
+                      script.active_mods[name]="2.1.25"
+                      event.mod_changes[name]={old_version="2.1.24",new_version="2.1.25"}
+                    end
+                  end
+                ''' + mutation + r'''
+                  local before=all_frames()
+                  writes=0
+                  local ok,plan=pcall(history.default_owner_preflight,event,nil,true)
+                  assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+                  if expected_refusal then
+                    assert(not ok and tostring(plan):find(expected_refusal,1,true),tostring(plan))
+                    return
+                  end
+                  assert(ok,plan)
+                  assert(plan.record.producer.kind=="published473-prepared-space-age")
+                  if checkpoint_case=="later force mutation" then
+                    after_first_level_write(player.technologies[ORDINARY],function()
+                      saved.forces[detached.index].saved_progress=.71
+                    end)
+                    local applied,reason=pcall(history.default_owner_apply,plan)
+                    assert(not applied and tostring(reason):find("checkpoint changed during native transfer",1,true),tostring(reason))
+                    assert(same(frame(detached),before[detached.index]) and storage[OWNER_KEY]==nil)
+                    return
+                  end
+                  assert(history.default_owner_apply(plan))
+                  for _,force in pairs(game.forces) do
+                    local after,old=frame(force),before[force.index]
+                    local expected_queue={}
+                    for i,name in ipairs(old.queue) do expected_queue[i]=name==CANONICAL and ORDINARY or name end
+                    assert(after.owner.level==old.source.level and after.owner.count==old.source.count)
+                    assert(after.owner.enabled==old.source.enabled and after.owner.visible==old.source.visible)
+                    assert(after.owner.saved==old.source.saved and after.progress==old.progress)
+                    assert(after.other_saved==old.other_saved and after.bonus==old.bonus and same(after.queue,expected_queue))
+                  end
+                  local settled,prior_reads=all_frames(),reads
+                  script.active_mods[helper]=nil
+                  writes=0
+                  history.default_owner_on_load()
+                  history.default_owner_on_load()
+                  assert(writes==0 and same(settled,all_frames()) and reads==prior_reads)
+                ''')
+
+    def test_472_se_uncapped_worker_requires_preparation(self):
+        lua = self.published472_se_world()
+        lua.execute(r'''
+          require("runtime.configuration").streams["worker-robots-storage"].max_level=0
+          history.configure(0,true)
+          seed_owner()
+          local before=all_frames();writes=0
+          local ok,refusal=pcall(history.default_owner_preflight,older_event("4.7.20002",false),nil,true)
+          assert(not ok and tostring(refusal):find("source worker settings differ",1,true),tostring(refusal))
+          assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+        ''')
 
     def test_prepared_addon_change_preserves_old_price_and_refuses_unverified_work(self):
         cases = {"repriced": None, "unchanged": None, "repriced two forces": None,
@@ -5068,6 +5296,58 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                     lua = self.published473_f210_unchanged_addon_world(standalone_rails)
                     lua.execute('local event=older_event("4.7.21003",false);' + opponent + ';refuse_older(event)')
 
+    def published319_assembler_world(self):
+        lua = self.published473_f210_unchanged_addon_world(standalone_rails=True)
+        lua.execute(r'''
+          assembler="mir-auto-prod-manufacturing-assembling-machine-1"
+          prototypes.technology[assembler]={level=1,max_level=4294967295,research_unit_count_formula="8000*2^(L-1)",
+            research_unit_energy=3600,effects={{type="change-recipe-productivity",recipe="assembling-machine-1",change=.02}}}
+          creators[assembler]="more-infinite-research"
+        ''')
+        return lua
+
+    def test_319_assembler_upgrade_transfers_only_empty_worker_history(self):
+        lua = self.published319_assembler_world()
+        lua.execute(r'''
+          local event=older_event("3.1.9",false)
+          event.mod_startup_settings_changed=true
+          player.research_queue={OTHER};player.research_progress=.42
+          detached.technologies[OTHER].saved_progress=.27
+          local before=all_frames();writes=0;queue_writes={};progress_writes={}
+          local plan=history.default_owner_preflight(event,nil,true)
+          assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+          assert(plan.record.producer.kind=="archived-uninvested-default")
+          assert(plan.record.producer.old_version=="3.1.9")
+          assert(history.default_owner_apply(plan))
+          history.default_owner_on_load()
+          for _,force in pairs(game.forces)do local old,now=before[force.index],frame(force)
+            assert(now.owner.level==4 and now.bonus==old.bonus and now.other_saved==old.other_saved)
+            assert(now.current==old.current and now.progress==old.progress and same(now.queue,old.queue))
+            assert(queue_writes[force.index]==nil and progress_writes[force.index]==nil)
+          end
+        ''')
+
+    def test_319_assembler_upgrade_refuses_investment_and_other_worker_contracts(self):
+        for opponent in (
+            'detached.technologies[CANONICAL].level=5',
+            'detached.technologies[CANONICAL].saved_progress=.27',
+            'detached.research_queue={OTHER,CANONICAL}',
+            'script.active_mods.glib="0.2.4"',
+            'script.active_mods["recipe-tweaker"]=nil',
+            'event.mod_changes["recipe-tweaker"]={old_version="0.2.1",new_version="0.2.2"}',
+            'script.active_mods.quality="2.1.24"',
+            'event.mod_changes.base={old_version="2.1.23",new_version="2.1.24"}',
+            'creators[CANONICAL]="utility"',
+            'prototypes.technology[assembler]=nil',
+            'creators[assembler]="utility"',
+            'prototypes.technology[assembler].research_unit_count_formula="1"',
+            'prototypes.technology[assembler].effects[1].change=.01',
+        ):
+            with self.subTest(opponent=opponent):
+                lua = self.published319_assembler_world()
+                lua.execute('local event=older_event("3.1.9",false);event.mod_startup_settings_changed=true;'
+                            + opponent + ';refuse_older(event)')
+
     def test_473_f210_standalone_rails_refuses_unverified_official_or_startup_changes(self):
         for opponent in (
             'script.active_mods.quality="2.1.24"',
@@ -5747,6 +6027,36 @@ class WorkerPaidHeadConfigurationFlagTests(unittest.TestCase):
               assert(storage[OWNER_KEY]==owner and storage.mir_worker_storage_route==key)
               writes=0;assert(history.default_owner_preflight(default_config(),provider_route(5),true)==nil and writes==0)
             ''')
+
+    def test_retired_head_settlement_rechecks_later_force_before_changing_its_flag(self):
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                lua = self.world(target)
+                lua.execute(r'''
+                  full_source(1,true);finite_entry(2);handover();reenable_paid_heads()
+                  local route = provider_route(5)
+                  local plan = history.default_owner_preflight(default_config(),route,true)
+                  history.apply(history.preflight(default_config(),route))
+                  local owner, quota = storage[OWNER_KEY], storage.mir_worker_storage_route
+                  local first = player.technologies[HEAD]
+                  local later = detached.technologies[HEAD]
+                  assert(first.enabled and later.enabled and player.index < detached.index)
+                  local expected
+                  local mt = getmetatable(first)
+                  local write = mt.__newindex
+                  mt.__newindex = function(object,key,value)
+                    write(object,key,value)
+                    if object == first and key == "enabled" and value == false then
+                      detached.technologies[ID].saved_progress = .71
+                      expected = frame(detached)
+                    end
+                  end
+                  local ok, message = pcall(history.default_owner_apply,plan)
+                  assert(expected and same(frame(detached),expected), "later head changed after its paid work drifted")
+                  assert(not ok and tostring(message):find("work changed during another force's transfer",1,true), tostring(message))
+                  assert(storage[OWNER_KEY] == owner and storage.mir_worker_storage_route == quota)
+                  assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                ''')
 
     def test_config_flag_admission_keeps_unpaid_malformed_and_foreign_heads_strict(self):
         opponents=("uninvested.technologies[HEAD].enabled=true", "h.enabled='true'", "h.level=6;h.enabled=true",
@@ -6578,6 +6888,46 @@ class WorkerPrivateQueueEventContextTests(unittest.TestCase):
               assert(not history.prepared_queue_pending() and p.enabled and record.pending and record.limit==limit)
               assert(f.research_queue[1].name==OTHER and f.research_queue[2].name==ID and f.research_progress==.42)
             """)
+
+    def test_failed_retirement_keeps_the_prepared_record_until_native_readback(self):
+        for target in ("f200", "f210"):
+            for completed in (False, True):
+                with self.subTest(target=target, completed=completed):
+                    lua = self.world(target)
+                    lua.globals().completed = completed
+                    lua.execute(r"""
+                      full_source(1,true);finite_entry(1);handover()
+                      local f=player;local p=f.technologies[ID]
+                      f.research_progress=0;p.saved_progress=0
+                      f.research_queue={OTHER};f.research_progress=.42
+                      local record=storage.mir_worker_storage_route.forces[f.index]
+                      local settle
+                      if completed then
+                        p.level=9
+                        settle=function()history.on_research_event({research=p,by_script=false},true)end
+                      else
+                        assert(history.on_research_event({force=f,research={[ID]=1},name=27,tick=312}))
+                        settle=function()history.on_prepared_queue_tick({tick=313})end
+                      end
+
+                      local before=copy(record)
+                      local mt=getmetatable(p);local write=mt.__newindex
+                      mt.__newindex=function(o,k,v)
+                        if k=="enabled" and v==false then return end
+                        return write(o,k,v)
+                      end
+                      local ok,message=pcall(settle)
+                      assert(not ok and tostring(message):find("frame changed during owned queue mutation",1,true))
+                      assert(storage.mir_worker_storage_route.forces[f.index]==record and same(before,record),
+                        "failed native retirement consumed the saved worker record")
+                      assert(p.enabled and f.current_research.name==OTHER and f.research_progress==.42)
+
+                      mt.__newindex=write
+                      settle()
+                      assert(record.next_level==p.level and record.limit==p.level-1)
+                      assert(not record.pending and not record.enabled and record.queue_tick==nil and not p.enabled)
+                      assert(f.current_research.name==OTHER and f.research_progress==.42)
+                    """)
 
     def test_real_cancellation_retires_and_configuration_restores_only_that_owned_flag(self):
         for opponent in (False,True):

@@ -6,8 +6,10 @@ local MIR = "more-infinite-research"
 
 remote.add_interface(checkpoint.preparation_mod, {checkpoint=function() return storage[checkpoint.key] end})
 local version = script.active_mods[MIR]
-local legacy = version == checkpoint.legacy_mir
-if not legacy and not (type(version) == "string" and version:match("^5%.0%.200%d%d$")) then return end
+local profile = checkpoint.legacy_preparation_profile(original)
+local legacy = profile and version == original[MIR]
+local space_age = profile == "published473-space-age"
+if not legacy and (profile ~= "published472-space-exploration" or checkpoint.decode_worker_version(version) ~= "f200") then return end
 local function watch_addon_preparation()
   local saved = storage[checkpoint.key]
   script.on_event(defines.events.on_tick, saved and saved.purpose == "addon-change" and function(event)
@@ -31,12 +33,31 @@ else
 end
 local operation, identity = legacy and "prepare" or "prepare-addon-change", legacy and checkpoint.canonical_worker or checkpoint.ordinary_worker
 
+local function capture_recipe_work(forces, id)
+  local invested, completed, detached = false, {}, {}
+  for index, frame in pairs(forces) do
+    local current = game.forces[index].technologies[id]
+    assert(current, "MIR cannot read the original force recipe research " .. id)
+    local progress, queued = current.saved_progress or 0, frame.queued_saved[id] ~= nil
+    assert(type(current.level) == "number" and current.level >= 1 and current.level % 1 == 0
+      and type(current.researched) == "boolean" and checkpoint.valid_progress(progress),
+      "MIR cannot record the original recipe progress on " .. id)
+    completed[index] = current.level - 1 + (current.researched and 1 or 0)
+    if progress > 0 and not queued then detached[index] = {level=current.level, progress=progress} end
+    invested = invested or completed[index] > 0 or progress > 0 or queued
+  end
+  return invested, completed, detached
+end
+
 local function capture_recipe_credits(checkpoint_state)
   local families = {}
   for family, id in pairs(credit_contracts.paid_family_ids()) do
     local prototype = prototypes.technology[id]
     families[family] = false
-    if prototype then
+    local invested, completed, detached
+    if prototype then invested, completed, detached = capture_recipe_work(checkpoint_state.forces, id) end
+    -- A family with no investment on any force has no old effects or terms to transfer.
+    if invested then
       local history = prototypes.get_history("technology", id)
       assert(history and history.created == MIR and prototype.level == 1
         and prototype.max_level == 4294967295 and not prototype.hidden,
@@ -49,14 +70,8 @@ local function capture_recipe_credits(checkpoint_state)
           "MIR cannot record the original recipe effect on " .. id)
         effects[recipe] = change
       end
-      local invested = false
-      for index, frame in pairs(checkpoint_state.forces) do
-        local current = game.forces[index].technologies[id]
-        assert(current, "MIR cannot read the original force recipe research " .. id)
-        invested = invested or current.level > 1 or current.researched or (current.saved_progress or 0) > 0
-          or frame.queued_saved[id] ~= nil
-      end
-      families[family] = {effects=effects, terms=credit_contracts.paid_family_terms(prototype), invested=invested}
+      families[family] = {effects=effects, terms=credit_contracts.paid_family_terms(prototype), invested=true,
+        completed=completed, detached=detached}
     end
   end
   return {schema=1, families=families}
@@ -79,26 +94,33 @@ commands.add_command("mir-prepare-legacy-worker", help, function(command)
       say("The old mod selection or startup settings changed. Return to the verified original copy.")
       return
     end
-    local ok, state = pcall(checkpoint.capture, function(_, technology) return technology.saved_progress end, identity)
-    if not ok then say(state); return end
-    local formula = prototypes.technology[identity].research_unit_count_formula
-    if type(formula) ~= "string" or formula == "" or #formula > 1024 then
-      say("The original infinite worker research formula is unavailable.")
-      return
-    end
-    state.formula, state.source_mods = formula, original
-    if legacy then
-      local captured, source = pcall(capture_recipe_credits, state)
-      if captured then state.native_credit_source = source
-      else say("Recipe productivity preparation unavailable. " .. tostring(source)) end
-    else
-      local holder = prototypes.technology["mir-worker-storage-prepared-paid-4"]
-      if not holder or holder.research_unit_count_formula ~= formula then
-        say("The worker preparation archive must include the previous research price.")
+    local capture = space_age and checkpoint.capture_published_space_age or checkpoint.capture
+    local ok, state = pcall(capture, function(_, technology) return technology.saved_progress end, identity)
+    if not ok then say("Worker preparation refused: " .. tostring(state)); return end
+    state.source_mods = original
+    if not space_age then
+      local formula = prototypes.technology[identity].research_unit_count_formula
+      if type(formula) ~= "string" or formula == "" or #formula > 1024 then
+        say("The original infinite worker research formula is unavailable.")
         return
       end
-      state.purpose, state.source_mods = "addon-change", {}
-      for name, active_version in pairs(script.active_mods) do state.source_mods[name] = active_version end
+      state.formula = formula
+      if legacy then
+        local captured, source = pcall(capture_recipe_credits, state)
+        if not captured then
+          say("Recipe productivity preparation unavailable. " .. tostring(source))
+          return
+        end
+        state.native_credit_source = source
+      else
+        local holder = prototypes.technology["mir-worker-storage-prepared-paid-4"]
+        if not holder or holder.research_unit_count_formula ~= formula then
+          say("The worker preparation archive must include the previous research price.")
+          return
+        end
+        state.purpose, state.source_mods = "addon-change", {}
+        for name, active_version in pairs(script.active_mods) do state.source_mods[name] = active_version end
+      end
     end
     if saved and saved.mir == version then state.was_paused = saved.was_paused end
     game.tick_paused, storage[checkpoint.key] = true, state

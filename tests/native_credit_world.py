@@ -183,7 +183,7 @@ def install_native_family_paid_world(lua, *, target):
         local force={index=index,valid=true,technologies=setmetatable({}, {
           __pairs=function()error("whole technology traversal")end}),_states={},
           foreign_bonus=17.25,recipes=setmetatable({}, {__index=function()error("aggregate recipe read")end}),
-          reset_technology_effects=function()error("force reset")end,research_progress=.42}
+          reset_technology_effects=function()error("force reset")end,research_queue={},research_progress=.42}
         for _,d in ipairs(native_credit_definitions.collected_descriptors(GROUPS)) do
           if not force.technologies[d.main_id] then
             local t,s=make_technology(d.main_id,{name=d.main_id,level=1,max_level=UINT32_MAX,

@@ -3,6 +3,7 @@
 local definitions = require("research.native_gun_credit_definitions")
 local target = require("platform.target")
 local credit_work = require("runtime.native_credit_work")
+local native_queue = require("research.native_research_queue")
 local M = {}
 local MAIN, ROWS = definitions.main_id, definitions.descriptors()
 local KEY, MAX, MIR = "mir_native_gun_credits", 4294967295, "more-infinite-research"
@@ -188,8 +189,10 @@ local function observe(force)
 end
 
 local function queued(force)
+  local queue, reason = native_queue.validate(force.research_queue)
+  if not queue then refuse(reason .. "; reload the original save") end
   local value, current_seen = 0, false
-  for _, technology in ipairs(force.research_queue or {}) do
+  for _, technology in ipairs(queue) do
     if technology.name == MAIN then value = value + 1 end
     if technology == force.current_research then current_seen = true end
   end
@@ -314,6 +317,20 @@ local function apply_counts(observation, record)
     end
   end
   suppress(observation)
+  local force = observation.force
+  local technologies = force.technologies
+  if count(technologies[MAIN]) ~= observation.completed then
+    refuse("native credit write verification failed for public research on force " .. force.index .. ". Reload the original save")
+  end
+  for _, row in ipairs(ROWS) do
+    for _, direction in ipairs({"positive", "negative"}) do
+      local name = row[direction .. "_id"]
+      local holder = technologies[name]
+      if count(holder) ~= record[direction][row.category] or holder.enabled ~= false or holder.visible_when_disabled ~= false then
+        refuse("native credit write verification failed for " .. name .. " on force " .. force.index .. ". Reload the original save")
+      end
+    end
+  end
 end
 
 local function require_current_work(plan)
@@ -345,6 +362,7 @@ function M.apply(plans)
     -- An earlier force's setters can run callbacks before these writes.
     if index > 1 then require_current_plan(plan) end
     apply_counts(plan.observation, plan.record)
+    require_current_work(plan)
     value.forces[plan.observation.force.index] = plan.record
   end
   for _, plan in ipairs(plans) do
@@ -367,18 +385,17 @@ function M.on_research_finished(event)
   local observation, record = observe(research.force), record_for(research.force)
   if not observation or not record or record.pending == 0 then return false end
   if not observation.private or observation.completed ~= record.completed + 1 then refuse("unexpected unfinished completion") end
+  local positive = {}
   for _, row in ipairs(ROWS) do
     local category = row.category
     if observation.positive[category] ~= record.positive[category]
         or observation.negative[category] ~= record.negative[category] then refuse("changed unfinished holders") end
     local wanted = record.positive[category] + (record.payable[category] and 1 or 0)
     if not integer(wanted) then refuse("unfinished credit exceeds native range") end
+    positive[category] = wanted
   end
-  for _, row in ipairs(ROWS) do
-    local category = row.category
-    record.positive[category] = record.positive[category] + (record.payable[category] and 1 or 0)
-  end
-  apply_counts(observation, record)
+  apply_counts(observation, {positive=positive, negative=record.negative})
+  record.positive = positive
   record.completed, record.pending = observation.completed, record.pending - 1
   if record.pending == 0 then record.payable = record.included end
   reconcile_retired_work(research.force, record)

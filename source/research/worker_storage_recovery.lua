@@ -7,6 +7,7 @@ M.provider_credit_id = "mir-worker-storage-provider-credit-4"
 M.published517_se_id = "mir-worker-storage-published517-4"
 M.prepared_paid_id = "mir-worker-storage-prepared-paid-4"
 local target = require("platform.target")
+local worker_contract = require("research.worker_storage_contract")
 local MAX = 4294967295
 
 -- Old saves can come from a qualified patch below the current package minimum.
@@ -36,6 +37,11 @@ M.archived_default_work = {
 -- Historical native worker contracts. Paid admission needs the complete
 -- archived mod selection, because an extra mod could have changed the old price.
 M.archived_default_profiles = {
+  ["3.1.9"] = {
+    edition="f210", base="2.1.24", paid=false,
+    mods={["recipe-tweaker"]="0.2.2", glib="0.2.3"},
+    preserved_technology="mir-auto-prod-manufacturing-assembling-machine-1",
+  },
   ["4.7.20002"] = {edition="f200", base="2.0.77", paid=true, mods={}},
   ["4.6.21000"] = {
     edition="f210", base="2.1.23", paid=true,
@@ -95,74 +101,10 @@ function M.provider_credit(authored, science)
   return out
 end
 
-local function finite(value)
-  return type(value) == "number" and value == value and value > -math.huge and value < math.huge
-end
-local function atom(value)
-  local text = type(value) == "number" and string.format("%.17g", value) or value
-  assert(type(text) == "string", "MIR worker recovery contract scalar is invalid")
-  return #text .. ":" .. text
-end
+local finite = worker_contract.finite
 
--- A bounded exact native contract, not a reconstruction of previous settings.
--- Names/presentation/force flags differ deliberately; all gameplay fields below
--- must match before transfer and remain identical on the protected holder.
 function M.fingerprint(prototype)
-  assert(prototype and prototype.level == 4 and prototype.max_level == MAX,
-    "MIR worker recovery requires an infinite native level4 contract")
-  local effects = prototype.effects
-  assert(type(effects) == "table" and #effects == 1, "MIR worker recovery requires the authored worker effect")
-  local effect = effects[1]
-  assert(type(effect) == "table", "MIR worker recovery effect contract is invalid")
-  local hidden = effect.hidden
-  -- F200's runtime TechnologyModifier omits hidden. Its absence represents
-  -- false; F210 requires the boolean. Never change the native effect table.
-  if hidden == nil and target.id == "f200" then hidden = false end
-  assert(effect.type == "worker-robot-storage"
-    and finite(effect.modifier) and effect.modifier >= 0 and type(hidden) == "boolean",
-    "MIR worker recovery effect contract is invalid")
-  for key in pairs(effect) do
-    assert(key == "type" or key == "modifier" or key == "hidden", "MIR worker recovery effect has an unsupported field")
-  end
-  local ingredients = prototype.research_unit_ingredients
-  assert(type(ingredients) == "table" and #ingredients > 0 and #ingredients <= 32,
-    "MIR worker recovery science contract is invalid")
-  assert(type(prototype.ignore_tech_cost_multiplier) == "boolean", "MIR worker recovery map-price contract is unavailable")
-  local out = {"worker-storage-1", atom(effect.type), atom(effect.modifier), tostring(hidden),
-    tostring(prototype.ignore_tech_cost_multiplier)}
-  local formula = prototype.research_unit_count_formula
-  if formula ~= nil then
-    assert(type(formula) == "string" and #formula > 0 and #formula <= 1024,
-      "MIR worker recovery formula contract is invalid")
-    out[#out + 1], out[#out + 2] = "formula", atom(formula)
-  else
-    local count = prototype.research_unit_count
-    assert(finite(count) and count > 0 and count % 1 == 0, "MIR worker recovery count contract is invalid")
-    out[#out + 1], out[#out + 2] = "count", atom(count)
-  end
-  local energy = prototype.research_unit_energy
-  assert(finite(energy) and energy > 0, "MIR worker recovery time contract is invalid")
-  out[#out + 1], out[#out + 2] = atom(energy), atom(#ingredients)
-  for _, ingredient in ipairs(ingredients) do
-    assert(type(ingredient) == "table" and type(ingredient.name) == "string"
-      and finite(ingredient.amount) and ingredient.amount > 0 and ingredient.amount % 1 == 0,
-      "MIR worker recovery science entry is invalid")
-    for key in pairs(ingredient) do
-      assert(key == "name" or key == "amount", "MIR worker recovery science has an unsupported field")
-    end
-    out[#out + 1], out[#out + 2] = atom(ingredient.name), atom(ingredient.amount)
-  end
-  local names = {}
-  for key, prerequisite in pairs(prototype.prerequisites or {}) do
-    local name = type(key) == "string" and key or prerequisite and prerequisite.name
-    assert(type(name) == "string" and name ~= "" and #names < 32,
-      "MIR worker recovery prerequisite contract is invalid")
-    names[#names + 1] = name
-  end
-  table.sort(names)
-  out[#out + 1] = atom(#names)
-  for _, name in ipairs(names) do out[#out + 1] = atom(name) end
-  return table.concat(out, "|")
+  return worker_contract.fingerprint(prototype, target.id == "f200")
 end
 
 function M.matches_archived_science(value, profile)

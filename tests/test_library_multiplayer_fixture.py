@@ -1678,7 +1678,9 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           $promotion523='72F07C0C6B6BFF2D009ECABE3A25FAB0C61BF559D31D308B98C75D37BED7BEB2'
           $prerequisite523='43A3A6B12E267DBCEA76228376DC45A3CEE14F818840629BE88D7A9C6692BBC0'
           $published524='F482F073D3A5CFAFE715353291B1CD909DC64FA24300F6D63641A42F755CF535'
+          $frozen533='748D161A56629AD179FDF02E4F8EDAD9A6EEBB947E6A077D594706A31433CE30'
           $players=@(
+            @{version='5.0.20033';sha256=$frozen533}
             @{version='5.0.20025';sha256='B941F2E9C084DE3A3C61BE9AC89DDBE25C210E0FBCAE2A9662392D9B6115ECC1'}
             @{version='5.0.20024';sha256=$published524}
             @{version='5.0.20023';sha256=$prerequisite523}
@@ -1714,7 +1716,8 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           $published=Get-Content -LiteralPath 'tests/profiles/library-paired-browser-published-f200-2077.json' -Raw|ConvertFrom-Json -AsHashtable
           $current=Profile '5.0.20025' '3383B2D7D51A5DDF53022341CC6EDFA702716B3CC08A805027861E47039A64E7'
           $development=Profile '5.0.20025' '90AF4803D4D7A693CFE92840C282C0815D104DA6ADB30548AA0B6FBDEE07101D'
-          foreach($row in @(@{profile=$published;arm='published'},@{profile=$current;arm='mir5'},@{profile=$development;arm='mir5'})){
+          $frozen=Profile '5.0.20033' $frozen533
+          foreach($row in @(@{profile=$published;arm='published'},@{profile=$current;arm='mir5'},@{profile=$development;arm='mir5'},@{profile=$frozen;arm='mir5'})){
             $profile=$row.profile
             $version=$profile.mods[2].version
             $hash=$profile.archive_sha256["more-infinite-research_$version.zip"]
@@ -1771,7 +1774,7 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
         ''')
         path = (paired / "control.lua").as_posix()
         pins = (paired / "candidate-archives.lua").as_posix()
-        for version in ("5.0.20026", "5.0.20025", "5.0.20024", "5.0.20023", "5.0.20005", "5.0.20000"):
+        for version in ("5.0.20033", "5.0.20026", "5.0.20025", "5.0.20024", "5.0.20023", "5.0.20005", "5.0.20000"):
             with self.subTest(version=version):
                 self.assertEqual(boot(path, pins, version, selector), (True, None, "mir5"))
         ok, diagnostic, arm = boot(path, pins, "5.0.21026", selector)

@@ -168,19 +168,20 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             research_unit_ingredients={{name="automation-science-pack", amount=1}},
             effects={{type="change-recipe-productivity", recipe="se-low-density-structure-beryllium", change=.1}}}
           for _, mode in ipairs{{"4.7.20002", "prepare", "worker-robots-storage-4"},
-                               {"5.0.20027", "prepare-addon-change", "mir-worker-storage-default-4"}} do
+                               {"5.0.20027", "prepare-addon-change", "mir-worker-storage-default-4"},
+                               {"5.1.20000", "prepare-addon-change", "mir-worker-storage-default-4"}} do
             local version, operation, identity = mode[1], mode[2], mode[3]
             local worker = {name=identity, level=9, researched=false, saved_progress=.25,
               enabled=true, visible_when_disabled=true, research_unit_count=5125, research_unit_energy=3600,
               research_unit_ingredients={{name="automation-science-pack", amount=1}},
               prototype={max_level=4294967295, effects={{type="worker-robot-storage", modifier=1}}}}
             local force = {name="player", index=1, worker_robots_storage_bonus=8,
-              technologies={[identity]=worker, [paid_id]={level=16, researched=false, saved_progress=0}},
+              technologies={[identity]=worker, [paid_id]={level=16, researched=false, saved_progress=.27}},
               current_research=worker, research_progress=.125, research_queue={worker}}
             local game = {tick=100, tick_paused=false, forces={[1]=force},
               get_player=function() return {admin=false, print=function() end} end}
-            local callback, inspect, tick_handler
-            local env = setmetatable({game=game, storage={}, log=function() end,
+            local callback, inspect, tick_handler, message
+            local env = setmetatable({game=game, storage={}, log=function(text) message=text end,
               defines={events={on_tick=1}},
               script={active_mods={base=original.base, [mir]=version, ["space-exploration"]="0.7.57", [helper]="0.1.0"},
                 on_load=function() end, on_configuration_changed=function() end,
@@ -201,12 +202,21 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               assert(name=="research.worker_storage_checkpoint"); return checkpoint
             end
             assert(loadfile(control_path, "t", env))()
+            assert(callback, "preparation command is unavailable for " .. version)
             callback{parameter=operation, player_index=1}
             assert(inspect()==nil and not game.tick_paused)
             env.script.active_mods.extra="1.0.0"
             callback{parameter=operation}
             assert(inspect()==nil and not game.tick_paused)
             env.script.active_mods.extra=nil
+            local effect = paid_prototype.effects[1]
+            if operation=="prepare" then
+              effect.type="unlock-recipe"
+              callback{parameter=operation}
+              assert(message:find("Recipe productivity preparation unavailable.", 1, true), message)
+              assert(inspect()==nil and not game.tick_paused)
+              effect.type="change-recipe-productivity"
+            end
             callback{parameter=operation}
             local state = assert(inspect())
             assert(game.tick_paused and state.mir==version and state.formula==formula)
@@ -214,11 +224,37 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             assert(state.forces[1].queue[1]==identity and state.forces[1].bonus==8)
             if operation=="prepare" then
               assert(state.source_mods==original and state.purpose==nil and not tick_handler)
-              local families = assert(state.native_credit_source).families
+              local source = assert(state.native_credit_source)
+              assert(source.schema==1)
+              local families = source.families
               local row = assert(families.research_low_density_structure)
               assert(row.invested and row.effects["se-low-density-structure-beryllium"]==.1)
               assert(row.effects["casting-low-density-structure"]==nil and families.research_plastic==false)
               assert(row.terms.formula==paid_prototype.research_unit_count_formula and row.terms.science["automation-science-pack"]==1)
+              assert(row.completed[1]==15)
+              assert(row.detached[1].level==16 and row.detached[1].progress==.27)
+              assert(state.forces[1].queued_saved[paid_id]==nil and force.technologies[paid_id].saved_progress==.27)
+              effect.type="unlock-recipe"
+              callback{parameter=operation}
+              assert(message:find("Recipe productivity preparation unavailable.", 1, true), message)
+              assert(inspect()==state and game.tick_paused)
+              effect.type="change-recipe-productivity"
+              local alternate = force.technologies[paid_id]
+              alternate.level, alternate.researched, alternate.saved_progress = 15, true, 0
+              callback{parameter=operation}
+              local recaptured = assert(inspect()).native_credit_source.families.research_low_density_structure
+              assert(recaptured.completed[1]==15 and recaptured.detached[1]==nil)
+              effect.type="unlock-recipe"
+              alternate.name, alternate.level, alternate.researched = paid_id, 1, false
+              callback{parameter=operation}
+              local uninvested = assert(inspect())
+              assert(uninvested.native_credit_source.families.research_low_density_structure==false, message)
+              assert(uninvested.forces[1].queue[1]==identity and uninvested.forces[1].current_progress==.125)
+              force.research_queue[2]=alternate
+              callback{parameter=operation}
+              assert(message:find("Recipe productivity preparation unavailable.", 1, true), message)
+              assert(inspect()==uninvested and game.tick_paused and force.research_queue[2]==alternate)
+              force.research_queue[2]=nil
             else
               assert(state.source_mods[helper]=="0.1.0" and state.purpose=="addon-change" and type(tick_handler)=="function")
               assert(state.native_credit_source==nil)
@@ -226,8 +262,81 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             callback{parameter="cancel"}
             assert(inspect()==nil and not game.tick_paused and tick_handler==nil)
             assert(force.research_queue[1]==worker and force.research_progress==.125 and worker.saved_progress==.25)
+            if version=="5.1.20000" then
+              for _, unsupported in ipairs{"4.7.20003", "5.1.21000", "5.01.20000", "6.0.20000"} do
+                callback=nil
+                env.script.active_mods[mir]=unsupported
+                assert(loadfile(control_path, "t", env))()
+                assert(callback==nil and inspect()==nil and not game.tick_paused and tick_handler==nil)
+              end
+            end
           end
         ''', checkpoint.as_posix(), credit_contracts.as_posix(), control.as_posix())
+
+    def test_private_space_age_preparation_captures_worker_only_and_is_inactive_on_successor(self):
+        checkpoint = ROOT / "source/research/worker_storage_checkpoint.lua"
+        control = ROOT / "tools/worker_storage_preparation.lua"
+        self.lua.execute(r'''
+          local checkpoint_path, control_path = ...
+          local mir, helper = "more-infinite-research", "mir-worker-storage-preparation"
+          local original = {base="2.1.24", ["elevated-rails"]="2.1.24", quality="2.1.24",
+            recycler="2.1.24", ["space-age"]="2.1.24", [mir]="4.7.21003", editor="2.7.1"}
+          local active = {[helper]="0.1.0"}
+          for name, version in pairs(original) do active[name] = version end
+          local id = "worker-robots-storage-4"
+          local science = {{name="automation-science-pack", amount=1}}
+          local prototype = {level=4, max_level=4294967295, research_unit_count_formula="675*1.5^(L-4)",
+            research_unit_energy=3600, research_unit_ingredients=science, ignore_tech_cost_multiplier=false,
+            prerequisites={{name="worker-robots-storage-3"}},
+            effects={{type="worker-robot-storage", modifier=1, hidden=false}}}
+          local worker = {name=id, level=5, researched=false, saved_progress=0,
+            research_unit_count=1012, research_unit_energy=3600, research_unit_ingredients=science,
+            prototype=prototype, enabled=true, visible_when_disabled=false}
+          local force = {index=1, name="player", worker_robots_storage_bonus=4, technologies={[id]=worker},
+            research_queue={worker}, current_research=worker, research_progress=.375}
+          local startup = {}
+          for suffix, value in pairs({enable=true, ["cost-base"]=200, ["cost-linear-increment"]=0,
+            ["cost-growth"]=1.5, ["max-level"]=0, ["research-time"]=60, ["effect-per-level"]=1}) do
+            startup["mir-" .. suffix .. "-worker-robots-storage"] = {value=value}
+          end
+          local callback, inspect
+          local env = setmetatable({game={tick=110, tick_paused=false, forces={force}}, storage={},
+            log=function() end, settings={startup=startup}, prototypes={technology={[id]=prototype}},
+            script={active_mods=active, on_configuration_changed=function() end},
+            commands={add_command=function(name, help, command)
+              assert(name=="mir-prepare-legacy-worker" and help:find("<prepare|cancel>",1,true))
+              callback=command end},
+            remote={add_interface=function(name, entries) assert(name==helper); inspect=entries.checkpoint end}}, {__index=_G})
+          local checkpoint = assert(loadfile(checkpoint_path, "t", env))()
+          env.require = function(name)
+            if name=="profile" then return original end
+            if name=="research.worker_storage_checkpoint" then return checkpoint end
+            assert(name=="research.native_credit_contracts")
+            return {paid_family_ids=function() error("Space Age worker preparation has no recipe-credit authority") end}
+          end
+          assert(loadfile(control_path, "t", env))()
+          active.editor="2.7.2"
+          callback{parameter="prepare"}
+          assert(inspect()==nil and not env.game.tick_paused)
+          active.editor=original.editor
+          callback{parameter="prepare"}
+          local saved=assert(inspect())
+          assert(env.game.tick_paused and saved.purpose=="published473-space-age" and saved.source_mods==original)
+          assert(saved.formula==nil and saved.native_credit_source==nil and saved.fingerprint:find("worker-storage-1",1,true))
+          assert(saved.settings.enabled and saved.settings.max_level==0)
+          local frame=saved.forces[1]
+          assert(frame.enabled and not frame.visible and frame.bonus==4 and frame.current_progress==.375)
+          assert(frame.queue[1]==id and force.current_research==worker and force.research_progress==.375)
+          callback{parameter="cancel"}
+          assert(inspect()==nil and not env.game.tick_paused)
+          callback{parameter="prepare"}
+          saved=assert(inspect())
+          callback=nil
+          active[mir]="5.0.21033"
+          assert(loadfile(control_path, "t", env))()
+          assert(callback==nil and inspect().fingerprint==saved.fingerprint)
+          assert(inspect().forces[1].current_progress==saved.forces[1].current_progress)
+        ''', checkpoint.as_posix(), control.as_posix())
 
     def f110_effects(self):
         direct = json.loads((ROOT / "tests/fixtures/historical-direct-native-oracle.json").read_text(encoding="utf-8"))

@@ -1,8 +1,11 @@
-"""Independent Factorio 2.0.77 save configuration controls."""
+"""Independent controls for the supported Factorio save configurations."""
 
 from hashlib import sha256
 import json
 from pathlib import Path
+import shutil
+import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,7 +15,8 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from read_save_mod_checksums import verify_save
+from read_mod_settings_dat import decode
+from read_save_mod_checksums import inspect_save, verify_save, verify_save_log, write_saved_startup
 from build_worker_storage_preparation import build
 
 
@@ -28,6 +32,23 @@ WITNESS = {
     "more-infinite-research": {"version": "4.7.20002", "data_checksum": 457280981},
     "editor": {"version": "0.1.0", "data_checksum": 0},
 }
+STARTUP_LOG = (
+    b"   0.000 2026-11-30 15:52:27; Factorio 2.0.77 (build 84539, win64, steam, space-age)\n"
+    b"   0.495 Loading mod settings more-infinite-research 4.7.20002 (settings.lua)\n"
+    b"   0.501 Loading mod core 0.0.0 (data.lua)\n"
+    b"   0.586 Loading mod base 2.0.77 (data.lua)\n"
+    b"   0.986 Loading mod more-infinite-research 4.7.20002 (data.lua)\n"
+    b"   1.137 Loading mod more-infinite-research 4.7.20002 (data-updates.lua)\n"
+    b"   2.892 Checksum of base: 1879415942\n"
+    b"   2.892 Checksum of more-infinite-research: 457280981\n"
+    b"   2.892 Checksum of editor: 0\n"
+)
+PREPARATION_LOG_ROW = b"   2.917 Checksum of mir-worker-storage-preparation: 0\n"
+SAVED_STARTUP = (
+    b"\x05\x00\x02\0\0\0"
+    b"\x00\x03cap\x05\x00\x01\0\0\0\x00\x05value\x06\x00" + struct.pack("<q", 10)
+    + b"\x00\x05label\x05\x00\x01\0\0\0\x00\x05value\x03\0\0\0"
+)
 
 
 class SaveModChecksumControls(unittest.TestCase):
@@ -47,6 +68,168 @@ class SaveModChecksumControls(unittest.TestCase):
         result = verify_save(self.path, WITNESS)
         self.assertEqual(result["mods"], WITNESS)
         self.assertEqual(result["save_sha256"], sha256(self.path.read_bytes()).hexdigest())
+
+    def test_list_saved_mods_without_startup_log(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK)
+        original = self.path.read_bytes()
+        command = [sys.executable, "-B", str(ROOT / "tools/read_save_mod_checksums.py"),
+                   str(self.path), "--list-saved-mods"]
+        result = subprocess.run(command, check=True, capture_output=True, timeout=15)
+        self.assertEqual(json.loads(result.stdout), {
+            "engine": "2.0.77",
+            "evidence": "saved-mod-roster-only",
+            "mods": WITNESS,
+            "save_sha256": sha256(original).hexdigest(),
+        })
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_factorio_21_save_verifies_matching_roster_and_recovers_startup_settings(self):
+        for patch, revision in ((24, 1), (25, 10)):
+            with self.subTest(patch=patch):
+                engine = f"2.1.{patch}"
+                header = struct.pack("<4H", 2, 1, patch, revision) + HEADER[8:]
+                base = b"\x04base" + bytes((2, 1, patch)) + bytes.fromhex("869c0570")
+                self.write_map(header + b"\x03" + base + MIR + FIXTURE + STOCK + STOCK + SAVED_STARTUP)
+                original = self.path.read_bytes()
+                roster = WITNESS | {"base": {"version": engine, "data_checksum": 1879415942}}
+                expected = {"engine": engine, "mods": roster, "save_sha256": sha256(original).hexdigest()}
+                self.assertEqual(verify_save(self.path, roster), expected)
+                self.assertEqual(inspect_save(self.path), expected | {"evidence": "saved-mod-roster-only"})
+
+                log = self.path.with_name("startup.log")
+                log.write_bytes(STARTUP_LOG.replace(b"2.0.77", engine.encode("ascii")))
+                self.assertEqual(verify_save_log(self.path, log), expected | {
+                    "factorio_log_sha256": sha256(log.read_bytes()).hexdigest(),
+                })
+                output = self.path.with_name(f"recovered-{patch}.dat")
+                record = write_saved_startup(self.path, output)
+                self.assertEqual(record["settings_format"], "2.1.23")
+                self.assertEqual(decode(output.read_bytes()), {
+                    "engine": "2.1.23", "startup": {"cap": 10, "label": ""},
+                })
+                self.assertEqual(self.path.read_bytes(), original)
+
+    def test_factorio_21_witness_must_match_patch_and_map_revision_must_be_known(self):
+        base = b"\x04base\x02\x01\x18" + bytes.fromhex("869c0570")
+        body = HEADER[8:] + b"\x03" + base + MIR + FIXTURE + STOCK
+        self.write_map(struct.pack("<4H", 2, 1, 24, 1) + body)
+        log = self.path.with_name("startup.log")
+        log.write_bytes(STARTUP_LOG.replace(b"2.0.77", b"2.1.25"))
+        with self.assertRaisesRegex(ValueError, "save requires Factorio 2.1.24 but witness used 2.1.25"):
+            verify_save_log(self.path, log)
+
+        self.write_map(struct.pack("<4H", 2, 1, 24, 0) + body)
+        output = self.path.with_name("recovered.dat")
+        with self.assertRaisesRegex(ValueError, "unsupported Factorio map version"):
+            write_saved_startup(self.path, output)
+        self.assertFalse(output.exists())
+
+    def test_factorio_21_witness_does_not_authorize_the_factorio_20_preparation_helper(self):
+        header = struct.pack("<4H", 2, 1, 24, 1) + HEADER[8:]
+        base = b"\x04base\x02\x01\x18" + bytes.fromhex("869c0570")
+        self.write_map(header + b"\x03" + base + MIR + SE + STOCK)
+        original = self.path.read_bytes()
+        witness = self.path.with_name("witness.json")
+        witness.write_text(json.dumps({
+            "base": {"version": "2.1.24", "data_checksum": 1879415942},
+            "more-infinite-research": WITNESS["more-infinite-research"],
+            "space-exploration": {"version": "0.7.57", "data_checksum": 67305985},
+        }), encoding="utf-8")
+        output = self.path.with_name("preparation")
+        with self.assertRaisesRegex(ValueError, "predecessor on Factorio 2.0.77"):
+            build(self.path, witness, output)
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertFalse(output.exists())
+
+    def test_factorio_21_preparation_builder_pins_the_official_space_age_predecessor(self):
+        official = ("base", "elevated-rails", "quality", "space-age", "recycler")
+        witness_path = self.path.with_name("witness.json")
+        for patch, revision in ((24, 1), (25, 10)):
+            with self.subTest(patch=patch):
+                engine = f"2.1.{patch}"
+                versions = dict.fromkeys(official, engine) | {
+                    "more-infinite-research": "4.7.21003", "editor": "0.1.0",
+                }
+
+                def write_predecessor(versions):
+                    rows = bytearray()
+                    witness = {}
+                    for index, (name, version) in enumerate(versions.items(), start=1):
+                        rows.extend(bytes((len(name),)) + name.encode("ascii"))
+                        for component in map(int, version.split(".")):
+                            rows.extend(bytes((component,)) if component < 255 else b"\xff" + struct.pack("<H", component))
+                        rows.extend(struct.pack("<I", index))
+                        witness[name] = {"version": version, "data_checksum": index}
+                    header = struct.pack("<4H", 2, 1, patch, revision) + HEADER[8:]
+                    self.write_map(header + bytes((len(versions),)) + rows)
+                    witness_path.write_text(json.dumps(witness), encoding="utf-8")
+
+                write_predecessor(versions)
+                original = self.path.read_bytes()
+                output = self.path.with_name(f"prepared-{patch}")
+                record = build(self.path, witness_path, output)
+                self.assertEqual(record["original_save_sha256"], sha256(original).hexdigest())
+                with zipfile.ZipFile(record["archive"]) as package:
+                    root = "mir-worker-storage-preparation_0.1.0"
+                    info = json.loads(package.read(f"{root}/info.json"))
+                    self.assertEqual(info["factorio_version"], "2.1")
+                    operator = ">=" if engine == "2.1.24" else "="
+                    self.assertCountEqual(info["dependencies"], [
+                        *(f"{name} {operator} {engine}" for name in official), "more-infinite-research >= 4.7.21003",
+                    ])
+                    profile = package.read(f"{root}/profile.lua")
+                    self.assertIn(b'["editor"] = "0.1.0"', profile)
+                    for name in official:
+                        self.assertIn(f'["{name}"] = "{engine}"'.encode(), profile)
+                    contract = "research/worker_storage_contract.lua"
+                    self.assertEqual(package.read(f"{root}/{contract}"), (ROOT / "source" / contract).read_bytes())
+                    self.assertNotIn(f"{root}/data.lua", package.namelist())
+                self.assertEqual(self.path.read_bytes(), original)
+
+                refused = self.path.with_name(f"refused-{patch}")
+                with self.assertRaisesRegex(ValueError, "previous-formula.*only for Space Exploration"):
+                    build(self.path, witness_path, refused, "675*1.5^(L-4)")
+                for change in ({"quality": "2.1.23"}, {"space-exploration": "0.7.57"}):
+                    write_predecessor(versions | change)
+                    with self.assertRaisesRegex(ValueError, "synchronized official Space Age mods"):
+                        build(self.path, witness_path, refused)
+                self.assertFalse(refused.exists())
+
+    def test_saved_roster_refuses_ambiguous_or_incomplete_mod_table(self):
+        for suffix, message in (
+            (b"\x03" + BASE + MIR + FIXTURE + STOCK + b"\x01" + BASE, "ambiguous"),
+            (b"\xff" + BASE, "row count"),
+            (b"\x03" + BASE + MIR + FIXTURE + b"\0", "truncated"),
+        ):
+            with self.subTest(message=message):
+                self.write_map(HEADER + suffix)
+                with self.assertRaisesRegex(ValueError, message):
+                    inspect_save(self.path)
+
+    def test_write_saved_startup_keeps_original_and_existing_output(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK + STOCK + SAVED_STARTUP)
+        original = self.path.read_bytes()
+        output = self.path.with_name("recovered.dat")
+        command = [sys.executable, "-B", str(ROOT / "tools/read_save_mod_checksums.py"),
+                   str(self.path), "--write-saved-startup", str(output)]
+        result = subprocess.run(command, check=True, capture_output=True, timeout=15)
+        evidence = json.loads(result.stdout)
+        content = output.read_bytes()
+        self.assertEqual(decode(content), {"engine": "2.0.77", "startup": {"cap": 10, "label": ""}})
+        self.assertEqual(evidence["evidence"], "saved-startup-settings-only")
+        self.assertEqual(evidence["settings_sha256"], sha256(content).hexdigest())
+        self.assertEqual(evidence["save_sha256"], sha256(original).hexdigest())
+        with self.assertRaises(FileExistsError):
+            write_saved_startup(self.path, output)
+        self.assertEqual(output.read_bytes(), content)
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_write_saved_startup_refuses_incomplete_settings(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK + STOCK + SAVED_STARTUP[:-1])
+        output = self.path.with_name("recovered.dat")
+        with self.assertRaisesRegex(ValueError, "truncated"):
+            write_saved_startup(self.path, output)
+        self.assertFalse(output.exists())
 
     def test_same_version_with_different_data_checksum_refuses(self):
         self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + EDITED)
@@ -70,6 +253,47 @@ class SaveModChecksumControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one root"):
             verify_save(self.path, WITNESS)
 
+    def test_log_matches_saved_checksums_before_and_after_enabling_preparation(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK)
+        log = self.path.with_name("factorio-current.log")
+        log.write_bytes(STARTUP_LOG)
+        result = verify_save_log(self.path, log)
+        self.assertEqual(result["mods"], WITNESS)
+        self.assertEqual(result["factorio_log_sha256"], sha256(STARTUP_LOG).hexdigest())
+        with self.assertRaisesRegex(ValueError, "preparation mode"):
+            verify_save_log(self.path, log, with_preparation=True)
+        log.write_bytes(STARTUP_LOG + PREPARATION_LOG_ROW)
+        with self.assertRaisesRegex(ValueError, "preparation mode"):
+            verify_save_log(self.path, log)
+        self.assertEqual(verify_save_log(self.path, log, with_preparation=True)["mods"], WITNESS)
+
+    def test_log_rejects_changed_checksums_versions_and_incomplete_startup(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK)
+        log = self.path.with_name("factorio-current.log")
+        cases = (
+            (STARTUP_LOG.replace(b"Checksum of editor: 0", b"Checksum of editor: 4280181345"),
+             "differs from witness for editor"),
+            (STARTUP_LOG.replace(b"4.7.20002", b"4.7.20003"), "differs from witness for more-infinite-research"),
+            (STARTUP_LOG.replace(b"4.7.20002 (settings.lua)", b"4.7.20003 (settings.lua)"),
+             "conflicting loaded mod versions in log for more-infinite-research"),
+            (STARTUP_LOG.replace(b"Checksum of editor: 0", b"Checksum of injected: 0"),
+             "differs from witness for editor, injected"),
+            (STARTUP_LOG.replace(b"   2.892 Checksum of base:",
+                                 b"   1.141 Loading mod injected 1.0.0 (data.lua)\n"
+                                 b"   2.892 Checksum of base:"),
+             "unmatched loaded mod versions: injected"),
+            (STARTUP_LOG.rpartition(b"   2.892")[0], "different row count"),
+            (STARTUP_LOG.replace(b"Factorio 2.0.77", b"Factorio 2.0.78"),
+             "save requires Factorio 2.0.77 but witness used 2.0.78"),
+            (STARTUP_LOG + STARTUP_LOG, "one Factorio startup"),
+            (STARTUP_LOG + b"   2.892 Checksum of editor: 0\n", "duplicate or invalid"),
+        )
+        for contents, message in cases:
+            with self.subTest(message=message):
+                log.write_bytes(contents)
+                with self.assertRaisesRegex(ValueError, message):
+                    verify_save_log(self.path, log)
+
     def test_preparation_builder_checks_the_original_and_keeps_it_untouched(self):
         witness = dict(WITNESS)
         witness["space-exploration"] = {"version": "0.7.57", "data_checksum": 67305985}
@@ -86,6 +310,17 @@ class SaveModChecksumControls(unittest.TestCase):
         first = build(self.path, witness_path, output)
         second = build(self.path, witness_path, self.path.parent / "repeat")
         self.assertEqual(first["archive_sha256"], second["archive_sha256"])
+        log = self.path.with_name("factorio-current.log")
+        log.write_bytes(STARTUP_LOG + b"   2.892 Checksum of space-exploration: 67305985\n")
+        from_log = build(self.path, None, self.path.parent / "from-log", factorio_log=log)
+        self.assertEqual(first["archive_sha256"], from_log["archive_sha256"])
+        self.assertEqual(from_log["factorio_log_sha256"], sha256(log.read_bytes()).hexdigest())
+        staged = build(self.path, None, self.path.parent / "staged", verify_at_startup=True)
+        self.assertEqual(staged["archive_sha256"], first["archive_sha256"])
+        self.assertEqual(staged["evidence"], "pending-live-startup")
+        self.assertNotIn("factorio_log_sha256", staged)
+        with self.assertRaisesRegex(ValueError, "verified predecessor"):
+            build(self.path, None, self.path.parent / "unverified-price", "1350", verify_at_startup=True)
         self.assertEqual(first["original_save_sha256"], sha256(original).hexdigest())
         with zipfile.ZipFile(first["archive"]) as package:
             root = "mir-worker-storage-preparation_0.1.0"
@@ -105,11 +340,154 @@ class SaveModChecksumControls(unittest.TestCase):
             script = package.read(f"{root}/data.lua")
             self.assertIn(b'formula="1350*1.5^(L-4)"', script)
             self.assertIn(b'type="mod-data"', script)
+            self.assertIn(b'require("research.worker_storage_checkpoint")', script)
+            self.assertIn(b'checkpoint.decode_worker_version(mods["more-infinite-research"]) == "f200"', script)
         with self.assertRaisesRegex(ValueError, "formula"):
             build(self.path, witness_path, self.path.parent / "invalid", "113\n")
         with self.assertRaises(FileExistsError):
             build(self.path, witness_path, output)
         self.assertEqual(self.path.read_bytes(), original)
+
+    def test_local_preparation_validates_before_capturing_and_cleans_staged_inputs(self):
+        pwsh = shutil.which("pwsh")
+        if not pwsh:
+            self.skipTest("PowerShell 7 is unavailable")
+        self.write_map(HEADER + b"\x03" + BASE + MIR + SE + STOCK + SAVED_STARTUP)
+        original = self.path.read_bytes()
+        root = self.path.parent
+        ps_library = root / "tools/lib/validation"
+        ps_library.mkdir(parents=True)
+        for name in ("tools/read_save_mod_checksums.py", "tools/read_mod_settings_dat.py", "tools/write_mod_settings_dat.py",
+                     "tools/build_worker_storage_preparation.py", "tools/worker_storage_preparation.lua", "source/LICENSE",
+                     "source/research/worker_storage_checkpoint.lua", "source/research/worker_storage_contract.lua",
+                     "source/research/native_research_queue.lua", "source/research/native_credit_contracts.lua"):
+            target = root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, target)
+        bad_log = STARTUP_LOG.replace(b"Checksum of editor: 0", b"Checksum of space-exploration: 67305986")
+        (root / "wrong-checksum.log").write_bytes(bad_log + PREPARATION_LOG_ROW + b"   3.000 Starting RCON interface\n")
+        (root / "matching-checksum.log").write_bytes(
+            (root / "wrong-checksum.log").read_bytes().replace(b"67305986", b"67305985"))
+        helper = b"mir-worker-storage-preparation"
+        helper_row = bytes((len(helper),)) + helper + b"\x00\x01\x00" + bytes(4)
+        with zipfile.ZipFile(root / "sample-prepared.zip", "w") as archive:
+            archive.writestr("prepared/level.dat0", zlib.compress(
+                HEADER + b"\x04" + BASE + MIR + SE + helper_row + SAVED_STARTUP))
+        (ps_library / "LoopbackRcon.ps1").write_text(r"""
+function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands) {
+    if($Commands.Count -ne 1 -or $Commands[0] -cnotin @('/mir-prepare-legacy-worker prepare','/save mir-prepared')){
+        throw 'unexpected preparation command'
+    }
+}
+""", encoding="utf-8")
+        engine_root = root / "engine"
+        engine = engine_root / "bin/x64/factorio"
+        engine.parent.mkdir(parents=True)
+        engine.touch()
+        (engine_root / "data").mkdir()
+        (engine_root / "data/server-settings.example.json").write_text("{}", encoding="utf-8")
+        (ps_library / "DirectLibraryStartupMeasurement.ps1").write_text(r"""
+function Get-MIRImmutableInputSha256($Path) { (Get-FileHash -LiteralPath $Path).Hash }
+function Get-MIRDirectLibraryStartupEngineIdentity($FactorioBin,$EngineDataDirectory) { @{base_version='2.0.77'} }
+function New-MIRNativeProbeResourceContext($RepoRoot,$OutputRoot,[switch]$UseExactOutputRoot,
+    $ExpectedPeakMemoryMiB,$MaxNewOutputMiB,$LibraryRoot,$LinuxStoragePlanPath,$LinuxStoragePlanSha256) {
+    switch (Split-Path -Leaf $LibraryRoot) {
+        'missing' { throw 'test memory refusal' }
+        'memory' { throw 'test memory refusal' }
+        'occupied' {
+            [void][IO.Directory]::CreateDirectory($OutputRoot)
+            Set-Content -LiteralPath (Join-Path $OutputRoot 'protected-copy.zip') -Value 'other owner'
+        }
+    }
+    @{root=$OutputRoot;policy=@{}}
+}
+function Get-MIRDirectLibraryStartupArchiveHashes($LibraryDirectory,$EngineDataDirectory,$BaseRows,$MirArchive) {
+    if ((Split-Path -Leaf $LibraryDirectory) -ceq 'missing') {
+        throw 'test required archive missing'
+    }
+    @{}
+}
+function New-MIRDirectLibraryStartupConfig($Path,$EngineDataDirectory,$WriteDataDirectory) {}
+function Start-MIRLibraryActivation($LibraryDirectory,$EngineDataDirectory,$ProfilePath,$ArchiveHashes,
+    $SettingsMode,$SettingsPath,$SettingsSha256,$LibraryLock) { @{} }
+function Add-MIRNativeProbeLibraryActivation($Context,$Activation) {}
+function Assert-MIRLibraryLaunch($Activation,$FactorioBin,$Arguments,$WriteStoragePolicy) {}
+function Write-MIRNativeProbeResult($Context,$Record) {}
+function Complete-MIRLibraryActivation($Activation) {
+    Set-Content -LiteralPath (Join-Path $ctx.root 'library-restored.txt') -Value 'restored'
+}
+function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$TimeoutSeconds,$CompletionPredicate) {
+    if ((Get-FileHash -LiteralPath $working).Hash -cne $saveHash) { throw 'Missing protected working copy' }
+    if ('--start-server' -cnotin $Arguments -or '--benchmark' -cin $Arguments) { throw 'Expected one live server launch' }
+    $logFile=Join-Path $Context.root 'prepare/factorio-current.log'
+    if((Split-Path -Leaf $library) -ceq 'checksum'){
+        [IO.File]::Copy((Join-Path $repo 'wrong-checksum.log'),$logFile,$false)
+        $null=& $CompletionPredicate
+        throw 'Expected checksum refusal before RCON'
+    }
+    if((Split-Path -Leaf $library) -ceq 'verified'){
+        [IO.File]::Copy((Join-Path $repo 'matching-checksum.log'),$logFile,$false)
+        $stream=[IO.File]::Open($logFile,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
+        $writer=[IO.StreamWriter]::new($stream)
+        try {
+            if(& $CompletionPredicate){throw 'Preparation ended before capture'}
+            $writer.WriteLine('Worker research recorded.')
+            $writer.Flush()
+            if(& $CompletionPredicate){throw 'Preparation ended before saving'}
+            [IO.File]::Copy((Join-Path $repo 'sample-prepared.zip'),(Join-Path $Context.root 'prepare/saves/mir-prepared.zip'),$false)
+            $writer.WriteLine('Saving finished')
+            $writer.Flush()
+            if(-not (& $CompletionPredicate)){throw 'Closed preparation was not accepted'}
+        } finally {
+            $writer.Dispose()
+        }
+        return
+    }
+    Set-Content -LiteralPath $logFile -Value 'native refusal'
+    throw 'test native refusal'
+}
+""", encoding="utf-8")
+        for case in ("missing", "memory", "refused", "checksum", "occupied", "verified"):
+            with self.subTest(case=case):
+                archives = root / case
+                archives.mkdir()
+                output = root / f"output-{case}"
+                command = [pwsh, "-NoProfile", "-File", str(ROOT / "tools/Invoke-MIRLegacyPreparation.ps1"),
+                           "-OriginalSave", str(self.path), "-FactorioBin", str(engine),
+                           "-ArchiveLibrary", str(archives), "-OutputRoot", str(output),
+                           "-RepoRoot", str(root), "-Python", sys.executable]
+                result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+                self.assertEqual(original, self.path.read_bytes())
+                if case == "verified":
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    receipt = json.loads(result.stdout)
+                    self.assertEqual(receipt["status"], "prepared")
+                    self.assertEqual(Path(receipt["prepared_save"]).read_bytes(), (root / "sample-prepared.zip").read_bytes())
+                    self.assertTrue(Path(receipt["archive"]).is_file())
+                    self.assertFalse((output / "protected-copy.zip").exists())
+                    self.assertFalse(list(archives.glob("mir-worker-storage-preparation_*.zip")))
+                    continue
+                self.assertNotEqual(0, result.returncode)
+                if case in ("missing", "memory"):
+                    expected = "test required archive missing" if case == "missing" else "test memory refusal"
+                    self.assertIn(expected, result.stderr)
+                    self.assertFalse(output.exists())
+                    self.assertEqual([], list(archives.iterdir()))
+                    continue
+                self.assertTrue((output / "recovered-startup.dat").is_file(), result.stderr)
+                working = output / "protected-copy.zip"
+                if case in ("refused", "checksum"):
+                    expected = "test native refusal" if case == "refused" else "did not load the verified predecessor"
+                    self.assertIn(expected, result.stderr)
+                    self.assertFalse(working.exists())
+                    log = output / "prepare/factorio-current.log"
+                    self.assertIn("native refusal" if case == "refused" else "67305986", log.read_text())
+                    self.assertTrue((output / "library-restored.txt").is_file())
+                    self.assertFalse(list(output.glob("mir-worker-storage-preparation_*.zip")))
+                    self.assertFalse(list(archives.glob("mir-worker-storage-preparation_*.zip")))
+                else:
+                    self.assertEqual("other owner", working.read_text().strip())
+                    self.assertFalse((output / "prepare").exists())
 
 
 if __name__ == "__main__":
