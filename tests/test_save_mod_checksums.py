@@ -84,7 +84,7 @@ class SaveModChecksumControls(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), original)
 
     def test_factorio_21_save_verifies_matching_roster_and_recovers_startup_settings(self):
-        for patch, revision in ((24, 1), (25, 10)):
+        for patch, revision in ((23, 2), (24, 1), (25, 10)):
             with self.subTest(patch=patch):
                 engine = f"2.1.{patch}"
                 header = struct.pack("<4H", 2, 1, patch, revision) + HEADER[8:]
@@ -103,7 +103,10 @@ class SaveModChecksumControls(unittest.TestCase):
                 })
                 output = self.path.with_name(f"recovered-{patch}.dat")
                 record = write_saved_startup(self.path, output)
-                self.assertEqual(record["settings_format"], "2.1.23")
+                if patch == 23:
+                    self.assertNotIn("settings_format", record)
+                else:
+                    self.assertEqual(record["settings_format"], "2.1.23")
                 self.assertEqual(decode(output.read_bytes()), {
                     "engine": "2.1.23", "startup": {"cap": 10, "label": ""},
                 })
@@ -118,11 +121,13 @@ class SaveModChecksumControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "save requires Factorio 2.1.24 but witness used 2.1.25"):
             verify_save_log(self.path, log)
 
-        self.write_map(struct.pack("<4H", 2, 1, 24, 0) + body)
         output = self.path.with_name("recovered.dat")
-        with self.assertRaisesRegex(ValueError, "unsupported Factorio map version"):
-            write_saved_startup(self.path, output)
-        self.assertFalse(output.exists())
+        for patch, revision in ((23, 1), (24, 0)):
+            with self.subTest(patch=patch, revision=revision):
+                self.write_map(struct.pack("<4H", 2, 1, patch, revision) + body)
+                with self.assertRaisesRegex(ValueError, "unsupported Factorio map version"):
+                    write_saved_startup(self.path, output)
+                self.assertFalse(output.exists())
 
     def test_factorio_21_witness_does_not_authorize_the_factorio_20_preparation_helper(self):
         header = struct.pack("<4H", 2, 1, 24, 1) + HEADER[8:]
