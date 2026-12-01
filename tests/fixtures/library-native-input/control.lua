@@ -2,9 +2,13 @@
 -- Helper-free inputs carry the same immutable test catalogue locally; they do
 -- not activate the obsolete migration controller. Older protocols keep theirs.
 local INPUT_OBSERVER = script.active_mods["mir-fixture-mir5-library-native-input"]
-local INPUT_533 = INPUT_OBSERVER == "0.3.15"
-local MIR_533_BY_BASE = { ["2.0.77"] = "5.0.20033", ["2.1.25"] = "5.0.21033" }
-local MIR_533 = INPUT_533 and MIR_533_BY_BASE[script.active_mods.base]
+local MIR_533_BY_OBSERVER = {
+  ["0.3.15"] = { ["2.0.77"] = "5.0.20033", ["2.1.25"] = "5.0.21033" },
+  ["0.3.16"] = { ["2.1.24"] = "5.0.21033" },
+}
+local candidate_dependencies = MIR_533_BY_OBSERVER[INPUT_OBSERVER]
+local INPUT_533 = candidate_dependencies ~= nil
+local MIR_533 = INPUT_533 and candidate_dependencies[script.active_mods.base]
 local EXACT_533 = MIR_533 and script.active_mods["more-infinite-research"] == MIR_533
 local SETTINGS_API = INPUT_OBSERVER=="0.3.10" or INPUT_OBSERVER=="0.3.11" or INPUT_OBSERVER=="0.3.12" or INPUT_OBSERVER=="0.3.13" or INPUT_OBSERVER=="0.3.14"
 local settings_probe = SETTINGS_API and require("legacy-settings-search")
