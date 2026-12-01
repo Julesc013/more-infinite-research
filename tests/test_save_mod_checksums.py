@@ -423,12 +423,20 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
     }
     if((Split-Path -Leaf $library) -ceq 'verified'){
         [IO.File]::Copy((Join-Path $repo 'matching-checksum.log'),$logFile,$false)
-        if(& $CompletionPredicate){throw 'Preparation ended before capture'}
-        Add-Content -LiteralPath $logFile -Value 'Worker research recorded.'
-        if(& $CompletionPredicate){throw 'Preparation ended before saving'}
-        [IO.File]::Copy((Join-Path $repo 'sample-prepared.zip'),(Join-Path $Context.root 'prepare/saves/mir-prepared.zip'),$false)
-        Add-Content -LiteralPath $logFile -Value 'Saving finished'
-        if(-not (& $CompletionPredicate)){throw 'Closed preparation was not accepted'}
+        $stream=[IO.File]::Open($logFile,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
+        $writer=[IO.StreamWriter]::new($stream)
+        try {
+            if(& $CompletionPredicate){throw 'Preparation ended before capture'}
+            $writer.WriteLine('Worker research recorded.')
+            $writer.Flush()
+            if(& $CompletionPredicate){throw 'Preparation ended before saving'}
+            [IO.File]::Copy((Join-Path $repo 'sample-prepared.zip'),(Join-Path $Context.root 'prepare/saves/mir-prepared.zip'),$false)
+            $writer.WriteLine('Saving finished')
+            $writer.Flush()
+            if(-not (& $CompletionPredicate)){throw 'Closed preparation was not accepted'}
+        } finally {
+            $writer.Dispose()
+        }
         return
     }
     Set-Content -LiteralPath $logFile -Value 'native refusal'
