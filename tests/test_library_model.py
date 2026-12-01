@@ -985,6 +985,8 @@ class LibraryModelTests(unittest.TestCase):
             value = value:gsub(cyrillic_upper, cyrillic_lower):gsub(greek_upper, greek_lower)
             return (value:gsub("[A-Z]", function(letter) return string.char(string.byte(letter) + 32) end))
           end
+          assert(model.matches_search("Iron-Gear", "iron gear", {search_normalizer = native_lower}))
+          assert(#calls == 1, "separator-insensitive matching repeated native casefolding")
           local translated = {[id] = "Fu" .. sharp_s .. " Gr" .. lower_o .. sharp_s .. "e "
             .. upper_a .. "rger " .. upper_u .. "bung " .. cyrillic_upper .. " " .. greek_upper}
           for _, search in ipairs{
