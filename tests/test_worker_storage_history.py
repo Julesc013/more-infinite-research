@@ -6906,10 +6906,10 @@ class WorkerPrivateQueueEventContextTests(unittest.TestCase):
 
     def test_merge_during_queue_replacement_keeps_destination_settlement(self):
         for target in ("f200", "f210"):
-            for append_tail in (False, True):
-                with self.subTest(target=target, append_tail=append_tail):
+            for tail_order in ("cancelled", "before_merge", "after_merge"):
+                with self.subTest(target=target, tail_order=tail_order):
                     lua = self.world(target)
-                    lua.globals().append_tail = append_tail
+                    lua.globals().tail_order = tail_order
                     lua.execute(r"""
                       full_source(1,true);finite_entry(1);handover()
                       local f=player;local p=f.technologies[ID]
@@ -6919,15 +6919,21 @@ class WorkerPrivateQueueEventContextTests(unittest.TestCase):
                       f.research_progress=0;p.saved_progress=0
                       f.research_queue={OTHER};f.research_progress=.42
                       assert(history.on_research_event({research=f.technologies[OTHER],name=26,tick=312}))
+                      if tail_order=="before_merge" then
+                        f.research_queue={OTHER,ID,ID};f.research_progress=.42
+                      end
                       local source_index=uninvested.index
                       game.forces.uninvested=nil;writes=0
                       history.on_forces_merged({source_index=source_index,destination=f})
                       assert(writes==0 and state.forces[source_index]==nil and state.forces[f.index]==record)
                       assert(record.queue_tick==312 and record.limit==limit and history.prepared_queue_pending())
 
-                      if append_tail then f.research_queue={OTHER,ID,ID};f.research_progress=.42 end
+                      if tail_order=="after_merge" then
+                        f.research_queue={OTHER,ID,ID};f.research_progress=.42
+                      end
                       history.on_prepared_queue_tick({tick=313})
                       assert(not history.prepared_queue_pending() and record.queue_tick==nil)
+                      local append_tail=tail_order~="cancelled"
                       assert(p.enabled==append_tail and record.pending==append_tail)
                       if append_tail then
                         assert(#f.research_queue==2 and f.research_queue[2].name==ID and record.limit==limit)
