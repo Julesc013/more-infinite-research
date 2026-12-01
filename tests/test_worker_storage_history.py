@@ -4448,6 +4448,17 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             "missing witness": ("script.active_mods[helper]=nil", "addon predecessor is unverified"),
             "changed add-on": ('event.mod_changes.EditorExtensions={old_version="2.7.0",new_version="2.7.1"}',
                                 "different mod-change event"),
+            "next engine patch": ("", None),
+            "next engine patch missing event": ('event.mod_changes.quality=nil', "different mod-change event"),
+            "next engine patch mismatched event": ('event.mod_changes.recycler.old_version="2.1.23"',
+                                                   "different mod-change event"),
+            "next engine patch missing official mod": ('script.active_mods["elevated-rails"]=nil',
+                                                        "mod selection changed"),
+            "next engine patch changed add-on": ('script.active_mods.EditorExtensions="2.7.2"',
+                                                 "mod selection changed"),
+            "next engine patch unknown destination": ('script.active_mods.base="2.1.26"', "mod selection changed"),
+            "next engine patch changed price": ("saved.settings.base_cost=saved.settings.base_cost+1",
+                                                "Space Age worker terms or startup settings changed"),
             "changed worker prerequisite": ('''
                 for _,id in ipairs{CANONICAL,ORDINARY} do
                   prototypes.technology[id].prerequisites={["worker-robots-storage-3"]={name="worker-robots-storage-3"}}
@@ -4521,6 +4532,12 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   end}
                   local event=older_event("4.7.21003")
                   event.mod_startup_settings_changed=true
+                  if checkpoint_case:find("next engine patch",1,true) == 1 then
+                    for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
+                      script.active_mods[name]="2.1.25"
+                      event.mod_changes[name]={old_version="2.1.24",new_version="2.1.25"}
+                    end
+                  end
                 ''' + mutation + r'''
                   local before=all_frames()
                   writes=0
