@@ -1906,7 +1906,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       end
                     ''')
 
-    def _prepared_se_credit_world(self):
+    def _prepared_se_credit_world(self, level=16):
+        self.lua.globals().se_level = level
         self.lua.execute(r'''
           local lds, processing = "research_low_density_structure", "research_processing_unit"
           local cast = "casting-low-density-structure"
@@ -1916,7 +1917,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           }
           reload_credits({base="2.0.77",["space-exploration"]="0.7.57",
             ["more-infinite-research"]="5.0.20031"}, "f200", nil, "5.0.20031")
-          force = make_collected_force(1,16,{
+          force = make_collected_force(1,se_level,{
             [key(lds,"low-density-structure")]=true,[key(lds,cast)]=true,
             [key(processing,"se-processing-unit-holmium")]=true,
           },false)
@@ -1927,6 +1928,84 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           event={mod_startup_settings_changed=false,mod_changes={
             ["more-infinite-research"]={old_version="4.7.20002",new_version="5.0.20031"}}}
         ''')
+
+    def test_se_first_unfinished_public_work_requires_the_predecessor_terms(self):
+        for case in ("empty", "queued", "active", "parked", "startup-changed", "provider-changed"):
+            with self.subTest(case=case):
+                self.setUp()
+                self._prepared_se_credit_world(level=1)
+                self.lua.globals().work_case = case
+                self.lua.execute(r'''
+                  local family = "research_low_density_structure"
+                  local recipe = "low-density-structure"
+                  local main = force.technologies["recipe-prod-"..family.."-1"]
+                  local foreign = force.technologies.foreign
+                  local prototype = main.prototype
+                  prototype.research_unit_count_formula = "8000*2^(L-1)"
+                  prototype.research_unit_energy = 3600
+                  prototype.ignore_tech_cost_multiplier = false
+                  prototype.research_unit_ingredients = {{name="test",amount=1}}
+                  prepared.families.research_processing_unit.invested = false
+                  if work_case == "queued" then
+                    force.research_queue = {foreign,main}
+                    force.current_research = foreign
+                  elseif work_case == "parked" then
+                    main.saved_progress = .27
+                    prepared.families[family].detached = {[force.index]={level=1,progress=.27}}
+                  elseif work_case ~= "empty" then
+                    force.research_queue = {main,foreign}
+                    force.current_research = main
+                    force.research_progress = .25
+                  end
+                  event.mod_startup_settings_changed = work_case == "startup-changed"
+                  if work_case == "provider-changed" then
+                    script.active_mods["space-exploration"] = "0.7.58"
+                    event.mod_changes["space-exploration"] = {old_version="0.7.57",new_version="0.7.58"}
+                  end
+                  local queue, current = force.research_queue, force.current_research
+                  local active, parked = force.research_progress, main.saved_progress
+                  local function assert_work_kept()
+                    assert(main.level == 1 and not main.researched and main.saved_progress == parked)
+                    assert(force.research_queue == queue and force.current_research == current
+                      and force.research_progress == active)
+                    no_foreign_write(force)
+                  end
+                  local function assert_no_writes()
+                    assert(next(storage) == nil)
+                    for _, state in pairs(force._states) do
+                      assert(state.writes.level == 0 and state.writes.enabled == 0)
+                    end
+                    assert_work_kept()
+                  end
+                  local ok, result = pcall(native_credits.preflight_family_transition,event)
+                  assert_no_writes()
+                  if work_case == "empty" then
+                    assert(ok,result)
+                    native_credits.on_configuration_changed(event,result)
+                    assert_work_kept()
+                    close(own_contribution(force,family,recipe),0)
+                    return
+                  end
+                  assert(not ok and tostring(result):find("unknown first paid mask",1,true),
+                    "unwitnessed public work passed: "..tostring(result))
+                  local recovery = tostring(result):find("Preparing a Space Exploration save",1,true)
+                  if work_case == "startup-changed" or work_case == "provider-changed" then
+                    assert(recovery == nil)
+                    return
+                  end
+                  assert(recovery)
+                  prototype.research_unit_count_formula = "16000*2^(L-1)"
+                  ok, result = pcall(native_credits.preflight_family_transition,event,nil,nil,prepared)
+                  assert(not ok and tostring(result):find("prepared unfinished recipe research terms differ",1,true),
+                    tostring(result))
+                  assert_no_writes()
+                  prototype.research_unit_count_formula = "8000*2^(L-1)"
+                  local plan = native_credits.preflight_family_transition(event,nil,nil,prepared)
+                  assert_no_writes()
+                  native_credits.on_configuration_changed(event,plan)
+                  assert_work_kept()
+                  close(own_contribution(force,family,recipe),0)
+                ''')
 
     def test_prepared_se_masks_keep_casting_credit_only_when_the_source_earned_it(self):
         for paid_casting in (False, True):
