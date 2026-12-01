@@ -270,6 +270,20 @@ Probes claiming the complete loaded-mod selection check its observability before
 
 ## Prepare a witnessed legacy worker save
 
+Use an existing MIR source checkout that contains `tools/Invoke-MIRLegacyPreparation.ps1`. The 5.0.32 release archives predate this command. The recovery source is public and available without a GitHub account.
+
+If Git is installed, run these commands in PowerShell 7 to fetch the pinned recovery sources without checking out the test fixtures or evidence.
+
+```powershell
+git clone --branch dev --depth 1 --no-tags --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
+git -C mir-recovery fetch --depth 1 --no-tags --filter=blob:none origin 7b83fae4bdbe02145198cea55e40353bb09f2eb8
+git -C mir-recovery switch --detach FETCH_HEAD
+git -C mir-recovery sparse-checkout set tools source/research
+Set-Location mir-recovery
+```
+
+If you prefer a ZIP download, extract the [same pinned source snapshot](https://codeload.github.com/Julesc013/more-infinite-research/zip/7b83fae4bdbe02145198cea55e40353bb09f2eb8) into a writable folder and open that folder in PowerShell 7. The full source download is about 122 MiB.
+
 To prepare the copy locally, run the command below with PowerShell 7 and Python 3.11 or later. Check the interpreter with `python --version`. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
 
 ```powershell
@@ -286,7 +300,7 @@ For a prepared Space Age save, keep the original Factorio patch or move from 2.1
 
 On the verified development route, finish the transferred active worker level and save the 2.1.25 upgrade before disabling the preparation mod. Open a separate copy with the same settings and remaining mods. Check the cargo bonus, unfinished research and queue, then save and reload the copy before adopting it. [Space Age replay](progress.md#factorio-21-prepared-worker-upgrade-and-helper-removal)
 
-For Space Exploration, follow the [support guide's preparation and upgrade steps](support.md#preparing-a-space-exploration-save). The verified published 5.0.32 casting route kept the preparation mod enabled until ordinary labs finished the transferred level, then saved before removing the mod. [Published casting replay](progress.md#local-preparation-of-the-protected-foundry-save) · [Development replay for uncapped worker research](progress.md#current-local-preparation-and-helper-removal-for-uncapped-worker-research)
+For Space Exploration, follow the [support guide's preparation and upgrade steps](support.md#preparing-a-space-exploration-save). The published 5.0.32 recipe replay supports removing the helper after ordinary completion or while the transferred recipe progress is parked. Some unfinished older-price worker cargo research requires the helper until its own transfer settles. [Published casting replay](progress.md#local-preparation-of-the-protected-foundry-save) · [Cancellation and helper removal](progress.md#cancelling-prepared-recipe-research-and-removing-the-helper) · [Development replay for uncapped worker research](progress.md#current-local-preparation-and-helper-removal-for-uncapped-worker-research)
 
 ### Manual preparation
 
