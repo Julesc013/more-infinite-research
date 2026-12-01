@@ -1022,7 +1022,7 @@ class LibraryModelTests(unittest.TestCase):
             .."Friendly primary Friendly secondary Friendly alternate"}
           for _, labels in ipairs{{},translated} do
             for _, search in ipairs{
-              "secondary-stable-route", "SECONDARY_STABLE_ROUTE", "alternate unlock route"
+              "secondary-stable-route", "SECONDARY_STABLE_ROUTE", "secondary  --stable_   route", "alternate unlock route"
             } do
               local rows = model.rows(force,declared,{search=search},labels)
               assert(#rows==1 and rows[1].id==id,
@@ -1031,6 +1031,8 @@ class LibraryModelTests(unittest.TestCase):
                 and rows[1].effects==nil and rows[1].recipe_benefits==nil,
                 "search must not copy selected detail into every list row")
             end
+            assert(#model.rows(force,declared,{search="unknown stable route"},labels)==0,
+              "a matching final search term must still check the whole query")
           end
           assert(force.research_queue==queue and #queue==1 and queue[1]==native
             and force.current_research==native and force.research_progress==.37
