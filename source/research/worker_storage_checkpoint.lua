@@ -40,7 +40,7 @@ function M.native_queue(force)
   return native_queue.validate(force.research_queue, 1000)
 end
 
-local function work_terms(technology)
+function M.work_terms(technology)
   local terms = {technology.research_unit_count, technology.research_unit_energy}
   require_frame(type(terms[1]) == "number" and terms[1] > 0 and type(terms[2]) == "number" and terms[2] > 0,
     "native research price or time is unavailable on " .. technology.name)
@@ -63,7 +63,7 @@ local function worker_terms(technology)
   require_frame(effect and effect.type == "worker-robot-storage" and type(effect.modifier) == "number"
     and prototype.max_level == 4294967295 and technology.level >= 4 and not technology.researched,
     "the public worker is not an infinite native worker4")
-  local terms = work_terms(technology)
+  local terms = M.work_terms(technology)
   terms[#terms + 1] = effect.modifier
   return terms
 end
@@ -85,7 +85,7 @@ function M.capture(read_saved_progress, identity, preserve_flags)
       require_frame(M.valid_progress(prior), "invalid native queued progress")
       queue[index], parked[name] = name, prior
       if name ~= identity and (prior > 0 or current and current.name == name and fraction > 0) then
-        paid[name] = {level=technology.level, terms=work_terms(technology)}
+        paid[name] = {level=technology.level, terms=M.work_terms(technology)}
       end
     end
     local worker_progress = read_saved_progress(force, worker) or 0
@@ -342,6 +342,17 @@ function M.restore_frame(saved, force, native, equal, planned_bonus)
     require_frame(native.saved_progress == row.saved_progress and native.current_progress == row.current_progress
       and equal(row.queue, native.queue) and equal(row.queued_saved, native.queued_saved),
       "same-engine checkpoint progress or queue changed on " .. force.name)
+    if saved.mir == M.legacy_mir and saved.native_credit_source ~= nil then
+      -- An unchanged fraction, including zero for queued research, does not
+      -- establish that the original force's native quote survived.
+      for name, paid in pairs(row.paid) do
+        local technology = force.technologies[name]
+        local count = type(paid) == "table" and type(paid.terms) == "table" and paid.terms[1]
+        require_frame(type(count) == "number" and count > 0 and count % 1 == 0
+          and technology and paid.level == technology.level and count == technology.research_unit_count,
+          "prepared research price changed on " .. force.name .. ": " .. name)
+      end
+    end
   end
   require_frame(native.saved_progress == 0 or native.saved_progress == row.saved_progress,
     "surviving worker progress changed on " .. force.name)
@@ -365,7 +376,7 @@ function M.restore_frame(saved, force, native, equal, planned_bonus)
     if name ~= WORKER and (parked > 0 or active > 0) and (worker_queued or space_age) then
       local paid = row.paid[name]
       require_frame(type(paid) == "table" and paid.level == technology.level
-        and equal(paid.terms, work_terms(technology)), "queued research price changed on " .. force.name .. ": " .. name)
+        and equal(paid.terms, M.work_terms(technology)), "queued research price changed on " .. force.name .. ": " .. name)
     end
   end
   require_frame(index == #native.queue + 1, "surviving queue order changed on " .. force.name)
@@ -417,7 +428,7 @@ function M.restore_addon_change_frame(saved, force, native, holder, equal, plann
     if name ~= ORDINARY and (parked > 0 or native.current == name and native.current_progress > 0) then
       local technology = force.technologies[name]
       require_frame(type(paid) == "table" and technology and technology.level == paid.level
-        and equal(paid.terms, work_terms(technology)),
+        and equal(paid.terms, M.work_terms(technology)),
         "prepared queued research terms changed on " .. force.name .. ": " .. name)
     end
   end

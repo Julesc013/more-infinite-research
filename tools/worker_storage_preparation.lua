@@ -44,6 +44,9 @@ local function capture_recipe_work(forces, id)
       "MIR cannot record the original recipe progress on " .. id)
     completed[index] = current.level - 1 + (current.researched and 1 or 0)
     if progress > 0 and not queued then detached[index] = {level=current.level, progress=progress} end
+    if (progress > 0 or queued) and frame.paid[id] == nil then
+      frame.paid[id] = {level=current.level, terms=checkpoint.work_terms(current)}
+    end
     invested = invested or completed[index] > 0 or progress > 0 or queued
   end
   return invested, completed, detached
