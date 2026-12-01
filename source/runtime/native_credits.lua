@@ -609,9 +609,9 @@ local function family_failure_detail(force, descriptor, scope, rejection)
     .. table.concat(fields, "; ") .. "]"
 end
 
-local function family_observations(force)
+local function family_observations(force, selected)
   local out, scopes, by_main = {}, {}, {}
-  for _, descriptor in ipairs(DESCRIPTORS) do
+  for _, descriptor in ipairs(selected or DESCRIPTORS) do
     if descriptor.collected then
       local scope = scopes[descriptor.main_id]
       if scope == nil then
@@ -1353,24 +1353,28 @@ function M.on_research_finished(event)
   local force = research and research.force
   if not pending_active or selected == nil or not valid_force(force) then return false end
   local records = records_for(force, false)
-  validate_records(records)
+  if records == nil then return false end
+  local pending = false
+  for _, descriptor in ipairs(selected) do
+    local record = records[descriptor.key]
+    if record and record.private and record.pending > 0 then pending = true; break end
+  end
+  if not pending then return false end
+
   local plans = {}
-  for _, observation in ipairs(family_observations(force)) do
-    local descriptor = observation.descriptor
-    if descriptor.main_id == research.name then
-      local record = records and records[descriptor.key]
-      if record and record.private and record.pending > 0 then
-        if not same_basis(previous_basis(record,observation),observation.basis) then
-          family_failure("unfinished recipe-vector basis changed")
-        end
-        if record.offset ~= observation.offset then family_failure("unfinished carrier state was changed") end
-        local delta = observation.completed - record.completed
-        if delta < 0 or delta > 1 then family_failure("unfinished native completion differs from one level") end
-        if delta == 1 then
-          local offset = record.offset + (record.payable and 1 or 0) - (observation.included and 1 or 0)
-          if not integer(offset) or math.abs(offset) >= UINT32_MAX then family_failure("unfinished credit exceeds native levels") end
-          plans[#plans + 1] = {observation=observation, record=record, offset=offset}
-        end
+  for _, observation in ipairs(family_observations(force, selected)) do
+    local record = records[observation.descriptor.key]
+    if record and record.private and record.pending > 0 then
+      if not same_basis(previous_basis(record,observation),observation.basis) then
+        family_failure("unfinished recipe-vector basis changed")
+      end
+      if record.offset ~= observation.offset then family_failure("unfinished carrier state was changed") end
+      local delta = observation.completed - record.completed
+      if delta < 0 or delta > 1 then family_failure("unfinished native completion differs from one level") end
+      if delta == 1 then
+        local offset = record.offset + (record.payable and 1 or 0) - (observation.included and 1 or 0)
+        if not integer(offset) or math.abs(offset) >= UINT32_MAX then family_failure("unfinished credit exceeds native levels") end
+        plans[#plans + 1] = {observation=observation, record=record, offset=offset}
       end
     end
   end
