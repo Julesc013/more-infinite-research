@@ -278,13 +278,13 @@ If Git is installed, run these commands in PowerShell 7 to fetch the pinned reco
 
 ```powershell
 git clone --branch dev --depth 1 --no-tags --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
-git -C mir-recovery fetch --depth 1 --no-tags --filter=blob:none origin 618dbdf0f811d6cb8acb17cb45dfa682a5723592
+git -C mir-recovery fetch --depth 1 --no-tags --filter=blob:none origin f3128359bcd7f1b454639cd4bdbd693cdfa0c9c6
 git -C mir-recovery switch --detach FETCH_HEAD
 git -C mir-recovery sparse-checkout set tools source/research
 Set-Location mir-recovery
 ```
 
-If you prefer a ZIP download, extract the [same pinned source snapshot](https://codeload.github.com/Julesc013/more-infinite-research/zip/618dbdf0f811d6cb8acb17cb45dfa682a5723592) into a writable folder and open that folder in PowerShell 7. The full source download is about 122 MiB.
+If you prefer a ZIP download, extract the same pinned source snapshot into a writable folder and open that folder in PowerShell 7. The full source download is about 122 MiB. [Download the pinned source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/f3128359bcd7f1b454639cd4bdbd693cdfa0c9c6)
 
 To prepare the copy locally, run the command below with PowerShell 7 and Python 3.11 or later. Check the interpreter with `python --version`. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
 
