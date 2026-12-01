@@ -244,6 +244,17 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               callback{parameter=operation}
               local recaptured = assert(inspect()).native_credit_source.families.research_low_density_structure
               assert(recaptured.completed[1]==15 and recaptured.detached[1]==nil)
+              effect.type="unlock-recipe"
+              alternate.name, alternate.level, alternate.researched = paid_id, 1, false
+              callback{parameter=operation}
+              local uninvested = assert(inspect())
+              assert(uninvested.native_credit_source.families.research_low_density_structure==false, message)
+              assert(uninvested.forces[1].queue[1]==identity and uninvested.forces[1].current_progress==.125)
+              force.research_queue[2]=alternate
+              callback{parameter=operation}
+              assert(message:find("Recipe productivity preparation unavailable.", 1, true), message)
+              assert(inspect()==uninvested and game.tick_paused and force.research_queue[2]==alternate)
+              force.research_queue[2]=nil
             else
               assert(state.source_mods[helper]=="0.1.0" and state.purpose=="addon-change" and type(tick_handler)=="function")
               assert(state.native_credit_source==nil)
