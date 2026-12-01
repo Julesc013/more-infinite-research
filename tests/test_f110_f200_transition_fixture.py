@@ -176,7 +176,8 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               research_unit_ingredients={{name="automation-science-pack", amount=1}},
               prototype={max_level=4294967295, effects={{type="worker-robot-storage", modifier=1}}}}
             local force = {name="player", index=1, worker_robots_storage_bonus=8,
-              technologies={[identity]=worker, [paid_id]={level=16, researched=false, saved_progress=.27}},
+              technologies={[identity]=worker, [paid_id]={name=paid_id, level=16, researched=false, saved_progress=.27,
+                research_unit_count=128, research_unit_energy=3600, research_unit_ingredients=paid_prototype.research_unit_ingredients}},
               current_research=worker, research_progress=.125, research_queue={worker}}
             local game = {tick=100, tick_paused=false, forces={[1]=force},
               get_player=function() return {admin=false, print=function() end} end}
@@ -233,6 +234,8 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               assert(row.terms.formula==paid_prototype.research_unit_count_formula and row.terms.science["automation-science-pack"]==1)
               assert(row.completed[1]==15)
               assert(row.detached[1].level==16 and row.detached[1].progress==.27)
+              local quote = state.forces[1].paid[paid_id]
+              assert(quote.level==16 and quote.terms[1]==128 and quote.terms[2]==3600)
               assert(state.forces[1].queued_saved[paid_id]==nil and force.technologies[paid_id].saved_progress==.27)
               effect.type="unlock-recipe"
               callback{parameter=operation}
@@ -242,8 +245,10 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               local alternate = force.technologies[paid_id]
               alternate.level, alternate.researched, alternate.saved_progress = 15, true, 0
               callback{parameter=operation}
-              local recaptured = assert(inspect()).native_credit_source.families.research_low_density_structure
+              local completed = assert(inspect())
+              local recaptured = completed.native_credit_source.families.research_low_density_structure
               assert(recaptured.completed[1]==15 and recaptured.detached[1]==nil)
+              assert(completed.forces[1].paid[paid_id]==nil)
               effect.type="unlock-recipe"
               alternate.name, alternate.level, alternate.researched = paid_id, 1, false
               callback{parameter=operation}
@@ -254,6 +259,11 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               callback{parameter=operation}
               assert(message:find("Recipe productivity preparation unavailable.", 1, true), message)
               assert(inspect()==uninvested and game.tick_paused and force.research_queue[2]==alternate)
+              effect.type="change-recipe-productivity"
+              callback{parameter=operation}
+              local queued = assert(inspect())
+              assert(queued.forces[1].queued_saved[paid_id]==0)
+              assert(queued.forces[1].paid[paid_id].level==1 and queued.forces[1].paid[paid_id].terms[1]==128)
               force.research_queue[2]=nil
             else
               assert(state.source_mods[helper]=="0.1.0" and state.purpose=="addon-change" and type(tick_handler)=="function")
@@ -272,6 +282,55 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             end
           end
         ''', checkpoint.as_posix(), credit_contracts.as_posix(), control.as_posix())
+
+    def test_prepared_space_exploration_rechecks_recorded_quotes_without_queued_worker(self):
+        checkpoint = ROOT / "source/research/worker_storage_checkpoint.lua"
+        self.lua.execute(r'''
+          local path = ...
+          local recipe_id = "recipe-prod-research_low_density_structure-1"
+          local worker_id = "worker-robots-storage-4"
+          local science = {{name="automation-science-pack", amount=1}}
+          local worker = {name=worker_id, level=4, researched=false, saved_progress=0,
+            research_unit_count=675, research_unit_energy=3600, research_unit_ingredients=science,
+            prototype={max_level=4294967295, effects={{type="worker-robot-storage", modifier=1}}}}
+          local recipe = {name=recipe_id, level=1, researched=false, research_unit_count=128,
+            research_unit_energy=3600, research_unit_ingredients=science}
+          local force = {name="player", index=1, worker_robots_storage_bonus=3, research_progress=0,
+            technologies={[worker_id]=worker,[recipe_id]=recipe}}
+          local env = setmetatable({game={tick=100, tick_paused=true, forces={force}},
+            script={active_mods={["more-infinite-research"]="4.7.20002"}}}, {__index=_G})
+          local checkpoint = assert(loadfile(path,"t",env))()
+          local function equal(a,b)
+            if a==b then return true end
+            if type(a)~="table" or type(b)~="table" then return false end
+            for name,value in pairs(a) do if not equal(value,b[name]) then return false end end
+            for name in pairs(b) do if a[name]==nil then return false end end
+            return true
+          end
+          for _, queued in ipairs{true,false} do
+            recipe.saved_progress=queued and 0 or .25
+            recipe.research_unit_count=128
+            force.research_queue=queued and {recipe} or {}
+            force.current_research=queued and recipe or nil
+            local saved=checkpoint.capture(function(_, technology) return technology.saved_progress end)
+            saved.formula="675*1.5^(L-4)"
+            saved.native_credit_source={schema=1,families={}}
+            local frame=saved.forces[1]
+            frame.paid[recipe_id]={level=1,terms={128,3600,"automation-science-pack",1}}
+            local native={technology=worker,next_level=4,researched=false,current_progress=0,
+              saved_progress=0,queue=frame.queue,queued_saved=frame.queued_saved,
+              current=queued and recipe_id or nil}
+            assert(checkpoint.restore_frame(saved,force,native,equal)==native)
+            recipe.research_unit_count=8000
+            local ok, message=pcall(checkpoint.restore_frame,saved,force,native,equal)
+            assert(not ok and tostring(message):find("prepared research price changed",1,true), tostring(message))
+            assert(recipe.saved_progress==(queued and 0 or .25) and frame.paid[recipe_id].terms[1]==128)
+            -- Older helpers recorded neither detached nor zero-progress quotes.
+            frame.paid[recipe_id]=nil
+            recipe.research_unit_count=128
+            assert(checkpoint.restore_frame(saved,force,native,equal)==native)
+          end
+        ''', checkpoint.as_posix())
 
     def test_private_space_age_preparation_captures_worker_only_and_is_inactive_on_successor(self):
         checkpoint = ROOT / "source/research/worker_storage_checkpoint.lua"
