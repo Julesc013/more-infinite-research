@@ -2,6 +2,9 @@
 -- the source copy is available. Factorio can discard work during conversion.
 local native_queue = require("research.native_research_queue")
 local worker_contract = require("research.worker_storage_contract")
+local mod_data = prototypes and prototypes.mod_data
+local prepared_recipe_work = mod_data and mod_data["mir-prepared-recipe-work"]
+local credit_contracts = prepared_recipe_work and require("research.native_credit_contracts")
 local M = {key="mir_worker_storage_engine_checkpoint", source_base="1.1.110",
   legacy_mir="4.7.20002", canonical_worker="worker-robots-storage-4", ordinary_worker="mir-worker-storage-default-4"}
 local MIR, WORKER, ORDINARY = "more-infinite-research", M.canonical_worker, M.ordinary_worker
@@ -54,6 +57,21 @@ function M.work_terms(technology)
     terms[#terms + 1] = ingredient.amount
   end
   return terms
+end
+
+local function verify_prepared_recipe_holders(force, paid, equal)
+  if not prepared_recipe_work then return end
+  for _, quote in ipairs(prepared_recipe_work.data.quotes) do
+    if quote.force == force.index then
+      local original = paid[quote.id]
+      local name = credit_contracts.prepared_work_id(quote.id, force.index)
+      local holder = force.technologies[name]
+      require_frame(original and original.level == quote.level and equal(original.terms, quote.terms)
+        and holder and not holder.researched and not holder.enabled and holder.saved_progress == 0
+        and #(holder.prototype.effects or {}) == 0 and equal(original.terms, M.work_terms(holder)),
+        "prepared recipe holder does not match the original quote on " .. force.name .. ": " .. quote.id)
+    end
+  end
 end
 
 local function worker_terms(technology)
@@ -343,6 +361,7 @@ function M.restore_frame(saved, force, native, equal, planned_bonus)
       and equal(row.queue, native.queue) and equal(row.queued_saved, native.queued_saved),
       "same-engine checkpoint progress or queue changed on " .. force.name)
     if saved.mir == M.legacy_mir and saved.native_credit_source ~= nil then
+      verify_prepared_recipe_holders(force, row.paid, equal)
       -- An unchanged fraction, including zero for queued research, does not
       -- establish that the original force's native quote survived.
       for name, paid in pairs(row.paid) do

@@ -151,6 +151,7 @@ $lease=[IO.File]::Open((Join-Path $library '.mir-library.lock'),'OpenOrCreate','
 $installed=$null
 $workingCreated=$false
 $package=$null
+$deliveryPackage=$null
 $verified=$false
 try{
   [void][IO.Directory]::CreateDirectory($ctx.root)
@@ -220,6 +221,16 @@ try{
   if($preparedRoster.settings_sha256.ToUpperInvariant() -cne $settingsHash){
     throw 'The prepared save changed the predecessor startup settings. Keep using the original save.'
   }
+  $deliveryPackage=$package
+  $quotes=Join-Path $prepareDir 'script-output/mir-prepared-recipe-work.json'
+  if(Test-Path -LiteralPath $quotes -PathType Leaf){
+    $deliveryPackage=Invoke-PreparationPython $builder @($original.FullName,'--factorio-log',
+      (Join-Path $prepareDir 'factorio-current.log'),'--recipe-work',$quotes,'--output-directory',
+      (Join-Path $ctx.root 'successor-helper'))
+    if($deliveryPackage.original_save_sha256.ToUpperInvariant() -cne $saveHash){
+      throw 'The original save changed before packaging the successor helper.'
+    }
+  }
   $verified=$true
 }finally{
   try{
@@ -232,16 +243,22 @@ try{
       try{
         if($workingCreated){Remove-Item -LiteralPath $working -ErrorAction Stop}
       }finally{
-        if(-not $verified -and $null-ne$package){
+        if($null-ne$package -and (-not $verified -or $deliveryPackage.archive -cne $package.archive)){
           if((Get-MIRImmutableInputSha256 -Path $package.archive) -cne $helperHash){throw 'The staged helper changed before cleanup.'}
           Remove-Item -LiteralPath $package.archive -ErrorAction Stop
+        }
+        if(-not $verified -and $null-ne$deliveryPackage -and $deliveryPackage.archive -cne $package.archive){
+          if((Get-MIRImmutableInputSha256 -Path $deliveryPackage.archive) -cne $deliveryPackage.archive_sha256.ToUpperInvariant()){
+            throw 'The successor helper changed before cleanup.'
+          }
+          Remove-Item -LiteralPath $deliveryPackage.archive -ErrorAction Stop
         }
       }
     }
   }
 }
 $receipt=[ordered]@{kind='MIRLegacyPreparationResultV1';status='prepared';original_sha256=$saveHash;
-  archive=$package.archive;archive_sha256=$helperHash;prepared_save=$prepared;
+  archive=$deliveryPackage.archive;archive_sha256=$deliveryPackage.archive_sha256.ToUpperInvariant();prepared_save=$prepared;
   prepared_sha256=$preparedRoster.save_sha256.ToUpperInvariant();startup_settings=$settings;startup_sha256=$settingsHash}
 Write-MIRNativeProbeResult -Context $ctx -Record $receipt
 $receipt | ConvertTo-Json -Compress

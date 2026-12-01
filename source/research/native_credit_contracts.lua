@@ -76,6 +76,34 @@ function M.paid_family_terms(prototype)
   return {formula=formula, energy=energy, ignore_price=ignore_price, science=science}
 end
 
+function M.prepared_work_id(id, force)
+  return "mir-prepared-" .. id .. "-force-" .. force .. "-paid"
+end
+
+-- The preparation helper supplies the per-force scalar from the verified
+-- original runtime. A holder ignores the map multiplier because the scalar
+-- already includes it. MIR applies rights only when the live force claims it.
+function M.append_prepared_work(technologies, quotes)
+  assert(type(quotes) == "table", "MIR prepared recipe quotes are unavailable")
+  local supported, ordinary = {}, {}
+  for _, id in pairs(M.paid_family_ids()) do supported[id] = true end
+  for _, technology in ipairs(technologies) do
+    if supported[technology.name] and not technology.hidden then ordinary[technology.name] = technology end
+  end
+  for _, quote in ipairs(quotes) do
+    local source = ordinary[quote.id]
+    assert(source, "MIR prepared recipe research has no current public owner")
+    local terms, ingredients = quote.terms, {}
+    for index = 3, #terms, 2 do ingredients[#ingredients + 1] = {terms[index], terms[index + 1]} end
+    technologies[#technologies + 1] = {type="technology", name=M.prepared_work_id(source.name, quote.force),
+      enabled=false, visible_when_disabled=false, ignore_tech_cost_multiplier=true,
+      icon=source.icon, icons=source.icons, icon_size=source.icon_size,
+      localised_name=source.localised_name or {"technology-name." .. source.name},
+      localised_description=source.localised_description,
+      unit={count=terms[1], time=terms[2] / 60, ingredients=ingredients}}
+  end
+end
+
 function M.published_beta_base_paid_recipe_sets()
   local out = {}
   for family, recipe in pairs(PUBLISHED_BETA_BASE_RECIPES) do out[family] = {[recipe]=true} end

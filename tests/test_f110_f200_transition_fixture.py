@@ -181,8 +181,12 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               current_research=worker, research_progress=.125, research_queue={worker}}
             local game = {tick=100, tick_paused=false, forces={[1]=force},
               get_player=function() return {admin=false, print=function() end} end}
-            local callback, inspect, tick_handler, message
+            local callback, inspect, tick_handler, message, exported
             local env = setmetatable({game=game, storage={}, log=function(text) message=text end,
+              helpers={table_to_json=function(rows) return rows end,
+                write_file=function(path, rows, append, player)
+                  assert(path=="mir-prepared-recipe-work.json" and not append and player==0); exported=rows
+                end},
               defines={events={on_tick=1}},
               script={active_mods={base=original.base, [mir]=version, ["space-exploration"]="0.7.57", [helper]="0.1.0"},
                 on_load=function() end, on_configuration_changed=function() end,
@@ -236,6 +240,8 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               assert(row.detached[1].level==16 and row.detached[1].progress==.27)
               local quote = state.forces[1].paid[paid_id]
               assert(quote.level==16 and quote.terms[1]==128 and quote.terms[2]==3600)
+              assert(#exported==1 and exported[1].force==1 and exported[1].id==paid_id
+                and exported[1].level==16 and exported[1].terms==quote.terms)
               assert(state.forces[1].queued_saved[paid_id]==nil and force.technologies[paid_id].saved_progress==.27)
               effect.type="unlock-recipe"
               callback{parameter=operation}
@@ -321,6 +327,26 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               saved_progress=0,queue=frame.queue,queued_saved=frame.queued_saved,
               current=queued and recipe_id or nil}
             assert(checkpoint.restore_frame(saved,force,native,equal)==native)
+            local quote = frame.paid[recipe_id]
+            local issued = {force=1,id=recipe_id,level=quote.level,terms={128,3600,"automation-science-pack",1}}
+            env.prototypes = {mod_data={["mir-prepared-recipe-work"]={data={quotes={issued}}}}}
+            local with_holders = assert(loadfile(path,"t",env))()
+            local contracts = require("research.native_credit_contracts")
+            local emitted = {{type="technology",name=recipe_id,icon="recipe.png"}}
+            contracts.append_prepared_work(emitted,{issued})
+            local holder = emitted[2]
+            assert(holder.ignore_tech_cost_multiplier and not holder.enabled and #emitted==2
+              and holder.unit.count==128 and holder.unit.time==60 and holder.unit.ingredients[1][2]==1)
+            force.technologies[holder.name] = {name=holder.name, enabled=false, researched=false, saved_progress=0,
+              research_unit_count=128,research_unit_energy=3600,research_unit_ingredients=science,prototype={effects={}}}
+            assert(with_holders.restore_frame(saved,force,native,equal)==native)
+            issued.level=2
+            local usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
+            assert(not usable and tostring(reason):find("holder does not match the original quote",1,true), tostring(reason))
+            issued.level=1
+            force.technologies[holder.name].research_unit_count=320
+            usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
+            assert(not usable and tostring(reason):find("holder does not match the original quote",1,true), tostring(reason))
             recipe.research_unit_count=8000
             local ok, message=pcall(checkpoint.restore_frame,saved,force,native,equal)
             assert(not ok and tostring(message):find("prepared research price changed",1,true), tostring(message))

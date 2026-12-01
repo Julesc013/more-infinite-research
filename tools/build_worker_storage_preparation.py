@@ -4,7 +4,9 @@ import argparse
 from hashlib import sha256
 from io import BytesIO
 import json
+import math
 from pathlib import Path
+import re
 import zipfile
 import zlib
 
@@ -19,18 +21,59 @@ NATIVE_QUEUE = "research/native_research_queue.lua"
 CREDIT_CONTRACTS = "research/native_credit_contracts.lua"
 WORKER_CONTRACT = "research/worker_storage_contract.lua"
 SPACE_AGE_MODS = ("base", "elevated-rails", "quality", "recycler", "space-age")
+RECIPE_WORK = "mir-prepared-recipe-work"
 
 
-def build(save, witness_path, output, previous_formula=None, *, factorio_log=None, verify_at_startup=False):
+def recipe_work_lua(path):
+    with path.open("rb") as stream:
+        payload = stream.read(256 * 1024 + 1)
+    if len(payload) > 256 * 1024:
+        raise ValueError("prepared recipe work exceeds the export bound")
+    rows = json.loads(payload)
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("expected a list of prepared recipe quotes")
+
+    def positive_uint(value):
+        return type(value) in (int, float) and 0 < value < 2**32 and value % 1 == 0
+
+    def positive_number(value):
+        return type(value) in (int, float) and 0 < value < math.inf
+
+    seen = set()
+    serialized = []
+    for row in rows:
+        if not isinstance(row, dict) or row.keys() != {"force", "id", "level", "terms"}:
+            raise ValueError("invalid prepared recipe quote")
+        force, tech, level, terms = (row[key] for key in ("force", "id", "level", "terms"))
+        if (not positive_uint(force) or not positive_uint(level) or not isinstance(tech, str)
+                or not re.fullmatch(r"recipe-prod-research_[a-z_]+-1", tech)
+                or not isinstance(terms, list) or not 4 <= len(terms) <= 66 or len(terms) % 2
+                or not positive_uint(terms[0]) or not positive_number(terms[1])):
+            raise ValueError("invalid prepared recipe research identity or terms")
+        for name, count in zip(terms[2::2], terms[3::2]):
+            if not isinstance(name, str) or not name.isprintable() or not positive_number(count):
+                raise ValueError("invalid prepared recipe science")
+        if (force, tech) in seen or len(set(terms[2::2])) != len(terms[2::2]):
+            raise ValueError("duplicate prepared recipe work or science")
+        seen.add((force, tech))
+        encoded_terms = ",".join(json.dumps(value, ensure_ascii=False) for value in [int(terms[0]), *terms[1:]])
+        serialized.append((force, tech, f'{{force={int(force)},id="{tech}",level={int(level)},terms={{{encoded_terms}}}}}'))
+    return "{" + ",\n".join(entry[2] for entry in sorted(serialized)) + "}"
+
+
+def build(save, witness_path, output, previous_formula=None, *, factorio_log=None, verify_at_startup=False,
+          recipe_work=None):
     if sum((witness_path is not None, factorio_log is not None, verify_at_startup)) != 1:
         raise ValueError("choose a witness JSON file, a Factorio startup log or live startup verification")
+    if recipe_work is not None and (factorio_log is None or previous_formula is not None):
+        raise ValueError("recipe work requires a verified legacy preparation log and no add-on formula")
     if verify_at_startup:
         if previous_formula is not None:
             raise ValueError("previous-formula preparation requires a verified predecessor")
         proof = inspect_save(save)
         evidence = {"evidence": "pending-live-startup"}
     elif factorio_log is not None:
-        proof = verify_save_log(save, factorio_log)
+        proof = verify_save_log(save, factorio_log, with_preparation=recipe_work is not None)
         evidence = {"factorio_log_sha256": proof["factorio_log_sha256"]}
     else:
         witness_bytes = witness_path.read_bytes()
@@ -47,6 +90,8 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
           and all(selection.get(name) == engine for name in SPACE_AGE_MODS)):
         if previous_formula is not None:
             raise ValueError("previous-formula preparation is available only for Space Exploration on Factorio 2.0.77")
+        if recipe_work is not None:
+            raise ValueError("recipe work preparation is available only for Space Exploration on Factorio 2.0.77")
         factorio_version = "2.1"
         # Let the original 2.1.24 helper load on 2.1.25. The saved profile and
         # MIR's checkpoint reader still require the exact synchronized patch.
@@ -91,6 +136,14 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
                 f'  data:extend{{{{type="mod-data", name="{NAME}", data={{formula={formula}}}}}}}\n'
                 'end\n'
             )
+        if recipe_work is not None:
+            rows = recipe_work_lua(recipe_work)
+            members["data.lua"] = (
+                'local checkpoint = require("research.worker_storage_checkpoint")\n'
+                'if checkpoint.decode_worker_version(mods["more-infinite-research"]) == "f200" then\n'
+                f'  data:extend{{{{type="mod-data", name="{RECIPE_WORK}", data={{quotes={rows}}}}}}}\n'
+                'end\n'
+            )
         for name, value in members.items():
             package.writestr(zipfile.ZipInfo(f"{root}/{name}"), value, compress_type=zipfile.ZIP_DEFLATED)
     payload = buffer.getvalue()
@@ -116,10 +169,11 @@ def main():
                           help="Stage an archive for the local runner to verify before recording a checkpoint")
     parser.add_argument("--output-directory", type=Path, required=True, help="Private output outside the active mod library")
     parser.add_argument("--previous-formula", help="Exact worker price formula observed in the verified predecessor")
+    parser.add_argument("--recipe-work", type=Path, help="Recipe quote export from the verified preparation run")
     args = parser.parse_args()
     try:
         result = build(args.save, args.witness, args.output_directory, args.previous_formula,
-                       factorio_log=args.factorio_log, verify_at_startup=args.verify_at_startup)
+                       factorio_log=args.factorio_log, verify_at_startup=args.verify_at_startup, recipe_work=args.recipe_work)
     except (OSError, ValueError, zipfile.BadZipFile, zlib.error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, sort_keys=True))
