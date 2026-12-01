@@ -67,6 +67,8 @@ local TAB_INDEX = {research = 1, queue = 2, settings = 3, help = 4}
 local translation_caches = {}
 local declaration_cache
 local stage_annotation_cache
+local recipe_search_cache
+local MAX_RECIPE_SEARCH_CACHE_BYTES = 128 * 1024
 -- Credit carriers are genuine native technologies for migration/runtime
 -- accounting, but never Library research. The catalogue supplies this small
 -- exact identity map at control parse; it is not inferred from hidden flags
@@ -1000,6 +1002,10 @@ local function update_discovery_indicator(content, record)
 end
 
 local function rows_for(player, view, context, labels)
+  if view.query ~= "" then
+    if recipe_search_cache == nil then recipe_search_cache = {remaining_bytes = MAX_RECIPE_SEARCH_CACHE_BYTES, recipes = {}} end
+    context.recipe_search_cache = recipe_search_cache
+  end
   local rows, unavailable = library_model.rows(player.force, authored_declarations(), model_view(view, context), labels or EMPTY_TRANSLATIONS, context)
   if type(rows) ~= "table" then return {}, "research" end
   return rows, unavailable
@@ -3339,6 +3345,7 @@ function M.on_configuration_changed()
   reconnect_translation_caches()
   declaration_cache = nil
   stage_annotation_cache = nil
+  recipe_search_cache = nil
   setting_groups_cache = nil
   setting_prototype_cache = nil
   local legacy = legacy_browser_state()
@@ -3423,6 +3430,7 @@ end
 -- authored catalogue, GUI or request is touched during load/client catch-up.
 function M.on_load()
   reconnect_translation_caches()
+  recipe_search_cache = nil
 end
 
 -- Read-only on-load-safe decision. Do not call ensure_state here: malformed or
