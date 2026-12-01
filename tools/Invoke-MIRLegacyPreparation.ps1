@@ -91,7 +91,12 @@ function Invoke-PreparationServer([string]$Directory,[object[]]$Mods,[Collection
     '--rcon-bind',"127.0.0.1:$rconPort",'--rcon-password',$password)
   [void][IO.Directory]::CreateDirectory((Split-Path -Parent $PreparedPath))
   $verification=@{python=$Python;reader=$reader;original=$original.FullName;rcon=$rconHelper;save_hash=$saveHash}
-  $state=@{sent=$false;saving=$false}
+  $saveName=[IO.Path]::GetFileNameWithoutExtension($PreparedPath)
+  $saveTarget=Join-Path (Split-Path -Parent $PreparedPath) $saveName
+  $saveStart='Saving game as '+$saveTarget.Replace('\','/')
+  $saveEvent='(?m)^[ \t]*[0-9]+\.[0-9]+ Info AppManager(?:States)?\.cpp:[0-9]+: (Saving game as [^\r\n]+|Saving finished)\r?$'
+  $pathComparison=if($IsWindows){[StringComparison]::OrdinalIgnoreCase}else{[StringComparison]::Ordinal}
+  $state=@{sent=$false;saving=$false;saveOffset=0}
   $done={
     Set-StrictMode -Version Latest
     if(-not (Test-Path -LiteralPath $log -PathType Leaf)){return $false}
@@ -114,11 +119,20 @@ function Invoke-PreparationServer([string]$Directory,[object[]]$Mods,[Collection
     }
     if($state.sent -and -not $state.saving -and $text.Contains('Worker research recorded.')){
       . $verification.rcon
+      $state.saveOffset=$text.Length
       $null=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $password -Commands @('/save mir-prepared')
       $state.saving=$true
       return $false
     }
-    return $state.saving -and (Test-Path -LiteralPath $PreparedPath -PathType Leaf) -and $text.Contains('Saving finished')
+    if(-not $state.saving -or $text.Length -le $state.saveOffset -or
+       -not (Test-Path -LiteralPath $PreparedPath -PathType Leaf)){return $false}
+    $savingRequested=$false
+    foreach($entry in [regex]::Matches($text.Substring($state.saveOffset),$saveEvent)){
+      $event=$entry.Groups[1].Value.Replace('\','/')
+      if($savingRequested -and $event -ceq 'Saving finished'){return $true}
+      $savingRequested=$event.Equals($saveStart,$pathComparison)
+    }
+    return $false
   }.GetNewClosure()
   $activation=Start-MIRLibraryActivation -LibraryDirectory $library -EngineDataDirectory $engineData `
     -ProfilePath $profile -ArchiveHashes $ArchiveHashes -SettingsMode File -SettingsPath $settings `
