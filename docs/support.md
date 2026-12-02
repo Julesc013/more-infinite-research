@@ -93,11 +93,11 @@ The controlled Linux replays on MIR 5.0.20032 preserved 15 earned levels, 25% of
 
 #### Updating a prepared Space Exploration save to 5.0.33
 
-1. Use the 5.0.33 tools to prepare the untouched MIR 4.7.20002 save with Factorio 2.0.77, Space Exploration 0.7.57 and the original mod ZIPs. Keep the original save. [Get the preparation tools](development.md#get-the-5033-preparation-tools) · [Run preparation locally](development.md#run-preparation-locally)
-2. Enable the generated helper ZIP, apply the recovered startup settings and upgrade MIR to 5.0.20033. Load the prepared copy with the same other mods. Check the earned recipe bonuses, unfinished research and queue, then save and reload a separate copy. [Download MIR 5.0.20033](https://github.com/Julesc013/more-infinite-research/releases/download/v5.0.33/more-infinite-research_5.0.20033.zip)
+1. Start with the untouched MIR 4.7.20002 save, Factorio 2.0.77, Space Exploration 0.7.57 and the original mod ZIPs. Run the one-command upgrade with the MIR 5.0.20033 ZIP and its checksum. Keep the original save. [Get the preparation tools](development.md#get-the-5033-preparation-tools) · [Run the upgrade](development.md#upgrade-a-space-exploration-save-in-one-command) · [Download MIR 5.0.20033](https://github.com/Julesc013/more-infinite-research/releases/download/v5.0.33/more-infinite-research_5.0.20033.zip)
+2. After the command reports `upgraded`, use the saved successor, generated helper ZIP and recovered startup settings with MIR 5.0.20033 and the same other mods. Check the earned recipe bonuses, unfinished research and queue before adopting the copy. If the command stops, keep using the original save in 4.7.20002 while checking the local logs.
 3. If the upgrade uses a temporary technology to carry the old payment terms or effects, keep the helper installed until every transferred level finishes, including parked research. Then save a separate copy, disable the helper and reload. Check the earned bonuses and the next ordinary research level before adopting that copy. [Verified helper removal](progress.md#helper-removal-after-repeated-prepared-recipe-work)
 
-Automatic and manual preparation passed on Linux with the controlled predecessor. The original reporter's direct upgrade, complete mod selection and Windows preparation remain unverified. [Linux preparation and replay evidence](progress.md#explicit-recipe-quote-export-during-local-preparation)
+Start the upgrade from the old save so MIR can capture the original effects before Factorio replaces the recipe definitions. A direct load without that history stops with `MIR-CREDIT-HISTORY`. The Linux checks use controlled predecessors. The original reporter's complete mod selection and Windows preparation remain unverified. [Linux preparation and replay evidence](progress.md#5033-hold-on-unprepared-space-exploration-recipe-history)
 
 ### Productivity providers and preferences
 

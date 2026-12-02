@@ -1,0 +1,320 @@
+{
+  "kind": "MIRNativeScalarBoundaryControlV1",
+  "status": "observed and independently rehashed",
+  "scope": {
+    "factorio": "2.0.77 headless Linux amd64",
+    "effect": "change-recipe-productivity",
+    "recipe": "iron-plate",
+    "native_prototype_cases": 24,
+    "observation_method": "Read and format each live prototype effect change with %.17g at initialization or the first tick after cold load. The probe neither imports MIR nor computes a predicted conversion.",
+    "mir_player_runtime_executed": false,
+    "prepared_space_exploration_upgrade_executed": false,
+    "earned_research_or_release_qualification": false
+  },
+  "engine": {
+    "source": "public factoriotools/factorio 2.0.77 amd64 OCI layer",
+    "oci_manifest_sha256": "ab38b4f3b7c285324cc962e61f8bd8e6872580770d0d6a1640d52cc6e8618209",
+    "oci_layer_sha256": "8e8f9c2d8b9cb1fce71bc4cf7623cc51c2a17120686ac79cb3f25c5aac5699a7",
+    "executable_sha256": "c9ac91d318bdbcce5afaac30d48f4b71dc38af257712a5d4d4c4feb625737198",
+    "retained_executable_pin": "spec/evidence/candidate524-same-edition-save-frontier.json",
+    "retained_provisioning_totals": "docs/progress.md at pinned development commit 86fcf6817bd0265faaf0ec635cfedb8a0f0f9c14, line 2404",
+    "local_regular_payload": {
+      "files": 3581,
+      "bytes": 291146200,
+      "custody_manifest_sha256": "1e82ea5c67e60b5225c84646979f3d1e1364704988eb859db717bf1f64b9aa67",
+      "all_files_rehashed": true
+    },
+    "upstream_per_file_manifest_compared": false,
+    "acquisition_limits": [
+      "Direct official download returned HTTP 403 in this environment. The probe used a public OCI layer instead.",
+      "Extraction refused the container-only absolute saves symlink. It was not installed. The probe used explicit private write-data directories."
+    ]
+  },
+  "enabled_roster_with_core": [
+    {
+      "name": "core",
+      "version": "0.0.0",
+      "data_checksum": 4187927925
+    },
+    {
+      "name": "base",
+      "version": "2.0.77",
+      "data_checksum": 1879415942
+    },
+    {
+      "name": "elevated-rails",
+      "version": "2.0.77",
+      "data_checksum": 70351106
+    },
+    {
+      "name": "mir-native-quantum-probe",
+      "version": "0.1.0",
+      "data_checksum": 3995383667
+    },
+    {
+      "name": "quality",
+      "version": "2.0.77",
+      "data_checksum": 1142589254
+    },
+    {
+      "name": "space-age",
+      "version": "2.0.77",
+      "data_checksum": 1510664043
+    }
+  ],
+  "fixture": {
+    "archive": "mir-native-quantum-probe_0.1.0.zip",
+    "archive_sha256": "043ee28d9e3e916ceb5e484c707b58c69b4d076093c4f4f9834f2b39a605e169",
+    "archive_bytes": 1484,
+    "sources": {
+      "info.json": "{\n  \"name\": \"mir-native-quantum-probe\",\n  \"version\": \"0.1.0\",\n  \"title\": \"MIR native scalar observation\",\n  \"author\": \"MIR validation\",\n  \"factorio_version\": \"2.0\",\n  \"dependencies\": [\n    \"base = 2.0.77\"\n  ]\n}\n",
+      "data.lua": "local values={0.3, 0.56789, 0.105, 0.00001, 0.00009, 0.0001, 1.00123, 0.29, 0.58, 0.0099999998, -0.3, -0.56789, -0.105, -0.00001, -0.00009, -0.0001, -1.00123, -0.29, -0.58, -0.0099999998, 0.8, 0.53, 0.530000004, 0.5299999713897705}\nlocal rows={}\nfor i,value in ipairs(values) do rows[i]={type=\"technology\",name=\"mir-quantum-probe-\"..i,icon=\"__base__/graphics/technology/automation.png\",icon_size=256,hidden=true,enabled=false,unit={count=1,ingredients={{\"automation-science-pack\",1}},time=1},effects={{type=\"change-recipe-productivity\",recipe=\"iron-plate\",change=value}}} end\ndata:extend(rows)\n",
+      "control.lua": "local values={0.3, 0.56789, 0.105, 0.00001, 0.00009, 0.0001, 1.00123, 0.29, 0.58, 0.0099999998, -0.3, -0.56789, -0.105, -0.00001, -0.00009, -0.0001, -1.00123, -0.29, -0.58, -0.0099999998, 0.8, 0.53, 0.530000004, 0.5299999713897705}\nlocal loaded=false\nlocal function observe(phase)\n local rows={}\n for i,value in ipairs(values) do local effect=prototypes.technology[\"mir-quantum-probe-\"..i].effects[1]; rows[i]={case=i,authored=string.format(\"%.17g\",value),native=string.format(\"%.17g\",effect.change),effect=effect.type,recipe=effect.recipe} end\n helpers.write_file(\"native-\"..phase..\".json\",helpers.table_to_json({engine=script.active_mods.base,phase=phase,rows=rows}),false)\n log(\"MIR_QUANTUM_OBSERVATION_\"..phase)\nend\nscript.on_init(function() observe(\"init\") end)\nscript.on_load(function() loaded=true end)\nscript.on_event(defines.events.on_tick,function() if loaded then loaded=false;observe(\"cold\");script.on_event(defines.events.on_tick,nil) end end)\n"
+    }
+  },
+  "input": {
+    "original_control_json_sha256": "8c3382bffd8424e47a25b94e9155e75f602a754a0b40e7bdcb844c07bf160646",
+    "map_gen_settings": {
+      "seed": 1,
+      "width": 64,
+      "height": 64,
+      "peaceful_mode": true
+    },
+    "mod_list": {
+      "mods": [
+        {
+          "name": "base",
+          "enabled": true
+        },
+        {
+          "name": "elevated-rails",
+          "enabled": true
+        },
+        {
+          "name": "quality",
+          "enabled": true
+        },
+        {
+          "name": "space-age",
+          "enabled": true
+        },
+        {
+          "name": "mir-native-quantum-probe",
+          "enabled": true
+        }
+      ]
+    }
+  },
+  "save": {
+    "bytes": 167365,
+    "post_run_sha256": "6130716d0d523b80965921381cb6ab0ac2b5f67dfa1e3e6a3821c521a4f96233",
+    "zip_members_crc_checked": 55,
+    "separate_before_and_after_sha256_collected": false,
+    "corroboration": "Current save modification time precedes both benchmark logs. Both logs report loading the same save path and byte length and agree on the single-update checksum."
+  },
+  "phases": [
+    {
+      "phase": "init",
+      "action": "create disposable save",
+      "arguments": [
+        "--create",
+        "<save>",
+        "--map-gen-settings",
+        "<map-gen.json>"
+      ],
+      "process_log_sha256": "301d4973c6599c9a45c6cf3ea5ee2a673b7c1fcb93a16b50e66d41abb806c07d",
+      "engine_log_sha256": "4c04b4cbe17831b1d49f1588607d7036efc64186a368ebe73e691f1050fb9d86",
+      "observation_json_sha256": "b8397411d244afad341e261d056b6744d2e4d0b35025fb80f50e3d6a9a1d2033",
+      "exit_code": 0,
+      "controller_wall_seconds": 1.316275,
+      "peak_rss_bytes": 358506496,
+      "native_update_checksum": null
+    },
+    {
+      "phase": "cold1",
+      "action": "benchmark the same saved map in a fresh process",
+      "arguments": [
+        "--benchmark",
+        "<save>",
+        "--benchmark-ticks",
+        "1",
+        "--benchmark-runs",
+        "1"
+      ],
+      "process_log_sha256": "5451e6da83ee0f9b3822c847ff91dd1518168e5f17501f184b36593cd30dd2b1",
+      "engine_log_sha256": "df244fe7ffc3c1441f611650258539f5bed1780dfb13dee3d11a330aaa19e870",
+      "observation_json_sha256": "4ad0aa4cb7f1304cb5bb017e4d3b1ebdb0c22308916afd9b239b612ea691b7ba",
+      "exit_code": 0,
+      "controller_wall_seconds": 0.906936,
+      "peak_rss_bytes": 379146240,
+      "native_update_checksum": 3874489119
+    },
+    {
+      "phase": "cold2",
+      "action": "benchmark the same saved map in a fresh process",
+      "arguments": [
+        "--benchmark",
+        "<save>",
+        "--benchmark-ticks",
+        "1",
+        "--benchmark-runs",
+        "1"
+      ],
+      "process_log_sha256": "70a17e1d9a7bfb68aed7ce70ad93907ae58df5d061c0a3e9d0ed672652aba077",
+      "engine_log_sha256": "4b5ebf50d944660999d3af99e58f88c4cbfc50d34c41b5b5b1e95f1bdc77ca0f",
+      "observation_json_sha256": "4ad0aa4cb7f1304cb5bb017e4d3b1ebdb0c22308916afd9b239b612ea691b7ba",
+      "exit_code": 0,
+      "controller_wall_seconds": 1.007277,
+      "peak_rss_bytes": 362369024,
+      "native_update_checksum": 3874489119
+    }
+  ],
+  "identical_native_rows_across_all_phases": true,
+  "cases": [
+    {
+      "case": 1,
+      "authored_literal": "0.3",
+      "expected_native": "0.30000001192092896",
+      "observed_native_17g": "0.30000001192092896"
+    },
+    {
+      "case": 2,
+      "authored_literal": "0.56789",
+      "expected_native": "0.56000000238418579",
+      "observed_native_17g": "0.56000000238418579"
+    },
+    {
+      "case": 3,
+      "authored_literal": "0.105",
+      "expected_native": "0.10000000149011612",
+      "observed_native_17g": "0.10000000149011612"
+    },
+    {
+      "case": 4,
+      "authored_literal": "0.00001",
+      "expected_native": "0",
+      "observed_native_17g": "0"
+    },
+    {
+      "case": 5,
+      "authored_literal": "0.00009",
+      "expected_native": "0",
+      "observed_native_17g": "0"
+    },
+    {
+      "case": 6,
+      "authored_literal": "0.0001",
+      "expected_native": "0",
+      "observed_native_17g": "0"
+    },
+    {
+      "case": 7,
+      "authored_literal": "1.00123",
+      "expected_native": "1",
+      "observed_native_17g": "1"
+    },
+    {
+      "case": 8,
+      "authored_literal": "0.29",
+      "expected_native": "0.28999999165534973",
+      "observed_native_17g": "0.28999999165534973"
+    },
+    {
+      "case": 9,
+      "authored_literal": "0.58",
+      "expected_native": "0.57999998331069946",
+      "observed_native_17g": "0.57999998331069946"
+    },
+    {
+      "case": 10,
+      "authored_literal": "0.0099999998",
+      "expected_native": "0.0099999997764825821",
+      "observed_native_17g": "0.0099999997764825821"
+    },
+    {
+      "case": 11,
+      "authored_literal": "-0.3",
+      "expected_native": "-0.30000001192092896",
+      "observed_native_17g": "-0.30000001192092896"
+    },
+    {
+      "case": 12,
+      "authored_literal": "-0.56789",
+      "expected_native": "-0.56000000238418579",
+      "observed_native_17g": "-0.56000000238418579"
+    },
+    {
+      "case": 13,
+      "authored_literal": "-0.105",
+      "expected_native": "-0.10000000149011612",
+      "observed_native_17g": "-0.10000000149011612"
+    },
+    {
+      "case": 14,
+      "authored_literal": "-0.00001",
+      "expected_native": "0",
+      "observed_native_17g": "0"
+    },
+    {
+      "case": 15,
+      "authored_literal": "-0.00009",
+      "expected_native": "0",
+      "observed_native_17g": "0"
+    },
+    {
+      "case": 16,
+      "authored_literal": "-0.0001",
+      "expected_native": "0",
+      "observed_native_17g": "0"
+    },
+    {
+      "case": 17,
+      "authored_literal": "-1.00123",
+      "expected_native": "-1",
+      "observed_native_17g": "-1"
+    },
+    {
+      "case": 18,
+      "authored_literal": "-0.29",
+      "expected_native": "-0.28999999165534973",
+      "observed_native_17g": "-0.28999999165534973"
+    },
+    {
+      "case": 19,
+      "authored_literal": "-0.58",
+      "expected_native": "-0.57999998331069946",
+      "observed_native_17g": "-0.57999998331069946"
+    },
+    {
+      "case": 20,
+      "authored_literal": "-0.0099999998",
+      "expected_native": "-0.0099999997764825821",
+      "observed_native_17g": "-0.0099999997764825821"
+    },
+    {
+      "case": 21,
+      "authored_literal": "0.8",
+      "expected_native": "0.80000001192092896",
+      "observed_native_17g": "0.80000001192092896"
+    },
+    {
+      "case": 22,
+      "authored_literal": "0.53",
+      "expected_native": "0.51999998092651367",
+      "observed_native_17g": "0.51999998092651367"
+    },
+    {
+      "case": 23,
+      "authored_literal": "0.530000004",
+      "expected_native": "0.52999997138977051",
+      "observed_native_17g": "0.52999997138977051"
+    },
+    {
+      "case": 24,
+      "authored_literal": "0.5299999713897705",
+      "expected_native": "0.51999998092651367",
+      "observed_native_17g": "0.51999998092651367"
+    }
+  ],
+  "original_result_json_sha256": "0443b49733cf6a8184e4a1c22271d929c4c4d883241af858507f3027d39465ef"
+}
