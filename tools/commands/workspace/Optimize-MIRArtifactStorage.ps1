@@ -27,6 +27,10 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+if ($Apply -and -not $IsWindows -and -not $WhatIfPreference) {
+  throw 'Applying hardlink optimization requires enforced Windows file sharing. Run without -Apply to preview eligible artifacts.'
+}
+
 if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
   $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 } else {

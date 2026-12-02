@@ -93,6 +93,8 @@ Run local batches that write under the primary checkout's `build` or `dist` thro
 
 Finish each job by verifying custody of its required inputs, results and failure evidence, then removing its disposable copies and temporary staging on every machine that wrote them. Keep a verified retained copy with a locator for any recorded path that moved. After reviewed merge and exact remote readback, remove completed clean disposable worktrees after preserving their unique ignored outputs and authored commits. Retain dirty work and active inputs. Give interrupted or unique work an explicit preservation disposition and preserve original receipts with their original paths.
 
+On Linux, the storage optimizer previews eligible duplicates. Its hardlink conversion requires enforced file sharing to protect the retained source during replacement. Use the existing verified job cleanup for disposable Linux outputs. [Storage optimizer](../tools/commands/workspace/Optimize-MIRArtifactStorage.ps1)
+
 Preview `tools/commands/workspace/Remove-MIRStaleArtifacts.ps1` for stale typed output and apply it to the verified disposable scope. Report what was removed, any retained locations and the actual free-space change on each affected volume.
 
 A useful task packet is short:
