@@ -6,12 +6,30 @@ $script:MIRNativeArchiveLeaseNames = @(
   'mir-fixture-mir5-api-beta_0.1.0.zip',
   'mir-fixture-mir5-library-multiplayer_0.3.0.zip'
 )
+$script:MIRNativeStagedArchiveName = '^(more-infinite-research|mir-fixture-[A-Za-z0-9._-]+|mir-worker-storage-default-native)_[0-9]+[.][0-9]+[.][0-9]+[.]zip$'
+
+function Move-MIRNativeStagedArchive {
+  param([string]$Source,[string]$Destination)
+  # A single rename preserves the inode across interruption. Never link, copy or
+  # replace an unexpected file when a different writer occupies the destination.
+  $rename = @'
+import ctypes, os, sys
+cwd, noreplace = -100, 1  # AT_FDCWD and RENAME_NOREPLACE
+libc = ctypes.CDLL(None, use_errno=True)
+if libc.renameat2(cwd, os.fsencode(sys.argv[1]), cwd, os.fsencode(sys.argv[2]), noreplace):
+    raise OSError(os.strerror(ctypes.get_errno()))
+'@
+  & python3 -I -c $rename $Source $Destination
+  if ($LASTEXITCODE -ne 0) { throw '[mir-native-archive-lease-staged-rename]' }
+}
 
 function Write-MIRNativeArchiveLeaseRecord {
   param([Parameter(Mandatory)][Collections.IDictionary]$Record,[Parameter(Mandatory)][string]$Path)
   $temporary = $Path + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
   try {
-    [IO.File]::WriteAllText($temporary, (($Record | ConvertTo-Json -Depth 20) + "`n"), [Text.UTF8Encoding]::new($false))
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($Record | ConvertTo-Json -Depth 20) + "`n")
+    $stream = [IO.File]::Open($temporary, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try { $stream.Write($bytes); $stream.Flush($true) } finally { $stream.Dispose() }
     [IO.File]::Move($temporary, $Path, $true)
   } finally {
     if (Test-Path -LiteralPath $temporary -PathType Leaf) { [IO.File]::Delete($temporary) }
@@ -34,30 +52,42 @@ function Assert-MIRNativeArchiveLeaseRecord {
   $repoPrefix = $repo + [IO.Path]::DirectorySeparatorChar
   $pathComparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
   $identityPattern = if ($IsLinux) { '^LINUX:[0-9A-F]{16}:[0-9A-F]{16}$' } else { '^[A-F0-9]{8}:[A-F0-9]{16}$' }
+  $movesStaged = $Record.Contains('move_staged_archives') -and $Record.move_staged_archives -ceq $true
   Assert-MIRLibraryPath $output
   if (-not $output.StartsWith($repoPrefix,$pathComparison) -or
       [string]$Record.receipt_path -cne [IO.Path]::GetFullPath((Join-Path $output 'direct-library-archive-lease-receipt.json')) -or
       $Record.kind -cne 'MIRNativeArchiveLeaseV1' -or [int]$Record.schema -ne 1 -or
       [IO.Path]::GetFullPath([string]$Record.library) -cne [IO.Path]::GetFullPath($LibraryDirectory) -or
-      $Record.entries -isnot [array] -or $Record.entries.Count -ne $script:MIRNativeArchiveLeaseNames.Count) {
+      ($Record.Contains('move_staged_archives') -and $Record.move_staged_archives -isnot [bool]) -or
+      $Record.entries -isnot [array]) {
     throw '[mir-native-archive-lease-identity]'
   }
   $names = @($Record.entries | ForEach-Object { [string]$_.file_name })
-  if ((@($names | Sort-Object -Unique) -join '|') -cne (@($script:MIRNativeArchiveLeaseNames | Sort-Object) -join '|')) {
+  if ($movesStaged) {
+    if (-not $IsLinux -or $names.Count -lt 1 -or $names.Count -gt 8 -or
+        @($names | Where-Object { $_ -cnotmatch $script:MIRNativeStagedArchiveName }).Count -or
+        @($names | Sort-Object -Unique).Count -ne $names.Count) { throw '[mir-native-archive-lease-staged-members]' }
+  } elseif ($names.Count -ne $script:MIRNativeArchiveLeaseNames.Count -or
+      (@($names | Sort-Object -Unique) -join '|') -cne (@($script:MIRNativeArchiveLeaseNames | Sort-Object) -join '|')) {
     throw '[mir-native-archive-lease-members]'
   }
   foreach ($row in $Record.entries) {
-    if ([string]$row.file_name -cnotin $script:MIRNativeArchiveLeaseNames -or
-        $row.original_exists -isnot [bool] -or $row.unchanged -isnot [bool] -or
+    if ($row.original_exists -isnot [bool] -or $row.unchanged -isnot [bool] -or
         $row.candidate_bytes -isnot [long] -or $row.original_bytes -isnot [long]) {
       throw '[mir-native-archive-lease-entry-type]'
     }
     $unchanged = [bool]$row.unchanged
     $candidateTemp = [string]$row.candidate_temp
     $backupPath = [string]$row.backup_path
+    if ($movesStaged -and ($row.original_exists -ne $unchanged -or
+        [string]$row.candidate_source -cne (Join-Path $output ([string]$row.file_name)))) {
+      throw '[mir-native-archive-lease-staged-source]'
+    }
     $validCandidateTemp = $false
     if ($unchanged) {
       $validCandidateTemp = -not [bool]$row.original_exists -or $candidateTemp -ceq ''
+    } elseif ($movesStaged) {
+      $validCandidateTemp = $candidateTemp -ceq [string]$row.candidate_source
     } elseif ($candidateTemp) {
       $fullTemp = [IO.Path]::GetFullPath($candidateTemp)
       $validCandidateTemp = [IO.Path]::GetDirectoryName($fullTemp) -ceq [IO.Path]::GetFullPath($LibraryDirectory) -and
@@ -86,14 +116,14 @@ function Restore-MIRNativeArchiveLeaseRecord {
   param(
     [Parameter(Mandatory)][Collections.IDictionary]$Record,
     [Parameter(Mandatory)][string]$JournalPath,
-    [Parameter(Mandatory)][string]$LibraryDirectory,
-    [switch]$KeepLock
+    [Parameter(Mandatory)][string]$LibraryDirectory
   )
   if ([IO.Path]::GetFullPath($JournalPath) -cne [IO.Path]::GetFullPath((Join-Path $LibraryDirectory '.mir-library-preview-archive.json'))) {
     throw '[mir-native-archive-lease-journal-path]'
   }
   Assert-MIRLibraryIdle -WaitMilliseconds 3000
   Assert-MIRNativeArchiveLeaseRecord -Record $Record -LibraryDirectory $LibraryDirectory
+  $movesStaged = $Record.Contains('move_staged_archives') -and $Record.move_staged_archives -ceq $true
   $operations = [Collections.Generic.List[object]]::new()
   foreach ($row in $Record.entries) {
     $destination = Join-Path $LibraryDirectory ([string]$row.file_name)
@@ -121,6 +151,10 @@ function Restore-MIRNativeArchiveLeaseRecord {
     if ([bool]$row.original_exists -and -not $isOriginal -and -not $backupExists) { throw '[mir-native-archive-lease-original-unrecoverable]' }
     if (-not [bool]$row.original_exists -and $backupExists) { throw '[mir-native-archive-lease-unexpected-backup]' }
     $tempExists = [string]$row.candidate_temp -and (Test-Path -LiteralPath ([string]$row.candidate_temp) -PathType Leaf)
+    if ($movesStaged -and -not $row.unchanged -and ($tempExists -eq $isCandidate -or
+        (-not $tempExists -and (Test-Path -LiteralPath ([string]$row.candidate_temp))))) {
+      throw '[mir-native-archive-lease-staged-location]'
+    }
     if ($tempExists) {
       Assert-MIRLibraryPath ([string]$row.candidate_temp)
       if ((Get-MIRImmutableInputSha256 -Path ([string]$row.candidate_temp)) -cne [string]$row.candidate_sha256 -or
@@ -133,13 +167,17 @@ function Restore-MIRNativeArchiveLeaseRecord {
 
   foreach ($operation in $operations) {
     $row = $operation.row
-    if ($operation.backup_exists) {
+    if ($movesStaged) {
+      if (-not $row.unchanged -and $operation.is_candidate) {
+        Move-MIRNativeStagedArchive -Source $operation.destination -Destination ([string]$row.candidate_temp)
+      }
+    } elseif ($operation.backup_exists) {
       if ($operation.is_candidate) { [IO.File]::Delete($operation.destination) }
       [IO.File]::Move([string]$row.backup_path, $operation.destination, $false)
     } elseif (-not [bool]$row.original_exists -and $operation.is_candidate) {
       [IO.File]::Delete($operation.destination)
     }
-    if ($operation.temp_exists) { [IO.File]::Delete([string]$row.candidate_temp) }
+    if (-not $movesStaged -and $operation.temp_exists) { [IO.File]::Delete([string]$row.candidate_temp) }
   }
 
   foreach ($row in $Record.entries) {
@@ -152,6 +190,11 @@ function Restore-MIRNativeArchiveLeaseRecord {
         throw '[mir-native-archive-lease-restore-verification]'
       }
     } elseif (Test-Path -LiteralPath $destination) { throw '[mir-native-archive-lease-absence-verification]' }
+    if ($movesStaged -and -not $row.unchanged -and
+        ((Get-MIRImmutableInputSha256 -Path $row.candidate_temp) -cne $row.candidate_sha256 -or
+         (Get-MIRImmutableInputFileIdentity -Path $row.candidate_temp) -cne $row.candidate_identity)) {
+      throw '[mir-native-archive-lease-staged-restore-verification]'
+    }
   }
   $Record.state = 'completed'
   $Record.completed_utc = [DateTime]::UtcNow.ToString('o')
@@ -166,7 +209,8 @@ function Start-MIRNativeArchiveLease {
   param(
     [Parameter(Mandatory)][string]$LibraryDirectory,
     [Parameter(Mandatory)][string]$OutputRoot,
-    [Parameter(Mandatory)][Collections.IDictionary[]]$ArchiveSources
+    [Parameter(Mandatory)][Collections.IDictionary[]]$ArchiveSources,
+    [switch]$MoveStagedArchives
   )
   $library = (Resolve-Path -LiteralPath $LibraryDirectory).Path
   $output = (Resolve-Path -LiteralPath $OutputRoot).Path
@@ -177,6 +221,14 @@ function Start-MIRNativeArchiveLease {
   $pathComparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
   if (-not $output.StartsWith($repoPrefix,$pathComparison)) { throw '[mir-native-archive-lease-output-outside-checkout]' }
   if ([IO.Path]::GetPathRoot($library) -cne [IO.Path]::GetPathRoot($output)) { throw '[mir-native-archive-lease-volume]' }
+  if ($MoveStagedArchives) {
+    if (-not $IsLinux) { throw '[mir-native-archive-lease-staged-platform]' }
+    $libraryMount = & findmnt -T $library --noheadings --output ID
+    $outputMount = & findmnt -T $output --noheadings --output ID
+    if ($LASTEXITCODE -ne 0 -or "$libraryMount" -cnotmatch '^\s*[0-9]+\s*$' -or $libraryMount -cne $outputMount) {
+      throw '[mir-native-archive-lease-staged-mount]'
+    }
+  }
   Assert-MIRLibraryIdle -WaitMilliseconds 3000
   $lockPath = Join-Path $library '.mir-library-preview-archive.lock'
   $journalPath = Join-Path $library '.mir-library-preview-archive.json'
@@ -185,31 +237,47 @@ function Start-MIRNativeArchiveLease {
   try { $lock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
   catch { throw '[mir-native-archive-lease-busy]' }
   $lease = $null
+  $libraryLock = $null
   $preStaged = [Collections.Generic.List[object]]::new()
   $sourceHandles = [Collections.Generic.List[object]]::new()
   try {
     Assert-MIRLibraryIdle -WaitMilliseconds 3000
+    if ($MoveStagedArchives) {
+      $libraryLockPath = Join-Path $library '.mir-library.lock'
+      if (Test-Path -LiteralPath $libraryLockPath) { Assert-MIRLibraryPath $libraryLockPath }
+      $libraryLock = [IO.File]::Open($libraryLockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+      Assert-MIRLibraryIdle -WaitMilliseconds 3000
+      Restore-MIRAbandonedLibraryActivation -LibraryDirectory $library
+    }
     if (Test-Path -LiteralPath $journalPath) {
       $old = Get-MIRNativeArchiveLeaseRecord -Path $journalPath
+      if (-not $MoveStagedArchives -and $old.Contains('move_staged_archives')) { throw '[mir-native-archive-lease-staged-recovery-required]' }
       $owner = Get-Process -Id ([int]$old.owner_pid) -ErrorAction SilentlyContinue
       if ($null -ne $owner -and $owner.StartTime.ToUniversalTime().ToString('o') -ceq [string]$old.owner_started_utc) {
         throw '[mir-native-archive-lease-owner-alive]'
       }
-      Restore-MIRNativeArchiveLeaseRecord -Record $old -JournalPath $journalPath -LibraryDirectory $library -KeepLock
+      Restore-MIRNativeArchiveLeaseRecord -Record $old -JournalPath $journalPath -LibraryDirectory $library
     }
-    if ($ArchiveSources.Count -ne $script:MIRNativeArchiveLeaseNames.Count) { throw '[mir-native-archive-lease-source-count]' }
     $backupRoot = Join-Path $output 'direct-library-originals'
-    if (Test-Path -LiteralPath $backupRoot) { throw '[mir-native-archive-lease-output-exists]' }
-    $null = [IO.Directory]::CreateDirectory($backupRoot)
     $names = @($ArchiveSources | ForEach-Object { [string]$_.file_name })
-    if ((@($names | Sort-Object -Unique) -join '|') -cne (@($script:MIRNativeArchiveLeaseNames | Sort-Object) -join '|')) {
-      throw '[mir-native-archive-lease-source-members]'
+    if ($MoveStagedArchives) {
+      if ($names.Count -lt 1 -or $names.Count -gt 8 -or
+          @($names | Where-Object { $_ -cnotmatch $script:MIRNativeStagedArchiveName }).Count -or
+          @($names | Sort-Object -Unique).Count -ne $names.Count) { throw '[mir-native-archive-lease-staged-members]' }
+    } else {
+      if ($names.Count -ne $script:MIRNativeArchiveLeaseNames.Count -or
+          (@($names | Sort-Object -Unique) -join '|') -cne (@($script:MIRNativeArchiveLeaseNames | Sort-Object) -join '|')) {
+        throw '[mir-native-archive-lease-source-members]'
+      }
+      if (Test-Path -LiteralPath $backupRoot) { throw '[mir-native-archive-lease-output-exists]' }
+      $null = [IO.Directory]::CreateDirectory($backupRoot)
     }
     $entries = [Collections.Generic.List[object]]::new()
     foreach ($input in $ArchiveSources) {
       $fileName = [string]$input.file_name
       $candidate = (Resolve-Path -LiteralPath ([string]$input.source_path)).Path
       Assert-MIRLibraryPath $candidate
+      if ($MoveStagedArchives -and $candidate -cne (Join-Path $output $fileName)) { throw '[mir-native-archive-lease-staged-source]' }
       $candidatePrefix = $library.TrimEnd([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
       if ($candidate.StartsWith($candidatePrefix,$pathComparison)) { throw "[mir-native-archive-lease-source-in-library] $fileName" }
       $candidateSha = ([string]$input.sha256).ToUpperInvariant()
@@ -227,19 +295,29 @@ function Start-MIRNativeArchiveLease {
         $originalIdentity = Get-MIRImmutableInputFileIdentity -Path $destination
         $originalBytes = (Get-Item -LiteralPath $destination).Length
       } else { $originalSha = ''; $originalIdentity = ''; $originalBytes = 0L }
-      $candidateTemp = Join-Path $library ($fileName + '.mir-preview-' + [guid]::NewGuid().ToString('N') + '.tmp')
       $unchanged = $originalExists -and $originalSha -ceq $candidateSha
+      if ($MoveStagedArchives -and (($originalExists -and -not $unchanged) -or
+          ($input.Contains('original_sha256') -and [string]$input.original_sha256 -cne $originalSha))) {
+        throw "[mir-native-archive-lease-staged-conflict] $fileName"
+      }
+      $candidateTemp = ''
       $candidateIdentity = if ($unchanged) { $originalIdentity } else {
-        [IO.File]::Copy($candidate, $candidateTemp, $false)
-        $stagedIdentity = Get-MIRImmutableInputFileIdentity -Path $candidateTemp
-        $preStaged.Add([pscustomobject]@{path=$candidateTemp;sha256=$candidateSha;identity=$stagedIdentity})
-        if ((Get-MIRImmutableInputSha256 -Path $candidateTemp) -cne $candidateSha) { throw "[mir-native-archive-lease-stage-hash] $fileName" }
-        $stagedIdentity
+        if ($MoveStagedArchives) {
+          $candidateTemp = $candidate
+          Get-MIRImmutableInputFileIdentity -Path $candidate
+        } else {
+          $candidateTemp = Join-Path $library ($fileName + '.mir-preview-' + [guid]::NewGuid().ToString('N') + '.tmp')
+          [IO.File]::Copy($candidate, $candidateTemp, $false)
+          $stagedIdentity = Get-MIRImmutableInputFileIdentity -Path $candidateTemp
+          $preStaged.Add([pscustomobject]@{path=$candidateTemp;sha256=$candidateSha;identity=$stagedIdentity})
+          if ((Get-MIRImmutableInputSha256 -Path $candidateTemp) -cne $candidateSha) { throw "[mir-native-archive-lease-stage-hash] $fileName" }
+          $stagedIdentity
+        }
       }
       $backupPath = if ($originalExists -and -not $unchanged) { Join-Path $backupRoot ($fileName + '.original') } else { '' }
       $entries.Add([ordered]@{
         file_name=$fileName;candidate_sha256=$candidateSha;candidate_bytes=[long](Get-Item -LiteralPath $candidate).Length
-        candidate_source=$candidate;candidate_temp=$(if($unchanged){''}else{$candidateTemp});candidate_identity=$candidateIdentity
+        candidate_source=$candidate;candidate_temp=$candidateTemp;candidate_identity=$candidateIdentity
         original_exists=[bool]$originalExists;original_sha256=$originalSha;original_bytes=[long]$originalBytes
         original_identity=$originalIdentity;backup_path=$backupPath;unchanged=[bool]$unchanged;state='prepared'
       })
@@ -256,8 +334,9 @@ function Start-MIRNativeArchiveLease {
       started_utc=[DateTime]::UtcNow.ToString('o');receipt_path=(Join-Path $output 'direct-library-archive-lease-receipt.json')
       entries=@($entries.ToArray())
     }
+    if ($MoveStagedArchives) { $record.move_staged_archives = $true }
     Assert-MIRNativeArchiveLeaseRecord -Record $record -LibraryDirectory $library
-    $lease = [pscustomobject]@{record=$record;journal_path=$journalPath;library=$library;lock=$lock;closed=$false}
+    $lease = [pscustomobject]@{record=$record;journal_path=$journalPath;library=$library;lock=$lock;library_lock=$libraryLock;closed=$false}
     $lease | Add-Member -NotePropertyName source_handles -NotePropertyValue $sourceHandles
     Write-MIRNativeArchiveLeaseRecord -Record $record -Path $journalPath
     Write-MIRNativeArchiveLeaseRecord -Record $record -Path (Join-Path $output 'direct-library-archive-lease-prepared.json')
@@ -266,7 +345,11 @@ function Start-MIRNativeArchiveLease {
       $row.state = 'installing';$record.state = 'installing'
       Write-MIRNativeArchiveLeaseRecord -Record $record -Path $journalPath
       if ($row.original_exists) { [IO.File]::Move((Join-Path $library $row.file_name), [string]$row.backup_path, $false) }
-      [IO.File]::Move([string]$row.candidate_temp, (Join-Path $library $row.file_name), $false)
+      if ($MoveStagedArchives) {
+        Move-MIRNativeStagedArchive -Source ([string]$row.candidate_temp) -Destination (Join-Path $library $row.file_name)
+      } else {
+        [IO.File]::Move([string]$row.candidate_temp, (Join-Path $library $row.file_name), $false)
+      }
       if ((Get-MIRImmutableInputSha256 -Path (Join-Path $library $row.file_name)) -cne [string]$row.candidate_sha256 -or
           (Get-MIRImmutableInputFileIdentity -Path (Join-Path $library $row.file_name)) -cne [string]$row.candidate_identity) {
         throw "[mir-native-archive-lease-installed-identity] $($row.file_name)"
@@ -283,6 +366,7 @@ function Start-MIRNativeArchiveLease {
       catch {
         $restoreFailure = $_.Exception
         foreach ($handle in $sourceHandles) { $handle.Dispose() }
+        if ($libraryLock) { $libraryLock.Dispose() }
         $lock.Dispose()
         throw [InvalidOperationException]::new(
           "[mir-native-archive-lease-restoration-failed] setup failed: $($setupFailure.Message); restoration failed: $($restoreFailure.Message). The journal and verified backups were retained.",
@@ -299,6 +383,7 @@ function Start-MIRNativeArchiveLease {
       }
     }
     foreach ($handle in $sourceHandles) { $handle.Dispose() }
+    if ($libraryLock) { $libraryLock.Dispose() }
     $lock.Dispose()
     throw $setupFailure
   }
@@ -315,6 +400,7 @@ function Complete-MIRNativeArchiveLease {
   } finally {
     $Lease.closed = $true
     foreach ($handle in @($Lease.source_handles)) { $handle.Dispose() }
+    if ($Lease.library_lock) { $Lease.library_lock.Dispose() }
     $Lease.lock.Dispose()
   }
 }

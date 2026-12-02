@@ -2445,6 +2445,85 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux staged archive lease")
+    def test_staged_archive_lease_recovers_after_its_owner_is_killed(self):
+        script = r'''
+          $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
+          . $env:MIR_TEST_ARCHIVE_LEASE
+          $root=$env:MIR_TEST_WORK
+          $name='more-infinite-research_5.0.21033.zip'
+          $fixture='mir-worker-storage-default-native_0.1.0.zip'
+          $library=Join-Path $root 'library'
+          $staged=Join-Path $root 'staged'
+          $next=Join-Path $root 'next'
+          $target=Join-Path $library $name
+          $borrowed=Join-Path $library $fixture
+          $source=Join-Path $staged $name
+          $journal=Join-Path $library '.mir-library-preview-archive.json'
+          $control=Join-Path $library 'mod-list.json'
+          if ($env:MIR_ARCHIVE_LEASE_TEST_CHILD) {
+            $sources=@(foreach($row in @($name,$fixture)) {
+              $path=Join-Path $staged $row
+              @{file_name=$row;source_path=$path;sha256=(Get-MIRImmutableInputSha256 $path)}
+            })
+            $null=Start-MIRNativeArchiveLease -LibraryDirectory $library -OutputRoot $staged -ArchiveSources $sources -MoveStagedArchives
+            $controls=[ordered]@{'mod-list.json'=(Read-MIRLibraryControl $control);'mod-settings.dat'=(Read-MIRLibraryControl (Join-Path $library 'mod-settings.dat'))}
+            $profile=[ordered]@{kind='MIRDirectLibraryActivationV1';library=$library;owner_pid=$PID;owner_started_utc=(Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o');controls=$controls}
+            Write-MIRLibraryControl -Path (Join-Path $library '.mir-active-profile.json') -Bytes ([Text.Encoding]::UTF8.GetBytes(($profile|ConvertTo-Json -Depth 8)))
+            [IO.File]::WriteAllText($control,'live-controls')
+            Stop-Process -Id $PID -Force
+            return
+          }
+          foreach($path in @($library,$staged,$next)){$null=[IO.Directory]::CreateDirectory($path)}
+          [IO.File]::WriteAllText($source,'candidate')
+          [IO.File]::WriteAllText($borrowed,'borrowed')
+          [IO.File]::WriteAllText((Join-Path $staged $fixture),'borrowed')
+          [IO.File]::WriteAllText($control,'original-controls')
+          $identity=Get-MIRImmutableInputFileIdentity $source
+          $borrowedIdentity=Get-MIRImmutableInputFileIdentity $borrowed
+          $env:MIR_ARCHIVE_LEASE_TEST_CHILD='1'
+          try { & pwsh -NoProfile -NonInteractive -File $PSCommandPath }
+          finally { Remove-Item Env:MIR_ARCHIVE_LEASE_TEST_CHILD }
+          if (!(Test-Path -LiteralPath $journal) -or (Test-Path -LiteralPath $source) -or
+              (Get-MIRImmutableInputFileIdentity $target) -cne $identity -or [IO.File]::ReadAllText($control) -cne 'live-controls') {
+            throw 'child did not leave installed archives and controls'
+          }
+          $nextSource=Join-Path $next $fixture
+          [IO.File]::WriteAllText($nextSource,'borrowed')
+          $sources=@(@{file_name=$fixture;source_path=$nextSource;sha256=(Get-MIRImmutableInputSha256 $nextSource);original_sha256=(Get-MIRImmutableInputSha256 $borrowed)})
+          $displaced=Join-Path $root 'displaced.zip'
+          [IO.File]::Move($target,$displaced)
+          [IO.File]::WriteAllText($target,'candidate')
+          $refused=$false
+          try { $null=Start-MIRNativeArchiveLease -LibraryDirectory $library -OutputRoot $next -ArchiveSources $sources -MoveStagedArchives }
+          catch { $refused=$_.Exception.Message -match '\[mir-native-archive-lease-target-changed\]' }
+          if(!$refused -or !(Test-Path -LiteralPath $journal) -or [IO.File]::ReadAllText($target) -cne 'candidate') {throw 'changed inode was not preserved'}
+          [IO.File]::Delete($target)
+          [IO.File]::Move($displaced,$target)
+          $lease=Start-MIRNativeArchiveLease -LibraryDirectory $library -OutputRoot $next -ArchiveSources $sources -MoveStagedArchives
+          if ($lease.library_lock.SafeFileHandle.IsClosed -or (Test-Path -LiteralPath $target) -or
+              (Get-MIRImmutableInputFileIdentity $source) -cne $identity -or
+              [IO.File]::ReadAllText($control) -cne 'original-controls' -or
+              !(Test-Path -LiteralPath (Join-Path $staged 'direct-library-archive-lease-receipt.json'))) {
+            throw 'next lease did not restore stale archives and controls'
+          }
+          $null=Complete-MIRNativeArchiveLease $lease
+          if ((Test-Path -LiteralPath $journal) -or !$lease.library_lock.SafeFileHandle.IsClosed -or
+              (Get-MIRImmutableInputFileIdentity $borrowed) -cne $borrowedIdentity) {throw 'normal closeout changed a borrowed archive'}
+        '''
+        temporary_parent = ROOT / "build" / "tmp"
+        temporary_parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="mir5-staged-archive-lease-", dir=temporary_parent) as work:
+            control = Path(work) / "lease-recovery.ps1"
+            control.write_text(script, encoding="utf-8")
+            result = subprocess.run(
+                ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(control)],
+                capture_output=True, text=True, timeout=30,
+                env=dict(os.environ, MIR_TEST_ARCHIVE_LEASE=str(ROOT / "tools/lib/compatibility/NativeArchiveLease.ps1"),
+                         MIR_TEST_WORK=work), check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_standalone_f210_api_consumers_project_exact_runtime_members_through_the_real_archive_guard(self):
         script = r'''
           $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
