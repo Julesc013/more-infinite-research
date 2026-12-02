@@ -32,8 +32,10 @@ function Assert-MIRNativeArchiveLeaseRecord {
   $outputPrefix = $output + [IO.Path]::DirectorySeparatorChar
   $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..')).TrimEnd('\','/')
   $repoPrefix = $repo + [IO.Path]::DirectorySeparatorChar
+  $pathComparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+  $identityPattern = if ($IsLinux) { '^LINUX:[0-9A-F]{16}:[0-9A-F]{16}$' } else { '^[A-F0-9]{8}:[A-F0-9]{16}$' }
   Assert-MIRLibraryPath $output
-  if (-not $output.StartsWith($repoPrefix,[StringComparison]::OrdinalIgnoreCase) -or
+  if (-not $output.StartsWith($repoPrefix,$pathComparison) -or
       [string]$Record.receipt_path -cne [IO.Path]::GetFullPath((Join-Path $output 'direct-library-archive-lease-receipt.json')) -or
       $Record.kind -cne 'MIRNativeArchiveLeaseV1' -or [int]$Record.schema -ne 1 -or
       [IO.Path]::GetFullPath([string]$Record.library) -cne [IO.Path]::GetFullPath($LibraryDirectory) -or
@@ -64,14 +66,14 @@ function Assert-MIRNativeArchiveLeaseRecord {
     $validBackup = $false
     if ([bool]$row.original_exists -and -not $unchanged -and $backupPath) {
       $fullBackup = [IO.Path]::GetFullPath($backupPath)
-      $validBackup = $fullBackup.StartsWith($outputPrefix,[StringComparison]::OrdinalIgnoreCase) -and
+      $validBackup = $fullBackup.StartsWith($outputPrefix,$pathComparison) -and
         [IO.Path]::GetFileName($fullBackup) -ceq ([string]$row.file_name + '.original')
     } elseif (-not [bool]$row.original_exists -or $unchanged) { $validBackup = $backupPath -ceq '' }
     $validHashes = [string]$row.candidate_sha256 -cmatch '^[A-F0-9]{64}$' -and
-      [string]$row.candidate_identity -cmatch '^[A-F0-9]{8}:[A-F0-9]{16}$'
+      [string]$row.candidate_identity -cmatch $identityPattern
     if (-not $validHashes -or -not $validCandidateTemp -or -not $validBackup -or
         ([bool]$row.original_exists -and ([string]$row.original_sha256 -cnotmatch '^[A-F0-9]{64}$' -or
-          [string]$row.original_identity -cnotmatch '^[A-F0-9]{8}:[A-F0-9]{16}$')) -or
+          [string]$row.original_identity -cnotmatch $identityPattern)) -or
         (-not [bool]$row.original_exists -and ($row.original_sha256 -cne '' -or $row.original_identity -cne '')) -or
         ($unchanged -and (-not [bool]$row.original_exists -or [string]$row.original_sha256 -cne [string]$row.candidate_sha256 -or
           [string]$row.original_identity -cne [string]$row.candidate_identity))) {

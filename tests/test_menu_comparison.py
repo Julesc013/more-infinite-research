@@ -7,6 +7,7 @@ invoke ``-Execute``, Factorio, desktop capture/input, OCR or package constructio
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -439,6 +440,7 @@ if($null-ne$clear-or[MIROwnedMenuNative]::FixtureIdentityReads-ne0){throw 'clear
         self.assertTrue(result["clear_window_unchanged"])
         self.assertFalse(result["native_execution"])
 
+    @unittest.skipUnless(sys.platform == "win32", "exercises the Windows System.Drawing writer")
     def test_owned_capture_png_writer_replaces_an_existing_longer_file(self):
         with tempfile.TemporaryDirectory() as temporary:
             target = Path(temporary) / "latest-owned-window.png"

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -209,7 +210,7 @@ class PublicReleaseTests(unittest.TestCase):
 
     def test_draft_checks_windows_identity_before_github_access(self):
         receipt = self.frozen / "draft-receipt"
-        with (patch.object(readback.os, "name", "nt"),
+        with (patch.object(readback, "os", SimpleNamespace(name="nt")),
               patch.object(readback, "_git", self.fake_git),
               patch.object(readback, "_primary_revision") as remote_checkout,
               patch.object(readback.subprocess, "check_output", return_value=b"INVALID-EXECUTION-ACCOUNT") as probe,

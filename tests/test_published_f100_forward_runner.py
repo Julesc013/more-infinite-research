@@ -63,7 +63,7 @@ class PublishedF100ForwardRunnerControls(unittest.TestCase):
           },$true))
           if($assignments.Count -ne 1){throw 'published forward reload predicate differs'}
           $predicate=[scriptblock]::Create($assignments[0].Extent.Text)
-          $log=Join-Path $env:TEMP 'mir-published-f100-forward-reload-predicate.log'
+          $log=Join-Path ([IO.Path]::GetTempPath()) ('mir-published-f100-forward-reload-'+[guid]::NewGuid().ToString('N')+'.log')
           function Invoke-ReloadPredicate([string]$Text,[bool]$Published,[string]$Role,[string]$Target,[bool]$F110,[bool]$Laser,[bool]$Transition,[string]$TransitionStage){
             [IO.File]::WriteAllText($log,$Text,[Text.UTF8Encoding]::new($false))
             $live=$log;$publishedF100Forward=$Published;$publishedF100Fixture=[pscustomobject]@{role=$Role;target=$Target}
