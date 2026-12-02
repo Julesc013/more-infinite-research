@@ -33,7 +33,7 @@ jobs:
   verification-plan:
     name: verification-plan
     if: github.event_name != 'workflow_dispatch' || inputs.native_case != 'worker-storage-finite-four'
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     outputs:
       plan_artifact: ${{ steps.artifact.outputs.plan_artifact }}
       plan_sha256: ${{ steps.bind.outputs.plan_sha256 }}
@@ -119,7 +119,7 @@ jobs:
     name: host-controls
     needs: verification-plan
     if: github.event_name != 'workflow_dispatch' || inputs.native_case != 'worker-storage-finite-four'
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Fetch exact published historical sources
@@ -185,7 +185,7 @@ jobs:
           $runtime = Join-Path $PWD 'build/tmp/mir5-lua52-runtime'
           New-Item -ItemType Directory -Path $runtime -ErrorAction Stop | Out-Null
           $requirements = Join-Path $runtime 'requirements.txt'
-          [IO.File]::WriteAllText($requirements, "lupa==2.6 --hash=sha256:b74f944fe46c421e25d0f8692aef1e842192f6f7f68034201382ac440ef9ea67`n", [Text.UTF8Encoding]::new($false))
+          [IO.File]::WriteAllText($requirements, "lupa==2.6 --hash=sha256:e8faddd9d198688c8884091173a088a8e920ecc96cda2ffed576a23574c4b3f6`n", [Text.UTF8Encoding]::new($false))
           & $python -m pip --isolated install --disable-pip-version-check --no-cache-dir --no-deps --only-binary=:all: --require-hashes --target $runtime --requirement $requirements
           if ($LASTEXITCODE -ne 0) { throw 'Pinned Lupa installation failed.' }
           $probe = @'
@@ -196,7 +196,7 @@ jobs:
           import lupa
           from lupa import lua52
           assert lupa.__version__ == "2.6"
-          assert Path(lua52.__file__).name == "lua52.cp314-win_amd64.pyd"
+          assert Path(lua52.__file__).name == "lua52.cpython-314-x86_64-linux-gnu.so"
           '@
           & $python -c $probe $runtime
           if ($LASTEXITCODE -ne 0) { throw 'Pinned Lua 5.2 backend probe failed.' }
@@ -211,7 +211,7 @@ jobs:
   native-tooling-controls:
     name: native-tooling-controls
     if: github.event_name != 'workflow_dispatch' || inputs.native_case != 'worker-storage-finite-four'
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Fetch exact frozen SE cargo actor source
