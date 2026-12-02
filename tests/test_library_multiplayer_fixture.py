@@ -2468,7 +2468,7 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           $tokens=$null;$errors=$null
           $menu=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_MENU_COMMAND,[ref]$tokens,[ref]$errors)
           if($errors.Count){throw 'menu runner syntax differs'}
-          foreach($functionName in @('Assert-MIR5MenuComparison','Enter-MIR5MenuLibrarySwapLock','Invoke-MIR5MenuReplaySwap')) {
+          foreach($functionName in @('Assert-MIR5MenuComparison','Assert-MIR5MenuSha256','Enter-MIR5MenuLibrarySwapLock','Test-MIR5MenuStagedReplay','Invoke-MIR5MenuReplaySwap')) {
             $node=@($menu.FindAll({param($candidate) $candidate -is [Management.Automation.Language.FunctionDefinitionAst] -and $candidate.Name -ceq $functionName},$true))
             if($node.Count -ne 1){throw "menu function differs: $functionName"}
             Invoke-Expression $node[0].Extent.Text
@@ -2546,6 +2546,21 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           $nextReplayIdentity=Get-MIRImmutableInputFileIdentity $nextReplay
           $live=$metadata+@{path=$published;sha256=(Get-MIRImmutableInputSha256 $published)}
           $inputReplay=$metadata+@{path=$nextReplay;sha256=(Get-MIRImmutableInputSha256 $nextReplay)}
+          $outside=Join-Path $root $publishedName
+          [IO.File]::WriteAllText($outside,'replay')
+          $outsideIdentity=Get-MIRImmutableInputFileIdentity $outside
+          $unownedReplay=$metadata+@{path=$outside;sha256=(Get-MIRImmutableInputSha256 $outside)}
+          $outsideRejected=$false
+          try {
+            $null=Invoke-MIR5MenuReplaySwap -LibraryDirectory $library -LibraryLock $lease.library_lock -Published $live -Replay $unownedReplay -RecordRoot $root -Action {throw 'replay outside the staged lease ran'}
+          } catch {
+            if ($_.Exception.Message -notmatch '\[mir5-menu-lease-replay-source\]') {throw}
+            $outsideRejected=$true
+          }
+          if (!$outsideRejected -or (Get-MIRImmutableInputFileIdentity $outside) -cne $outsideIdentity -or
+              (Get-MIRImmutableInputFileIdentity $published) -cne $publishedIdentity -or (Get-MIRNativeArchiveLeaseRecord -Path $journal).Contains('menu_replay')) {
+            throw 'outside replay refusal changed archive custody'
+          }
           $observe={ [IO.File]::ReadAllText($published) }.GetNewClosure()
           $swap=Invoke-MIR5MenuReplaySwap -LibraryDirectory $library -LibraryLock $lease.library_lock -Published $live -Replay $inputReplay -RecordRoot $root -Action $observe
           if ($swap.sample -cne 'replay' -or !$swap.swap.restored -or (Get-MIRNativeArchiveLeaseRecord -Path $journal).Contains('menu_replay') -or
