@@ -78,6 +78,20 @@ function Restore-MIRLibraryControls {
   foreach($name in $names){Write-MIRLibraryControl -Path (Join-Path $LibraryDirectory $name) -Bytes $decoded[$name] -Absent:(-not $Journal.controls[$name].exists)}
 }
 
+function Restore-MIRAbandonedLibraryActivation {
+  param([string]$LibraryDirectory)
+  # The caller owns the direct-library lock and has verified Factorio is idle.
+  $journalPath=Join-Path $LibraryDirectory '.mir-active-profile.json'
+  if(-not(Test-Path -LiteralPath $journalPath)){return}
+  Assert-MIRLibraryPath $journalPath
+  if((Get-Item -LiteralPath $journalPath -Force).Length -gt 12MB){throw '[mir-library-recovery-size]'}
+  $old=Get-Content -LiteralPath $journalPath -Force -Raw|ConvertFrom-Json -AsHashtable -DateKind String
+  $owner=Get-Process -Id ([int]$old.owner_pid) -ErrorAction SilentlyContinue
+  if($null -ne $owner -and $owner.StartTime.ToUniversalTime().ToString('o') -ceq $old.owner_started_utc){throw '[mir-library-recovery-owner-alive]'}
+  Restore-MIRLibraryControls -LibraryDirectory $LibraryDirectory -Journal $old
+  [IO.File]::Delete($journalPath)
+}
+
 function Assert-MIRLibraryOwnedArchiveCheckout {
   param([string]$LibraryDirectory)
   $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..')).TrimEnd('\','/')
@@ -214,15 +228,7 @@ function Start-MIRLibraryActivation {
   $journalPath=Join-Path $library '.mir-active-profile.json'
   try{
     Assert-MIRLibraryIdle
-    if(Test-Path -LiteralPath $journalPath){
-      Assert-MIRLibraryPath $journalPath
-      if((Get-Item -LiteralPath $journalPath -Force).Length -gt 12MB){throw '[mir-library-recovery-size]'}
-      $old=Get-Content -LiteralPath $journalPath -Force -Raw|ConvertFrom-Json -AsHashtable -DateKind String
-      $owner=Get-Process -Id ([int]$old.owner_pid) -ErrorAction SilentlyContinue
-      if($null -ne $owner -and $owner.StartTime.ToUniversalTime().ToString('o') -ceq $old.owner_started_utc){throw '[mir-library-recovery-owner-alive]'}
-      Restore-MIRLibraryControls -LibraryDirectory $library -Journal $old
-      [IO.File]::Delete($journalPath)
-    }
+    Restore-MIRAbandonedLibraryActivation -LibraryDirectory $library
     $inventory=@(Get-MIRLibraryInventory -LibraryDirectory $library -EngineDataDirectory $EngineDataDirectory)
     $profile=Read-MIRLibraryControl $ProfilePath
     if(-not $profile.exists){throw '[mir-library-profile-missing]'}
