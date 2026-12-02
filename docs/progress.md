@@ -1786,9 +1786,17 @@ The independent scorer checked all measurements against the declared limits and 
 
 ##### English refresh phase and thread readback
 
-One unscored Factorio 2.0.77 pair used cumulative ZIP `918BCC2D3A0C4E9D8766F33B17CCC9CF4E7D2D553329DD79EFF00E53A458A2B2` with two diagnostic Lua overlays. The English client's original refresh marker measured 3.151 ms. Across the three peers, the four profiled calls per peer each considered 271 rows, hit cached recipe IDs 270 times and matched one row without reading a native recipe-effect array. Row construction ranged from 1.467 to 1.693 ms. In the later burst, 64 English refreshes took 188.342 ms. The inner 146.437 ms counter window accounted for 144.000 ms on CPU and 0.189 ms runnable wait across eleven stable owned threads. The counter read median was 0.199 ms.
+One unscored Factorio 2.0.77 session used cumulative ZIP `918BCC2D3A0C4E9D8766F33B17CCC9CF4E7D2D553329DD79EFF00E53A458A2B2` with two diagnostic Lua overlays. On the English peer, the English player's refresh call took 3.151 ms and the original pair of public opens took 5.904 ms. Across the three peers, the four profiled calls per peer each considered 271 rows, hit cached recipe IDs 270 times and matched one row without reading a native recipe-effect array. Row construction ranged from 1.467 to 1.693 ms. In the later burst, 64 English refreshes took 188.342 ms. The inner 146.437 ms counter window accounted for 144.000 ms on CPU and 0.189 ms runnable wait across eleven stable owned threads. The counter read median was 0.199 ms.
 
 The slower scored refresh remains unexplained. Measure the original slow call on both scored arms, including the time before and after the Library render, before changing source. The dispatcher matched packet `B88DAC586F0E6574BC9361A25DA34ECED0BB7E1B5466D53DBD5C71A3176EE6B7` to invocation `fa3cd6f48c954f879c75cdda5f7324cf`. Independent readback verified 258 indexed paths in `E:/mir5-freeze/native-evidence-20261129-r01/library-phase-cost-cumulative533-gunmetal-r01-verified.zip` at `21F425F9F5495B8029D4AD12274F2E8D28675A1E60A63A376E1159DCA6DA2A37`. The library controls rehashed unchanged and closeout retired 34,115,584 allocated scratch bytes.
+
+##### Both public Library opens on the timed peers
+
+The original endpoint times both public opens on each peer. An unscored published and instrumented cumulative pair kept those boundaries and recorded the two calls individually. The candidate buffered phase logs until both timers stopped. The German peer's search pair took 4.296 ms on published MIR 4.7.20002 and 9.827 ms on the instrumented candidate. The English peer's refresh pair took 8.122 and 9.890 ms respectively.
+
+During the same candidate German-player search, option handling took 4.111 ms on the German peer and 0.101 ms on the English peer. Row construction took 1.633 and 5.628 ms respectively. Both observations examined the same 271 rows and matched one. The roughly 4 ms delay appears in different phases on those peers. Measure owned-thread CPU and runnable wait at the original pair boundaries before choosing a source change. The two scored timing misses remain open.
+
+The dispatcher matched packet `A62F2B675F972F78AA541BD63571CBE7F8E6CC004E274DE3BB41E0DE5E03FF7C` to invocation `28edded0823c42989df82177bb20ad01`. The verified archive `E:/mir5-freeze/native-evidence-20261129-r01/library-public-open-cumulative533-gunmetal-r02-verified.zip` rehashed to `B9F38587C9F63F8E37CE3937EC86766846F6864086CE7527A2AE687D67D0794D`. It indexes 512 paths, including the earlier preflight refusal before either engine ran. The shared library rehashed unchanged and closeout retired 68,087,808 allocated scratch bytes.
 
 #### Linux private resident memory at identical Library server startups
 
