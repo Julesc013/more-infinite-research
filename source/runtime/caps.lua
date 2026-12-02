@@ -47,11 +47,10 @@ end
 local function assert_retained_queue(force, expected)
   local actual, reason = native_queue.validate(force.research_queue)
   if not actual then error("MIR native queue readback unavailable: " .. reason, 3) end
-  if #actual ~= #expected then error("MIR native queue dropped unselected research", 3) end
-  for index, technology in ipairs(expected) do
-    if not actual[index] or actual[index].name ~= technology.name then
-      error("MIR native queue changed unselected research order", 3)
-    end
+  local difference = native_queue.order_difference(actual, expected)
+  if difference then
+    error(difference == "length" and "MIR native queue dropped unselected research"
+      or "MIR native queue changed unselected research order", 3)
   end
 end
 

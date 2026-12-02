@@ -4,6 +4,7 @@
 local M = {}
 local KEY, MIR = "mir_worker_storage_route", "more-infinite-research"
 local engine_checkpoint = require("research.worker_storage_checkpoint")
+local native_queue = require("research.native_research_queue")
 local target = require("platform.target")
 local recipe_checkpoint = target.id == "f200" and require("runtime.prepared_recipe_checkpoint")
 
@@ -725,10 +726,10 @@ local function assign_queue(force, frame, queue, source_id, destination)
   owned_queue_force = force.index
   local ok, message = pcall(function()
     force.research_queue = queue
-    local actual = observed_queue(force)
-    if #actual ~= #queue then recover_error("native queue dropped a prepared entry; reload the original copy") end
-    for index, name in ipairs(queue) do
-      if actual[index].name ~= name then recover_error("native queue changed prepared order; reload the original copy") end
+    local difference = native_queue.order_difference(observed_queue(force), queue)
+    if difference then
+      recover_error(difference == "length" and "native queue dropped a prepared entry; reload the original copy"
+        or "native queue changed prepared order; reload the original copy")
     end
     for name, saved in pairs(frame.queued_saved) do
       local id = name == source_id and destination or name

@@ -15,6 +15,18 @@ function M.validate(queue, limit)
   return queue
 end
 
+-- Compare a validated native readback with the queue supplied to the setter.
+-- Setters can use names or native technology objects. Match their names at
+-- every position so repeated research levels keep their distinct places.
+function M.order_difference(actual, expected)
+  if #actual ~= #expected then return "length" end
+  for index, entry in ipairs(expected) do
+    local technology = actual[index]
+    local name = type(entry) == "string" and entry or entry.name
+    if not technology or technology.name ~= name then return "order" end
+  end
+end
+
 -- A native load can scale progress when the unit count changes. The paused
 -- predecessor still supplies the authority for the transferred fraction.
 function M.matches_paid_progress(original, observed, transfer)

@@ -352,6 +352,18 @@ class CapsTests(unittest.TestCase):
           assert(first.saved_progress == .17 and second.saved_progress == .27)
         ''')
 
+    def test_shared_native_readback_checks_exact_order_with_both_setter_forms(self):
+        self.lua.execute('''
+          local queue = require("research.native_research_queue")
+          local first, second = technology("first", 1), technology("second", 1)
+          local actual = {first, second, first}
+          assert(queue.order_difference(actual, {"first", "second", "first"}) == nil)
+          assert(queue.order_difference(actual, {technology("first", 1), second, first}) == nil)
+          assert(queue.order_difference(actual, {"first", "second"}) == "length")
+          assert(queue.order_difference(actual, {"first", "first", "second"}) == "order")
+          assert(queue.order_difference(actual, {"first", "second", "second"}) == "order")
+        ''')
+
     def test_ordinary_cap_rejects_native_loss_or_reordering_of_retained_queue(self):
         self.lua.execute('''
           for _, mode in ipairs({"drop", "duplicate", "reorder"}) do
