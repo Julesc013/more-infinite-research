@@ -26,6 +26,8 @@ The prepared recipe recovery is merged. The [current Linux replay](progress.md#f
 
 The [cumulative 5.0.33 development inventory](progress.md#cumulative-5033-development-inventory) supplies the exact current package inputs for WP-10 and WP-15. Aero 15X owns the applicability review for the three changed editions. Gunmetal owns the remaining native Library and responsive-menu comparisons on the selected packages. The coordinator uses the [Linux release procedure](development.md#github-publication-after-a-reviewed-verdict) for promotion and draft readback after the upgrade hold clears.
 
+The [cumulative Factorio 2.1 tab and export replay](progress.md#cumulative-factorio-21-library-tabs-and-exports) passed on the selected ZIP under WP-09. Apply that result to WP-15 for these exact bytes. Gunmetal still owns the matched performance runs and any remaining changed client and profile cases.
+
 ## Work by machine
 
 | Machine | Assigned work | Handoff |
