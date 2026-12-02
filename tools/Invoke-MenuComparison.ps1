@@ -288,6 +288,7 @@ function Get-MIR5MenuPreflight {
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $repo 'tools/lib/validation/ImmutableInputStaging.ps1')
 . (Join-Path $repo 'tools/lib/validation/DirectLibraryStartupMeasurement.ps1')
+if ($IsLinux) { . (Join-Path $repo 'tools/lib/compatibility/NativeArchiveLease.ps1') }
 
 function Assert-MIR5MenuComparison {
   param([bool]$Condition, [string]$Code)
@@ -380,6 +381,30 @@ function Invoke-MIR5MenuReplaySwap {
     restored = $false
   }
   [IO.File]::WriteAllText($journalPath, ($record | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
+
+  $leaseJournal = Join-Path $library '.mir-library-preview-archive.json'
+  if ($IsLinux -and $null -ne $LibraryLock -and (Test-Path -LiteralPath $leaseJournal)) {
+    $lease = Get-MIRNativeArchiveLeaseRecord -Path $leaseJournal
+    $leaseRoot = [IO.Path]::GetFullPath($lease.output_root).TrimEnd('/') + '/'
+    if ($lease.Contains('move_staged_archives') -and $lease.move_staged_archives -ceq $true -and
+        [IO.Path]::GetFullPath($Replay.path).StartsWith($leaseRoot,[StringComparison]::Ordinal)) {
+      $null = Enter-MIR5MenuLibrarySwapLock -LibraryDirectory $library -WaitMilliseconds $WaitMilliseconds -LibraryLock $LibraryLock
+      $record.retained_library_path = $null
+      $record.published_staging_path = $Replay.path
+      try {
+        $sample = Invoke-MIRNativeArchiveLeaseReplay -LibraryDirectory $library -LibraryLock $LibraryLock -Published $Published -Replay $Replay -Action $Action -WaitMilliseconds $WaitMilliseconds
+        $record.status = 'restored'
+        $record.restored = $true
+      } catch {
+        $record.status = 'lease-replay-failed'
+        $record.restore_error = $_.Exception.Message
+        throw
+      } finally {
+        [IO.File]::WriteAllText($journalPath, ($record | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
+      }
+      return [pscustomobject][ordered]@{sample=$sample;swap=$record;swap_record=[IO.Path]::GetFileName($journalPath)}
+    }
+  }
 
   $publishedMoved = $false
   $replayInstalled = $false
