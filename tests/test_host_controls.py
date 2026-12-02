@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import tempfile
+import textwrap
 import unittest
 
 
@@ -21,6 +22,7 @@ WRAPPER = ROOT / "tests/Test-MIR5HostControls.ps1"
 WORKFLOW = ROOT / ".github/workflows/validate.yml"
 VALIDATE_WORKFLOW = ROOT / ".github/workflows/validate.yml"
 BRANCH_POLICY = ROOT / "tests/release/Test-MIRBranchPolicy.ps1"
+BRANCH_POLICY_WORKFLOW = ROOT / ".github/workflows/branch-policy.yml"
 
 
 def run_powershell(arguments: list[str]) -> subprocess.CompletedProcess[str]:
@@ -238,6 +240,61 @@ Delivery evidence: exact delivered remedy and readback at evidence/delivery.json
             result = subprocess.run(command, text=True, capture_output=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(git("remote"), "", "The control must not depend on a remote.")
+
+    def test_branch_policy_provisions_delayed_pull_request_head(self):
+        workflow = BRANCH_POLICY_WORKFLOW.read_text(encoding="utf-8")
+        step = workflow.split("      - name: Provision pull-request commit range\n", 1)[1]
+        step = step.split("\n      - name:", 1)[0]
+        preflight = textwrap.dedent(step.split("        run: |\n", 1)[1])
+
+        with tempfile.TemporaryDirectory(prefix="mir-report-delayed-event-") as directory:
+            root = Path(directory)
+            origin, checkout = root / "origin", root / "checkout"
+            origin.mkdir()
+            checkout.mkdir()
+
+            def git(repo, *arguments):
+                return subprocess.run(
+                    ["git", "-C", str(repo), "-c", "user.name=MIR policy test",
+                     "-c", "user.email=policy-test@example.invalid", "-c", "commit.gpgsign=false",
+                     *arguments], text=True, capture_output=True, check=True).stdout.strip()
+
+            git(origin, "init", "--quiet", "--template=")
+            git(origin, "commit", "--allow-empty", "--quiet", "-m", "Original input")
+            base = git(origin, "rev-parse", "HEAD")
+            git(origin, "branch", "event-base", base)
+            git(origin, "commit", "--allow-empty", "--quiet", "-m", "Diagnostics only")
+            head = git(origin, "rev-parse", "HEAD")
+            git(checkout, "init", "--quiet", "--template=")
+            git(checkout, "remote", "add", "origin", str(origin))
+            git(checkout, "fetch", "--no-tags", "origin", base)
+            git(checkout, "checkout", "--detach", "--quiet", base)
+
+            script = checkout / "tests/release/Test-MIRBranchPolicy.ps1"
+            script.parent.mkdir(parents=True)
+            script.write_bytes(BRANCH_POLICY.read_bytes())
+            event = checkout / "event.json"
+            event.write_text(json.dumps({"pull_request": {
+                "body": "Report scope: diagnostic", "base": {"sha": base},
+                "head": {"sha": head}, "commits": 1,
+            }}), encoding="utf-8")
+            provision = root / "provision.ps1"
+            provision.write_text(preflight, encoding="utf-8")
+
+            validator = ["pwsh", "-NoProfile", "-File", str(script), "-ReportPolicyOnly",
+                         "-EventPath", str(event)]
+            refused = subprocess.run(validator, text=True, capture_output=True, check=False)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("[mir-report-commits-unavailable]", refused.stderr)
+
+            loaded = subprocess.run(
+                ["pwsh", "-NoProfile", "-File", str(provision)], cwd=checkout,
+                env={**os.environ, "MIR_PR_BASE": base, "MIR_PR_HEAD": head},
+                text=True, capture_output=True, check=False)
+            self.assertEqual(loaded.returncode, 0, loaded.stderr)
+            accepted = subprocess.run(validator, text=True, capture_output=True, check=False)
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            self.assertEqual(git(checkout, "rev-parse", "HEAD"), base)
 
     def test_main_promotion_checks_the_candidate_release_text(self):
         with tempfile.TemporaryDirectory(prefix="mir-release-text-") as directory:

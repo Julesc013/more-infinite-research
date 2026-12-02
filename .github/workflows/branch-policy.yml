@@ -26,6 +26,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
+      - name: Provision pull-request commit range
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          MIR_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          MIR_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $pattern = '^[0-9a-f]{40}$'
+          if ($env:MIR_PR_BASE -cnotmatch $pattern -or $env:MIR_PR_HEAD -cnotmatch $pattern) {
+            throw '[mir-report-event-invalid] Exact pull-request commit identities are required.'
+          }
+          $missing = @(foreach ($commit in @($env:MIR_PR_BASE, $env:MIR_PR_HEAD)) {
+            git --no-lazy-fetch cat-file -e "$commit^{commit}" 2>$null
+            if ($LASTEXITCODE -ne 0) { $commit }
+          })
+          if ($missing.Count) {
+            git fetch --no-tags origin @missing
+            if ($LASTEXITCODE -ne 0) { throw '[mir-report-commits-unavailable] Cannot fetch the exact event commits.' }
+          }
       - name: Validate branch policy and report resolution claims
         shell: pwsh
         run: ./tests/release/Test-MIRBranchPolicy.ps1
