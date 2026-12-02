@@ -467,9 +467,18 @@ class HostControlsTests(unittest.TestCase):
             r"fixture_source_revision='([0-9a-f]{40})'", multiplayer_wrapper))
         self.assertTrue(multiplayer_fixture_source_revisions)
 
+        worker_control = ROOT / "tests/test_worker_storage_history.py"
+        worker_baselines = next(
+            node.value for node in ast.parse(worker_control.read_text(encoding="utf-8")).body
+            if isinstance(node, ast.Assign) and any(
+                isinstance(target, ast.Name) and target.id == "PUBLISHED_210_WORKER_BASELINES"
+                for target in node.targets
+            )
+        )
+        worker_revisions = {commit for _, commit, _, _ in ast.literal_eval(worker_baselines)}
         required_revisions = (
             input_revisions | observer_revisions | render_revisions
-            | multiplayer_revisions | multiplayer_fixture_source_revisions | {
+            | multiplayer_revisions | multiplayer_fixture_source_revisions | worker_revisions | {
                 fixture_revision.group(1),
                 "bd9774f323b6eb1561c1d9ff0c91ecc3f7acd1d1",
                 "8643cc91bc915e008556a5315dbb0a743247e7ab",
