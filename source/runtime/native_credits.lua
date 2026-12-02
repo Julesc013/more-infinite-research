@@ -1180,7 +1180,8 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
   for _, force in pairs(forces) do
     if valid_force(force) then
       local records = not fresh and current and current.forces[force.index] or {}
-      local held = current and current.prepared and current.prepared[force.index]
+      -- Creation and full reset use the native fresh state, just like the credit ledger below.
+      local held = not fresh and current and current.prepared and current.prepared[force.index]
       local transfers = recipe_transfers and recipe_transfers[force.index]
       validate_records(records)
       local histories = family_histories(not fresh and current or nil, force.index)
@@ -1188,7 +1189,7 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
       if prepared then check_prepared_work(prepared, force, queued, transfers) end
       if transfers then credit_work.prepare_move(force, transfers, family_failure) end
       if held then
-        if fresh or transfers then family_failure("prepared recipe work conflicts with a force reset or another transfer") end
+        if transfers then family_failure("prepared recipe work conflicts with another transfer") end
         for name, pending in pairs(held) do
           require_held_recipe(force, name, pending, false)
           if work[name] == nil or work[name].count ~= 0 then family_failure("held recipe still has an ordinary queue entry") end

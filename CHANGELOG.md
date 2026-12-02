@@ -12,6 +12,7 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 - Recheck archived worker cargo before changing each force when a removed provider returns, including forces reset during its absence.
 - Recheck all affected forces before recording a legacy worker cargo preparation.
 - Use shared edition and version checks when restoring a Factorio 1.1 worker cargo checkpoint on Factorio 2.0.
+- Fix a crash when a force with unfinished prepared recipe research is reset on Factorio 2.0.
 
 ## [5.0.32] - 2026-11-29
 
