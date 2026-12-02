@@ -185,9 +185,10 @@ function New-DispatcherPolicy {
 }
 
 function New-DispatcherControl {
-  param([Parameter(Mandatory)][string]$Name)
-  $root=Join-Path ([IO.Path]::GetTempPath()) ('mir-dispatcher-'+$Name+'-'+[guid]::NewGuid().ToString('N'))
-  $control=[pscustomobject]@{root=$root;checkout=(Join-Path $root 'checkout');result_root=(Join-Path $root 'result-root');spool=(Join-Path $root 'spool')}
+  param([Parameter(Mandatory)][string]$Name,[string]$BaseDirectory=[IO.Path]::GetTempPath())
+  $parent=(Resolve-Path -LiteralPath $BaseDirectory).Path.TrimEnd([IO.Path]::DirectorySeparatorChar)
+  $root=Join-Path $parent ('mir-dispatcher-'+$Name+'-'+[guid]::NewGuid().ToString('N'))
+  $control=[pscustomobject]@{root=$root;parent=$parent;checkout=(Join-Path $root 'checkout');result_root=(Join-Path $root 'result-root');spool=(Join-Path $root 'spool')}
   foreach($directory in @($control.checkout,$control.result_root,$control.spool)){[IO.Directory]::CreateDirectory($directory)|Out-Null}
   $control|Add-Member -NotePropertyName base -NotePropertyValue (New-DispatcherPolicy -Control $control -RequestId ('native-control-'+$Name) -PacketText 'base')
   return $control
@@ -198,8 +199,7 @@ function Remove-DispatcherControl {
   param([Parameter(Mandatory)]$Control)
   if (-not (Test-Path -LiteralPath $Control.root -PathType Container)) { return }
   $root = Get-Item -LiteralPath (Resolve-Path -LiteralPath $Control.root).Path
-  $temporary = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path.TrimEnd([IO.Path]::DirectorySeparatorChar)
-  if ($root.Parent.FullName -ne $temporary -or $root.Name -notlike 'mir-dispatcher-*' -or
+  if ($root.Parent.FullName -ne $Control.parent -or $root.Name -notlike 'mir-dispatcher-*' -or
       ($root.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw '[gunmetal-dispatcher-control-cleanup-path]' }
   [IO.Directory]::Delete($root.FullName, $true)
 }
@@ -559,14 +559,27 @@ try {
     @{name='destination-conflict';state='exited';exit_code=$null;expected='failed'},
     @{name='stale';state='gone';exit_code=$null;expected='rejected'}
   )
+  $sharedDirectory=if($IsLinux){[Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)}else{[IO.Path]::GetTempPath()}
+  if ($IsLinux) {
+    $ownerCases+=@(
+      @{name='private-owner';expected='rejected'},
+      @{name='private-destination';expected='rejected'}
+    )
+  }
   foreach ($case in $ownerCases) {
     $name = $case.name
-    $control = New-DispatcherControl -Name "owner-$name"
+    $baseDirectory=if($name -ceq 'private-destination'){'/tmp'}else{$sharedDirectory}
+    $control = New-DispatcherControl -Name "owner-$name" -BaseDirectory $baseDirectory
     $controls += @($control)
     $policyRecord = Get-Content -LiteralPath $control.base.path -Raw | ConvertFrom-Json -AsHashtable
     $ownerDirectory = Join-Path $control.checkout 'controller-output'
     $null = [IO.Directory]::CreateDirectory($ownerDirectory)
     $ownerPath = Join-Path $ownerDirectory 'result.json'
+    if($name -ceq 'private-owner'){
+      $ownerPath=Join-Path '/var/tmp' ("mir-dispatcher-$([guid]::NewGuid().ToString('N'))/result.json")
+    } elseif($name -ceq 'private-destination'){
+      $ownerPath=Join-Path $sharedDirectory ("mir-dispatcher-$([guid]::NewGuid().ToString('N'))/result.json")
+    }
     $policyRecord.approval.owner_result_path = $ownerPath
     if ($name -ceq 'journal') {
       Write-MIRGunmetalDispatcherJson -Path $control.base.path -Value $policyRecord
@@ -597,8 +610,8 @@ try {
     $script:nextLaunchState = 'active'
     if ($name -ceq 'stale') { [IO.File]::WriteAllText($ownerPath, $receipt) }
     $null = Invoke-MIRGunmetalDispatcherConsume -Policy $policy
-    if ($name -ceq 'stale') {
-      Assert-Dispatcher ($script:launches -eq $beforeLaunches) 'preexisting-owner-receipt-prevents-launch'
+    if ($case.expected -ceq 'rejected') {
+      Assert-Dispatcher ($script:launches -eq $beforeLaunches) "owner-$name-rejected-before-launch"
     } else {
       Assert-Dispatcher ($script:launches -eq ($beforeLaunches + 1) -and
         -not (Test-Path -LiteralPath $destination)) "owner-$name-launch-without-publication"
@@ -610,6 +623,9 @@ try {
     }
     $terminal = Read-DispatcherTerminal -Control $control -RequestId $policy.approval.request_id
     Assert-Dispatcher ($terminal.status -ceq $case.expected) "owner-$name-terminal-status"
+    if($name -cin @('private-owner','private-destination')){
+      Assert-Dispatcher ($terminal.reason -ceq 'private-tmp-result-path' -and -not (Test-Path -LiteralPath $ownerPath)) "owner-$name-private-receipt-path"
+    }
     if ($case.expected -ceq 'succeeded') {
       Assert-Dispatcher ((Get-FileHash -LiteralPath $destination).Hash -ceq
         (Get-FileHash -LiteralPath $ownerPath).Hash) "owner-$name-original-receipt-bytes"

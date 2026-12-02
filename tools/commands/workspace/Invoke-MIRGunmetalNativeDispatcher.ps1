@@ -833,6 +833,17 @@ function Start-MIRGunmetalDispatcherApprovedSubmission {
     dispatch_id = [guid]::NewGuid().ToString('N')
     launch = $null
   }
+  if ($IsLinux -and $Policy.approval.owner_result_path) {
+    # The installed consumer uses PrivateTmp. Preserve historical policy
+    # readback and refuse these paths only before a new launch.
+    foreach ($receiptPath in @($Policy.approval.owner_result_path,$Policy.approval.result_path)) {
+      if ((Test-MIRGunmetalDispatcherContainedPath -Root '/tmp' -Path $receiptPath) -or
+          (Test-MIRGunmetalDispatcherContainedPath -Root '/var/tmp' -Path $receiptPath)) {
+        New-MIRGunmetalDispatcherTerminal -Policy $Policy -Running $record -Status rejected -Reason 'private-tmp-result-path'
+        return $submitted
+      }
+    }
+  }
   # Rehash immediately before the only launch boundary.  Validation at policy
   # read time alone would leave a mutable-checkout race between a timer wakeup
   # and the reviewed launch.
