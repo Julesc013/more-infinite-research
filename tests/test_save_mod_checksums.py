@@ -300,6 +300,25 @@ class SaveModChecksumControls(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     verify_save_log(self.path, log)
 
+    def test_archive_crc_cli_accepts_valid_and_refuses_corrupt_members(self):
+        with zipfile.ZipFile(self.path, "w", compression=zipfile.ZIP_STORED) as archive:
+            archive.writestr("package/info.json", b"original member bytes")
+        valid = self.path.read_bytes()
+        command = [sys.executable, "-B", str(ROOT / "tools/read_save_mod_checksums.py"),
+                   str(self.path), "--verify-archive"]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            "evidence": "archive-zip-crc", "archive_sha256": sha256(valid).hexdigest()})
+        self.path.write_bytes(valid.replace(b"original member bytes", b"original member byteX", 1))
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("CRC check", result.stderr)
+        self.path.write_bytes(b"not a ZIP")
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(result.stdout.strip())
+
     def test_preparation_builder_checks_the_original_and_keeps_it_untouched(self):
         witness = dict(WITNESS)
         witness["space-exploration"] = {"version": "0.7.57", "data_checksum": 67305985}
@@ -383,13 +402,26 @@ class SaveModChecksumControls(unittest.TestCase):
             with zipfile.ZipFile(root / filename, "w") as archive:
                 archive.writestr("prepared/level.dat0", zlib.compress(prepared_header + startup))
                 archive.writestr("prepared/script.dat", b"fixture script state")
+        successor_mir = b"\x16more-infinite-research\x05\x00\xff\x41\x4e" + bytes.fromhex("d58d411b")
+        successor_header = HEADER + b"\x04" + BASE + successor_mir + SE + helper_row + STOCK
+        with zipfile.ZipFile(root / "sample-successor.zip", "w") as archive:
+            archive.writestr("successor/level.dat0", zlib.compress(successor_header + SAVED_STARTUP))
+            archive.writestr("successor/script.dat", b"fixture script state")
+        candidate = root / "more-infinite-research_5.0.20033.zip"
+        with zipfile.ZipFile(candidate, "w") as archive:
+            archive.writestr("more-infinite-research_5.0.20033/info.json", json.dumps({
+                "name": "more-infinite-research", "version": "5.0.20033", "factorio_version": "2.0"}))
+        candidate_hash = sha256(candidate.read_bytes()).hexdigest()
+        (root / "successor.log").write_bytes(
+            (root / "matching-checksum.log").read_bytes().replace(b"4.7.20002", b"5.0.20033")
+            + b"   3.001 Hosting game at IP ADDR:({127.0.0.1:12345})\n")
         prepared_bytes = (root / "sample-prepared.zip").read_bytes()
         (root / "corrupt-save.zip").write_bytes(prepared_bytes.replace(b"fixture script state", b"fixture script statu", 1))
         with zipfile.ZipFile(root / "missing-script.zip", "w") as archive:
             archive.writestr("prepared/level.dat0", zlib.compress(prepared_header + SAVED_STARTUP))
         (ps_library / "LoopbackRcon.ps1").write_text(r"""
 function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands) {
-    if($Commands.Count -ne 1 -or $Commands[0] -cnotin @('/mir-prepare-legacy-worker prepare','/save mir-prepared')){
+    if($Commands.Count -ne 1 -or $Commands[0] -cnotin @('/mir-prepare-legacy-worker prepare','/save mir-prepared','/save mir-upgraded')){
         throw 'unexpected preparation command'
     }
 }
@@ -452,14 +484,46 @@ function Assert-MIRLibraryIdle {
 }
 function New-MIRDirectLibraryStartupConfig($Path,$EngineDataDirectory,$WriteDataDirectory) {}
 function Start-MIRLibraryActivation($LibraryDirectory,$EngineDataDirectory,$ProfilePath,$ArchiveHashes,
-    $SettingsMode,$SettingsPath,$SettingsSha256,$LibraryLock) { Assert-MIRLibraryIdle; @{} }
+    $SettingsMode,$SettingsPath,$SettingsSha256,$LibraryLock) {
+    Assert-MIRLibraryIdle
+    $control=Join-Path $LibraryDirectory 'mod-list.json'
+    $before=if(Test-Path -LiteralPath $control){[IO.File]::ReadAllText($control)}else{$null}
+    if((Split-Path -Leaf $LibraryDirectory) -like 'upgrade-*'){[IO.File]::WriteAllText($control,'active profile')}
+    @{control=$control;before=$before}
+}
 function Add-MIRNativeProbeLibraryActivation($Context,$Activation) {}
 function Assert-MIRLibraryLaunch($Activation,$FactorioBin,$Arguments,$WriteStoragePolicy) {}
 function Write-MIRNativeProbeResult($Context,$Record) {}
 function Complete-MIRLibraryActivation($Activation) {
+    if($null-ne$Activation.before){[IO.File]::WriteAllText($Activation.control,$Activation.before)}
     Set-Content -LiteralPath (Join-Path $ctx.root 'library-restored.txt') -Value 'restored'
 }
 function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$TimeoutSeconds,$CompletionPredicate) {
+    $phase=Split-Path -Leaf (Split-Path -Parent $Arguments[1])
+    if($phase -cin @('upgrade','cold1','cold2')){
+        $logFile=Join-Path $Context.root "$phase/factorio-current.log"
+        [IO.File]::Copy((Join-Path $repo 'successor.log'),$logFile,$false)
+        if($phase -ceq 'cold2' -and (Split-Path -Leaf $library) -ceq 'upgrade-no-host'){
+            $text=[IO.File]::ReadAllText($logFile).Replace('Hosting game at IP ADDR:','not hosting:')
+            [IO.File]::WriteAllText($logFile,$text)
+            if(& $CompletionPredicate){throw 'RCON alone falsely accepted a cold load'}
+            throw 'test no loaded game'
+        }
+        if($phase -ceq 'upgrade'){
+            if(& $CompletionPredicate){throw 'Upgrade ended before saving'}
+            $save=Join-Path $Context.root 'upgrade/saves/mir-upgraded.zip'
+            [IO.File]::Copy((Join-Path $repo 'sample-successor.zip'),$save,$false)
+            $target=(Join-Path (Split-Path -Parent $save) 'mir-upgraded').Replace('\','/')
+            Add-Content -LiteralPath $logFile -Value "   3.040 Info AppManager.cpp:416: Saving game as $target`n   3.050 Info AppManagerStates.cpp:2111: Saving finished"
+            if(-not (& $CompletionPredicate)){throw 'Upgrade save not accepted'}
+        } else {
+            if((Split-Path -Leaf $library) -ceq 'upgrade-bad-cold' -and $phase -ceq 'cold2'){
+                Add-Content -LiteralPath $logFile -Value '   4.000 Checksum of base: 0'
+            }
+            if(-not (& $CompletionPredicate)){throw 'Cold load not accepted'}
+        }
+        return
+    }
     if ((Get-FileHash -LiteralPath $working).Hash -cne $saveHash) { throw 'Missing protected working copy' }
     if ('--start-server' -cnotin $Arguments -or '--benchmark' -cin $Arguments) { throw 'Expected one live server launch' }
     $logFile=Join-Path $Context.root 'prepare/factorio-current.log'
@@ -469,7 +533,7 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
         throw 'Expected checksum refusal before RCON'
     }
     $case=Split-Path -Leaf $library
-    if($case -cin @('verified','verified-quotes','bad-quotes','missing-quotes','matching-helper','changed-startup','corrupt-save','missing-script')){
+    if($case -cin @('verified','verified-quotes','bad-quotes','missing-quotes','matching-helper','changed-startup','corrupt-save','missing-script','upgrade-success','upgrade-bad-cold','upgrade-no-host')){
         [IO.File]::Copy((Join-Path $repo 'matching-checksum.log'),$logFile,$false)
         $stream=[IO.File]::Open($logFile,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
         $writer=[IO.StreamWriter]::new($stream)
@@ -527,7 +591,7 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
         for case in ("missing", "memory", "busy", "active-engine", "engine-started-during-staging",
                      "refused", "checksum", "occupied", "late-occupied",
                      "tampered-helper", "foreign-helper", "helper-race", "matching-helper", "verified",
-                     "changed-startup", "verified-quotes", "missing-quotes", "bad-quotes", "corrupt-save", "missing-script"):
+                     "changed-startup", "verified-quotes", "missing-quotes", "bad-quotes", "corrupt-save", "missing-script", "upgrade-success", "upgrade-bad-cold", "upgrade-no-host"):
             with self.subTest(case=case):
                 archives = root / case
                 archives.mkdir()
@@ -542,6 +606,9 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                            "-OriginalSave", str(self.path), "-FactorioBin", str(engine),
                            "-ArchiveLibrary", str(archives), "-OutputRoot", str(output),
                            "-RepoRoot", str(root)]
+                if case.startswith("upgrade-"):
+                    (archives / "mod-list.json").write_text("original controls", encoding="utf-8")
+                    command.extend(["-UpgradeArchive", str(candidate), "-UpgradeArchiveSha256", candidate_hash])
                 environment = None
                 if sys.platform == "linux" and case == "verified":
                     # Exercise the documented default on a Linux PATH with no python alias.
@@ -553,6 +620,24 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                     command.extend(["-Python", sys.executable])
                 result = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=30)
                 self.assertEqual(original, self.path.read_bytes())
+                if case.startswith("upgrade-"):
+                    successor = output / "upgrade/saves/mir-upgraded.zip"
+                    self.assertTrue((output / "prepare/saves/mir-prepared.zip").is_file(), result.stderr)
+                    self.assertTrue(successor.is_file(), result.stderr)
+                    self.assertEqual(successor.read_bytes(), (root / "sample-successor.zip").read_bytes())
+                    self.assertTrue((output / "library-restored.txt").is_file())
+                    self.assertEqual([".mir-library.lock", "mod-list.json"], sorted(path.name for path in archives.iterdir()))
+                    self.assertEqual((archives / "mod-list.json").read_text(), "original controls")
+                    if case == "upgrade-success":
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        receipt = json.loads(result.stdout)
+                        self.assertEqual(receipt["status"], "upgraded")
+                        self.assertEqual(receipt["cold_loads"], 2)
+                    else:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("no loaded game" if case == "upgrade-no-host" else "startup checksum", result.stderr)
+                        self.assertTrue((output / "successor-helper/mir-worker-storage-preparation_0.1.0.zip").is_file())
+                    continue
                 if case in ("verified", "verified-quotes", "matching-helper"):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     receipt = json.loads(result.stdout)

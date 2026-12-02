@@ -31,6 +31,29 @@ LOG_VERSION = re.compile(rb"^\s*\d+\.\d+ Loading mod (?:settings )?(.+) (\d+\.\d
 LOG_CHECKSUM = re.compile(rb"^\s*\d+\.\d+ Checksum of (.+): (\d+)\s*$")
 
 
+def verify_zip_members(archive, label):
+    for member in archive.infolist():
+        try:
+            with archive.open(member) as contents:
+                while contents.read(1024 * 1024):
+                    pass
+        except zipfile.BadZipFile as error:
+            raise ValueError(f"{label} ZIP failed its CRC check for {member.filename!r}") from error
+
+
+def verify_archive(path):
+    with path.open("rb") as stream:
+        before = file_digest(stream, "sha256").hexdigest()
+        stream.seek(0)
+        with zipfile.ZipFile(stream) as archive:
+            verify_zip_members(archive, "Archive")
+        stream.seek(0)
+        after = file_digest(stream, "sha256").hexdigest()
+        if before != after:
+            raise ValueError("Archive changed during ZIP verification")
+        return {"evidence": "archive-zip-crc", "archive_sha256": after}
+
+
 def read_prefix(save, *, verify_zip=False):
     with zipfile.ZipFile(save) as archive:
         members = archive.infolist()
@@ -52,13 +75,7 @@ def read_prefix(save, *, verify_zip=False):
                     break
                 header.extend(decoder.decompress(block, HEADER_LIMIT - len(header)))
         if verify_zip:
-            for member in members:
-                try:
-                    with archive.open(member) as contents:
-                        while contents.read(1024 * 1024):
-                            pass
-                except zipfile.BadZipFile as error:
-                    raise ValueError(f"Prepared save ZIP failed its CRC check for {member.filename!r}") from error
+            verify_zip_members(archive, "Prepared save")
         return bytes(header)
 
 
@@ -228,6 +245,8 @@ def main():
     evidence.add_argument("--witness", type=Path,
                           help="JSON object keyed by mod name with version and data_checksum fields")
     evidence.add_argument("--factorio-log", type=Path, help="Startup log from the original mod selection")
+    evidence.add_argument("--verify-archive", action="store_true",
+                          help="Check every archive member CRC and return its SHA-256")
     evidence.add_argument("--list-saved-mods", action="store_true",
                           help="List the saved versions and data checksums without a live witness")
     evidence.add_argument("--write-saved-startup", type=Path, metavar="FILE",
@@ -242,7 +261,9 @@ def main():
     if args.with_preparation and args.factorio_log is None:
         parser.error("--with-preparation requires --factorio-log")
     try:
-        if args.list_saved_mods:
+        if args.verify_archive:
+            result = verify_archive(args.save)
+        elif args.list_saved_mods:
             result = inspect_save(args.save)
         elif args.verify_prepared_save or args.inspect_saved_startup or args.write_saved_startup is not None:
             result = read_saved_startup(args.save, args.write_saved_startup, verify_zip=args.verify_prepared_save)
