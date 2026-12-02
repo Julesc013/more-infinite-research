@@ -19,6 +19,9 @@ from worker_storage_default_world import (
 from worker_storage_recovery_fixture import MINIMAL_NATIVE_FACTS, RECOVERY_WORLD as RECOVERY_WORLD_FIXTURE
 
 ROOT = Path(__file__).resolve().parents[1]
+PUBLISHED_5032 = "6b85972ef4fd139eade7d00bde0b3bb5cf084675"
+# This source member was checked byte-for-byte against the published 5.0.21032 ZIP.
+PUBLISHED_5032_WORKER_SHA256 = "7c532e40d562bf604c6dd052cf9fa6e15592c89e15afbbbc8d17b4737d2580e6"
 
 # Literal persisted contract in native SE seed CCC6EB4A (archive7A30), retained
 # by capsule C11E5DA5. This is independent native input, not a production
@@ -5499,6 +5502,13 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                     self.enable_space_age(lua, engine_version, recycler=target == "f210")
                 lua.globals().old = old
                 lua.globals().selection = selection
+                if selection == "space-age-engine-patch-with-graphics":
+                    published = subprocess.check_output(
+                        ["git", "--no-replace-objects", "show",
+                         f"{PUBLISHED_5032}:source/runtime/worker_robot_storage.lua"], cwd=ROOT
+                    )
+                    self.assertEqual(hashlib.sha256(published).hexdigest(), PUBLISHED_5032_WORKER_SHA256)
+                    lua.globals().published_worker_source = published.decode("utf-8")
                 lua.execute(r'''
                   seed_owner();player.research_queue={CANONICAL,CANONICAL,OTHER}
                   local event=older_event(old,false)
@@ -5544,6 +5554,24 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                     end
                   end
                   local before=all_frames();writes=0;queue_writes={};progress_writes={}
+                  if graphics then
+                    -- Isolate the published worker module against the same engine doubles.
+                    local target=require("platform.target")
+                    local mir="more-infinite-research"
+                    local destination=target.distribution_version
+                    target.distribution_version="5.0.21032"
+                    script.active_mods[mir]=target.distribution_version
+                    event.mod_changes[mir].new_version=target.distribution_version
+                    local published=assert(load(published_worker_source,"@published-5.0.21032-worker-storage"))()
+                    local ok,message=pcall(published.default_owner_preflight,event,nil,true)
+                    assert(not ok and tostring(message):find("MIR-WORKER-HISTORY",1,true),tostring(message))
+                    assert(tostring(message):find("addon predecessor is unverified: alien-biomes-graphics=0.8.0",1,true),
+                      tostring(message))
+                    assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+                    target.distribution_version=destination
+                    script.active_mods[mir]=destination
+                    event.mod_changes[mir].new_version=destination
+                  end
                   local plan=history.default_owner_preflight(event,nil,true)
                   assert(writes==0 and same(before,all_frames()))
                   assert(plan.record.producer.kind=="published473-default")
