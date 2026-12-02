@@ -83,7 +83,12 @@ class LibraryTests(unittest.TestCase):
     def test_render_populates_family_choices_on_new_and_retained_controls(self):
         self.lua.execute(r'''
           boot()
-          library_declarations={{id=gear.name, name=gear.name, family="research_example"}}
+          local descriptor_reads=0
+          library_declarations={setmetatable({id=gear.name, name=gear.name}, {
+            __index=function(_, key)
+              if key=="family" then descriptor_reads=descriptor_reads+1;return "research_example" end
+            end
+          })}
           local initial_count
           local function observe_children(parent)
             local native_add=parent.add
@@ -98,11 +103,12 @@ class LibraryTests(unittest.TestCase):
             end
           end
           observe_children(screen)
-          local root=library.open(player,{tab="debug"})
+          local root=library.open(player,{tab="queue",family="all"})
           local grid=research_filters(root).mir_library_filter_grid
           local family=grid.mir_library_family_field.mir_library_family
           assert(initial_count==0,"Family choices must be applied by render")
           assert(family.items[4]==gear.localised_name)
+          assert(descriptor_reads<=2,"aggregate selection scanned family descriptors before rendering")
           local items,writes=family.items,0
           rawset(family,"items",nil)
           local meta=getmetatable(family)
@@ -118,6 +124,25 @@ class LibraryTests(unittest.TestCase):
           assert(library.open(player)==root and writes==0,"unchanged family choices were rewritten")
           gear.localised_name="Updated family"
           assert(library.open(player)==root and family.items[4]==gear.localised_name and writes==1)
+        ''')
+
+    def test_family_descriptor_limit_skips_native_caption_scan(self):
+        self.lua.execute(r'''
+          boot()
+          local descriptor_reads=0
+          library_declarations={}
+          for index=1,129 do
+            local name="research_fixture_"..index
+            library_declarations[index]=setmetatable({id=name}, {
+              __index=function(_, key)
+                if key=="family" then descriptor_reads=descriptor_reads+1;return name end
+              end
+            })
+          end
+          local root=library.open(player,{tab="queue",family="all"})
+          local family=research_filters(root).mir_library_filter_grid.mir_library_family_field.mir_library_family
+          assert(#family.items==3 and family.selected_index==2,"aggregate choices changed beyond the descriptor limit")
+          assert(descriptor_reads==0,"read descriptors for family choices the Library omitted")
         ''')
 
     def test_title_caption_and_handle_share_the_owned_header_drag_target(self):
