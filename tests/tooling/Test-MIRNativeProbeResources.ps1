@@ -675,6 +675,7 @@ try {
   Assert-FactorioConsolePreWriteBoundaryFailure
   Assert-FactorioConsolePostFlushBoundaryFailure
   $child=(Get-Command pwsh -ErrorAction Stop).Source
+  $factorioDurationScope = if ($IsLinux) { 'linux-session-launch-and-native-exec-start-to-exit' } else { 'direct-native-executable-start-to-exit' }
   Refuses-Probe {New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot (Join-Path $root 'zero') -ExpectedPeakMemoryMiB 0} '[mir441-resource-peak-budget-required]'
   $occupied=Join-Path $root 'occupied';[IO.Directory]::CreateDirectory($occupied)|Out-Null;[IO.File]::WriteAllText((Join-Path $occupied 'row'),'x')
   Refuses-Probe {New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot $occupied -ExpectedPeakMemoryMiB 64 -UseExactOutputRoot} '[mir-native-probe-exact-output-not-empty]'
@@ -819,7 +820,7 @@ while(-not(Test-Path -LiteralPath $Ready -PathType Leaf)){
     $factorioCallbacks=New-BenchmarkMemoryCallbacks -Sampler $factorioSampler -ReleasePath $factorioReady
     $factorioObservation=Invoke-MIRNativeProbeFactorioProcess -Context $context -FilePath $child -Arguments @('-NoProfile','-File',$benchmarkChild,'-Ready',$factorioReady) -TimeoutSeconds 20 -SampleMilliseconds 250 -OwnedProcessSampleCallback $factorioCallbacks.sample -OwnedProcessExitCallback $factorioCallbacks.exit
     $factorioReceipt=Get-MIROwnedProcessMemoryObservationReceipt -Sampler $factorioSampler
-    $factorioObservationPassed=$factorioObservation.status-ceq'passed'-and$factorioObservation.result.duration_measurement.scope-ceq'direct-native-executable-start-to-exit'-and(Test-Path -LiteralPath $factorioReady)-and$factorioCallbacks.state.sample_events-ge2-and$factorioCallbacks.state.exit_events-eq1-and$factorioReceipt.status-ceq'complete-observation'-and$factorioReceipt.observations.Count-ge2
+    $factorioObservationPassed=$factorioObservation.status-ceq'passed'-and$factorioObservation.result.duration_measurement.scope-ceq$factorioDurationScope-and(Test-Path -LiteralPath $factorioReady)-and$factorioCallbacks.state.sample_events-ge2-and$factorioCallbacks.state.exit_events-eq1-and$factorioReceipt.status-ceq'complete-observation'-and$factorioReceipt.observations.Count-ge2
     if(-not$factorioObservationPassed){
       $details=[ordered]@{run_status=$factorioObservation.status;sample_events=$factorioCallbacks.state.sample_events;exit_events=$factorioCallbacks.state.exit_events;receipt_status=$factorioReceipt.status;observation_count=$factorioReceipt.observations.Count;incomplete_reasons=@($factorioReceipt.incomplete_reasons|Select-Object -First 8)}
       Write-Host ('[mir5-native-factorio-observation-details] '+($details|ConvertTo-Json -Compress))
@@ -893,7 +894,7 @@ while(-not(Test-Path -LiteralPath $Ready -PathType Leaf)){
     Assert-Probe ($timeoutRun.status-ceq'interrupted'-and$null-eq$timeoutRun.PSObject.Properties['result']) 'timeout-no-natural-result'
     $factorioRecord=Invoke-MIRNativeProbeFactorioProcess -Context $context -FilePath $child -Arguments @('-NoProfile','-Command','[Console]::Out.Write($env:SteamAppId+"/"+$env:SteamGameId)') -TimeoutSeconds 20 -AdmissionWaitSeconds 1 -AdmissionPhase 'native-probe-control'
     $text=Get-Content -Raw -LiteralPath $factorioRecord.stdout
-    Assert-Probe ($text-ceq'427520/427520'-and$factorioRecord.result.duration_measurement.scope-ceq'direct-native-executable-start-to-exit'-and$factorioRecord.admission_wait.phase-ceq'native-probe-control'-and$factorioRecord.admission_wait.status-ceq'admitted-without-wait'-and$factorioRecord.admission_wait.attempt_count-ge1) 'factorio-actor-admission-wait'
+    Assert-Probe ($text-ceq'427520/427520'-and$factorioRecord.result.duration_measurement.scope-ceq$factorioDurationScope-and$factorioRecord.admission_wait.phase-ceq'native-probe-control'-and$factorioRecord.admission_wait.status-ceq'admitted-without-wait'-and$factorioRecord.admission_wait.attempt_count-ge1) 'factorio-actor-admission-wait'
     Assert-Probe ($null-eq$factorioRecord.result.PSObject.Properties['console_startup']) 'factorio-console-default-no-input'
     Assert-FactorioConsoleStartup -Context $context -Child $child
     Refuses-Probe {Invoke-MIRNativeProbeFactorioProcess -Context $context -FilePath $child -Arguments @('x'*20000)} '[mir-native-probe-argument-budget]'

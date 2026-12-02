@@ -257,11 +257,13 @@ jobs:
             'tests/tooling/Test-MIRGunmetalNativeDispatcher.ps1'
             'tests/tooling/Test-MIRGunmetalNativeDispatcherInstall.ps1'
           )
+          $failed = [Collections.Generic.List[string]]::new()
           foreach ($control in $controls) {
             Write-Output "Running $control"
             & pwsh -NoLogo -NoProfile -File $control
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if ($LASTEXITCODE -ne 0) { $failed.Add($control) }
           }
+          if ($failed.Count -gt 0) { throw "Native tooling controls failed: $($failed -join ', ')" }
       - name: Check the player collector under Windows PowerShell 5.1
         shell: powershell
         run: |
