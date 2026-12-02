@@ -1906,13 +1906,19 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       end
                     ''')
 
-    def _prepared_se_credit_world(self, level=16):
-        self.lua.globals().se_level = level
+    def _prepared_se_credit_world(self, level=16, raw=.1, observed=None, cast_raw=.1):
+        g = self.lua.globals()
+        g.se_level, g.se_raw, g.se_observed, g.se_cast_raw = level, raw, observed, cast_raw
         self.lua.execute(r'''
           local lds, processing = "research_low_density_structure", "research_processing_unit"
           local cast = "casting-low-density-structure"
+          local ordinary_effect = fixture_effect
+          function fixture_effect(raw)
+            if raw == se_raw and se_observed ~= nil then return se_observed end
+            return ordinary_effect(raw)
+          end
           GROUPS = {
-            [lds]={{recipe="low-density-structure",change=.1},{recipe=cast,change=.1}},
+            [lds]={{recipe="low-density-structure",change=se_raw},{recipe=cast,change=se_cast_raw}},
             [processing]={{recipe="se-processing-unit-holmium",change=.1}},
           }
           reload_credits({base="2.0.77",["space-exploration"]="0.7.57",
@@ -1923,8 +1929,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           },false)
           local terms={formula="8000*2^(L-1)",energy=3600,ignore_price=false,science={test=1}}
           prepared = {schema=1, families={research_plastic=false,research_rocket_fuel=false,research_steel=false,
-            [lds]={effects={["low-density-structure"]=.1},terms=terms,invested=true},
-            [processing]={effects={["se-processing-unit-holmium"]=.1},terms=terms,invested=true}}}
+            [lds]={effects={["low-density-structure"]=fixture_effect(se_raw)},terms=terms,invested=true},
+            [processing]={effects={["se-processing-unit-holmium"]=fixture_effect(.1)},terms=terms,invested=true}}}
           event={mod_startup_settings_changed=false,mod_changes={
             ["more-infinite-research"]={old_version="4.7.20002",new_version="5.0.20031"}}}
         ''')
@@ -2021,7 +2027,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                 self.lua.globals().paid_casting = paid_casting
                 self.lua.execute(r'''
                   local lds, cast = "research_low_density_structure", "casting-low-density-structure"
-                  if paid_casting then prepared.families[lds].effects[cast]=.1 end
+                  if paid_casting then prepared.families[lds].effects[cast]=fixture_effect(.1) end
                   local ok, message=pcall(native_credits.preflight_family_transition,event)
                   assert(not ok and tostring(message):find("Preparing a Space Exploration save",1,true), message)
                   assert(tostring(message):find("MIR-CREDIT-HISTORY",1,true), message)
@@ -2033,6 +2039,39 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   close(own_contribution(force,lds,"low-density-structure"),1.5)
                   close(own_contribution(force,"research_processing_unit","se-processing-unit-holmium"),1.5)
                   assert(record(force,lds,cast).offset==(paid_casting and 0 or -15))
+                  no_foreign_write(force)
+                ''')
+
+    def test_prepared_se_requires_the_original_native_recipe_quantum(self):
+        # F200 observed 56 hundredths for .56789 and 30 for .3. The .53 row
+        # exercises a native 53-hundredth value that maps to 52 if reauthored.
+        for raw, current, historical, admitted in (
+            (.56789, .56000000238418579, .56000000238418579, True),
+            (.3, .30000001192092896, .30000001192092896, True),
+            (.8, .80000001192092896, .80000001192092896, True),
+            (.56789, .56000000238418579, .5699999928474426, False),
+            (.5299999713897705, .5199999809265137, .5299999713897705, False),
+        ):
+            with self.subTest(raw=raw, historical=historical):
+                self.setUp()
+                self._prepared_se_credit_world(raw=raw, observed=current)
+                self.lua.globals().historical, self.lua.globals().admitted = historical, admitted
+                self.lua.execute(r'''
+                  local family, recipe = "research_low_density_structure", "low-density-structure"
+                  prepared.families[family].effects[recipe] = historical
+                  local ok, reason = pcall(native_credits.preflight_family_transition, event)
+                  assert(not ok and tostring(reason):find("unknown first paid mask", 1, true), reason)
+                  ok, reason = pcall(native_credits.preflight_family_transition, event, nil, nil, prepared)
+                  assert(next(storage) == nil)
+                  for _, row in pairs(force._states) do assert(row.writes.level == 0 and row.writes.enabled == 0) end
+                  if not admitted then
+                    assert(not ok and tostring(reason):find("no matching carrier", 1, true), tostring(reason))
+                    return
+                  end
+                  assert(ok, reason)
+                  native_credits.on_configuration_changed(event, reason)
+                  assert(record(force,family,recipe).offset == 0)
+                  assert(record(force,family,"casting-low-density-structure").offset == -15)
                   no_foreign_write(force)
                 ''')
 
@@ -2057,10 +2096,14 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                 ''')
 
     def test_prepared_changed_price_finishes_one_old_level_and_credits_the_old_mask(self):
-        for case in ("active", "parked", "stale-quote", "repeated", "same-price-retirement", "unsupported-effect"):
+        for case in ("active", "parked", "stale-quote", "repeated", "same-price-retirement", "unsupported-effect",
+                     "native-retirement", "older-mixed-record", "changed-held-quantum"):
             with self.subTest(case=case):
                 self.setUp()
-                self._prepared_se_credit_world()
+                raw = {"native-retirement": .3, "changed-held-quantum": .53}.get(case, .1)
+                cast_raw = .8 if case in ("native-retirement", "older-mixed-record") else .1
+                observed = .5199999809265137 if case == "changed-held-quantum" else None
+                self._prepared_se_credit_world(raw=raw, observed=observed, cast_raw=cast_raw)
                 self.lua.globals().case = case
                 self.lua.execute(r'''
                   local contracts=require("research.native_credit_contracts")
@@ -2068,6 +2111,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   local id="recipe-prod-"..family.."-1"
                   local main, foreign=force.technologies[id],force.technologies.foreign
                   local same_price=case=="same-price-retirement" or case=="unsupported-effect"
+                    or case=="native-retirement" or case=="older-mixed-record" or case=="changed-held-quantum"
                   if same_price then
                     set_mask(force,{[key(family,"casting-low-density-structure")]=true,
                       [key("research_processing_unit","se-processing-unit-holmium")]=true},false)
@@ -2141,13 +2185,43 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   assert(queue[1]==(active and holder or foreign) and (not active or queue[2]==foreign))
                   assert(force.research_progress==(active and .25 or .31) and foreign.saved_progress==.19)
                   if series then assert(queue[3]==holder and #queue==3) end
-                  close(own_contribution(force,family,"low-density-structure"),1.5)
+                  close(own_contribution(force,family,"low-density-structure"),15*se_raw)
                   close(own_contribution(force,family,"casting-low-density-structure"),0)
                   -- Removing the helper while the debt is outstanding must be refused before writes.
                   force.technologies[holder_id]=nil
                   assert(not pcall(native_credits.preflight_family_transition,{}))
                   force.technologies[holder_id]=holder
+                  if case=="older-mixed-record" then
+                    local held=storage.mir_native_credits.prepared[1][id]
+                    -- Earlier saves retained old native values alongside authored successor values.
+                    held.native_effects=nil
+                    held.effects={["low-density-structure"]=.10000000149011612,["casting-low-density-structure"]=.8}
+                  end
                   native_credits.on_load()
+                  native_credits.on_configuration_changed({})
+                  if case=="changed-held-quantum" then
+                    local before=storage.mir_native_credits.prepared[1][id]
+                    local prior={}
+                    for name,state in pairs(force._states) do
+                      prior[name]={state.writes.level,state.writes.enabled}
+                    end
+                    -- Crossing this binary32 multiplication boundary changes one whole F200 hundredth.
+                    GROUPS[family][1].change=.530000004
+                    reload_credits(script.active_mods,"f200",nil,"5.0.20031")
+                    for _,d in ipairs(native_credit_definitions.collected_descriptors(GROUPS)) do
+                      if d.family==family and d.recipe=="low-density-structure" then
+                        force.technologies[d.positive_id].prototype.effects[1].change=.5299999713897705
+                        force.technologies[d.negative_id].prototype.effects[1].change=-.5299999713897705
+                      end
+                    end
+                    local ok, reason=pcall(native_credits.preflight_family_transition,{})
+                    assert(not ok and tostring(reason):find("held recipe lost an earned effect carrier",1,true),tostring(reason))
+                    assert(storage.mir_native_credits.prepared[1][id]==before and queue[1]==holder)
+                    for name,state in pairs(force._states) do
+                      assert(state.writes.level==prior[name][1] and state.writes.enabled==prior[name][2])
+                    end
+                    return
+                  end
                   if not active then
                     force.research_queue={holder_id,"foreign"}
                     force.research_progress=.25; holder.saved_progress=0
@@ -2169,8 +2243,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   local changed,ordinary=native_credits.on_research_finished({research=holder,by_script=false})
                   assert(changed and ordinary==main and main.level==final and main.enabled and not holder.enabled)
                   assert(not native_credits.needs_research_events() and queue[1]==foreign and foreign.saved_progress==.19)
-                  close(own_contribution(force,family,"low-density-structure"),final==18 and 1.7 or 1.6)
-                  close(own_contribution(force,family,"casting-low-density-structure"),same_price and .1 or 0)
+                  close(own_contribution(force,family,"low-density-structure"),(final-1)*se_raw)
+                  close(own_contribution(force,family,"casting-low-density-structure"),same_price and se_cast_raw or 0)
                   native_credits.on_research_finished({research=holder,by_script=false})
                   assert(main.level==final)
                   force.technologies[holder_id]=nil
