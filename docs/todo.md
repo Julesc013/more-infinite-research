@@ -18,7 +18,7 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Next GitHub beta
 
-Prioritize 5.0.33 before 18:00 AEDT on 3 December. Gunmetal passed the [Space Age worker upgrade](progress.md#alien-biomes-graphics-regression-on-the-cumulative-factorio-21-package) on the selected 2.1 package and the [automated Space Exploration upgrade](progress.md#end-to-end-upgrade-from-the-untouched-foundry-save) from both untouched 4.7.20002 controlled histories on the selected 2.0 package. Complete the [prepared recipe effect regression](https://github.com/Julesc013/more-infinite-research/pull/2867) and qualify the affected final packages before the freeze. Resume stable Library scoring after beta publication.
+Prioritize 5.0.33 before 18:00 AEDT on 3 December. Gunmetal passed the [Space Age worker upgrade](progress.md#alien-biomes-graphics-regression-on-the-cumulative-factorio-21-package) and the [automated Space Exploration upgrade](progress.md#end-to-end-upgrade-from-the-untouched-foundry-save) on the selected packages. The [30% recipe effect comparison](progress.md#native-productivity-quantum-during-a-prepared-upgrade) reproduced the earlier refusal and passed ordinary lab payment and two cold loads on the corrected package. Linux verified the final freeze. Complete the checked promotion and anonymous delivery. Resume stable Library scoring after beta publication.
 
 The public [`v5.0.32` tag](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.32) resolves to `6b85972ef4fd139eade7d00bde0b3bb5cf084675`, which is already an ancestor of `origin/main`. Cut subsequent GitHub releases from the checked promotion on `main`, following the [publication procedure](development.md#github-publication-after-a-reviewed-verdict).
 
