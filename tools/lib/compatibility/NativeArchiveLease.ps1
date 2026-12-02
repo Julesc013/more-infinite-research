@@ -22,8 +22,8 @@ function Get-MIRNativeArchiveLeaseRecord {
   param([Parameter(Mandatory)][string]$Path)
   if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Native archive lease journal is missing: $Path" }
   Assert-MIRLibraryPath $Path
-  if ((Get-Item -LiteralPath $Path).Length -gt 1MB) { throw '[mir-native-archive-lease-size]' }
-  return Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -DateKind String
+  if ((Get-Item -LiteralPath $Path -Force).Length -gt 1MB) { throw '[mir-native-archive-lease-size]' }
+  return Get-Content -LiteralPath $Path -Force -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -DateKind String
 }
 
 function Assert-MIRNativeArchiveLeaseRecord {
@@ -174,7 +174,8 @@ function Start-MIRNativeArchiveLease {
   Assert-MIRLibraryPath $output
   $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..')).TrimEnd('\','/')
   $repoPrefix = $repo + [IO.Path]::DirectorySeparatorChar
-  if (-not $output.StartsWith($repoPrefix,[StringComparison]::OrdinalIgnoreCase)) { throw '[mir-native-archive-lease-output-outside-checkout]' }
+  $pathComparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+  if (-not $output.StartsWith($repoPrefix,$pathComparison)) { throw '[mir-native-archive-lease-output-outside-checkout]' }
   if ([IO.Path]::GetPathRoot($library) -cne [IO.Path]::GetPathRoot($output)) { throw '[mir-native-archive-lease-volume]' }
   Assert-MIRLibraryIdle -WaitMilliseconds 3000
   $lockPath = Join-Path $library '.mir-library-preview-archive.lock'
@@ -210,7 +211,7 @@ function Start-MIRNativeArchiveLease {
       $candidate = (Resolve-Path -LiteralPath ([string]$input.source_path)).Path
       Assert-MIRLibraryPath $candidate
       $candidatePrefix = $library.TrimEnd([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-      if ($candidate.StartsWith($candidatePrefix,[StringComparison]::OrdinalIgnoreCase)) { throw "[mir-native-archive-lease-source-in-library] $fileName" }
+      if ($candidate.StartsWith($candidatePrefix,$pathComparison)) { throw "[mir-native-archive-lease-source-in-library] $fileName" }
       $candidateSha = ([string]$input.sha256).ToUpperInvariant()
       if ($candidateSha -cnotmatch '^[A-F0-9]{64}$' -or (Get-MIRImmutableInputSha256 -Path $candidate) -cne $candidateSha) {
         throw "[mir-native-archive-lease-candidate-hash] $fileName"
