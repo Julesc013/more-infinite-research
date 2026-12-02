@@ -268,6 +268,7 @@ class PublicReleaseTests(unittest.TestCase):
                 attempts.append(request)
                 if faults:
                     raise faults.pop(0)
+                self.public["assets"][0]["download_count"] = len(attempts)
             return fake_http(request, timeout)
 
         with patch.object(self, "fake_http", flaky_http), patch("time.sleep") as delay:
@@ -371,6 +372,33 @@ class PublicReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checkout must be clean"):
             self.verify()
         self.assertFalse(self.destination.exists())
+
+    def assert_public_drift_preserves_staging(self, change, message):
+        url = self.public["assets"][0]["browser_download_url"]
+        fake_http = self.fake_http
+
+        def change_during_download(request, timeout):
+            response = fake_http(request, timeout)
+            if request.full_url == url:
+                change()
+            return response
+
+        with patch.object(self, "fake_http", change_during_download):
+            with self.assertRaisesRegex(ValueError, message + r".*Verified downloads remain"):
+                self.verify()
+        self.assertFalse(self.destination.exists())
+        stage, = self.destination.parent.glob(f".{self.tag}-readback-*")
+        self.assertEqual({path.name: path.read_bytes() for path in stage.iterdir()},
+                         {**self.assets, "release-notes.md": self.body, "upload-text.txt": self.upload})
+        self.assertFalse((self.frozen / "receipt-1" / "anonymous-readback.json").exists())
+
+    def test_public_asset_replacement_during_download_preserves_verified_staging(self):
+        self.assert_public_drift_preserves_staging(
+            lambda: self.public["assets"][0].update(id=100), "asset metadata changed")
+
+    def test_public_tag_move_during_download_preserves_verified_staging(self):
+        self.assert_public_drift_preserves_staging(
+            lambda: self.tag_object.update(sha="0" * 40), "tag does not point")
 
     def test_frozen_inventory_digest_is_an_independent_input(self):
         self.inventory_sha256 = "0" * 64

@@ -237,21 +237,26 @@ def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prere
         raise ValueError("The reviewed tag commit differs from the frozen tree")
     notes, upload, notes_blob = _notes(primary, commit, title)
     receipt.mkdir(parents=True, exist_ok=False)
-    target = _public_metadata("git/ref/tags/" + tag, receipt, "public-tag.json")["object"]
-    if target["type"] == "tag":
-        annotation = _public_metadata("git/tags/" + target["sha"], receipt, "public-tag-annotation.json")
-        target = annotation["object"]
-    if target["type"] != "commit" or target["sha"] != commit:
-        raise ValueError("The public tag does not point to the reviewed commit")
-    public = _public_metadata(f"releases/{release_id}", receipt, "public-release.json")
-    if (public["id"], public["tag_name"], public["name"], public["draft"], public["prerelease"],
-        public.get("immutable")) != (release_id, tag, title, False, prerelease, False) or not public["published_at"]:
-        raise ValueError("The public release identity, maturity or state differs")
-    if _text(public["body"].encode("utf-8")) != _text(notes):
-        raise ValueError("The GitHub release body differs from the tagged notes")
-    remote = {item["name"]: item for item in public["assets"]}
-    if len(public["assets"]) != len(assets) or remote.keys() != assets.keys():
-        raise ValueError("The published asset inventory differs")
+
+    def read_public(suffix):
+        ref = _public_metadata("git/ref/tags/" + tag, receipt, f"public-tag{suffix}.json")["object"]
+        target = ref
+        if ref["type"] == "tag":
+            target = _public_metadata("git/tags/" + ref["sha"], receipt, f"public-tag-annotation{suffix}.json")["object"]
+        if target["type"] != "commit" or target["sha"] != commit:
+            raise ValueError("The public tag does not point to the reviewed commit")
+        public = _public_metadata(f"releases/{release_id}", receipt, f"public-release{suffix}.json")
+        if (public["id"], public["tag_name"], public["name"], public["draft"], public["prerelease"],
+            public.get("immutable")) != (release_id, tag, title, False, prerelease, False) or not public["published_at"]:
+            raise ValueError("The public release identity, maturity or state differs")
+        if _text(public["body"].encode("utf-8")) != _text(notes):
+            raise ValueError("The GitHub release body differs from the tagged notes")
+        remote = {item["name"]: item for item in public["assets"]}
+        if len(public["assets"]) != len(assets) or remote.keys() != assets.keys():
+            raise ValueError("The published asset inventory differs")
+        return public, (ref["type"], ref["sha"]), remote
+
+    _, tag_reference, remote = read_public("")
     dist = primary / "dist"
     if dist.resolve() != dist:
         raise ValueError("Unexpected primary dist path")
@@ -273,8 +278,15 @@ def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prere
     files = {item["name"]: item["sha256"] for item in verified}
     files.update({name: release.digest(data) for name, data in note_files.items()})
     try:
+        public, final_tag_reference, final_remote = read_public("-after")
+        if final_tag_reference != tag_reference:
+            raise ValueError("The public tag reference changed during verification")
+        identity_fields = ("id", "size", "state", "label", "browser_download_url", "digest")
+        if any(remote[name].get(field) != final_remote[name].get(field)
+               for name in assets for field in identity_fields):
+            raise ValueError("The published asset metadata changed during verification")
         primary_head = _primary_revision(primary)
-    except ValueError as error:
+    except (OSError, ValueError) as error:
         raise ValueError(f"{error}. Verified downloads remain at {stage}") from error
     destination = dist / tag
     installed_files = _install(stage, destination, files)
