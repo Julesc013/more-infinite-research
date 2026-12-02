@@ -436,9 +436,18 @@ function Get-MIRDirectLibraryStartupArchiveHashes($LibraryDirectory,$EngineDataD
     }
     @{}
 }
+function Assert-MIRLibraryIdle {
+    $selection=Split-Path -Leaf $library
+    if ($selection -ceq 'active-engine' -or ($selection -ceq 'engine-started-during-staging' -and $null-ne$package)) {
+        if (Test-Path -LiteralPath (Join-Path $library 'mir-worker-storage-preparation_0.1.0.zip')) {
+            throw 'The running engine could see the temporary helper.'
+        }
+        throw '[mir-library-factorio-active] Wait for the existing client to exit.'
+    }
+}
 function New-MIRDirectLibraryStartupConfig($Path,$EngineDataDirectory,$WriteDataDirectory) {}
 function Start-MIRLibraryActivation($LibraryDirectory,$EngineDataDirectory,$ProfilePath,$ArchiveHashes,
-    $SettingsMode,$SettingsPath,$SettingsSha256,$LibraryLock) { @{} }
+    $SettingsMode,$SettingsPath,$SettingsSha256,$LibraryLock) { Assert-MIRLibraryIdle; @{} }
 function Add-MIRNativeProbeLibraryActivation($Context,$Activation) {}
 function Assert-MIRLibraryLaunch($Activation,$FactorioBin,$Arguments,$WriteStoragePolicy) {}
 function Write-MIRNativeProbeResult($Context,$Record) {}
@@ -510,7 +519,8 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
     throw 'test native refusal'
 }
 """, encoding="utf-8")
-        for case in ("missing", "memory", "busy", "refused", "checksum", "occupied",
+        for case in ("missing", "memory", "busy", "active-engine", "engine-started-during-staging",
+                     "refused", "checksum", "occupied",
                      "tampered-helper", "foreign-helper", "helper-race", "matching-helper", "verified",
                      "changed-startup", "verified-quotes", "missing-quotes", "bad-quotes", "corrupt-save", "missing-script"):
             with self.subTest(case=case):
@@ -576,6 +586,15 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                     self.assertEqual([".mir-library.lock"], [path.name for path in archives.iterdir()])
                     continue
                 working = output / "protected-copy.zip"
+                if case in ("active-engine", "engine-started-during-staging"):
+                    self.assertIn("[mir-library-factorio-active]", result.stderr)
+                    self.assertFalse(working.exists())
+                    self.assertFalse((output / foreign.name).exists())
+                    self.assertFalse((output / "prepare").exists())
+                    if case == "active-engine":
+                        self.assertFalse(output.exists())
+                    self.assertEqual([".mir-library.lock"], [path.name for path in archives.iterdir()])
+                    continue
                 if case == "occupied":
                     self.assertEqual("other owner", working.read_text().strip())
                     self.assertEqual([working], list(output.iterdir()))
