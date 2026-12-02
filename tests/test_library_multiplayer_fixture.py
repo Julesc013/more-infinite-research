@@ -4530,6 +4530,72 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
                                 env=dict(os.environ, MIR_TEST_SESSION=str(SESSION), MIR_TEST_WRAPPER=str(WRAPPER)))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_linux_private_resident_sampling_preserves_vmdata_and_fails_closed(self):
+        script = r'''
+          $ErrorActionPreference='Stop'
+          . $env:MIR_TEST_SAMPLER
+          $rollup=@('Private_Clean: 2 kB', 'Private_Dirty: 3 kB', 'Private_Hugetlb: 5 kB',
+                    'Swap: 7 kB', 'SwapPss: 1 kB')
+          $memory=ConvertFrom-MIRLinuxPrivateMemoryRollup $rollup
+          if($memory.resident_bytes -ne 10240 -or $memory.swap_bytes -ne 7168){throw 'rollup counters differ'}
+          $memory=ConvertFrom-MIRLinuxPrivateMemoryRollup ($rollup | Where-Object {$_ -cnotlike 'Private_Hugetlb*'})
+          if($memory.resident_bytes -ne 5120){throw 'optional huge-page counter differs'}
+          $invalid=@{
+            missing=@('Private_Clean: 1 kB', 'Swap: 0 kB')
+            duplicate=@($rollup + 'Swap: 0 kB')
+            overflow=@('Private_Clean: 9007199254740991 kB', 'Private_Dirty: 1 kB', 'Swap: 0 kB')
+          }
+          foreach($lines in $invalid.Values){
+            try{ConvertFrom-MIRLinuxPrivateMemoryRollup $lines;throw 'invalid rollup was accepted'}
+            catch{if($_.Exception.Message -notmatch 'private-resident-counter'){throw}}
+          }
+
+          $tokens=$null;$errors=$null
+          $ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_SESSION,[ref]$tokens,[ref]$errors)
+          if($errors.Count){throw 'session parse failed'}
+          $reader=$ast.Find({param($node)$node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+            $node.Name -ceq 'Get-LinuxPrivateResidentOptIn'},$true)
+          function Assert-Session([bool]$Condition,[string]$Message){if(-not$Condition){throw $Message}}
+          Invoke-Expression $reader.Extent.Text
+          if(Get-LinuxPrivateResidentOptIn @{} 'library-paired-browser' $true){throw 'absent flag opted in'}
+          $spec=@{process_linux_private_resident=$true}
+          try{Get-LinuxPrivateResidentOptIn $spec 'library-multiplayer' $true;throw 'another fixture opted in'}
+          catch{if($_.Exception.Message -notmatch 'opted-in Linux paired Browser'){throw}}
+          try{Get-LinuxPrivateResidentOptIn $spec 'library-paired-browser' $false;throw 'missing peaks opted in'}
+          catch{if($_.Exception.Message -notmatch 'opted-in Linux paired Browser'){throw}}
+          try{Get-LinuxPrivateResidentOptIn @{process_linux_private_resident='true'} 'library-paired-browser' $true;throw 'string opted in'}
+          catch{if($_.Exception.Message -notmatch 'must be Boolean'){throw}}
+
+          $slot=@([pscustomobject]@{phase='initial';role='server'})
+          if(-not $IsLinux){
+            try{New-MIROwnedProcessMemorySampler $slot -IncludeLifetimePeaks -IncludeLinuxPrivateResident;throw 'non-Linux sampler opted in'}
+            catch{if($_.Exception.Message -notmatch 'private-resident-context'){throw}}
+            exit 0
+          }
+          if(-not(Get-LinuxPrivateResidentOptIn $spec 'library-paired-browser' $true)){throw 'paired Browser opt-in was ignored'}
+          $process=[Diagnostics.Process]::GetCurrentProcess()
+          try {
+            $sampler=New-MIROwnedProcessMemorySampler $slot -IncludeLifetimePeaks -IncludeLinuxPrivateResident
+            $registration=Register-MIROwnedProcessMemoryProcess $sampler initial server $process
+            Add-MIROwnedProcessMemorySample $sampler
+            $sampler.next_due_monotonic_milliseconds=[double]::MaxValue
+            Complete-MIROwnedProcessMemoryProcess $sampler $registration
+            $receipt=Get-MIROwnedProcessMemoryObservationReceipt $sampler
+            if($receipt.kind -cne 'MIR5OwnedProcessMemoryObservationV2' -or
+                $receipt.status -cne 'complete-observation' -or $receipt.observations.Count -ne 1 -or
+                $receipt.private_resident_observer -cne 'smaps_rollup_private_resident_plus_swap'){throw 'resident receipt differs'}
+            $sample=$receipt.observations[0]
+            if($sample.private_resident_bytes -le 0 -or $sample.private_swap_bytes -lt 0 -or $sample.private_bytes -le 0 -or
+                $sample.private_read_milliseconds -lt 0 -or $sample.pid -ne $process.Id){throw 'owned process sample differs'}
+          } finally {$process.Dispose()}
+        '''
+        result = subprocess.run(
+            ["pwsh", "-NoLogo", "-NoProfile", "-Command", script],
+            capture_output=True, text=True,
+            env=dict(os.environ, MIR_TEST_SESSION=str(SESSION), MIR_TEST_SAMPLER=str(SAMPLER)), check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_memory_observation_opt_in_is_strict_and_default_session_specs_remain_unchanged(self):
         script = r'''
           $ErrorActionPreference='Stop';Set-StrictMode -Version Latest

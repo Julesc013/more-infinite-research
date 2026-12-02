@@ -709,16 +709,15 @@ class RetainedWindowReaderTests(unittest.TestCase):
         with self.assertRaisesRegex(reader.LibraryProfileError, "collector platform differs"):
             reader.read_retained_windows(memory, logs, "published", platform="linux")
 
-        observer = memory["lifetime_peak_observer"]
-        observer.update(platform="linux", paged_memory_peak_bytes=None,
-                        sampled_private_bytes="procfs VmData via System.Diagnostics.Process.PrivateMemorySize64")
+        memory, logs = self.linux_inputs()
         peaks = memory["lifetime_peak_counters"]
-        for peak in peaks:
-            peak["paged_memory_peak_bytes"] = None
         result = reader.read_retained_windows(memory, logs, "published", platform="linux")
         self.assertEqual(result["platform"], "linux")
         self.assertTrue(result["complete"])
         self.assertFalse(result["performance_acceptance"])
+        self.assertEqual(result["metrics"]["retained/baseline/server/private_bytes"], 303)
+        self.assertEqual(result["growth"]["retained_growth/server/private_bytes"], 101)
+        self.assertNotIn("diagnostics", result["roles"][0]["windows"]["baseline"])
         with self.assertRaisesRegex(reader.LibraryProfileError, "collector platform differs"):
             reader.read_retained_windows(memory, logs, "published")
 
@@ -729,6 +728,80 @@ class RetainedWindowReaderTests(unittest.TestCase):
         del peaks[0]["paged_memory_peak_bytes"]
         with self.assertRaisesRegex(reader.LibraryProfileError, "Linux paged memory peak must be unavailable"):
             reader.read_retained_windows(memory, logs, "published", platform="linux")
+
+    def linux_inputs(self, *, private_resident=False):
+        memory, logs = self.inputs()
+        observer = memory["lifetime_peak_observer"]
+        observer.update(platform="linux", paged_memory_peak_bytes=None,
+                        sampled_private_bytes="procfs VmData via System.Diagnostics.Process.PrivateMemorySize64")
+        for peak in memory["lifetime_peak_counters"]:
+            peak["paged_memory_peak_bytes"] = None
+        if private_resident:
+            memory["kind"] = "MIR5OwnedProcessMemoryObservationV2"
+            memory["private_resident_observer"] = "smaps_rollup_private_resident_plus_swap"
+            for row in memory["observations"]:
+                elapsed = row["elapsed_monotonic_milliseconds"]
+                resident, swap = [(10, 100), (20, 0), (30, 10)][elapsed // 250 % 3]
+                row.update(private_resident_bytes=resident + row["pid"] - 100 + (5 if elapsed >= 20000 else 0),
+                           private_swap_bytes=swap, private_read_milliseconds=0.25 if swap else 0.125)
+        return memory, logs
+
+    def test_linux_resident_windows_use_median_of_totals_and_keep_vmdata_and_read_time_diagnostic(self):
+        memory, logs = self.linux_inputs(private_resident=True)
+        before = copy.deepcopy((memory, logs))
+        result = reader.read_retained_windows(memory, logs, "published", platform="linux", linux_private_resident=True)
+        self.assertEqual(result["kind"], "MIRLibraryRetainedWindowObservationV2")
+        self.assertEqual(result["private_resident_observer"], "smaps_rollup_private_resident_plus_swap")
+        self.assertFalse(result["performance_acceptance"])
+        self.assertEqual(len(result["metrics"]), 12)
+        self.assertEqual(len(result["growth"]), 6)
+        for index, role in enumerate(("server", "client-en", "client-de")):
+            self.assertEqual(result["metrics"][f"retained/baseline/{role}/working_set_bytes"], 101+index)
+            self.assertEqual(result["metrics"][f"retained/baseline/{role}/private_resident_plus_swap_bytes"], 40+index)
+            self.assertEqual(result["growth"][f"retained_growth/{role}/private_resident_plus_swap_bytes"], 5)
+            self.assertNotIn(f"retained/baseline/{role}/private_bytes", result["metrics"])
+            self.assertNotIn(f"retained_growth/{role}/private_bytes", result["growth"])
+            baseline = result["roles"][index]["windows"]["baseline"]
+            self.assertEqual(baseline["diagnostics"], {"vm_data_bytes": 303+index, "max_private_read_milliseconds": 0.25})
+        self.assertEqual((memory, logs), before)
+
+    def test_linux_resident_windows_require_explicit_mode_and_exact_counter_provenance(self):
+        memory, logs = self.linux_inputs(private_resident=True)
+        with self.assertRaisesRegex(reader.LibraryProfileError, "selected reader mode"):
+            reader.read_retained_windows(memory, logs, "published", platform="linux")
+        with self.assertRaisesRegex(reader.LibraryProfileError, "requires Linux"):
+            reader.read_retained_windows(memory, logs, "published", linux_private_resident=True)
+        memory["private_resident_observer"] = "VmData"
+        with self.assertRaisesRegex(reader.LibraryProfileError, "provenance differs"):
+            reader.read_retained_windows(memory, logs, "published", platform="linux", linux_private_resident=True)
+        del memory["private_resident_observer"]
+        with self.assertRaisesRegex(reader.LibraryProfileError, "selected reader mode"):
+            reader.read_retained_windows(memory, logs, "published", platform="linux")
+        with self.assertRaisesRegex(reader.LibraryProfileError, "provenance differs"):
+            reader.read_retained_windows(memory, logs, "published", platform="linux", linux_private_resident=True)
+        memory["kind"] = "MIR5OwnedProcessMemoryObservationV1"
+        with self.assertRaisesRegex(reader.LibraryProfileError, "explicit reader mode"):
+            reader.read_retained_windows(memory, logs, "published", platform="linux")
+
+    def test_linux_resident_windows_reject_missing_or_invalid_owned_samples(self):
+        for changes, message in (({"pid": 999}, "identity differs"), ({"role": "unowned"}, "unowned"),
+                ({"private_resident_bytes": True}, "resident or swap"),
+                ({"private_resident_bytes": -1}, "resident or swap"),
+                ({"private_resident_bytes": 2**63-1, "private_swap_bytes": 1}, "resident or swap"),
+                ({"private_swap_bytes": None}, "resident or swap"),
+                ({"private_read_milliseconds": float("inf")}, "read time"),
+                ({"private_read_milliseconds": -1}, "read time")):
+            with self.subTest(changes=changes):
+                memory, logs = self.linux_inputs(private_resident=True)
+                # Initial peers also require a valid counter even though the windows are on restart peers.
+                initial = {**memory["observations"][32], "phase": "initial", "pid": 200, **changes}
+                memory["observations"].append(initial)
+                with self.assertRaisesRegex(reader.LibraryProfileError, message):
+                    reader.read_retained_windows(memory, logs, "published", platform="linux", linux_private_resident=True)
+        memory, logs = self.linux_inputs(private_resident=True)
+        del memory["observations"][32]["private_swap_bytes"]
+        with self.assertRaisesRegex(reader.LibraryProfileError, "resident or swap"):
+            reader.read_retained_windows(memory, logs, "published", platform="linux", linux_private_resident=True)
 
     def test_requires_every_initial_and_restart_os_peak_endpoint_before_pending_arm(self):
         for opponent in ("unknown-phase", "unknown-role", "duplicate-slot", "missing-working-set",

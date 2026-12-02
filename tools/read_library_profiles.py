@@ -52,7 +52,9 @@ class LibraryProfileError(ValueError):
     """A profiler input is absent, malformed, or outside this narrow contract."""
 
 
-def read_retained_windows(memory: dict, logs: dict[str, str], arm: str, *, platform: str = "windows") -> dict:
+def read_retained_windows(
+    memory: dict, logs: dict[str, str], arm: str, *, platform: str = "windows", linux_private_resident: bool = False
+) -> dict:
     """Read the explicitly opted-in paired fixture windows; never score them.
 
     Logs are the three exact restart peer stdout bodies. The caller retains
@@ -60,7 +62,8 @@ def read_retained_windows(memory: dict, logs: dict[str, str], arm: str, *, platf
     Native elapsed timestamps are aligned to the existing owned process start
     and sampler reference, with the protocol's fixed boundary trims. The
     caller selects Linux explicitly because its sampled private bytes are
-    VmData and it cannot supply an OS paged memory peak.
+    VmData and it cannot supply an OS paged memory peak. The separate resident
+    opt-in reads private resident plus swap and retains VmData as a diagnostic.
     """
     def require(condition: bool, message: str) -> None:
         if not condition:
@@ -85,15 +88,25 @@ def read_retained_windows(memory: dict, logs: dict[str, str], arm: str, *, platf
     roles = ("server", "client-en", "client-de")
     require(type(logs) is dict and set(logs) == set(roles), "three exact peer logs required")
     require(arm in ("published", "mir5"), "unknown arm")
-    require(type(memory) is dict and memory.get("kind") == "MIR5OwnedProcessMemoryObservationV1"
+    require(platform in ("windows", "linux"), "unsupported collector platform")
+    linux = platform == "linux"
+    require(type(linux_private_resident) is bool and (linux or not linux_private_resident),
+            "private resident mode requires Linux")
+    collector_version = 2 if linux_private_resident else 1
+    require(type(memory) is dict and memory.get("kind") == f"MIR5OwnedProcessMemoryObservationV{collector_version}"
             and memory.get("status") == "complete-observation" and memory.get("incomplete_reasons") == []
             and memory.get("performance_acceptance") is False,
-            "collector is incomplete or unknown")
+            "collector is incomplete or differs from the selected reader mode")
     observer = memory.get("lifetime_peak_observer")
     require(type(observer) is dict and observer.get("changes_periodic_observations") is False,
             "owned collector clock is absent")
-    require(platform in ("windows", "linux"), "unsupported collector platform")
-    linux = platform == "linux"
+    resident_measure = "smaps_rollup_private_resident_plus_swap"
+    resident_fields = {"private_resident_bytes", "private_swap_bytes", "private_read_milliseconds"}
+    if linux_private_resident:
+        require(memory.get("private_resident_observer") == resident_measure,
+                "Linux private resident provenance differs")
+    else:
+        require("private_resident_observer" not in memory, "private resident receipt requires explicit reader mode")
     require(observer.get("platform") == ("linux" if linux else None), "collector platform differs")
     if linux:
         require("paged_memory_peak_bytes" in observer and observer["paged_memory_peak_bytes"] is None
@@ -133,6 +146,24 @@ def read_retained_windows(memory: dict, logs: dict[str, str], arm: str, *, platf
             require(type(paged_peak) is int and 0 <= paged_peak < 2**63, "invalid paged memory peak")
     require(slots == {(phase, role) for phase in ("initial", "restart") for role in roles},
             "owned peak closure differs")
+    if linux_private_resident:
+        owned = {(peak["phase"], peak["role"]): peak for peak in peaks}
+        for sample in observations:
+            phase, role = sample.get("phase"), sample.get("role")
+            require(type(phase) is str and type(role) is str and (phase, role) in owned,
+                    "unowned private resident sample")
+            peak = owned[phase, role]
+            require(type(sample.get("pid")) is int and sample["pid"] == peak["pid"]
+                    and sample.get("start_utc") == peak["start_utc"], "private resident sample identity differs")
+            resident, swap = sample.get("private_resident_bytes"), sample.get("private_swap_bytes")
+            require(type(resident) is int and type(swap) is int and resident >= 0 and swap >= 0
+                    and resident + swap < 2**63, "invalid sampled private resident or swap")
+            read_ms = sample.get("private_read_milliseconds")
+            require(type(read_ms) in (int, float) and 0 <= read_ms <= 900000,
+                    "invalid private resident read time")
+    else:
+        require(not any(resident_fields.intersection(sample) for sample in observations),
+                "private resident receipt requires explicit reader mode")
     stages = ["baseline-start", "baseline-end", "post-refresh-start", "post-refresh-end"]
     token = "[MIR5_LIBRARY_RETAINED] "
     fields = {"schema", "case", "stage", "arm", "tick", "refresh_iterations", "public_calls_per_iteration",
@@ -204,19 +235,31 @@ def read_retained_windows(memory: dict, logs: dict[str, str], arm: str, *, platf
             cutoff = peak.get("elapsed_monotonic_milliseconds")
             require(type(cutoff) in (int, float) and end <= cutoff <= 900000 and math.isfinite(cutoff),
                     "owned cutoff does not cover the window")
-            values = {key: median(x[key] for x in selected) for key in ("working_set_bytes", "private_bytes")}
+            values = {"working_set_bytes": median(x["working_set_bytes"] for x in selected)}
             windows[label] = {"eligible_start_ms": start, "eligible_end_ms": end, "samples": len(selected),
                               "first_sample_ms": times[0], "last_sample_ms": times[-1], "medians": values}
+            if linux_private_resident:
+                values["private_resident_plus_swap_bytes"] = median(
+                    x["private_resident_bytes"] + x["private_swap_bytes"] for x in selected)
+                windows[label]["diagnostics"] = {
+                    "vm_data_bytes": median(x["private_bytes"] for x in selected),
+                    "max_private_read_milliseconds": max(x["private_read_milliseconds"] for x in selected),
+                }
+            else:
+                values["private_bytes"] = median(x["private_bytes"] for x in selected)
             for key, value in values.items():
                 metrics[f"retained/{label}/{role}/{key}"] = value
-        for key in ("working_set_bytes", "private_bytes"):
-            growth[f"retained_growth/{role}/{key}"] = windows["post_refresh"]["medians"][key] - windows["baseline"]["medians"][key]
+        baseline, post_refresh = (windows[label]["medians"] for label in ("baseline", "post_refresh"))
+        for key, value in post_refresh.items():
+            growth[f"retained_growth/{role}/{key}"] = value - baseline[key]
         results.append({"role": role, "phase": "restart", "pid": peak["pid"], "start_utc": peak["start_utc"],
                         "markers": markers, "windows": windows})
-    result = {"kind": "MIRLibraryRetainedWindowObservationV1", "complete": True, "arm": arm,
+    result = {"kind": f"MIRLibraryRetainedWindowObservationV{collector_version}", "complete": True, "arm": arm,
               "roles": results, "metrics": metrics, "growth": growth, "performance_acceptance": False}
     if linux:
         result["platform"] = platform
+    if linux_private_resident:
+        result["private_resident_observer"] = resident_measure
     return result
 
 

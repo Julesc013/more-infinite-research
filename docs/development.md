@@ -402,6 +402,8 @@ Reuse the selected engine by its exact executable path. Keep each client's ordin
 
 Factorio's [developer explanation for2.1](https://forums.factorio.com/viewtopic.php?t=131164) says the Steam build uses Steam Cloud player data while the non-Steam build uses local data. The retained exact2.1.23 client attempts in [progress](progress.md) independently observe failed Steam initialization with Steam closed and one Cloud-backed identity with Steam available. Path isolation therefore does not establish two distinct client identities. Keep the strict multiplayer oracles and require a supported exact-engine route before another full attempt; headless results do not substitute for graphical clients.
 
+For the Linux paired Browser memory calibration, use `-CollectLinuxPrivateResident` with the existing `-CollectProcessMemoryObservations` and `-CollectProcessLifetimePeaks` switches. The collector records private resident bytes and swap for each owned peer from `smaps_rollup`, with separate `VmData` and read-time observations. Read these receipts with `read_retained_windows(..., platform="linux", linux_private_resident=True)`. Bind the metric and sampler to both identical published controls, record sampling cost, and confirm repeatability before scoring a candidate. Keep the earlier verdicts tied to their original metrics.
+
 ## Contribution completion
 
 Return exact changed files/responsibilities, real commands/results, active regressions covered, any measured seconds/uncertainty, unresolved gaps and next action. No generic 'all tests passed' when native tests were unavailable. Stop after the assigned batch; new work gets a new bounded assignment.

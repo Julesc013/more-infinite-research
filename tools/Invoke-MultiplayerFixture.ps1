@@ -14,6 +14,7 @@ param(
   [ValidateSet(7168,8192)][int]$SessionExpectedPeakMemoryMiB=8192,
   [switch]$CollectProcessMemoryObservations,
   [switch]$CollectProcessLifetimePeaks,
+  [switch]$CollectLinuxPrivateResident,
   [string]$CalibrationRestartSave,
   [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$CalibrationRestartSha256,
   # This is an environment-only stop after the fixture's real 120-tick
@@ -63,6 +64,8 @@ $loopbackRconHelperItem=Get-Item -LiteralPath $loopbackRconHelper
 $loopbackRconHelperIdentity=[ordered]@{path=$loopbackRconHelper;bytes=[int64]$loopbackRconHelperItem.Length;sha256=(Get-FileHash -LiteralPath $loopbackRconHelper -Algorithm SHA256).Hash.ToUpperInvariant()}
 Assert-Session (-not $CollectProcessLifetimePeaks -or ($CollectProcessMemoryObservations -and
   -not $StandaloneIdentityDiscovery -and $FixtureCase -cin @('library-multiplayer','library-paired-browser'))) 'lifetime peak counters require opted-in Library memory observations'
+Assert-Session (-not $CollectLinuxPrivateResident -or ($IsLinux -and $CollectProcessLifetimePeaks -and
+  $FixtureCase -ceq 'library-paired-browser')) 'private resident counters require opted-in Linux paired Browser memory observations'
 function Assert-MultiplayerFixtureSelection {
   param(
     [Parameter(Mandatory)][System.Collections.IDictionary]$Selection,
@@ -1299,6 +1302,7 @@ try {
     $spec.process_memory_observations=$true
   }
   if($CollectProcessLifetimePeaks){$spec.process_memory_lifetime_peaks=$true}
+  if($CollectLinuxPrivateResident){$spec.process_linux_private_resident=$true}
   $specRoot=$resources.root
   if($useSessionStorage){
     $spec.linux_write_storage=[ordered]@{

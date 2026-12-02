@@ -57,6 +57,13 @@ function Get-ProcessLifetimePeakOptIn([hashtable]$Spec,[string]$FixtureCase,[boo
     $FixtureCase -cin @('library-multiplayer','library-paired-browser'))) 'process lifetime peaks require opted-in Library memory observations'
   return $requested
 }
+function Get-LinuxPrivateResidentOptIn([hashtable]$Spec,[string]$FixtureCase,[bool]$CollectPeaks) {
+  if (-not $Spec.ContainsKey('process_linux_private_resident')) { return $false }
+  Assert-Session ($Spec.process_linux_private_resident -is [bool]) 'process private resident flag must be Boolean'
+  $requested = [bool]$Spec.process_linux_private_resident
+  Assert-Session (-not $requested -or ($IsLinux -and $CollectPeaks -and $FixtureCase -ceq 'library-paired-browser')) 'private resident counters require opted-in Linux paired Browser memory observations'
+  return $requested
+}
 function Test-Within([string]$Root, [string]$Path) {
   $relative = [IO.Path]::GetRelativePath($Root, $Path)
   return $relative -ne '..' -and -not $relative.StartsWith('..' + [IO.Path]::DirectorySeparatorChar) -and -not [IO.Path]::IsPathRooted($relative)
@@ -1021,6 +1028,7 @@ if($spec.ContainsKey('private_credit_checks')){
 }
 $collectProcessMemoryObservations = Get-ProcessMemoryObservationOptIn -Spec $spec -FixtureCase $fixtureCase
 $collectProcessLifetimePeaks = Get-ProcessLifetimePeakOptIn -Spec $spec -FixtureCase $fixtureCase -CollectMemory $collectProcessMemoryObservations
+$collectLinuxPrivateResident = Get-LinuxPrivateResidentOptIn -Spec $spec -FixtureCase $fixtureCase -CollectPeaks $collectProcessLifetimePeaks
 $markerPrefix=switch($fixtureCase){'library-multiplayer'{'MIR5_LIBRARY_MULTIPLAYER'};'library-paired-browser'{'MIR5_LIBRARY_PAIRED_BROWSER'};default{'MIR5_SCRIPTED_EFFECTS_MULTIPLAYER'}}
 $clientGraphics=@(if($fixtureCase-ceq'scripted-effects-multiplayer' -or $spaceAgeLibrary){'--force-graphics-preset';'low';'--video-memory-usage';'low'})
 foreach ($field in @('engine','engine_sha256','archive_library','workroot','seed_save','seed_sha256','server_config','server_settings','server_write_data','port','rcon_port','rcon_password','loopback_rcon','clients','expected_screenshots')) {
@@ -1213,7 +1221,8 @@ if ($collectProcessMemoryObservations) {
       [pscustomobject]@{ phase=$phase; role=$role }
     }
   }
-  $processMemorySampler = New-MIROwnedProcessMemorySampler -ExpectedSlots @($slots) -IncludeLifetimePeaks:$collectProcessLifetimePeaks
+  $processMemorySampler = New-MIROwnedProcessMemorySampler -ExpectedSlots @($slots) `
+    -IncludeLifetimePeaks:$collectProcessLifetimePeaks -IncludeLinuxPrivateResident:$collectLinuxPrivateResident
 }
 $records = [Collections.Generic.List[object]]::new()
 $apiClientLoadMarkers = [Collections.Generic.List[object]]::new()
