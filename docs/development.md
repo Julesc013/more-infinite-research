@@ -304,6 +304,8 @@ On the verified development route, finish the transferred active worker level an
 
 For Space Exploration, follow the [support guide's preparation and upgrade steps](support.md#preparing-a-space-exploration-save). The published 5.0.32 recipe replay supports removing the helper after ordinary completion or while the transferred recipe progress is parked. Some unfinished older-price worker cargo research requires the helper until its own transfer settles. [Published casting replay](progress.md#local-preparation-of-the-protected-foundry-save) · [Cancellation and helper removal](progress.md#cancelling-prepared-recipe-research-and-removing-the-helper) · [Development replay for uncapped worker research](progress.md#current-local-preparation-and-helper-removal-for-uncapped-worker-research)
 
+When a development build uses a separate technology to retain the old recipe terms or effects, keep the helper enabled until every transferred level finishes, including parked research. After the last transferred level completes, save under a new name, disable the helper and open that copy with the same remaining mods and settings. Check the next ordinary level and retained recipe bonuses before adopting the copy. [Verified helper removal after repeated recipe work](progress.md#helper-removal-after-repeated-prepared-recipe-work)
+
 ### Manual preparation
 
 The steps below use the preparation tools in the current checkout. The pinned download above is for the published 5.0.32 recovery.
