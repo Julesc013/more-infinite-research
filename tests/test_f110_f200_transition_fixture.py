@@ -180,9 +180,14 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
                 research_unit_count=128, research_unit_energy=3600, research_unit_ingredients=paid_prototype.research_unit_ingredients}},
               current_research=worker, research_progress=.125, research_queue={worker}}
             local game = {tick=100, tick_paused=false, forces={[1]=force},
+              difficulty_settings={technology_price_multiplier=2},
               get_player=function() return {admin=false, print=function() end} end}
-            local callback, inspect, tick_handler, message
+            local callback, inspect, tick_handler, message, exported
             local env = setmetatable({game=game, storage={}, log=function(text) message=text end,
+              helpers={table_to_json=function(rows) return rows end,
+                write_file=function(path, rows, append, player)
+                  assert(path=="mir-prepared-recipe-work.json" and not append and player==0); exported=rows
+                end},
               defines={events={on_tick=1}},
               script={active_mods={base=original.base, [mir]=version, ["space-exploration"]="0.7.57", [helper]="0.1.0"},
                 on_load=function() end, on_configuration_changed=function() end,
@@ -236,6 +241,8 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               assert(row.detached[1].level==16 and row.detached[1].progress==.27)
               local quote = state.forces[1].paid[paid_id]
               assert(quote.level==16 and quote.terms[1]==128 and quote.terms[2]==3600)
+              assert(#exported==1 and exported[1].force==1 and exported[1].id==paid_id
+                and exported[1].level==16 and exported[1].terms==quote.terms)
               assert(state.forces[1].queued_saved[paid_id]==nil and force.technologies[paid_id].saved_progress==.27)
               effect.type="unlock-recipe"
               callback{parameter=operation}
@@ -264,7 +271,13 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               local queued = assert(inspect())
               assert(queued.forces[1].queued_saved[paid_id]==0)
               assert(queued.forces[1].paid[paid_id].level==1 and queued.forces[1].paid[paid_id].terms[1]==128)
-              force.research_queue[2]=nil
+              force.research_queue[3]=alternate
+              callback{parameter=operation}
+              local repeated=assert(inspect())
+              assert(repeated.forces[1].paid[paid_id].multiplier==2 and #exported==1
+                and exported[1].count==2 and exported[1].formula==paid_prototype.research_unit_count_formula
+                and exported[1].ignore_price==false and exported[1].multiplier==2)
+              force.research_queue[2],force.research_queue[3]=nil,nil
             else
               assert(state.source_mods[helper]=="0.1.0" and state.purpose=="addon-change" and type(tick_handler)=="function")
               assert(state.native_credit_source==nil)
@@ -294,10 +307,11 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             research_unit_count=675, research_unit_energy=3600, research_unit_ingredients=science,
             prototype={max_level=4294967295, effects={{type="worker-robot-storage", modifier=1}}}}
           local recipe = {name=recipe_id, level=1, researched=false, research_unit_count=128,
-            research_unit_energy=3600, research_unit_ingredients=science}
+            research_unit_energy=3600, research_unit_ingredients=science, enabled=true,
+            research_unit_count_formula="128", prototype={}}
           local force = {name="player", index=1, worker_robots_storage_bonus=3, research_progress=0,
             technologies={[worker_id]=worker,[recipe_id]=recipe}}
-          local env = setmetatable({game={tick=100, tick_paused=true, forces={force}},
+          local env = setmetatable({game={tick=100, tick_paused=true, forces={force},difficulty_settings={technology_price_multiplier=1}},
             script={active_mods={["more-infinite-research"]="4.7.20002"}}}, {__index=_G})
           local checkpoint = assert(loadfile(path,"t",env))()
           local function equal(a,b)
@@ -314,20 +328,77 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             force.current_research=queued and recipe or nil
             local saved=checkpoint.capture(function(_, technology) return technology.saved_progress end)
             saved.formula="675*1.5^(L-4)"
-            saved.native_credit_source={schema=1,families={}}
+            saved.native_credit_source={schema=1,families={research_low_density_structure={effects={},terms={formula="128"},
+              detached=not queued and {[1]={level=1,progress=.25}} or nil}}}
             local frame=saved.forces[1]
             frame.paid[recipe_id]={level=1,terms={128,3600,"automation-science-pack",1}}
             local native={technology=worker,next_level=4,researched=false,current_progress=0,
               saved_progress=0,queue=frame.queue,queued_saved=frame.queued_saved,
               current=queued and recipe_id or nil}
             assert(checkpoint.restore_frame(saved,force,native,equal)==native)
+            local quote = frame.paid[recipe_id]
+            local issued = {force=1,id=recipe_id,level=quote.level,terms={128,3600,"automation-science-pack",1}}
+            env.prototypes = {mod_data={["mir-prepared-recipe-work"]={data={quotes={issued}}}}}
+            local with_holders = assert(loadfile(path,"t",env))()
+            local contracts = require("research.native_credit_contracts")
+            local emitted = {{type="technology",name=recipe_id,icon="recipe.png"}}
+            contracts.append_prepared_work(emitted,{issued})
+            local holder = emitted[2]
+            assert(holder.ignore_tech_cost_multiplier and not holder.enabled and #emitted==2
+              and holder.unit.count==128 and holder.unit.time==60 and holder.unit.ingredients[1][2]==1)
+            force.technologies[holder.name] = {name=holder.name, enabled=false, researched=false, saved_progress=0,
+              research_unit_count=128,research_unit_energy=3600,research_unit_ingredients=science,prototype={effects={}}}
+            assert(with_holders.restore_frame(saved,force,native,equal)==native)
+            local history=saved.native_credit_source.families.research_low_density_structure
+            recipe.prototype.effects={{type="change-recipe-productivity",recipe="new-recipe",change=.1}}
+            -- Receiving a new effect preserves the matching-price public route.
+            assert(with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers==nil)
+            history.effects["retired-recipe"]=.1
+            local effect_move=with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
+            assert(effect_move.includes_current_effects and effect_move.current_count==128)
+            history.effects["retired-recipe"]=nil
+            recipe.prototype.effects=nil
+            native.prepared_recipe_transfers=nil
+            issued.level=2
+            local usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
+            assert(not usable and tostring(reason):find("holder does not match the original quote",1,true), tostring(reason))
+            issued.level=1
+            force.technologies[holder.name].research_unit_count=320
+            usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
+            assert(not usable and tostring(reason):find("holder does not match the original quote",1,true), tostring(reason))
+            force.technologies[holder.name].research_unit_count=128
             recipe.research_unit_count=8000
+            recipe.research_unit_count_formula="8000"
+            local moved = with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
+            assert(moved.holder==holder.name and moved.current_count==8000 and moved.queued==(queued and 1 or 0))
+            assert(moved.parked==(queued and 0 or .25) and moved.active==0)
+            if queued then
+              frame.queue[2]=recipe_id
+              usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
+              assert(not usable and tostring(reason):find("all outstanding levels",1,true), tostring(reason))
+              issued.count,issued.formula,issued.ignore_price,issued.multiplier=2,"128",false,1
+              quote.multiplier=1
+              saved.native_credit_source.families.research_low_density_structure.terms.ignore_price=false
+              local series_id=contracts.prepared_work_id(recipe_id,1,1)
+              local series_holder=force.technologies[holder.name]
+              series_holder.level,series_holder.research_unit_count_formula=1,"128"
+              series_holder.prototype={level=1,max_level=2,ignore_tech_cost_multiplier=false,effects={}}
+              force.technologies[series_id]=series_holder
+              local series_move=with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
+              assert(series_move.holder==series_id and series_move.queued==2 and series_move.series.last==2)
+              env.game.difficulty_settings.technology_price_multiplier=2
+              usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
+              assert(not usable and tostring(reason):find("sequence differs",1,true), tostring(reason))
+              frame.queue[2]=nil
+              env.game.difficulty_settings.technology_price_multiplier=1
+            end
             local ok, message=pcall(checkpoint.restore_frame,saved,force,native,equal)
             assert(not ok and tostring(message):find("prepared research price changed",1,true), tostring(message))
             assert(recipe.saved_progress==(queued and 0 or .25) and frame.paid[recipe_id].terms[1]==128)
             -- Older helpers recorded neither detached nor zero-progress quotes.
             frame.paid[recipe_id]=nil
             recipe.research_unit_count=128
+            recipe.research_unit_count_formula="128"
             assert(checkpoint.restore_frame(saved,force,native,equal)==native)
           end
         ''', checkpoint.as_posix())

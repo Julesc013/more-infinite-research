@@ -33,7 +33,7 @@ else
 end
 local operation, identity = legacy and "prepare" or "prepare-addon-change", legacy and checkpoint.canonical_worker or checkpoint.ordinary_worker
 
-local function capture_recipe_work(forces, id)
+local function capture_recipe_work(forces, prototype, id, quotes)
   local invested, completed, detached = false, {}, {}
   for index, frame in pairs(forces) do
     local current = game.forces[index].technologies[id]
@@ -44,8 +44,21 @@ local function capture_recipe_work(forces, id)
       "MIR cannot record the original recipe progress on " .. id)
     completed[index] = current.level - 1 + (current.researched and 1 or 0)
     if progress > 0 and not queued then detached[index] = {level=current.level, progress=progress} end
-    if (progress > 0 or queued) and frame.paid[id] == nil then
-      frame.paid[id] = {level=current.level, terms=checkpoint.work_terms(current)}
+    if progress > 0 or queued then
+      local quote = frame.paid[id] or {level=current.level, terms=checkpoint.work_terms(current)}
+      frame.paid[id] = quote
+      local exported = {force=index, id=id, level=quote.level, terms=quote.terms}
+      if queued then
+        local count = 0
+        for _, name in ipairs(frame.queue) do if name == id then count = count + 1 end end
+        if count > 1 then
+          exported.count, exported.formula = count, prototype.research_unit_count_formula
+          exported.ignore_price = prototype.ignore_tech_cost_multiplier
+          quote.multiplier = exported.ignore_price and 1 or game.difficulty_settings.technology_price_multiplier
+          exported.multiplier = quote.multiplier
+        end
+      end
+      quotes[#quotes + 1] = exported
     end
     invested = invested or completed[index] > 0 or progress > 0 or queued
   end
@@ -53,12 +66,12 @@ local function capture_recipe_work(forces, id)
 end
 
 local function capture_recipe_credits(checkpoint_state)
-  local families = {}
+  local families, quotes = {}, {}
   for family, id in pairs(credit_contracts.paid_family_ids()) do
     local prototype = prototypes.technology[id]
     families[family] = false
     local invested, completed, detached
-    if prototype then invested, completed, detached = capture_recipe_work(checkpoint_state.forces, id) end
+    if prototype then invested, completed, detached = capture_recipe_work(checkpoint_state.forces, prototype, id, quotes) end
     -- A family with no investment on any force has no old effects or terms to transfer.
     if invested then
       local history = prototypes.get_history("technology", id)
@@ -77,7 +90,11 @@ local function capture_recipe_credits(checkpoint_state)
         completed=completed, detached=detached}
     end
   end
-  return {schema=1, families=families}
+  table.sort(quotes, function(left, right)
+    if left.force == right.force then return left.id < right.id end
+    return left.force < right.force
+  end)
+  return {schema=1, families=families}, quotes
 end
 
 local help = "Administrator or server. Usage: /mir-prepare-legacy-worker <" .. operation .. "|cancel>."
@@ -109,12 +126,15 @@ commands.add_command("mir-prepare-legacy-worker", help, function(command)
       end
       state.formula = formula
       if legacy then
-        local captured, source = pcall(capture_recipe_credits, state)
+        local captured, source, quotes = pcall(capture_recipe_credits, state)
         if not captured then
           say("Recipe productivity preparation unavailable. " .. tostring(source))
           return
         end
         state.native_credit_source = source
+        if #quotes > 0 and not command.player_index then
+          helpers.write_file("mir-prepared-recipe-work.json", helpers.table_to_json(quotes), false, 0)
+        end
       else
         local holder = prototypes.technology["mir-worker-storage-prepared-paid-4"]
         if not holder or holder.research_unit_count_formula ~= formula then
