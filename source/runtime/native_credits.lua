@@ -1020,7 +1020,7 @@ local function check_prepared_work(prepared, force, queued, transfers)
       local progress = technology and queued[id] == nil and technology.saved_progress or 0
       if (work ~= nil or progress ~= 0) and (type(work) ~= "table" or type(work.progress) ~= "number"
           or not (work.progress > 0 and work.progress < 1) or type(work.level) ~= "number"
-          or not CREDIT_CONTRACTS.matches_prepared_progress(work.progress, progress, transfers and transfers[id])
+          or not native_queue.matches_paid_progress(work.progress, progress, transfers and transfers[id])
           or not technology or technology.level ~= work.level) then
         family_failure("prepared detached recipe research changed on force " .. force.index .. ": " .. family)
       end

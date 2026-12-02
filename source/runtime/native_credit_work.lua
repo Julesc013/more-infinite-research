@@ -1,6 +1,5 @@
 local M = {}
 local native_queue = require("research.native_research_queue")
-local contracts = require("research.native_credit_contracts")
 
 local function saved_levels(progress)
   return type(progress) == "number" and progress > 0 and 1 or 0
@@ -40,8 +39,8 @@ function M.prepare_move(force, transfers, fail)
         or source.research_unit_count ~= transfer.current_count or not holder or holder.enabled or holder.researched
         or holder.saved_progress ~= 0 or holder.research_unit_count ~= transfer.terms[1]
         or (occurrences[name] or 0) ~= transfer.queued
-        or not contracts.matches_prepared_progress(transfer.active, head == name and progress or 0, transfer)
-        or not contracts.matches_prepared_progress(transfer.parked, source.saved_progress or 0, transfer) then
+        or not native_queue.matches_paid_progress(transfer.active, head == name and progress or 0, transfer)
+        or not native_queue.matches_paid_progress(transfer.parked, source.saved_progress or 0, transfer) then
       fail("prepared recipe work changed before transfer for " .. name)
     end
     if transfer.queued > 0 then move.replace_queue = true end

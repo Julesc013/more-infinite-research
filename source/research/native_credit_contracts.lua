@@ -105,13 +105,6 @@ function M.covers_prepared_recipe_effects(old, effects)
   return true
 end
 
-function M.matches_prepared_progress(original, observed, transfer)
-  if original == observed then return true end
-  return transfer ~= nil and type(original) == "number" and original >= 0 and original < 1
-    and type(observed) == "number" and observed >= 0 and observed < 1
-    and math.abs(original * transfer.terms[1] - observed * transfer.current_count) < .00001
-end
-
 -- The preparation helper supplies the per-force scalar from the verified
 -- original runtime. Single-level holders use that scalar directly. Repeated
 -- work uses the old formula over exactly the witnessed levels so Factorio
