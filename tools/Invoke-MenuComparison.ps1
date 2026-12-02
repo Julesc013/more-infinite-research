@@ -350,6 +350,18 @@ function Enter-MIR5MenuLibrarySwapLock {
   }
 }
 
+function Test-MIR5MenuStagedReplay {
+  param([string]$LibraryDirectory, [AllowNull()][IO.FileStream]$LibraryLock, [string]$ReplayPath)
+  if (-not $IsLinux -or $null -eq $LibraryLock) { return $false }
+  $journal = Join-Path $LibraryDirectory '.mir-library-preview-archive.json'
+  if (-not (Test-Path -LiteralPath $journal)) { return $false }
+  $lease = Get-MIRNativeArchiveLeaseRecord -Path $journal
+  if (-not $lease.Contains('move_staged_archives') -or $lease.move_staged_archives -cne $true) { return $false }
+  $leaseRoot = [IO.Path]::GetFullPath($lease.output_root).TrimEnd('/') + '/'
+  Assert-MIR5MenuComparison ([IO.Path]::GetFullPath($ReplayPath).StartsWith($leaseRoot,[StringComparison]::Ordinal)) 'lease-replay-source'
+  return $true
+}
+
 function Invoke-MIR5MenuReplaySwap {
   param(
     [string]$LibraryDirectory,
@@ -382,28 +394,22 @@ function Invoke-MIR5MenuReplaySwap {
   }
   [IO.File]::WriteAllText($journalPath, ($record | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
 
-  $leaseJournal = Join-Path $library '.mir-library-preview-archive.json'
-  if ($IsLinux -and $null -ne $LibraryLock -and (Test-Path -LiteralPath $leaseJournal)) {
-    $lease = Get-MIRNativeArchiveLeaseRecord -Path $leaseJournal
-    $leaseRoot = [IO.Path]::GetFullPath($lease.output_root).TrimEnd('/') + '/'
-    if ($lease.Contains('move_staged_archives') -and $lease.move_staged_archives -ceq $true -and
-        [IO.Path]::GetFullPath($Replay.path).StartsWith($leaseRoot,[StringComparison]::Ordinal)) {
-      $null = Enter-MIR5MenuLibrarySwapLock -LibraryDirectory $library -WaitMilliseconds $WaitMilliseconds -LibraryLock $LibraryLock
-      $record.retained_library_path = $null
-      $record.published_staging_path = $Replay.path
-      try {
-        $sample = Invoke-MIRNativeArchiveLeaseReplay -LibraryDirectory $library -LibraryLock $LibraryLock -Published $Published -Replay $Replay -Action $Action -WaitMilliseconds $WaitMilliseconds
-        $record.status = 'restored'
-        $record.restored = $true
-      } catch {
-        $record.status = 'lease-replay-failed'
-        $record.restore_error = $_.Exception.Message
-        throw
-      } finally {
-        [IO.File]::WriteAllText($journalPath, ($record | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
-      }
-      return [pscustomobject][ordered]@{sample=$sample;swap=$record;swap_record=[IO.Path]::GetFileName($journalPath)}
+  if (Test-MIR5MenuStagedReplay -LibraryDirectory $library -LibraryLock $LibraryLock -ReplayPath $Replay.path) {
+    $null = Enter-MIR5MenuLibrarySwapLock -LibraryDirectory $library -WaitMilliseconds $WaitMilliseconds -LibraryLock $LibraryLock
+    $record.retained_library_path = $null
+    $record.published_staging_path = $Replay.path
+    try {
+      $sample = Invoke-MIRNativeArchiveLeaseReplay -LibraryDirectory $library -LibraryLock $LibraryLock -Published $Published -Replay $Replay -Action $Action -WaitMilliseconds $WaitMilliseconds
+      $record.status = 'restored'
+      $record.restored = $true
+    } catch {
+      $record.status = 'lease-replay-failed'
+      $record.restore_error = $_.Exception.Message
+      throw
+    } finally {
+      [IO.File]::WriteAllText($journalPath, ($record | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
     }
+    return [pscustomobject][ordered]@{sample=$sample;swap=$record;swap_record=[IO.Path]::GetFileName($journalPath)}
   }
 
   $publishedMoved = $false
@@ -691,6 +697,7 @@ try {
     Assert-MIR5MenuComparison ($candidate.version -match '^5[.]' -and $candidate.version -cne $published.version) 'candidate-version'
     Assert-MIR5MenuComparison ($candidate.sha256 -cne $published.sha256 -and $candidate.sha256 -cne $replay.sha256) 'candidate-different-bytes-required'
     Assert-MIR5MenuComparison ($published.factorio_version -ceq $ExpectedFactorioLine -and $replay.factorio_version -ceq $ExpectedFactorioLine -and $candidate.factorio_version -ceq $ExpectedFactorioLine) 'archive-factorio-line'
+    $null = Test-MIR5MenuStagedReplay -LibraryDirectory $library -LibraryLock $LibraryLock -ReplayPath $replay.path
   }
 
   $ordinaryPlayerConfig = Get-MIRDirectLibraryOrdinaryPlayerConfigInput -Path $OrdinaryPlayerConfigPath
