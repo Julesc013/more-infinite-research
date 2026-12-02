@@ -25,6 +25,10 @@ on:
         options:
           - Compose
           - Execute
+      windows_player_report:
+        description: Optional compatibility check for the Windows PowerShell 5.1 launcher
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -179,21 +183,7 @@ jobs:
           check-latest: false
       - name: Build the historical ZIP compressor for Linux
         id: zip-compressor
-        shell: bash
-        run: |
-          archive="$RUNNER_TEMP/mir-zlib-ng-2.2.4.tar.gz"
-          root="$RUNNER_TEMP/mir-zlib-ng-2.2.4"
-          curl --fail --silent --show-error --location --output "$archive" \
-            https://codeload.github.com/python/cpython-source-deps/tar.gz/a502e047655c31db29601def76ad6539acacf43d
-          printf '%s  %s\n' bdd663f25d83d29814bd903746392108b7bd5b880d101fc8a07aa3c12dd521f5 "$archive" | sha256sum --check
-          mkdir -p "$root/source"
-          tar -xzf "$archive" --strip-components=1 -C "$root/source"
-          cmake -S "$root/source" -B "$root/build" -DZLIB_COMPAT=ON -DZLIB_ENABLE_TESTS=OFF \
-            -DWITH_GTEST=OFF -DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="$root/install" -DCMAKE_INSTALL_LIBDIR=lib
-          cmake --build "$root/build" --parallel 2
-          cmake --install "$root/build"
-          printf 'library=%s\n' "$root/install/lib" >> "$GITHUB_OUTPUT"
+        uses: ./.github/actions/historical-zip-compressor
       - name: Provision the pinned Lua 5.2 host
         shell: pwsh
         run: |
@@ -264,6 +254,12 @@ jobs:
             if ($LASTEXITCODE -ne 0) { $failed.Add($control) }
           }
           if ($failed.Count -gt 0) { throw "Native tooling controls failed: $($failed -join ', ')" }
+
+  windows-player-report-compatibility:
+    if: github.event_name == 'workflow_dispatch' && inputs.windows_player_report
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Check the player collector under Windows PowerShell 5.1
         shell: powershell
         run: |

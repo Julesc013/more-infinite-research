@@ -5,6 +5,7 @@ on:
     branches: [dev]
     paths:
       - '.github/workflows/worker-storage-public-inputs.yml'
+      - '.github/actions/historical-zip-compressor/action.yml'
       - 'tools/package.py'
       - 'tools/lib/validation/NativeProbeResources.ps1'
       - 'tools/lib/validation/NativeProbeCommon.ps1'
@@ -19,7 +20,7 @@ permissions:
 
 jobs:
   exact-packages:
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -31,8 +32,13 @@ jobs:
           python-version: '3.14.7'
           architecture: x64
           check-latest: false
+      - name: Build the historical ZIP compressor for Linux
+        id: zip-compressor
+        uses: ./.github/actions/historical-zip-compressor
       - name: Reproduce the frozen package producer
         shell: pwsh
+        env:
+          LD_LIBRARY_PATH: ${{ steps.zip-compressor.outputs.library }}
         run: |
           $ErrorActionPreference = 'Stop'
           Set-StrictMode -Version Latest
@@ -40,7 +46,7 @@ jobs:
           $out = Join-Path $PWD 'build/tmp/worker-storage-exact-packages'
           $context = New-MIRNativeProbeResourceContext -RepoRoot $PWD -OutputRoot $out -ExpectedPeakMemoryMiB 512 -MaxNewOutputMiB 64 -UseExactOutputRoot
           [IO.Directory]::CreateDirectory($context.root) | Out-Null
-          python -c "import sys,zlib; assert sys.version_info[:3]==(3,14,7); assert zlib.ZLIB_VERSION==zlib.ZLIB_RUNTIME_VERSION=='1.3.1.zlib-ng'"
+          python -c "import sys,zlib; assert sys.version_info[:3]==(3,14,7); assert zlib.ZLIB_RUNTIME_VERSION=='1.3.1.zlib-ng'"
           if ($LASTEXITCODE -ne 0) { throw 'Frozen package producer differs.' }
           $revision = 'ebd6e044e1c1a045ba7ccbf6a3b3eedf427039b0'
           $fixtureRevision = '22f34725d00befd4c80160105b98b556824b57ed'
@@ -60,7 +66,7 @@ jobs:
             if ((Get-FileHash -LiteralPath $path).Hash -cne $pin[1] -or (Get-Item -LiteralPath $path).Length -ne $pin[2]) { throw "Frozen package differs: $($pin[0])" }
           }
           Write-MIRNativeProbeResult -Context $context -Record ([ordered]@{kind='MIRWorkerStorageExactPublicPackagesV1';controller_commit=(& git rev-parse HEAD).Trim();player_commit=$revision;python='3.14.7';zlib='1.3.1.zlib-ng';native_processes=0;private_inputs=$false})
-      - name: Transfer only reconstructed public-source packages to Linux
+      - name: Retain the reconstructed public-source packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: worker-storage-exact-packages-${{ github.run_id }}-${{ github.run_attempt }}

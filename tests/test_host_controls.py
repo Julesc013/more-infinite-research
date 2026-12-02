@@ -493,6 +493,11 @@ class HostControlsTests(unittest.TestCase):
         self.assertIn("lua52.cpython-314-x86_64-linux-gnu.so", workflow)
         for name in ("verification-plan", "host-controls", "native-tooling-controls"):
             self.assertRegex(workflow, rf"(?m)^  {name}:\n(?:    [^\n]+\n)*?    runs-on: ubuntu-24\.04$")
+        self.assertIn(
+            "  windows-player-report-compatibility:\n"
+            "    if: github.event_name == 'workflow_dispatch' && inputs.windows_player_report\n",
+            workflow,
+        )
         self.assertNotIn("PackageAuthority", workflow)
         self.assertNotIn("TargetMaterializer", workflow)
         self.assertNotIn("DevelopmentValidation", workflow)
