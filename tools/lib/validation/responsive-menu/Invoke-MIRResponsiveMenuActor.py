@@ -131,6 +131,7 @@ def find_window(client, tools, env):
 
 def input_records(client, wid, engine, engine_sha, env, click):
     proc = Path(f"/proc/{client.pid}/stat").read_text().rsplit(")", 1)[1].split()
+    require(int(proc[3]) == os.getsid(0), "Factorio left the governed session")
     boot = next(int(line.split()[1]) for line in Path("/proc/stat").read_text().splitlines()
                 if line.startswith("btime "))
     started = datetime.fromtimestamp(boot + int(proc[19]) / os.sysconf("SC_CLK_TCK"), timezone.utc)
@@ -253,8 +254,9 @@ def run(launch, root, result):
             env = dict(os.environ, DISPLAY=state.plan.display, XAUTHORITY=str(state.plan.authority))
             with (root/"factorio.stdout").open("xb") as stdout, (root/"factorio.stderr").open("xb") as stderr:
                 result["launch_before_qpc"] = time.monotonic_ns()
+                # The existing governor accounts for children in the actor's session.
                 client = subprocess.Popen([engine, *launch["arguments"]], env=env, stdin=subprocess.DEVNULL,
-                                          stdout=stdout, stderr=stderr, start_new_session=True)
+                                          stdout=stdout, stderr=stderr)
                 result["launch_after_qpc"] = time.monotonic_ns()
             observe(client, launch, observer, tools, env, root, modules["input"], modules["window"], result)
         finally:
