@@ -428,6 +428,10 @@ function New-MIRNativeProbeResourceContext($RepoRoot,$OutputRoot,[switch]$UseExa
             [void][IO.Directory]::CreateDirectory($OutputRoot)
             Set-Content -LiteralPath (Join-Path $OutputRoot 'protected-copy.zip') -Value 'other owner'
         }
+        'late-occupied' {
+            [void][IO.Directory]::CreateDirectory($OutputRoot)
+            [IO.File]::WriteAllText((Join-Path $OutputRoot 'server.json'), 'previous owner')
+        }
     }
     @{root=$OutputRoot;policy=@{}}
 }
@@ -521,7 +525,7 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
 }
 """, encoding="utf-8")
         for case in ("missing", "memory", "busy", "active-engine", "engine-started-during-staging",
-                     "refused", "checksum", "occupied",
+                     "refused", "checksum", "occupied", "late-occupied",
                      "tampered-helper", "foreign-helper", "helper-race", "matching-helper", "verified",
                      "changed-startup", "verified-quotes", "missing-quotes", "bad-quotes", "corrupt-save", "missing-script"):
             with self.subTest(case=case):
@@ -608,6 +612,13 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                 if case == "occupied":
                     self.assertEqual("other owner", working.read_text().strip())
                     self.assertEqual([working], list(output.iterdir()))
+                    continue
+                if case == "late-occupied":
+                    foreign_result = output / "server.json"
+                    self.assertEqual(b"previous owner", foreign_result.read_bytes())
+                    self.assertEqual([foreign_result], list(output.iterdir()))
+                    self.assertIn("[mir-native-probe-exact-output-not-empty]", result.stderr)
+                    self.assertEqual([".mir-library.lock"], [path.name for path in archives.iterdir()])
                     continue
                 if case in ("tampered-helper", "foreign-helper", "helper-race"):
                     expected_files = [".mir-library.lock"]

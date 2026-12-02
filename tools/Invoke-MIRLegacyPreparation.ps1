@@ -168,7 +168,14 @@ try{
     # CreateNew claims the output before writing any settings or helper archive.
     $workingStream=[IO.File]::Open($working,'CreateNew','Write','None')
     $workingCreated=$true
-    try{$originalStream.CopyTo($workingStream)}finally{$workingStream.Dispose()}
+    try{
+      # A previous job may have released its working copy after admission.
+      $workingName=[IO.Path]::GetFileName($working)
+      $otherOutput=Get-ChildItem -LiteralPath $ctx.root -Force |
+        Where-Object Name -CNE $workingName | Select-Object -First 1
+      if($null-ne$otherOutput){throw '[mir-native-probe-exact-output-not-empty] Use a fresh preparation output directory.'}
+      $originalStream.CopyTo($workingStream)
+    }finally{$workingStream.Dispose()}
   }finally{$originalStream.Dispose()}
   $recovered=Invoke-PreparationPython $reader @($original.FullName,'--write-saved-startup',$settings)
   if($recovered.save_sha256.ToUpperInvariant() -cne $saveHash){throw 'The protected save changed before preparation.'}
