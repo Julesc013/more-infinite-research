@@ -223,6 +223,21 @@ class PublicReleaseTests(unittest.TestCase):
         remote_checkout.assert_not_called()
         self.assertFalse(receipt.exists())
 
+    def test_linux_draft_checks_the_maintainer_github_session(self):
+        for status, account in ((0, b"Julesc013\n"), (0, b"another-account\n"), (1, b"Julesc013\n")):
+            with (self.subTest(status=status, account=account),
+                  patch.object(readback, "os", SimpleNamespace(name="posix")),
+                  patch.object(sys, "platform", "linux"),
+                  patch.object(readback.subprocess, "run", return_value=SimpleNamespace(returncode=status)) as auth,
+                  patch.object(readback.subprocess, "check_output", return_value=account) as probe):
+                if status == 0 and account == b"Julesc013\n":
+                    readback._confirm_draft_account(self.primary)
+                else:
+                    with self.assertRaisesRegex(ValueError, "GitHub authentication could not be verified"):
+                        readback._confirm_draft_account(self.primary)
+                self.assertEqual(auth.call_args.args[0], ["gh", "auth", "status", "--hostname", "github.com"])
+                self.assertEqual(probe.call_args.args[0], ["gh", "api", "--hostname", "github.com", "user", "--jq", ".login"])
+
     def assert_no_asset_downloads(self):
         self.assertTrue(all(url.startswith(readback.API) for url in self.requests))
         self.assertFalse(self.destination.exists())
