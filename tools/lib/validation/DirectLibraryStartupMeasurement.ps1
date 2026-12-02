@@ -179,9 +179,26 @@ function Initialize-MIRDirectLibraryOrdinaryMenuSharedWriteData {
 }
 
 function Get-MIRDirectLibraryResponsiveMenuActor {
-  param([Parameter(Mandatory)][string]$RepoRoot)
-  Assert-MIRDirectLibraryStartupMeasurement $IsWindows 'ordinary-menu-windows-actor'
+  param([Parameter(Mandatory)][string]$RepoRoot,$LinuxObserver=$null)
   $root=Join-Path $RepoRoot 'tools/lib/validation/responsive-menu'
+  if($IsLinux){
+    Assert-MIRDirectLibraryStartupMeasurement ($null-ne$LinuxObserver) 'ordinary-menu-linux-observer-required'
+    $actor=Join-Path $root 'Invoke-MIRResponsiveMenuActor.py'
+    $python=Get-Command python3 -CommandType Application -ErrorAction Stop | Select-Object -First 1
+    $helpers=[ordered]@{
+      display=(Join-Path $RepoRoot 'tools/lib/validation/LinuxLibraryDisplay.py')
+      input=(Join-Path $RepoRoot 'tools/Invoke-LibraryNativeInputLinux.py')
+      window=(Join-Path $RepoRoot 'tools/lib/validation/LinuxLibraryWindow.py')
+    }
+    $helperPins=[ordered]@{}
+    foreach($entry in $helpers.GetEnumerator()){$helperPins[$entry.Key]=Get-MIRImmutableInputSha256 $entry.Value}
+    return [pscustomobject][ordered]@{
+      path=$actor;sha256=Get-MIRImmutableInputSha256 $actor;host=$python.Source
+      observation_sha256=$LinuxObserver.sha256;window_sha256=$helperPins.window
+      linux_observer=$LinuxObserver;helper_paths=$helpers;helper_sha256=$helperPins
+    }
+  }
+  Assert-MIRDirectLibraryStartupMeasurement $IsWindows 'ordinary-menu-platform'
   $actor=Join-Path $root 'Invoke-MIRResponsiveMenuActor.ps1'
   $observation=Join-Path $root 'MenuObservation.ps1'
   $window=Join-Path $root 'OwnedMenuWindow.ps1'
@@ -267,7 +284,8 @@ function Invoke-MIRDirectLibraryResponsiveMenuSample {
   param(
     [Parameter(Mandatory)][string]$RepoRoot,[Parameter(Mandatory)][string]$FactorioBin,[Parameter(Mandatory)][string]$LibraryDirectory,[Parameter(Mandatory)][string]$EngineDataDirectory,
     [Parameter(Mandatory)][object[]]$BaseRows,[Parameter(Mandatory)][string]$RunRoot,[Parameter(Mandatory)][string]$WriteDataRoot,[Parameter(Mandatory)][string]$Label,
-    [Parameter(Mandatory)]$Resources,[AllowNull()]$MirArchive,[ValidateRange(1,300)][int]$TimeoutSeconds=300,[Parameter(Mandatory)]$OrdinaryPlayerConfig,[Parameter(Mandatory)]$OrdinaryMenuPreparation,[string]$ActiveModsObserver='',[switch]$ForegroundContextDiagnostic
+    [Parameter(Mandatory)]$Resources,[AllowNull()]$MirArchive,[ValidateRange(1,300)][int]$TimeoutSeconds=300,[Parameter(Mandatory)]$OrdinaryPlayerConfig,[Parameter(Mandatory)]$OrdinaryMenuPreparation,[string]$ActiveModsObserver='',[switch]$ForegroundContextDiagnostic,
+    $MenuActor=$null
   )
   [IO.Directory]::CreateDirectory($RunRoot)|Out-Null
   Assert-MIRDirectLibraryStartupMeasurement (Test-Path -LiteralPath $WriteDataRoot -PathType Container) 'ordinary-menu-shared-write-data-missing'
@@ -278,7 +296,9 @@ function Invoke-MIRDirectLibraryResponsiveMenuSample {
   Write-MIRDirectLibraryStartupProfile -Path $profile -BaseRows $BaseRows -MirArchive $MirArchive
   $configIdentity=New-MIRDirectLibraryOrdinaryPlayerConfig -PlayerConfigInput $OrdinaryPlayerConfig -Path $config -EngineDataDirectory $EngineDataDirectory -WriteDataDirectory $WriteDataRoot
   $hashes=Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $LibraryDirectory -EngineDataDirectory $EngineDataDirectory -BaseRows $BaseRows -MirArchive $MirArchive
-  $actor=Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $RepoRoot
+  $actor=if($null-ne$MenuActor){$MenuActor}else{Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $RepoRoot}
+  $linux=$null-ne$actor.PSObject.Properties['linux_observer']
+  Assert-MIRDirectLibraryStartupMeasurement ((Get-MIRImmutableInputSha256 -Path $actor.path)-ceq$actor.sha256) 'ordinary-menu-actor-drift'
   $activation=$null
   try {
     $activation=Start-MIRLibraryActivation -LibraryDirectory $LibraryDirectory -EngineDataDirectory $EngineDataDirectory -ProfilePath $profile -ArchiveHashes $hashes -SettingsMode Defaults
@@ -286,6 +306,7 @@ function Invoke-MIRDirectLibraryResponsiveMenuSample {
     if(Test-Path -LiteralPath $engineLog){Remove-Item -LiteralPath $engineLog -Force}
     Assert-MIRDirectLibraryStartupMeasurement (-not(Test-Path -LiteralPath $actorRoot)) 'ordinary-menu-actor-root-preexisting'
     $arguments=@('--config',$config,'--mod-directory',$activation.library,'--no-log-rotation')
+    if($linux){$arguments+=@('--disable-audio','--window-size','1280x720','--force-graphics-preset','low','--video-memory-usage','low')}
     $observerIdentity=$null
     if(-not [string]::IsNullOrWhiteSpace($ActiveModsObserver)){
       $observerRows=@($activation.selected|Where-Object {$_.name -ceq $ActiveModsObserver})
@@ -305,9 +326,19 @@ function Invoke-MIRDirectLibraryResponsiveMenuSample {
     }
     $spec=[ordered]@{kind='MIRDirectLibraryOwnedMenuLaunchV1';factorio_path=(Resolve-Path -LiteralPath $FactorioBin).Path;factorio_sha256=$executionControls.engine_sha256;arguments=$arguments;engine_current_log=$engineLog;timeout_seconds=$TimeoutSeconds}
     if($ForegroundContextDiagnostic){$spec['foreground_context_diagnostic']=$true}
+    if($linux){
+      Assert-MIRDirectLibraryStartupMeasurement (-not $ForegroundContextDiagnostic) 'ordinary-menu-linux-foreground-context'
+      $spec['linux_observer']=[ordered]@{path=$actor.linux_observer.path;sha256=$actor.linux_observer.sha256}
+      $spec['helper_sha256']=$actor.helper_sha256
+    }
     [IO.File]::WriteAllText($specPath,($spec|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
     $specSha=Get-MIRImmutableInputSha256 -Path $specPath
-    $native=Invoke-MIRNativeProbeProcess -Context $Resources -FilePath $actor.host -Arguments @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$actor.path,'-LaunchSpecPath',$specPath,'-LaunchSpecSha256',$specSha,'-OutputRoot',$actorRoot) -TimeoutSeconds ($TimeoutSeconds+20)
+    $actorArguments=if($linux){
+      @('-I','-B',$actor.path,'--launch-spec',$specPath,'--expected-sha256',$specSha,'--output-root',$actorRoot)
+    }else{
+      @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$actor.path,'-LaunchSpecPath',$specPath,'-LaunchSpecSha256',$specSha,'-OutputRoot',$actorRoot)
+    }
+    $native=Invoke-MIRNativeProbeProcess -Context $Resources -FilePath $actor.host -Arguments $actorArguments -TimeoutSeconds ($TimeoutSeconds+20)
     Assert-MIRDirectLibraryStartupMeasurement ($native.result.passed -and -not $native.result.timed_out -and $native.result.exit_code -eq 0) 'ordinary-menu-actor-process'
     $actorRecordPath=Join-Path $actorRoot 'actor-result.json'
     Assert-MIRDirectLibraryStartupMeasurement (Test-Path -LiteralPath $actorRecordPath -PathType Leaf) 'ordinary-menu-actor-result'
@@ -317,8 +348,22 @@ function Invoke-MIRDirectLibraryResponsiveMenuSample {
     Assert-MIRDirectLibraryStartupMeasurement ([string]$actorRecord.kind -ceq 'MIRDirectLibraryOwnedMenuObservationV1' -and [string]$actorRecord.status -ceq 'observed-response-awaiting-parent-selection-validation') 'ordinary-menu-actor-status'
     Assert-MIRDirectLibraryStartupMeasurement ([string]$actorRecord.launch_spec_sha256 -ceq $specSha -and [string]$actorRecord.factorio_sha256 -ceq $executionControls.engine_sha256) 'ordinary-menu-actor-inputs'
     Assert-MIRDirectLibraryStartupMeasurement (-not[bool]$actorRecord.claims_library_selection_validation -and -not[bool]$actorRecord.claims_final_acceptance -and -not[bool]$actorRecord.observation.claims_factorio_acceptance) 'ordinary-menu-actor-claims'
-    $menu=Read-MIRDirectLibraryResponsiveMenuRecord -Observation $actorRecord.observation -OwnedProcessId ([int]$actorRecord.process_id) -OwnedProcessStartUtc ([datetime]$actorRecord.process_start_utc) -LaunchBeforeQpc ([long]$actorRecord.launch_before_qpc) -LaunchAfterQpc ([long]$actorRecord.launch_after_qpc) -ClockFrequency ([long]$actorRecord.clock_frequency) -ArtifactRoot $actorRoot -TimeoutSeconds $TimeoutSeconds
-    Assert-MIRDirectLibraryStartupMeasurement ((Get-MIRImmutableInputSha256 -Path $actor.path)-ceq$actor.sha256-and(Get-MIRImmutableInputSha256 -Path (Join-Path $RepoRoot 'tools/lib/validation/responsive-menu/MenuObservation.ps1'))-ceq$actor.observation_sha256-and(Get-MIRImmutableInputSha256 -Path (Join-Path $RepoRoot 'tools/lib/validation/responsive-menu/OwnedMenuWindow.ps1'))-ceq$actor.window_sha256) 'ordinary-menu-actor-drift'
+    $linuxDefinition=$null
+    Assert-MIRDirectLibraryStartupMeasurement ((Get-MIRImmutableInputSha256 -Path $actor.path)-ceq$actor.sha256) 'ordinary-menu-actor-drift'
+    if($linux){
+      Assert-MIRDirectLibraryStartupMeasurement ((Get-MIRImmutableInputSha256 $actor.linux_observer.path)-ceq$actor.observation_sha256) 'ordinary-menu-linux-observer-drift'
+      foreach($entry in $actor.helper_paths.GetEnumerator()){
+        Assert-MIRDirectLibraryStartupMeasurement ((Get-MIRImmutableInputSha256 $entry.Value)-ceq$actor.helper_sha256[$entry.Key]) 'ordinary-menu-linux-helper-drift'
+      }
+      Assert-MIRDirectLibraryStartupMeasurement ($actorRecord.display_cleanup.status-ceq'stop'-and
+        $actorRecord.display_cleanup.global_display_restored-eq$true-and
+        $actorRecord.display_cleanup.private_viewer_restored-eq$true-and
+        $actorRecord.display_cleanup.authority_removed-eq$true) 'ordinary-menu-linux-display-cleanup'
+      $linuxDefinition=$actor.linux_observer.definition
+    }else{
+      Assert-MIRDirectLibraryStartupMeasurement ((Get-MIRImmutableInputSha256 -Path (Join-Path $RepoRoot 'tools/lib/validation/responsive-menu/MenuObservation.ps1'))-ceq$actor.observation_sha256-and(Get-MIRImmutableInputSha256 -Path (Join-Path $RepoRoot 'tools/lib/validation/responsive-menu/OwnedMenuWindow.ps1'))-ceq$actor.window_sha256) 'ordinary-menu-actor-drift'
+    }
+    $menu=Read-MIRDirectLibraryResponsiveMenuRecord -Observation $actorRecord.observation -OwnedProcessId ([int]$actorRecord.process_id) -OwnedProcessStartUtc ([datetime]$actorRecord.process_start_utc) -LaunchBeforeQpc ([long]$actorRecord.launch_before_qpc) -LaunchAfterQpc ([long]$actorRecord.launch_after_qpc) -ClockFrequency ([long]$actorRecord.clock_frequency) -ArtifactRoot $actorRoot -TimeoutSeconds $TimeoutSeconds -LinuxObserver $linuxDefinition
     Assert-MIRDirectLibraryStartupMeasurement (Test-Path -LiteralPath $engineLog -PathType Leaf) 'ordinary-menu-engine-current-log'
     [IO.File]::Copy($engineLog,$log,$true)
     $logText=Get-Content -Raw -LiteralPath $log
@@ -330,7 +375,7 @@ function Invoke-MIRDirectLibraryResponsiveMenuSample {
     if($ForegroundContextDiagnostic){throw '[mir-direct-startup-foreground-context-diagnostic-not-scored]'}
     [pscustomobject][ordered]@{
       label=$Label;run_relative_path=[IO.Path]::GetRelativePath($Resources.root,$RunRoot).Replace('\','/');elapsed_seconds=[double]$menu.elapsed_seconds;endpoint_class='ordinary-responsive-menu'
-      ready_endpoint='A Factorio process reached a captured owned main menu and completed a harmless owned Settings action whose distinct Settings screen was captured and OCR-confirmed. The elapsed interval is the actor QPC launch bracket to that confirmed response; actor preheat and shutdown/cleanup are excluded.'
+      ready_endpoint='An owned Factorio process reached its main menu and responded to a Settings click with the distinct Settings screen. The elapsed interval runs from the process launch bracket to the confirmed response on the actor monotonic clock.'
       menu_response=$menu;ordinary_player_config=[ordered]@{source=$configIdentity.source;private_config=[ordered]@{path=[IO.Path]::GetRelativePath($Resources.root,[string]$configIdentity.private_config.path).Replace('\','/');sha256=$configIdentity.private_config.sha256;bytes=$configIdentity.private_config.bytes};preserved_settings_sha256=$configIdentity.preserved_settings_sha256;overrides=$configIdentity.overrides}
       ordinary_menu_preparation=[ordered]@{source=$OrdinaryMenuPreparation.source;destination=$OrdinaryMenuPreparation.destination;primary_measurement=$false;player_data_sha256_before=$playerDataBefore;player_data_sha256_after=$playerDataAfter}
       cache_context=[ordered]@{write_data_root=[IO.Path]::GetRelativePath($Resources.root,$WriteDataRoot).Replace('\','/');configuration_sha256=$executionControls.config.sha256;selection_sha256=$executionControls.selection.sha256;player_data_sha256_before=$playerDataBefore;player_data_sha256_after=$playerDataAfter;shared_across_arms=$true}

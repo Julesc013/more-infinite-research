@@ -52,8 +52,13 @@ try {
   if ($IsWindows) {
     $actor=Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo
     Assert-Direct ((Test-Path -LiteralPath $actor.path)-and$actor.sha256-match'^[0-9A-F]{64}$'-and$actor.observation_sha256-match'^[0-9A-F]{64}$') 'responsive-actor'
+  } elseif ($IsLinux) {
+    Refuses-Direct { Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo } '[mir-direct-startup-ordinary-menu-linux-observer-required]'
+    $actor=Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo -LinuxObserver @{sha256=('A'*64)}
+    Assert-Direct ((Split-Path -Leaf $actor.path)-ceq'Invoke-MIRResponsiveMenuActor.py'-and
+      $actor.observation_sha256-ceq('A'*64)-and$actor.helper_sha256.Count-eq3) 'responsive-linux-actor'
   } else {
-    Refuses-Direct { Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo } '[mir-direct-startup-ordinary-menu-windows-actor]'
+    Refuses-Direct { Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo } '[mir-direct-startup-ordinary-menu-platform]'
   }
   Assert-Direct (-not(Test-Path -LiteralPath (Join-Path $root 'shared-again'))) 'preparation-boundary'
   [pscustomobject]@{status='passed';checks=$checks;native_execution=$false;timing_execution=$false;package_materialization=$false}|ConvertTo-Json -Compress

@@ -22,6 +22,8 @@ param(
   [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedOrdinaryPlayerConfigSha256 = '',
   [string]$PlayerDataPath = '',
   [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedPlayerDataSha256 = '',
+  [string]$LinuxObserverPath = '',
+  [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedLinuxObserverSha256 = '',
   [string]$OutputRoot = '',
   [string]$ActiveModsObserver = '',
   [ValidateRange(1,300)][int]$TimeoutSeconds = 300,
@@ -249,6 +251,10 @@ function Get-MIR5MenuPreflight {
     })
   } else {
     Test-MIR5MenuRequiredInput -Name 'PlayerDataPath' -Path $PlayerDataPath -Hash $ExpectedPlayerDataSha256 -Missing $missing
+  }
+  if(($IsLinux -and $Execute) -or $LinuxObserverPath -or $ExpectedLinuxObserverSha256){
+    Test-MIR5MenuRequiredInput -Name 'LinuxObserverPath' -Path $LinuxObserverPath -Hash $ExpectedLinuxObserverSha256 -Missing $missing
+    if(-not $IsLinux){$missing.Add([ordered]@{name='LinuxObserverPath';reason='linux-execution-required'})}
   }
   if([string]::IsNullOrWhiteSpace($OutputRoot)) {
     $missing.Add([ordered]@{name='OutputRoot'; reason='path-required'})
@@ -548,7 +554,7 @@ function Invoke-MIR5MenuComparisonSample {
   $menuSampleCommand = Get-Command -Name Invoke-MIRDirectLibraryResponsiveMenuSample -CommandType Function -ErrorAction Stop
   $invoke = {
     param($Archive)
-    & $menuSampleCommand -RepoRoot $Inputs.repo -FactorioBin $Inputs.factorio.path -LibraryDirectory $Inputs.library -EngineDataDirectory $Inputs.engine_data -BaseRows $Inputs.base_rows -RunRoot $runRoot -WriteDataRoot $WriteDataRoot -Label ([string]$PlanRow.label) -Resources $Context -MirArchive $Archive -TimeoutSeconds $Inputs.timeout_seconds -OrdinaryPlayerConfig $OrdinaryPlayerConfig -OrdinaryMenuPreparation $OrdinaryMenuPreparation -ActiveModsObserver $Inputs.active_mods_observer
+    & $menuSampleCommand -RepoRoot $Inputs.repo -FactorioBin $Inputs.factorio.path -LibraryDirectory $Inputs.library -EngineDataDirectory $Inputs.engine_data -BaseRows $Inputs.base_rows -RunRoot $runRoot -WriteDataRoot $WriteDataRoot -Label ([string]$PlanRow.label) -Resources $Context -MirArchive $Archive -TimeoutSeconds $Inputs.timeout_seconds -OrdinaryPlayerConfig $OrdinaryPlayerConfig -OrdinaryMenuPreparation $OrdinaryMenuPreparation -ActiveModsObserver $Inputs.active_mods_observer -MenuActor $Inputs.menu_actor
   }.GetNewClosure()
   if($PlanRow.arm -ceq 'control-without-mir') {
     return [pscustomobject][ordered]@{sample=(& $invoke $null); swap=$null; swap_record=$null}
@@ -604,6 +610,18 @@ try {
   $engine = Get-MIRDirectLibraryStartupEngineIdentity -FactorioBin $FactorioBin -EngineDataDirectory $engineData
   Assert-MIR5MenuComparison ($engine.sha256 -ceq $ExpectedFactorioSha256.ToUpperInvariant()) 'factorio-sha256'
   Assert-MIR5MenuComparison ($engine.base_version -ceq $ExpectedEngineVersion) 'engine-version'
+  $linuxObserver = $null
+  if($IsLinux){
+    $observerPath = (Resolve-Path -LiteralPath $LinuxObserverPath).Path
+    Assert-MIR5MenuComparison ((Get-Item -LiteralPath $observerPath).Length -le 32KB) 'linux-observer-size'
+    $observerBytes = [IO.File]::ReadAllBytes($observerPath)
+    $observerSha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($observerBytes))
+    Assert-MIR5MenuComparison ($observerSha -ceq $ExpectedLinuxObserverSha256.ToUpperInvariant()) 'linux-observer-sha256'
+    $definition = [Text.Encoding]::UTF8.GetString($observerBytes) | ConvertFrom-Json -AsHashtable
+    Assert-MIR5MenuComparison ($definition.kind-ceq'MIRLinuxResponsiveMenuObserverV1'-and $definition.engine_sha256-ceq$engine.sha256) 'linux-observer-engine'
+    $linuxObserver = [ordered]@{path=$observerPath;sha256=$observerSha;definition=$definition}
+  }
+  $menuActor = Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo -LinuxObserver $linuxObserver
 
   $published = Read-MIR5MenuArchive -Path $PublishedArchive -ExpectedSha256 $ExpectedPublishedSha256 -Code 'published'
   Assert-MIR5MenuComparison ([IO.Path]::GetDirectoryName($published.path) -ceq $library) 'published-library-location'
@@ -653,9 +671,12 @@ try {
     active_mods_observer=$(if([string]::IsNullOrWhiteSpace($activeModsObserver)){$null}else{$activeModsObserver})
   }
   if($AdmissionWaitSeconds -gt 0) { $inputRecord.initial_admission_wait = $resources.initial_admission_wait }
+  if($null-ne$linuxObserver){
+    $inputRecord.linux_observer = [ordered]@{path=$linuxObserver.path;sha256=$linuxObserver.sha256}
+  }
   $inputs = [pscustomobject]@{
     repo=$repo; factorio=$engine; library=$library; engine_data=$engineData; base_rows=$baseRows; published=$published; replay=$replay; candidate=$candidate
-    timeout_seconds=$TimeoutSeconds; library_idle_wait_milliseconds=$LibraryIdleWaitMilliseconds; active_mods_observer=$activeModsObserver
+    timeout_seconds=$TimeoutSeconds; library_idle_wait_milliseconds=$LibraryIdleWaitMilliseconds; active_mods_observer=$activeModsObserver; menu_actor=$menuActor
   }
   foreach($planRow in @($planRecord.samples)) {
     $current = $planRow
