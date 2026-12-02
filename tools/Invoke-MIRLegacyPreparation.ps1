@@ -258,19 +258,14 @@ function Invoke-UpgradeServer([string]$Directory,[string]$InputSave,[string]$Out
   return $log
 }
 
-function Assert-UpgradeLog([string]$Log,[Collections.IDictionary]$Roster) {
-  $text=[IO.File]::ReadAllText($Log)
-  foreach($name in $Roster.Keys){
-    $pattern='(?m)^\s*[0-9]+\.[0-9]+ Checksum of '+[regex]::Escape($name)+': ([0-9]+)\r?$'
-    $matches=[regex]::Matches($text,$pattern)
-    if($matches.Count -ne 1 -or [uint64]::Parse($matches[0].Groups[1].Value) -ne $Roster[$name].data_checksum){
-      throw "The successor startup checksum does not match the saved roster for $name."
-    }
-  }
+function Assert-UpgradeLog([string]$Log,[string]$Save,[string]$ExpectedHash) {
+  $proof=Invoke-PreparationPython $reader @($Save,'--factorio-log',$Log)
+  if($proof.save_sha256.ToUpperInvariant() -cne $ExpectedHash){throw 'The successor save changed during verification.'}
 }
 
 $lease=[IO.File]::Open((Join-Path $library '.mir-library.lock'),'OpenOrCreate','ReadWrite','None')
 $installed=$null
+$helperHash=''
 $upgradeInstalled=$null
 $upgradeHelperInstalled=$null
 $upgradeHelperHash=''
@@ -381,13 +376,12 @@ try{
       if($name -cnotin @('more-infinite-research','mir-worker-storage-preparation') -and
          $successorRoster.mods[$name].data_checksum -ne $preparedRoster.mods[$name].data_checksum){throw "The successor changed the data checksum for $name."}
     }
-    Assert-UpgradeLog $upgradeLog $successorRoster.mods
     $successorHash=$successorRoster.save_sha256.ToUpperInvariant()
+    Assert-UpgradeLog $upgradeLog $successor $successorHash
     foreach($phase in @('cold1','cold2')){
       if((Get-MIRImmutableInputSha256 -Path $successor) -cne $successorHash){throw 'The successor save changed before cold loading.'}
       $coldLog=Invoke-UpgradeServer (Join-Path $ctx.root $phase) $successor '' $successorRows $successorHashes
-      Assert-UpgradeLog $coldLog $successorRoster.mods
-      if((Get-MIRImmutableInputSha256 -Path $successor) -cne $successorHash){throw 'The successor save changed during cold loading.'}
+      Assert-UpgradeLog $coldLog $successor $successorHash
     }
     if((Get-MIRImmutableInputSha256 -Path $prepared) -cne $preparedHash -or
        (Get-MIRImmutableInputSha256 -Path $original.FullName) -cne $saveHash){throw 'An input save changed during the upgrade.'}
@@ -395,16 +389,16 @@ try{
   $verified=$true
 }finally{
   try{
-    foreach($owned in @(@{path=$upgradeHelperInstalled;hash=$upgradeHelperHash},@{path=$upgradeInstalled;hash=$upgradeHash})) {
-      if($null-ne$owned.path){
-        if((Get-MIRImmutableInputSha256 -Path $owned.path) -cne $owned.hash){throw 'An owned upgrade archive changed before cleanup.'}
+    $cleanupErrors=[Collections.Generic.List[string]]::new()
+    foreach($owned in @(@{path=$installed;hash=$helperHash},@{path=$upgradeHelperInstalled;hash=$upgradeHelperHash},
+        @{path=$upgradeInstalled;hash=$upgradeHash})) {
+      if($null-eq$owned.path){continue}
+      try{
+        if((Get-MIRImmutableInputSha256 -Path $owned.path) -cne $owned.hash){throw "Owned archive changed before cleanup: $($owned.path)"}
         Remove-Item -LiteralPath $owned.path -ErrorAction Stop
-      }
+      }catch{$cleanupErrors.Add($_.Exception.Message)}
     }
-    if($null-ne$installed){
-      if((Get-MIRImmutableInputSha256 -Path $installed) -cne $helperHash){throw 'The temporary helper changed before cleanup.'}
-      Remove-Item -LiteralPath $installed -ErrorAction Stop
-    }
+    if($cleanupErrors.Count){throw ($cleanupErrors -join [Environment]::NewLine)}
   }finally{
     try{$lease.Dispose()}finally{
       try{
