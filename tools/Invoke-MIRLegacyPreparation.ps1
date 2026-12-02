@@ -218,8 +218,10 @@ function Invoke-UpgradeServer([string]$Directory,[string]$InputSave,[string]$Out
   $arguments=@('--config',$config,'--mod-directory',$library,'--no-log-rotation','--start-server',$InputSave,
     '--bind','127.0.0.1','--port',[string]$port,'--server-settings',$server,
     '--rcon-bind',"127.0.0.1:$rconPort",'--rcon-password',$password)
+  $rconScript=$rconHelper
   $state=@{sent=$false;offset=0}
   $done={
+    Set-StrictMode -Version Latest
     if(-not (Test-Path -LiteralPath $log -PathType Leaf)){return $false}
     $text=[string](Get-Content -LiteralPath $log -Raw -Encoding utf8)
     if($text.Contains('Error while running event') -or $text.Contains('Recipe productivity preparation unavailable') -or
@@ -227,7 +229,7 @@ function Invoke-UpgradeServer([string]$Directory,[string]$InputSave,[string]$Out
     if(-not $state.sent -and $text.Contains('Starting RCON interface') -and $text.Contains('Hosting game at IP ADDR:')){
       if([string]::IsNullOrEmpty($OutputSave)){return $true}
       [void][IO.Directory]::CreateDirectory((Split-Path -Parent $OutputSave))
-      . $rconHelper
+      . $rconScript
       $state.offset=$text.Length
       $null=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $password -Commands @('/save mir-upgraded')
       $state.sent=$true
