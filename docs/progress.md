@@ -16,6 +16,14 @@ source_of_truth_for:
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
 
+## Linux responsive main-menu pilot
+
+Gunmetal owns the Base-only functional pilot for the [responsive startup endpoint](../spec/performance.md#measurement). It uses the pinned Linux Factorio 2.1.24 client, the existing private Xtigervnc display controller and the owned-window input helper. The pilot records the main-menu frame, Settings click and distinct response on one monotonic clock. A full comparison additionally requires the release candidate, matched controls and a qualified observer.
+
+The first packet stopped before Factorio because the display runtime directory inherited the shared group's setgid bit. The second launched the client and refused the input binding's UTC spelling. With both corrected, the third captured Factorio's invalid-configuration dialog and issued no click. The pilot config lacked a format version header. The fourth reviewed packet adds the header and is queued behind the running Library multiplayer case.
+
+Retained adverse evidence under `E:/mir5-freeze/native-evidence-20261129-r01` is in each case's `native-menu-observer.zip`. The `mir-linux-menu-observer-r01` SHA-256 is `3DBDA52A5DE78FA18ECB55351B98DC5FDFAA43944CD0E9B2B2B926EE5717C89B`. The `r02` SHA-256 is `7544482C1EAC591F536F7B92148778D1C36AE8A860115CA6CCBB674598497DE9`. The `r03` SHA-256 is `D547857540FDFD072FC5254ADFE28A48C9FA3E6354A3756AF95BDA1D3090A0C0`.
+
 ## Prepared recipe recovery and held 5.0.33 package comparison
 
 The prepared Linux Factorio 2.0.77 work is merged at `ea29fdce3bd2a2419c04942e7c594b2e2616e5e0`. Its protected Space Exploration replays cover original prices, repeated levels, intervening queue entries, retired recipe effects and cancellation with a cold resume. The original unprepared report and native Windows preparation remain open. [Merged source and exact native evidence](https://github.com/Julesc013/more-infinite-research/pull/2786)
