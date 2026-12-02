@@ -258,6 +258,7 @@ jobs:
             'tests/tooling/Test-MIRGunmetalNativeDispatcherInstall.ps1'
           )
           foreach ($control in $controls) {
+            Write-Output "Running $control"
             & pwsh -NoLogo -NoProfile -File $control
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

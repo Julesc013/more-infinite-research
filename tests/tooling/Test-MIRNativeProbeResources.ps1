@@ -686,6 +686,16 @@ try {
     work_volume=[pscustomobject]@{name='W:';mount_id=[int64]1;device='8:1';free_bytes=[int64]100GB;total_bytes=[int64]200GB}
     system_volume=[pscustomobject]@{name='S:';mount_id=[int64]1;device='8:1';free_bytes=[int64]100GB;total_bytes=[int64]200GB}
   }
+  if ($IsLinux) {
+    $linuxSnapshot = Get-MIR441ResourceSnapshot -WorkRoot $admissionRoot
+    $boundarySnapshot.memory | Add-Member -NotePropertyName cgroup_v2 -NotePropertyValue ([pscustomobject]@{
+      effective_headroom_bytes = $null
+      ancestors = $linuxSnapshot.memory.cgroup_v2.ancestors
+    })
+    $boundarySnapshot.work_volume.mount_id = $linuxSnapshot.work_volume.mount_id
+    $boundarySnapshot.work_volume.device = $linuxSnapshot.work_volume.device
+    $boundarySnapshot.system_volume.device = $linuxSnapshot.work_volume.device
+  }
   $admissionLimits=Get-MIR441ResourceLimits -Policy $admissionPolicy -Snapshot $boundarySnapshot
   $requiredDisk=[int64]$admissionLimits.work_bytes+2*$eightGiB
   Assert-Probe ($requiredDisk-[int64]$admissionLimits.work_bytes-eq16GB) 'eight-gib-double-output-reserve'
