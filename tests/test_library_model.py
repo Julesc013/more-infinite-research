@@ -1040,6 +1040,37 @@ class LibraryModelTests(unittest.TestCase):
             "raw ID search changed native research state")
         ''')
 
+    def test_search_results_stay_independent_after_rejected_identities(self):
+        self.lua.execute('''
+          local first = technology("first", {level = 4})
+          local second = technology("second", {level = 9})
+          local rejected = technology("rejected", {level = 1})
+          local force = {
+            technologies = {first = first, second = second, rejected = rejected},
+            research_queue = {first, first}, current_research = first, research_progress = .25
+          }
+          local declared = {
+            {id = "first", family = "research_gears", recipe = "primary-wheel", locale_key = "first-caption"},
+            {id = "second", family = "research_gears"},
+            {id = "rejected", family = "research_gears", recipe = "slag", locale_key = "refused"}
+          }
+          local labels = {first = "Wheel", second = "Other"}
+          local context = {recipe_search_cache = {
+            recipes = {first = {}, second = {"secondary-wheel"}, rejected = {}}, remaining_bytes = 0
+          }}
+          local rows = model.rows(force, declared, {search = "wheel"}, labels, context)
+          assert(#rows == 2)
+          local by_id = {}
+          for _, row in ipairs(rows) do by_id[row.id] = row end
+          assert(by_id.first.name == "Wheel" and by_id.first.recipe == "primary-wheel")
+          assert(by_id.first.locale_key == "first-caption" and by_id.first.queued_count == 2)
+          assert(by_id.second.name == "Other" and by_id.second.recipe == nil)
+          assert(by_id.second.locale_key == nil and by_id.second.queued_count == 0)
+          local later = model.rows(force, declared, {search = "slag"}, labels, context)
+          assert(#later == 1 and later[1].id == "rejected" and later[1].recipe == "slag")
+          assert(by_id.first.id == "first" and by_id.second.id == "second")
+        ''')
+
     def test_prepared_declarations_are_detached_and_keep_first_valid_entry(self):
         self.lua.execute('''
           local id = "authored-research"
