@@ -306,7 +306,7 @@ Set-Location mir-recovery
 
 ### Run preparation locally
 
-To prepare the copy locally, exit Factorio and run the command below with PowerShell 7 and Python 3.11 or later. Check the interpreter with `python3 --version`. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
+To prepare the copy locally, exit Factorio and run the command below with PowerShell 7 and Python 3.11 or later. On Linux, the command uses `python3` when available. Pass `-Python` to select a specific interpreter. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
 
 ```powershell
 & ./tools/Invoke-MIRLegacyPreparation.ps1 `

@@ -6,7 +6,13 @@ param(
   [Parameter(Mandatory)][string]$ArchiveLibrary,
   [Parameter(Mandatory)][string]$OutputRoot,
   [string]$RepoRoot=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path,
-  [string]$Python='python',
+  [string]$Python=$(
+    if ($IsWindows -or -not (Get-Command python3 -CommandType Application -ErrorAction SilentlyContinue)) {
+      'python'
+    } else {
+      'python3'
+    }
+  ),
   [string]$LinuxStoragePlanPath='',
   [string]$LinuxStoragePlanSha256=''
 )
