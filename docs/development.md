@@ -16,9 +16,11 @@ source_of_truth_for:
 
 Use the [completion plan](implementation/mir5-completion-plan.md) for the agreed design and work packages, [TODO](todo.md) for the next ready work, [roadmap](roadmap.md) for milestone outcomes, and [progress](progress.md) for dated implementation, qualification and delivery evidence. These pages reference the existing requirements and incident IDs; they do not create another request ledger or make planned behavior available in the product.
 
+Use Linux for required qualification and publication. Ubuntu runs the routine CI checks. Use the governed Linux runner with the exact headless engine for save migration, ordinary labs, effects and queues. When a check needs player input, rendering or multiplayer, use the pinned Linux desktop engine with the existing private displays and physical input runner. Use the [Linux publication procedure](#github-publication-after-a-reviewed-verdict) for GitHub. Run optional Windows compatibility checks when changing a Windows-specific launcher or integration.
+
 ## Build a local ZIP
 
-Install Git and Python 3 and make both available in your terminal. The packager uses Python's standard library; building a ZIP does not need Factorio, a private worker or release credentials. The following example uses a PowerShell terminal; the packager itself is portable. From a new checkout:
+Install Git and Python 3 and make both available in your terminal. The packager uses Python's standard library; building a ZIP does not need Factorio, a private worker or release credentials. The following example uses a PowerShell terminal; the packager itself is portable. The commands use `python3` on Linux. If your installation exposes that interpreter as `python`, use that command name. From a new checkout:
 
 ```powershell
 git clone --branch dev https://github.com/Julesc013/more-infinite-research.git
@@ -27,7 +29,7 @@ git switch -c fix/my-change
 $mirLocalVersion = (Get-Content -LiteralPath source/info.json -Raw | ConvertFrom-Json).version
 $mirLocalOutput = "build/packages/local/more-infinite-research_$mirLocalVersion.zip"
 ./tools/commands/workspace/Test-MIRDevelopmentHealth.ps1 -Mode AdmitOutput -OutputPath $mirLocalOutput -PlannedBytes 4MB -RunBatch {
-    python -B tools/package.py --source source --target f210 --output $mirLocalOutput
+    python3 -B tools/package.py --source source --target f210 --output $mirLocalOutput
     if ($LASTEXITCODE -ne 0) { throw "MIR package build failed." }
 }
 ```
@@ -167,7 +169,7 @@ Start from `dev`; `main` contains the published release. The [local build comman
 `--target` selects an implemented edition and derives its numeric version from `source/info.json`; it is not native qualification. For a one-off same-name package without target adaptation, use a valid five-digit distribution version and a matching output filename:
 
 ```powershell
-python tools/package.py --source source --version 5.0.21000 --output build/packages/local/more-infinite-research_5.0.21000.zip
+python3 tools/package.py --source source --version 5.0.21000 --output build/packages/local/more-infinite-research_5.0.21000.zip
 ```
 
 `--version` and `--target` are intentionally mutually exclusive. `--version` retains the source target's CCC edition codec while changing `info.json`, the generated changelog and the runtime API product version together for a same-edition local package; selecting a different CCC requires `--target` adaptation. To change a selected edition's local version or ordinary presentation metadata, edit the working-tree `source/info.json` while retaining the official name, then use `--target`; the target packager derives the selected edition's version, Factorio line and minimum Base dependency from that source codec and the tracked target record. Do not use `tools/release.py` for this: it freezes the official source-release identity across the retained editions and rejects a private mod name or invalid source codec. The F006–F012 best-effort data-only path separately regenerates its finite metadata, so it is not a private-branding path.
@@ -186,7 +188,7 @@ An advanced renamed fork is a separate product-design task, not a metadata-only 
 
 Edit the root [CHANGELOG.md](../CHANGELOG.md) as the single authored release history. Keep each Markdown paragraph or bullet on one logical line and use editor soft wrapping; aim for short readable sentences rather than manually wrapping repository prose. Retain the selected MIR1–3 master releases once, all MIR4 and later source releases, and edition-specific historical scope. Reduced backport logs are not separate master release entries.
 
-Run `python -B tools/changelog.py --write` after an edit. The small formatter writes the tracked [source/changelog.txt](../source/changelog.txt) projection with Factorio separators, indentation and132-character lines. Every release header retains its source version across editions. A private same-edition build changes only the current header to its selected source version; historical entries remain unchanged. Check freshness with `python -B tools/changelog.py`; never hand-edit the projection. Commit both files together. The [reconciliation inventory](../spec/inventory/changelog-history.json) preserves the exact prior history fingerprints and recovery sources; it is outside player packages.
+Run `python3 -B tools/changelog.py --write` after an edit. The small formatter writes the tracked [source/changelog.txt](../source/changelog.txt) projection with Factorio separators, indentation and132-character lines. Every release header retains its source version across editions. A private same-edition build changes only the current header to its selected source version; historical entries remain unchanged. Check freshness with `python3 -B tools/changelog.py`; never hand-edit the projection. Commit both files together. The [reconciliation inventory](../spec/inventory/changelog-history.json) preserves the exact prior history fingerprints and recovery sources; it is outside player packages.
 
 ## Before creating an abstraction
 
@@ -217,7 +219,7 @@ Bound subprocess lifetime and output at the owning runner, including cancellatio
 
 Use the governed native fixture runner with an exact engine, profile and archives for new gameplay work. The original private gear-slice command pinned to the first MIR5 build remains available in Git with its historical evidence. [Current fixture runner](../tools/Invoke-NativeFixture.ps1) · [Original gear-slice script](https://github.com/Julesc013/more-infinite-research/blob/c7c815d831c434a45d1965fe7e4acc1f0de3786d/tools/Invoke-NativeSlice.ps1)
 
-A protected Factorio 2.0.77 save can be checked against a previously witnessed configuration before replay. Run `python -B tools/read_save_mod_checksums.py <save.zip> --witness <witness.json>`. The witness is a JSON object keyed by mod name, with `version` and `data_checksum` in each row. Record the save SHA-256 from the result, verify the actual archive bytes against the original SHA-256 inventory and replay the predecessor to establish the historical research price.
+A protected Factorio 2.0.77 save can be checked against a previously witnessed configuration before replay. Run `python3 -B tools/read_save_mod_checksums.py <save.zip> --witness <witness.json>`. The witness is a JSON object keyed by mod name, with `version` and `data_checksum` in each row. Record the save SHA-256 from the result, verify the actual archive bytes against the original SHA-256 inventory and replay the predecessor to establish the historical research price.
 
 ## Test selection
 
@@ -251,7 +253,7 @@ For an existing stage fixture that composes stage wrappers with shared Lua files
 
 ```powershell
 $revision = git rev-parse HEAD
-$packageRecord = python .\tools\package.py --source $canonicalFixtureSource --revision $revision --output $selectedArchive | ConvertFrom-Json
+$packageRecord = python3 .\tools\package.py --source $canonicalFixtureSource --revision $revision --output $selectedArchive | ConvertFrom-Json
 $projection = Join-Path $OutputRoot 'fixture-source'
 if (Test-Path -LiteralPath $projection) { throw "Preserve existing fixture projection: $projection" }
 $sourceRoot = 'tests/fixtures/<selected-fixture>' # repository-relative; not an absolute working-tree path
@@ -264,7 +266,7 @@ for member in members:
     destination = Path(projection, member)
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(raw)
-'@ | python - $revision $sourceRoot $projection $packageRecord.members.path
+'@ | python3 - $revision $sourceRoot $projection $packageRecord.members.path
 .\tools\Invoke-NativeFixture.ps1 -ArchiveLibrary $library -FixtureSources $projection <other exact arguments>
 ```
 
@@ -304,7 +306,7 @@ Set-Location mir-recovery
 
 ### Run preparation locally
 
-To prepare the copy locally, exit Factorio and run the command below with PowerShell 7 and Python 3.11 or later. Check the interpreter with `python --version`. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
+To prepare the copy locally, exit Factorio and run the command below with PowerShell 7 and Python 3.11 or later. Check the interpreter with `python3 --version`. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
 
 ```powershell
 & ./tools/Invoke-MIRLegacyPreparation.ps1 `
@@ -328,7 +330,7 @@ When a development build uses a separate technology to retain the old recipe ter
 
 The steps below use the preparation tools in the current checkout. The pinned commit offered above is for the published 5.0.32 recovery.
 
-If the old startup log is missing, run `python -B tools/read_save_mod_checksums.py <save.zip> --list-saved-mods`. Use the saved versions to locate the old archives, then start Factorio with that selection and the original startup settings. Check the new startup log against the untouched save before loading the predecessor. The roster includes saved data checksums for comparison. Archive bytes, startup settings and old research effects still require their own verification.
+If the old startup log is missing, run `python3 -B tools/read_save_mod_checksums.py <save.zip> --list-saved-mods`. Use the saved versions to locate the old archives, then start Factorio with that selection and the original startup settings. Check the new startup log against the untouched save before loading the predecessor. The roster includes saved data checksums for comparison. Archive bytes, startup settings and old research effects still require their own verification.
 
 The save reader supports the observed Factorio 2.0.77, 2.1.23, 2.1.24 and 2.1.25 map formats. Use `--write-saved-startup <new-file>` to recover the scalar startup settings and `--factorio-log <log-file>` to verify the exact engine patch and saved mod checksums. The receipt identifies the settings-file format separately when it differs from the save's engine. These operations establish the predecessor configuration. Paid research effects and unfinished work still come from the running predecessor.
 
@@ -347,13 +349,13 @@ Start Factorio again with the recovered settings and exact selection to produce 
 The builder packages `tools/worker_storage_preparation.lua` as the private mod's `control.lua`. The player editions share the checkpoint reader, and the Factorio 1.1 edition registers its own engine-upgrade command. Keep earlier preparation archives with their original witness and hash.
 
 ```powershell
-python -B tools/build_worker_storage_preparation.py path/to/original-save.zip --factorio-log path/to/original-factorio.log --output-directory build/worker-preparation
+python3 -B tools/build_worker_storage_preparation.py path/to/original-save.zip --factorio-log path/to/original-factorio.log --output-directory build/worker-preparation
 ```
 
 Enable the generated ZIP and restart with the original selection and settings. Open a separate copy of the original save. Before invoking the command, check the new startup log against the untouched save. The check allows the one preparation-mod row and requires the original checksums for all other mods.
 
 ```powershell
-python -B tools/read_save_mod_checksums.py path/to/original-save.zip --factorio-log path/to/factorio-current.log --with-preparation
+python3 -B tools/read_save_mod_checksums.py path/to/original-save.zip --factorio-log path/to/factorio-current.log --with-preparation
 ```
 
 When that check passes, run `/mir-prepare-legacy-worker prepare` as an administrator. If it reports that recipe productivity preparation is unavailable, stop and keep the original save. Otherwise, save the paused copy under a new name and exit. For Space Exploration, the successful command writes `script-output/mir-prepared-recipe-work.json` in the Factorio user data directory of the administrator or server that ran it. Keep the export and the startup log from that run with the paused copy.
@@ -361,7 +363,7 @@ When that check passes, run `/mir-prepare-legacy-worker prepare` as an administr
 For the Space Exploration successor, build the helper again with both of those files, even if the recipe export contains an empty list.
 
 ```powershell
-python -B tools/build_worker_storage_preparation.py path/to/original-save.zip --factorio-log path/to/factorio-current.log --recipe-work path/to/script-output/mir-prepared-recipe-work.json --output-directory build/worker-preparation-successor
+python3 -B tools/build_worker_storage_preparation.py path/to/original-save.zip --factorio-log path/to/factorio-current.log --recipe-work path/to/script-output/mir-prepared-recipe-work.json --output-directory build/worker-preparation-successor
 ```
 
 Use the resulting helper ZIP for the Space Exploration upgrade. For Space Age, use the original preparation ZIP. Open the paused copy with the qualified MIR5 archive and the same add-ons and settings. Verify the earned effects, unfinished research and queue, then save the successor separately. For an existing JSON witness, the builder and checksum reader still accept `--witness path/to/original-mods.json` when generating the initial helper. Later add-on or settings changes have separate acceptance cases.
@@ -373,7 +375,7 @@ For a later add-on change that affects the worker price, the qualification build
 Use the protected save to reconstruct its startup settings when the original `mod-settings.dat` is missing. The reader writes a startup settings file at a new path and reports both hashes and the saved roster. Keep the output with the protected save and exact predecessor archives.
 
 ```powershell
-python -B tools/read_save_mod_checksums.py path/to/original-save.zip --write-saved-startup path/to/recovered/mod-settings.dat
+python3 -B tools/read_save_mod_checksums.py path/to/original-save.zip --write-saved-startup path/to/recovered/mod-settings.dat
 ```
 
 Use the recovered settings with the exact archived versions and verify a fresh startup log before witnessing paid research. The [protected Foundry replay](progress.md#saved-startup-settings-recovery-on-the-protected-foundry-predecessor) matched all 22 saved mod checksums. For settings beyond the bounded reader's format or size, use Factorio's `--sync-mods` in a disposable setup with the exact archives available. [Factorio command reference](https://wiki.factorio.com/Command_line_parameters)
@@ -393,7 +395,7 @@ $recoveryArguments = @(
   '--space-age-no-mir', $spaceAgeNoMirCapture, '--space-age-published', $spaceAgeB6Capture,
   '--output', $newCataloguePath
 )
-python -B tools/recover_modern_catalogue.py recover @recoveryArguments
+python3 -B tools/recover_modern_catalogue.py recover @recoveryArguments
 ```
 
 Preserve `spec/inventory/modern-f210-470.json` and existing receipts as the original fixed4.7.21000 inputs. Compare the newly recovered complete B6 public/native-owner rows with the finite upgrade fixture plan before claiming complete B6 coverage. Resolve omissions or deliberate differences independently; raw catalogue recovery alone does not qualify MIR5 effects, saves, clients or performance.
@@ -457,8 +459,8 @@ Build and qualify the existing edition ZIPs once. For stable Portal delivery, ha
 The [release adapter](../tools/release.py) builds ten target packages from one committed player tree and its tracked edition record: nine stable editions plus the GitHub-only experimental F018 package. For release delivery, explicitly include the buildable best-effort early cohort from that same commit. Select a full commit and a new output directory outside the checkout:
 
 ```powershell
-python tools/release.py --source source --revision <full-commit> --output ../mir5-freeze/<new-directory> --early-target-record targets/early-editions.json
-python tools/release.py --source source --output ../mir5-freeze/<new-directory> --verify
+python3 tools/release.py --source source --revision <full-commit> --output ../mir5-freeze/<new-directory> --early-target-record targets/early-editions.json
+python3 tools/release.py --source source --output ../mir5-freeze/<new-directory> --verify
 ```
 
 The output contains the nine stable ZIPs and the GitHub-only experimental F018 ZIP in `SHA256SUMS.txt`, plus seven best-effort F006–F012 ZIPs and `SHA256SUMS-early.txt`, all bound by `MIR5ReleaseAssetInventoryV1.json`. The F018 asset explicitly records `support: experimental-best-effort-github-only`; verification rejects a missing or altered disposition. This classifies its metadata/package and native load/crash-smoke scope without asserting a native pass or expanding the stable matrix. The optional `early_cohort` explicitly records missing native qualification, delivery mode and its exact target-record blob; it does not expand or qualify the retained native matrix. F006–F008 require extraction before use. Omitting the early selector retains the ten-target freeze format for source reconstruction; it is not the complete intended release inventory when the early cohort is buildable.
@@ -480,14 +482,14 @@ This MIR5 procedure uses the maintainer's explicit publication authorization. It
 7. Verify tag/main identity, title/body, complete inventory-derived names/labels, the explicit prerelease flag and mutable-release probes, then publish that same release ID. A prerelease uses `make_latest="false"`; only an appropriate stable release may be selected as latest. These GitHub metadata fields do not modify ZIPs. Read the release ID after a lost response rather than creating another release, and record its URL, maturity and publication state. See [GitHub's release fields](https://docs.github.com/en/rest/releases/releases#create-a-release).
 8. Download every inventory-selected public asset anonymously with no authorization header and verify exact bytes/hashes. Copy the identical ZIPs, sums, matching release notes and upload text into primary `dist`, with hash verification. Retain developer inventory and publication/download receipts separately. Synchronize the primary branch with its remote and dispose only of completed clean disposable work after readback. Verified GitHub delivery completes that release's distribution; a prerelease does not complete stable qualification. The maintainer uploads the same ZIPs to Portal only for stable releases.
 
-Before creating the tag, run `python -B tools/verify_public_release.py --promotion-only --tag-commit <commit>` from the canonical checkout. This checks the current remote main commit and its latest required GitHub Actions results.
+Before creating the tag, run `python3 -B tools/verify_public_release.py --promotion-only --tag-commit <commit>` from the canonical checkout. This checks the current remote main commit and its latest required GitHub Actions results.
 
 After the complete GitHub draft is staged, run the release readback command with `--draft` and a fresh receipt directory. It checks the GitHub account, repeats the promotion check and records the successful check IDs. The same reviewed inventory, tag commit, release ID and maturity bind the tagged notes, authenticated draft metadata and all freshly downloaded assets. The receipt holds the checked copies for publication.
 
 Run the [anonymous readback command](../tools/verify_public_release.py) from the primary checkout after publication. Supply the earlier reviewed inventory hash, checked tag commit, release ID and chosen maturity. The command reads the release notes from that commit, verifies the anonymous assets, and keeps mismatched existing delivery files and verified staging available for reconciliation.
 
 ```powershell
-python -B tools/verify_public_release.py --frozen <freeze-directory> --inventory-sha256 <sha256> --tag-commit <commit> --release-id <id> --maturity prerelease --receipt build/qualification/<new-readback-directory>
+python3 -B tools/verify_public_release.py --frozen <freeze-directory> --inventory-sha256 <sha256> --tag-commit <commit> --release-id <id> --maturity prerelease --receipt build/qualification/<new-readback-directory>
 ```
 
 Use `--maturity stable` for a qualified stable release.
