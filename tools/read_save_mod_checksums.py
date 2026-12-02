@@ -227,9 +227,10 @@ def verify_save_log(path, log_path, with_preparation=False):
     unmatched_versions = versions.keys() - checksums.keys() - {"core"}
     if unmatched_versions:
         raise ValueError("unmatched loaded mod versions: " + ", ".join(sorted(unmatched_versions)))
-    if with_preparation != (PREPARATION_MOD in checksums):
-        raise ValueError("the log must match the original selection in the requested preparation mode")
     if with_preparation:
+        if PREPARATION_MOD not in checksums:
+            raise ValueError("the log must match the original selection in the requested preparation mode")
+        # Only a predecessor run adds a helper absent from the protected save.
         del checksums[PREPARATION_MOD]
     # Asset-only mods can lack a Loading mod row. The save supplies those
     # versions and the preparation mod checks the complete live selection.
@@ -244,7 +245,7 @@ def main():
     evidence = parser.add_mutually_exclusive_group(required=True)
     evidence.add_argument("--witness", type=Path,
                           help="JSON object keyed by mod name with version and data_checksum fields")
-    evidence.add_argument("--factorio-log", type=Path, help="Startup log from the original mod selection")
+    evidence.add_argument("--factorio-log", type=Path, help="Startup log to compare with the saved engine, mod versions and checksums")
     evidence.add_argument("--verify-archive", action="store_true",
                           help="Check every archive member CRC and return its SHA-256")
     evidence.add_argument("--list-saved-mods", action="store_true",
