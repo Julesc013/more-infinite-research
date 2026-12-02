@@ -22,6 +22,10 @@ param(
   [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedOrdinaryPlayerConfigSha256 = '',
   [string]$PlayerDataPath = '',
   [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedPlayerDataSha256 = '',
+  [string]$LinuxObserverPath = '',
+  [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedLinuxObserverSha256 = '',
+  [string]$LinuxStoragePlanPath = '',
+  [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$LinuxStoragePlanSha256 = '',
   [string]$OutputRoot = '',
   [string]$ActiveModsObserver = '',
   [ValidateRange(1,300)][int]$TimeoutSeconds = 300,
@@ -249,6 +253,14 @@ function Get-MIR5MenuPreflight {
     })
   } else {
     Test-MIR5MenuRequiredInput -Name 'PlayerDataPath' -Path $PlayerDataPath -Hash $ExpectedPlayerDataSha256 -Missing $missing
+  }
+  if(($IsLinux -and $Execute) -or $LinuxObserverPath -or $ExpectedLinuxObserverSha256){
+    Test-MIR5MenuRequiredInput -Name 'LinuxObserverPath' -Path $LinuxObserverPath -Hash $ExpectedLinuxObserverSha256 -Missing $missing
+    if(-not $IsLinux){$missing.Add([ordered]@{name='LinuxObserverPath';reason='linux-execution-required'})}
+  }
+  if($LinuxStoragePlanPath -or $LinuxStoragePlanSha256){
+    Test-MIR5MenuRequiredInput -Name 'LinuxStoragePlanPath' -Path $LinuxStoragePlanPath -Hash $LinuxStoragePlanSha256 -Missing $missing
+    if(-not $IsLinux){$missing.Add([ordered]@{name='LinuxStoragePlanPath';reason='linux-execution-required'})}
   }
   if([string]::IsNullOrWhiteSpace($OutputRoot)) {
     $missing.Add([ordered]@{name='OutputRoot'; reason='path-required'})
@@ -548,7 +560,7 @@ function Invoke-MIR5MenuComparisonSample {
   $menuSampleCommand = Get-Command -Name Invoke-MIRDirectLibraryResponsiveMenuSample -CommandType Function -ErrorAction Stop
   $invoke = {
     param($Archive)
-    & $menuSampleCommand -RepoRoot $Inputs.repo -FactorioBin $Inputs.factorio.path -LibraryDirectory $Inputs.library -EngineDataDirectory $Inputs.engine_data -BaseRows $Inputs.base_rows -RunRoot $runRoot -WriteDataRoot $WriteDataRoot -Label ([string]$PlanRow.label) -Resources $Context -MirArchive $Archive -TimeoutSeconds $Inputs.timeout_seconds -OrdinaryPlayerConfig $OrdinaryPlayerConfig -OrdinaryMenuPreparation $OrdinaryMenuPreparation -ActiveModsObserver $Inputs.active_mods_observer
+    & $menuSampleCommand -RepoRoot $Inputs.repo -FactorioBin $Inputs.factorio.path -LibraryDirectory $Inputs.library -EngineDataDirectory $Inputs.engine_data -BaseRows $Inputs.base_rows -RunRoot $runRoot -WriteDataRoot $WriteDataRoot -Label ([string]$PlanRow.label) -Resources $Context -MirArchive $Archive -TimeoutSeconds $Inputs.timeout_seconds -OrdinaryPlayerConfig $OrdinaryPlayerConfig -OrdinaryMenuPreparation $OrdinaryMenuPreparation -ActiveModsObserver $Inputs.active_mods_observer -MenuActor $Inputs.menu_actor
   }.GetNewClosure()
   if($PlanRow.arm -ceq 'control-without-mir') {
     return [pscustomobject][ordered]@{sample=(& $invoke $null); swap=$null; swap_record=$null}
@@ -580,7 +592,9 @@ try {
   Assert-MIR5MenuComparison (Test-Path -LiteralPath $healthScript -PathType Leaf) 'development-health-script'
   $health = & $healthScript -RepoRoot $repo -Mode Report -AsJson -MaxScanSeconds 1 -MaxEntriesPerRoot 100 | ConvertFrom-Json -Depth 32
   Assert-MIR5MenuComparison ($null -ne $health -and $null -ne $health.disk) 'development-health'
-  Assert-MIR5MenuComparison ([int]$health.disk.free_mib -ge [int]$health.disk.minimum_free_mib) 'development-health-free-space'
+  if(-not $LinuxStoragePlanPath){
+    Assert-MIR5MenuComparison ([int]$health.disk.free_mib -ge [int]$health.disk.minimum_free_mib) 'development-health-free-space'
+  }
   Assert-MIR5MenuComparison ([string]$health.disk.build_budget_observation -notmatch '^over-budget') 'development-health-build-space'
   Assert-MIR5MenuComparison ([string]$health.disk.dist_budget_observation -notmatch '^over-budget') 'development-health-dist-space'
   $developmentHealth = [ordered]@{
@@ -604,6 +618,18 @@ try {
   $engine = Get-MIRDirectLibraryStartupEngineIdentity -FactorioBin $FactorioBin -EngineDataDirectory $engineData
   Assert-MIR5MenuComparison ($engine.sha256 -ceq $ExpectedFactorioSha256.ToUpperInvariant()) 'factorio-sha256'
   Assert-MIR5MenuComparison ($engine.base_version -ceq $ExpectedEngineVersion) 'engine-version'
+  $linuxObserver = $null
+  if($IsLinux){
+    $observerPath = (Resolve-Path -LiteralPath $LinuxObserverPath).Path
+    Assert-MIR5MenuComparison ((Get-Item -LiteralPath $observerPath).Length -le 32KB) 'linux-observer-size'
+    $observerBytes = [IO.File]::ReadAllBytes($observerPath)
+    $observerSha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($observerBytes))
+    Assert-MIR5MenuComparison ($observerSha -ceq $ExpectedLinuxObserverSha256.ToUpperInvariant()) 'linux-observer-sha256'
+    $definition = [Text.Encoding]::UTF8.GetString($observerBytes) | ConvertFrom-Json -AsHashtable
+    Assert-MIR5MenuComparison ($definition.kind-ceq'MIRLinuxResponsiveMenuObserverV1'-and $definition.engine_sha256-ceq$engine.sha256) 'linux-observer-engine'
+    $linuxObserver = [ordered]@{path=$observerPath;sha256=$observerSha;definition=$definition}
+  }
+  $menuActor = Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo -LinuxObserver $linuxObserver
 
   $published = Read-MIR5MenuArchive -Path $PublishedArchive -ExpectedSha256 $ExpectedPublishedSha256 -Code 'published'
   Assert-MIR5MenuComparison ([IO.Path]::GetDirectoryName($published.path) -ceq $library) 'published-library-location'
@@ -630,9 +656,13 @@ try {
   $profileArchiveHashes = Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData -BaseRows $baseRows -MirArchive $null
   Assert-MIRDirectLibraryStartupDeclaredInputs -ProfileDefinition $profileRaw -EngineIdentity $engine -ArchiveHashes $profileArchiveHashes -ErrorPrefix 'mir5-menu'
 
+  $storageArguments = @{}
+  if($LinuxStoragePlanPath){
+    $storageArguments = @{LinuxStoragePlanPath=$LinuxStoragePlanPath;LinuxStoragePlanSha256=$LinuxStoragePlanSha256;LibraryRoot=$library}
+  }
   $resources = New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot $OutputRoot `
     -ExpectedPeakMemoryMiB $ExpectedPeakMemoryMiB -MaxNewOutputMiB $MaxNewOutputMiB `
-    -UseExactOutputRoot -InitialAdmissionWaitSeconds $AdmissionWaitSeconds
+    -UseExactOutputRoot -InitialAdmissionWaitSeconds $AdmissionWaitSeconds @storageArguments
   [IO.Directory]::CreateDirectory($resources.root) | Out-Null
   $planRecord = New-MIR5MenuComparisonPlanRecord -RepeatabilityDiagnostic:$RepeatabilityDiagnostic
   $planPath = Join-Path $resources.root 'plan.json'
@@ -653,13 +683,17 @@ try {
     active_mods_observer=$(if([string]::IsNullOrWhiteSpace($activeModsObserver)){$null}else{$activeModsObserver})
   }
   if($AdmissionWaitSeconds -gt 0) { $inputRecord.initial_admission_wait = $resources.initial_admission_wait }
+  if($storageArguments.Count){$inputRecord.linux_write_storage=$resources.policy.linux_write_storage}
+  if($null-ne$linuxObserver){
+    $inputRecord.linux_observer = [ordered]@{path=$linuxObserver.path;sha256=$linuxObserver.sha256}
+  }
   $inputs = [pscustomobject]@{
     repo=$repo; factorio=$engine; library=$library; engine_data=$engineData; base_rows=$baseRows; published=$published; replay=$replay; candidate=$candidate
-    timeout_seconds=$TimeoutSeconds; library_idle_wait_milliseconds=$LibraryIdleWaitMilliseconds; active_mods_observer=$activeModsObserver
+    timeout_seconds=$TimeoutSeconds; library_idle_wait_milliseconds=$LibraryIdleWaitMilliseconds; active_mods_observer=$activeModsObserver; menu_actor=$menuActor
   }
   foreach($planRow in @($planRecord.samples)) {
     $current = $planRow
-    $admission = Wait-MIRDirectLibraryStartupAdmission -Policy $resources.policy -WorkRoot $resources.root -EstimatedPeakBytes (Get-MIRNativeProbeRemainingOutputBytes -Context $resources) -ExpectedPeakMemoryBytes $resources.peak_memory_bytes -AdmissionWaitSeconds $AdmissionWaitSeconds -Phase ('menu-comparison:' + [string]$planRow.label)
+    $admission = Wait-MIRDirectLibraryStartupAdmission -Policy $resources.policy -WorkRoot $resources.control_root -EstimatedPeakBytes (Get-MIRNativeProbeRemainingOutputBytes -Context $resources) -ExpectedPeakMemoryBytes $resources.peak_memory_bytes -AdmissionWaitSeconds $AdmissionWaitSeconds -Phase ('menu-comparison:' + [string]$planRow.label)
     $sample = Invoke-MIR5MenuComparisonSample -PlanRow $planRow -Context $resources -Inputs $inputs -OrdinaryPlayerConfig $ordinaryPlayerConfig -OrdinaryMenuPreparation $ordinaryMenuPreparation -WriteDataRoot $writeDataRoot -RecordRoot $resources.root
     $samples.Add([ordered]@{plan=$planRow;prelaunch_admission_wait=$admission;observation=$sample.sample;archive_swap=$sample.swap;archive_swap_record=$sample.swap_record})
   }
