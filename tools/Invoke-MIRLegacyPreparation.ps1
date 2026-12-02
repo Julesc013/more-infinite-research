@@ -155,6 +155,7 @@ $package=$null
 $deliveryPackage=$null
 $verified=$false
 try{
+  Assert-MIRLibraryIdle
   [void][IO.Directory]::CreateDirectory($ctx.root)
   $originalStream=[IO.File]::OpenRead($original.FullName)
   try{
@@ -194,6 +195,7 @@ try{
         try{$source.CopyTo($destination);$destination.Flush($true)}finally{$destination.Dispose()}
       }finally{$source.Dispose()}
       if((Get-MIRImmutableInputSha256 -Path $temporary) -cne $helperHash){throw 'The staged preparation helper changed before installation.'}
+      Assert-MIRLibraryIdle
       [IO.File]::Move($temporary,$helperPath,$false)
       $installed=$helperPath
       $temporaryCreated=$false
