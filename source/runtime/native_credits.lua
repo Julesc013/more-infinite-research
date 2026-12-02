@@ -1035,7 +1035,7 @@ local function check_prepared_family(previous, family, prototype, invested, tran
   for recipe, amount in pairs(previous.effects) do
     if type(recipe) ~= "string" or recipe == "" then family_failure("invalid prepared recipe name for " .. family) end
     local row = COLLECTED_BY_KEY[family .. "\0" .. recipe]
-    if not row or not close(amount, row.change) then
+    if not row or not native_effect_change_matches(amount, row.change) then
       family_failure("prepared recipe contribution has no matching carrier for " .. family .. ":" .. recipe)
     end
   end
@@ -1193,9 +1193,11 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
         for name, pending in pairs(held) do
           require_held_recipe(force, name, pending, false)
           if work[name] == nil or work[name].count ~= 0 then family_failure("held recipe still has an ordinary queue entry") end
-          for recipe, amount in pairs(pending.effects) do
+          -- Earlier held records mixed native predecessor and authored successor values.
+          local matches = pending.native_effects and native_effect_change_matches or close
+          for recipe, amount in pairs(pending.native_effects or pending.effects) do
             local descriptor = COLLECTED_BY_KEY[pending.family .. "\0" .. recipe]
-            if not descriptor or not close(descriptor.change, amount) then family_failure("held recipe lost an earned effect carrier") end
+            if not descriptor or not matches(amount, descriptor.change) then family_failure("held recipe lost an earned effect carrier") end
           end
         end
       end
@@ -1257,12 +1259,13 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
             invested_count > 0, transfer)
           if transfer then
             transfer.family, transfer.owed = family, {}
-            for recipe, amount in pairs(transfer.effects) do transfer.owed[recipe] = amount end
           end
           checked_prepared[family] = true
         end
-        if transfer and transfer.owed and transfer.includes_current_effects and observation.included then
-          transfer.owed[descriptor.recipe] = descriptor.change
+        -- Keep only the verified native quantum for each outstanding effect.
+        if transfer and transfer.owed and (transfer.effects[descriptor.recipe] ~= nil
+            or transfer.includes_current_effects and observation.included) then
+          transfer.owed[descriptor.recipe] = observation.scalar
         end
         local prior_included, payable, pending
         if record then
@@ -1415,7 +1418,7 @@ local function apply_family_plans(plans)
       for name, transfer in pairs(plan.transfers) do
         require_held_recipe(plan.force, name, transfer, false)
         plan.held[name] = {holder=transfer.holder, level=transfer.level,
-          terms=transfer.terms, family=transfer.family, effects=transfer.owed, series=transfer.series}
+          terms=transfer.terms, family=transfer.family, native_effects=transfer.owed, series=transfer.series}
       end
     end
     if plan.held then
@@ -1443,7 +1446,7 @@ local function finish_prepared_recipe(event, force, held, name, pending)
         or not same_basis(previous_basis(record, observation), observation.basis) then
       family_failure("ordinary recipe credit changed before prepared completion")
     end
-    local owed = pending.effects[descriptor.recipe] ~= nil and 1 or 0
+    local owed = (pending.native_effects or pending.effects)[descriptor.recipe] ~= nil and 1 or 0
     local offset = record.offset + owed - (observation.included and 1 or 0)
     if not integer(offset) or math.abs(offset) >= UINT32_MAX then family_failure("prepared recipe credit exceeds native levels") end
     offsets[descriptor.key] = offset
