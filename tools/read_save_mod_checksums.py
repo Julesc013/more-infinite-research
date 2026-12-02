@@ -31,7 +31,7 @@ LOG_VERSION = re.compile(rb"^\s*\d+\.\d+ Loading mod (?:settings )?(.+) (\d+\.\d
 LOG_CHECKSUM = re.compile(rb"^\s*\d+\.\d+ Checksum of (.+): (\d+)\s*$")
 
 
-def read_prefix(save):
+def read_prefix(save, *, verify_zip=False):
     with zipfile.ZipFile(save) as archive:
         chunks = [item for item in archive.infolist()
                   if item.filename.count("/") == 1 and item.filename.endswith("/level.dat0")]
@@ -45,6 +45,14 @@ def read_prefix(save):
                 if not block:
                     break
                 header.extend(decoder.decompress(block, HEADER_LIMIT - len(header)))
+        if verify_zip:
+            for member in archive.infolist():
+                try:
+                    with archive.open(member) as contents:
+                        while contents.read(1024 * 1024):
+                            pass
+                except zipfile.BadZipFile as error:
+                    raise ValueError(f"Prepared save ZIP failed its CRC check for {member.filename!r}") from error
         return bytes(header)
 
 
@@ -95,12 +103,12 @@ def read_rows(header, count, base_row_prefix):
     return rows, stream.tell()
 
 
-def read_configuration(path, witness, *, include_startup=False, expected_engine=None):
+def read_configuration(path, witness, *, include_startup=False, expected_engine=None, verify_zip=False):
     count = None if witness is None else len(witness)
     if count is not None and not 1 <= count < 255:
         raise ValueError("expected a witnessed roster with 1 to 254 mods")
     with path.open("rb") as save:
-        header = read_prefix(save)
+        header = read_prefix(save, verify_zip=verify_zip)
         if len(header) < MAP_VERSION_HEADER.size:
             raise ValueError("truncated Factorio map version")
         map_version = MAP_VERSION_HEADER.unpack_from(header)
@@ -138,10 +146,10 @@ def inspect_save(path):
     return {"evidence": "saved-mod-roster-only", **read_configuration(path, None)}
 
 
-def read_saved_startup(path, output=None):
+def read_saved_startup(path, output=None, *, verify_zip=False):
     from write_mod_settings_dat import encode
 
-    record = read_configuration(path, None, include_startup=True)
+    record = read_configuration(path, None, include_startup=True, verify_zip=verify_zip)
     startup = record.pop("startup")
     settings_format = record.pop("settings_format")
     data = encode(settings_format, startup)
@@ -150,7 +158,8 @@ def read_saved_startup(path, output=None):
     if output is not None:
         with output.open("xb") as stream:
             stream.write(data)
-    return {"evidence": "saved-startup-settings-only", **record,
+    evidence = "prepared-save-zip-and-startup-settings" if verify_zip else "saved-startup-settings-only"
+    return {"evidence": evidence, **record,
             "startup_count": len(startup), "settings_sha256": sha256(data).hexdigest()}
 
 
@@ -219,6 +228,8 @@ def main():
                           help="Write a fresh startup settings file from the protected save")
     evidence.add_argument("--inspect-saved-startup", action="store_true",
                           help="Report the saved mod roster and startup settings hash without writing a file")
+    evidence.add_argument("--verify-prepared-save", action="store_true",
+                          help="Check every ZIP member's CRC and report the saved roster and startup settings hash")
     parser.add_argument("--with-preparation", action="store_true",
                         help="Check the startup log after enabling only the preparation mod")
     args = parser.parse_args()
@@ -227,8 +238,8 @@ def main():
     try:
         if args.list_saved_mods:
             result = inspect_save(args.save)
-        elif args.inspect_saved_startup or args.write_saved_startup is not None:
-            result = read_saved_startup(args.save, args.write_saved_startup)
+        elif args.verify_prepared_save or args.inspect_saved_startup or args.write_saved_startup is not None:
+            result = read_saved_startup(args.save, args.write_saved_startup, verify_zip=args.verify_prepared_save)
         elif args.factorio_log is not None:
             result = verify_save_log(args.save, args.factorio_log, args.with_preparation)
         else:

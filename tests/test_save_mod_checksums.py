@@ -381,6 +381,9 @@ class SaveModChecksumControls(unittest.TestCase):
                                   ("changed-startup.zip", changed_startup)):
             with zipfile.ZipFile(root / filename, "w") as archive:
                 archive.writestr("prepared/level.dat0", zlib.compress(prepared_header + startup))
+                archive.writestr("prepared/script.dat", b"fixture script state")
+        prepared_bytes = (root / "sample-prepared.zip").read_bytes()
+        (root / "corrupt-save.zip").write_bytes(prepared_bytes.replace(b"fixture script state", b"fixture script statu", 1))
         (ps_library / "LoopbackRcon.ps1").write_text(r"""
 function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands) {
     if($Commands.Count -ne 1 -or $Commands[0] -cnotin @('/mir-prepare-legacy-worker prepare','/save mir-prepared')){
@@ -450,7 +453,7 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
         throw 'Expected checksum refusal before RCON'
     }
     $case=Split-Path -Leaf $library
-    if($case -cin @('verified','verified-quotes','bad-quotes','missing-quotes','matching-helper','changed-startup')){
+    if($case -cin @('verified','verified-quotes','bad-quotes','missing-quotes','matching-helper','changed-startup','corrupt-save')){
         [IO.File]::Copy((Join-Path $repo 'matching-checksum.log'),$logFile,$false)
         $stream=[IO.File]::Open($logFile,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
         $writer=[IO.StreamWriter]::new($stream)
@@ -462,7 +465,11 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
             $writer.WriteLine('Worker research recorded.')
             $writer.Flush()
             if(& $CompletionPredicate){throw 'Preparation ended before saving'}
-            $sample=if($case -ceq 'changed-startup'){'changed-startup.zip'}else{'sample-prepared.zip'}
+            $sample=switch($case){
+                'changed-startup'{'changed-startup.zip'}
+                'corrupt-save'{'corrupt-save.zip'}
+                default{'sample-prepared.zip'}
+            }
             $preparedPath=Join-Path $Context.root 'prepare/saves/mir-prepared.zip'
             [IO.File]::Copy((Join-Path $repo $sample),$preparedPath,$false)
             if($case -cne 'missing-quotes'){
@@ -502,7 +509,7 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
 """, encoding="utf-8")
         for case in ("missing", "memory", "busy", "refused", "checksum", "occupied",
                      "tampered-helper", "foreign-helper", "helper-race", "matching-helper", "verified",
-                     "changed-startup", "verified-quotes", "missing-quotes", "bad-quotes"):
+                     "changed-startup", "verified-quotes", "missing-quotes", "bad-quotes", "corrupt-save"):
             with self.subTest(case=case):
                 archives = root / case
                 archives.mkdir()
@@ -543,10 +550,13 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                     self.assertEqual(expected_files, sorted(path.name for path in archives.iterdir()))
                     continue
                 self.assertNotEqual(0, result.returncode)
-                if case in ("bad-quotes", "missing-quotes"):
+                if case in ("bad-quotes", "missing-quotes", "corrupt-save"):
                     expected = {"bad-quotes": "invalid prepared recipe research identity or terms",
-                                "missing-quotes": "The preparation run did not export recipe work"}
+                                "missing-quotes": "The preparation run did not export recipe work",
+                                "corrupt-save": "Prepared save ZIP failed its CRC check for 'prepared/script.dat'"}
                     self.assertIn(expected[case], result.stderr)
+                    self.assertFalse(result.stdout.strip())
+                    self.assertFalse((output / "protected-copy.zip").exists())
                     self.assertFalse((output / foreign.name).exists())
                     self.assertEqual([".mir-library.lock"], [path.name for path in archives.iterdir()])
                     continue
