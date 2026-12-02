@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -536,8 +537,17 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                 command = [pwsh, "-NoProfile", "-File", str(ROOT / "tools/Invoke-MIRLegacyPreparation.ps1"),
                            "-OriginalSave", str(self.path), "-FactorioBin", str(engine),
                            "-ArchiveLibrary", str(archives), "-OutputRoot", str(output),
-                           "-RepoRoot", str(root), "-Python", sys.executable]
-                result = subprocess.run(command, capture_output=True, text=True, timeout=30)
+                           "-RepoRoot", str(root)]
+                environment = None
+                if sys.platform == "linux" and case == "verified":
+                    # Exercise the documented default on a Linux PATH with no python alias.
+                    python_bin = root / "python-bin"
+                    python_bin.mkdir()
+                    (python_bin / "python3").symlink_to(sys.executable)
+                    environment = dict(os.environ, PATH=str(python_bin))
+                else:
+                    command.extend(["-Python", sys.executable])
+                result = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=30)
                 self.assertEqual(original, self.path.read_bytes())
                 if case in ("verified", "verified-quotes", "matching-helper"):
                     self.assertEqual(result.returncode, 0, result.stderr)
