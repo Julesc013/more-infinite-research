@@ -9,17 +9,19 @@ $script:MIRNativeArchiveLeaseNames = @(
 $script:MIRNativeStagedArchiveName = '^(more-infinite-research|mir-fixture-[A-Za-z0-9._-]+|mir-worker-storage-default-native)_[0-9]+[.][0-9]+[.][0-9]+[.]zip$'
 
 function Move-MIRNativeStagedArchive {
-  param([string]$Source,[string]$Destination)
+  param([string]$Source,[string]$Destination,[switch]$Exchange)
   # A single rename preserves the inode across interruption. Never link, copy or
   # replace an unexpected file when a different writer occupies the destination.
   $rename = @'
 import ctypes, os, sys
-cwd, noreplace = -100, 1  # AT_FDCWD and RENAME_NOREPLACE
+cwd = -100  # AT_FDCWD
+flags = 2 if sys.argv[3] == 'exchange' else 1  # RENAME_EXCHANGE or RENAME_NOREPLACE
 libc = ctypes.CDLL(None, use_errno=True)
-if libc.renameat2(cwd, os.fsencode(sys.argv[1]), cwd, os.fsencode(sys.argv[2]), noreplace):
+if libc.renameat2(cwd, os.fsencode(sys.argv[1]), cwd, os.fsencode(sys.argv[2]), flags):
     raise OSError(os.strerror(ctypes.get_errno()))
 '@
-  & python3 -I -c $rename $Source $Destination
+  $operation = if ($Exchange) { 'exchange' } else { 'move' }
+  & python3 -I -c $rename $Source $Destination $operation
   if ($LASTEXITCODE -ne 0) { throw '[mir-native-archive-lease-staged-rename]' }
 }
 
@@ -42,6 +44,73 @@ function Get-MIRNativeArchiveLeaseRecord {
   Assert-MIRLibraryPath $Path
   if ((Get-Item -LiteralPath $Path -Force).Length -gt 1MB) { throw '[mir-native-archive-lease-size]' }
   return Get-Content -LiteralPath $Path -Force -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -DateKind String
+}
+
+function Set-MIRNativeArchiveReplayPlacement {
+  param([Collections.IDictionary]$Record,[switch]$UseReplay)
+  $swap = $Record.menu_replay
+  if (-not $IsLinux -or -not $Record.Contains('move_staged_archives') -or $Record.move_staged_archives -cne $true -or
+      $swap -isnot [Collections.IDictionary] -or $swap.file_name -cnotmatch '^more-infinite-research_[0-9]+[.][0-9]+[.][0-9]+[.]zip$' -or
+      $swap.file_name -cin @($Record.entries.file_name) -or $swap.staged_path -isnot [string]) {
+    throw '[mir-native-archive-replay-record]'
+  }
+  $staged = [IO.Path]::GetFullPath($swap.staged_path)
+  $outputPrefix = [IO.Path]::GetFullPath($Record.output_root).TrimEnd('/') + '/'
+  $libraryPrefix = [IO.Path]::GetFullPath($Record.library).TrimEnd('/') + '/'
+  if (-not $staged.StartsWith($outputPrefix,[StringComparison]::Ordinal) -or $staged.StartsWith($libraryPrefix,[StringComparison]::Ordinal) -or
+      [IO.Path]::GetFileName($staged) -cne $swap.file_name) { throw '[mir-native-archive-replay-path]' }
+  foreach ($kind in @('published','replay')) {
+    if ($swap[$kind] -isnot [Collections.IDictionary] -or $swap[$kind].sha256 -cnotmatch '^[A-F0-9]{64}$' -or
+        $swap[$kind].identity -cnotmatch '^LINUX:[0-9A-F]{16}:[0-9A-F]{16}$') { throw '[mir-native-archive-replay-identity]' }
+  }
+  if ($swap.published.sha256 -ceq $swap.replay.sha256 -or $swap.published.identity -ceq $swap.replay.identity) {
+    throw '[mir-native-archive-replay-identity]'
+  }
+  $path = Join-Path $Record.library $swap.file_name
+  $placement = @($swap.published,$swap.replay)
+  if ($UseReplay) { [array]::Reverse($placement) }
+  $paths = @($path,$staged)
+  $hasPlacement = {
+    param([int]$Index,[int]$ExpectedIndex)
+    (Get-MIRImmutableInputSha256 -Path $paths[$Index]) -ceq $placement[$ExpectedIndex].sha256 -and
+      (Get-MIRImmutableInputFileIdentity -Path $paths[$Index]) -ceq $placement[$ExpectedIndex].identity
+  }
+  foreach ($file in $paths) { Assert-MIRLibraryPath $file }
+  if ((& $hasPlacement 0 0) -and (& $hasPlacement 1 1)) { return }
+  if (-not (& $hasPlacement 0 1) -or -not (& $hasPlacement 1 0)) { throw '[mir-native-archive-replay-changed]' }
+  Move-MIRNativeStagedArchive -Source $path -Destination $staged -Exchange
+  if (-not (& $hasPlacement 0 0) -or -not (& $hasPlacement 1 1)) { throw '[mir-native-archive-replay-verification]' }
+}
+
+function Invoke-MIRNativeArchiveLeaseReplay {
+  param([string]$LibraryDirectory,[IO.FileStream]$LibraryLock,$Published,$Replay,[scriptblock]$Action,[int]$WaitMilliseconds)
+  $journalPath = Join-Path $LibraryDirectory '.mir-library-preview-archive.json'
+  Assert-MIRBorrowedLibraryLock -Lock $LibraryLock -LockPath (Join-Path $LibraryDirectory '.mir-library.lock')
+  Assert-MIRLibraryIdle -WaitMilliseconds $WaitMilliseconds
+  $record = Get-MIRNativeArchiveLeaseRecord -Path $journalPath
+  Assert-MIRNativeArchiveLeaseRecord -Record $record -LibraryDirectory $LibraryDirectory
+  if ($record.state -cne 'active' -or $record.owner_pid -ne $PID -or
+      $record.owner_started_utc -cne (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o') -or $record.Contains('menu_replay')) {
+    throw '[mir-native-archive-replay-owner]'
+  }
+  $name = [IO.Path]::GetFileName($Published.path)
+  if ([IO.Path]::GetFullPath($Published.path) -cne (Join-Path $LibraryDirectory $name)) { throw '[mir-native-archive-replay-path]' }
+  $record.menu_replay = [ordered]@{file_name=$name;staged_path=[string]$Replay.path}
+  foreach ($side in @(@{kind='published';archive=$Published},@{kind='replay';archive=$Replay})) {
+    Assert-MIRLibraryPath $side.archive.path
+    $record.menu_replay[$side.kind] = [ordered]@{sha256=[string]$side.archive.sha256;identity=(Get-MIRImmutableInputFileIdentity -Path $side.archive.path)}
+  }
+  Set-MIRNativeArchiveReplayPlacement -Record $record
+  Write-MIRNativeArchiveLeaseRecord -Record $record -Path $journalPath
+  try {
+    Set-MIRNativeArchiveReplayPlacement -Record $record -UseReplay
+    & $Action
+  } finally {
+    Assert-MIRLibraryIdle -WaitMilliseconds $WaitMilliseconds
+    Set-MIRNativeArchiveReplayPlacement -Record $record
+    $record.Remove('menu_replay')
+    Write-MIRNativeArchiveLeaseRecord -Record $record -Path $journalPath
+  }
 }
 
 function Assert-MIRNativeArchiveLeaseRecord {
@@ -164,6 +233,8 @@ function Restore-MIRNativeArchiveLeaseRecord {
     }
     $operations.Add([pscustomobject]@{row=$row;destination=$destination;is_original=$isOriginal;is_candidate=$isCandidate;backup_exists=$backupExists;temp_exists=$tempExists})
   }
+
+  if ($Record.Contains('menu_replay')) { Set-MIRNativeArchiveReplayPlacement -Record $Record }
 
   foreach ($operation in $operations) {
     $row = $operation.row
@@ -395,6 +466,12 @@ function Complete-MIRNativeArchiveLease {
   if ($Lease.closed) { throw '[mir-native-archive-lease-closed]' }
   try {
     if ([int]$Lease.record.owner_pid -ne $PID) { throw '[mir-native-archive-lease-owner]' }
+    if ($Lease.library_lock) {
+      $journal = Get-MIRNativeArchiveLeaseRecord -Path $Lease.journal_path
+      if ($journal.owner_pid -ne $PID -or $journal.owner_started_utc -cne $Lease.record.owner_started_utc -or
+          $journal.output_root -cne $Lease.record.output_root) { throw '[mir-native-archive-lease-owner]' }
+      $Lease.record = $journal
+    }
     Restore-MIRNativeArchiveLeaseRecord -Record $Lease.record -JournalPath $Lease.journal_path -LibraryDirectory $Lease.library
     return [pscustomobject]$Lease.record
   } finally {

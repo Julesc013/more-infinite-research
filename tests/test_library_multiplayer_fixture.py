@@ -2461,24 +2461,44 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           $source=Join-Path $staged $name
           $journal=Join-Path $library '.mir-library-preview-archive.json'
           $control=Join-Path $library 'mod-list.json'
+          $publishedName='more-infinite-research_4.7.20003.zip'
+          $published=Join-Path $library $publishedName
+          $replay=Join-Path $staged ('replay/'+$publishedName)
+          $metadata=@{name='more-infinite-research';version='4.7.20003';root='more-infinite-research_4.7.20003'}
+          $tokens=$null;$errors=$null
+          $menu=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_MENU_COMMAND,[ref]$tokens,[ref]$errors)
+          if($errors.Count){throw 'menu runner syntax differs'}
+          foreach($functionName in @('Assert-MIR5MenuComparison','Enter-MIR5MenuLibrarySwapLock','Invoke-MIR5MenuReplaySwap')) {
+            $node=@($menu.FindAll({param($candidate) $candidate -is [Management.Automation.Language.FunctionDefinitionAst] -and $candidate.Name -ceq $functionName},$true))
+            if($node.Count -ne 1){throw "menu function differs: $functionName"}
+            Invoke-Expression $node[0].Extent.Text
+          }
           if ($env:MIR_ARCHIVE_LEASE_TEST_CHILD) {
             $sources=@(foreach($row in @($name,$fixture)) {
               $path=Join-Path $staged $row
               @{file_name=$row;source_path=$path;sha256=(Get-MIRImmutableInputSha256 $path)}
             })
-            $null=Start-MIRNativeArchiveLease -LibraryDirectory $library -OutputRoot $staged -ArchiveSources $sources -MoveStagedArchives
-            $controls=[ordered]@{'mod-list.json'=(Read-MIRLibraryControl $control);'mod-settings.dat'=(Read-MIRLibraryControl (Join-Path $library 'mod-settings.dat'))}
-            $profile=[ordered]@{kind='MIRDirectLibraryActivationV1';library=$library;owner_pid=$PID;owner_started_utc=(Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o');controls=$controls}
-            Write-MIRLibraryControl -Path (Join-Path $library '.mir-active-profile.json') -Bytes ([Text.Encoding]::UTF8.GetBytes(($profile|ConvertTo-Json -Depth 8)))
-            [IO.File]::WriteAllText($control,'live-controls')
-            Stop-Process -Id $PID -Force
+            $lease=Start-MIRNativeArchiveLease -LibraryDirectory $library -OutputRoot $staged -ArchiveSources $sources -MoveStagedArchives
+            $live=$metadata+@{path=$published;sha256=(Get-MIRImmutableInputSha256 $published)}
+            $inputReplay=$metadata+@{path=$replay;sha256=(Get-MIRImmutableInputSha256 $replay)}
+            $null=Invoke-MIR5MenuReplaySwap -LibraryDirectory $library -LibraryLock $lease.library_lock -Published $live -Replay $inputReplay -RecordRoot $root -Action {
+              $controls=[ordered]@{'mod-list.json'=(Read-MIRLibraryControl $control);'mod-settings.dat'=(Read-MIRLibraryControl (Join-Path $library 'mod-settings.dat'))}
+              $profile=[ordered]@{kind='MIRDirectLibraryActivationV1';library=$library;owner_pid=$PID;owner_started_utc=(Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o');controls=$controls}
+              Write-MIRLibraryControl -Path (Join-Path $library '.mir-active-profile.json') -Bytes ([Text.Encoding]::UTF8.GetBytes(($profile|ConvertTo-Json -Depth 8)))
+              [IO.File]::WriteAllText($control,'live-controls')
+              Stop-Process -Id $PID -Force
+            }
             return
           }
-          foreach($path in @($library,$staged,$next)){$null=[IO.Directory]::CreateDirectory($path)}
+          foreach($path in @($library,$staged,$next,[IO.Path]::GetDirectoryName($replay))){$null=[IO.Directory]::CreateDirectory($path)}
           [IO.File]::WriteAllText($source,'candidate')
           [IO.File]::WriteAllText($borrowed,'borrowed')
           [IO.File]::WriteAllText((Join-Path $staged $fixture),'borrowed')
           [IO.File]::WriteAllText($control,'original-controls')
+          [IO.File]::WriteAllText($published,'published')
+          [IO.File]::WriteAllText($replay,'replay')
+          $publishedIdentity=Get-MIRImmutableInputFileIdentity $published
+          $replayIdentity=Get-MIRImmutableInputFileIdentity $replay
           $identity=Get-MIRImmutableInputFileIdentity $source
           $borrowedIdentity=Get-MIRImmutableInputFileIdentity $borrowed
           $env:MIR_ARCHIVE_LEASE_TEST_CHILD='1'
@@ -2488,6 +2508,9 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
               (Get-MIRImmutableInputFileIdentity $target) -cne $identity -or [IO.File]::ReadAllText($control) -cne 'live-controls') {
             throw 'child did not leave installed archives and controls'
           }
+          if ((Get-MIRImmutableInputFileIdentity $published) -cne $replayIdentity -or
+              (Get-MIRImmutableInputFileIdentity $replay) -cne $publishedIdentity -or
+              !(Get-MIRNativeArchiveLeaseRecord -Path $journal).Contains('menu_replay')) {throw 'child did not journal the live replay swap'}
           $nextSource=Join-Path $next $fixture
           [IO.File]::WriteAllText($nextSource,'borrowed')
           $sources=@(@{file_name=$fixture;source_path=$nextSource;sha256=(Get-MIRImmutableInputSha256 $nextSource);original_sha256=(Get-MIRImmutableInputSha256 $borrowed)})
@@ -2500,13 +2523,35 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           if(!$refused -or !(Test-Path -LiteralPath $journal) -or [IO.File]::ReadAllText($target) -cne 'candidate') {throw 'changed inode was not preserved'}
           [IO.File]::Delete($target)
           [IO.File]::Move($displaced,$target)
+          [IO.File]::Move($published,$displaced)
+          [IO.File]::WriteAllText($published,'replay')
+          $refused=$false
+          try { $null=Start-MIRNativeArchiveLease -LibraryDirectory $library -OutputRoot $next -ArchiveSources $sources -MoveStagedArchives }
+          catch { $refused=$_.Exception.Message -match '\[mir-native-archive-replay-changed\]' }
+          if(!$refused -or !(Test-Path -LiteralPath $journal) -or [IO.File]::ReadAllText($published) -cne 'replay' -or
+             (Get-MIRImmutableInputFileIdentity $replay) -cne $publishedIdentity) {throw 'changed replay inode was not preserved'}
+          [IO.File]::Delete($published)
+          [IO.File]::Move($displaced,$published)
           $lease=Start-MIRNativeArchiveLease -LibraryDirectory $library -OutputRoot $next -ArchiveSources $sources -MoveStagedArchives
           if ($lease.library_lock.SafeFileHandle.IsClosed -or (Test-Path -LiteralPath $target) -or
               (Get-MIRImmutableInputFileIdentity $source) -cne $identity -or
+              (Get-MIRImmutableInputFileIdentity $published) -cne $publishedIdentity -or
+              (Get-MIRImmutableInputFileIdentity $replay) -cne $replayIdentity -or
               [IO.File]::ReadAllText($control) -cne 'original-controls' -or
               !(Test-Path -LiteralPath (Join-Path $staged 'direct-library-archive-lease-receipt.json'))) {
             throw 'next lease did not restore stale archives and controls'
           }
+          $nextReplay=Join-Path $next $publishedName
+          [IO.File]::WriteAllText($nextReplay,'replay')
+          $nextReplayIdentity=Get-MIRImmutableInputFileIdentity $nextReplay
+          $live=$metadata+@{path=$published;sha256=(Get-MIRImmutableInputSha256 $published)}
+          $inputReplay=$metadata+@{path=$nextReplay;sha256=(Get-MIRImmutableInputSha256 $nextReplay)}
+          $swap=Invoke-MIR5MenuReplaySwap -LibraryDirectory $library -LibraryLock $lease.library_lock -Published $live -Replay $inputReplay -RecordRoot $root -Action {
+            [IO.File]::ReadAllText($published)
+          }
+          if ($swap.sample -cne 'replay' -or !$swap.swap.restored -or (Get-MIRNativeArchiveLeaseRecord -Path $journal).Contains('menu_replay') -or
+              (Get-MIRImmutableInputFileIdentity $published) -cne $publishedIdentity -or
+              (Get-MIRImmutableInputFileIdentity $nextReplay) -cne $nextReplayIdentity) {throw 'normal swap did not clear its lease record and restore both archives'}
           $null=Complete-MIRNativeArchiveLease $lease
           if ((Test-Path -LiteralPath $journal) -or !$lease.library_lock.SafeFileHandle.IsClosed -or
               (Get-MIRImmutableInputFileIdentity $borrowed) -cne $borrowedIdentity) {throw 'normal closeout changed a borrowed archive'}
@@ -2520,6 +2565,7 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
                 ["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(control)],
                 capture_output=True, text=True, timeout=30,
                 env=dict(os.environ, MIR_TEST_ARCHIVE_LEASE=str(ROOT / "tools/lib/compatibility/NativeArchiveLease.ps1"),
+                         MIR_TEST_MENU_COMMAND=str(ROOT / "tools/Invoke-MenuComparison.ps1"),
                          MIR_TEST_WORK=work), check=False,
             )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
