@@ -388,6 +388,12 @@ The dispatcher matched exit zero for packet `3B0F7CD45D6206BAFF208207D81168EE39D
 
 ### Package scope after the held 5.0.33 replacement
 
+#### Current 5.0.33 freeze and promotion readback
+
+The offline release controller rebuilt and matched all 17 ZIPs and both checksum files in `E:/mir5-freeze/mir533-dev-a5c25c46-current-r01`. Inventory `04e87782bcce337319902f22e986b94bbee960ef244d4b6f996c577acd3e1500` binds source `4440567eb6c1d7bfb863691359656132dcde95e9` and player tree `a5c25c469564e2ab608f516791862660d27747ed`, which matches the inspected `dev` player tree. The remote `main` at `6cf502ac68f0b561b64a139b377e64630962094b` still carries the earlier held player tree `1dfdc65a95549d302168ff481f48da0ca34888d9`. The readback lists 26 changed player paths and matching draft notes and upload body under `E:/mir5-freeze/mir533-delivery-review-r01/release-handoff-readback.json`. GitHub still shows 5.0.32 as the latest public beta. The current 5.0.33 needs its reviewed verdict and checked main promotion before tagging or publication.
+
+#### Earlier package comparisons
+
 The release packager compared all 17 packages in memory between the held promotion `6cf502ac68f0b561b64a139b377e64630962094b` and development `8fe603b01faaeb33769761e7744ce8f537de3a4e`. Both rebuilt modern ZIPs for the promotion matched the recorded freeze hashes. Fourteen editions differed only in the changelog. Factorio 1.1 also changes the shared native queue, worker checkpoint and worker contract members. Factorio 2.0 and 2.1 change the same 13 executable members, spanning worker and recipe-credit transitions, cap and competing-provider behavior, Imersite recovery and the Library. Exact earlier observations retain their original archive identities. The comparison did not create a new release freeze.
 
 Between that development tree and `74ea0348606b2e8082479487aee9d168a5484710`, the package member comparison identified one additional changed member in Factorio 2.0 and 2.1, `runtime/worker_robot_storage.lua`, from [explicit worker resume](https://github.com/Julesc013/more-infinite-research/pull/2698). Factorio 1.1 package members still match, including the changelog. The in-memory rebuilds at `74ea03486` produced `F0D899AAF2C29E79848E4012E62FDD3910BF0E9645247F8410E69FAD57748BCC` for Factorio 1.1, `89D975714308F1A6468B5AFB8E2B76ADE25F8D544D2E511341366FCFFCF1861A` for Factorio 2.0 and `29B8640FD2DDC9A3D652885D0063CD09FFF70BD2BA7FF49BF61A36A4C82D4FF6` for Factorio 2.1.
