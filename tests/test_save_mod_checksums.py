@@ -300,6 +300,25 @@ class SaveModChecksumControls(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     verify_save_log(self.path, log)
 
+    def test_archive_crc_cli_accepts_valid_and_refuses_corrupt_members(self):
+        with zipfile.ZipFile(self.path, "w", compression=zipfile.ZIP_STORED) as archive:
+            archive.writestr("package/info.json", b"original member bytes")
+        valid = self.path.read_bytes()
+        command = [sys.executable, "-B", str(ROOT / "tools/read_save_mod_checksums.py"),
+                   str(self.path), "--verify-archive"]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            "evidence": "archive-zip-crc", "archive_sha256": sha256(valid).hexdigest()})
+        self.path.write_bytes(valid.replace(b"original member bytes", b"original member byteX", 1))
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("CRC check", result.stderr)
+        self.path.write_bytes(b"not a ZIP")
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(result.stdout.strip())
+
     def test_preparation_builder_checks_the_original_and_keeps_it_untouched(self):
         witness = dict(WITNESS)
         witness["space-exploration"] = {"version": "0.7.57", "data_checksum": 67305985}

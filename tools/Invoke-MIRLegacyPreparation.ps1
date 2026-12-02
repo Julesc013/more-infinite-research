@@ -76,8 +76,10 @@ if($upgrade){
       (Get-MIRImmutableInputSha256 -Path $upgradeFile.FullName) -cne $UpgradeArchiveSha256.ToUpperInvariant()){
     throw 'The successor archive name or SHA-256 does not match.'
   }
-  & $Python -B -m zipfile -t $upgradeFile.FullName | Out-Null
-  if($LASTEXITCODE -ne 0){throw 'The successor archive failed ZIP integrity verification.'}
+  $archiveProof=Invoke-PreparationPython $reader @($upgradeFile.FullName,'--verify-archive')
+  if($archiveProof.evidence -cne 'archive-zip-crc' -or $archiveProof.archive_sha256.ToUpperInvariant() -cne $UpgradeArchiveSha256.ToUpperInvariant()){
+    throw 'The successor archive failed ZIP integrity verification.'
+  }
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $zip=[IO.Compression.ZipFile]::OpenRead($upgradeFile.FullName)
   try{
