@@ -49,8 +49,12 @@ try {
   Refuses-Direct {Get-MIRDirectLibraryOrdinaryMenuPlayerDataInput -Path $player -ExpectedEngineVersion '2.1.22'} '[mir-direct-startup-ordinary-menu-player-data-engine-version]'
   $preparation=Initialize-MIRDirectLibraryOrdinaryMenuSharedWriteData -WriteDataRoot (Join-Path $root 'shared') -PlayerData $playerInput
   Assert-Direct ($preparation.primary_measurement-eq$false-and(Test-Path -LiteralPath $preparation.destination.path)) 'player-data-copy'
-  $actor=Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo
-  Assert-Direct ((Test-Path -LiteralPath $actor.path)-and$actor.sha256-match'^[0-9A-F]{64}$'-and$actor.observation_sha256-match'^[0-9A-F]{64}$') 'responsive-actor'
+  if ($IsWindows) {
+    $actor=Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo
+    Assert-Direct ((Test-Path -LiteralPath $actor.path)-and$actor.sha256-match'^[0-9A-F]{64}$'-and$actor.observation_sha256-match'^[0-9A-F]{64}$') 'responsive-actor'
+  } else {
+    Refuses-Direct { Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo } '[mir-direct-startup-ordinary-menu-windows-actor]'
+  }
   Assert-Direct (-not(Test-Path -LiteralPath (Join-Path $root 'shared-again'))) 'preparation-boundary'
   [pscustomobject]@{status='passed';checks=$checks;native_execution=$false;timing_execution=$false;package_materialization=$false}|ConvertTo-Json -Compress
 } finally {

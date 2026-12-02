@@ -180,6 +180,7 @@ function Initialize-MIRDirectLibraryOrdinaryMenuSharedWriteData {
 
 function Get-MIRDirectLibraryResponsiveMenuActor {
   param([Parameter(Mandatory)][string]$RepoRoot)
+  Assert-MIRDirectLibraryStartupMeasurement $IsWindows 'ordinary-menu-windows-actor'
   $root=Join-Path $RepoRoot 'tools/lib/validation/responsive-menu'
   $actor=Join-Path $root 'Invoke-MIRResponsiveMenuActor.ps1'
   $observation=Join-Path $root 'MenuObservation.ps1'
