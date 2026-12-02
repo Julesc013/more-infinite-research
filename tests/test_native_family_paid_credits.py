@@ -2179,6 +2179,37 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   no_foreign_write(force)
                 ''')
 
+    def test_fresh_force_lifecycle_drops_only_its_obsolete_prepared_recipe_work(self):
+        for event_name in ("on_force_reset", "on_force_created"):
+            with self.subTest(event=event_name):
+                self.setUp()
+                self._prepared_se_credit_world(level=1)
+                self.lua.globals().event_name = event_name
+                self.lua.execute(r'''
+                  local family, recipe = "research_low_density_structure", "low-density-structure"
+                  local id = "recipe-prod-" .. family .. "-1"
+                  local mask = {[key(family,recipe)]=true}
+                  local other = make_collected_force(17,1,mask,false)
+                  native_credits.on_init()
+                  local ledger = storage.mir_native_credits
+                  local other_records = ledger.forces[17]
+                  local other_work = {[id]={holder="prepared-for-another-force",level=1}}
+                  -- Factorio already reset or created this force when the handler runs.
+                  ledger.prepared = {[1]={[id]={holder="obsolete-prepared-holder",level=1}}, [17]=other_work}
+                  native_credits.on_load()
+                  assert(native_credits.needs_research_events())
+                  force = make_collected_force(1,1,mask,false)
+                  force.research_progress = 0
+                  native_credits[event_name]({force=force})
+                  assert(ledger.prepared[1]==nil and ledger.prepared[17]==other_work)
+                  assert(ledger.forces[17]==other_records and game.forces[17]==other)
+                  assert(record(force,family,recipe).completed==0 and record(force,family,recipe).offset==0)
+                  assert(force.technologies[id].enabled and #force.research_queue==0)
+                  assert(native_credits.needs_research_events())
+                  no_foreign_write(force)
+                  no_foreign_write(other)
+                ''')
+
     def test_prepared_se_checks_completed_recipe_levels_before_any_credit_write(self):
         for change in ("unchanged", "lost-level", "extra-level", "empty-to-paid",
                        "missing-force", "later-force", "stale"):
