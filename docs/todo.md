@@ -24,7 +24,7 @@ Hold the [current frozen MIR 5.0.33 candidate](progress.md#current-5033-freeze-a
 
 The prepared recipe recovery is merged. The [current Linux replay](progress.md#full-zip-check-before-returning-a-prepared-save) verified preparation, ordinary payment and both cold loads on the current Factorio 2.0 package. Use the [held package comparison](progress.md#prepared-recipe-recovery-and-held-5033-package-comparison) to select changed verification inputs. The original unprepared report retains the release hold. Qualify the prepared preservation route on the frozen ZIP using the Linux runner. Windows execution of the local preparation command remains a separate platform result and is still unverified.
 
-The [cumulative 5.0.33 development inventory](progress.md#cumulative-5033-development-inventory) supplies the exact current package inputs for WP-10 and WP-15. Aero 15X owns the applicability review for the three changed editions. Gunmetal owns the remaining native Library and responsive-menu comparisons on the selected packages.
+The [cumulative 5.0.33 development inventory](progress.md#cumulative-5033-development-inventory) supplies the exact current package inputs for WP-10 and WP-15. Aero 15X owns the applicability review for the three changed editions. Gunmetal owns the remaining native Library and responsive-menu comparisons on the selected packages. The coordinator uses the [Linux release procedure](development.md#github-publication-after-a-reviewed-verdict) for promotion and draft readback after the upgrade hold clears.
 
 ## Work by machine
 

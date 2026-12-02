@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.error import HTTPError, URLError
@@ -283,14 +284,15 @@ def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prere
 
 
 def _confirm_draft_account(primary):
-    if os.name != "nt":
-        raise ValueError("Draft readback requires the maintainer Windows context")
-    identity = subprocess.check_output([
-        "pwsh", "-NoProfile", "-NonInteractive", "-Command",
-        "[System.Security.Principal.WindowsIdentity]::GetCurrent().Name",
-    ], cwd=primary, timeout=20).decode("utf-8").strip()
-    if identity != r"BLACKGLASS-WIN1\Jules":
-        raise ValueError(f"Draft readback requires the maintainer Windows context. Checked {identity}")
+    if os.name == "nt":
+        identity = subprocess.check_output([
+            "pwsh", "-NoProfile", "-NonInteractive", "-Command",
+            "[System.Security.Principal.WindowsIdentity]::GetCurrent().Name",
+        ], cwd=primary, timeout=20).decode("utf-8").strip()
+        if identity != r"BLACKGLASS-WIN1\Jules":
+            raise ValueError(f"Draft readback requires the maintainer Windows context. Checked {identity}")
+    elif sys.platform != "linux":
+        raise ValueError("Draft readback supports Linux and the maintainer Windows context")
     status = subprocess.run(["gh", "auth", "status", "--hostname", "github.com"], cwd=primary, timeout=20,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     account = subprocess.check_output(["gh", "api", "--hostname", "github.com", "user", "--jq", ".login"], cwd=primary, timeout=20,
