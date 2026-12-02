@@ -544,6 +544,82 @@ try {
   $beforeLaunches=$script:launches;$finalizedStart=Invoke-MIRGunmetalDispatcherConsume -Policy $terminalRecovery.base
   Assert-Dispatcher ($finalizedStart.status-ceq'submitted'-and$script:launches-eq$beforeLaunches-and-not(Test-Path -LiteralPath (Join-Path $terminalRecovery.spool 'state/pending.json'))) 'terminal-crash-is-recognized-before-start'
 
+  # The mock launcher only acknowledges the unit. The controller writes its
+  # own receipt and reconciliation may publish its original bytes.
+  $ownerCases = @(
+    @{name='journal';state='gone';exit_code=0;expected='succeeded'},
+    @{name='unit';state='exited';exit_code=$null;expected='succeeded'},
+    @{name='wrong-packet';state='exited';exit_code=$null;expected='failed'},
+    @{name='lowercase-packet';state='exited';exit_code=$null;expected='failed'},
+    @{name='wrong-kind';state='exited';exit_code=$null;expected='failed'},
+    @{name='wrong-status';state='exited';exit_code=$null;expected='failed'},
+    @{name='missing';state='exited';exit_code=$null;expected='failed'},
+    @{name='nonzero';state='gone';exit_code=7;expected='failed'},
+    @{name='unobserved';state='gone';exit_code=$null;expected='interrupted'},
+    @{name='destination-conflict';state='exited';exit_code=$null;expected='failed'},
+    @{name='stale';state='gone';exit_code=$null;expected='rejected'}
+  )
+  foreach ($case in $ownerCases) {
+    $name = $case.name
+    $control = New-DispatcherControl -Name "owner-$name"
+    $controls += @($control)
+    $policyRecord = Get-Content -LiteralPath $control.base.path -Raw | ConvertFrom-Json -AsHashtable
+    $ownerDirectory = Join-Path $control.checkout 'controller-output'
+    $null = [IO.Directory]::CreateDirectory($ownerDirectory)
+    $ownerPath = Join-Path $ownerDirectory 'result.json'
+    $policyRecord.approval.owner_result_path = $ownerPath
+    if ($name -ceq 'journal') {
+      Write-MIRGunmetalDispatcherJson -Path $control.base.path -Value $policyRecord
+      Refuses-Dispatcher { Get-MIRGunmetalDispatcherPolicy -Path $control.base.path } '[mir-gunmetal-dispatcher-owner-result-schema]'
+    }
+    $policyRecord.schema = 2
+    Write-MIRGunmetalDispatcherJson -Path $control.base.path -Value $policyRecord
+    $policy = Get-MIRGunmetalDispatcherPolicy -Path $control.base.path
+    $destination = $policy.approval.result_path
+    $packetHash = switch -Case ($name) {
+      'wrong-packet' { '0' * 64 }
+      'lowercase-packet' { $policy.approval.packet_sha256.ToLowerInvariant() }
+      default { $policy.approval.packet_sha256 }
+    }
+    $kind = if ($name -ceq 'wrong-kind') { 'DifferentResultV1' } else { 'MIRDispatcherControlResultV1' }
+    $status = if ($name -ceq 'wrong-status') { 'completed-await-independent-review' } else { 'passed' }
+    $receipt = @"
+{
+    "status" : "$status",
+    "kind": "$kind",
+    "packet_sha256" : "$packetHash"
+}
+
+"@ + "`n"
+    $null = Submit-MIRGunmetalDispatcherApproved -Policy $policy
+    $beforeLaunches = $script:launches
+    $script:fakeState = 'gone'
+    $script:nextLaunchState = 'active'
+    if ($name -ceq 'stale') { [IO.File]::WriteAllText($ownerPath, $receipt) }
+    $null = Invoke-MIRGunmetalDispatcherConsume -Policy $policy
+    if ($name -ceq 'stale') {
+      Assert-Dispatcher ($script:launches -eq $beforeLaunches) 'preexisting-owner-receipt-prevents-launch'
+    } else {
+      Assert-Dispatcher ($script:launches -eq ($beforeLaunches + 1) -and
+        -not (Test-Path -LiteralPath $destination)) "owner-$name-launch-without-publication"
+      if ($name -cne 'missing') { [IO.File]::WriteAllText($ownerPath, $receipt) }
+      if ($name -ceq 'destination-conflict') { [IO.File]::WriteAllText($destination, 'preserve conflicting destination') }
+      $script:fakeState = $case.state
+      $script:fakeJournal = [pscustomobject]@{observed=($null -ne $case.exit_code);exit_code=$case.exit_code}
+      $null = Invoke-MIRGunmetalDispatcherConsume -Policy $policy
+    }
+    $terminal = Read-DispatcherTerminal -Control $control -RequestId $policy.approval.request_id
+    Assert-Dispatcher ($terminal.status -ceq $case.expected) "owner-$name-terminal-status"
+    if ($case.expected -ceq 'succeeded') {
+      Assert-Dispatcher ((Get-FileHash -LiteralPath $destination).Hash -ceq
+        (Get-FileHash -LiteralPath $ownerPath).Hash) "owner-$name-original-receipt-bytes"
+    } elseif ($name -ceq 'destination-conflict') {
+      Assert-Dispatcher ([IO.File]::ReadAllText($destination) -ceq 'preserve conflicting destination') 'owner-destination-conflict-preserved'
+    } else {
+      Assert-Dispatcher (-not (Test-Path -LiteralPath $destination)) "owner-$name-no-publication"
+    }
+  }
+
   $plan=& $installer -Mode Compose -PolicyPath $normal.base.path -InstallRoot (Join-Path $normal.root 'install') -UnitDirectory (Join-Path $normal.root 'units')
   Assert-Dispatcher ($plan.files['mir-native-dispatcher.path'].Contains(('PathExists='+$normal.spool+'/state/pending.signal'))) 'edge-triggered-path-consumer-composed'
   $timer = $plan.files['mir-native-dispatcher.timer']

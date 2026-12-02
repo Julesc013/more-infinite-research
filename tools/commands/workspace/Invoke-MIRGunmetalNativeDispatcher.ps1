@@ -75,10 +75,22 @@ function Resolve-MIRGunmetalDispatcherPath {
 }
 
 function Read-MIRGunmetalDispatcherJson {
-  param([Parameter(Mandatory)][string]$Path,[ValidateRange(1,8388608)][int]$MaximumBytes=65536)
+  param([Parameter(Mandatory)][string]$Path,[ValidateRange(1,8388608)][int]$MaximumBytes=65536,[switch]$IncludeBytes)
   $item=Get-Item -LiteralPath $Path -Force -ErrorAction Stop
   if($item -isnot [IO.FileInfo]-or($item.Attributes-band[IO.FileAttributes]::ReparsePoint)-ne0-or$item.Length -le 0-or$item.Length -gt $MaximumBytes){throw '[mir-gunmetal-dispatcher-json-identity]'}
-  try{return [Text.UTF8Encoding]::new($false,$true).GetString([IO.File]::ReadAllBytes($item.FullName)).TrimStart([char]0xFEFF)|ConvertFrom-Json -ErrorAction Stop}catch{throw '[mir-gunmetal-dispatcher-json-parse]'}
+  $stream=[IO.File]::Open($item.FullName,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+  try {
+    $length=$stream.Length
+    if($length -le 0 -or $length -gt $MaximumBytes){throw '[mir-gunmetal-dispatcher-json-identity]'}
+    $reader=[IO.BinaryReader]::new($stream,[Text.Encoding]::UTF8,$true)
+    try { $bytes=$reader.ReadBytes([int]$length) } finally { $reader.Dispose() }
+    if($bytes.Length -ne $length -or $stream.ReadByte() -ne -1){throw '[mir-gunmetal-dispatcher-json-identity]'}
+  } finally { $stream.Dispose() }
+  try {
+    $value=[Text.UTF8Encoding]::new($false,$true).GetString($bytes).TrimStart([char]0xFEFF)|ConvertFrom-Json -ErrorAction Stop
+  } catch { throw '[mir-gunmetal-dispatcher-json-parse]' }
+  if($IncludeBytes){return [pscustomobject]@{value=$value;bytes=$bytes}}
+  return $value
 }
 
 function Get-MIRGunmetalDispatcherSha256 {
@@ -103,7 +115,7 @@ function Get-MIRGunmetalDispatcherPolicy {
   param([Parameter(Mandatory)][string]$Path)
   $path = Resolve-MIRGunmetalDispatcherPath -Path $Path
   $policy = Read-MIRGunmetalDispatcherJson -Path $path
-  if ($policy.schema -ne 1 -or $policy.kind -cne 'MIRGunmetalNativeDispatcherPolicyV1') {
+  if ($policy.schema -notin @(1,2) -or $policy.kind -cne 'MIRGunmetalNativeDispatcherPolicyV1') {
     throw '[mir-gunmetal-dispatcher-policy-schema]'
   }
   $account = Assert-MIRGunmetalDispatcherText $policy.execution_account '[mir-gunmetal-dispatcher-policy-account]' 64
@@ -160,6 +172,15 @@ function Get-MIRGunmetalDispatcherPolicy {
   if ((Get-MIRGunmetalDispatcherSha256 $packet) -cne $approval.packet_sha256.ToUpperInvariant()) { throw '[mir-gunmetal-dispatcher-packet-hash]' }
   $result = Resolve-MIRGunmetalDispatcherPath -Path (Assert-MIRGunmetalDispatcherText $approval.result_path '[mir-gunmetal-dispatcher-policy-result-path]') -Root $resultRoot -MayNotExist
   if ((Split-Path -Leaf $result) -cne 'result.json') { throw '[mir-gunmetal-dispatcher-result-name]' }
+  $ownerResult = ''
+  if ($policy.schema -eq 2) {
+    if (-not $approval.PSObject.Properties['owner_result_path']) { throw '[mir-gunmetal-dispatcher-owner-result-path]' }
+    $ownerResult = Resolve-MIRGunmetalDispatcherPath -Path (Assert-MIRGunmetalDispatcherText $approval.owner_result_path '[mir-gunmetal-dispatcher-owner-result-path]') -MayNotExist
+    $comparison = if($IsWindows){[StringComparison]::OrdinalIgnoreCase}else{[StringComparison]::Ordinal}
+    if ((Split-Path -Leaf $ownerResult) -cne 'result.json' -or $ownerResult.Equals($result,$comparison)) {
+      throw '[mir-gunmetal-dispatcher-owner-result-path]'
+    }
+  } elseif ($approval.PSObject.Properties['owner_result_path']) { throw '[mir-gunmetal-dispatcher-owner-result-schema]' }
   $resultKind = Assert-MIRGunmetalDispatcherText $approval.result_kind '[mir-gunmetal-dispatcher-policy-result-kind]' 256
   $resultStatus = Assert-MIRGunmetalDispatcherText $approval.result_status '[mir-gunmetal-dispatcher-policy-result-status]' 256
   # `passed` is the deliberately small control-protocol success state. The
@@ -189,6 +210,7 @@ function Get-MIRGunmetalDispatcherPolicy {
       packet = $packet
       packet_sha256 = $approval.packet_sha256.ToUpperInvariant()
       result_path = $result
+      owner_result_path = $ownerResult
       result_kind = $resultKind
       result_status = $resultStatus
     }
@@ -212,13 +234,17 @@ function Write-MIRGunmetalDispatcherBytes {
   $directory=Split-Path -Parent $Path
   [IO.Directory]::CreateDirectory($directory) | Out-Null
   $temporary=Join-Path $directory ('.'+[IO.Path]::GetFileName($Path)+'.'+[guid]::NewGuid().ToString('N')+'.new')
-  $stream=$null
+  $created=$false
   try {
     $stream=[IO.File]::Open($temporary,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-    $stream.Write($Bytes,0,$Bytes.Length)
-    $stream.Flush($true)
-  } finally { if($null-ne$stream){$stream.Dispose()} }
-  if($Replace){[IO.File]::Move($temporary,$Path,$true)}else{[IO.File]::Move($temporary,$Path)}
+    $created=$true
+    try {
+      $stream.Write($Bytes,0,$Bytes.Length)
+      $stream.Flush($true)
+    } finally { $stream.Dispose() }
+    [IO.File]::Move($temporary,$Path,[bool]$Replace)
+    $created=$false
+  } finally { if($created){[IO.File]::Delete($temporary)} }
 }
 
 function Write-MIRGunmetalDispatcherJson {
@@ -537,16 +563,51 @@ function Get-MIRGunmetalDispatcherJournalTerminal {
 }
 
 function Get-MIRGunmetalDispatcherResult {
-  param([Parameter(Mandatory)]$Approval)
-  if(-not(Test-Path -LiteralPath $Approval.result_path)){return [pscustomobject]@{exists=$false;valid=$false;sha256='';kind='';status='';packet_sha256='';reason='result-absent'}}
-  try{
-    $result=Read-MIRGunmetalDispatcherJson -Path $Approval.result_path -MaximumBytes 8388608
-    $kind=if($result.PSObject.Properties['kind']){[string]$result.kind}else{''}
-    $status=if($result.PSObject.Properties['status']){[string]$result.status}else{''}
-    $packet=if($result.PSObject.Properties['packet_sha256']){[string]$result.packet_sha256}else{''}
-    if($kind-cne$Approval.result_kind-or$status-cne$Approval.result_status-or$packet-cne$Approval.packet_sha256){return [pscustomobject]@{exists=$true;valid=$false;sha256=(Get-MIRGunmetalDispatcherSha256 $Approval.result_path);kind=$kind;status=$status;packet_sha256=$packet;reason='result-contract-or-packet'}}
-    return [pscustomobject]@{exists=$true;valid=$true;sha256=(Get-MIRGunmetalDispatcherSha256 $Approval.result_path);kind=$kind;status=$status;packet_sha256=$packet;reason='passed'}
-  }catch{return [pscustomobject]@{exists=$true;valid=$false;sha256='';kind='';status='';packet_sha256='';reason='result-invalid'}}
+  param([Parameter(Mandatory)]$Approval,[switch]$SuccessfulExit)
+  $publishOwner = $SuccessfulExit -and $Approval.owner_result_path
+  $path = if($publishOwner){$Approval.owner_result_path}else{$Approval.result_path}
+  $receipt = [ordered]@{exists=$false;valid=$false;sha256='';kind='';status='';packet_sha256='';reason='result-absent'}
+  if($publishOwner){
+    $receipt.owner_result_path=$path
+    $receipt.reason='owner-result-absent'
+  }
+  try {
+    $null = Resolve-MIRGunmetalDispatcherPath -Path $path -MayNotExist
+    if(-not(Test-Path -LiteralPath $path)){return [pscustomobject]$receipt}
+    $receipt.exists=$true
+    $body=Read-MIRGunmetalDispatcherJson -Path $path -MaximumBytes 8388608 -IncludeBytes
+    $result=$body.value
+    foreach($key in @('kind','status','packet_sha256')){
+      if($result.PSObject.Properties[$key]){$receipt[$key]=[string]$result.$key}
+    }
+    $receipt.sha256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($body.bytes))
+  } catch {
+    $receipt.reason='result-invalid'
+    return [pscustomobject]$receipt
+  }
+  if($receipt.kind -cne $Approval.result_kind -or $receipt.status -cne $Approval.result_status -or $receipt.packet_sha256 -cne $Approval.packet_sha256){
+    $receipt.reason='result-contract-or-packet'
+    return [pscustomobject]$receipt
+  }
+  if($publishOwner){
+    try {
+      $destination=Resolve-MIRGunmetalDispatcherPath -Path $Approval.result_path -MayNotExist
+      if(Test-Path -LiteralPath $destination){
+        if((Get-MIRGunmetalDispatcherSha256 $destination) -cne $receipt.sha256){
+          $receipt.reason='owner-result-destination-conflict'
+          return [pscustomobject]$receipt
+        }
+      } else {
+        Write-MIRGunmetalDispatcherBytes -Path $destination -Bytes $body.bytes
+      }
+    } catch {
+      $receipt.reason='owner-result-publication-failed'
+      return [pscustomobject]$receipt
+    }
+  }
+  $receipt.valid=$true
+  $receipt.reason='passed'
+  return [pscustomobject]$receipt
 }
 
 function Complete-MIRGunmetalDispatcherTerminal {
@@ -713,17 +774,17 @@ function Reconcile-MIRGunmetalDispatcherRunning {
   if ($unit.in_progress) { return }
 
   if ($unit.found) {
-    $result = Get-MIRGunmetalDispatcherResult -Approval $Policy.approval
     # systemctl show reports CLD_EXITED numerically on the real user manager
     # (`1`), while fixture/older manager shapes spell it `exited`.
     $exitCode = 0
     $explicitExit = ($unit.exec_main_code -cin @('exited','1') -and [int]::TryParse($unit.exec_main_status, [ref]$exitCode))
-    $good = (
+    $successfulExit = (
       $unit.result -ceq 'success' -and
       $explicitExit -and
-      $exitCode -eq 0 -and
-      $result.valid
+      $exitCode -eq 0
     )
+    $result = Get-MIRGunmetalDispatcherResult -Approval $Policy.approval -SuccessfulExit:$successfulExit
+    $good = $successfulExit -and $result.valid
     $terminalResult = [ordered]@{
       result = $result
       journal = [ordered]@{ observed = $explicitExit; exit_code = $(if ($explicitExit) { $exitCode }); source = 'systemctl-properties' }
@@ -737,18 +798,20 @@ function Reconcile-MIRGunmetalDispatcherRunning {
   if ($journal.PSObject.Properties['incomplete'] -and $journal.incomplete) {
     return [pscustomobject]@{status='waiting-for-native-exit-journal-observation';side_effects='none';journal=$journal}
   }
-  $result = Get-MIRGunmetalDispatcherResult -Approval $Policy.approval
   if ($journal.PSObject.Properties['conflict'] -and $journal.conflict) {
+    $result = Get-MIRGunmetalDispatcherResult -Approval $Policy.approval
     New-MIRGunmetalDispatcherTerminal -Policy $Policy -Running $Running -Status interrupted -Reason 'unit-terminal-journal-conflict' -Result ([ordered]@{ result = $result; journal = $journal })
     return
   }
   if (-not $journal.observed) {
     # A collected unit's disappearance/deactivation is not an exit status.
-    New-MIRGunmetalDispatcherTerminal -Policy $Policy -Running $Running -Status interrupted -Reason 'unit-unloaded-without-terminal-journal' -Result $result
+    New-MIRGunmetalDispatcherTerminal -Policy $Policy -Running $Running -Status interrupted -Reason 'unit-unloaded-without-terminal-journal' -Result (Get-MIRGunmetalDispatcherResult -Approval $Policy.approval)
     return
   }
   $serviceSucceeded = (-not $journal.PSObject.Properties['service_result'] -or $journal.service_result -ceq 'success')
-  $good = ($journal.exit_code -eq 0 -and $serviceSucceeded -and $result.valid)
+  $successfulExit = $journal.exit_code -eq 0 -and $serviceSucceeded
+  $result = Get-MIRGunmetalDispatcherResult -Approval $Policy.approval -SuccessfulExit:$successfulExit
+  $good = $successfulExit -and $result.valid
   $reason = if ($good) { 'journal-and-result-passed' } else { 'journal-terminal-or-result-failed' }
   $status = if ($good) { 'succeeded' } else { 'failed' }
   New-MIRGunmetalDispatcherTerminal -Policy $Policy -Running $Running -Status $status -Reason $reason -Result ([ordered]@{ result = $result; journal = $journal })
@@ -781,6 +844,9 @@ function Start-MIRGunmetalDispatcherApprovedSubmission {
       throw '[mir-gunmetal-dispatcher-packet-hash]'
     }
     if (Test-Path -LiteralPath $Policy.approval.result_path) { throw '[mir-gunmetal-dispatcher-result-preexists]' }
+    if ($Policy.approval.owner_result_path -and (Get-Item -LiteralPath $Policy.approval.owner_result_path -Force -ErrorAction SilentlyContinue)) {
+      throw '[mir-gunmetal-dispatcher-owner-result-preexists]'
+    }
   } catch {
     New-MIRGunmetalDispatcherTerminal -Policy $Policy -Running $record -Status rejected -Reason 'prelaunch-pinned-input-refused'
     return $submitted
