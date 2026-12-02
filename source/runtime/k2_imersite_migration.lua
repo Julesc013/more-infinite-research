@@ -33,11 +33,15 @@ local function same_names(left, right)
   return true
 end
 
-local function queue_names(force)
+local function observed_queue(force)
   local queue, reason = native_queue.validate(force.research_queue)
   if not queue then error("MIR Imersite queue unavailable on force " .. force.index .. ": " .. reason, 2) end
+  return queue
+end
+
+local function queue_names(force)
   local out = {}
-  for _, technology in ipairs(queue) do out[#out+1] = technology.name end
+  for _, technology in ipairs(observed_queue(force)) do out[#out+1] = technology.name end
   return out
 end
 
@@ -128,7 +132,8 @@ local function set_state(technology, state)
 end
 
 local function assert_queue_identity(force, names, current)
-  if not same_names(queue_names(force), names) or current_name(force) ~= (current or names[1]) then
+  if native_queue.order_difference(observed_queue(force), names)
+      or current_name(force) ~= (current or names[1]) then
     error("MIR Imersite queue readback differs", 2)
   end
 end
