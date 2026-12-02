@@ -158,6 +158,10 @@ class PackageTests(unittest.TestCase):
                               if target == "f210" else 1)
                     expected_dependencies.insert(offset, discovery_ordering)
                     if target == "f210":
+                        locomotive_ordering = "(?) Electronic_Locomotives"
+                        self.assertNotIn(locomotive_ordering, dependencies[target])
+                        expected_dependencies.insert(expected_dependencies.index("(?) bobtech") + 1,
+                                                     locomotive_ordering)
                         # Muria authors finite7/8; Muluna can finalize their
                         # science. The explicit9 binding consumes both stages.
                         muria_ordering = ["(?) Muria", "(?) planet-muluna"]
@@ -191,6 +195,8 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual(any(path.startswith("adapters/") for path in files), reduced)
                 checkpoint = "research/worker_storage_checkpoint.lua"
                 self.assertEqual(checkpoint in files, not reduced or target == "f110")
+                self.assertEqual("research/native_credit_contracts.lua" in files, not reduced)
+                self.assertEqual("runtime/prepared_recipe_checkpoint.lua" in files, not reduced)
                 if checkpoint in files:
                     self.assertNotIn(b"mir-prepare-legacy-worker", files[checkpoint])
                 self.assertFalse(any(path.rsplit("/", 1)[-1] == "worker_storage_preparation.lua" for path in files))

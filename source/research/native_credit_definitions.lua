@@ -47,12 +47,29 @@ local function finite_positive(value)
     and value > 0 and value < math.huge
 end
 
+-- The current credit families and their public productivity owners. The
+-- historical earning masks live separately in native_credit_contracts.
 local COLLECTED_FAMILIES = {
-  "research_low_density_structure", "research_plastic", "research_processing_unit",
-  "research_rocket_fuel", "research_steel",
+  {family="research_low_density_structure", owner="low-density-structure-productivity"},
+  {family="research_plastic", owner="plastic-bar-productivity"},
+  {family="research_processing_unit", owner="processing-unit-productivity"},
+  {family="research_rocket_fuel", owner="rocket-fuel-productivity"},
+  {family="research_steel", owner="steel-plate-productivity"},
 }
-local COLLECTED_FAMILY_SET = {}
-for _, family in ipairs(COLLECTED_FAMILIES) do COLLECTED_FAMILY_SET[family] = true end
+local COLLECTED_OWNER_BY_FAMILY = {}
+for _, row in ipairs(COLLECTED_FAMILIES) do COLLECTED_OWNER_BY_FAMILY[row.family] = row.owner end
+
+function M.public_owner_families()
+  local families = {}
+  for _, row in ipairs(COLLECTED_FAMILIES) do families[row.owner] = row.family end
+  return families
+end
+
+-- Scrap can be collected in another family while keeping its own reference.
+local RECIPE_VECTOR_REFERENCES = {["scrap-recycling"]="scrap-recycling-productivity"}
+function M.vector_reference(family, recipe)
+  return RECIPE_VECTOR_REFERENCES[recipe] or COLLECTED_OWNER_BY_FAMILY[family]
+end
 
 -- Only the caller's collected named effects cross this boundary. No owner,
 -- recipe world or saved state is consulted to manufacture a descriptor.
@@ -68,7 +85,7 @@ function M.collected_descriptors(groups)
   plain(groups)
   local normalized = {}
   for family, effects in pairs(groups) do
-    if COLLECTED_FAMILY_SET[family] ~= true then
+    if COLLECTED_OWNER_BY_FAMILY[family] == nil then
       error("MIR native credit collected family is not authored", 2)
     end
     plain(effects)
@@ -99,8 +116,8 @@ function M.collected_descriptors(groups)
     normalized[family] = rows
   end
   local out = {}
-  for _, family in ipairs(COLLECTED_FAMILIES) do
-    for _, row in ipairs(normalized[family] or {}) do out[#out + 1] = row end
+  for _, entry in ipairs(COLLECTED_FAMILIES) do
+    for _, row in ipairs(normalized[entry.family] or {}) do out[#out + 1] = row end
   end
   return out
 end

@@ -761,6 +761,39 @@ class LibraryModelTests(unittest.TestCase):
           assert(#model.rows(force, declared, {family = "unknown-family"}, {}) == 0)
         ''')
 
+    def test_library_rows_observe_only_visible_families_and_read_each_prototype_once(self):
+        self.lua.execute('''
+          local technologies, reads = {}, {}
+          local function add(id)
+            local native = technology(id)
+            technologies[id] = setmetatable({}, {__index=function(_, field)
+              if field == "prototype" then reads[id] = (reads[id] or 0) + 1 end
+              return native[field]
+            end})
+          end
+          add("gears")
+          add("plates")
+          add("other")
+          local force = {technologies = technologies, research_queue = {}}
+          local declared = {{id = "gears", family = "research_gears"}, {id = "plates", family = "research_plates"}}
+          local function check(view, expected)
+            reads = {}
+            local rows, reason = model.rows(force, declared, view, {})
+            assert(reason == nil and #rows == #expected)
+            for index, id in ipairs(expected) do
+              assert(rows[index].id == id and reads[id] == 1, id .. " must be observed once")
+              reads[id] = nil
+            end
+            assert(next(reads) == nil, "excluded research must not require prototype observations")
+          end
+          check({}, {"gears", "plates"})
+          check({family = "research_gears"}, {"gears"})
+          check({family = "external"}, {"other"})
+          check({family = "all", hidden = {gears = true}}, {"other", "plates"})
+          check({family = "all", visibility = 2, hidden = {gears = true}}, {"gears"})
+          check({family = "unrecognized"}, {})
+        ''')
+
     def test_absent_declared_technology_is_not_a_library_row_or_availability_placeholder(self):
         self.lua.execute('''
           local present_id = "recipe-prod-research_gears-1"
@@ -952,6 +985,8 @@ class LibraryModelTests(unittest.TestCase):
             value = value:gsub(cyrillic_upper, cyrillic_lower):gsub(greek_upper, greek_lower)
             return (value:gsub("[A-Z]", function(letter) return string.char(string.byte(letter) + 32) end))
           end
+          assert(model.matches_search("Iron-Gear", "iron gear", {search_normalizer = native_lower}))
+          assert(#calls == 1, "separator-insensitive matching repeated native casefolding")
           local translated = {[id] = "Fu" .. sharp_s .. " Gr" .. lower_o .. sharp_s .. "e "
             .. upper_a .. "rger " .. upper_u .. "bung " .. cyrillic_upper .. " " .. greek_upper}
           for _, search in ipairs{
@@ -987,7 +1022,7 @@ class LibraryModelTests(unittest.TestCase):
             .."Friendly primary Friendly secondary Friendly alternate"}
           for _, labels in ipairs{{},translated} do
             for _, search in ipairs{
-              "secondary-stable-route", "SECONDARY_STABLE_ROUTE", "alternate unlock route"
+              "secondary-stable-route", "SECONDARY_STABLE_ROUTE", "secondary  --stable_   route", "alternate unlock route"
             } do
               local rows = model.rows(force,declared,{search=search},labels)
               assert(#rows==1 and rows[1].id==id,
@@ -996,11 +1031,99 @@ class LibraryModelTests(unittest.TestCase):
                 and rows[1].effects==nil and rows[1].recipe_benefits==nil,
                 "search must not copy selected detail into every list row")
             end
+            assert(#model.rows(force,declared,{search="unknown stable route"},labels)==0,
+              "a matching final search term must still check the whole query")
           end
           assert(force.research_queue==queue and #queue==1 and queue[1]==native
             and force.current_research==native and force.research_progress==.37
             and native.enabled and not native.researched and native.level==1,
             "raw ID search changed native research state")
+        ''')
+
+    def test_search_results_stay_independent_after_rejected_identities(self):
+        self.lua.execute('''
+          local first = technology("first", {level = 4})
+          local second = technology("second", {level = 9})
+          local rejected = technology("rejected", {level = 1})
+          local force = {
+            technologies = {first = first, second = second, rejected = rejected},
+            research_queue = {first, first}, current_research = first, research_progress = .25
+          }
+          local declared = {
+            {id = "first", family = "research_gears", recipe = "primary-wheel", locale_key = "first-caption"},
+            {id = "second", family = "research_gears"},
+            {id = "rejected", family = "research_gears", recipe = "slag", locale_key = "refused"}
+          }
+          local labels = {first = "Wheel", second = "Other"}
+          local context = {recipe_search_cache = {
+            recipes = {first = {}, second = {"secondary-wheel"}, rejected = {}}, remaining_bytes = 0
+          }}
+          local rows = model.rows(force, declared, {search = "wheel"}, labels, context)
+          assert(#rows == 2)
+          local by_id = {}
+          for _, row in ipairs(rows) do by_id[row.id] = row end
+          assert(by_id.first.name == "Wheel" and by_id.first.recipe == "primary-wheel")
+          assert(by_id.first.locale_key == "first-caption" and by_id.first.queued_count == 2)
+          assert(by_id.second.name == "Other" and by_id.second.recipe == nil)
+          assert(by_id.second.locale_key == nil and by_id.second.queued_count == 0)
+          local later = model.rows(force, declared, {search = "slag"}, labels, context)
+          assert(#later == 1 and later[1].id == "rejected" and later[1].recipe == "slag")
+          assert(by_id.first.id == "first" and by_id.second.id == "second")
+        ''')
+
+    def test_prepared_declarations_are_detached_and_keep_first_valid_entry(self):
+        self.lua.execute('''
+          local id = "authored-research"
+          local native = technology(id)
+          local force = {technologies={[id]=native}, research_queue={}}
+          local authored = {
+            {id=id, family="invalid", settings={false}},
+            {id=id, family="original", settings={"mir-original"}},
+            {id=id, family="duplicate", settings={"mir-duplicate"}}
+          }
+          local view = {family="mir"}
+          local indexed = model.prepare_declarations(authored)
+          local rows = model.rows(force, authored, view, {}, nil, indexed)
+          assert(#rows==1 and rows[1].family=="original" and rows[1].settings[1]=="mir-original")
+          authored[2].family, authored[2].settings[1] = "updated", "mir-updated"
+          rows[1].settings[1] = "changed-by-caller"
+          native.level = 2
+          rows = model.rows(force, authored, view, {}, nil, indexed)
+          assert(#rows==1 and rows[1].family=="original" and rows[1].settings[1]=="mir-original")
+          assert(rows[1].current_level==2, "prepared declarations cached live research")
+          local plain = model.rows(force, authored, view, {}, nil)
+          assert(#plain==1 and plain[1].family=="updated" and plain[1].settings[1]=="mir-updated")
+        ''')
+
+    def test_recipe_search_cache_keeps_only_complete_observations_within_budget(self):
+        self.lua.execute('''
+          local id = "generated-technology"
+          local tech = technology(id)
+          local reads, available = 0, true
+          tech.prototype = setmetatable({max_level=20,hidden=false}, {__index=function(_, key)
+            if key ~= "effects" then return nil end
+            reads = reads + 1
+            if not available then error("prototype effects temporarily unavailable") end
+            return {{type="unlock-recipe",recipe="first-recipe"},
+                    {type="change-recipe-productivity",recipe="last-recipe"}}
+          end})
+          local force = {technologies={[id]=tech},research_queue={}}
+          local declarations = {{id=id,family="research_test"}}
+          local cache = {remaining_bytes=4096, recipes={}}
+          local context = {recipe_search_cache=cache}
+          local function count(query) return #(model.rows(force,declarations,{search=query},{},context)) end
+          assert(count("first recipe")==1 and reads==1)
+          available = false
+          assert(count("last recipe")==0 and reads==2, "an early match retained partial data")
+          available = true
+          assert(count("unknown recipe")==0 and reads==3)
+          assert(count("last recipe")==1 and reads==3, "a complete miss should retain all recipe IDs")
+          context.search_normalizer = function(value) return (value:gsub("last", "other")) end
+          assert(count("other recipe")==1 and reads==3, "cache must preserve raw recipe IDs")
+          context.search_normalizer = nil
+          context.recipe_search_cache = {remaining_bytes=1, recipes={}}
+          assert(count("unknown recipe")==0 and count("last recipe")==1 and reads==5,
+            "the cache budget must preserve fallback search")
         ''')
 
     def test_raw_recipe_search_is_lazy_linear_and_independent_of_preview_limits(self):
@@ -1051,9 +1174,17 @@ class LibraryModelTests(unittest.TestCase):
           local first = rows({search="stable route 1"})
           assert(#first==1 and effect_reads==2 and array_reads==#actual+1051,
             "raw ID search did not stop on its first match")
+          local prerequisite_reads = 0
+          native.prerequisites = nil
+          setmetatable(native, {__index=function(_, key)
+            if key == "prerequisites" then prerequisite_reads = prerequisite_reads + 1; return {} end
+          end})
           actual[#actual] = {type="laboratory-speed",recipe="unrelated-field"}
           assert(#rows({search="unrelated field"})==0,
             "a non-recipe native modifier supplied a searchable recipe field")
+          assert(prerequisite_reads == 0, "unmatched research read native readiness")
+          assert(rows({search="primary route"})[1].prerequisites_complete and prerequisite_reads == 1,
+            "matching research lost its live readiness fields")
           effects = setmetatable({}, {__len=function() error("invalid native array") end})
           assert(#rows({search="stable route 600"})==0,
             "an unavailable native effect array must not abort the Library")

@@ -148,6 +148,24 @@ if modern_target then
         end
       end
     end
+    if modern.has_electronic_locomotives(script and script.active_mods) then
+      local id = "braking-force-12"
+      local twelve = live_technologies[id]
+      if twelve == nil then
+        for level = 8, 11 do
+          local foreign = foreign_technology_prototypes["braking-force-" .. level]
+          if foreign ~= nil and foreign.max_level == 4294967295 then
+            foreign_technology_prototypes[id] = true
+            break
+          end
+        end
+        if not foreign_technology_prototypes[id] then
+          error("MIR Electronic_Locomotives continuation requires a native infinite braking-force owner", 2)
+        end
+      elseif twelve.max_level ~= 4294967295 or (twelve.level ~= nil and twelve.level ~= 12) then
+        error("MIR Electronic_Locomotives continuation requires an infinite braking-force-12", 2)
+      end
+    end
   end
   if worker_storage ~= nil and live_technologies == nil then
     error("MIR worker robot storage: missing admitted technology prototypes", 2)

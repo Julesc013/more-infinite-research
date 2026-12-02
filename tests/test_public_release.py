@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -209,7 +210,7 @@ class PublicReleaseTests(unittest.TestCase):
 
     def test_draft_checks_windows_identity_before_github_access(self):
         receipt = self.frozen / "draft-receipt"
-        with (patch.object(readback.os, "name", "nt"),
+        with (patch.object(readback, "os", SimpleNamespace(name="nt")),
               patch.object(readback, "_git", self.fake_git),
               patch.object(readback, "_primary_revision") as remote_checkout,
               patch.object(readback.subprocess, "check_output", return_value=b"INVALID-EXECUTION-ACCOUNT") as probe,
@@ -221,6 +222,21 @@ class PublicReleaseTests(unittest.TestCase):
         auth.assert_not_called()
         remote_checkout.assert_not_called()
         self.assertFalse(receipt.exists())
+
+    def test_linux_draft_checks_the_maintainer_github_session(self):
+        for status, account in ((0, b"Julesc013\n"), (0, b"another-account\n"), (1, b"Julesc013\n")):
+            with (self.subTest(status=status, account=account),
+                  patch.object(readback, "os", SimpleNamespace(name="posix")),
+                  patch.object(sys, "platform", "linux"),
+                  patch.object(readback.subprocess, "run", return_value=SimpleNamespace(returncode=status)) as auth,
+                  patch.object(readback.subprocess, "check_output", return_value=account) as probe):
+                if status == 0 and account == b"Julesc013\n":
+                    readback._confirm_draft_account(self.primary)
+                else:
+                    with self.assertRaisesRegex(ValueError, "GitHub authentication could not be verified"):
+                        readback._confirm_draft_account(self.primary)
+                self.assertEqual(auth.call_args.args[0], ["gh", "auth", "status", "--hostname", "github.com"])
+                self.assertEqual(probe.call_args.args[0], ["gh", "api", "--hostname", "github.com", "user", "--jq", ".login"])
 
     def assert_no_asset_downloads(self):
         self.assertTrue(all(url.startswith(readback.API) for url in self.requests))
@@ -252,6 +268,7 @@ class PublicReleaseTests(unittest.TestCase):
                 attempts.append(request)
                 if faults:
                     raise faults.pop(0)
+                self.public["assets"][0]["download_count"] = len(attempts)
             return fake_http(request, timeout)
 
         with patch.object(self, "fake_http", flaky_http), patch("time.sleep") as delay:
@@ -300,6 +317,7 @@ class PublicReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "download bytes"):
             self.verify()
         self.assertEqual((self.destination / name).read_bytes(), self.assets[name])
+        self.assertEqual(list(self.destination.parent.iterdir()), [self.destination])
 
     def test_existing_delivery_with_legacy_note_names_is_verified_in_place(self):
         self.destination.mkdir(parents=True)
@@ -342,10 +360,45 @@ class PublicReleaseTests(unittest.TestCase):
         self.assertEqual((stage / "upload-text.txt").read_bytes(), self.upload)
 
         self.remote_head = self.head
+        name = next(iter(self.assets))
+        self.downloads[name] = b"WRNG"
+        with self.assertRaisesRegex(ValueError, "download bytes"):
+            self.verify()
+        self.assertEqual(list(self.destination.parent.iterdir()), [stage])
+        self.assertEqual((stage / name).read_bytes(), self.assets[name])
+        self.downloads[name] = self.assets[name]
+
         self.status = b"?? unfinished.txt"
         with self.assertRaisesRegex(ValueError, "checkout must be clean"):
             self.verify()
         self.assertFalse(self.destination.exists())
+
+    def assert_public_drift_preserves_staging(self, change, message):
+        url = self.public["assets"][0]["browser_download_url"]
+        fake_http = self.fake_http
+
+        def change_during_download(request, timeout):
+            response = fake_http(request, timeout)
+            if request.full_url == url:
+                change()
+            return response
+
+        with patch.object(self, "fake_http", change_during_download):
+            with self.assertRaisesRegex(ValueError, message + r".*Verified downloads remain"):
+                self.verify()
+        self.assertFalse(self.destination.exists())
+        stage, = self.destination.parent.glob(f".{self.tag}-readback-*")
+        self.assertEqual({path.name: path.read_bytes() for path in stage.iterdir()},
+                         {**self.assets, "release-notes.md": self.body, "upload-text.txt": self.upload})
+        self.assertFalse((self.frozen / "receipt-1" / "anonymous-readback.json").exists())
+
+    def test_public_asset_replacement_during_download_preserves_verified_staging(self):
+        self.assert_public_drift_preserves_staging(
+            lambda: self.public["assets"][0].update(id=100), "asset metadata changed")
+
+    def test_public_tag_move_during_download_preserves_verified_staging(self):
+        self.assert_public_drift_preserves_staging(
+            lambda: self.tag_object.update(sha="0" * 40), "tag does not point")
 
     def test_frozen_inventory_digest_is_an_independent_input(self):
         self.inventory_sha256 = "0" * 64

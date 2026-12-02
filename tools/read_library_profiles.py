@@ -38,6 +38,8 @@ MAX_MANIFEST_BYTES = 64 * 1024
 MAX_LOGS_PER_ROLE = 3
 MAX_TOTAL_LOG_BYTES = 24 * 1024 * 1024
 MAX_LINE_CHARACTERS = 16 * 1024
+LINUX_PRIVATE_MEASURE = "smaps_rollup_private_resident_plus_swap"
+LINUX_HISTORICAL_VMDATA = "procfs VmData via System.Diagnostics.Process.PrivateMemorySize64"
 
 # Factorio renders a LuaProfiler through a LocalisedString. These are the
 # observed English and German renderings; accepting another unit or caption
@@ -52,15 +54,16 @@ class LibraryProfileError(ValueError):
     """A profiler input is absent, malformed, or outside this narrow contract."""
 
 
-def read_retained_windows(memory: dict, logs: dict[str, str], arm: str, *, platform: str = "windows") -> dict:
+def read_retained_windows(memory: dict, logs: dict[str, str], arm: str, *, platform: str = "windows",
+                          historical_linux_vmdata: bool = False) -> dict:
     """Read the explicitly opted-in paired fixture windows; never score them.
 
     Logs are the three exact restart peer stdout bodies. The caller retains
     their hashes and the complete collector body alongside this observation.
     Native elapsed timestamps are aligned to the existing owned process start
     and sampler reference, with the protocol's fixed boundary trims. The
-    caller selects Linux explicitly because its sampled private bytes are
-    VmData and it cannot supply an OS paged memory peak.
+    Linux supplies private resident plus swap and has no OS paged peak. Use
+    historical_linux_vmdata to read an older virtual-memory observation.
     """
     def require(condition: bool, message: str) -> None:
         if not condition:
@@ -94,11 +97,14 @@ def read_retained_windows(memory: dict, logs: dict[str, str], arm: str, *, platf
             "owned collector clock is absent")
     require(platform in ("windows", "linux"), "unsupported collector platform")
     linux = platform == "linux"
+    require(type(historical_linux_vmdata) is bool and (linux or not historical_linux_vmdata),
+            "historical Linux counter requires Linux")
     require(observer.get("platform") == ("linux" if linux else None), "collector platform differs")
+    private_measure = LINUX_HISTORICAL_VMDATA if historical_linux_vmdata else LINUX_PRIVATE_MEASURE
+    linux_private = linux and not historical_linux_vmdata
     if linux:
         require("paged_memory_peak_bytes" in observer and observer["paged_memory_peak_bytes"] is None
-                and observer.get("sampled_private_bytes") ==
-                "procfs VmData via System.Diagnostics.Process.PrivateMemorySize64",
+                and observer.get("sampled_private_bytes") == private_measure,
                 "Linux counter provenance differs")
     reference = utc(observer.get("utc_reference_before_stopwatch_start"))
     observations, peaks = memory.get("observations"), memory.get("lifetime_peak_counters")
@@ -191,6 +197,15 @@ def read_retained_windows(memory: dict, logs: dict[str, str], arm: str, *, platf
                     "sample clock differs")
             require(all(type(sample.get(key)) is int and 0 <= sample[key] < 2**63
                         for key in ("working_set_bytes", "private_bytes")), "invalid sampled memory")
+            if linux_private:
+                require(all(type(sample.get(key)) is int and 0 <= sample[key] < 2**63
+                            for key in ("private_resident_bytes", "private_swap_bytes", "vm_data_bytes")),
+                        "invalid Linux private sample counters")
+                require(sample["private_bytes"] == sample["private_resident_bytes"] + sample["private_swap_bytes"],
+                        "Linux private sample total differs")
+                read_ms = sample.get("private_read_milliseconds")
+                require(type(read_ms) in (int, float) and 0 <= read_ms <= 900000,
+                        "invalid Linux private sample duration")
             previous = elapsed
         windows = {}
         for label, a, b in (("baseline", 0, 1), ("post_refresh", 2, 3)):
@@ -207,6 +222,11 @@ def read_retained_windows(memory: dict, logs: dict[str, str], arm: str, *, platf
             values = {key: median(x[key] for x in selected) for key in ("working_set_bytes", "private_bytes")}
             windows[label] = {"eligible_start_ms": start, "eligible_end_ms": end, "samples": len(selected),
                               "first_sample_ms": times[0], "last_sample_ms": times[-1], "medians": values}
+            if linux_private:
+                windows[label]["linux_diagnostics"] = {
+                    "median_vm_data_bytes": median(x["vm_data_bytes"] for x in selected),
+                    "maximum_private_read_milliseconds": max(x["private_read_milliseconds"] for x in selected),
+                }
             for key, value in values.items():
                 metrics[f"retained/{label}/{role}/{key}"] = value
         for key in ("working_set_bytes", "private_bytes"):
@@ -217,6 +237,7 @@ def read_retained_windows(memory: dict, logs: dict[str, str], arm: str, *, platf
               "roles": results, "metrics": metrics, "growth": growth, "performance_acceptance": False}
     if linux:
         result["platform"] = platform
+        result["private_measure"] = private_measure
     return result
 
 

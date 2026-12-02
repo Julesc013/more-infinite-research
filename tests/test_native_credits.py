@@ -113,6 +113,21 @@ class NativeCreditRuntimeTests(unittest.TestCase):
           assert(ledger(f,galore.recipe).offset==0 and holder(f,galore.recipe,"positive").level==1)
         ''')
 
+    def test_failed_galore_first_materialization_does_not_create_a_credit_record(self):
+        self.galore_force()
+        self.lua.execute('''
+          local carrier = holder(f, galore.recipe, "positive")
+          local setter = getmetatable(carrier).__newindex
+          local attempted = false
+          getmetatable(carrier).__newindex = function(row, key, value)
+            if key == "level" then attempted = true; return end
+            setter(row, key, value)
+          end
+          local ok, message = pcall(native_credits.on_configuration_changed, beta_event)
+          assert(attempted and not ok and tostring(message):find("unverified native fixed credit write", 1, true), tostring(message))
+          assert(ledger(f, galore.recipe) == nil)
+        ''')
+
     def test_galore_pre_correction_503_to_next_release_has_the_same_paid_reader(self):
         self.galore_force()
         self.lua.execute('''
@@ -286,12 +301,68 @@ class NativeCreditRuntimeTests(unittest.TestCase):
         self.lua.execute(r'''
           local fish = "fish-breeding"
           local force = make_force(1, {[fish]=false}, {['recipe-prod-research_breeding-1']={level=1, researched=true}}, {[fish]=3})
+          -- An observed first baseline can contain two nonzero signed holders.
+          local positive, negative = holder(force, fish, "positive"), holder(force, fish, "negative")
+          force._states[positive.name].level = 5
+          force._states[negative.name].level = 2
           game.forces[force.index] = force
           native_credits.on_init()
           local record = ledger(force, fish)
           assert(record.included == false and record.offset == 3)
-          assert(holder(force, fish, "positive").level == 4 and holder(force, fish, "negative").level == 1)
-          assert(force._states[holder(force, fish, "positive").name].writes.level == 0)
+          assert(positive.level == 5 and negative.level == 2)
+          assert(force._states[positive.name].writes.level == 0 and force._states[negative.name].writes.level == 0)
+        ''')
+
+    def test_unverified_fixed_writes_preserve_the_existing_credit(self):
+        for fault in ("signed-counts", "availability"):
+            with self.subTest(fault=fault):
+                self.setUp()
+                self.lua.execute('''
+                  local fault = ...
+                  local recipe = "fish-breeding"
+                  local force = make_force(1, {}, {['recipe-prod-research_breeding-1']=2})
+                  game.forces[force.index] = force
+                  native_credits.on_init()
+                  local record = ledger(force, recipe)
+                  local positive, negative = holder(force, recipe, "positive"), holder(force, recipe, "negative")
+                  set_included(force, recipe, false)
+                  local setter = getmetatable(positive).__newindex
+                  getmetatable(positive).__newindex = function(row, key, value)
+                    if fault == "availability" and key == "enabled" then return end
+                    setter(row, key, value)
+                    if fault == "signed-counts" and key == "level" then
+                      force._states[positive.name].level = value + 1
+                      force._states[negative.name].level = 2
+                    end
+                  end
+                  if fault == "signed-counts" then
+                    local negative_setter = getmetatable(negative).__newindex
+                    getmetatable(negative).__newindex = function(row, key, value)
+                      negative_setter(row, key, value)
+                      if key == "level" then force._states[negative.name].level = value + 1 end
+                    end
+                  end
+                  local ok, message = pcall(native_credits.on_configuration_changed)
+                  if fault == "signed-counts" then
+                    assert(positive.level == 3 and negative.level == 2, "expected equal signed drift with the correct net credit")
+                  end
+                  assert(not ok and tostring(message):find("unverified native fixed credit write", 1, true), tostring(message))
+                  assert(ledger(force, recipe) == record and record.included == true and record.offset == 0)
+                ''', fault)
+
+    def test_fixed_credit_refuses_a_stale_prepared_main_count_before_writing(self):
+        self.lua.execute('''
+          local recipe = "fish-breeding"
+          local force = make_force(1, {}, {['recipe-prod-research_breeding-1']=2})
+          game.forces[force.index] = force
+          native_credits.on_init()
+          set_included(force, recipe, false)
+          local plans = native_credits.preflight_family_transition()
+          force._states['recipe-prod-research_breeding-1'].level = 3
+          local ok, message = pcall(native_credits.on_configuration_changed, nil, plans)
+          assert(not ok and tostring(message):find("stale native fixed credit levels", 1, true), tostring(message))
+          assert(holder(force, recipe, "positive").level == 1)
+          assert(ledger(force, recipe).included == true and ledger(force, recipe).offset == 0)
         ''')
 
     def test_ambiguous_published_first_upgrade_is_blocked_before_baseline_or_native_writes(self):

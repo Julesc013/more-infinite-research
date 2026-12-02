@@ -67,6 +67,8 @@ local TAB_INDEX = {research = 1, queue = 2, settings = 3, help = 4}
 local translation_caches = {}
 local declaration_cache
 local stage_annotation_cache
+local recipe_search_cache
+local MAX_RECIPE_SEARCH_CACHE_BYTES = 128 * 1024
 -- Credit carriers are genuine native technologies for migration/runtime
 -- accounting, but never Library research. The catalogue supplies this small
 -- exact identity map at control parse; it is not inferred from hidden flags
@@ -76,8 +78,8 @@ local private_credit_ids = catalogue.internal_credit_ids()
 -- Authored metadata is immutable within a loaded configuration. Build its
 -- private copy only for actual UI use; force/research/cap facts stay live.
 local function authored_declarations()
-  if declaration_cache == nil then declaration_cache = catalogue.declared() end
-  return declaration_cache
+  if declaration_cache == nil then declaration_cache = {rows = catalogue.declared()} end
+  return declaration_cache.rows
 end
 
 M.translation_maintenance_ticks = TRANSLATION_MAINTENANCE_TICKS
@@ -175,6 +177,11 @@ local SORT_INDEX = {
   ["name-asc"] = 3,
   ["name-desc"] = 4
 }
+local AGGREGATE_FAMILY_CAPTIONS = {
+  mir = "mir-browser.scope-mir",
+  all = "mir-browser.scope-all",
+  external = "mir-browser.scope-native"
+}
 
 -- The published browser offered its aggregate choices plus actual authored
 -- family descriptors.  These values come only from the compact declaration
@@ -201,8 +208,10 @@ local function family_values()
 end
 
 local function family_option(value)
+  if type(value) ~= "string" then return nil end
+  if AGGREGATE_FAMILY_CAPTIONS[value] then return value end
   local _, known = family_values()
-  return type(value) == "string" and known[value] and value or nil
+  return known[value] and value or nil
 end
 
 local function family_from_index(value)
@@ -211,9 +220,8 @@ local function family_from_index(value)
 end
 
 local function family_caption(family, native_names)
-  if family == "mir" then return {"mir-browser.scope-mir"} end
-  if family == "all" then return {"mir-browser.scope-all"} end
-  if family == "external" then return {"mir-browser.scope-native"} end
+  local aggregate_caption = AGGREGATE_FAMILY_CAPTIONS[family]
+  if aggregate_caption then return {aggregate_caption} end
   -- Authored technology names can require localized parameters. Use the
   -- engine's complete name rather than invoking its locale key without them.
   if native_names[family] ~= nil then return native_names[family] end
@@ -222,7 +230,9 @@ end
 
 local function family_items(values, player)
   local native_names = {}
-  for _, row in ipairs(authored_declarations()) do
+  -- Only choices following the three aggregate entries use native captions.
+  local declarations = #values > 3 and authored_declarations() or {}
+  for _, row in ipairs(declarations) do
     local family = type(row) == "table" and technology_id(row.family) or nil
     if family and native_names[family] == nil then
       local ok, name = pcall(function()
@@ -745,20 +755,26 @@ local function model_view(view, context)
   }, context)
 end
 
-local function context_for(force)
-  local context = {
-    private_credit_ids = private_credit_ids,
-    discovery_tree = DISCOVERY_TREE == true,
-    research_triggers_supported = target.id == "f200" or target.id == "f210",
-    recipe_productivity_supported = target.recipe_productivity == true
-  }
+local function search_context()
   local multilingual_to_lower = helpers and helpers.multilingual_to_lower
-  if type(multilingual_to_lower) == "function" then
-    context.search_normalizer = multilingual_to_lower
-  end
-  if DISCOVERY_TREE and type(discovery_visibility_provider) == "function" then
+  return {search_normalizer = type(multilingual_to_lower) == "function" and multilingual_to_lower or nil}
+end
+
+local function discovery_context(force, context)
+  if not DISCOVERY_TREE then return context end
+  context = context or {}
+  context.discovery_tree = true
+  if type(discovery_visibility_provider) == "function" then
     context.discovery_visibility = discovery_visibility_provider(force)
   end
+  return context
+end
+
+local function research_context(force)
+  local context = discovery_context(force, search_context())
+  context.private_credit_ids = private_credit_ids
+  context.research_triggers_supported = target.id == "f200" or target.id == "f210"
+  context.recipe_productivity_supported = target.recipe_productivity == true
   if type(cap_provider) ~= "function" then return context end
   local ok, caps = pcall(cap_provider, force)
   if not ok or type(caps) ~= "table" then return context end
@@ -994,7 +1010,18 @@ local function update_discovery_indicator(content, record)
 end
 
 local function rows_for(player, view, context, labels)
-  local rows, unavailable = library_model.rows(player.force, authored_declarations(), model_view(view, context), labels or EMPTY_TRANSLATIONS, context)
+  if view.query ~= "" then
+    if recipe_search_cache == nil then recipe_search_cache = {remaining_bytes = MAX_RECIPE_SEARCH_CACHE_BYTES, recipes = {}} end
+    context.recipe_search_cache = recipe_search_cache
+  end
+  local authored = authored_declarations()
+  -- Keep the full authored rows for stage labels. Reuse the list's detached
+  -- projection for this configuration.
+  if declaration_cache.prepared == nil then
+    declaration_cache.prepared = library_model.prepare_declarations(authored)
+  end
+  local rows, unavailable = library_model.rows(player.force, authored, model_view(view, context),
+    labels or EMPTY_TRANSLATIONS, context, declaration_cache.prepared)
   if type(rows) ~= "table" then return {}, "research" end
   return rows, unavailable
 end
@@ -2051,11 +2078,11 @@ local function update_queue_content(content, player, view)
   if not valid(content) then return end
   local observed = queue_entries(player.force)
   local ids, items = observed or {}, {}
-  local context = DISCOVERY_TREE and context_for(player.force) or nil
+  local context = #ids > 0 and discovery_context(player.force) or nil
   for index, id in ipairs(ids) do
     local technology = known_technology(player, id)
     local name
-    if DISCOVERY_TREE and not library_model.technology_visible(technology, id, context) then
+    if context and not library_model.technology_visible(technology, id, context) then
       name = {"mir-browser.undiscovered-research"}
     else name = technology and technology.localised_name or id end
     items[index] = {"", tostring(index) .. ". ", name}
@@ -2483,7 +2510,6 @@ end
 -- query edits preserve the existing text field, native focus and caret.
 local function render(player, view, context, preserve_query, observed)
   if not valid(player) or player.connected ~= true then return nil end
-  context = context or context_for(player.force)
   local frame = owned_root(player)
   if valid(frame) and not frame_layout_ready(frame, player, view) then
     remember_location(view, frame)
@@ -2509,8 +2535,7 @@ local function render(player, view, context, preserve_query, observed)
     view.family, selected_family = "mir", family_index(families, "mir") or 1
   end
   if valid(family) then
-    family.items = family_items(families, player)
-    family.selected_index = selected_family
+    update_list_items(family, family_items(families, player), selected_family)
   end
   local visibility = research_filter_control(filters, "visibility")
   if valid(visibility) then visibility.selected_index = view.visibility end
@@ -2524,8 +2549,9 @@ local function render(player, view, context, preserve_query, observed)
   if valid(tabs) then tabs.selected_tab_index = TAB_INDEX[view.tab] or 1 end
   local content = tab_content(frame, view.tab)
   if view.tab == "research" and view.visibility == 3 then
-    update_availability_content(content, player, view, context)
+    update_availability_content(content, player, view, search_context())
   elseif view.tab == "research" then
+    context = context or research_context(player.force)
     local translations = open_translation_cache(player, view)
     dispatch_translations(player, translations)
     local search_pending = view.query ~= "" and translations ~= nil
@@ -2536,7 +2562,7 @@ local function render(player, view, context, preserve_query, observed)
   elseif view.tab == "settings" then
     local translations = open_translation_cache(player, view)
     local labels = translated_labels(translations)
-    update_settings_content(content, view, preserve_query, labels, context)
+    update_settings_content(content, view, preserve_query, labels, search_context())
     dispatch_translations(player, translations)
   else
     -- A closed Research tab must not retain a local catalogue or spend more
@@ -2774,7 +2800,7 @@ function M.on_gui_selection_state_changed(event)
       PREFIX .. "results", PREFIX .. "list_pane", PREFIX .. "research_content", PREFIX .. "research_page", PREFIX .. "tabs", ROOT
     }) then return end
     local view = view_for(player.index)
-    local context = context_for(player.force)
+    local context = research_context(player.force)
     local labels = translated_labels(translation_caches[player.index])
     local rows, unavailable = rows_for(player, view, context, labels)
     local index = element.selected_index
@@ -2794,7 +2820,7 @@ function M.on_gui_selection_state_changed(event)
     })
     if not ordinary and not compact then return end
     local view = view_for(player.index)
-    local detail = selected_detail(player, view, context_for(player.force),
+    local detail = selected_detail(player, view, research_context(player.force),
       translated_labels(translation_caches[player.index]))
     local index = whole_option(element.selected_index, 1, 512)
     if index then open_recipe_entry(player, detail, index) end
@@ -2806,7 +2832,7 @@ function M.on_gui_selection_state_changed(event)
     if groups == nil then return end
     local view = view_for(player.index)
     local translations = translated_labels(translation_caches[player.index])
-    local context = context_for(player.force)
+    local context = search_context()
     local visible = {}
     for _, group in ipairs(groups) do
       if group.scope == view.settings_scope and setting_search_matches(group, view.settings_query, translations,
@@ -2817,7 +2843,7 @@ function M.on_gui_selection_state_changed(event)
     local group = visible[element.selected_index]
     if group == nil then return end
     view.setting_selected = group.key
-    render(player, view, context)
+    render(player, view)
   elseif element.name == PREFIX .. "queue_list" then
     if not owns_element(player, element, {
       PREFIX .. "queue_list", PREFIX .. "queue_content", PREFIX .. "tabs", ROOT
@@ -2959,7 +2985,7 @@ function M.on_gui_click(event)
     local view = view_for(player.index)
     local selected = technology_id(view.selected)
     if selected == nil then return end
-    local rows = rows_for(player, view, context_for(player.force), translated_labels(translation_caches[player.index]))
+    local rows = rows_for(player, view, research_context(player.force), translated_labels(translation_caches[player.index]))
     local row
     for _, candidate in ipairs(rows) do if candidate.id == selected then row = candidate; break end end
     local setting = row and row.cap_setting
@@ -3000,7 +3026,7 @@ function M.on_gui_click(event)
   if technologies == nil then return end
   local ok, technology = pcall(function() return technologies[selected] end)
   if not ok or not valid(technology) then return end
-  if DISCOVERY_TREE and not library_model.technology_visible(technology, selected, context_for(player.force)) then return end
+  if DISCOVERY_TREE and not library_model.technology_visible(technology, selected, discovery_context(player.force)) then return end
   if destroy_frame(player, view) then discard_translation_cache(player.index) end
   if type(player.open_technology_gui) == "function" then player.open_technology_gui(technology) end
 end
@@ -3333,6 +3359,7 @@ function M.on_configuration_changed()
   reconnect_translation_caches()
   declaration_cache = nil
   stage_annotation_cache = nil
+  recipe_search_cache = nil
   setting_groups_cache = nil
   setting_prototype_cache = nil
   local legacy = legacy_browser_state()
@@ -3417,6 +3444,7 @@ end
 -- authored catalogue, GUI or request is touched during load/client catch-up.
 function M.on_load()
   reconnect_translation_caches()
+  recipe_search_cache = nil
 end
 
 -- Read-only on-load-safe decision. Do not call ensure_state here: malformed or

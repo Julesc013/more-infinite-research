@@ -1,10 +1,15 @@
 -- Validate native worker queue observations and retain research terms while
 -- the source copy is available. Factorio can discard work during conversion.
+local native_queue = require("research.native_research_queue")
+local worker_contract = require("research.worker_storage_contract")
 local M = {key="mir_worker_storage_engine_checkpoint", source_base="1.1.110",
   legacy_mir="4.7.20002", canonical_worker="worker-robots-storage-4", ordinary_worker="mir-worker-storage-default-4"}
 local MIR, WORKER, ORDINARY = "more-infinite-research", M.canonical_worker, M.ordinary_worker
 M.preparation_mod, M.preparation_version = "mir-worker-storage-preparation", "0.1.0"
 local LEGACY_BASE, LEGACY_SE = "2.0.77", "0.7.57"
+local SPACE_AGE_ENGINE_MODS = {base=true, ["elevated-rails"]=true, quality=true, recycler=true, ["space-age"]=true}
+M.published_space_age = "published473-space-age"
+M.published_space_age_mir = "4.7.21003"
 
 local function require_frame(condition, reason)
   if not condition then error("MIR worker engine upgrade: " .. reason .. ". Keep the original save.", 0) end
@@ -31,23 +36,11 @@ function M.valid_progress(value)
   return type(value) == "number" and value >= 0 and value < 1
 end
 
--- A short read must never be saved or applied as an empty or truncated queue.
 function M.native_queue(force)
-  local queue = force.research_queue
-  if type(queue) ~= "table" then return nil, "native queue is unavailable" end
-  local length, count = #queue, 0
-  if length > 1000 then return nil, "unsupported native queue" end
-  for index in pairs(queue) do
-    if type(index) ~= "number" or index < 1 or index > length or index % 1 ~= 0 then
-      return nil, "incomplete native queue"
-    end
-    count = count + 1
-  end
-  if count ~= length then return nil, "incomplete native queue" end
-  return queue
+  return native_queue.validate(force.research_queue, 1000)
 end
 
-local function work_terms(technology)
+function M.work_terms(technology)
   local terms = {technology.research_unit_count, technology.research_unit_energy}
   require_frame(type(terms[1]) == "number" and terms[1] > 0 and type(terms[2]) == "number" and terms[2] > 0,
     "native research price or time is unavailable on " .. technology.name)
@@ -70,12 +63,12 @@ local function worker_terms(technology)
   require_frame(effect and effect.type == "worker-robot-storage" and type(effect.modifier) == "number"
     and prototype.max_level == 4294967295 and technology.level >= 4 and not technology.researched,
     "the public worker is not an infinite native worker4")
-  local terms = work_terms(technology)
+  local terms = M.work_terms(technology)
   terms[#terms + 1] = effect.modifier
   return terms
 end
 
-function M.capture(read_saved_progress, identity)
+function M.capture(read_saved_progress, identity, preserve_flags)
   identity = identity or WORKER
   local saved = {schema=1, tick=game.tick, was_paused=game.tick_paused, mir=script.active_mods[MIR], forces={}}
   for _, force in pairs(game.forces) do
@@ -92,7 +85,7 @@ function M.capture(read_saved_progress, identity)
       require_frame(M.valid_progress(prior), "invalid native queued progress")
       queue[index], parked[name] = name, prior
       if name ~= identity and (prior > 0 or current and current.name == name and fraction > 0) then
-        paid[name] = {level=technology.level, terms=work_terms(technology)}
+        paid[name] = {level=technology.level, terms=M.work_terms(technology)}
       end
     end
     local worker_progress = read_saved_progress(force, worker) or 0
@@ -101,12 +94,33 @@ function M.capture(read_saved_progress, identity)
     saved.forces[force.index] = {name=force.name, bonus=force.worker_robots_storage_bonus,
       level=worker.level, terms=terms, saved_progress=worker_progress,
       queue=queue, queued_saved=parked, current_progress=fraction, paid=paid}
-    if identity == ORDINARY then
+    if identity == ORDINARY or preserve_flags then
       saved.forces[force.index].enabled = worker.enabled
       saved.forces[force.index].visible = worker.visible_when_disabled
     end
   end
   require_frame(next(saved.forces) ~= nil, "no force research was observed")
+  return saved
+end
+
+local SPACE_AGE_WORKER_SETTINGS = {
+  enabled="enable", base_cost="cost-base", linear_increment="cost-linear-increment",
+  growth_factor="cost-growth", max_level="max-level", research_time="research-time",
+  effect_percent="effect-per-level",
+}
+
+function M.capture_published_space_age(read_saved_progress)
+  local saved = M.capture(read_saved_progress, WORKER, true)
+  saved.purpose = M.published_space_age
+  saved.fingerprint = worker_contract.fingerprint(prototypes.technology[WORKER])
+  saved.settings = {}
+  for key, suffix in pairs(SPACE_AGE_WORKER_SETTINGS) do
+    local setting = settings.startup["mir-" .. suffix .. "-worker-robots-storage"]
+    local value = setting and setting.value
+    require_frame(key == "enabled" and type(value) == "boolean"
+      or key ~= "enabled" and worker_contract.finite(value), "the old worker setting is unavailable: " .. suffix)
+    saved.settings[key] = value
+  end
   return saved
 end
 
@@ -155,16 +169,37 @@ function M.register_source()
   end)
 end
 
-function M.matches_preparation_selection(active, original)
-  if type(original) ~= "table" then return false end
+function M.legacy_preparation_profile(original)
+  if type(original) ~= "table" or getmetatable(original) ~= nil or original[M.preparation_mod] ~= nil then return nil end
+  if original[MIR] == M.legacy_mir and original.base == LEGACY_BASE and original["space-exploration"] == LEGACY_SE then
+    return "published472-space-exploration"
+  end
+  if original[MIR] ~= M.published_space_age_mir or (original.base ~= "2.1.24" and original.base ~= "2.1.25")
+      or original["space-exploration"] ~= nil then return nil end
+  for name in pairs(SPACE_AGE_ENGINE_MODS) do
+    if original[name] ~= original.base then return nil end
+  end
+  return M.published_space_age
+end
+
+local function advances_space_age_patch(active, original)
+  return type(original) == "table" and original.base == "2.1.24" and active.base == "2.1.25"
+end
+
+local function matches_preparation_selection(active, original, patch_upgrade)
+  if M.legacy_preparation_profile(original) == nil then return false end
   for name, version in pairs(original) do
-    if name ~= MIR and active[name] ~= version then return false end
+    local expected = patch_upgrade and SPACE_AGE_ENGINE_MODS[name] and active.base or version
+    if name ~= MIR and active[name] ~= expected then return false end
   end
-  for name, version in pairs(active) do
-    if name ~= MIR and name ~= M.preparation_mod and original[name] ~= version then return false end
+  for name in pairs(active) do
+    if name ~= MIR and name ~= M.preparation_mod and original[name] == nil then return false end
   end
-  return original[MIR] == M.legacy_mir and original.base == LEGACY_BASE
-    and original["space-exploration"] == LEGACY_SE and original[M.preparation_mod] == nil
+  return true
+end
+
+function M.matches_preparation_selection(active, original)
+  return matches_preparation_selection(active, original, false)
 end
 
 local function preparation_snapshot(active)
@@ -176,11 +211,16 @@ end
 function M.read_legacy_preparation(event, target)
   local changes = type(event) == "table" and event.mod_changes
   local change = type(changes) == "table" and changes[MIR]
-  if target.id ~= "f200" or type(change) ~= "table" or change.old_version ~= M.legacy_mir then return nil end
+  if type(change) ~= "table" then return nil end
+  local space_age = target.id == "f210" and change.old_version == M.published_space_age_mir
+  if not space_age and (target.id ~= "f200" or change.old_version ~= M.legacy_mir) then return nil end
   local active = script.active_mods
   if active[M.preparation_mod] == nil then return nil end
   local saved = preparation_snapshot(active)
-  require_frame(type(saved) == "table" and saved.formula ~= nil and M.matches_preparation_selection(active, saved.source_mods),
+  local prepared = type(saved) == "table" and (space_age and saved.purpose == M.published_space_age
+    or not space_age and saved.formula ~= nil and saved.purpose ~= M.published_space_age)
+  require_frame(prepared and matches_preparation_selection(active, saved.source_mods,
+      space_age and advances_space_age_patch(active, saved.source_mods)),
     "the worker preparation is missing or its mod selection changed")
   return saved
 end
@@ -226,9 +266,33 @@ function M.claim(saved, event, target)
   local changes = type(event) == "table" and event.mod_changes
   local base = type(changes) == "table" and changes.base
   local mir = type(changes) == "table" and changes[MIR]
-  local matching_package = target.id == "f200" and active.base == target.minimum_base
-    and type(mir) == "table" and mir.old_version == saved.mir and mir.new_version == active[MIR]
+  local matching_mir = type(mir) == "table" and mir.old_version == saved.mir and mir.new_version == active[MIR]
     and active[MIR] == target.distribution_version
+  if saved.purpose == M.published_space_age then
+    local original = saved.source_mods
+    local patch_upgrade = advances_space_age_patch(active, original)
+    require_frame(target.id == "f210" and matching_mir and saved.mir == M.published_space_age_mir
+      and getmetatable(event) == nil and getmetatable(changes) == nil
+      and type(event.mod_startup_settings_changed) == "boolean"
+      and M.legacy_preparation_profile(original) == M.published_space_age
+      and matches_preparation_selection(active, original, patch_upgrade)
+      and saved.formula == nil and saved.native_credit_source == nil,
+      "open the prepared Space Age copy with its matching engine and mod selection")
+    if patch_upgrade then
+      for name in pairs(SPACE_AGE_ENGINE_MODS) do
+        require_frame(changes[name] ~= nil, "the prepared Space Age copy has a different mod-change event")
+      end
+    end
+    for name, change in pairs(changes) do
+      local previous = patch_upgrade and SPACE_AGE_ENGINE_MODS[name] and original[name] or active[name]
+      require_frame(type(change) == "table" and getmetatable(change) == nil and (name == MIR
+        or active[name] ~= nil and change.old_version == previous and change.new_version == active[name]),
+        "the prepared Space Age copy has a different mod-change event")
+    end
+    require_fresh(saved)
+    return nil
+  end
+  local matching_package = target.id == "f200" and active.base == target.minimum_base and matching_mir
   if saved.formula ~= nil then
     require_frame(matching_package and saved.mir == M.legacy_mir and active["space-exploration"] == LEGACY_SE
       and event.mod_startup_settings_changed == false and type(saved.formula) == "string"
@@ -254,7 +318,7 @@ end
 
 -- Only zero or absent work may be supplied by the paused source. Any surviving
 -- nonzero progress, force state or queue order has to corroborate that source.
-function M.restore_frame(saved, force, native, equal, planned_bonus)
+function M.restore_frame(saved, force, native, equal, planned_bonus, plan_recipes)
   local row = saved.forces[force.index]
   require_frame(type(row) == "table" and row.name == force.name
     and row.level == native.next_level and not native.researched,
@@ -265,11 +329,43 @@ function M.restore_frame(saved, force, native, equal, planned_bonus)
     and type(row.paid) == "table" and #row.queue <= 1000
     and M.valid_progress(row.current_progress) and M.valid_progress(row.saved_progress),
     "invalid prepared queue or progress on " .. force.name)
-  if saved.formula ~= nil then
+  local space_age = saved.purpose == M.published_space_age
+  if space_age then
+    require_frame(type(row.enabled) == "boolean" and type(row.visible) == "boolean"
+      and row.enabled == native.enabled and row.visible == native.visible,
+      "prepared worker enablement or visibility changed on " .. force.name)
+  end
+  local same_engine = space_age or saved.formula ~= nil
+  local transfers
+  if same_engine then
     -- The same engine can corroborate the entire checkpoint. Missing work
     -- does not get the restoration allowance used across the 1.1 boundary.
-    require_frame(native.saved_progress == row.saved_progress and native.current_progress == row.current_progress
-      and equal(row.queue, native.queue) and equal(row.queued_saved, native.queued_saved),
+    if saved.mir == M.legacy_mir and saved.native_credit_source ~= nil then
+      transfers = plan_recipes and plan_recipes(saved, row, force, equal, require_frame)
+      -- An unchanged fraction, including zero for queued research, does not
+      -- establish that the original force's native quote survived.
+      for name, paid in pairs(row.paid) do
+        local technology = force.technologies[name]
+        local count = type(paid) == "table" and type(paid.terms) == "table" and paid.terms[1]
+        require_frame(type(count) == "number" and count > 0 and count % 1 == 0
+          and technology and paid.level == technology.level
+          and (count == technology.research_unit_count or transfers and transfers[name]),
+          "prepared research price changed on " .. force.name .. ": " .. name)
+      end
+    end
+    local head = transfers and transfers[row.queue[1]]
+    local observed_saved = native.queued_saved
+    if transfers then
+      observed_saved = {}
+      for name, value in pairs(native.queued_saved) do
+        local transfer = transfers[name]
+        observed_saved[name] = transfer and native_queue.matches_paid_progress(row.queued_saved[name], value, transfer)
+          and row.queued_saved[name] or value
+      end
+    end
+    require_frame(native.saved_progress == row.saved_progress
+      and native_queue.matches_paid_progress(row.current_progress, native.current_progress, head)
+      and equal(row.queue, native.queue) and equal(row.queued_saved, observed_saved),
       "same-engine checkpoint progress or queue changed on " .. force.name)
   end
   require_frame(native.saved_progress == 0 or native.saved_progress == row.saved_progress,
@@ -285,24 +381,29 @@ function M.restore_frame(saved, force, native, equal, planned_bonus)
     if name == WORKER then occurrences = occurrences + 1 end
     local active = name == row.queue[1] and row.current_progress or parked
     local native_parked = technology.saved_progress
-    require_frame(native_parked == 0 or native_parked == parked or native_parked == active,
+    local transfer = transfers and transfers[name]
+    require_frame(native_parked == 0 or native_queue.matches_paid_progress(parked, native_parked, transfer)
+      or native_queue.matches_paid_progress(active, native_parked, transfer),
       "surviving queued research changed on " .. force.name)
     if native.current == name then
-      require_frame(native.current_progress == 0 or native.current_progress == active,
+      require_frame(native.current_progress == 0 or native_queue.matches_paid_progress(active, native.current_progress, transfer),
         "surviving active research changed on " .. force.name)
     end
-    if name ~= WORKER and (parked > 0 or active > 0) and worker_queued then
+    if name ~= WORKER and not transfer and (parked > 0 or active > 0) and (worker_queued or space_age) then
       local paid = row.paid[name]
       require_frame(type(paid) == "table" and paid.level == technology.level
-        and equal(paid.terms, work_terms(technology)), "queued research price changed on " .. force.name .. ": " .. name)
+        and equal(paid.terms, M.work_terms(technology)), "queued research price changed on " .. force.name .. ": " .. name)
     end
   end
   require_frame(index == #native.queue + 1, "surviving queue order changed on " .. force.name)
-  if occurrences == 0 then
+  if occurrences == 0 and not transfers then
     require_frame(not queue_changed and native.current_progress == row.current_progress
       and equal(native.queued_saved, row.queued_saved), "unrelated native research changed on " .. force.name)
   end
-  if saved.formula ~= nil then return native end
+  if same_engine then
+    if transfers then native.prepared_recipe_transfers = transfers end
+    return native
+  end
   local restored = {}
   for key, value in pairs(native) do restored[key] = value end
   restored.saved_progress, restored.occurrences = row.saved_progress, occurrences
@@ -346,7 +447,7 @@ function M.restore_addon_change_frame(saved, force, native, holder, equal, plann
     if name ~= ORDINARY and (parked > 0 or native.current == name and native.current_progress > 0) then
       local technology = force.technologies[name]
       require_frame(type(paid) == "table" and technology and technology.level == paid.level
-        and equal(paid.terms, work_terms(technology)),
+        and equal(paid.terms, M.work_terms(technology)),
         "prepared queued research terms changed on " .. force.name .. ": " .. name)
     end
   end

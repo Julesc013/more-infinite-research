@@ -113,7 +113,7 @@ $artifactRootDefinitions = @(@(
   # file in a copied repo/source fixture.  The contents are still walked once
   # no-follow before that exact leaf can be selected for deletion.
   [pscustomobject]@{ relative_path = 'build/tests'; artifact_type = 'test'; direct_children_only = $false; excluded_child_names = @(); non_pinning_custody_markers = @(); check_tracked_reference = $false; canonical_guid_leaf_only = $false; canonical_guid_run_boundary = $true; scan_descendant_custody = $true },
-  [pscustomobject]@{ relative_path = 'build/packages'; artifact_type = 'package'; direct_children_only = $true; excluded_child_names = @('development-contracts'); non_pinning_custody_markers = @(); check_tracked_reference = $false; canonical_guid_leaf_only = $false; canonical_guid_run_boundary = $false; scan_descendant_custody = $false },
+  [pscustomobject]@{ relative_path = 'build/packages'; artifact_type = 'package'; direct_children_only = $true; excluded_child_names = @('development-contracts'); non_pinning_custody_markers = @(); check_tracked_reference = $true; canonical_guid_leaf_only = $false; canonical_guid_run_boundary = $false; scan_descendant_custody = $false },
   # Development-contract package expansion is an implementation detail of one
   # deterministic test.  Its only disposable children are the 32-hex run
   # directories created by that test; report every other child, but never

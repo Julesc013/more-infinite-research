@@ -25,6 +25,10 @@ on:
         options:
           - Compose
           - Execute
+      windows_player_report:
+        description: Optional compatibility check for the Windows PowerShell 5.1 launcher
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,7 +37,7 @@ jobs:
   verification-plan:
     name: verification-plan
     if: github.event_name != 'workflow_dispatch' || inputs.native_case != 'worker-storage-finite-four'
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     outputs:
       plan_artifact: ${{ steps.artifact.outputs.plan_artifact }}
       plan_sha256: ${{ steps.bind.outputs.plan_sha256 }}
@@ -119,7 +123,7 @@ jobs:
     name: host-controls
     needs: verification-plan
     if: github.event_name != 'workflow_dispatch' || inputs.native_case != 'worker-storage-finite-four'
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Fetch exact published historical sources
@@ -174,9 +178,12 @@ jobs:
       - name: Select the pinned Python ABI
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
-          python-version: '3.14'
+          python-version: '3.14.7'
           architecture: x64
           check-latest: false
+      - name: Build the historical ZIP compressor for Linux
+        id: zip-compressor
+        uses: ./.github/actions/historical-zip-compressor
       - name: Provision the pinned Lua 5.2 host
         shell: pwsh
         run: |
@@ -185,7 +192,7 @@ jobs:
           $runtime = Join-Path $PWD 'build/tmp/mir5-lua52-runtime'
           New-Item -ItemType Directory -Path $runtime -ErrorAction Stop | Out-Null
           $requirements = Join-Path $runtime 'requirements.txt'
-          [IO.File]::WriteAllText($requirements, "lupa==2.6 --hash=sha256:b74f944fe46c421e25d0f8692aef1e842192f6f7f68034201382ac440ef9ea67`n", [Text.UTF8Encoding]::new($false))
+          [IO.File]::WriteAllText($requirements, "lupa==2.6 --hash=sha256:e8faddd9d198688c8884091173a088a8e920ecc96cda2ffed576a23574c4b3f6`n", [Text.UTF8Encoding]::new($false))
           & $python -m pip --isolated install --disable-pip-version-check --no-cache-dir --no-deps --only-binary=:all: --require-hashes --target $runtime --requirement $requirements
           if ($LASTEXITCODE -ne 0) { throw 'Pinned Lupa installation failed.' }
           $probe = @'
@@ -196,22 +203,26 @@ jobs:
           import lupa
           from lupa import lua52
           assert lupa.__version__ == "2.6"
-          assert Path(lua52.__file__).name == "lua52.cp314-win_amd64.pyd"
+          assert Path(lua52.__file__).name == "lua52.cpython-314-x86_64-linux-gnu.so"
           '@
           & $python -c $probe $runtime
           if ($LASTEXITCODE -ne 0) { throw 'Pinned Lua 5.2 backend probe failed.' }
           "MIR5_LUA_RUNTIME=$runtime" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Run the bound MIR5 host controls
         shell: pwsh
+        env:
+          LD_LIBRARY_PATH: ${{ steps.zip-compressor.outputs.library }}
         run: |
           $ErrorActionPreference = 'Stop'
-          ./tests/Test-MIR5HostControls.ps1 -LuaRuntimeDir $env:MIR5_LUA_RUNTIME
+          python -c "import zlib; assert zlib.ZLIB_RUNTIME_VERSION == '1.3.1.zlib-ng', zlib.ZLIB_RUNTIME_VERSION"
+          if ($LASTEXITCODE -ne 0) { throw 'Historical ZIP compressor is not active.' }
+          ./tests/Test-MIR5HostControls.ps1 -LuaRuntimeDir $env:MIR5_LUA_RUNTIME -ReportAllFailures
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   native-tooling-controls:
     name: native-tooling-controls
     if: github.event_name != 'workflow_dispatch' || inputs.native_case != 'worker-storage-finite-four'
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Fetch exact frozen SE cargo actor source
@@ -236,10 +247,19 @@ jobs:
             'tests/tooling/Test-MIRGunmetalNativeDispatcher.ps1'
             'tests/tooling/Test-MIRGunmetalNativeDispatcherInstall.ps1'
           )
+          $failed = [Collections.Generic.List[string]]::new()
           foreach ($control in $controls) {
+            Write-Output "Running $control"
             & pwsh -NoLogo -NoProfile -File $control
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if ($LASTEXITCODE -ne 0) { $failed.Add($control) }
           }
+          if ($failed.Count -gt 0) { throw "Native tooling controls failed: $($failed -join ', ')" }
+
+  windows-player-report-compatibility:
+    if: github.event_name == 'workflow_dispatch' && inputs.windows_player_report
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Check the player collector under Windows PowerShell 5.1
         shell: powershell
         run: |

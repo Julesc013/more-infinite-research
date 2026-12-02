@@ -22,6 +22,10 @@ param(
   [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedOrdinaryPlayerConfigSha256 = '',
   [string]$PlayerDataPath = '',
   [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedPlayerDataSha256 = '',
+  [string]$LinuxObserverPath = '',
+  [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedLinuxObserverSha256 = '',
+  [string]$LinuxStoragePlanPath = '',
+  [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$LinuxStoragePlanSha256 = '',
   [string]$OutputRoot = '',
   [string]$ActiveModsObserver = '',
   [ValidateRange(1,300)][int]$TimeoutSeconds = 300,
@@ -33,7 +37,8 @@ param(
   [double]$AaAbsoluteToleranceSeconds = 0,
   [double]$AaRelativeTolerancePercent = 0,
   [double]$ControlRegressionToleranceSeconds = 0,
-  [double]$MinimumMirAddedTimeReductionPercent = 0
+  [double]$MinimumMirAddedTimeReductionPercent = 0,
+  [AllowNull()][IO.FileStream]$LibraryLock = $null
 )
 
 Set-StrictMode -Version Latest
@@ -250,6 +255,14 @@ function Get-MIR5MenuPreflight {
   } else {
     Test-MIR5MenuRequiredInput -Name 'PlayerDataPath' -Path $PlayerDataPath -Hash $ExpectedPlayerDataSha256 -Missing $missing
   }
+  if(($IsLinux -and $Execute) -or $LinuxObserverPath -or $ExpectedLinuxObserverSha256){
+    Test-MIR5MenuRequiredInput -Name 'LinuxObserverPath' -Path $LinuxObserverPath -Hash $ExpectedLinuxObserverSha256 -Missing $missing
+    if(-not $IsLinux){$missing.Add([ordered]@{name='LinuxObserverPath';reason='linux-execution-required'})}
+  }
+  if($LinuxStoragePlanPath -or $LinuxStoragePlanSha256){
+    Test-MIR5MenuRequiredInput -Name 'LinuxStoragePlanPath' -Path $LinuxStoragePlanPath -Hash $LinuxStoragePlanSha256 -Missing $missing
+    if(-not $IsLinux){$missing.Add([ordered]@{name='LinuxStoragePlanPath';reason='linux-execution-required'})}
+  }
   if([string]::IsNullOrWhiteSpace($OutputRoot)) {
     $missing.Add([ordered]@{name='OutputRoot'; reason='path-required'})
   }
@@ -275,6 +288,7 @@ function Get-MIR5MenuPreflight {
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $repo 'tools/lib/validation/ImmutableInputStaging.ps1')
 . (Join-Path $repo 'tools/lib/validation/DirectLibraryStartupMeasurement.ps1')
+if ($IsLinux) { . (Join-Path $repo 'tools/lib/compatibility/NativeArchiveLease.ps1') }
 
 function Assert-MIR5MenuComparison {
   param([bool]$Condition, [string]$Code)
@@ -311,7 +325,7 @@ function Read-MIR5MenuArchive {
 }
 
 function Enter-MIR5MenuLibrarySwapLock {
-  param([string]$LibraryDirectory, [int]$WaitMilliseconds)
+  param([string]$LibraryDirectory, [int]$WaitMilliseconds, [AllowNull()][IO.FileStream]$LibraryLock)
   Assert-MIRLibraryIdle -WaitMilliseconds $WaitMilliseconds
   $library = (Resolve-Path -LiteralPath $LibraryDirectory).Path
   Assert-MIRLibraryPath $library
@@ -319,16 +333,33 @@ function Enter-MIR5MenuLibrarySwapLock {
   Assert-MIR5MenuComparison (-not(Test-Path -LiteralPath $journal)) 'library-active-profile'
   $lockPath = Join-Path $library '.mir-library.lock'
   if(Test-Path -LiteralPath $lockPath) { Assert-MIRLibraryPath $lockPath }
-  try { $lock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
-  catch { throw '[mir5-menu-library-busy]' }
+  if($null -eq $LibraryLock) {
+    try { $lock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
+    catch { throw '[mir5-menu-library-busy]' }
+  } else {
+    Assert-MIRBorrowedLibraryLock -Lock $LibraryLock -LockPath $lockPath
+    $lock = $LibraryLock
+  }
   try {
     Assert-MIRLibraryIdle -WaitMilliseconds $WaitMilliseconds
     Assert-MIR5MenuComparison (-not(Test-Path -LiteralPath $journal)) 'library-active-profile'
     return $lock
   } catch {
-    $lock.Dispose()
+    if($null -eq $LibraryLock) { $lock.Dispose() }
     throw
   }
+}
+
+function Test-MIR5MenuStagedReplay {
+  param([string]$LibraryDirectory, [AllowNull()][IO.FileStream]$LibraryLock, [string]$ReplayPath)
+  if (-not $IsLinux -or $null -eq $LibraryLock) { return $false }
+  $journal = Join-Path $LibraryDirectory '.mir-library-preview-archive.json'
+  if (-not (Test-Path -LiteralPath $journal)) { return $false }
+  $lease = Get-MIRNativeArchiveLeaseRecord -Path $journal
+  if (-not $lease.Contains('move_staged_archives') -or $lease.move_staged_archives -cne $true) { return $false }
+  $leaseRoot = [IO.Path]::GetFullPath($lease.output_root).TrimEnd('/') + '/'
+  Assert-MIR5MenuComparison ([IO.Path]::GetFullPath($ReplayPath).StartsWith($leaseRoot,[StringComparison]::Ordinal)) 'lease-replay-source'
+  return $true
 }
 
 function Invoke-MIR5MenuReplaySwap {
@@ -338,7 +369,8 @@ function Invoke-MIR5MenuReplaySwap {
     [Parameter(Mandatory)]$Replay,
     [int]$WaitMilliseconds,
     [Parameter(Mandatory)][scriptblock]$Action,
-    [Parameter(Mandatory)][string]$RecordRoot
+    [Parameter(Mandatory)][string]$RecordRoot,
+    [AllowNull()][IO.FileStream]$LibraryLock
   )
   $library = (Resolve-Path -LiteralPath $LibraryDirectory).Path
   Assert-MIR5MenuComparison ([IO.Path]::GetDirectoryName([string]$Published.path) -ceq $library) 'published-library-location'
@@ -362,12 +394,30 @@ function Invoke-MIR5MenuReplaySwap {
   }
   [IO.File]::WriteAllText($journalPath, ($record | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
 
+  if (Test-MIR5MenuStagedReplay -LibraryDirectory $library -LibraryLock $LibraryLock -ReplayPath $Replay.path) {
+    $null = Enter-MIR5MenuLibrarySwapLock -LibraryDirectory $library -WaitMilliseconds $WaitMilliseconds -LibraryLock $LibraryLock
+    $record.retained_library_path = $null
+    $record.published_staging_path = $Replay.path
+    try {
+      $sample = Invoke-MIRNativeArchiveLeaseReplay -LibraryDirectory $library -LibraryLock $LibraryLock -Published $Published -Replay $Replay -Action $Action -WaitMilliseconds $WaitMilliseconds
+      $record.status = 'restored'
+      $record.restored = $true
+    } catch {
+      $record.status = 'lease-replay-failed'
+      $record.restore_error = $_.Exception.Message
+      throw
+    } finally {
+      [IO.File]::WriteAllText($journalPath, ($record | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
+    }
+    return [pscustomobject][ordered]@{sample=$sample;swap=$record;swap_record=[IO.Path]::GetFileName($journalPath)}
+  }
+
   $publishedMoved = $false
   $replayInstalled = $false
   $stageError = $null
   $lock = $null
   try {
-    $lock = Enter-MIR5MenuLibrarySwapLock -LibraryDirectory $library -WaitMilliseconds $WaitMilliseconds
+    $lock = Enter-MIR5MenuLibrarySwapLock -LibraryDirectory $library -WaitMilliseconds $WaitMilliseconds -LibraryLock $LibraryLock
     Assert-MIR5MenuComparison (-not(Test-Path -LiteralPath $retained)) 'swap-retained-path'
     Assert-MIR5MenuComparison (Test-Path -LiteralPath $Published.path -PathType Leaf) 'published-missing-before-swap'
     Assert-MIR5MenuComparison (Test-Path -LiteralPath $Replay.path -PathType Leaf) 'replay-missing-before-swap'
@@ -382,7 +432,7 @@ function Invoke-MIR5MenuReplaySwap {
     [IO.File]::WriteAllText($journalPath, ($record | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
   } catch { $stageError = $_ }
   finally {
-    if($null -ne $lock) { $lock.Dispose() }
+    if($null -ne $lock -and $null -eq $LibraryLock) { $lock.Dispose() }
   }
 
   $actionResult = $null
@@ -394,7 +444,7 @@ function Invoke-MIR5MenuReplaySwap {
     $restoreLock = $null
     try {
       if($publishedMoved -or $replayInstalled) {
-        $restoreLock = Enter-MIR5MenuLibrarySwapLock -LibraryDirectory $library -WaitMilliseconds $WaitMilliseconds
+        $restoreLock = Enter-MIR5MenuLibrarySwapLock -LibraryDirectory $library -WaitMilliseconds $WaitMilliseconds -LibraryLock $LibraryLock
         if($replayInstalled) {
           Assert-MIR5MenuComparison (Test-Path -LiteralPath $Published.path -PathType Leaf) 'replay-missing-before-restore'
           $null = Assert-MIR5MenuSha256 -Path $Published.path -Expected $Replay.sha256 -Code 'replay-before-restore'
@@ -421,7 +471,7 @@ function Invoke-MIR5MenuReplaySwap {
       throw
     } finally {
       [IO.File]::WriteAllText($journalPath, ($record | ConvertTo-Json -Depth 12), [Text.UTF8Encoding]::new($false))
-      if($null -ne $restoreLock) { $restoreLock.Dispose() }
+      if($null -ne $restoreLock -and $null -eq $LibraryLock) { $restoreLock.Dispose() }
     }
   }
   [pscustomobject][ordered]@{sample=$actionResult;swap=$record;swap_record=[IO.Path]::GetFileName($journalPath)}
@@ -491,6 +541,15 @@ function Invoke-MIR5MenuHostSwapSelfTest {
       Assert-MIR5MenuComparison $lockFailureObserved 'host-lock-failure-not-observed'
       Assert-MIR5MenuComparison ((Get-MIRImmutableInputSha256 -Path $publishedPath) -ceq $published.sha256) 'host-lock-published-mutated'
       Assert-MIR5MenuComparison ((Get-MIRImmutableInputSha256 -Path $replayPath) -ceq $replay.sha256) 'host-lock-replay-mutated'
+
+      $observeBorrowed = {
+        if([IO.File]::ReadAllText($publishedPath) -cne 'replay-bytes') { throw '[mir5-menu-host-borrowed-replay-not-visible]' }
+        return -not $held.SafeFileHandle.IsClosed
+      }.GetNewClosure()
+      $borrowed = Invoke-MIR5MenuReplaySwap -LibraryDirectory $library -Published $published -Replay $replay -WaitMilliseconds 0 -Action $observeBorrowed -RecordRoot $records -LibraryLock $held
+      Assert-MIR5MenuComparison ($borrowed.sample -and $borrowed.swap.restored -and -not $held.SafeFileHandle.IsClosed) 'host-borrowed-lock-ownership'
+      Assert-MIR5MenuComparison ((Get-MIRImmutableInputSha256 -Path $publishedPath) -ceq $published.sha256) 'host-borrowed-published-not-restored'
+      Assert-MIR5MenuComparison ((Get-MIRImmutableInputSha256 -Path $replayPath) -ceq $replay.sha256) 'host-borrowed-replay-not-restored'
     } finally {
       $held.Dispose()
     }
@@ -501,6 +560,7 @@ function Invoke-MIR5MenuHostSwapSelfTest {
       status = 'passed'
       action_failure_restored = $true
       busy_lock_refused_without_mutation = $true
+      borrowed_lock_remained_owned_after_restore = $true
       claims = [ordered]@{native_execution=$false;performance_measurement=$false;performance_comparison=$false;release_qualification=$false}
     }
   } finally {
@@ -548,7 +608,7 @@ function Invoke-MIR5MenuComparisonSample {
   $menuSampleCommand = Get-Command -Name Invoke-MIRDirectLibraryResponsiveMenuSample -CommandType Function -ErrorAction Stop
   $invoke = {
     param($Archive)
-    & $menuSampleCommand -RepoRoot $Inputs.repo -FactorioBin $Inputs.factorio.path -LibraryDirectory $Inputs.library -EngineDataDirectory $Inputs.engine_data -BaseRows $Inputs.base_rows -RunRoot $runRoot -WriteDataRoot $WriteDataRoot -Label ([string]$PlanRow.label) -Resources $Context -MirArchive $Archive -TimeoutSeconds $Inputs.timeout_seconds -OrdinaryPlayerConfig $OrdinaryPlayerConfig -OrdinaryMenuPreparation $OrdinaryMenuPreparation -ActiveModsObserver $Inputs.active_mods_observer
+    & $menuSampleCommand -RepoRoot $Inputs.repo -FactorioBin $Inputs.factorio.path -LibraryDirectory $Inputs.library -EngineDataDirectory $Inputs.engine_data -BaseRows $Inputs.base_rows -RunRoot $runRoot -WriteDataRoot $WriteDataRoot -Label ([string]$PlanRow.label) -Resources $Context -MirArchive $Archive -TimeoutSeconds $Inputs.timeout_seconds -OrdinaryPlayerConfig $OrdinaryPlayerConfig -OrdinaryMenuPreparation $OrdinaryMenuPreparation -ActiveModsObserver $Inputs.active_mods_observer -MenuActor $Inputs.menu_actor -LibraryLock $Inputs.library_lock
   }.GetNewClosure()
   if($PlanRow.arm -ceq 'control-without-mir') {
     return [pscustomobject][ordered]@{sample=(& $invoke $null); swap=$null; swap_record=$null}
@@ -560,7 +620,7 @@ function Invoke-MIR5MenuComparisonSample {
   if($PlanRow.arm -ceq 'replay') {
     $archive = [pscustomobject]@{version=$Inputs.replay.version}
     $action = { & $invoke $archive }.GetNewClosure()
-    return Invoke-MIR5MenuReplaySwap -LibraryDirectory $Inputs.library -Published $Inputs.published -Replay $Inputs.replay -WaitMilliseconds $Inputs.library_idle_wait_milliseconds -Action $action -RecordRoot $RecordRoot
+    return Invoke-MIR5MenuReplaySwap -LibraryDirectory $Inputs.library -Published $Inputs.published -Replay $Inputs.replay -WaitMilliseconds $Inputs.library_idle_wait_milliseconds -Action $action -RecordRoot $RecordRoot -LibraryLock $Inputs.library_lock
   }
   if($PlanRow.arm -ceq 'candidate-mir5') {
     $archive = [pscustomobject]@{version=$Inputs.candidate.version}
@@ -580,7 +640,9 @@ try {
   Assert-MIR5MenuComparison (Test-Path -LiteralPath $healthScript -PathType Leaf) 'development-health-script'
   $health = & $healthScript -RepoRoot $repo -Mode Report -AsJson -MaxScanSeconds 1 -MaxEntriesPerRoot 100 | ConvertFrom-Json -Depth 32
   Assert-MIR5MenuComparison ($null -ne $health -and $null -ne $health.disk) 'development-health'
-  Assert-MIR5MenuComparison ([int]$health.disk.free_mib -ge [int]$health.disk.minimum_free_mib) 'development-health-free-space'
+  if(-not $LinuxStoragePlanPath){
+    Assert-MIR5MenuComparison ([int]$health.disk.free_mib -ge [int]$health.disk.minimum_free_mib) 'development-health-free-space'
+  }
   Assert-MIR5MenuComparison ([string]$health.disk.build_budget_observation -notmatch '^over-budget') 'development-health-build-space'
   Assert-MIR5MenuComparison ([string]$health.disk.dist_budget_observation -notmatch '^over-budget') 'development-health-dist-space'
   $developmentHealth = [ordered]@{
@@ -593,6 +655,9 @@ try {
 
   $library = (Resolve-Path -LiteralPath $ArchiveLibrary).Path
   Assert-MIRLibraryPath $library
+  if($null -ne $LibraryLock) {
+    Assert-MIRBorrowedLibraryLock -Lock $LibraryLock -LockPath (Join-Path $library '.mir-library.lock')
+  }
   $profile = (Resolve-Path -LiteralPath $ProfilePath).Path
   $null = Assert-MIR5MenuSha256 -Path $profile -Expected $ExpectedProfileSha256 -Code 'profile-sha256'
   $profileRaw = (Get-Content -LiteralPath $profile -Raw).TrimStart([char]0xFEFF) | ConvertFrom-Json -AsHashtable
@@ -604,6 +669,18 @@ try {
   $engine = Get-MIRDirectLibraryStartupEngineIdentity -FactorioBin $FactorioBin -EngineDataDirectory $engineData
   Assert-MIR5MenuComparison ($engine.sha256 -ceq $ExpectedFactorioSha256.ToUpperInvariant()) 'factorio-sha256'
   Assert-MIR5MenuComparison ($engine.base_version -ceq $ExpectedEngineVersion) 'engine-version'
+  $linuxObserver = $null
+  if($IsLinux){
+    $observerPath = (Resolve-Path -LiteralPath $LinuxObserverPath).Path
+    Assert-MIR5MenuComparison ((Get-Item -LiteralPath $observerPath).Length -le 32KB) 'linux-observer-size'
+    $observerBytes = [IO.File]::ReadAllBytes($observerPath)
+    $observerSha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($observerBytes))
+    Assert-MIR5MenuComparison ($observerSha -ceq $ExpectedLinuxObserverSha256.ToUpperInvariant()) 'linux-observer-sha256'
+    $definition = [Text.Encoding]::UTF8.GetString($observerBytes) | ConvertFrom-Json -AsHashtable
+    Assert-MIR5MenuComparison ($definition.kind-ceq'MIRLinuxResponsiveMenuObserverV1'-and $definition.engine_sha256-ceq$engine.sha256) 'linux-observer-engine'
+    $linuxObserver = [ordered]@{path=$observerPath;sha256=$observerSha;definition=$definition}
+  }
+  $menuActor = Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo -LinuxObserver $linuxObserver
 
   $published = Read-MIR5MenuArchive -Path $PublishedArchive -ExpectedSha256 $ExpectedPublishedSha256 -Code 'published'
   Assert-MIR5MenuComparison ([IO.Path]::GetDirectoryName($published.path) -ceq $library) 'published-library-location'
@@ -620,6 +697,7 @@ try {
     Assert-MIR5MenuComparison ($candidate.version -match '^5[.]' -and $candidate.version -cne $published.version) 'candidate-version'
     Assert-MIR5MenuComparison ($candidate.sha256 -cne $published.sha256 -and $candidate.sha256 -cne $replay.sha256) 'candidate-different-bytes-required'
     Assert-MIR5MenuComparison ($published.factorio_version -ceq $ExpectedFactorioLine -and $replay.factorio_version -ceq $ExpectedFactorioLine -and $candidate.factorio_version -ceq $ExpectedFactorioLine) 'archive-factorio-line'
+    $null = Test-MIR5MenuStagedReplay -LibraryDirectory $library -LibraryLock $LibraryLock -ReplayPath $replay.path
   }
 
   $ordinaryPlayerConfig = Get-MIRDirectLibraryOrdinaryPlayerConfigInput -Path $OrdinaryPlayerConfigPath
@@ -630,9 +708,13 @@ try {
   $profileArchiveHashes = Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData -BaseRows $baseRows -MirArchive $null
   Assert-MIRDirectLibraryStartupDeclaredInputs -ProfileDefinition $profileRaw -EngineIdentity $engine -ArchiveHashes $profileArchiveHashes -ErrorPrefix 'mir5-menu'
 
+  $storageArguments = @{}
+  if($LinuxStoragePlanPath){
+    $storageArguments = @{LinuxStoragePlanPath=$LinuxStoragePlanPath;LinuxStoragePlanSha256=$LinuxStoragePlanSha256;LibraryRoot=$library}
+  }
   $resources = New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot $OutputRoot `
     -ExpectedPeakMemoryMiB $ExpectedPeakMemoryMiB -MaxNewOutputMiB $MaxNewOutputMiB `
-    -UseExactOutputRoot -InitialAdmissionWaitSeconds $AdmissionWaitSeconds
+    -UseExactOutputRoot -InitialAdmissionWaitSeconds $AdmissionWaitSeconds @storageArguments
   [IO.Directory]::CreateDirectory($resources.root) | Out-Null
   $planRecord = New-MIR5MenuComparisonPlanRecord -RepeatabilityDiagnostic:$RepeatabilityDiagnostic
   $planPath = Join-Path $resources.root 'plan.json'
@@ -644,6 +726,7 @@ try {
     development_health=$developmentHealth
     factorio=$engine
     archive_library=$library
+    borrowed_library_lock=($null -ne $LibraryLock)
     profile=[ordered]@{path=$profile;sha256=$ExpectedProfileSha256.ToUpperInvariant()}
     published=$published
     replay=$replay
@@ -653,13 +736,17 @@ try {
     active_mods_observer=$(if([string]::IsNullOrWhiteSpace($activeModsObserver)){$null}else{$activeModsObserver})
   }
   if($AdmissionWaitSeconds -gt 0) { $inputRecord.initial_admission_wait = $resources.initial_admission_wait }
+  if($storageArguments.Count){$inputRecord.linux_write_storage=$resources.policy.linux_write_storage}
+  if($null-ne$linuxObserver){
+    $inputRecord.linux_observer = [ordered]@{path=$linuxObserver.path;sha256=$linuxObserver.sha256}
+  }
   $inputs = [pscustomobject]@{
     repo=$repo; factorio=$engine; library=$library; engine_data=$engineData; base_rows=$baseRows; published=$published; replay=$replay; candidate=$candidate
-    timeout_seconds=$TimeoutSeconds; library_idle_wait_milliseconds=$LibraryIdleWaitMilliseconds; active_mods_observer=$activeModsObserver
+    timeout_seconds=$TimeoutSeconds; library_idle_wait_milliseconds=$LibraryIdleWaitMilliseconds; active_mods_observer=$activeModsObserver; menu_actor=$menuActor; library_lock=$LibraryLock
   }
   foreach($planRow in @($planRecord.samples)) {
     $current = $planRow
-    $admission = Wait-MIRDirectLibraryStartupAdmission -Policy $resources.policy -WorkRoot $resources.root -EstimatedPeakBytes (Get-MIRNativeProbeRemainingOutputBytes -Context $resources) -ExpectedPeakMemoryBytes $resources.peak_memory_bytes -AdmissionWaitSeconds $AdmissionWaitSeconds -Phase ('menu-comparison:' + [string]$planRow.label)
+    $admission = Wait-MIRDirectLibraryStartupAdmission -Policy $resources.policy -WorkRoot $resources.control_root -EstimatedPeakBytes (Get-MIRNativeProbeRemainingOutputBytes -Context $resources) -ExpectedPeakMemoryBytes $resources.peak_memory_bytes -AdmissionWaitSeconds $AdmissionWaitSeconds -Phase ('menu-comparison:' + [string]$planRow.label)
     $sample = Invoke-MIR5MenuComparisonSample -PlanRow $planRow -Context $resources -Inputs $inputs -OrdinaryPlayerConfig $ordinaryPlayerConfig -OrdinaryMenuPreparation $ordinaryMenuPreparation -WriteDataRoot $writeDataRoot -RecordRoot $resources.root
     $samples.Add([ordered]@{plan=$planRow;prelaunch_admission_wait=$admission;observation=$sample.sample;archive_swap=$sample.swap;archive_swap_record=$sample.swap_record})
   }

@@ -2,6 +2,14 @@
 -- Helper-free inputs carry the same immutable test catalogue locally; they do
 -- not activate the obsolete migration controller. Older protocols keep theirs.
 local INPUT_OBSERVER = script.active_mods["mir-fixture-mir5-library-native-input"]
+local MIR_533_BY_OBSERVER = {
+  ["0.3.15"] = { ["2.0.77"] = "5.0.20033", ["2.1.25"] = "5.0.21033" },
+  ["0.3.16"] = { ["2.1.24"] = "5.0.21033" },
+}
+local candidate_dependencies = MIR_533_BY_OBSERVER[INPUT_OBSERVER]
+local INPUT_533 = candidate_dependencies ~= nil
+local MIR_533 = INPUT_533 and candidate_dependencies[script.active_mods.base]
+local EXACT_533 = MIR_533 and script.active_mods["more-infinite-research"] == MIR_533
 local SETTINGS_API = INPUT_OBSERVER=="0.3.10" or INPUT_OBSERVER=="0.3.11" or INPUT_OBSERVER=="0.3.12" or INPUT_OBSERVER=="0.3.13" or INPUT_OBSERVER=="0.3.14"
 local settings_probe = SETTINGS_API and require("legacy-settings-search")
 local SETTINGS_STAGES = {"research", "settings-options-baseline", "settings-options-repair",
@@ -13,7 +21,7 @@ local CURRENT_512 = INPUT_OBSERVER=="0.3.11" or INPUT_OBSERVER=="0.4.5"
 local CURRENT_511 = INPUT_OBSERVER=="0.3.9" or INPUT_OBSERVER=="0.4.4" or INPUT_OBSERVER=="0.3.10"
 local CURRENT_510 = INPUT_OBSERVER=="0.3.8" or INPUT_OBSERVER=="0.4.3"
 local CURRENT_509 = INPUT_OBSERVER=="0.3.7"
-local HELPER_FREE_INPUT = INPUT_OBSERVER=="0.3.5" or INPUT_OBSERVER=="0.4.1" or INPUT_OBSERVER=="0.3.6" or INPUT_OBSERVER=="0.4.2" or CURRENT_509 or CURRENT_510 or CURRENT_511 or CURRENT_512 or CURRENT_513 or CURRENT_514 or CURRENT_517
+local HELPER_FREE_INPUT = INPUT_533 or INPUT_OBSERVER=="0.3.5" or INPUT_OBSERVER=="0.4.1" or INPUT_OBSERVER=="0.3.6" or INPUT_OBSERVER=="0.4.2" or CURRENT_509 or CURRENT_510 or CURRENT_511 or CURRENT_512 or CURRENT_513 or CURRENT_514 or CURRENT_517
 local historical = HELPER_FREE_INPUT and require("catalogue")
   or require("__mir-fixture-mir5-migration-origin-f200-110-source__/catalogue")
 local KEY, INTERFACE = "mir5_library_native_input", "mir5-library-native-input"
@@ -22,10 +30,10 @@ local ROOT, FILTERS, QUERY = "mir_research_browser", "mir_library_filters", "mir
 local OTHER, OTHER_QUERY = "mir5_input_other", "mir5_input_other_query"
 local CURRENT_508 = INPUT_OBSERVER=="0.3.6" or INPUT_OBSERVER=="0.4.2"
 -- The authored Research page hierarchy introduced in8 is retained in9.
-local CURRENT_LAYOUT = CURRENT_508 or CURRENT_509 or CURRENT_510 or CURRENT_511 or CURRENT_512 or CURRENT_513 or CURRENT_514 or CURRENT_517
-local DEFER_IMPORTED_BASELINE = (INPUT_OBSERVER=="0.3.4" or HELPER_FREE_INPUT) and
+local CURRENT_LAYOUT = INPUT_533 or CURRENT_508 or CURRENT_509 or CURRENT_510 or CURRENT_511 or CURRENT_512 or CURRENT_513 or CURRENT_514 or CURRENT_517
+local DEFER_IMPORTED_BASELINE = EXACT_533 or (INPUT_OBSERVER=="0.3.4" or HELPER_FREE_INPUT) and
   (script.active_mods["more-infinite-research"]=="5.0.20007" or script.active_mods["more-infinite-research"]=="5.0.21007" or (CURRENT_508 and (script.active_mods["more-infinite-research"]=="5.0.20008" or script.active_mods["more-infinite-research"]=="5.0.21008")) or (CURRENT_509 and (script.active_mods["more-infinite-research"]=="5.0.20009" or script.active_mods["more-infinite-research"]=="5.0.21009")) or (CURRENT_510 and (script.active_mods["more-infinite-research"]=="5.0.20010" or script.active_mods["more-infinite-research"]=="5.0.21010")) or (CURRENT_511 and (script.active_mods["more-infinite-research"]=="5.0.20011" or script.active_mods["more-infinite-research"]=="5.0.21011")) or (CURRENT_512 and (script.active_mods["more-infinite-research"]=="5.0.20012" or script.active_mods["more-infinite-research"]=="5.0.21012")) or (CURRENT_513 and (script.active_mods["more-infinite-research"]=="5.0.20013" or script.active_mods["more-infinite-research"]=="5.0.21013")) or (CURRENT_514 and (script.active_mods["more-infinite-research"]=="5.0.20014" or script.active_mods["more-infinite-research"]=="5.0.21014")) or (CURRENT_517 and script.active_mods.base=="2.1.24" and script.active_mods["more-infinite-research"]=="5.0.21017"))
-local ALLOW_REMOVED_INDEX_REUSE = (INPUT_OBSERVER=="0.3.3" and (
+local ALLOW_REMOVED_INDEX_REUSE = EXACT_533 or (INPUT_OBSERVER=="0.3.3" and (
   (script.active_mods.base=="2.0.77" and script.active_mods["more-infinite-research"]=="5.0.20001")
   or (script.active_mods.base=="2.1.23" and script.active_mods["more-infinite-research"]=="5.0.21001")))
   or ((INPUT_OBSERVER=="0.3.4" or HELPER_FREE_INPUT) and (
@@ -142,7 +150,7 @@ local function filter_control(root, filters, name)
   if CURRENT_LAYOUT and (filters.parent~=page or filters.get_mod()~="more-infinite-research") then fail("authored research filters are foreign") end
   local grid = valid(filters) and filters.mir_library_filter_grid
   local expected_columns=2
-  if CURRENT_512 or CURRENT_513 or CURRENT_514 or CURRENT_517 then
+  if INPUT_533 or CURRENT_512 or CURRENT_513 or CURRENT_514 or CURRENT_517 then
     -- The fixed native style bounds expose the authored logical frame width;
     -- LuaStyle.width itself is write-only on both admitted engines.
     local width=root.style.maximal_width
@@ -658,6 +666,7 @@ script.on_init(function()
     or (script.active_mods.base=="2.0.77" and observer_version=="0.3.13" and {mir="5.0.20014",observer="0.3.13"})
     or (script.active_mods.base=="2.1.23" and observer_version=="0.3.13" and {mir="5.0.21014",observer="0.3.13"})
     or (script.active_mods.base=="2.1.24" and observer_version=="0.3.14" and {mir="5.0.21017",observer="0.3.14"})
+    or (EXACT_533 and {mir=MIR_533,observer=INPUT_OBSERVER})
   if not expected or script.active_mods["more-infinite-research"]~=expected.mir
       or (not HELPER_FREE_INPUT and script.active_mods[historical.fixture]~=expected.fixture) then fail("imported native target differs") end
   local allowed={base=script.active_mods.base,["more-infinite-research"]=expected.mir,

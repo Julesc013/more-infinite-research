@@ -83,7 +83,12 @@ class LibraryTests(unittest.TestCase):
     def test_render_populates_family_choices_on_new_and_retained_controls(self):
         self.lua.execute(r'''
           boot()
-          library_declarations={{id=gear.name, name=gear.name, family="research_example"}}
+          local descriptor_reads=0
+          library_declarations={setmetatable({id=gear.name, name=gear.name}, {
+            __index=function(_, key)
+              if key=="family" then descriptor_reads=descriptor_reads+1;return "research_example" end
+            end
+          })}
           local initial_count
           local function observe_children(parent)
             local native_add=parent.add
@@ -98,13 +103,46 @@ class LibraryTests(unittest.TestCase):
             end
           end
           observe_children(screen)
-          local root=library.open(player,{tab="debug"})
+          local root=library.open(player,{tab="queue",family="all"})
           local grid=research_filters(root).mir_library_filter_grid
           local family=grid.mir_library_family_field.mir_library_family
           assert(initial_count==0,"Family choices must be applied by render")
           assert(family.items[4]==gear.localised_name)
+          assert(descriptor_reads<=2,"aggregate selection scanned family descriptors before rendering")
+          local items,writes=family.items,0
+          rawset(family,"items",nil)
+          local meta=getmetatable(family)
+          local read,write=meta.__index,meta.__newindex
+          meta.__index=function(target,key)
+            if key=="items" then return items end
+            return read(target,key)
+          end
+          meta.__newindex=function(target,key,value)
+            if key=="items" then items=value;writes=writes+1;return end
+            write(target,key,value)
+          end
+          assert(library.open(player)==root and writes==0,"unchanged family choices were rewritten")
           gear.localised_name="Updated family"
-          assert(library.open(player)==root and family.items[4]==gear.localised_name)
+          assert(library.open(player)==root and family.items[4]==gear.localised_name and writes==1)
+        ''')
+
+    def test_family_descriptor_limit_skips_native_caption_scan(self):
+        self.lua.execute(r'''
+          boot()
+          local descriptor_reads=0
+          library_declarations={}
+          for index=1,129 do
+            local name="research_fixture_"..index
+            library_declarations[index]=setmetatable({id=name}, {
+              __index=function(_, key)
+                if key=="family" then descriptor_reads=descriptor_reads+1;return name end
+              end
+            })
+          end
+          local root=library.open(player,{tab="queue",family="all"})
+          local family=research_filters(root).mir_library_filter_grid.mir_library_family_field.mir_library_family
+          assert(#family.items==3 and family.selected_index==2,"aggregate choices changed beyond the descriptor limit")
+          assert(descriptor_reads==0,"read descriptors for family choices the Library omitted")
         ''')
 
     def test_title_caption_and_handle_share_the_owned_header_drag_target(self):
@@ -1240,6 +1278,57 @@ class LibraryTests(unittest.TestCase):
           assert(list.items[1][3]==gear.localised_name)
         ''')
 
+    def test_visible_pages_observe_only_the_force_data_they_use(self):
+        self.lua.execute('''
+          boot()
+          script = {active_mods={base="2.1.23", discovery_tree="1.0.12"}}
+          package.preload["presentation.library_model"] = nil
+          package.loaded["presentation.library_model"], package.loaded["runtime.library"] = nil, nil
+          library = require("runtime.library")
+          local cap_reads, discovery_reads, revealed = 0, 0, false
+          library.set_cap_provider(function(force)
+            assert(force == player.force)
+            cap_reads = cap_reads + 1
+            return {[gear.name]=2}
+          end)
+          library.set_discovery_visibility_provider(function(force)
+            assert(force == player.force)
+            discovery_reads = discovery_reads + 1
+            return {[gear.name]=revealed}
+          end)
+
+          for _, tab in ipairs{"settings", "help", "availability"} do
+            assert(library.open(player, {tab=tab, settings_search="gear"}))
+            assert(cap_reads == 0 and discovery_reads == 0, tab .. " read unrelated force data")
+          end
+
+          local queue = player.force.research_queue
+          local root = library.open(player, {tab="queue"})
+          local content = root.mir_library_tabs.mir_library_queue_content
+          local list = content.mir_library_queue_list
+          assert(list.items[1][3][1] == "mir-browser.undiscovered-research")
+          assert(cap_reads == 0 and discovery_reads == 1, "Queue repeated or widened the discovery read")
+          revealed = true
+          library.open(player, {tab="queue"})
+          assert(list.items[1][3] == gear.localised_name and cap_reads == 0 and discovery_reads == 2)
+
+          player.force.research_queue = nil
+          library.open(player, {tab="queue"})
+          assert(content.mir_library_queue_unavailable.visible and not content.mir_library_queue_empty.visible)
+          player.force.research_queue = {}
+          library.open(player, {tab="queue"})
+          assert(content.mir_library_queue_empty.visible and not content.mir_library_queue_unavailable.visible)
+          assert(cap_reads == 0 and discovery_reads == 2, "Queue observed discovery without any displayable entries")
+
+          player.force.research_queue = queue
+          library.open(player, {tab="research", visibility=1, selected=gear.name})
+          local cap = research_content(root).mir_library_detail.mir_library_research_facts.mir_library_detail_cap
+          assert(cap.caption[1] == "mir-browser.cap-finite" and cap.caption[2] == 2)
+          assert(cap_reads == 1 and discovery_reads == 3, "Research lost its single force observation")
+          assert(player.force.research_queue == queue and player.force.current_research == gear
+            and player.force.research_progress == .5 and gear.enabled == false)
+        ''')
+
     def test_settings_explain_a_foreign_continuation_without_claiming_its_controls(self):
         self.lua.execute('''
           boot()
@@ -1310,6 +1399,7 @@ class LibraryTests(unittest.TestCase):
             end
             return {
               observe_queue = observe_native_queue,
+              prepare_declarations = function(rows) return {rows = rows} end,
               normalize = function(view)
                 local mode = type(view.mode) == "number" and view.mode or 1
                 if mode < 1 or mode > 3 or mode ~= math.floor(mode) then mode = 1 end
@@ -1862,17 +1952,24 @@ class LibraryTests(unittest.TestCase):
           local root = library.open(player, {selected=gear.name})
           assert(builds == 1, "one Library open rebuilt authored catalogue "..builds.." times")
           local model = require("presentation.library_model")
-          local original_rows, observed_level = model.rows, nil
-          model.rows = function(force, ...)
+          local original_rows = model.rows
+          local observed_level, observed_cache, observed_declarations
+          model.rows = function(force, catalogue, view, labels, context, prepared)
             observed_level = force.technologies[gear.name].level
-            return original_rows(force, ...)
+            observed_cache = context.recipe_search_cache
+            observed_declarations = prepared
+            return original_rows(force, catalogue, view, labels, context, prepared)
           end
           gear.level = 4
           local query = research_filters(root)["mir_library_query"]
           query.text = "gear"
           library.on_gui_text_changed({player_index=1,element=query})
+          local original_cache = assert(observed_cache)
+          local original_declarations = assert(observed_declarations)
           library.close(player)
           library.open(player)
+          assert(observed_cache == original_cache, "reopen rebuilt the same prototype search cache")
+          assert(observed_declarations == original_declarations, "reopen rebuilt unchanged declaration index")
           assert(builds == 1, "refresh/reopen rebuilt unchanged authored metadata")
           assert(observed_level == 4, "metadata cache retained stale native research facts")
 
@@ -1880,9 +1977,12 @@ class LibraryTests(unittest.TestCase):
           family = "research_updated"
           library.on_configuration_changed()
           assert(builds == 1, "configuration rebuilt metadata for a closed Library")
-          library.open(player, {family=family})
+          library.open(player, {family=family, search="gear"})
           assert(builds == 2 and storage.mir_library.players[1].family == family,
             "configuration retained stale authored metadata")
+          assert(observed_cache and observed_cache ~= original_cache, "configuration retained stale recipe IDs")
+          assert(observed_declarations and observed_declarations ~= original_declarations,
+            "configuration retained a stale declaration index")
           assert(player.force.research_queue == queue and player.force.current_research == current
             and player.force.research_progress == progress,
             "metadata reuse changed native research state")

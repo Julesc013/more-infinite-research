@@ -105,7 +105,10 @@ function Get-FixtureSettingsArguments([Collections.IDictionary]$ProfileDefinitio
     Assert-Fixture ($mode -cne 'File') 'file settings require explicit path and hash'
     return @{SettingsMode='Defaults'}
   }
-  Assert-Fixture (-not $RestrictedMode -and $InputSave -and $Case -ceq 'native-research-speed-finite' -and [string]$ProfileDefinition.target -ceq 'f210') 'file settings require the bounded modern finite-speed input-save case'
+  $finiteSpeedSave = $Case -ceq 'native-research-speed-finite' -and $InputSave
+  $paidLab = $Case -ceq 'f210-rails-optin-lab-paid' -and $ProfileDefinition['engine'] -is [Collections.IDictionary] -and
+    $ProfileDefinition['engine']['version'] -ceq '2.1.24'
+  Assert-Fixture (-not $RestrictedMode -and [string]$ProfileDefinition.target -ceq 'f210' -and ($finiteSpeedSave -or $paidLab)) 'file settings require an admitted modern fixture case'
   Assert-Fixture ($Path -and $Sha256 -cmatch '^[A-Fa-f0-9]{64}$' -and $mode -ceq 'File' -and $ProfileDefinition.Contains('settings_sha256') -and [string]$ProfileDefinition.settings_sha256 -ceq $Sha256.ToUpperInvariant()) 'file settings profile/path/hash declaration differs'
   $resolved=(Resolve-Path -LiteralPath $Path).Path
   Assert-Fixture ((Test-Path -LiteralPath $resolved -PathType Leaf) -and (Get-FixtureSha $resolved) -ceq $Sha256.ToUpperInvariant()) 'file settings hash differs'
@@ -865,7 +868,11 @@ $inventory=@(Get-MIRLibraryInventory -LibraryDirectory $library -EngineDataDirec
 $mirRows=@($rows | Where-Object {$_.name -ceq 'more-infinite-research' -and $_.enabled})
 $f110CrossSourceFixture=$null
 if($f110PublishedCrossSource -or $f110SameEditionSuccessor){
-  $f110CrossSourceFixture=Get-F110PublishedCrossSourceFixture -Repo $repo -ProfileDefinition $profileDefinition -ProfileRows $rows -Sources $FixtureSources -EngineData $engineData -Engine $engine -ExpectedMIRSha256 $ExpectedMIRArchiveSha256 -Case $CaseName -Historical $historical -HistoricalTransition $historicalTransition -Create $CreateOnly -Absent $MIRAbsent -Active $activeSeed -ActiveKind $ActiveSeedKind -InputSave $InputSavePath -InputSaveSha256 $ExpectedInputSaveSha256 -Observer $activeModsObserverName -Markers $ConsumerMarkers -HistoricalTarget $HistoricalTarget -HistoricalMetadata $HistoricalFixtureMetadataPath -TransitionStage $HistoricalTransitionStage -TransitionMetadata $HistoricalTransitionFixtureMetadataPath -SameEditionSuccessor $f110SameEditionSuccessor
+  $f110Engine=@{}
+  if($IsLinux -and $f110SameEditionSuccessor){
+    $f110Engine.ExpectedEngineSha256='5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104'
+  }
+  $f110CrossSourceFixture=Get-F110PublishedCrossSourceFixture -Repo $repo -ProfileDefinition $profileDefinition -ProfileRows $rows -Sources $FixtureSources -EngineData $engineData -Engine $engine -ExpectedMIRSha256 $ExpectedMIRArchiveSha256 -Case $CaseName -Historical $historical -HistoricalTransition $historicalTransition -Create $CreateOnly -Absent $MIRAbsent -Active $activeSeed -ActiveKind $ActiveSeedKind -InputSave $InputSavePath -InputSaveSha256 $ExpectedInputSaveSha256 -Observer $activeModsObserverName -Markers $ConsumerMarkers -HistoricalTarget $HistoricalTarget -HistoricalMetadata $HistoricalFixtureMetadataPath -TransitionStage $HistoricalTransitionStage -TransitionMetadata $HistoricalTransitionFixtureMetadataPath -SameEditionSuccessor $f110SameEditionSuccessor @f110Engine
 }
 $mir=@()
 if($MIRAbsent){

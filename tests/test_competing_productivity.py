@@ -679,6 +679,45 @@ class CompetingProductivityTests(unittest.TestCase):
     def test_nested_start_error_releases_both_writers_and_preserves_the_original_error(self):
         self.exercise_nested_queue_start(True)
 
+    def test_initial_retirement_preserves_work_parked_during_a_cap_queue_write(self):
+        self.lua.execute(r'''
+          local active = fixed_active()
+          local binding = require("compatibility.competing_productivity")
+          local force = force_from_contract(binding.select(active, f200_target()))
+          local capped = force.technologies["automation-science-productivity-4"]
+          local plates = force.technologies["basic-plate-productivity"]
+          local circuits = force.technologies["electric-circuit-productivity"]
+          local untouched = force.technologies["advanced-circuit-productivity"]
+          local retained = {name="stone-wall", level=1, saved_progress=0, force=force}
+          local queue = {capped, retained}
+          force.current_research, force.research_queue = capped, nil
+          local starts = 0
+          setmetatable(force, {
+            __index=function(_, key)
+              if key == "research_queue" then return queue end
+            end,
+            __newindex=function(t, key, value)
+              if key ~= "research_queue" then rawset(t, key, value); return end
+              queue = value
+              assert(#queue == 1 and queue[1] == retained)
+              capped.saved_progress = t.research_progress
+              t.current_research, t.research_progress = retained, 0
+              -- Simulate an on_research_started handler restoring other paid work.
+              plates.saved_progress, circuits.saved_progress = .27, .19
+              starts = starts + 1
+            end,
+          })
+          storage = {}
+          install_competing(true, force, active).on_configuration_changed()
+          local rights = storage.mir_competing_productivity.owned_disabled[force.index]
+          assert(starts == 1 and #queue == 1 and force.current_research == retained)
+          assert(capped.saved_progress == .42 and not capped.enabled and rights[capped.name].disabled)
+          assert(plates.enabled and not plates.visible_when_disabled and plates.saved_progress == .27)
+          assert(circuits.enabled and not circuits.visible_when_disabled and circuits.saved_progress == .19)
+          assert(rights[plates.name] == nil and rights[circuits.name] == nil)
+          assert(not untouched.enabled and untouched.visible_when_disabled and rights[untouched.name].disabled)
+        ''')
+
     def test_bootstrap_registers_the_single_named_event_composition(self):
         self.lua.execute(r'''
           local calls, cleanup_calls, handlers = {}, {}, {events={}}

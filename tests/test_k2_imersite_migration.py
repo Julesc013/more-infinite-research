@@ -153,12 +153,28 @@ class ImersiteMigrationTests(unittest.TestCase):
           assert(rows[E].level==1 and rows[T].level==4 and values.progress_writes==nil)
         ''')
 
+    def test_incomplete_native_queue_cannot_drop_a_foreign_follower_during_handoff(self):
+        self.lua.execute('''
+          local force, rows, values = world(5)
+          local follower = {name = "foreign-research", saved_progress = .23}
+          force.technologies[follower.name] = follower
+          local queue = {[1] = force.technologies[H], [3] = follower}
+          values.research_queue = queue
+          local records = {}
+          local ok, message = pcall(migration.reconcile_force, force, .02, records)
+          assert(not ok and tostring(message):find("incomplete native queue", 1, true),
+            "Imersite handoff accepted a truncated queue")
+          assert(force.research_queue == queue and queue[3] == follower and follower.saved_progress == .23)
+          assert(force.current_research.name == H and force.research_progress == .42)
+          assert(rows[H].level == 6 and rows[H].saved_progress == .42 and next(records) == nil)
+        ''')
+
     def test_batch_uses_current_work_after_an_earlier_native_setter(self):
         self.lua.execute('''
           local first,_,first_values=world(2)
           local second,second_rows,second_values=world(5)
           second_values.index=2
-          local foreign={name="foreign-research"}
+          local foreign={name="foreign-research",level=3,saved_progress=.19}
           second_values.technologies[foreign.name]=foreign
           local callbacks=0
           first_values.after_queue_write=function()
@@ -175,7 +191,26 @@ class ImersiteMigrationTests(unittest.TestCase):
           assert(first.current_research.name==E and first.research_progress==.42)
           assert(second.current_research.name==T and second.research_progress==.31 and second_rows[T].saved_progress==.31)
           assert(#second.research_queue==3 and second.research_queue[2]==foreign and second.research_queue[3]==foreign)
+          assert(foreign.level==3 and foreign.saved_progress==.19)
           assert(records[2].progress_before==.31 and #records[2].queue_before==3)
+        ''')
+
+    def test_silent_loss_of_parked_foreign_work_cannot_complete_handoff(self):
+        self.lua.execute('''
+          local force,rows,values=world(5)
+          local follower={name="foreign-research",level=3,saved_progress=.19}
+          values.technologies[follower.name]=follower
+          values.research_queue={values.technologies[H],follower,follower}
+          values.after_queue_write=function()
+            -- The same queued identities can come back with a paid fraction lost.
+            follower.saved_progress=0
+          end
+          local records={}
+          local ok,message=pcall(migration.reconcile_force,force,.02,records)
+          assert(not ok and tostring(message):find("parked foreign research",1,true),tostring(message))
+          assert(next(records)==nil and rows[H].level==6 and rows[H].saved_progress==.42)
+          assert(force.current_research.name==H and force.research_progress==.42)
+          assert(#force.research_queue==3 and force.research_queue[2]==follower and force.research_queue[3]==follower)
         ''')
 
     def test_handoff_preserves_unqueued_public_disablement_and_visibility(self):

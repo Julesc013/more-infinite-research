@@ -2,6 +2,7 @@
 param(
   [string]$LuaRuntimeDir,
   [switch]$Plan,
+  [switch]$ReportAllFailures,
   [string[]]$ControlPath
 )
 
@@ -254,13 +255,19 @@ $pythonCommand = Get-Command python -CommandType Application -ErrorAction Silent
 if (-not $pythonCommand) { $pythonCommand = Get-Command python3 -CommandType Application -ErrorAction Stop | Select-Object -First 1 }
 $python = $pythonCommand.Source
 
+$failures = [Collections.Generic.List[string]]::new()
 foreach ($control in $controls) {
   $scriptPath = Join-Path $repo ([string]$control.path)
   if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) { throw "[mir5-host-controls-missing] $($control.path)" }
   $arguments = @('-B', $scriptPath)
   if ([bool]$control.lua) { $arguments += @('--lua-runtime-dir', $runtime) }
   & $python @arguments
-  if ($LASTEXITCODE -ne 0) { throw "[mir5-host-controls-failed] $($control.path)" }
+  if ($LASTEXITCODE -ne 0) {
+    if (-not $ReportAllFailures) { throw "[mir5-host-controls-failed] $($control.path)" }
+    $failures.Add($control.path)
+    Write-Host "[mir5-host-controls-failed] $($control.path)"
+  }
 }
+if ($failures.Count -gt 0) { throw "[mir5-host-controls-failed] $($failures -join ', ')" }
 
 [pscustomobject][ordered]@{status='passed';controls=$controls.Count;native_execution=$false;release_qualification=$false}

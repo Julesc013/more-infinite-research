@@ -4,7 +4,9 @@
 local M = {}
 local KEY, MIR = "mir_worker_storage_route", "more-infinite-research"
 local engine_checkpoint = require("research.worker_storage_checkpoint")
+local native_queue = require("research.native_research_queue")
 local target = require("platform.target")
+local recipe_checkpoint = target.id == "f200" and require("runtime.prepared_recipe_checkpoint")
 
 local function refuse(reason, route)
   error("MIR worker storage history: " .. reason .. "; restore the previous mod selection and original save"
@@ -724,10 +726,10 @@ local function assign_queue(force, frame, queue, source_id, destination)
   owned_queue_force = force.index
   local ok, message = pcall(function()
     force.research_queue = queue
-    local actual = observed_queue(force)
-    if #actual ~= #queue then recover_error("native queue dropped a prepared entry; reload the original copy") end
-    for index, name in ipairs(queue) do
-      if actual[index].name ~= name then recover_error("native queue changed prepared order; reload the original copy") end
+    local difference = native_queue.order_difference(observed_queue(force), queue)
+    if difference then
+      recover_error(difference == "length" and "native queue dropped a prepared entry; reload the original copy"
+        or "native queue changed prepared order; reload the original copy")
     end
     for name, saved in pairs(frame.queued_saved) do
       local id = name == source_id and destination or name
@@ -868,10 +870,10 @@ local function matches_archived_worker_settings(values, cap)
   return true
 end
 
-local function require_archived_default_contract(event, state, current, science, label, formula)
+local function require_archived_default_contract(event, state, current, science, label, formula, cap)
   local profile = archived_default_work.profiles[science]
   local values = effective_values.streams and effective_values.streams["worker-robots-storage"]
-  if not matches_archived_worker_settings(values, profile.cap) then
+  if not matches_archived_worker_settings(values, cap or profile.cap) then
     default_origin_error(label .. " source worker settings differ", event, state, current)
   end
   local prototype = native_prototype(recovery.canonical)
@@ -1172,7 +1174,10 @@ local function published472_se_origin(event, change, active, state, current, pre
       default_origin_error("published472 SE source requires the unchanged mod selection", event, state, current)
     end
   end
-  require_archived_default_contract(event, state, current, "f200_se", "published472 SE", prepared_formula)
+  -- Both packages retain the same uncapped native contract. Admit it only
+  -- with the authenticated legacy checkpoint that supplies actual paid work.
+  local prepared_cap = prepared_formula ~= nil and selected_cap == 0 and 0 or nil
+  require_archived_default_contract(event, state, current, "f200_se", "published472 SE", prepared_formula, prepared_cap)
   return {kind="published472-se-default", old_version=change.old_version, new_version=active[MIR]}
 end
 
@@ -1633,6 +1638,23 @@ local function native_bonus(force)
   return value -- postcondition only; never used to infer earned levels.
 end
 
+local function same_saved_force_scope(current, expected, force_index)
+  if not force_index then return equal_plain(current, expected) end
+  -- Before a force's setters, check the shared fields and the row they use.
+  -- Compare the complete record before retiring it.
+  if type(current) ~= "table" or type(current.forces) ~= "table"
+      or not equal_plain(current.forces[force_index], expected.forces[force_index]) then
+    return false
+  end
+  for field, value in pairs(expected) do
+    if field ~= "forces" and not equal_plain(current[field], value) then return false end
+  end
+  for field in pairs(current) do
+    if expected[field] == nil then return false end
+  end
+  return true
+end
+
 local function require_current_transfer(plan, item, finished, allow_enabled_gate, source, ...)
   -- A previous force's setters can run callbacks before the next force's first write.
   local force = item.force
@@ -1748,6 +1770,13 @@ local function plan_legacy_paid_bridge(event, state, owned, source_prototype, cu
     items=items, moved=moved, record=record, legacy_id=id, label=label, addon_preparation=clone(saved)}
 end
 
+local function require_current_addon_checkpoint(plan, force_index)
+  local current = engine_checkpoint.read_addon_change_preparation(plan.event, target)
+  if not same_saved_force_scope(current, plan.addon_preparation, force_index) then
+    recover_error("the prepared add-on checkpoint changed during native transfer")
+  end
+end
+
 local function apply_legacy_paid_bridge(plan)
   if type(plan) ~= "table" or plan.kind ~= "published517-se-paid-bridge" and plan.kind ~= "prepared-addon-paid-bridge" then
     recover_error("invalid legacy paid-worker plan")
@@ -1773,7 +1802,10 @@ local function apply_legacy_paid_bridge(plan)
   local applied = false
   for _, item in ipairs(fresh.items) do
     if item.action == "legacy-transfer" or item.settle_source or item.gate_enabled then
-      if applied then require_current_transfer(fresh, item, false, true, item.source, item.owner, item.legacy) end
+      if applied then
+        if fresh.addon_preparation then require_current_addon_checkpoint(fresh, item.force.index) end
+        require_current_transfer(fresh, item, false, true, item.source, item.owner, item.legacy)
+      end
       local previous = default_mutating_force
       default_mutating_force = item.force.index
       local ok, message = pcall(function()
@@ -1827,9 +1859,7 @@ local function apply_legacy_paid_bridge(plan)
     recover_error(fresh.label .. " ownership changed during native mutation")
   end
   if fresh.addon_preparation then
-    if not equal_plain(engine_checkpoint.read_addon_change_preparation(fresh.event, target), fresh.addon_preparation) then
-      recover_error("the prepared add-on checkpoint changed during native transfer")
-    end
+    require_current_addon_checkpoint(fresh)
     game.tick_paused = fresh.addon_preparation.was_paused
   end
   storage[OWNER_KEY] = fresh.record
@@ -2032,9 +2062,13 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     checkpoint = engine_checkpoint.read_legacy_preparation(event, target)
     from_preparation_mod = checkpoint ~= nil
   end
+  local prepared_space_age = checkpoint ~= nil and checkpoint.purpose == engine_checkpoint.published_space_age
   local prepared_formula
   if checkpoint ~= nil then
     if initializing or owned or state or removal then recover_error("worker engine checkpoint conflicts with recorded ownership") end
+    if prepared_space_age and not from_preparation_mod then
+      recover_error("Space Age preparation requires the verified predecessor helper")
+    end
     prepared_formula = engine_checkpoint.claim(checkpoint, event, target)
   end
   local prepared = removal ~= nil or not owned and state and state.schema == 2 and state.kind == "prepared"
@@ -2047,6 +2081,8 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     if bridge then return bridge end
   end
   local producer = owned and owned.producer
+    or prepared_space_age
+      and {kind="published473-prepared-space-age", old_version=checkpoint.mir, new_version=script.active_mods[MIR]}
     or checkpoint and not prepared_formula
       and {kind="f110-prepared-default", old_version=checkpoint.mir, new_version=script.active_mods[MIR]}
     or default_origin(event, initializing, state, current, prepared_formula)
@@ -2058,6 +2094,10 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     recover_error("current default configuration event is unavailable")
   end
   local current_settings = relevant_worker_configuration()
+  if prepared_space_age and (checkpoint.fingerprint ~= contract
+      or not same_worker_configuration(checked_worker_configuration(checkpoint.settings), current_settings)) then
+    recover_error("the prepared Space Age worker terms or startup settings changed")
+  end
   if owned and owned.contract ~= contract then
     if not context.configuration then
       recover_error("default native-owner contract changed")
@@ -2138,7 +2178,7 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     else
       local source = default_frame(force, prepared and recovery.id or recovery.canonical, finished)
       local restored = checkpoint and engine_checkpoint.restore_frame(checkpoint, force, source, equal_plain,
-        context.worker_checkpoint_bonus)
+        context.worker_checkpoint_bonus, recipe_checkpoint and recipe_checkpoint.plan)
       local public = prepared and default_frame(force, recovery.canonical, finished, source) or source
       local destination = default_frame(force, id, finished, source)
       local gate = gate_frame(force, source, owned ~= nil and context.configuration == true)
@@ -2267,6 +2307,25 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     already_owned=owned ~= nil and not moved, changed=changed, record=record}
 end
 
+local function require_current_engine_checkpoint(plan, force_index)
+  local message = "worker engine checkpoint changed during native transfer"
+  local current = storage[engine_checkpoint.key]
+  if plan.from_preparation_mod then
+    if current ~= nil then recover_error("worker preparation conflicts with a saved engine checkpoint") end
+    current = engine_checkpoint.read_legacy_preparation(plan.event, target)
+  elseif current ~= plan.checkpoint then
+    recover_error(message)
+  end
+  if not same_saved_force_scope(current, plan.checkpoint_snapshot, force_index) then recover_error(message) end
+end
+
+local function require_current_prepared_quota(plan, force_index)
+  local current = storage[KEY]
+  if current ~= plan.prior_state or not same_saved_force_scope(current, plan.prepared_snapshot, force_index) then
+    recover_error("prepared quota changed during native transfer; reload the original copy")
+  end
+end
+
 function M.apply_default_owner_transfer(plan)
   if type(plan) ~= "table" or plan.kind ~= "default-native-owner-transfer" then recover_error("invalid default transfer plan") end
   local fresh = M.plan_default_owner_transfer(plan.event, nil, plan.initializing, plan.context)
@@ -2319,6 +2378,8 @@ function M.apply_default_owner_transfer(plan)
   for _, item in ipairs(fresh.items) do
     if item.action == "transfer" or item.action == "first-credit" or item.action == "settle-flags" then
       if applied then
+        if fresh.checkpoint then require_current_engine_checkpoint(fresh, item.force.index) end
+        if fresh.prepared_default then require_current_prepared_quota(fresh, item.force.index) end
         require_current_transfer(fresh, item, fresh.context.finished_force == item.force.index,
           fresh.prior_owner ~= nil and fresh.context.configuration == true,
           item.source, item.destination, item.public ~= item.source and item.public, item.legacy)
@@ -2422,7 +2483,10 @@ function M.apply_default_owner_transfer(plan)
       end
     end
   end
-  if fresh.prepared_default then empty_private() end
+  if fresh.prepared_default then
+    require_current_prepared_quota(fresh)
+    empty_private()
+  end
   if storage[OWNER_KEY] ~= fresh.prior_owner or storage[KEY] ~= fresh.prior_state then
     recover_error("default ownership changed during native mutation; reload the original copy")
   end
@@ -2438,16 +2502,7 @@ function M.apply_default_owner_transfer(plan)
     game.tick_paused = archived.was_paused
   end
   if fresh.checkpoint then
-    local current = storage[engine_checkpoint.key]
-    if fresh.from_preparation_mod then
-      if current ~= nil then recover_error("worker preparation conflicts with a saved engine checkpoint") end
-      current = engine_checkpoint.read_legacy_preparation(fresh.event, target)
-    elseif current ~= fresh.checkpoint then
-      recover_error("worker engine checkpoint changed during native transfer")
-    end
-    if not equal_plain(current, fresh.checkpoint_snapshot) then
-      recover_error("worker engine checkpoint changed during native transfer")
-    end
+    require_current_engine_checkpoint(fresh)
     if not fresh.from_preparation_mod then storage[engine_checkpoint.key] = nil end
     game.tick_paused = fresh.checkpoint.was_paused
   end
@@ -2603,31 +2658,6 @@ local function provider_return_checkpoint(event, route, contract)
   return saved, names
 end
 
-local function unmet_provider_prerequisite(technology, projected, ready)
-  for _, prerequisite in pairs(technology.prerequisites or {}) do
-    local staged = projected and projected[prerequisite.name]
-    local earned = staged and staged.researched or not staged and prerequisite.researched
-    if not earned and not (ready and ready[prerequisite.name]) then
-      local proto = prerequisite.prototype
-      local next_level = staged and staged.next_level or prerequisite.level
-      if not (proto and proto.max_level == 4294967295 and integer(next_level) and next_level > proto.level) then
-        return prerequisite.name
-      end
-    end
-  end
-end
-
--- Factorio accepts a dependent when earlier entries will finish its
--- prerequisite. Only count entries retained in the planned native queue.
-local function record_queued_completion(technology, next_level, occurrences, ready)
-  local name, prototype = technology.name, technology.prototype
-  local count = (occurrences[name] or 0) + 1
-  occurrences[name] = count
-  if prototype and integer(prototype.max_level) and next_level + count > prototype.max_level then
-    ready[name] = true
-  end
-end
-
 local function provider_return_force(saved, names, force, frame, public)
   local old = saved.forces[force.index]
   local credit = provider_credit_frame(force, frame)
@@ -2685,24 +2715,8 @@ local function provider_return_force(saved, names, force, frame, public)
     row.saved_progress = progress_by_name[name]
     rows[name] = row
   end
-  local planned_head = rows[queue.current]
-  if planned_head and planned_head.saved_progress ~= 0 and planned_head.saved_progress ~= queue.current_progress then
-    recover_error("archived provider has distinct active and parked work: " .. queue.current)
-  end
-  local deferred, ready, occurrences = {}, {}, {}
-  for _, name in ipairs(queue.queue) do
-    local technology = force.technologies[name]
-    local row = rows[name]
-    local enabled = row and row.enabled or not row and technology.enabled
-    if not enabled or (row and row.researched) then recover_error("restored queue contains unavailable research: " .. name) end
-    local missing = unmet_provider_prerequisite(technology, rows, ready)
-    if missing then
-      if not row then recover_error("restored queue has an unmet prerequisite: " .. name) end
-      deferred[name] = true
-    else
-      record_queued_completion(technology, row and row.next_level or technology.level, occurrences, ready)
-    end
-  end
+  local deferred, problem = provider_queue.return_deferrals(force.technologies, queue, rows)
+  if not deferred then recover_error(problem) end
   local pending
   if next(deferred) then
     pending = {name=force.name, queue={}, technologies={}}
@@ -3071,9 +3085,12 @@ local function apply_retired_gate_settlement(plan)
   -- Legacy prepared quota commit legitimately replaces its schema2 table
   -- before this operation. This plan owns no quota field; retain the current
   -- table exactly while settling only the sealed native H flag.
-  local prior_state = storage[KEY]
-  for _, item in ipairs(fresh.items) do
+  local authority = {prior_owner=fresh.prior_owner, prior_state=storage[KEY]}
+  for index, item in ipairs(fresh.items) do
     if item.gate_enabled then
+      if index > 1 then
+        require_current_transfer(authority, item, false, true, item.owner, item.public, item.private)
+      end
       local previous = default_mutating_force
       default_mutating_force = item.force.index
       local ok, message = pcall(function() item.force.technologies[recovery.head_id].enabled = false end)
@@ -3090,7 +3107,9 @@ local function apply_retired_gate_settlement(plan)
       recover_error("retired head flag settlement changed native work/contribution")
     end
   end
-  if storage[OWNER_KEY] ~= fresh.prior_owner or storage[KEY] ~= prior_state then recover_error("retired head authority changed during settlement") end
+  if storage[OWNER_KEY] ~= authority.prior_owner or storage[KEY] ~= authority.prior_state then
+    recover_error("retired head authority changed during settlement")
+  end
   authorization.applied = true
   return true
 end
@@ -3611,8 +3630,8 @@ local function resume(force, route, before_apply)
   local state = checked_state()
   if not state or state.schema ~= 2 or state.kind ~= "prepared" then recover_error("no prepared work exists") end
   local all = prepared_current(state, fact(route))
-  local selected
-  for _, item in ipairs(all) do if item.force == force then selected = item; break end end
+  local selected, position
+  for index, item in ipairs(all) do if item.force == force then selected, position = item, index; break end end
   if not selected then recover_error("requested prepared force is unavailable") end
   local frame, record = selected.frame, selected.record
   if frame.occurrences > 0 then return false, "Preserved worker work is already queued."
@@ -3622,12 +3641,23 @@ local function resume(force, route, before_apply)
   for _, prerequisite in pairs(frame.technology.prerequisites or {}) do
     if not prerequisite.researched then recover_error("preserved worker prerequisite is unavailable") end
   end
-  local queue = clone(frame.queue); queue[#queue + 1] = recovery.id
+  local expected = frame_values(frame)
+  expected.queue[#expected.queue + 1] = recovery.id
+  if not expected.current then
+    -- An empty queue starts the parked level as active research.
+    expected.current, expected.current_progress = recovery.id, expected.saved_progress
+    expected.saved_progress = 0
+  end
+  expected.queued_saved[recovery.id] = expected.saved_progress
+  local bonus = native_bonus(force)
   if before_apply then before_apply() end
-  assign_queue(force, frame, queue)
-  frame.technology.saved_progress = frame.saved_progress
-  if frame.current then force.research_progress = frame.current_progress end
-  prepared_current(state, fact(route))
+  assign_queue(force, expected, expected.queue)
+  local settled = prepared_current(state, fact(route))[position]
+  if storage[KEY] ~= state or not settled or settled.force ~= force or settled.record ~= record
+      or not same_queue_work(expected, settled.frame) or native_bonus(force) ~= bonus
+      or not equal_plain(technology_values(expected), technology_values(settled.frame)) then
+    recover_error("resumed worker queue changed native work; reload the original copy")
+  end
   return true, "Queued the preserved worker partial work for force " .. force.name .. "."
 end
 
@@ -3725,37 +3755,29 @@ local function resume_provider_queue(force, route, before_apply)
     end
     frames[name] = frame
   end
-  local merged = provider_queue.merge(live, pending, nil, nil, true)
-  if #merged.queue > 1000 then recover_error("restored provider queue is too large") end
-  local ready, occurrences = {}, {}
-  for _, name in ipairs(merged.queue) do
-    local technology = force.technologies[name]
-    local frame = frames[name]
-    if frame then
-      local missing = unmet_provider_prerequisite(technology, nil, ready)
-      if missing then return false, name .. " is still waiting for " .. missing .. "." end
-    elseif not technology.enabled then
-      recover_error("native queue contains disabled research: " .. name)
-    end
-    record_queued_completion(technology, technology.level, occurrences, ready)
-  end
-  if frames[merged.current] then merged.queued_saved[merged.current] = 0 end
+  local plan, problem = provider_queue.plan_resume(force.technologies, live, pending, frames)
+  if not plan then recover_error(problem) end
+  if plan.waiting then return false, plan.waiting end
   local bonus = native_bonus(force)
+  -- Queue setters can run callbacks. Keep the admitted archive separate from
+  -- the live row we will retire after observing the complete native result.
+  local admitted = clone(pending)
   before_apply()
-  for name, frame in pairs(frames) do frame.technology.enabled = pending.technologies[name].enabled end
-  assign_queue(force, merged)
+  for name, frame in pairs(frames) do frame.technology.enabled = admitted.technologies[name].enabled end
+  assign_queue(force, plan.queue)
   local settled = snapshot(force, recovery.id)
-  if not same_queue_work(merged, settled) or native_bonus(force) ~= bonus then
+  if not same_queue_work(plan.queue, settled) or native_bonus(force) ~= bonus then
     recover_error("resumed provider queue changed native work; reload the original copy")
   end
-  for name, previous in pairs(pending.technologies) do
+  for name, previous in pairs(admitted.technologies) do
     local actual = snapshot(force, name, settled)
-    local paid = actual.current == name and actual.current_progress or actual.saved_progress
-    if paid ~= previous.saved_progress or actual.occurrences ~= occurrences[name] then
-      recover_error("resumed provider queue changed paid work: " .. name)
+    local observed = technology_values(actual)
+    if actual.current == name then observed.saved_progress = actual.current_progress end
+    if not equal_plain(observed, previous) or actual.occurrences ~= plan.occurrences[name] then
+      recover_error("resumed provider technology changed: " .. name)
     end
   end
-  if storage[REMOVAL_KEY] ~= saved or saved.forces[force.index] ~= pending then
+  if storage[REMOVAL_KEY] ~= saved or saved.forces[force.index] ~= pending or not equal_plain(pending, admitted) then
     recover_error("parked provider research history changed during resumption; reload the original copy")
   end
   saved.forces[force.index] = nil
@@ -3830,11 +3852,17 @@ end
 
 function M.on_forces_merged(event)
   local state = checked_state()
-  if not state or state.schema ~= 2 or state.kind ~= "prepared" or not event or not event.destination then return end
-  -- Native merge semantics own the surviving level/effects/queue/partials.
-  -- Do not combine two old progress values or write any native state here.
+  local destination = event and event.destination
+  if not state or state.schema ~= 2 or state.kind ~= "prepared" or not destination then return end
+  local index = destination.index
+  local record = state.forces[index]
+  -- The next-tick check owns an unsettled queue. Keep its original paid limit
+  -- until it can inspect the surviving force's completed native queue.
+  if not record or record.queue_tick == nil then
+    record = actual_record(destination)
+  end
   state.forces[event.source_index] = nil
-  state.forces[event.destination.index] = actual_record(event.destination)
+  state.forces[index] = record
   reconnect(state)
 end
 
@@ -3849,28 +3877,34 @@ end
 
 local function settle_prepared_work(state, force, record, frame, finished_context)
   local remaining = math.min(frame.allowance, math.max(0, record.limit - frame.next_level + 1))
-  record.next_level, record.limit, record.pending = frame.next_level, frame.next_level + remaining - 1, remaining > 0
+  local limit = frame.next_level + remaining - 1
+  local has_work = remaining > 0
+  local enabled, visible = has_work and record.enabled, record.visible
+  local force_index = force.index
   local previous_owner = owned_queue_force
-  owned_queue_force = force.index
+  owned_queue_force = force_index
   local queue_changed = false
   local ok, message = pcall(function()
-    if not record.pending then
+    if not has_work then
       queue_changed = caps.remove_unavailable_from_queue(force, {[recovery.id]=true}).queue_changed
       frame.technology.enabled = false
-      frame.technology.visible_when_disabled = record.visible
-      record.enabled = false
     else
-      local _, result = caps.reconcile(force, {[recovery.id]=record.limit}, {})
+      local _, result = caps.reconcile(force, {[recovery.id]=limit}, {})
       queue_changed = result.queue_changed
-      frame.technology.visible_when_disabled = record.visible
     end
+    frame.technology.visible_when_disabled = visible
   end)
   owned_queue_force = previous_owner
   if not ok then error(message, 0) end
+  if storage[KEY] ~= state or state.forces[force_index] ~= record then
+    recover_error("private worker history changed during owned queue mutation")
+  end
   local settled = snapshot(force, recovery.id, nil, finished_context and not queue_changed)
-  if settled.next_level ~= record.next_level or settled.enabled ~= record.enabled or settled.visible ~= record.visible then
+  if settled.technology ~= frame.technology or settled.next_level ~= frame.next_level
+      or settled.enabled ~= enabled or settled.visible ~= visible then
     recover_error("private worker frame changed during owned queue mutation")
   end
+  record.next_level, record.limit, record.pending, record.enabled = frame.next_level, limit, has_work, enabled
   record.queue_tick = nil
   reconnect(state)
   return true

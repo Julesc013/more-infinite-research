@@ -704,24 +704,39 @@ class RetainedWindowReaderTests(unittest.TestCase):
                 with self.assertRaises(reader.LibraryProfileError):
                     reader.read_retained_windows(memory, logs, "published")
 
+    def linux_inputs(self, *, legacy=False):
+        memory, logs = self.inputs()
+        observer = memory["lifetime_peak_observer"]
+        observer.update(platform="linux", paged_memory_peak_bytes=None,
+                        sampled_private_bytes=("procfs VmData via System.Diagnostics.Process.PrivateMemorySize64"
+                                               if legacy else "smaps_rollup_private_resident_plus_swap"))
+        for peak in memory["lifetime_peak_counters"]:
+            peak["paged_memory_peak_bytes"] = None
+        if not legacy:
+            for row in memory["observations"]:
+                row.update(private_resident_bytes=row["private_bytes"] - 7, private_swap_bytes=7,
+                           vm_data_bytes=row["private_bytes"] + 120 * 1024**2, private_read_milliseconds=4.5)
+        return memory, logs
+
     def test_linux_retained_windows_require_declared_provenance_and_an_unavailable_paged_peak(self):
         memory, logs = self.inputs()
         with self.assertRaisesRegex(reader.LibraryProfileError, "collector platform differs"):
             reader.read_retained_windows(memory, logs, "published", platform="linux")
 
-        observer = memory["lifetime_peak_observer"]
-        observer.update(platform="linux", paged_memory_peak_bytes=None,
-                        sampled_private_bytes="procfs VmData via System.Diagnostics.Process.PrivateMemorySize64")
-        peaks = memory["lifetime_peak_counters"]
-        for peak in peaks:
-            peak["paged_memory_peak_bytes"] = None
+        memory, logs = self.linux_inputs()
         result = reader.read_retained_windows(memory, logs, "published", platform="linux")
         self.assertEqual(result["platform"], "linux")
+        self.assertEqual(result["private_measure"], "smaps_rollup_private_resident_plus_swap")
         self.assertTrue(result["complete"])
         self.assertFalse(result["performance_acceptance"])
+        self.assertEqual(result["metrics"]["retained/baseline/server/private_bytes"], 303)
+        self.assertEqual(len(result["metrics"]), 12)
+        self.assertEqual(result["roles"][0]["windows"]["baseline"]["linux_diagnostics"], {
+            "median_vm_data_bytes": 303 + 120 * 1024**2, "maximum_private_read_milliseconds": 4.5})
         with self.assertRaisesRegex(reader.LibraryProfileError, "collector platform differs"):
             reader.read_retained_windows(memory, logs, "published")
 
+        peaks = memory["lifetime_peak_counters"]
         for value in (0, 2000):
             peaks[0]["paged_memory_peak_bytes"] = value
             with self.assertRaisesRegex(reader.LibraryProfileError, "Linux paged memory peak must be unavailable"):
@@ -729,6 +744,27 @@ class RetainedWindowReaderTests(unittest.TestCase):
         del peaks[0]["paged_memory_peak_bytes"]
         with self.assertRaisesRegex(reader.LibraryProfileError, "Linux paged memory peak must be unavailable"):
             reader.read_retained_windows(memory, logs, "published", platform="linux")
+
+    def test_linux_retained_windows_require_consistent_private_components_and_diagnostic_counters(self):
+        for field, bad in (("private_resident_bytes", 0), ("private_swap_bytes", -1),
+                           ("vm_data_bytes", None), ("private_read_milliseconds", float("nan"))):
+            with self.subTest(field=field):
+                memory, logs = self.linux_inputs()
+                memory["observations"][0][field] = bad
+                with self.assertRaisesRegex(reader.LibraryProfileError, "Linux private sample"):
+                    reader.read_retained_windows(memory, logs, "published", platform="linux")
+
+    def test_linux_vmdata_requires_an_explicit_historical_read(self):
+        memory, logs = self.linux_inputs(legacy=True)
+        with self.assertRaisesRegex(reader.LibraryProfileError, "Linux counter provenance differs"):
+            reader.read_retained_windows(memory, logs, "published", platform="linux")
+        legacy = reader.read_retained_windows(memory, logs, "published", platform="linux",
+                                              historical_linux_vmdata=True)
+        self.assertEqual(legacy["metrics"]["retained/baseline/server/private_bytes"], 303)
+        self.assertNotIn("linux_diagnostics", legacy["roles"][0]["windows"]["baseline"])
+        storage, logs = self.linux_inputs()
+        with self.assertRaisesRegex(reader.LibraryProfileError, "Linux counter provenance differs"):
+            reader.read_retained_windows(storage, logs, "published", platform="linux", historical_linux_vmdata=True)
 
     def test_requires_every_initial_and_restart_os_peak_endpoint_before_pending_arm(self):
         for opponent in ("unknown-phase", "unknown-role", "duplicate-slot", "missing-working-set",

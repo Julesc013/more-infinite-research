@@ -50,6 +50,21 @@ try{
   $beforeHash=Get-MIRImmutableInputSha256 -Path (Join-Path $staleRun 'mods/example_1.0.0.zip')
   $beforeIdentity=Get-MIRImmutableInputFileIdentity -Path (Join-Path $staleRun 'mods/example_1.0.0.zip')
   $sourceHash=Get-MIRImmutableInputSha256 -Path $source
+  if (-not $IsWindows) {
+    $refused = $false
+    try {
+      & $command -RepoRoot (Join-Path $fixture 'repo') -LibraryRoot $library -OlderThanDays 7 -Apply -Confirm:$false -PassThru | Out-Null
+    } catch {
+      $refused = $_.Exception.Message -like 'Applying hardlink optimization requires enforced Windows file sharing.*'
+    }
+    if (-not $refused -or (Get-MIRImmutableInputSha256 -Path $source) -cne $sourceHash -or
+        (Get-MIRImmutableInputSha256 -Path $preview[0].artifact) -cne $beforeHash -or
+        (Get-MIRImmutableInputFileIdentity -Path $preview[0].artifact) -cne $beforeIdentity) {
+      throw '[mir-storage-opt-unsupported-apply-mutated-input]'
+    }
+    Write-Output 'MIR artifact storage preview and preservation controls passed.'
+    return
+  }
   $probe=Join-Path $fixture 'post-replacement-probe.txt'
   $mutationHook={
     param($row)

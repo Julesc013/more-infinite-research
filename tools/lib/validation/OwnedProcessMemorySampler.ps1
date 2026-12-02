@@ -8,6 +8,30 @@ $script:MIROwnedProcessMemoryPhases = @('initial', 'rejoin', 'restart')
 $script:MIROwnedProcessMemoryRoles = @('server', 'client-en', 'client-de')
 $script:MIROwnedProcessMemoryBenchmarkPhase = 'benchmark'
 $script:MIROwnedProcessMemoryBenchmarkRole = 'factorio'
+$script:MIRLinuxOwnedPrivateMemoryMeasure = 'smaps_rollup_private_resident_plus_swap'
+
+function ConvertFrom-MIRLinuxOwnedPrivateMemory {
+  param([Parameter(Mandatory)][string[]]$Lines)
+  # Match the private-memory definition in LinuxResourceObservation.py. Read
+  # in-process so each 250 ms sampling cycle need only open one file per peer.
+  $counters = @{}
+  foreach ($line in $Lines) {
+    if ($line -cnotmatch '^(Private_(?:Clean|Dirty|Hugetlb)|Swap):') { continue }
+    if ($line -cnotmatch '^(Private_(?:Clean|Dirty|Hugetlb)|Swap):\s*([0-9]+)\s+kB\s*$' -or
+        $counters.ContainsKey($Matches[1])) { throw 'linux-private-memory-counter' }
+    $counters[$Matches[1]] = [long]$Matches[2]
+  }
+  if (-not ($counters.ContainsKey('Private_Clean') -and $counters.ContainsKey('Private_Dirty') -and
+      $counters.ContainsKey('Swap'))) { throw 'linux-private-memory-counter-missing' }
+  $residentKiB = $counters.Private_Clean + $counters.Private_Dirty
+  if ($counters.ContainsKey('Private_Hugetlb')) { $residentKiB += $counters.Private_Hugetlb }
+  return @{ resident = [long]($residentKiB * 1KB); swap = [long]($counters.Swap * 1KB) }
+}
+
+function Read-MIRLinuxOwnedPrivateMemory {
+  param([Parameter(Mandatory)][int]$ProcessId)
+  ConvertFrom-MIRLinuxOwnedPrivateMemory -Lines ([IO.File]::ReadAllLines("/proc/$ProcessId/smaps_rollup"))
+}
 
 function Get-MIROwnedProcessMemoryAllowedSlots {
   param([Parameter(Mandatory)][ValidateSet('multiplayer', 'benchmark')][string]$Context)
@@ -78,6 +102,7 @@ function New-MIROwnedProcessMemorySampler {
     next_due_monotonic_milliseconds = 0.0
     cycle = 0
     include_lifetime_peaks = $IncludeLifetimePeaks.IsPresent
+    linux_private_memory = $IsLinux -and $IncludeLifetimePeaks.IsPresent
     peak_clock_reference_utc_before_start = $peakClockReference
   }
   if ($Context -ceq 'benchmark') {
@@ -141,7 +166,7 @@ function Add-MIROwnedProcessMemorySample {
         Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'process-identity-drift'
         return
       }
-      $Sampler.observations.Add([pscustomobject][ordered]@{
+      $observation = [ordered]@{
         cycle = [int]($Sampler.cycle)
         elapsed_monotonic_milliseconds = [Math]::Round([double]($Sampler.clock.Elapsed.TotalMilliseconds), 3)
         phase = [string]$registration.phase
@@ -150,7 +175,28 @@ function Add-MIROwnedProcessMemorySample {
         start_utc = [string]$registration.start_utc
         working_set_bytes = [int64]$process.WorkingSet64
         private_bytes = [int64]$process.PrivateMemorySize64
-      })
+      }
+      if ($Sampler.linux_private_memory) {
+        $readStarted = $Sampler.clock.Elapsed.TotalMilliseconds
+        try { $memory = Read-MIRLinuxOwnedPrivateMemory -ProcessId $registration.pid }
+        catch {
+          Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'linux-private-memory-unreadable'
+          return
+        }
+        $readFinished = $Sampler.clock.Elapsed.TotalMilliseconds
+        $process.Refresh()
+        if ($process.HasExited -or $process.StartTime.ToUniversalTime().ToString('o') -cne $registration.start_utc) {
+          Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'process-identity-drift'
+          return
+        }
+        $observation.elapsed_monotonic_milliseconds = [Math]::Round($readFinished, 3)
+        $observation.vm_data_bytes = $observation.private_bytes
+        $observation.private_bytes = [long]($memory.resident + $memory.swap)
+        $observation.private_resident_bytes = $memory.resident
+        $observation.private_swap_bytes = $memory.swap
+        $observation.private_read_milliseconds = [Math]::Round($readFinished - $readStarted, 3)
+      }
+      $Sampler.observations.Add([pscustomobject]$observation)
       $registration.observation_count++
     } catch {
       Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'process-sample-unreadable'
@@ -254,7 +300,7 @@ function Get-MIROwnedProcessMemoryObservationReceipt {
     if ($IsLinux) {
       $receipt.lifetime_peak_observer.platform = 'linux'
       $receipt.lifetime_peak_observer.paged_memory_peak_bytes = $null
-      $receipt.lifetime_peak_observer.sampled_private_bytes = 'procfs VmData via System.Diagnostics.Process.PrivateMemorySize64'
+      $receipt.lifetime_peak_observer.sampled_private_bytes = $script:MIRLinuxOwnedPrivateMemoryMeasure
     }
     $receipt.status = if ($Sampler.incomplete) { 'incomplete-observation' } else { 'complete-observation' }
     $receipt.incomplete_reasons = @($Sampler.incomplete_reasons)
