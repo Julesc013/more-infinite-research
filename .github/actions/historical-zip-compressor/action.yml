@@ -1,0 +1,25 @@
+name: Build historical ZIP compressor
+description: Build the zlib-ng version used by the pinned CPython 3.14.7 Windows package producer.
+outputs:
+  library:
+    description: Directory containing the compatible Linux shared library.
+    value: ${{ steps.build.outputs.library }}
+runs:
+  using: composite
+  steps:
+    - id: build
+      shell: bash
+      run: |
+        archive="$RUNNER_TEMP/mir-zlib-ng-2.2.4.tar.gz"
+        root="$RUNNER_TEMP/mir-zlib-ng-2.2.4"
+        curl --fail --silent --show-error --location --output "$archive" \
+          https://codeload.github.com/python/cpython-source-deps/tar.gz/a502e047655c31db29601def76ad6539acacf43d
+        printf '%s  %s\n' bdd663f25d83d29814bd903746392108b7bd5b880d101fc8a07aa3c12dd521f5 "$archive" | sha256sum --check
+        mkdir -p "$root/source"
+        tar -xzf "$archive" --strip-components=1 -C "$root/source"
+        cmake -S "$root/source" -B "$root/build" -DZLIB_COMPAT=ON -DZLIB_ENABLE_TESTS=OFF \
+          -DWITH_GTEST=OFF -DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX="$root/install" -DCMAKE_INSTALL_LIBDIR=lib
+        cmake --build "$root/build" --parallel 2
+        cmake --install "$root/build"
+        printf 'library=%s\n' "$root/install/lib" >> "$GITHUB_OUTPUT"

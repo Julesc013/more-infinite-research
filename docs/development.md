@@ -93,6 +93,8 @@ Run local batches that write under the primary checkout's `build` or `dist` thro
 
 Finish each job by verifying custody of its required inputs, results and failure evidence, then removing its disposable copies and temporary staging on every machine that wrote them. Keep a verified retained copy with a locator for any recorded path that moved. After reviewed merge and exact remote readback, remove completed clean disposable worktrees after preserving their unique ignored outputs and authored commits. Retain dirty work and active inputs. Give interrupted or unique work an explicit preservation disposition and preserve original receipts with their original paths.
 
+On Linux, the storage optimizer previews eligible duplicates. Its hardlink conversion requires enforced file sharing to protect the retained source during replacement. Use the existing verified job cleanup for disposable Linux outputs. [Storage optimizer](../tools/commands/workspace/Optimize-MIRArtifactStorage.ps1)
+
 Preview `tools/commands/workspace/Remove-MIRStaleArtifacts.ps1` for stale typed output and apply it to the verified disposable scope. Report what was removed, any retained locations and the actual free-space change on each affected volume.
 
 A useful task packet is short:
@@ -206,6 +208,8 @@ Python is the primary implementation language for portable developer automation;
 Before each tooling extraction, name its real callers, current command, replacement boundary and observable benefit: less repeated policy, a simpler contributor command or measured setup/execution savings. Transfer selection order, argument and exit behavior, runtime pins, cancellation, deadlines, output limits and preserved adverse records before retiring the old implementation. Update actual callers and this guide in the same reviewable unit. Do not maintain two independently edited control lists, create a second scheduler or require a language rewrite before continuing ready product work. There is no implemented `mir test` command.
 
 The [historical source input list](../tests/historical-source-inputs.json) gives local setup and both host-control CI jobs the exact Git revisions they need. Run `pwsh -File tools/commands/workspace/Get-MIRHistoricalSources.ps1` to obtain missing objects from `origin`, or add `-VerifyOnly` to check a checkout offline. The controls still bind their own captured paths and SHA-256 hashes. Readers such as `tests/historical_sources.py` remain offline and reject unavailable or changed evidence.
+
+The routine branch policy, host plan, host controls and native tooling checks use Ubuntu with PowerShell Core. The bound host workflow installs the pinned Linux Lupa 2.6 wheel for CPython 3.14 and verifies its Lua 5.2 backend. The host and historical public package workflows share the pinned zlib-ng build and require the historical archive hashes. Windows PowerShell 5.1 player-report compatibility is a manual workflow option. [Host workflow](../.github/workflows/validate.yml) · [Historical package reconstruction](../.github/workflows/worker-storage-public-inputs.yml)
 
 Do not add executable sibling `test_*.py` imports as reusable libraries. When touching an existing coupled test, move its shared world/build/conversion operation into an ordinary helper with explicit inputs and migrate its actual consumers together. Preserve meaningful differences such as sparse Lua tables, `nil` versus `false`, mutation isolation and historical provenance. Sharing a builder must not make a candidate's output the authority for its own expected result.
 

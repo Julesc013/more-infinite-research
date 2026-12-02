@@ -356,19 +356,25 @@ def prototype_capture_file_settings_guard_cases() -> dict:
     if source.count(normalized_profile_compare) != 1:
         raise AssertionError("prototype capture normalized profile comparison is missing or ambiguous")
 
+    preflight = source[:offset].replace(
+        "Set-StrictMode -Version Latest\n",
+        "Set-StrictMode -Version Latest\n"
+        "trap { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }\n",
+        1,
+    )
     with tempfile.TemporaryDirectory(prefix="mir5-prototype-capture-file-settings-") as temp:
         root = Path(temp)
         runner = root / "Invoke-PrototypeCapture-file-settings-preflight.ps1"
         old_runner = root / "Invoke-PrototypeCapture-file-settings-preflight-old.ps1"
         case_sensitive_runner = root / "Invoke-PrototypeCapture-file-settings-preflight-case-sensitive.ps1"
-        runner.write_text(source[:offset] + "\nreturn\n", encoding="utf-8", newline="\n")
+        runner.write_text(preflight + "\nreturn\n", encoding="utf-8", newline="\n")
         old_runner.write_text(
-            source[:offset].replace(settings_call, "", 1) + "\nreturn\n",
+            preflight.replace(settings_call, "", 1) + "\nreturn\n",
             encoding="utf-8",
             newline="\n",
         )
         case_sensitive_runner.write_text(
-            source[:offset].replace(normalized_profile_compare, case_sensitive_profile_compare, 1) + "\nreturn\n",
+            preflight.replace(normalized_profile_compare, case_sensitive_profile_compare, 1) + "\nreturn\n",
             encoding="utf-8",
             newline="\n",
         )
@@ -814,6 +820,7 @@ $cases | ConvertTo-Json -Compress -Depth 6
 def native_fixture_active_create_target_cases() -> dict:
     """Execute the wrapper's own save-target and create-call AST nodes only."""
     escaped = str(NATIVE_FIXTURE).replace("'", "''")
+    write_data = str(ROOT / "build/tmp/owned-write-data").replace("'", "''")
     command = rf"""
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
 $tokens=$null;$errors=$null
@@ -828,7 +835,7 @@ $selector=@($ast.FindAll({{param($node) $node -is [System.Management.Automation.
 if($activeSave.Count -ne 1 -or $seed.Count -ne 1 -or $create.Count -ne 1 -or $createArguments.Count -ne 1 -or $selector.Count -ne 1){{throw 'active save target assignments missing or ambiguous'}}
 . ([scriptblock]::Create($selector[0].Extent.Text))
 function Invoke-TargetCase([bool]$Active,[string]$Kind) {{
-  $activeSeed=$Active;$ActiveSeedKind=$Kind;$writeData='D:\owned-write-data';$record=[ordered]@{{}}
+  $activeSeed=$Active;$ActiveSeedKind=$Kind;$writeData='{write_data}';$record=[ordered]@{{}}
   $CaseName=if($Active){{$Kind+'-active'}}else{{'ordinary'}};$CreateOnly=$false
   function Invoke-FixtureStage([string]$Stage,[object[]]$Arguments) {{[pscustomobject]@{{stage=$Stage;arguments=$Arguments;log='unused'}}}}
   . ([scriptblock]::Create($activeSave[0].Extent.Text))
@@ -1443,8 +1450,9 @@ class CaptureControlTests(unittest.TestCase):
 
     def test_active_repair_forwards_create_to_its_closed_active_save_only(self):
         cases = native_fixture_active_create_target_cases()
-        active = r"D:\owned-write-data\saves\mir5-native-active.zip"
-        seed = r"D:\owned-write-data\saves\seed.zip"
+        write_data = ROOT / "build/tmp/owned-write-data/saves"
+        active = str(write_data / "mir5-native-active.zip")
+        seed = str(write_data / "seed.zip")
 
         self.assertEqual(active, cases["repair_active"]["active_save"])
         self.assertEqual(active, cases["repair_active"]["seed"])

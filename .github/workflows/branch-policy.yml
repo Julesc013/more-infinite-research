@@ -21,11 +21,11 @@ permissions:
 
 jobs:
   branch-policy:
-    runs-on: windows-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
       - name: Validate branch policy and report resolution claims
         shell: pwsh
-        run: .\tests\release\Test-MIRBranchPolicy.ps1
+        run: ./tests/release/Test-MIRBranchPolicy.ps1

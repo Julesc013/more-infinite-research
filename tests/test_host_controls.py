@@ -489,8 +489,15 @@ class HostControlsTests(unittest.TestCase):
         self.assertIn("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", workflow)
         self.assertIn("actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0", workflow)
         self.assertIn("python-version: '3.14'", workflow)
-        self.assertIn("lupa==2.6 --hash=sha256:b74f944fe46c421e25d0f8692aef1e842192f6f7f68034201382ac440ef9ea67", workflow)
-        self.assertIn("lua52.cp314-win_amd64.pyd", workflow)
+        self.assertIn("lupa==2.6 --hash=sha256:e8faddd9d198688c8884091173a088a8e920ecc96cda2ffed576a23574c4b3f6", workflow)
+        self.assertIn("lua52.cpython-314-x86_64-linux-gnu.so", workflow)
+        for name in ("verification-plan", "host-controls", "native-tooling-controls"):
+            self.assertRegex(workflow, rf"(?m)^  {name}:\n(?:    [^\n]+\n)*?    runs-on: ubuntu-24\.04$")
+        self.assertIn(
+            "  windows-player-report-compatibility:\n"
+            "    if: github.event_name == 'workflow_dispatch' && inputs.windows_player_report\n",
+            workflow,
+        )
         self.assertNotIn("PackageAuthority", workflow)
         self.assertNotIn("TargetMaterializer", workflow)
         self.assertNotIn("DevelopmentValidation", workflow)

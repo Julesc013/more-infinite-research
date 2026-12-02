@@ -32,13 +32,14 @@ try {
   $mutationInput=[ordered]@{source_path=$mutationSource;file_name='mutation.zip';expected_sha256=Get-MIRImmutableInputSha256 $mutationSource;role='dependency';identity=@{name='mutation'};provenance=@{kind='control'};immutable=$true}
   $mutationLease=New-MIRImmutableInputLease -RunRoot $mutationRun -StageDirectory (Join-Path $mutationRun 'mods') -Inputs @($mutationInput) -RequireHardLinks
   try {
-    $mutationStage=Join-Path $mutationRun 'mods/mutation.zip';$writeBlocked=$false
-    try {[IO.File]::WriteAllText($mutationStage,'blocked mutation',[Text.UTF8Encoding]::new($false))}catch [IO.IOException]{$writeBlocked=$true}
-    Assert-Stage $writeBlocked 'active-lease-write-blocked'
-    # The operating-system lock normally prevents this state. Release only the
-    # test lease handles to prove receipt verification still refuses a bypassed
-    # mutation and never records a successful terminal disposition.
-    foreach($handle in @($mutationLease.source_handles)+@($mutationLease.staged_handles)){$handle.Dispose()}
+    $mutationStage=Join-Path $mutationRun 'mods/mutation.zip'
+    if ($IsWindows) {
+      $writeBlocked=$false
+      try {[IO.File]::WriteAllText($mutationStage,'blocked mutation',[Text.UTF8Encoding]::new($false))}catch [IO.IOException]{$writeBlocked=$true}
+      Assert-Stage $writeBlocked 'active-lease-write-blocked'
+      foreach($handle in @($mutationLease.source_handles)+@($mutationLease.staged_handles)){$handle.Dispose()}
+    }
+    # The terminal receipt must detect changed bytes, including a live advisory lease on Linux.
     [IO.File]::WriteAllText($mutationStage,'bypassed mutation',[Text.UTF8Encoding]::new($false))
     $mutationFailure='';try{Complete-MIRImmutableInputLease -Lease $mutationLease -Outcome failed|Out-Null}catch{$mutationFailure=$_.Exception.Message}
     Assert-Stage ($mutationFailure.Contains('detected an input mutation before its receipt could be captured')) 'mutation-receipt-refusal'

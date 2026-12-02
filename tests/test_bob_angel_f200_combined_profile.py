@@ -12,7 +12,7 @@ from copy import deepcopy
 import gzip
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import sys
 import unittest
 from catalogue_presentation import expected_drill_extraction_row
@@ -133,7 +133,7 @@ class BobAngelF200CombinedProfileTests(unittest.TestCase):
             raise AssertionError("combined F200 upstream context schema changed")
         if cls.context["source"] != {
             "capture": "EAD7 control-without-mir",
-            "path": str(Path(r"D:/Projects/Factorio/more-infinite-research/build/qualification/whole-product-heavy-space-age-f200-admission-r01-controller/native-captures/control-without-mir/write-data/script-output/data-raw-dump.json")),
+            "path": str(PureWindowsPath("D:/Projects/Factorio/more-infinite-research/build/qualification/whole-product-heavy-space-age-f200-admission-r01-controller/native-captures/control-without-mir/write-data/script-output/data-raw-dump.json")),
             "bytes": 64158857,
             "sha256": "AD702CC98FA30A672C8A358305D0F562A5965E51F28CED8D0EFC8ABD26F5F487",
             "engine_sha256": "D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B",
