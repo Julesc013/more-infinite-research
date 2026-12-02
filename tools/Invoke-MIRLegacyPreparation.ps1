@@ -207,7 +207,7 @@ try{
   $rows+=,[pscustomobject]@{name='mir-worker-storage-preparation';version='0.1.0';enabled=$true}
   $null=Invoke-PreparationServer $prepareDir $rows $hashes $prepared
   if((Get-MIRImmutableInputSha256 -Path $original.FullName) -cne $saveHash){throw 'The protected original changed.'}
-  $preparedRoster=Invoke-PreparationPython $reader @($prepared,'--inspect-saved-startup')
+  $preparedRoster=Invoke-PreparationPython $reader @($prepared,'--verify-prepared-save')
   if($preparedRoster.engine -cne $saved.engine -or $preparedRoster.mods.Count -ne $saved.mods.Count+1 `
       -or -not $preparedRoster.mods.Contains('mir-worker-storage-preparation') `
       -or $preparedRoster.mods['mir-worker-storage-preparation'].version -cne '0.1.0'){
