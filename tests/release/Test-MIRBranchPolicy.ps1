@@ -31,7 +31,7 @@ function Test-ReportResolution {
     throw '[mir-report-event-invalid] Exact base/head SHAs and the commit count are required.'
   }
 
-  # The normal workflow already has these objects. This guard never fetches.
+  # CI provisions the exact event commits. This guard never fetches.
   # A bound local packet permits the same policy to be checked without Git/network.
   if (-not [string]::IsNullOrWhiteSpace($CommitsFile)) {
     if (-not $ReportPolicyOnly) { throw '[mir-report-commits-mode] Local commit input requires -ReportPolicyOnly.' }
