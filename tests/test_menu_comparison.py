@@ -158,6 +158,12 @@ try{
 
 
 class MenuComparisonTests(unittest.TestCase):
+    def test_menu_preflight_requires_a_pinned_linux_storage_plan(self):
+        preflight = invoke_as_json("-Preflight -LinuxStoragePlanSha256 " + "A" * 64)
+        self.assertIn({'name': 'LinuxStoragePlanPath', 'reason': 'path-required'},
+                      preflight['missing'])
+        self.assertFalse(preflight['claims']['native_execution'])
+
     def test_linux_receipt_requires_owned_click_distinct_labels_and_causal_response(self):
         with tempfile.TemporaryDirectory() as temporary:
             command = r'''

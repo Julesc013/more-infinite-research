@@ -315,7 +315,12 @@ function Invoke-MIRDirectLibraryResponsiveMenuSample {
       Assert-MIRDirectLibraryStartupMeasurement (-not [bool]$observer.builtin -and [string]$observer.sha256 -match '^[A-Fa-f0-9]{64}$') 'ordinary-menu-active-mods-observer-identity'
       $observerIdentity=[ordered]@{name=[string]$observer.name;version=[string]$observer.version;archive=[IO.Path]::GetFileName([string]$observer.path);sha256=[string]$observer.sha256}
     }
-    Assert-MIRLibraryLaunch -Activation $activation -FactorioBin $FactorioBin -Arguments $arguments -RequireLoadedSelection -ActiveModsObserver $ActiveModsObserver
+    $launchStorageArguments=@{}
+    $policy=$Resources.PSObject.Properties['policy']
+    if($null-ne$policy -and $null-ne$policy.Value.PSObject.Properties['linux_write_storage']){
+      $launchStorageArguments.WriteStoragePolicy=$policy.Value
+    }
+    Assert-MIRLibraryLaunch -Activation $activation -FactorioBin $FactorioBin -Arguments $arguments -RequireLoadedSelection -ActiveModsObserver $ActiveModsObserver @launchStorageArguments
     $executionControls=[ordered]@{
       engine_sha256=Get-MIRImmutableInputSha256 -Path $FactorioBin
       arguments_sha256=Get-MIRDirectLibraryStartupTextSha256 -Text (ConvertTo-Json -InputObject $arguments -Compress)
