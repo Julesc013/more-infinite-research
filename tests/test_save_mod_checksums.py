@@ -1,8 +1,12 @@
-"""Independent Factorio 2.0.77 save configuration controls."""
+"""Independent controls for the supported Factorio save configurations."""
 
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
+import shutil
+import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,7 +16,8 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from read_save_mod_checksums import verify_save
+from read_mod_settings_dat import decode
+from read_save_mod_checksums import inspect_save, read_saved_startup, verify_save, verify_save_log
 from build_worker_storage_preparation import build
 
 
@@ -28,6 +33,23 @@ WITNESS = {
     "more-infinite-research": {"version": "4.7.20002", "data_checksum": 457280981},
     "editor": {"version": "0.1.0", "data_checksum": 0},
 }
+STARTUP_LOG = (
+    b"   0.000 2026-11-30 15:52:27; Factorio 2.0.77 (build 84539, win64, steam, space-age)\n"
+    b"   0.495 Loading mod settings more-infinite-research 4.7.20002 (settings.lua)\n"
+    b"   0.501 Loading mod core 0.0.0 (data.lua)\n"
+    b"   0.586 Loading mod base 2.0.77 (data.lua)\n"
+    b"   0.986 Loading mod more-infinite-research 4.7.20002 (data.lua)\n"
+    b"   1.137 Loading mod more-infinite-research 4.7.20002 (data-updates.lua)\n"
+    b"   2.892 Checksum of base: 1879415942\n"
+    b"   2.892 Checksum of more-infinite-research: 457280981\n"
+    b"   2.892 Checksum of editor: 0\n"
+)
+PREPARATION_LOG_ROW = b"   2.917 Checksum of mir-worker-storage-preparation: 0\n"
+SAVED_STARTUP = (
+    b"\x05\x00\x02\0\0\0"
+    b"\x00\x03cap\x05\x00\x01\0\0\0\x00\x05value\x06\x00" + struct.pack("<q", 10)
+    + b"\x00\x05label\x05\x00\x01\0\0\0\x00\x05value\x03\0\0\0"
+)
 
 
 class SaveModChecksumControls(unittest.TestCase):
@@ -47,6 +69,173 @@ class SaveModChecksumControls(unittest.TestCase):
         result = verify_save(self.path, WITNESS)
         self.assertEqual(result["mods"], WITNESS)
         self.assertEqual(result["save_sha256"], sha256(self.path.read_bytes()).hexdigest())
+
+    def test_list_saved_mods_without_startup_log(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK)
+        original = self.path.read_bytes()
+        command = [sys.executable, "-B", str(ROOT / "tools/read_save_mod_checksums.py"),
+                   str(self.path), "--list-saved-mods"]
+        result = subprocess.run(command, check=True, capture_output=True, timeout=15)
+        self.assertEqual(json.loads(result.stdout), {
+            "engine": "2.0.77",
+            "evidence": "saved-mod-roster-only",
+            "mods": WITNESS,
+            "save_sha256": sha256(original).hexdigest(),
+        })
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_factorio_21_save_verifies_matching_roster_and_recovers_startup_settings(self):
+        for patch, revision in ((23, 2), (24, 1), (25, 10)):
+            with self.subTest(patch=patch):
+                engine = f"2.1.{patch}"
+                header = struct.pack("<4H", 2, 1, patch, revision) + HEADER[8:]
+                base = b"\x04base" + bytes((2, 1, patch)) + bytes.fromhex("869c0570")
+                self.write_map(header + b"\x03" + base + MIR + FIXTURE + STOCK + STOCK + SAVED_STARTUP)
+                original = self.path.read_bytes()
+                roster = WITNESS | {"base": {"version": engine, "data_checksum": 1879415942}}
+                expected = {"engine": engine, "mods": roster, "save_sha256": sha256(original).hexdigest()}
+                self.assertEqual(verify_save(self.path, roster), expected)
+                self.assertEqual(inspect_save(self.path), expected | {"evidence": "saved-mod-roster-only"})
+
+                log = self.path.with_name("startup.log")
+                log.write_bytes(STARTUP_LOG.replace(b"2.0.77", engine.encode("ascii")))
+                self.assertEqual(verify_save_log(self.path, log), expected | {
+                    "factorio_log_sha256": sha256(log.read_bytes()).hexdigest(),
+                })
+                output = self.path.with_name(f"recovered-{patch}.dat")
+                record = read_saved_startup(self.path, output)
+                if patch == 23:
+                    self.assertNotIn("settings_format", record)
+                else:
+                    self.assertEqual(record["settings_format"], "2.1.23")
+                self.assertEqual(decode(output.read_bytes()), {
+                    "engine": "2.1.23", "startup": {"cap": 10, "label": ""},
+                })
+                self.assertEqual(self.path.read_bytes(), original)
+
+    def test_factorio_21_witness_must_match_patch_and_map_revision_must_be_known(self):
+        base = b"\x04base\x02\x01\x18" + bytes.fromhex("869c0570")
+        body = HEADER[8:] + b"\x03" + base + MIR + FIXTURE + STOCK
+        self.write_map(struct.pack("<4H", 2, 1, 24, 1) + body)
+        log = self.path.with_name("startup.log")
+        log.write_bytes(STARTUP_LOG.replace(b"2.0.77", b"2.1.25"))
+        with self.assertRaisesRegex(ValueError, "save requires Factorio 2.1.24 but witness used 2.1.25"):
+            verify_save_log(self.path, log)
+
+        output = self.path.with_name("recovered.dat")
+        for patch, revision in ((23, 1), (24, 0)):
+            with self.subTest(patch=patch, revision=revision):
+                self.write_map(struct.pack("<4H", 2, 1, patch, revision) + body)
+                with self.assertRaisesRegex(ValueError, "unsupported Factorio map version"):
+                    read_saved_startup(self.path, output)
+                self.assertFalse(output.exists())
+
+    def test_factorio_21_witness_does_not_authorize_the_factorio_20_preparation_helper(self):
+        header = struct.pack("<4H", 2, 1, 24, 1) + HEADER[8:]
+        base = b"\x04base\x02\x01\x18" + bytes.fromhex("869c0570")
+        self.write_map(header + b"\x03" + base + MIR + SE + STOCK)
+        original = self.path.read_bytes()
+        witness = self.path.with_name("witness.json")
+        witness.write_text(json.dumps({
+            "base": {"version": "2.1.24", "data_checksum": 1879415942},
+            "more-infinite-research": WITNESS["more-infinite-research"],
+            "space-exploration": {"version": "0.7.57", "data_checksum": 67305985},
+        }), encoding="utf-8")
+        output = self.path.with_name("preparation")
+        with self.assertRaisesRegex(ValueError, "predecessor on Factorio 2.0.77"):
+            build(self.path, witness, output)
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertFalse(output.exists())
+
+    def test_factorio_21_preparation_builder_pins_the_official_space_age_predecessor(self):
+        official = ("base", "elevated-rails", "quality", "space-age", "recycler")
+        witness_path = self.path.with_name("witness.json")
+        for patch, revision in ((24, 1), (25, 10)):
+            with self.subTest(patch=patch):
+                engine = f"2.1.{patch}"
+                versions = dict.fromkeys(official, engine) | {
+                    "more-infinite-research": "4.7.21003", "editor": "0.1.0",
+                }
+
+                def write_predecessor(versions):
+                    rows = bytearray()
+                    witness = {}
+                    for index, (name, version) in enumerate(versions.items(), start=1):
+                        rows.extend(bytes((len(name),)) + name.encode("ascii"))
+                        for component in map(int, version.split(".")):
+                            rows.extend(bytes((component,)) if component < 255 else b"\xff" + struct.pack("<H", component))
+                        rows.extend(struct.pack("<I", index))
+                        witness[name] = {"version": version, "data_checksum": index}
+                    header = struct.pack("<4H", 2, 1, patch, revision) + HEADER[8:]
+                    self.write_map(header + bytes((len(versions),)) + rows)
+                    witness_path.write_text(json.dumps(witness), encoding="utf-8")
+
+                write_predecessor(versions)
+                original = self.path.read_bytes()
+                output = self.path.with_name(f"prepared-{patch}")
+                record = build(self.path, witness_path, output)
+                self.assertEqual(record["original_save_sha256"], sha256(original).hexdigest())
+                with zipfile.ZipFile(record["archive"]) as package:
+                    root = "mir-worker-storage-preparation_0.1.0"
+                    info = json.loads(package.read(f"{root}/info.json"))
+                    self.assertEqual(info["factorio_version"], "2.1")
+                    operator = ">=" if engine == "2.1.24" else "="
+                    self.assertCountEqual(info["dependencies"], [
+                        *(f"{name} {operator} {engine}" for name in official), "more-infinite-research >= 4.7.21003",
+                    ])
+                    profile = package.read(f"{root}/profile.lua")
+                    self.assertIn(b'["editor"] = "0.1.0"', profile)
+                    for name in official:
+                        self.assertIn(f'["{name}"] = "{engine}"'.encode(), profile)
+                    contract = "research/worker_storage_contract.lua"
+                    self.assertEqual(package.read(f"{root}/{contract}"), (ROOT / "source" / contract).read_bytes())
+                    self.assertNotIn(f"{root}/data.lua", package.namelist())
+                self.assertEqual(self.path.read_bytes(), original)
+
+                refused = self.path.with_name(f"refused-{patch}")
+                with self.assertRaisesRegex(ValueError, "previous-formula.*only for Space Exploration"):
+                    build(self.path, witness_path, refused, "675*1.5^(L-4)")
+                for change in ({"quality": "2.1.23"}, {"space-exploration": "0.7.57"}):
+                    write_predecessor(versions | change)
+                    with self.assertRaisesRegex(ValueError, "synchronized official Space Age mods"):
+                        build(self.path, witness_path, refused)
+                self.assertFalse(refused.exists())
+
+    def test_saved_roster_refuses_ambiguous_or_incomplete_mod_table(self):
+        for suffix, message in (
+            (b"\x03" + BASE + MIR + FIXTURE + STOCK + b"\x01" + BASE, "ambiguous"),
+            (b"\xff" + BASE, "row count"),
+            (b"\x03" + BASE + MIR + FIXTURE + b"\0", "truncated"),
+        ):
+            with self.subTest(message=message):
+                self.write_map(HEADER + suffix)
+                with self.assertRaisesRegex(ValueError, message):
+                    inspect_save(self.path)
+
+    def test_write_saved_startup_keeps_original_and_existing_output(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK + STOCK + SAVED_STARTUP)
+        original = self.path.read_bytes()
+        output = self.path.with_name("recovered.dat")
+        command = [sys.executable, "-B", str(ROOT / "tools/read_save_mod_checksums.py"),
+                   str(self.path), "--write-saved-startup", str(output)]
+        result = subprocess.run(command, check=True, capture_output=True, timeout=15)
+        evidence = json.loads(result.stdout)
+        content = output.read_bytes()
+        self.assertEqual(decode(content), {"engine": "2.0.77", "startup": {"cap": 10, "label": ""}})
+        self.assertEqual(evidence["evidence"], "saved-startup-settings-only")
+        self.assertEqual(evidence["settings_sha256"], sha256(content).hexdigest())
+        self.assertEqual(evidence["save_sha256"], sha256(original).hexdigest())
+        with self.assertRaises(FileExistsError):
+            read_saved_startup(self.path, output)
+        self.assertEqual(output.read_bytes(), content)
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_write_saved_startup_refuses_incomplete_settings(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK + STOCK + SAVED_STARTUP[:-1])
+        output = self.path.with_name("recovered.dat")
+        with self.assertRaisesRegex(ValueError, "truncated"):
+            read_saved_startup(self.path, output)
+        self.assertFalse(output.exists())
 
     def test_same_version_with_different_data_checksum_refuses(self):
         self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + EDITED)
@@ -70,6 +259,66 @@ class SaveModChecksumControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one root"):
             verify_save(self.path, WITNESS)
 
+    def test_log_matches_saved_checksums_before_and_after_enabling_preparation(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK)
+        log = self.path.with_name("factorio-current.log")
+        log.write_bytes(STARTUP_LOG)
+        result = verify_save_log(self.path, log)
+        self.assertEqual(result["mods"], WITNESS)
+        self.assertEqual(result["factorio_log_sha256"], sha256(STARTUP_LOG).hexdigest())
+        with self.assertRaisesRegex(ValueError, "preparation mode"):
+            verify_save_log(self.path, log, with_preparation=True)
+        log.write_bytes(STARTUP_LOG + PREPARATION_LOG_ROW)
+        with self.assertRaisesRegex(ValueError, "different row count"):
+            verify_save_log(self.path, log)
+        self.assertEqual(verify_save_log(self.path, log, with_preparation=True)["mods"], WITNESS)
+
+    def test_log_rejects_changed_checksums_versions_and_incomplete_startup(self):
+        self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK)
+        log = self.path.with_name("factorio-current.log")
+        cases = (
+            (STARTUP_LOG.replace(b"Checksum of editor: 0", b"Checksum of editor: 4280181345"),
+             "differs from witness for editor"),
+            (STARTUP_LOG.replace(b"4.7.20002", b"4.7.20003"), "differs from witness for more-infinite-research"),
+            (STARTUP_LOG.replace(b"4.7.20002 (settings.lua)", b"4.7.20003 (settings.lua)"),
+             "conflicting loaded mod versions in log for more-infinite-research"),
+            (STARTUP_LOG.replace(b"Checksum of editor: 0", b"Checksum of injected: 0"),
+             "differs from witness for editor, injected"),
+            (STARTUP_LOG.replace(b"   2.892 Checksum of base:",
+                                 b"   1.141 Loading mod injected 1.0.0 (data.lua)\n"
+                                 b"   2.892 Checksum of base:"),
+             "unmatched loaded mod versions: injected"),
+            (STARTUP_LOG.rpartition(b"   2.892")[0], "different row count"),
+            (STARTUP_LOG.replace(b"Factorio 2.0.77", b"Factorio 2.0.78"),
+             "save requires Factorio 2.0.77 but witness used 2.0.78"),
+            (STARTUP_LOG + STARTUP_LOG, "one Factorio startup"),
+            (STARTUP_LOG + b"   2.892 Checksum of editor: 0\n", "duplicate or invalid"),
+        )
+        for contents, message in cases:
+            with self.subTest(message=message):
+                log.write_bytes(contents)
+                with self.assertRaisesRegex(ValueError, message):
+                    verify_save_log(self.path, log)
+
+    def test_archive_crc_cli_accepts_valid_and_refuses_corrupt_members(self):
+        with zipfile.ZipFile(self.path, "w", compression=zipfile.ZIP_STORED) as archive:
+            archive.writestr("package/info.json", b"original member bytes")
+        valid = self.path.read_bytes()
+        command = [sys.executable, "-B", str(ROOT / "tools/read_save_mod_checksums.py"),
+                   str(self.path), "--verify-archive"]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            "evidence": "archive-zip-crc", "archive_sha256": sha256(valid).hexdigest()})
+        self.path.write_bytes(valid.replace(b"original member bytes", b"original member byteX", 1))
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("CRC check", result.stderr)
+        self.path.write_bytes(b"not a ZIP")
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(result.stdout.strip())
+
     def test_preparation_builder_checks_the_original_and_keeps_it_untouched(self):
         witness = dict(WITNESS)
         witness["space-exploration"] = {"version": "0.7.57", "data_checksum": 67305985}
@@ -86,6 +335,17 @@ class SaveModChecksumControls(unittest.TestCase):
         first = build(self.path, witness_path, output)
         second = build(self.path, witness_path, self.path.parent / "repeat")
         self.assertEqual(first["archive_sha256"], second["archive_sha256"])
+        log = self.path.with_name("factorio-current.log")
+        log.write_bytes(STARTUP_LOG + b"   2.892 Checksum of space-exploration: 67305985\n")
+        from_log = build(self.path, None, self.path.parent / "from-log", factorio_log=log)
+        self.assertEqual(first["archive_sha256"], from_log["archive_sha256"])
+        self.assertEqual(from_log["factorio_log_sha256"], sha256(log.read_bytes()).hexdigest())
+        staged = build(self.path, None, self.path.parent / "staged", verify_at_startup=True)
+        self.assertEqual(staged["archive_sha256"], first["archive_sha256"])
+        self.assertEqual(staged["evidence"], "pending-live-startup")
+        self.assertNotIn("factorio_log_sha256", staged)
+        with self.assertRaisesRegex(ValueError, "verified predecessor"):
+            build(self.path, None, self.path.parent / "unverified-price", "1350", verify_at_startup=True)
         self.assertEqual(first["original_save_sha256"], sha256(original).hexdigest())
         with zipfile.ZipFile(first["archive"]) as package:
             root = "mir-worker-storage-preparation_0.1.0"
@@ -95,6 +355,8 @@ class SaveModChecksumControls(unittest.TestCase):
                              (ROOT / "tools/worker_storage_preparation.lua").read_text(encoding="utf-8").encode())
             self.assertEqual(package.read(f"{root}/research/worker_storage_checkpoint.lua"),
                              (ROOT / "source/research/worker_storage_checkpoint.lua").read_bytes())
+            self.assertEqual(package.read(f"{root}/research/native_research_queue.lua"),
+                             (ROOT / "source/research/native_research_queue.lua").read_bytes())
             self.assertEqual(package.read(f"{root}/research/native_credit_contracts.lua"),
                              (ROOT / "source/research/native_credit_contracts.lua").read_bytes())
             self.assertNotIn(f"{root}/data.lua", package.namelist())
@@ -103,11 +365,406 @@ class SaveModChecksumControls(unittest.TestCase):
             script = package.read(f"{root}/data.lua")
             self.assertIn(b'formula="1350*1.5^(L-4)"', script)
             self.assertIn(b'type="mod-data"', script)
+            self.assertIn(b'require("research.worker_storage_checkpoint")', script)
+            self.assertIn(b'checkpoint.decode_worker_version(mods["more-infinite-research"]) == "f200"', script)
         with self.assertRaisesRegex(ValueError, "formula"):
             build(self.path, witness_path, self.path.parent / "invalid", "113\n")
         with self.assertRaises(FileExistsError):
             build(self.path, witness_path, output)
         self.assertEqual(self.path.read_bytes(), original)
+
+    def test_local_preparation_validates_before_capturing_and_cleans_staged_inputs(self):
+        pwsh = shutil.which("pwsh")
+        if not pwsh:
+            self.skipTest("PowerShell 7 is unavailable")
+        self.write_map(HEADER + b"\x03" + BASE + MIR + SE + STOCK + SAVED_STARTUP)
+        original = self.path.read_bytes()
+        root = self.path.parent
+        ps_library = root / "tools/lib/validation"
+        ps_library.mkdir(parents=True)
+        for name in ("tools/read_save_mod_checksums.py", "tools/read_mod_settings_dat.py", "tools/write_mod_settings_dat.py",
+                     "tools/build_worker_storage_preparation.py", "tools/worker_storage_preparation.lua", "source/LICENSE",
+                     "source/research/worker_storage_checkpoint.lua", "source/research/worker_storage_contract.lua",
+                     "source/research/native_research_queue.lua", "source/research/native_credit_contracts.lua"):
+            target = root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, target)
+        bad_log = STARTUP_LOG.replace(b"Checksum of editor: 0", b"Checksum of space-exploration: 67305986")
+        (root / "wrong-checksum.log").write_bytes(bad_log + PREPARATION_LOG_ROW + b"   3.000 Starting RCON interface\n")
+        (root / "matching-checksum.log").write_bytes(
+            (root / "wrong-checksum.log").read_bytes().replace(b"67305986", b"67305985"))
+        helper = b"mir-worker-storage-preparation"
+        helper_row = bytes((len(helper),)) + helper + b"\x00\x01\x00" + bytes(4)
+        prepared_header = HEADER + b"\x04" + BASE + MIR + SE + helper_row + STOCK
+        changed_startup = SAVED_STARTUP.replace(struct.pack("<q", 10), struct.pack("<q", 11), 1)
+        for filename, startup in (("sample-prepared.zip", SAVED_STARTUP),
+                                  ("changed-startup.zip", changed_startup)):
+            with zipfile.ZipFile(root / filename, "w") as archive:
+                archive.writestr("prepared/level.dat0", zlib.compress(prepared_header + startup))
+                archive.writestr("prepared/script.dat", b"fixture script state")
+        successor_mir = b"\x16more-infinite-research\x05\x00\xff\x41\x4e" + bytes.fromhex("d58d411b")
+        successor_header = HEADER + b"\x04" + BASE + successor_mir + SE + helper_row + STOCK
+        with zipfile.ZipFile(root / "sample-successor.zip", "w") as archive:
+            archive.writestr("successor/level.dat0", zlib.compress(successor_header + SAVED_STARTUP))
+            archive.writestr("successor/script.dat", b"fixture script state")
+        candidate = root / "more-infinite-research_5.0.20033.zip"
+        with zipfile.ZipFile(candidate, "w") as archive:
+            archive.writestr("more-infinite-research_5.0.20033/info.json", json.dumps({
+                "name": "more-infinite-research", "version": "5.0.20033", "factorio_version": "2.0"}))
+        candidate_hash = sha256(candidate.read_bytes()).hexdigest()
+        (root / "successor.log").write_bytes(
+            (root / "matching-checksum.log").read_bytes().replace(b"4.7.20002", b"5.0.20033")
+            + b"   3.001 Hosting game at IP ADDR:({127.0.0.1:12345})\n")
+        prepared_bytes = (root / "sample-prepared.zip").read_bytes()
+        (root / "corrupt-save.zip").write_bytes(prepared_bytes.replace(b"fixture script state", b"fixture script statu", 1))
+        with zipfile.ZipFile(root / "missing-script.zip", "w") as archive:
+            archive.writestr("prepared/level.dat0", zlib.compress(prepared_header + SAVED_STARTUP))
+        (ps_library / "LoopbackRcon.ps1").write_text(r"""
+function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands) {
+    if($Commands.Count -ne 1 -or $Commands[0] -cnotin @('/mir-prepare-legacy-worker prepare','/save mir-prepared','/save mir-upgraded')){
+        throw 'unexpected preparation command'
+    }
+}
+""", encoding="utf-8")
+        engine_root = root / "engine"
+        engine = engine_root / "bin/x64/factorio"
+        engine.parent.mkdir(parents=True)
+        engine.touch()
+        (engine_root / "data").mkdir()
+        (engine_root / "data/server-settings.example.json").write_text("{}", encoding="utf-8")
+        (ps_library / "DirectLibraryStartupMeasurement.ps1").write_text(r"""
+function Get-MIRImmutableInputSha256($Path) {
+    $directory=Split-Path -Parent $Path
+    if ((Split-Path -Leaf $directory) -ceq 'tampered-helper' -and
+        (Split-Path -Leaf $Path) -like 'mir-worker-storage-preparation_0.1.0.zip*') {
+        [IO.File]::WriteAllText($Path, 'corrupted staged copy')
+    }
+    if ((Split-Path -Leaf $directory) -ceq 'helper-race' -and
+        (Split-Path -Leaf $Path) -like 'mir-worker-storage-preparation_0.1.0.zip.*.tmp') {
+        [IO.File]::WriteAllText((Join-Path $directory 'mir-worker-storage-preparation_0.1.0.zip'),
+            'archive owned by another caller')
+    }
+    (Get-FileHash -LiteralPath $Path).Hash
+}
+function Get-MIRDirectLibraryStartupEngineIdentity($FactorioBin,$EngineDataDirectory) { @{base_version='2.0.77'} }
+function New-MIRNativeProbeResourceContext($RepoRoot,$OutputRoot,[switch]$UseExactOutputRoot,
+    $ExpectedPeakMemoryMiB,$MaxNewOutputMiB,$LibraryRoot,$LinuxStoragePlanPath,$LinuxStoragePlanSha256) {
+    switch (Split-Path -Leaf $LibraryRoot) {
+        'missing' { throw 'test memory refusal' }
+        'memory' { throw 'test memory refusal' }
+        'busy' {
+            $script:testLibraryLease=[IO.File]::Open((Join-Path $LibraryRoot '.mir-library.lock'),
+                'OpenOrCreate','ReadWrite','None')
+        }
+        'occupied' {
+            [void][IO.Directory]::CreateDirectory($OutputRoot)
+            Set-Content -LiteralPath (Join-Path $OutputRoot 'protected-copy.zip') -Value 'other owner'
+        }
+        'late-occupied' {
+            [void][IO.Directory]::CreateDirectory($OutputRoot)
+            [IO.File]::WriteAllText((Join-Path $OutputRoot 'server.json'), 'previous owner')
+        }
+    }
+    @{root=$OutputRoot;policy=@{}}
+}
+function Get-MIRDirectLibraryStartupArchiveHashes($LibraryDirectory,$EngineDataDirectory,$BaseRows,$MirArchive) {
+    if ((Split-Path -Leaf $LibraryDirectory) -ceq 'missing') {
+        throw 'test required archive missing'
+    }
+    @{}
+}
+function Assert-MIRLibraryIdle {
+    $selection=Split-Path -Leaf $library
+    if ($selection -ceq 'active-engine' -or ($selection -ceq 'engine-started-during-staging' -and $null-ne$package)) {
+        if (Test-Path -LiteralPath (Join-Path $library 'mir-worker-storage-preparation_0.1.0.zip')) {
+            throw 'The running engine could see the temporary helper.'
+        }
+        throw '[mir-library-factorio-active] Wait for the existing client to exit.'
+    }
+}
+function New-MIRDirectLibraryStartupConfig($Path,$EngineDataDirectory,$WriteDataDirectory) {}
+function Start-MIRLibraryActivation($LibraryDirectory,$EngineDataDirectory,$ProfilePath,$ArchiveHashes,
+    $SettingsMode,$SettingsPath,$SettingsSha256,$LibraryLock) {
+    Assert-MIRLibraryIdle
+    $control=Join-Path $LibraryDirectory 'mod-list.json'
+    $before=if(Test-Path -LiteralPath $control){[IO.File]::ReadAllText($control)}else{$null}
+    if((Split-Path -Leaf $LibraryDirectory) -like 'upgrade-*'){[IO.File]::WriteAllText($control,'active profile')}
+    @{control=$control;before=$before}
+}
+function Add-MIRNativeProbeLibraryActivation($Context,$Activation) {}
+function Assert-MIRLibraryLaunch($Activation,$FactorioBin,$Arguments,$WriteStoragePolicy) {}
+function Write-MIRNativeProbeResult($Context,$Record) {}
+function Complete-MIRLibraryActivation($Activation) {
+    if($null-ne$Activation.before){[IO.File]::WriteAllText($Activation.control,$Activation.before)}
+    Set-Content -LiteralPath (Join-Path $ctx.root 'library-restored.txt') -Value 'restored'
+}
+function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$TimeoutSeconds,$CompletionPredicate) {
+    $phase=Split-Path -Leaf (Split-Path -Parent $Arguments[1])
+    if($phase -cin @('upgrade','cold1','cold2')){
+        $logFile=Join-Path $Context.root "$phase/factorio-current.log"
+        [IO.File]::Copy((Join-Path $repo 'successor.log'),$logFile,$false)
+        if($phase -ceq 'cold2' -and (Split-Path -Leaf $library) -ceq 'upgrade-no-host'){
+            $text=[IO.File]::ReadAllText($logFile).Replace('Hosting game at IP ADDR:','not hosting:')
+            [IO.File]::WriteAllText($logFile,$text)
+            if(& $CompletionPredicate){throw 'RCON alone falsely accepted a cold load'}
+            throw 'test no loaded game'
+        }
+        if($phase -ceq 'upgrade'){
+            if(& $CompletionPredicate){throw 'Upgrade ended before saving'}
+            $save=Join-Path $Context.root 'upgrade/saves/mir-upgraded.zip'
+            [IO.File]::Copy((Join-Path $repo 'sample-successor.zip'),$save,$false)
+            $target=(Join-Path (Split-Path -Parent $save) 'mir-upgraded').Replace('\','/')
+            Add-Content -LiteralPath $logFile -Value "   3.040 Info AppManager.cpp:416: Saving game as $target`n   3.050 Info AppManagerStates.cpp:2111: Saving finished"
+            if(-not (& $CompletionPredicate)){throw 'Upgrade save not accepted'}
+        } else {
+            if((Split-Path -Leaf $library) -ceq 'upgrade-bad-cold' -and $phase -ceq 'cold2'){
+                Add-Content -LiteralPath $logFile -Value '   4.000 Checksum of base: 0'
+            }
+            if($phase -ceq 'cold2'){
+                switch (Split-Path -Leaf $library) {
+                    'upgrade-extra-mod' { Add-Content -LiteralPath $logFile -Value '   4.000 Checksum of extra: 123' }
+                    'upgrade-wrong-version' {
+                        $text=[IO.File]::ReadAllText($logFile).Replace('5.0.20033','5.0.20032')
+                        [IO.File]::WriteAllText($logFile,$text)
+                    }
+                    'upgrade-wrong-engine' {
+                        $text=[IO.File]::ReadAllText($logFile).Replace('Factorio 2.0.77','Factorio 2.0.78')
+                        [IO.File]::WriteAllText($logFile,$text)
+                    }
+                    'upgrade-tampered-helper' {
+                        [IO.File]::WriteAllText((Join-Path $library 'mir-worker-storage-preparation_0.1.0.zip'),'changed helper')
+                    }
+                }
+            }
+            if(-not (& $CompletionPredicate)){throw 'Cold load not accepted'}
+        }
+        return
+    }
+    if ((Get-FileHash -LiteralPath $working).Hash -cne $saveHash) { throw 'Missing protected working copy' }
+    if ('--start-server' -cnotin $Arguments -or '--benchmark' -cin $Arguments) { throw 'Expected one live server launch' }
+    $logFile=Join-Path $Context.root 'prepare/factorio-current.log'
+    if((Split-Path -Leaf $library) -ceq 'checksum'){
+        [IO.File]::Copy((Join-Path $repo 'wrong-checksum.log'),$logFile,$false)
+        $null=& $CompletionPredicate
+        throw 'Expected checksum refusal before RCON'
+    }
+    $case=Split-Path -Leaf $library
+    if($case -cin @('verified','verified-quotes','bad-quotes','missing-quotes','matching-helper','changed-startup','corrupt-save','missing-script') -or $case -like 'upgrade-*'){
+        [IO.File]::Copy((Join-Path $repo 'matching-checksum.log'),$logFile,$false)
+        $stream=[IO.File]::Open($logFile,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
+        $writer=[IO.StreamWriter]::new($stream)
+        try {
+            if(& $CompletionPredicate){throw 'Preparation ended before capture'}
+            if($case -ceq 'verified'){
+                $writer.WriteLine('   3.010 Info AppManagerStates.cpp:2111: Saving finished')
+            }
+            $writer.WriteLine('Worker research recorded.')
+            $writer.Flush()
+            if(& $CompletionPredicate){throw 'Preparation ended before saving'}
+            $sample=switch($case){
+                'changed-startup'{'changed-startup.zip'}
+                'corrupt-save'{'corrupt-save.zip'}
+                'missing-script'{'missing-script.zip'}
+                default{'sample-prepared.zip'}
+            }
+            $preparedPath=Join-Path $Context.root 'prepare/saves/mir-prepared.zip'
+            [IO.File]::Copy((Join-Path $repo $sample),$preparedPath,$false)
+            if($case -cne 'missing-quotes'){
+                $quoteDir=Join-Path $Context.root 'prepare/script-output'
+                [void][IO.Directory]::CreateDirectory($quoteDir)
+                $quote='[]'
+                if($case -cin @('verified-quotes','bad-quotes')){
+                    $quote='[{"force":1,"id":"recipe-prod-research_low_density_structure-1","level":16,"terms":[128,3600,"automation-science-pack",1]}]'
+                }
+                if($case -ceq 'bad-quotes'){$quote=$quote.Replace('128','0')}
+                Set-Content -LiteralPath (Join-Path $quoteDir 'mir-prepared-recipe-work.json') -Value $quote
+            }
+            if($case -ceq 'verified'){
+                if(& $CompletionPredicate){throw 'An earlier save completion ended preparation'}
+                $otherSave=Join-Path $Context.root 'other/saves/mir-prepared'
+                $writer.WriteLine("   3.020 Info AppManager.cpp:416: Saving game as $otherSave")
+                $writer.WriteLine('   3.030 Info AppManagerStates.cpp:2111: Saving finished')
+                $writer.Flush()
+                if(& $CompletionPredicate){throw 'A different save completion ended preparation'}
+            }
+            $saveName=[IO.Path]::GetFileNameWithoutExtension($preparedPath)
+            $saveTarget=(Join-Path (Split-Path -Parent $preparedPath) $saveName).Replace('\','/')
+            $writer.WriteLine("   3.040 Info AppManager.cpp:416: Saving game as $saveTarget")
+            $writer.Flush()
+            if(& $CompletionPredicate){throw 'Preparation ended before the requested save finished'}
+            $writer.WriteLine('   3.050 Info AppManagerStates.cpp:2111: Saving finished')
+            $writer.Flush()
+            if(-not (& $CompletionPredicate)){throw 'Closed preparation was not accepted'}
+        } finally {
+            $writer.Dispose()
+        }
+        return
+    }
+    Set-Content -LiteralPath $logFile -Value 'native refusal'
+    throw 'test native refusal'
+}
+""", encoding="utf-8")
+        for case in ("missing", "memory", "busy", "active-engine", "engine-started-during-staging",
+                     "refused", "checksum", "occupied", "late-occupied",
+                     "tampered-helper", "foreign-helper", "helper-race", "matching-helper", "verified",
+                     "changed-startup", "verified-quotes", "missing-quotes", "bad-quotes", "corrupt-save", "missing-script", "upgrade-success", "upgrade-bad-cold", "upgrade-no-host",
+                     "upgrade-extra-mod", "upgrade-wrong-version", "upgrade-wrong-engine", "upgrade-tampered-helper"):
+            with self.subTest(case=case):
+                archives = root / case
+                archives.mkdir()
+                foreign = archives / "mir-worker-storage-preparation_0.1.0.zip"
+                if case == "foreign-helper":
+                    foreign.write_bytes(b"archive owned by another caller")
+                if case == "matching-helper":
+                    build(self.path, None, archives, verify_at_startup=True)
+                    matching_bytes = foreign.read_bytes()
+                output = root / f"output-{case}"
+                command = [pwsh, "-NoProfile", "-File", str(ROOT / "tools/Invoke-MIRLegacyPreparation.ps1"),
+                           "-OriginalSave", str(self.path), "-FactorioBin", str(engine),
+                           "-ArchiveLibrary", str(archives), "-OutputRoot", str(output),
+                           "-RepoRoot", str(root)]
+                if case.startswith("upgrade-"):
+                    (archives / "mod-list.json").write_text("original controls", encoding="utf-8")
+                    command.extend(["-UpgradeArchive", str(candidate), "-UpgradeArchiveSha256", candidate_hash])
+                environment = None
+                if sys.platform == "linux" and case == "verified":
+                    # Exercise the documented default on a Linux PATH with no python alias.
+                    python_bin = root / "python-bin"
+                    python_bin.mkdir()
+                    (python_bin / "python3").symlink_to(sys.executable)
+                    environment = dict(os.environ, PATH=str(python_bin))
+                else:
+                    command.extend(["-Python", sys.executable])
+                result = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=30)
+                self.assertEqual(original, self.path.read_bytes())
+                if case.startswith("upgrade-"):
+                    successor = output / "upgrade/saves/mir-upgraded.zip"
+                    self.assertTrue((output / "prepare/saves/mir-prepared.zip").is_file(), result.stderr)
+                    self.assertTrue(successor.is_file(), result.stderr)
+                    self.assertEqual(successor.read_bytes(), (root / "sample-successor.zip").read_bytes())
+                    self.assertTrue((output / "library-restored.txt").is_file())
+                    expected_files = [".mir-library.lock", "mod-list.json"]
+                    if case == "upgrade-tampered-helper":
+                        self.assertEqual(foreign.read_bytes(), b"changed helper")
+                        expected_files.append(foreign.name)
+                    self.assertEqual(sorted(expected_files), sorted(path.name for path in archives.iterdir()))
+                    self.assertEqual((archives / "mod-list.json").read_text(), "original controls")
+                    if case == "upgrade-success":
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        receipt = json.loads(result.stdout)
+                        self.assertEqual(receipt["status"], "upgraded")
+                        self.assertEqual(receipt["cold_loads"], 2)
+                    else:
+                        self.assertNotEqual(result.returncode, 0)
+                        expected_reason = {
+                            "upgrade-bad-cold": "duplicate or invalid mod checksum",
+                            "upgrade-no-host": "no loaded game",
+                            "upgrade-extra-mod": "different row count",
+                            "upgrade-wrong-version": "differs from witness for more-infinite-research",
+                            "upgrade-wrong-engine": "save requires Factorio 2.0.77 but witness used 2.0.78",
+                            "upgrade-tampered-helper": "changed before cleanup",
+                        }
+                        self.assertIn(expected_reason[case], result.stderr)
+                        self.assertTrue((output / "successor-helper/mir-worker-storage-preparation_0.1.0.zip").is_file())
+                    continue
+                if case in ("verified", "verified-quotes", "matching-helper"):
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    receipt = json.loads(result.stdout)
+                    self.assertEqual(receipt["status"], "prepared")
+                    self.assertEqual(Path(receipt["prepared_save"]).read_bytes(), (root / "sample-prepared.zip").read_bytes())
+                    self.assertTrue(Path(receipt["archive"]).is_file())
+                    self.assertFalse((output / "protected-copy.zip").exists())
+                    expected_files = [".mir-library.lock"]
+                    if case == "verified-quotes":
+                        self.assertFalse((output / foreign.name).exists())
+                        with zipfile.ZipFile(receipt["archive"]) as package:
+                            script = package.read(f"{Path(foreign.name).stem}/data.lua")
+                            self.assertIn(b'name="mir-prepared-recipe-work"', script)
+                            self.assertIn(b'level=16,terms={128,3600,"automation-science-pack",1}', script)
+                        self.assertEqual(receipt["archive_sha256"], sha256(Path(receipt["archive"]).read_bytes()).hexdigest().upper())
+                    else:
+                        with zipfile.ZipFile(receipt["archive"]) as package:
+                            self.assertNotIn(f"{Path(foreign.name).stem}/data.lua", package.namelist())
+                    if case == "matching-helper":
+                        self.assertEqual(foreign.read_bytes(), matching_bytes)
+                        expected_files.append(foreign.name)
+                    self.assertEqual(expected_files, sorted(path.name for path in archives.iterdir()))
+                    continue
+                self.assertNotEqual(0, result.returncode)
+                if case in ("bad-quotes", "missing-quotes", "corrupt-save", "missing-script"):
+                    expected = {"bad-quotes": "invalid prepared recipe research identity or terms",
+                                "missing-quotes": "The preparation run did not export recipe work",
+                                "corrupt-save": "Prepared save ZIP failed its CRC check for 'prepared/script.dat'",
+                                "missing-script": "Prepared save ZIP requires one nonempty 'prepared/script.dat'"}
+                    self.assertIn(expected[case], result.stderr)
+                    self.assertFalse(result.stdout.strip())
+                    self.assertFalse((output / "protected-copy.zip").exists())
+                    self.assertFalse((output / foreign.name).exists())
+                    self.assertEqual([".mir-library.lock"], [path.name for path in archives.iterdir()])
+                    continue
+                if case in ("missing", "memory"):
+                    expected = "test required archive missing" if case == "missing" else "test memory refusal"
+                    self.assertIn(expected, result.stderr)
+                    self.assertFalse(output.exists())
+                    self.assertEqual([], list(archives.iterdir()))
+                    continue
+                if case == "busy":
+                    self.assertIn(".mir-library.lock", result.stderr)
+                    self.assertFalse(output.exists())
+                    self.assertEqual([".mir-library.lock"], [path.name for path in archives.iterdir()])
+                    continue
+                working = output / "protected-copy.zip"
+                if case in ("active-engine", "engine-started-during-staging"):
+                    self.assertIn("[mir-library-factorio-active]", result.stderr)
+                    self.assertFalse(working.exists())
+                    self.assertFalse((output / foreign.name).exists())
+                    self.assertFalse((output / "prepare").exists())
+                    if case == "active-engine":
+                        self.assertFalse(output.exists())
+                    self.assertEqual([".mir-library.lock"], [path.name for path in archives.iterdir()])
+                    continue
+                if case == "occupied":
+                    self.assertEqual("other owner", working.read_text().strip())
+                    self.assertEqual([working], list(output.iterdir()))
+                    continue
+                if case == "late-occupied":
+                    foreign_result = output / "server.json"
+                    self.assertEqual(b"previous owner", foreign_result.read_bytes())
+                    self.assertEqual([foreign_result], list(output.iterdir()))
+                    self.assertIn("[mir-native-probe-exact-output-not-empty]", result.stderr)
+                    self.assertEqual([".mir-library.lock"], [path.name for path in archives.iterdir()])
+                    continue
+                if case in ("tampered-helper", "foreign-helper", "helper-race"):
+                    expected_files = [".mir-library.lock"]
+                    if case in ("foreign-helper", "helper-race"):
+                        self.assertEqual(foreign.read_bytes(), b"archive owned by another caller")
+                        expected_files.append(foreign.name)
+                        if case == "foreign-helper":
+                            self.assertIn("different preparation helper already occupies", result.stderr)
+                    else:
+                        self.assertFalse(foreign.exists(), "Corrupt copy reached the library's live ZIP filename")
+                        self.assertIn("staged preparation helper changed", result.stderr)
+                    self.assertEqual(expected_files, sorted(path.name for path in archives.iterdir()))
+                    self.assertFalse(working.exists())
+                    self.assertFalse((output / "prepare").exists())
+                    self.assertFalse(list(output.glob("mir-worker-storage-preparation_*.zip")))
+                    continue
+                self.assertTrue((output / "recovered-startup.dat").is_file(), result.stderr)
+                if case == "changed-startup":
+                    self.assertIn("The prepared save changed the predecessor startup settings", result.stderr)
+                    self.assertTrue((output / "library-restored.txt").is_file())
+                    self.assertFalse(working.exists())
+                    self.assertFalse(list(output.glob("mir-worker-storage-preparation_*.zip")))
+                    self.assertEqual([".mir-library.lock"], [path.name for path in archives.iterdir()])
+                    continue
+                expected = "test native refusal" if case == "refused" else "did not load the verified predecessor"
+                self.assertIn(expected, result.stderr)
+                self.assertFalse(working.exists())
+                log = output / "prepare/factorio-current.log"
+                self.assertIn("native refusal" if case == "refused" else "67305986", log.read_text())
+                self.assertTrue((output / "library-restored.txt").is_file())
+                self.assertFalse(list(output.glob("mir-worker-storage-preparation_*.zip")))
+                self.assertFalse(list(archives.glob("mir-worker-storage-preparation_*.zip")))
 
 
 if __name__ == "__main__":

@@ -9,14 +9,15 @@ local catalogue = require("runtime.catalogue")
 local target = require("platform.target")
 local vectors = require("runtime.native_credit_vectors")
 local credit_work = require("runtime.native_credit_work")
+local native_queue = require("research.native_research_queue")
 local CREDIT_CONTRACTS = require("research.native_credit_contracts")
+local checkpoint = require("research.worker_storage_checkpoint")
 
 local M = {}
 
 local STORAGE_KEY = "mir_native_credits"
 local SCHEMA = 1
 local UINT32_MAX = 4294967295
-local EFFECT_TOLERANCE = .00000001
 local PRODUCTIVITY_EFFECT = "change-recipe-productivity"
 local MIR_MOD = "more-infinite-research"
 local PUBLISHED_F200_M4_VERSIONS = {
@@ -47,14 +48,6 @@ for _, row in ipairs(DESCRIPTORS) do
 end
 local COLLECTED_BY_KEY, COLLECTED_BY_MAIN, history_seen = {}, {}, {}
 local FAMILY_IDS = CREDIT_CONTRACTS.paid_family_ids()
--- These are public native productivity identities, never MIR carrier rows.
--- Scrap can be collected by a different product family (for example SIF).
-local VECTOR_REFERENCES = {
-  research_low_density_structure="low-density-structure-productivity",
-  research_plastic="plastic-bar-productivity", research_processing_unit="processing-unit-productivity",
-  research_rocket_fuel="rocket-fuel-productivity", research_steel="steel-plate-productivity",
-}
-local RECIPE_VECTOR_REFERENCES = {["scrap-recycling"]="scrap-recycling-productivity"}
 local function require_creation_history(name)
   if history_seen[name] then return end
   if not prototypes or type(prototypes.get_history) ~= "function" then
@@ -89,10 +82,7 @@ local PUBLISHED_BASE_RECIPES = next(COLLECTED_BY_MAIN) ~= nil
   and CREDIT_CONTRACTS.published_beta_base_paid_recipe_sets() or nil
 local pending_active = false
 
-local function close(left, right)
-  return type(left) == "number" and type(right) == "number"
-    and math.abs(left - right) <= EFFECT_TOLERANCE
-end
+local close = CREDIT_CONTRACTS.close_effect
 
 -- IEEE binary32 round-to-nearest, ties-to-even. F200 converts the input,
 -- multiplication and final division separately; Lua arithmetic is double.
@@ -163,6 +153,7 @@ local function existing_state()
   if type(value) ~= "table" or value.schema ~= SCHEMA or type(value.forces) ~= "table" then
     error("MIR unsupported native credit storage", 2)
   end
+  if value.prepared ~= nil and type(value.prepared) ~= "table" then error("MIR unsupported prepared recipe work", 2) end
   return value
 end
 
@@ -223,6 +214,7 @@ local function clear_force(index)
   if not current then return end
   current.forces[index] = nil
   if type(current.families) == "table" then current.families[index] = nil end
+  if current.prepared then current.prepared[index] = nil end
   if next(current.forces) == nil then storage[STORAGE_KEY] = nil end
 end
 
@@ -287,7 +279,7 @@ local function carrier_vector(positive, negative, descriptor)
   if not p then return reject("carrier-shape","positive") end
   if not n then return reject("carrier-shape","negative") end
   if #p < 2 then return reject("vector-not-expanded","positive") end
-  local name = RECIPE_VECTOR_REFERENCES[descriptor.recipe] or VECTOR_REFERENCES[descriptor.family]
+  local name = definitions.vector_reference(descriptor.family, descriptor.recipe)
   local reference = prototypes and prototypes.technology and prototypes.technology[name]
   history = reference and prototypes.get_history("technology", name)
   history_observed = reference ~= nil
@@ -310,6 +302,16 @@ local function completed_infinite(technology)
     return nil
   end
   return technology.level - 1 + (technology.researched and 1 or 0)
+end
+
+local function paid_levels_match(force, observation, positive_count, negative_count, positive_written, negative_written)
+  local technologies, descriptor = force.technologies, observation.descriptor
+  local positive, negative = technologies[descriptor.positive_id], technologies[descriptor.negative_id]
+  return completed_infinite(technologies[descriptor.main_id]) == observation.completed
+    and positive == observation.positive and negative == observation.negative
+    and completed_infinite(positive) == positive_count and completed_infinite(negative) == negative_count
+    and (not positive_written or positive.enabled == false)
+    and (not negative_written or negative.enabled == false)
 end
 
 local function inspect_with_mask(force, descriptor, scope)
@@ -361,6 +363,8 @@ local function inspect_with_mask(force, descriptor, scope)
     offset = positive_completed - negative_completed,
     positive = positive,
     negative = negative,
+    positive_completed = positive_completed,
+    negative_completed = negative_completed,
     private = prototype.hidden == true,
     vector = vector,
     scalar = positive_scalar,
@@ -421,6 +425,7 @@ local function inspect_fixed_credit(force, descriptor, expected, record)
   return {
     descriptor=descriptor, included=effect ~= nil, completed=main_completed,
     offset=positive_completed-negative_completed, positive=positive, negative=negative,
+    positive_completed=positive_completed, negative_completed=negative_completed,
     private=prototype.hidden == true, scalar=positive_scalar, basis={[descriptor.recipe]=1},
   }
 end
@@ -531,7 +536,7 @@ local function family_failure_detail(force, descriptor, scope, rejection)
       if rejection[name] ~= nil then add("rejection." .. name,rejection[name]) end
     end
   end
-  local reference_id = RECIPE_VECTOR_REFERENCES[descriptor.recipe] or VECTOR_REFERENCES[descriptor.family]
+  local reference_id = definitions.vector_reference(descriptor.family, descriptor.recipe)
   local reference = prototypes and prototypes.technology and prototypes.technology[reference_id]
   add("reference.id",reference_id)
   add("reference.present",reference ~= nil)
@@ -595,9 +600,9 @@ local function family_failure_detail(force, descriptor, scope, rejection)
     .. table.concat(fields, "; ") .. "]"
 end
 
-local function family_observations(force)
+local function family_observations(force, selected)
   local out, scopes, by_main = {}, {}, {}
-  for _, descriptor in ipairs(DESCRIPTORS) do
+  for _, descriptor in ipairs(selected or DESCRIPTORS) do
     if descriptor.collected then
       local scope = scopes[descriptor.main_id]
       if scope == nil then
@@ -643,21 +648,31 @@ local function set_level_and_disable(technology, wanted)
   -- A level-one infinite carrier can also report one completed level through
   -- researched=true. Assign its level in that case too, so the native level
   -- setter is the sole materialization operation and clears that completion.
-  if technology.level == wanted and technology.researched ~= true then return end
+  if technology.level == wanted and technology.researched ~= true then return false end
   technology.level = wanted
   -- F200's native setter enables a hidden carrier.  Re-disable only after our
   -- own named-carrier write; this changes neither native units nor effects.
   technology.enabled = false
+  return true
+end
+
+local function signed_counts(offset)
+  return math.max(0, offset), math.max(0, -offset)
 end
 
 local function apply_offset(observation, offset)
   if not integer(offset) or offset <= -UINT32_MAX or offset >= UINT32_MAX then
     error("MIR native credit offset exceeds the uint32 carrier setter range", 3)
   end
-  local positive = offset > 0 and offset or 0
-  local negative = offset < 0 and -offset or 0
-  set_level_and_disable(observation.positive, 1 + positive)
-  set_level_and_disable(observation.negative, 1 + negative)
+  local positive, negative = signed_counts(offset)
+  local positive_written = set_level_and_disable(observation.positive, 1 + positive)
+  local negative_written = set_level_and_disable(observation.negative, 1 + negative)
+  return positive_written, negative_written
+end
+
+local function fixed_settlement_failure(force, observation, reason)
+  error("MIR " .. reason .. " for " .. observation.descriptor.recipe
+    .. " on force " .. force.index .. "; restore original save and inputs", 3)
 end
 
 local function reconcile_force(force, galore_baselines, prepared_observations)
@@ -671,33 +686,40 @@ local function reconcile_force(force, galore_baselines, prepared_observations)
   local observations = prepared_observations or fixed_observations(force)
   if #observations == 0 then return end
 
-  local records = existing or records_for(force, true)
   local plans = {}
   for index = 1, #observations do
     local observation = observations[index]
-    local record = records[observation.descriptor.recipe]
+    local record = existing and existing[observation.descriptor.recipe]
     local offset = projected_fixed_offset(force, observation, record, galore_baselines)
-    if record == nil then
-      -- MIR4 did not persist the prior preference.  Current inclusion and
-      -- native carrier levels are the only honest first-upgrade baseline.
-      record = {
-        included = observation.included,
-        offset = offset,
-      }
-      records[observation.descriptor.recipe] = record
-      if offset ~= observation.offset then
-        plans[#plans + 1] = {observation=observation, record=record, offset=offset}
-      end
-    else
-      plans[#plans + 1] = {observation = observation, record = record, offset = offset}
-    end
+    plans[index] = {observation=observation, record=record, offset=offset}
   end
 
-  -- Every affected pair was validated before this first technology-level write.
-  for index = 1, #plans do
-    local plan = plans[index]
-    apply_offset(plan.observation, plan.offset)
-    plan.record.included, plan.record.offset = plan.observation.included, plan.offset
+  -- Recheck the observed levels immediately before applying each offset.
+  for _, plan in ipairs(plans) do
+    local observation = plan.observation
+    plan.positive_count, plan.negative_count = observation.positive_completed, observation.negative_completed
+    if not paid_levels_match(force, observation, plan.positive_count, plan.negative_count) then
+      fixed_settlement_failure(force, observation, "stale native fixed credit levels")
+    end
+    -- A first observation with no adjustment preserves the observed signed
+    -- pair, including an older baseline with credit on both holders.
+    if plan.record or plan.offset ~= observation.offset then
+      plan.positive_written, plan.negative_written = apply_offset(observation, plan.offset)
+      plan.positive_count, plan.negative_count = signed_counts(plan.offset)
+    end
+  end
+  for _, plan in ipairs(plans) do
+    local observation = plan.observation
+    if not paid_levels_match(force, observation, plan.positive_count, plan.negative_count,
+        plan.positive_written, plan.negative_written) then
+      fixed_settlement_failure(force, observation, "unverified native fixed credit write")
+    end
+  end
+  local records = existing or records_for(force, true)
+  for _, plan in ipairs(plans) do
+    local record = plan.record or {}
+    record.included, record.offset = plan.observation.included, plan.offset
+    records[plan.observation.descriptor.recipe] = record
   end
 end
 
@@ -735,7 +757,7 @@ end
 -- A failed configuration cannot open the Library's report exporter. Put the
 -- already-observed earning identity and transition in the ordinary error;
 -- do not allocate history, inspect the whole force, or guess the old mask.
-local function unknown_paid_mask(event, force, observation, queued, current)
+local function unknown_paid_mask(event, force, observation, queued, current, can_prepare)
   local function value(item)
     if type(item) == "string" then
       -- Escape bounded raw bytes so control characters and a split UTF8
@@ -757,34 +779,44 @@ local function unknown_paid_mask(event, force, observation, queued, current)
   if type(event) == "table" then startup_changed = event.mod_startup_settings_changed end
   local descriptor = observation.descriptor
   local main = force.technologies[descriptor.main_id]
+  local active_research = force.current_research
+  local active_name = active_research and active_research.name or "none"
+  local active_progress = active_name == descriptor.main_id and value(force.research_progress) or "not-current"
   local fields = {
     "MIR-CREDIT-HISTORY", "family=" .. value(descriptor.family), "recipe=" .. value(descriptor.recipe),
     "technology=" .. value(descriptor.main_id), "force=" .. value(force.index),
     "completed=" .. value(observation.completed), "included=" .. value(observation.included),
     "private=" .. value(observation.private), "queued=" .. value(queued[descriptor.main_id] or 0),
+    "current_research=" .. value(active_name), "active_progress=" .. active_progress,
     "saved_progress=" .. value(main and main.saved_progress), "offset=" .. value(observation.offset),
     "source=" .. value(source), "destination=" .. value(active[MIR_MOD]), "base=" .. value(active.base),
     "startup_changed=" .. value(startup_changed),
     "ledger=" .. (current and "present" or "absent"), "family_history=absent",
   }
-  family_failure("unknown first paid mask; restore original save and inputs; an independently known historical mask is required ["
-    .. table.concat(fields, " ") .. "]")
+  local recovery = can_prepare
+    and "Keep the original save. Follow Preparing a Space Exploration save in the MIR support guide to capture recipe research on a copy with the original mods and startup settings before upgrading."
+    or "Restore the original save and inputs. An independently known historical mask is required."
+  family_failure("unknown first paid mask. " .. recovery .. " [" .. table.concat(fields, " ") .. "]")
 end
 
-local function research_counts(force)
+local function observe_family_work(force)
+  local queue, reason = native_queue.validate(force.research_queue)
+  if not queue then family_failure(reason .. "; reload the original save and inputs") end
   local queued = {}
-  for _, technology in ipairs(force.research_queue or {}) do
+  for _, technology in ipairs(queue) do
     local name = technology.name
     if COLLECTED_BY_MAIN[name] ~= nil then queued[name] = (queued[name] or 0) + 1 end
   end
   local current = force.current_research
   if current and COLLECTED_BY_MAIN[current.name] ~= nil and queued[current.name] == nil then queued[current.name] = 1 end
-  local invested = {}
+  local work = {}
   for name in pairs(COLLECTED_BY_MAIN) do
     local main = force.technologies[name]
-    invested[name] = credit_work.invested_count(queued[name] or 0, main and main.saved_progress)
+    local saved = main and main.saved_progress or 0
+    local active = current and current.name == name and force.research_progress or 0
+    work[name] = {count=credit_work.invested_count(queued[name] or 0, saved), active=active, saved=saved}
   end
-  return queued, invested
+  return queued, work
 end
 
 local function family_histories(current, index)
@@ -929,12 +961,15 @@ local function legacy_family_context(event)
     end
   end
   local beta_base = beta_origin and (same_inputs and plain_base or beta_added_base or beta_patch24)
+  local se_version = active["space-exploration"]
+  local se_change = type(changes) == "table" and changes["space-exploration"]
+  local old_se = se_change == nil and se_version or type(se_change) == "table" and se_change.old_version
+  local legacy_se = f200_destination and old == "4.7.20002" and active.base == "2.0.77" and old_se == "0.7.57"
   return {beta_base=beta_base, beta_unchanged=beta_unchanged, m4_base=m4_base,
     beta_added_base=beta_added_base,
     data_only_base=data_only_base, base_paid_recipes=data_only_base or m4_base and m4_mask
       or beta_base and PUBLISHED_BASE_RECIPES,
-    prepared_legacy=unchanged and f200_destination and old == "4.7.20002" and active.base == "2.0.77"
-      and active["space-exploration"] == "0.7.57",
+    legacy_se=legacy_se, prepared_legacy=legacy_se and unchanged and se_version == "0.7.57",
     sif502=old == "5.0.20002" and previous_sif,
     sif473=unchanged and previous_sif and (old == "4.7.20002" or old == "4.7.20003")}
 end
@@ -949,7 +984,10 @@ local function prepared_families(source, context)
     if previous ~= false and (type(previous) ~= "table" or type(previous.effects) ~= "table"
         or type(previous.invested) ~= "boolean" or type(terms) ~= "table" or type(terms.formula) ~= "string" or terms.formula == ""
         or type(terms.energy) ~= "number" or not (terms.energy > 0 and terms.energy < math.huge)
-        or type(terms.ignore_price) ~= "boolean" or type(terms.science) ~= "table") then
+        or type(terms.ignore_price) ~= "boolean" or type(terms.science) ~= "table"
+        or previous.completed ~= nil and type(previous.completed) ~= "table"
+        or previous.detached ~= nil and (type(previous.detached) ~= "table"
+          or next(previous.detached) ~= nil and not previous.invested)) then
       family_failure("incomplete prepared predecessor recipe history for " .. family)
     end
     if previous and previous.invested and (not groups or not groups[family] or #groups[family] == 0) then
@@ -962,23 +1000,61 @@ local function prepared_families(source, context)
   return source.families
 end
 
-local function check_prepared_family(previous, family, prototype, invested)
+-- The worker checkpoint already compares the queue and its active work.
+-- Verify witnessed completed levels and parked work outside that queue.
+local function check_prepared_work(prepared, force, queued, transfers)
+  for family, previous in pairs(prepared) do
+    local id = FAMILY_IDS[family]
+    local technology = force.technologies[id]
+    -- Earlier preparation archives recorded effects and detached work only.
+    if previous and previous.completed then
+      local expected = previous.completed[force.index]
+      local actual = technology == nil and 0 or completed_infinite(technology)
+      if not integer(expected) or expected < 0 or actual ~= expected then
+        family_failure("prepared completed recipe levels changed on force " .. force.index .. ": " .. family)
+      end
+    end
+    local detached = previous and previous.detached or nil
+    if detached then
+      local work = detached[force.index]
+      local progress = technology and queued[id] == nil and technology.saved_progress or 0
+      if (work ~= nil or progress ~= 0) and (type(work) ~= "table" or type(work.progress) ~= "number"
+          or not (work.progress > 0 and work.progress < 1) or type(work.level) ~= "number"
+          or not native_queue.matches_paid_progress(work.progress, progress, transfers and transfers[id])
+          or not technology or technology.level ~= work.level) then
+        family_failure("prepared detached recipe research changed on force " .. force.index .. ": " .. family)
+      end
+    end
+  end
+end
+
+local function check_prepared_family(previous, family, prototype, invested, transfer)
   if previous == false or prototype.hidden then
     family_failure("prepared public recipe research is unavailable for " .. family)
   end
   for recipe, amount in pairs(previous.effects) do
     if type(recipe) ~= "string" or recipe == "" then family_failure("invalid prepared recipe name for " .. family) end
     local row = COLLECTED_BY_KEY[family .. "\0" .. recipe]
-    if not row or not close(amount, row.change) then
+    if not row or not native_effect_change_matches(amount, row.change) then
       family_failure("prepared recipe contribution has no matching carrier for " .. family .. ":" .. recipe)
     end
   end
-  if invested then
+  if transfer then
+    for _, effect in ipairs(prototype.effects or {}) do
+      local row = type(effect.recipe) == "string" and COLLECTED_BY_KEY[family .. "\0" .. effect.recipe]
+      if effect.type ~= PRODUCTIVITY_EFFECT or not row or not native_effect_change_matches(effect.change, row.change) then
+        family_failure("prepared recipe transition has an unsupported successor effect for " .. family)
+      end
+    end
+  elseif invested then
     local current = CREDIT_CONTRACTS.paid_family_terms(prototype)
     local old = previous.terms
     if old.formula ~= current.formula or old.energy ~= current.energy or old.ignore_price ~= current.ignore_price
         or not same_basis(old.science, current.science) then
       family_failure("prepared unfinished recipe research terms differ for " .. family)
+    end
+    if not CREDIT_CONTRACTS.covers_prepared_recipe_effects(previous.effects, prototype.effects) then
+      family_failure("prepared unfinished recipe research lost an effect. Prepare the original again to supply its holder")
     end
   end
 end
@@ -1021,22 +1097,28 @@ local function preflight_galore(context, fresh, selected_force)
 end
 
 local function refresh_pending()
-  local needed = false
+  local was_pending = pending_active
   local current = storage and storage[STORAGE_KEY]
   if type(current) == "table" and current.schema == SCHEMA and type(current.forces) == "table" then
+    if type(current.prepared) == "table" and next(current.prepared) then
+      pending_active = true
+      return not was_pending
+    end
     for _, records in pairs(current.forces) do
       if type(records) == "table" then
         for key in pairs(COLLECTED_BY_KEY) do
           local record = records[key]
           if type(record) == "table" and record.private == true and type(record.pending) == "number"
-              and record.pending > 0 and record.payable ~= record.included then needed = true end
+              and record.pending > 0 and record.payable ~= record.included then
+            pending_active = true
+            return not was_pending
+          end
         end
       end
     end
   end
-  local changed = pending_active ~= needed
-  pending_active = needed
-  return changed
+  pending_active = false
+  return was_pending
 end
 
 function M.needs_research_events() return pending_active end
@@ -1057,7 +1139,36 @@ end
 -- Preflight every affected force before any core or family level/state write.
 -- A complete previous recipe set proves a new recipe was not previously paid;
 -- an isolated schema-shaped record is not that proof.
-function M.preflight_family_transition(event, fresh, selected_force, prepared_source)
+local function require_held_recipe(force, name, held, finished)
+  if type(held) ~= "table" or type(held.terms) ~= "table" or type(held.holder) ~= "string" then
+    family_failure("invalid prepared recipe work record")
+  end
+  local series = held.series
+  local continuing = series ~= nil and held.level < series.last
+  local main, holder = force.technologies[name], force.technologies[held.holder]
+  if not main or main.enabled or main.researched or main.level ~= held.level or main.saved_progress ~= 0
+      or not holder or not holder.enabled or holder.researched ~= (finished and not continuing)
+      or held.holder ~= CREDIT_CONTRACTS.prepared_work_id(name, force.index, series and series.first)
+      or #(holder.prototype.effects or {}) ~= 0 then
+    family_failure("prepared recipe holder or owner changed. Keep the preparation mod installed until the paid work finishes")
+  end
+  if series then
+    local difficulty = game.difficulty_settings
+    local expected = finished and continuing and held.level + 1 or held.level
+    if holder.level ~= expected or not CREDIT_CONTRACTS.matches_prepared_series(holder, series,
+        difficulty and difficulty.technology_price_multiplier) then family_failure("prepared recipe sequence or pricing changed") end
+  end
+  local terms = checkpoint.work_terms(holder)
+  if #terms ~= #held.terms then family_failure("prepared recipe science changed") end
+  for index, value in ipairs(held.terms) do
+    if (index ~= 1 or not series or holder.level == series.first) and terms[index] ~= value then
+      family_failure("prepared recipe holder quote changed")
+    end
+  end
+  return main, holder, continuing
+end
+
+function M.preflight_family_transition(event, fresh, selected_force, prepared_source, recipe_transfers)
   local current = existing_state()
   local context, plans = legacy_family_context(event), {fixed_credits=M.preflight_fixed_credits(selected_force)}
   local prepared = prepared_families(prepared_source, context)
@@ -1069,9 +1180,27 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
   for _, force in pairs(forces) do
     if valid_force(force) then
       local records = not fresh and current and current.forces[force.index] or {}
+      -- Creation and full reset use the native fresh state, just like the credit ledger below.
+      local held = not fresh and current and current.prepared and current.prepared[force.index]
+      local transfers = recipe_transfers and recipe_transfers[force.index]
       validate_records(records)
       local histories = family_histories(not fresh and current or nil, force.index)
-      local queued, invested = research_counts(force)
+      local queued, work = observe_family_work(force)
+      if prepared then check_prepared_work(prepared, force, queued, transfers) end
+      if transfers then credit_work.prepare_move(force, transfers, family_failure) end
+      if held then
+        if transfers then family_failure("prepared recipe work conflicts with another transfer") end
+        for name, pending in pairs(held) do
+          require_held_recipe(force, name, pending, false)
+          if work[name] == nil or work[name].count ~= 0 then family_failure("held recipe still has an ordinary queue entry") end
+          -- Earlier held records mixed native predecessor and authored successor values.
+          local matches = pending.native_effects and native_effect_change_matches or close
+          for recipe, amount in pairs(pending.native_effects or pending.effects) do
+            local descriptor = COLLECTED_BY_KEY[pending.family .. "\0" .. recipe]
+            if not descriptor or not matches(amount, descriptor.change) then family_failure("held recipe lost an earned effect carrier") end
+          end
+        end
+      end
       for family, recipes in pairs(groups or {}) do
         if #recipes == 0 then
           local id = FAMILY_IDS[family]
@@ -1088,7 +1217,8 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
           end
         end
       end
-      local plan = {force=force, rows={}, retire={}, histories={}}
+      local plan = {force=force, work=work, rows={}, retire={}, histories={},
+        prepared_recipe_work=prepared, transfers=transfers, held=held}
       for family in pairs(groups or {}) do plan.histories[family] = {schema=1, recipes={}} end
       for family, history in pairs(histories) do
         plan.histories[family] = {schema=1, recipes={}}
@@ -1120,12 +1250,22 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
         local descriptor = observation.descriptor
         local key, family = descriptor.key, descriptor.family
         local record, history = records and records[key], histories[family]
-        local invested_count = invested[descriptor.main_id]
+        local invested_count = work[descriptor.main_id].count
+        local transfer = transfers and transfers[descriptor.main_id]
         preflight_basis(record,observation,force,queued)
         if prepared and not record and not history and not checked_prepared[family]
             and (observation.completed > 0 or invested_count > 0) then
-          check_prepared_family(prepared[family], family, force.technologies[descriptor.main_id].prototype, invested_count > 0)
+          check_prepared_family(prepared[family], family, force.technologies[descriptor.main_id].prototype,
+            invested_count > 0, transfer)
+          if transfer then
+            transfer.family, transfer.owed = family, {}
+          end
           checked_prepared[family] = true
+        end
+        -- Keep only the verified native quantum for each outstanding effect.
+        if transfer and transfer.owed and (transfer.effects[descriptor.recipe] ~= nil
+            or transfer.includes_current_effects and observation.included) then
+          transfer.owed[descriptor.recipe] = observation.scalar
         end
         local prior_included, payable, pending
         if record then
@@ -1147,11 +1287,10 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
               and (observation.completed > 0 or invested_count > 0) then
             family_failure("unproven investment in a family absent from the published data-only source")
           end
-          local invested_private = observation.private and invested_count > 0
-          -- Zero earned levels do not prove the absence of original queued or
-          -- detached work. Known source contracts must resolve that old mask;
-          -- an unknown first investment cannot baseline from the new output.
-          if fresh or observation.completed == 0 and not invested_private then prior_included = observation.included
+          -- The legacy Space Exploration checkpoint verifies the price of
+          -- unfinished public work, including research at the first level.
+          local needs_history = invested_count > 0 and (observation.private or context.legacy_se)
+          if fresh or observation.completed == 0 and not needs_history then prior_included = observation.included
           elseif context.sif502 or context.sif473 and observation.private then
             if not complete_sif_checked then
               for old_family, recipes in pairs(SIF_RECIPES) do
@@ -1180,7 +1319,9 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
           -- Unchanged engine/mod/settings inputs do not prove that a new MIR
           -- version emitted the old recipe mask. Only the known source masks
           -- above or a complete saved ledger can establish prior paid rights.
-          else unknown_paid_mask(event, force, observation, queued, current) end
+          else
+            unknown_paid_mask(event, force, observation, queued, current, context.prepared_legacy and not observation.private)
+          end
           payable, pending = prior_included, invested_count
         end
         local offset = observation.offset + ((prior_included and 1 or 0) - (observation.included and 1 or 0)) * observation.completed
@@ -1193,59 +1334,207 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
         plan.histories[family] = plan.histories[family] or {schema=1, recipes={}}
         plan.histories[family].recipes[descriptor.recipe] = true
       end
+      for name, transfer in pairs(transfers or {}) do
+        if not transfer.family then family_failure("prepared recipe work has no family credit route for " .. name) end
+      end
       plans[#plans + 1] = plan
     end
   end
   return plans
 end
 
+local function require_family_credit_state(force, observation, offset, positive_written, negative_written)
+  local positive_count, negative_count = observation.positive_completed, observation.negative_completed
+  if offset ~= observation.offset then positive_count, negative_count = signed_counts(offset) end
+  if not paid_levels_match(force, observation, positive_count, negative_count, positive_written, negative_written) then
+    local descriptor = observation.descriptor
+    family_failure("paid levels changed during transition or a rewritten carrier stayed enabled for "
+      .. descriptor.family .. ":" .. descriptor.recipe .. " on force " .. force.index
+      .. "; restore original save and inputs")
+  end
+end
+
+local function write_family_offset(force, observation, offset)
+  require_family_credit_state(force, observation, observation.offset)
+  return apply_offset(observation, offset)
+end
+
+local function require_current_family_plan(plan, carriers_applied)
+  if next(plan.work) == nil then return end
+  local force = plan.force
+  if not valid_force(force) then family_failure("force disappeared before application; restore original save and inputs") end
+  local queued, work = observe_family_work(force)
+  if plan.prepared_recipe_work then check_prepared_work(plan.prepared_recipe_work, force, queued, plan.transfers) end
+  for name, expected in pairs(plan.work) do
+    local observed = work[name]
+    local same_progress = observed.active == expected.active and observed.saved == expected.saved
+    -- Native queue changes can park or resume the same unfinished level.
+    local moved_progress = (expected.active == 0 or expected.saved == 0)
+      and observed.active == expected.saved and observed.saved == expected.active
+    if observed.count ~= expected.count or not (same_progress or moved_progress) then
+      family_failure("unfinished work changed during transition for " .. name .. " on force " .. force.index
+        .. "; restore original save and inputs")
+    end
+  end
+  for _, row in ipairs(plan.rows) do
+    local observation = row.observation
+    local offset = carriers_applied and row.record.offset or observation.offset
+    require_family_credit_state(force, observation, offset,
+      carriers_applied and row.positive_written, carriers_applied and row.negative_written)
+  end
+end
+
+local function require_current_family_plans(plans)
+  for _, plan in ipairs(plans) do require_current_family_plan(plan) end
+end
+
 local function apply_family_plans(plans)
-  if #plans == 0 then return end
-  local current = ensure_state()
-  current.families = current.families or {}
+  local current
   for _, plan in ipairs(plans) do
+    -- Fixed credits and earlier forces can write native carriers after preflight.
+    require_current_family_plan(plan)
+    if current == nil then
+      current = ensure_state()
+      current.families = current.families or {}
+    end
     local old = current.forces[plan.force.index] or {}
     local records = {}
     for key, record in pairs(old) do records[key] = record end
     for _, key in ipairs(plan.retire) do records[key] = nil end
+    local wrote_carriers = false
     for _, row in ipairs(plan.rows) do
-      if row.record.offset ~= row.observation.offset then apply_offset(row.observation, row.record.offset) end
+      if row.record.offset ~= row.observation.offset then
+        row.positive_written, row.negative_written = write_family_offset(plan.force, row.observation, row.record.offset)
+        wrote_carriers = true
+      end
       records[row.observation.descriptor.key] = row.record
+    end
+    -- Verify both signed counts and unfinished work before recording any rights.
+    if wrote_carriers then require_current_family_plan(plan, true) end
+    for name, pending in pairs(plan.held or {}) do require_held_recipe(plan.force, name, pending, false) end
+    if plan.transfers then
+      credit_work.move_prepared(plan.force, plan.transfers, family_failure)
+      plan.held = {}
+      for name, transfer in pairs(plan.transfers) do
+        require_held_recipe(plan.force, name, transfer, false)
+        plan.held[name] = {holder=transfer.holder, level=transfer.level,
+          terms=transfer.terms, family=transfer.family, native_effects=transfer.owed, series=transfer.series}
+      end
+    end
+    if plan.held then
+      current.prepared = current.prepared or {}
+      current.prepared[plan.force.index] = plan.held
     end
     current.forces[plan.force.index], current.families[plan.force.index] = records, plan.histories
   end
-  refresh_pending()
+  if current then refresh_pending() end
+end
+
+local settling_prepared
+local function finish_prepared_recipe(event, force, held, name, pending)
+  if event.by_script ~= false then family_failure("prepared recipe level must finish through native research") end
+  local main, holder, continuing = require_held_recipe(force, name, pending, true)
+  local selected = COLLECTED_BY_MAIN[name]
+  local records = records_for(force, false)
+  if not selected or not records then family_failure("prepared recipe completion is missing its credit ledger") end
+  local offsets = {}
+  for _, observation in ipairs(family_observations(force, selected)) do
+    local descriptor = observation.descriptor
+    local record = records[descriptor.key]
+    if not record or observation.completed ~= pending.level - 1 or record.completed ~= observation.completed
+        or record.offset ~= observation.offset or record.included ~= observation.included
+        or not same_basis(previous_basis(record, observation), observation.basis) then
+      family_failure("ordinary recipe credit changed before prepared completion")
+    end
+    local owed = (pending.native_effects or pending.effects)[descriptor.recipe] ~= nil and 1 or 0
+    local offset = record.offset + owed - (observation.included and 1 or 0)
+    if not integer(offset) or math.abs(offset) >= UINT32_MAX then family_failure("prepared recipe credit exceeds native levels") end
+    offsets[descriptor.key] = offset
+  end
+  settling_prepared = true
+  local ok, message = pcall(function()
+    main.level = pending.level + 1
+    local completed = family_observations(force, selected)
+    for _, observation in ipairs(completed) do
+      if observation.completed ~= pending.level then family_failure("prepared recipe level did not advance exactly once") end
+      local offset = offsets[observation.descriptor.key]
+      if offset ~= observation.offset then
+        observation.positive_written, observation.negative_written = write_family_offset(force, observation, offset)
+      end
+    end
+    for _, observation in ipairs(completed) do
+      local key = observation.descriptor.key
+      require_family_credit_state(force, observation, offsets[key], observation.positive_written, observation.negative_written)
+    end
+    if continuing then
+      main.enabled = false
+      if main.enabled then family_failure("ordinary recipe reopened before its prepared work finished") end
+    else
+      holder.enabled = false
+      if holder.enabled then family_failure("settled recipe holder did not retire") end
+    end
+    for key, offset in pairs(offsets) do records[key].offset, records[key].completed = offset, pending.level end
+  end)
+  settling_prepared = nil
+  if not ok then error(message, 0) end
+  if continuing then pending.level = pending.level + 1
+  else
+    held[name] = nil
+    if not next(held) then existing_state().prepared[force.index] = nil end
+  end
+  return refresh_pending(), main
 end
 
 function M.on_research_finished(event)
   local research = event and event.research
   local selected = research and COLLECTED_BY_MAIN[research.name]
   local force = research and research.force
+  if pending_active and not settling_prepared and valid_force(force) then
+    local current = existing_state()
+    local held = current and current.prepared and current.prepared[force.index]
+    for name, pending in pairs(held or {}) do
+      if research.name == pending.holder then return finish_prepared_recipe(event, force, held, name, pending) end
+      if research.name == name then family_failure("ordinary research finished while its prepared level is outstanding") end
+    end
+  end
   if not pending_active or selected == nil or not valid_force(force) then return false end
   local records = records_for(force, false)
-  validate_records(records)
+  if records == nil then return false end
+  local pending = false
+  for _, descriptor in ipairs(selected) do
+    local record = records[descriptor.key]
+    if record and record.private and record.pending > 0 then pending = true; break end
+  end
+  if not pending then return false end
+
   local plans = {}
-  for _, observation in ipairs(family_observations(force)) do
-    local descriptor = observation.descriptor
-    if descriptor.main_id == research.name then
-      local record = records and records[descriptor.key]
-      if record and record.private and record.pending > 0 then
-        if not same_basis(previous_basis(record,observation),observation.basis) then
-          family_failure("unfinished recipe-vector basis changed")
-        end
-        if record.offset ~= observation.offset then family_failure("unfinished carrier state was changed") end
-        local delta = observation.completed - record.completed
-        if delta < 0 or delta > 1 then family_failure("unfinished native completion differs from one level") end
-        if delta == 1 then
-          local offset = record.offset + (record.payable and 1 or 0) - (observation.included and 1 or 0)
-          if not integer(offset) or math.abs(offset) >= UINT32_MAX then family_failure("unfinished credit exceeds native levels") end
-          plans[#plans + 1] = {observation=observation, record=record, offset=offset}
-        end
+  for _, observation in ipairs(family_observations(force, selected)) do
+    local record = records[observation.descriptor.key]
+    if record and record.private and record.pending > 0 then
+      if not same_basis(previous_basis(record,observation),observation.basis) then
+        family_failure("unfinished recipe-vector basis changed")
+      end
+      if record.offset ~= observation.offset then family_failure("unfinished carrier state was changed") end
+      local delta = observation.completed - record.completed
+      if delta < 0 or delta > 1 then family_failure("unfinished native completion differs from one level") end
+      if delta == 1 then
+        local offset = record.offset + (record.payable and 1 or 0) - (observation.included and 1 or 0)
+        if not integer(offset) or math.abs(offset) >= UINT32_MAX then family_failure("unfinished credit exceeds native levels") end
+        plans[#plans + 1] = {observation=observation, record=record, offset=offset}
       end
     end
   end
   for _, plan in ipairs(plans) do
-    if plan.offset ~= plan.observation.offset then apply_offset(plan.observation, plan.offset) end
+    if plan.offset ~= plan.observation.offset then
+      plan.positive_written, plan.negative_written = write_family_offset(force, plan.observation, plan.offset)
+    end
+  end
+  -- A later carrier write can invalidate an earlier observation. Settle the
+  -- event's saved rights only after the complete native result is verified.
+  for _, plan in ipairs(plans) do
+    require_family_credit_state(force, plan.observation, plan.offset, plan.positive_written, plan.negative_written)
+  end
+  for _, plan in ipairs(plans) do
     local record = plan.record
     record.offset, record.completed, record.pending = plan.offset, plan.observation.completed, record.pending - 1
     if record.pending == 0 then record.payable = record.included end
@@ -1256,16 +1545,17 @@ end
 function M.on_research_cancelled(event)
   local force, cancelled = event and event.force, event and event.research
   if not pending_active or not valid_force(force) or type(cancelled) ~= "table" then return false end
-  local records = records_for(force, false)
-  validate_records(records)
+  local records
   local plans = {}
   for name, count in pairs(cancelled) do
-    if COLLECTED_BY_MAIN[name] then
+    local selected = COLLECTED_BY_MAIN[name]
+    if selected then
       if not integer(count) or count < 0 then family_failure("invalid native cancellation count") end
+      records = records or records_for(force, false) or {}
       local main = force.technologies[name]
       local progress = main and main.saved_progress
-      for _, descriptor in ipairs(COLLECTED_BY_MAIN[name]) do
-        local record = records and records[descriptor.key]
+      for _, descriptor in ipairs(selected) do
+        local record = records[descriptor.key]
         if record then
           plans[#plans + 1] = {record=record,
             pending=credit_work.remaining_after_cancellation(record.pending, count, progress)}
@@ -1273,6 +1563,7 @@ function M.on_research_cancelled(event)
       end
     end
   end
+  if #plans == 0 then return false end
   for _, plan in ipairs(plans) do
     plan.record.pending = plan.pending
     if plan.pending == 0 then plan.record.payable = plan.record.included end
@@ -1354,12 +1645,14 @@ end
 
 function M.on_init(plans)
   plans = plans or M.preflight_family_transition(nil, true)
+  require_current_family_plans(plans)
   reconcile_all(plans.galore_baselines, plans.fixed_credits)
   apply_family_plans(plans)
 end
 
 function M.on_configuration_changed(event, plans)
   plans = plans or M.preflight_family_transition(event)
+  require_current_family_plans(plans)
   reconcile_all(plans.galore_baselines, plans.fixed_credits)
   apply_family_plans(plans)
 end
@@ -1374,6 +1667,7 @@ function M.on_force_created(event, plans)
   local force = event and event.force
   if not valid_force(force) then return end
   plans = plans or M.preflight_force_created(event)
+  require_current_family_plans(plans)
   clear_force(force.index)
   reconcile_force(force, plans.galore_baselines, plans.fixed_credits[force.index].observations)
   apply_family_plans(plans)
@@ -1390,6 +1684,7 @@ function M.on_force_reset(event, plans)
   local force = event and event.force
   if not valid_force(force) then return end
   plans = plans or M.preflight_force_reset(event)
+  require_current_family_plans(plans)
   clear_force(force.index)
   reconcile_force(force, plans.galore_baselines, plans.fixed_credits[force.index].observations)
   apply_family_plans(plans)
@@ -1409,6 +1704,7 @@ function M.on_forces_merged(event, plans)
   local destination = event and event.destination
   if not valid_force(destination) then return end
   plans = plans or M.preflight_forces_merged(event)
+  require_current_family_plans(plans)
   clear_force(event and event.source_index)
   clear_force(destination.index)
   reconcile_force(destination, plans.galore_baselines, plans.fixed_credits[destination.index].observations)

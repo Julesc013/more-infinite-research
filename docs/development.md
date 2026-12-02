@@ -16,9 +16,11 @@ source_of_truth_for:
 
 Use the [completion plan](implementation/mir5-completion-plan.md) for the agreed design and work packages, [TODO](todo.md) for the next ready work, [roadmap](roadmap.md) for milestone outcomes, and [progress](progress.md) for dated implementation, qualification and delivery evidence. These pages reference the existing requirements and incident IDs; they do not create another request ledger or make planned behavior available in the product.
 
+Use Linux for required qualification and publication. Ubuntu runs the routine CI checks. Use the governed Linux runner with the exact headless engine for save migration, ordinary labs, effects and queues. When a check needs player input, rendering or multiplayer, use the pinned Linux desktop engine with the existing private displays and physical input runner. Use the [Linux publication procedure](#github-publication-after-a-reviewed-verdict) for GitHub. Run optional Windows compatibility checks when changing a Windows-specific launcher or integration.
+
 ## Build a local ZIP
 
-Install Git and Python 3 and make both available in your terminal. The packager uses Python's standard library; building a ZIP does not need Factorio, a private worker or release credentials. The following example uses a PowerShell terminal; the packager itself is portable. From a new checkout:
+Install Git and Python 3 and make both available in your terminal. The packager uses Python's standard library; building a ZIP does not need Factorio, a private worker or release credentials. The following example uses a PowerShell terminal; the packager itself is portable. The commands use `python3` on Linux. If your installation exposes that interpreter as `python`, use that command name. From a new checkout:
 
 ```powershell
 git clone --branch dev https://github.com/Julesc013/more-infinite-research.git
@@ -27,7 +29,7 @@ git switch -c fix/my-change
 $mirLocalVersion = (Get-Content -LiteralPath source/info.json -Raw | ConvertFrom-Json).version
 $mirLocalOutput = "build/packages/local/more-infinite-research_$mirLocalVersion.zip"
 ./tools/commands/workspace/Test-MIRDevelopmentHealth.ps1 -Mode AdmitOutput -OutputPath $mirLocalOutput -PlannedBytes 4MB -RunBatch {
-    python -B tools/package.py --source source --target f210 --output $mirLocalOutput
+    python3 -B tools/package.py --source source --target f210 --output $mirLocalOutput
     if ($LASTEXITCODE -ne 0) { throw "MIR package build failed." }
 }
 ```
@@ -63,6 +65,12 @@ The native-fixture runner has a Linux write-destination mode selected with `-Lin
 
 Submit a reviewed job to the installed dispatcher with `-Mode SubmitSuccessor -PolicyPath <installed policy> -SuccessorPolicyPath <reviewed job policy>`. This verifies the execution account, spool, scheduling checkout, result root and native unit before writing the pending request. When a native case uses a separate short checkout for display sockets, keep its scheduled launcher under the installed checkout and pin the separate launcher by hash.
 
+Write the approved uppercase packet SHA-256 into the controller's `packet_sha256` result field. The dispatcher compares this field exactly when it reconciles the result with the systemd invocation. If the controller produces a different representation, preserve its original result and the dispatcher terminal for review.
+
+When a controller writes its final `result.json` to a separate job data directory, use a schema-2 policy with `approval.owner_result_path` set to that exact absolute path. Keep it on a governed filesystem visible to both the native unit and the dispatcher. The installed dispatcher uses systemd's `PrivateTmp` and rejects schema-2 receipt paths under `/tmp` and `/var/tmp` before launching. Keep `approval.result_path` at its distinct destination under the configured result root. Both files must be absent at launch. After the acknowledged systemd invocation exits successfully, the dispatcher checks the owner's result kind, terminal status and uppercase packet hash, then publishes its original bytes at `result_path`. An identical destination is safe to recover after interruption. An absent or invalid owner result, a conflicting destination file or an unsuccessful exit leaves a failed or interrupted receipt. Use a dispatcher that supports schema 2. Schema-1 jobs continue to write directly to `result_path`.
+
+Withdraw an unissued request owned by that dispatcher account with `-Mode WithdrawPending -PolicyPath <installed policy> -ExpectedRequestId <queued ID> -ExpectedPolicySha256 <queued policy SHA-256>`. The dispatcher moves the exact pointer to `state/withdrawn-<ID>.json` under its normal lock and leaves the immutable request snapshot in place. A retry with the same identity returns the receipt. Held requests still require reviewed disposition, and a withdrawn ID stays retired. A separate running request continues normally. Retain the receipt before cleaning the withdrawn job's inputs.
+
 The dispatcher retains the same pending request while the native unit is occupied, the manager cannot confirm its absence, or a Factorio process is visible. On Gunmetal, it also reads the service's cgroup state across systemd user accounts. This keeps the slot reserved while a timing controller is alive between samples, even when it has released the direct-library lease. Set the installed policy's optional `shared_library_roots` array to the absolute direct-library directories that share the machine. The dispatcher waits while any of their `.mir-library.lock` files is held or unavailable to inspect. The timer checks again without changing the approved packet. The runner still takes its own library lock at launch. [Linux cgroup state](https://docs.kernel.org/admin-guide/cgroup-v2.html#un-populated-notification)
 
 Launch memory-heavy cases on the dedicated Linux execution host with `MIR_NATIVE_USE_HOST_MEMORY=1` and `MemoryMax=infinity` on the native service. Read the service's `EffectiveMemoryMax` to account for parent cgroups. Linux manages memory pressure while the runner records host and process memory and cgroup events alongside disk, output and timeout controls. The disk monitor records filesystem and inode availability every five minutes. [Full-memory Foundation III dispatch](https://github.com/Julesc013/more-infinite-research/issues/446#issuecomment-7074902249)
@@ -86,6 +94,8 @@ Before writing output, budget the peak new bytes for the selected inputs, concur
 Run local batches that write under the primary checkout's `build` or `dist` through `Test-MIRDevelopmentHealth.ps1 -Mode AdmitOutput` with the output path, planned peak new bytes and the batch script. Account for other outstanding writes with `-OutstandingBytes`. The guard holds one lock for governed writers, checks the fixed directory allocation and filesystem reserve, and refuses incomplete accounting before starting the batch. It remeasures the directory at closeout and reports any overrun. Direct worktree output to the approved primary destination. Use the native runner's existing write plan for its separately governed external roots. Direct filesystem writes require a machine-level quota for hard enforcement.
 
 Finish each job by verifying custody of its required inputs, results and failure evidence, then removing its disposable copies and temporary staging on every machine that wrote them. Keep a verified retained copy with a locator for any recorded path that moved. After reviewed merge and exact remote readback, remove completed clean disposable worktrees after preserving their unique ignored outputs and authored commits. Retain dirty work and active inputs. Give interrupted or unique work an explicit preservation disposition and preserve original receipts with their original paths.
+
+On Linux, the storage optimizer previews eligible duplicates. Its hardlink conversion requires enforced file sharing to protect the retained source during replacement. Use the existing verified job cleanup for disposable Linux outputs. [Storage optimizer](../tools/commands/workspace/Optimize-MIRArtifactStorage.ps1)
 
 Preview `tools/commands/workspace/Remove-MIRStaleArtifacts.ps1` for stale typed output and apply it to the verified disposable scope. Report what was removed, any retained locations and the actual free-space change on each affected volume.
 
@@ -159,7 +169,7 @@ Start from `dev`; `main` contains the published release. The [local build comman
 `--target` selects an implemented edition and derives its numeric version from `source/info.json`; it is not native qualification. For a one-off same-name package without target adaptation, use a valid five-digit distribution version and a matching output filename:
 
 ```powershell
-python tools/package.py --source source --version 5.0.21000 --output build/packages/local/more-infinite-research_5.0.21000.zip
+python3 tools/package.py --source source --version 5.0.21000 --output build/packages/local/more-infinite-research_5.0.21000.zip
 ```
 
 `--version` and `--target` are intentionally mutually exclusive. `--version` retains the source target's CCC edition codec while changing `info.json`, the generated changelog and the runtime API product version together for a same-edition local package; selecting a different CCC requires `--target` adaptation. To change a selected edition's local version or ordinary presentation metadata, edit the working-tree `source/info.json` while retaining the official name, then use `--target`; the target packager derives the selected edition's version, Factorio line and minimum Base dependency from that source codec and the tracked target record. Do not use `tools/release.py` for this: it freezes the official source-release identity across the retained editions and rejects a private mod name or invalid source codec. The F006–F012 best-effort data-only path separately regenerates its finite metadata, so it is not a private-branding path.
@@ -178,7 +188,7 @@ An advanced renamed fork is a separate product-design task, not a metadata-only 
 
 Edit the root [CHANGELOG.md](../CHANGELOG.md) as the single authored release history. Keep each Markdown paragraph or bullet on one logical line and use editor soft wrapping; aim for short readable sentences rather than manually wrapping repository prose. Retain the selected MIR1–3 master releases once, all MIR4 and later source releases, and edition-specific historical scope. Reduced backport logs are not separate master release entries.
 
-Run `python -B tools/changelog.py --write` after an edit. The small formatter writes the tracked [source/changelog.txt](../source/changelog.txt) projection with Factorio separators, indentation and132-character lines. Every release header retains its source version across editions. A private same-edition build changes only the current header to its selected source version; historical entries remain unchanged. Check freshness with `python -B tools/changelog.py`; never hand-edit the projection. Commit both files together. The [reconciliation inventory](../spec/inventory/changelog-history.json) preserves the exact prior history fingerprints and recovery sources; it is outside player packages.
+Run `python3 -B tools/changelog.py --write` after an edit. The small formatter writes the tracked [source/changelog.txt](../source/changelog.txt) projection with Factorio separators, indentation and132-character lines. Every release header retains its source version across editions. A private same-edition build changes only the current header to its selected source version; historical entries remain unchanged. Check freshness with `python3 -B tools/changelog.py`; never hand-edit the projection. Commit both files together. The [reconciliation inventory](../spec/inventory/changelog-history.json) preserves the exact prior history fingerprints and recovery sources; it is outside player packages.
 
 ## Before creating an abstraction
 
@@ -201,13 +211,15 @@ Before each tooling extraction, name its real callers, current command, replacem
 
 The [historical source input list](../tests/historical-source-inputs.json) gives local setup and both host-control CI jobs the exact Git revisions they need. Run `pwsh -File tools/commands/workspace/Get-MIRHistoricalSources.ps1` to obtain missing objects from `origin`, or add `-VerifyOnly` to check a checkout offline. The controls still bind their own captured paths and SHA-256 hashes. Readers such as `tests/historical_sources.py` remain offline and reject unavailable or changed evidence.
 
+The routine branch policy, host plan, host controls and native tooling checks use Ubuntu with PowerShell Core. The bound host workflow installs the pinned Linux Lupa 2.6 wheel for CPython 3.14 and verifies its Lua 5.2 backend. The host and historical public package workflows share the pinned zlib-ng build and require the historical archive hashes. Windows PowerShell 5.1 player-report compatibility is a manual workflow option. [Host workflow](../.github/workflows/validate.yml) · [Historical package reconstruction](../.github/workflows/worker-storage-public-inputs.yml)
+
 Do not add executable sibling `test_*.py` imports as reusable libraries. When touching an existing coupled test, move its shared world/build/conversion operation into an ordinary helper with explicit inputs and migrate its actual consumers together. Preserve meaningful differences such as sparse Lua tables, `nil` versus `false`, mutation isolation and historical provenance. Sharing a builder must not make a candidate's output the authority for its own expected result.
 
 Bound subprocess lifetime and output at the owning runner, including cancellation and child-process cleanup. Retain ownership checks, library restoration, original saves and failed/partial receipts. New shared launch or collection helpers must preserve those guarantees and must not infer native acceptance from a successful launch or an infrastructure receipt. Record preparation, execution and collection time separately when evaluating a tooling optimization; raw file or language counts are not elapsed-time evidence.
 
 Use the governed native fixture runner with an exact engine, profile and archives for new gameplay work. The original private gear-slice command pinned to the first MIR5 build remains available in Git with its historical evidence. [Current fixture runner](../tools/Invoke-NativeFixture.ps1) · [Original gear-slice script](https://github.com/Julesc013/more-infinite-research/blob/c7c815d831c434a45d1965fe7e4acc1f0de3786d/tools/Invoke-NativeSlice.ps1)
 
-A protected Factorio 2.0.77 save can be checked against a previously witnessed configuration before replay. Run `python -B tools/read_save_mod_checksums.py <save.zip> --witness <witness.json>`. The witness is a JSON object keyed by mod name, with `version` and `data_checksum` in each row. Record the save SHA-256 from the result, verify the actual archive bytes against the original SHA-256 inventory and replay the predecessor to establish the historical research price.
+A protected Factorio 2.0.77 save can be checked against a previously witnessed configuration before replay. Run `python3 -B tools/read_save_mod_checksums.py <save.zip> --witness <witness.json>`. The witness is a JSON object keyed by mod name, with `version` and `data_checksum` in each row. Record the save SHA-256 from the result, verify the actual archive bytes against the original SHA-256 inventory and replay the predecessor to establish the historical research price.
 
 ## Test selection
 
@@ -227,7 +239,7 @@ The [Linux Library input child](../tools/Invoke-LibraryNativeInputLinux.py) cons
 
 The [Linux Library display child](../tools/Invoke-LibraryLinuxDisplay.py) starts one hash-bound private local display for a fixed English or German client role. Its schema mode does not launch X. The governed parent owns host-idle checks, resource and campaign admission, the finite peer-display receipts, client lifecycle and Library assertions. The child verifies only its selected display's absence, binary/helper pins, spawned process lifetime, local socket/lock, restricted viewer socket, authority file and absence of network listeners; it stops on caller control, EOF or a bounded deadline and preserves changed foreign objects during cleanup. A successful display receipt proves infrastructure custody only and does not qualify a client, GUI, export or stable behavior.
 
-For unattended forced-stop cleanup, a reviewed graphical launcher opts into the guarded recovery in the [Linux exit recorder](../tools/commands/workspace/Record-MIRGunmetalNativeExit.sh). Bind `--recover-displays` with the exact Python and display entrypoint paths, matching display module SHA-256 and actual case root. The recovery verifies the retained process, listener and filesystem identities before moving an abandoned slot into custody. The exit recorder keeps the original service outcome. The paired native rehearsal forced a stop and reused both recovered addresses. [Display recovery rehearsal](https://github.com/Julesc013/more-infinite-research/pull/2339)
+For unattended forced-stop cleanup, a reviewed graphical launcher opts into the guarded recovery in the [Linux exit recorder](../tools/commands/workspace/Record-MIRGunmetalNativeExit.sh). Bind `--recover-displays` with the exact Python and display entrypoint paths, matching display module SHA-256 and actual case root. Pass the session directory for multiplayer runs so the recorder can find the fixture's `display-plans/client-*.json` and the matching readiness receipts. The recovery verifies the retained process, listener and filesystem identities before moving an abandoned slot into custody. The exit recorder keeps the original service outcome. The paired native rehearsal forced a stop and reused both recovered addresses. [Display recovery rehearsal](https://github.com/Julesc013/more-infinite-research/pull/2339)
 
 When a job supplies its own `ExecStopPost` cleanup, wait for cleanup to finish and end the wrapper with `exec /usr/bin/bash <exit-recorder> <packet-sha256>`. The recorder keeps the stop process identity required for systemd journal attribution. A child process can emit the same text without the trusted unit and invocation fields. Let cleanup errors exit before recording success, and retain the controller output and dispatcher terminal if attribution is missing. [Systemd journal fields](https://www.freedesktop.org/software/systemd/man/latest/systemd.journal-fields.html#Trusted%20Journal%20Fields)
 
@@ -241,7 +253,7 @@ For an existing stage fixture that composes stage wrappers with shared Lua files
 
 ```powershell
 $revision = git rev-parse HEAD
-$packageRecord = python .\tools\package.py --source $canonicalFixtureSource --revision $revision --output $selectedArchive | ConvertFrom-Json
+$packageRecord = python3 .\tools\package.py --source $canonicalFixtureSource --revision $revision --output $selectedArchive | ConvertFrom-Json
 $projection = Join-Path $OutputRoot 'fixture-source'
 if (Test-Path -LiteralPath $projection) { throw "Preserve existing fixture projection: $projection" }
 $sourceRoot = 'tests/fixtures/<selected-fixture>' # repository-relative; not an absolute working-tree path
@@ -254,7 +266,7 @@ for member in members:
     destination = Path(projection, member)
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(raw)
-'@ | python - $revision $sourceRoot $projection $packageRecord.members.path
+'@ | python3 - $revision $sourceRoot $projection $packageRecord.members.path
 .\tools\Invoke-NativeFixture.ps1 -ArchiveLibrary $library -FixtureSources $projection <other exact arguments>
 ```
 
@@ -268,17 +280,109 @@ Probes claiming the complete loaded-mod selection check its observability before
 
 ## Prepare a witnessed legacy worker save
 
-The preparation command covers the published MIR 4.7.20002 and Space Exploration 0.7.57 combination on Factorio 2.0.77. Keep the original save, exact original archives and startup settings. Record each old mod's version and native data checksum in the witness JSON accepted by `tools/read_save_mod_checksums.py`. The data checksums bind the configuration. Retain exact archive SHA-256 values for the source package and dependencies.
+Use an existing MIR source checkout that contains `tools/Invoke-MIRLegacyPreparation.ps1`. The 5.0.32 release archives predate this command. The recovery source is public and available without a GitHub account.
+
+If Git is installed, run these commands in PowerShell 7 to fetch the pinned recovery sources without checking out the test fixtures or evidence.
+
+```powershell
+git clone --branch dev --depth 1 --no-tags --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
+git -C mir-recovery fetch --depth 1 --no-tags --filter=blob:none origin 5ce159421169e8e8e424e3d1b7ec2a4e8212b403
+git -C mir-recovery switch --detach FETCH_HEAD
+git -C mir-recovery sparse-checkout set tools source/research
+Set-Location mir-recovery
+```
+
+If you prefer a ZIP download, extract the same pinned source snapshot into a writable folder and open that folder in PowerShell 7. The full source download is about 122 MiB. [Download the pinned source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/5ce159421169e8e8e424e3d1b7ec2a4e8212b403)
+
+### Get the 5.0.33 preparation tools
+
+For a 5.0.33 upgrade, start with the tools from the 5.0.33 source tag. To fetch just the preparation sources, run the following in PowerShell 7. You can also [download the source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/refs/tags/v5.0.33) and open the extracted directory in PowerShell 7.
+
+```powershell
+git clone --branch v5.0.33 --depth 1 --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
+git -C mir-recovery sparse-checkout set tools source/research
+Set-Location mir-recovery
+```
+
+### Run preparation locally
+
+To prepare the copy locally, exit Factorio and run the command below with PowerShell 7 and Python 3.11 or later. On Linux, the command uses `python3` when available. Pass `-Python` to select a specific interpreter. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
+
+```powershell
+& ./tools/Invoke-MIRLegacyPreparation.ps1 `
+  -OriginalSave path/to/original-save.zip `
+  -FactorioBin path/to/factorio/bin/x64/factorio `
+  -ArchiveLibrary path/to/original-mod-archives `
+  -OutputRoot build/tmp/legacy-preparation
+```
+
+The command checks the saved mod versions before reserving resources for Factorio or creating output. It recovers the startup settings and uses one private Factorio server launch. The command compares that server's startup checksums with the untouched save before asking it to record the original research on a paused copy. A separate old settings file or startup log is unnecessary. The command waits for Factorio to finish writing the requested save, then checks all ZIP member CRCs, the saved mod selection and startup settings before reporting success. The result names the prepared save, recovered settings and preparation ZIP. Keep these three files together for the first MIR5 load with the original add-ons. The original save stays on your machine and the command restores the archive directory controls. Managed Linux runs with a separate data destination use the existing `-LinuxStoragePlanPath` and `-LinuxStoragePlanSha256` options.
+
+### Upgrade a Space Exploration save in one command
+
+On Factorio 2.0.77 with Space Exploration 0.7.57, run the same command against the untouched MIR 4.7.20002 save. Add `-UpgradeArchive path/to/more-infinite-research_5.0.20033.zip` and `-UpgradeArchiveSha256 <sha256 from SHA256SUMS.txt>`, and choose a fresh output directory. The command prepares the old research under the original mod versions, loads a copy under MIR 5.0.20033, then verifies the saved mod roster and startup settings through two fresh loads. A successful result reports `upgraded` and names `successor_save`, `archive` and `startup_settings`. Use those three files with MIR 5.0.20033 and the same add-ons. Keep the original save and the original mod ZIPs.
+
+For a prepared Space Age save, keep the original Factorio patch or move from 2.1.24 to 2.1.25 with all five official mods updated together. If an older helper requires 2.1.24 exactly, prepare again from the untouched original with the current command. Keep the original third-party add-ons and worker settings on the first MIR5 load. The worker checkpoint still needs its original research terms, bonuses, progress and queue to agree with the loaded copy.
+
+On the verified development route, finish the transferred active worker level and save the 2.1.25 upgrade before disabling the preparation mod. Open a separate copy with the same settings and remaining mods. Check the cargo bonus, unfinished research and queue, then save and reload the copy before adopting it. [Space Age replay](progress.md#factorio-21-prepared-worker-upgrade-and-helper-removal)
+
+For Space Exploration, follow the [support guide's preparation and upgrade steps](support.md#preparing-a-space-exploration-save). The published 5.0.32 recipe replay supports removing the helper after ordinary completion or while the transferred recipe progress is parked. Some unfinished older-price worker cargo research requires the helper until its own transfer settles. [Published casting replay](progress.md#local-preparation-of-the-protected-foundry-save) · [Cancellation and helper removal](progress.md#cancelling-prepared-recipe-research-and-removing-the-helper) · [Development replay for uncapped worker research](progress.md#current-local-preparation-and-helper-removal-for-uncapped-worker-research)
+
+When a development build uses a separate technology to retain the old recipe terms or effects, keep the helper enabled until every transferred level finishes, including parked research. After the last transferred level completes, save under a new name, disable the helper and open that copy with the same remaining mods and settings. Check the next ordinary level and retained recipe bonuses before adopting the copy. [Verified helper removal after repeated recipe work](progress.md#helper-removal-after-repeated-prepared-recipe-work)
+
+### Manual preparation
+
+The steps below use the preparation tools in the current checkout. The pinned commit offered above is for the published 5.0.32 recovery.
+
+If the old startup log is missing, run `python3 -B tools/read_save_mod_checksums.py <save.zip> --list-saved-mods`. Use the saved versions to locate the old archives, then start Factorio with that selection and the original startup settings. Check the new startup log against the untouched save before loading the predecessor. The roster includes saved data checksums for comparison. Archive bytes, startup settings and old research effects still require their own verification.
+
+The save reader supports the observed Factorio 2.0.77, 2.1.23, 2.1.24 and 2.1.25 map formats. Use `--write-saved-startup <new-file>` to recover the scalar startup settings and `--factorio-log <log-file>` to verify the exact engine patch and saved mod checksums. The receipt identifies the settings-file format separately when it differs from the save's engine. These operations establish the predecessor configuration. Paid research effects and unfinished work still come from the running predecessor.
+
+The manual procedure uses the same predecessor profiles as the local command. Use the settings already in the save. Keep the untouched save, exact mod archives and startup settings. Start Factorio with that installation and selection and retain its `factorio-current.log` as `original-factorio.log`. The builder compares the log's native checksums and reported versions with the original save. Keep the archive hashes and startup settings with the original. Asset-only mods may have no version line in the log. The preparation mod also checks the complete live version selection when the command runs.
+
+For the Space Age worker route, keep the exact engine patch and add-on selection when opening the prepared copy in MIR5. The checkpoint records the worker contract, settings, force flags and paid work. Both the verified 2.1.24 and 2.1.25 replays kept the preparation mod selected through both cold loads. [Prepared Space Age worker replays](progress.md#prepared-space-age-worker-transfer-with-an-unlisted-add-on)
+
+If the original `mod-settings.dat` is missing, use the matching Factorio 2.0.77 headless installation to sync a protected save copy. First verify that the exact saved mod versions are available in the test setup. Use a disposable configuration and mod directory because Factorio rewrites the mod selection and settings. The shared direct-library runner deliberately refuses sync operations.
+
+```powershell
+& path/to/factorio --config path/to/test-config.ini --mod-directory path/to/test-mods --sync-mods path/to/protected-copy.zip
+```
+
+Start Factorio again with the recovered settings and exact selection to produce a fresh startup log. Verify that log against the untouched save before using it as the preparation witness. The [native sync observation](progress.md#factorio-2077-recovery-of-saved-startup-settings) verifies a nondefault saved startup value on the exact headless engine. The predecessor still supplies the paid research evidence during preparation.
 
 The builder packages `tools/worker_storage_preparation.lua` as the private mod's `control.lua`. The player editions share the checkpoint reader, and the Factorio 1.1 edition registers its own engine-upgrade command. Keep earlier preparation archives with their original witness and hash.
 
 ```powershell
-python -B tools/build_worker_storage_preparation.py path/to/original-save.zip --witness path/to/original-mods.json --output-directory build/worker-preparation
+python3 -B tools/build_worker_storage_preparation.py path/to/original-save.zip --factorio-log path/to/original-factorio.log --output-directory build/worker-preparation
 ```
 
-Enable the generated preparation mod when opening a copy with the verified original selection. Compare the loaded native checksum roster with the witness before invoking `/mir-prepare-legacy-worker prepare` as an administrator. Save the paused copy under a new name and exit. Load it with the candidate MIR5 archive, the same preparation mod and the same old add-ons and settings. Verify the preserved research, then save the successor separately. The results of later add-on or settings changes have their own acceptance cases.
+Enable the generated ZIP and restart with the original selection and settings. Open a separate copy of the original save. Before invoking the command, check the new startup log against the untouched save. The check allows the one preparation-mod row and requires the original checksums for all other mods.
+
+```powershell
+python3 -B tools/read_save_mod_checksums.py path/to/original-save.zip --factorio-log path/to/factorio-current.log --with-preparation
+```
+
+When that check passes, run `/mir-prepare-legacy-worker prepare` as an administrator. If it reports that recipe productivity preparation is unavailable, stop and keep the original save. Otherwise, save the paused copy under a new name and exit. For Space Exploration, the successful command writes `script-output/mir-prepared-recipe-work.json` in the Factorio user data directory of the administrator or server that ran it. Keep the export and the startup log from that run with the paused copy.
+
+For the Space Exploration successor, build the helper again with both of those files, even if the recipe export contains an empty list.
+
+```powershell
+python3 -B tools/build_worker_storage_preparation.py path/to/original-save.zip --factorio-log path/to/factorio-current.log --recipe-work path/to/script-output/mir-prepared-recipe-work.json --output-directory build/worker-preparation-successor
+```
+
+Use the resulting helper ZIP for the Space Exploration upgrade. For Space Age, use the original preparation ZIP. Open the paused copy with the qualified MIR5 archive and the same add-ons and settings. Verify the earned effects, unfinished research and queue, then save the successor separately. For an existing JSON witness, the builder and checksum reader still accept `--witness path/to/original-mods.json` when generating the initial helper. Later add-on or settings changes have separate acceptance cases.
 
 For a later add-on change that affects the worker price, the qualification build accepts `--previous-formula` with the exact formula observed in the witnessed predecessor. Use that preparation archive from the beginning. With MIR5 and the old add-on still loaded, run `/mir-prepare-legacy-worker prepare-addon-change` and save another paused copy. Keep the same engine, MIR5 archive, Space Exploration, preparation mod and startup settings for the add-on change. Retain the preparation mod until the old-priced work has finished and the ordinary worker owns the earned levels again. Verify the pack cost, earned cargo, remaining queue and cold loads in this case before offering the procedure to players.
+
+### Recover a missing Factorio 2.0.77 startup settings file
+
+Use the protected save to reconstruct its startup settings when the original `mod-settings.dat` is missing. The reader writes a startup settings file at a new path and reports both hashes and the saved roster. Keep the output with the protected save and exact predecessor archives.
+
+```powershell
+python3 -B tools/read_save_mod_checksums.py path/to/original-save.zip --write-saved-startup path/to/recovered/mod-settings.dat
+```
+
+Use the recovered settings with the exact archived versions and verify a fresh startup log before witnessing paid research. The [protected Foundry replay](progress.md#saved-startup-settings-recovery-on-the-protected-foundry-predecessor) matched all 22 saved mod checksums. For settings beyond the bounded reader's format or size, use Factorio's `--sync-mods` in a disposable setup with the exact archives available. [Factorio command reference](https://wiki.factorio.com/Command_line_parameters)
 
 ## Recover an exact published catalogue
 
@@ -295,7 +399,7 @@ $recoveryArguments = @(
   '--space-age-no-mir', $spaceAgeNoMirCapture, '--space-age-published', $spaceAgeB6Capture,
   '--output', $newCataloguePath
 )
-python -B tools/recover_modern_catalogue.py recover @recoveryArguments
+python3 -B tools/recover_modern_catalogue.py recover @recoveryArguments
 ```
 
 Preserve `spec/inventory/modern-f210-470.json` and existing receipts as the original fixed4.7.21000 inputs. Compare the newly recovered complete B6 public/native-owner rows with the finite upgrade fixture plan before claiming complete B6 coverage. Resolve omissions or deliberate differences independently; raw catalogue recovery alone does not qualify MIR5 effects, saves, clients or performance.
@@ -319,6 +423,12 @@ Release and branch/control permissions remain explicit. Documentation adoption i
 The [prepared command](../spec/evidence/f210-menu-repeatability-prepared-command-r01.json) investigates the retained failed A/A control. The native execution owner first supplies the original actor/log/resource bodies for independent review, freezes a quiet native window and verifies actual pinned inputs. No new run is needed to export existing records. This packet remains unexecuted; presence preflight is not native acceptance.
 
 Use `tools/Invoke-MenuComparison.ps1 -RepeatabilityDiagnostic` for one published warmup and four published observations. It uses the same resource/direct-library/actor helpers and endpoint, validates the existing profile’s declared archives, and gives the result a distinct diagnostic kind. The ordinary8/64-block comparison remains the separate acceptance path; no diagnostic observation can substitute for its retained failed pilot. Replay and candidate parameters are unnecessary in diagnostic mode.
+
+Linux execution takes `-LinuxObserverPath` and `-ExpectedLinuxObserverSha256`. Freeze the observer with the exact engine and graphics configuration for the whole comparison. The `MIRLinuxResponsiveMenuObserverV1` JSON contains the `engine_sha256`, tool pins under `tools` for `xtigervnc`, `xauth`, `probe_display`, `xwd`, `xwininfo` and `xprop`, three label `rectangles`, separate `main` and `settings` SHA-256 arrays, and the Settings `click` coordinate. Tool pins use `path`, `bytes` and `sha256`. Each rectangle contains left, top, right, bottom, luminance cutoff and whether the label is bright. The observer uses the [verified 1280×720 Linux interaction](progress.md#linux-responsive-main-menu-pilot) and a private display. Preserve the matching rendered references and adverse controls with the plan. The runner records the chosen observer independently of the unchanged comparison schedule.
+
+When the Linux timing controller stages a candidate through `Start-MIRNativeArchiveLease -MoveStagedArchives`, keep the replay ZIP under the same owned input directory and call `Invoke-MenuComparison.ps1` from the same PowerShell process with `-LibraryLock $lease.library_lock`. The runner checks the replay location before launching any samples. The samples and replay swaps use that exclusive lock. The lease journals both archive identities before the exchange so recovery can return each ZIP to its original path after an interruption. The enclosing controller closes the lease after the comparison and retains the restoration receipt.
+
+On Linux, `-LinuxStoragePlanPath` and `-LinuxStoragePlanSha256` select the same admitted control, data and library volumes as prototype capture. Pass the plan's control directory as `-OutputRoot` and its library directory as `-ArchiveLibrary`. The governor applies the plan's device, budget and reserve checks to the actual write paths. It also checks the workload's peak and the physical RAM reserve against available host and cgroup headroom.
 
 The [six original pilot actor/log/resource bodies](../spec/evidence/f210-menu-aa-pilot-source-records-r01.json) have now been independently rehashed and reviewed; the [retained diagnosis](../spec/evidence/f210-menu-repeatability-diagnosis-r01.json) records same-clock phase arithmetic and its limits. Body delivery/review is complete. Owner scheduling, actual preflight and caller freeze remain pending; the original failed A/A verdict and full final-candidate performance requirement remain unchanged.
 
@@ -353,8 +463,8 @@ Build and qualify the existing edition ZIPs once. For stable Portal delivery, ha
 The [release adapter](../tools/release.py) builds ten target packages from one committed player tree and its tracked edition record: nine stable editions plus the GitHub-only experimental F018 package. For release delivery, explicitly include the buildable best-effort early cohort from that same commit. Select a full commit and a new output directory outside the checkout:
 
 ```powershell
-python tools/release.py --source source --revision <full-commit> --output ../mir5-freeze/<new-directory> --early-target-record targets/early-editions.json
-python tools/release.py --source source --output ../mir5-freeze/<new-directory> --verify
+python3 tools/release.py --source source --revision <full-commit> --output ../mir5-freeze/<new-directory> --early-target-record targets/early-editions.json
+python3 tools/release.py --source source --output ../mir5-freeze/<new-directory> --verify
 ```
 
 The output contains the nine stable ZIPs and the GitHub-only experimental F018 ZIP in `SHA256SUMS.txt`, plus seven best-effort F006–F012 ZIPs and `SHA256SUMS-early.txt`, all bound by `MIR5ReleaseAssetInventoryV1.json`. The F018 asset explicitly records `support: experimental-best-effort-github-only`; verification rejects a missing or altered disposition. This classifies its metadata/package and native load/crash-smoke scope without asserting a native pass or expanding the stable matrix. The optional `early_cohort` explicitly records missing native qualification, delivery mode and its exact target-record blob; it does not expand or qualify the retained native matrix. F006–F008 require extraction before use. Omitting the early selector retains the ten-target freeze format for source reconstruction; it is not the complete intended release inventory when the early cohort is buildable.
@@ -365,7 +475,7 @@ This command performs no signing, tagging or publication and grants no native-te
 
 ## GitHub publication after a reviewed verdict
 
-This MIR5 procedure uses the maintainer's explicit publication authorization. It requires a reviewed verdict for the declared maturity and leaves the historical MIR4 release commands and seals unchanged. Keep the enrolled signing observation as history; an unsigned MIR5 release contains checksums without a claimed signature. Use the real `BLACKGLASS-WIN1\Jules` Windows context and verified `Julesc013` GitHub session for credential-dependent commands.
+This MIR5 procedure uses the maintainer's explicit publication authorization. It requires a reviewed verdict for the declared maturity. Keep the enrolled signing observation as history. An unsigned MIR5 release contains checksums without a claimed signature. Run credential-dependent commands in the maintainer's Linux release session with the verified `Julesc013` GitHub account. Use `gh auth status --hostname github.com` and `gh api --hostname github.com user --jq .login` in that session. On Black Glass, the machine's Windows identity policy applies to any use of its credentials.
 
 1. Select the source release and intended GitHub maturity, and record a fresh independent verdict for that exact candidate. Stable publication requires every applicable verdict in [verification](../spec/verification.md), including retained scope, current positive fixtures, native/save/client results, performance, layout and all nine supported edition identities. A maintainer-authorized GitHub prerelease may leave Library input/export/personal-view checks and performance tests unverified and deferred to stable, but needs package integrity, exact source/package/controller provenance, upgrade-safety gates, normal publication checks and explicit completed/failed/unverified developer records, with update-specific warnings in release notes; it does not close stable acceptance or waive package integrity or upgrade safety. Complete README, documentation and changelog without inventing observations.
 2. Freeze one committed candidate with the offline adapter above. Retain its inventory and acceptance evidence in developer custody. Keep every selected ZIP and checksum file unchanged through publication. The nine supported editions carry the actual qualification stated for this release; stable publication requires full applicable acceptance. F018 and optional historical artifacts retain their explicit best-effort limits. Run development health before output batches. Re-run the existing `tools/commands/release/Test-MIRGitHubAdministration.ps1` and the separate read-only release-immutability probe immediately before publication; both must pass. Never enable immutable releases or change repository controls to make publication succeed.
@@ -376,14 +486,14 @@ This MIR5 procedure uses the maintainer's explicit publication authorization. It
 7. Verify tag/main identity, title/body, complete inventory-derived names/labels, the explicit prerelease flag and mutable-release probes, then publish that same release ID. A prerelease uses `make_latest="false"`; only an appropriate stable release may be selected as latest. These GitHub metadata fields do not modify ZIPs. Read the release ID after a lost response rather than creating another release, and record its URL, maturity and publication state. See [GitHub's release fields](https://docs.github.com/en/rest/releases/releases#create-a-release).
 8. Download every inventory-selected public asset anonymously with no authorization header and verify exact bytes/hashes. Copy the identical ZIPs, sums, matching release notes and upload text into primary `dist`, with hash verification. Retain developer inventory and publication/download receipts separately. Synchronize the primary branch with its remote and dispose only of completed clean disposable work after readback. Verified GitHub delivery completes that release's distribution; a prerelease does not complete stable qualification. The maintainer uploads the same ZIPs to Portal only for stable releases.
 
-Before creating the tag, run `python -B tools/verify_public_release.py --promotion-only --tag-commit <commit>` from the canonical checkout. This checks the current remote main commit and its latest required GitHub Actions results.
+Before creating the tag, run `python3 -B tools/verify_public_release.py --promotion-only --tag-commit <commit>` from the canonical checkout. This checks the current remote main commit and its latest required GitHub Actions results.
 
-After the complete GitHub draft is staged, run the release readback command with `--draft` and a fresh receipt directory. It repeats the promotion check and records the successful check IDs. The same reviewed inventory, tag commit, release ID and maturity bind the tagged notes, authenticated draft metadata and all freshly downloaded assets. The receipt holds the checked copies for publication. Run the draft check in the maintainer Windows context described by the contributor instructions.
+After the complete GitHub draft is staged, run the release readback command with `--draft` and a fresh receipt directory. It checks the GitHub account, repeats the promotion check and records the successful check IDs. The same reviewed inventory, tag commit, release ID and maturity bind the tagged notes, authenticated draft metadata and all freshly downloaded assets. The receipt holds the checked copies for publication.
 
 Run the [anonymous readback command](../tools/verify_public_release.py) from the primary checkout after publication. Supply the earlier reviewed inventory hash, checked tag commit, release ID and chosen maturity. The command reads the release notes from that commit, verifies the anonymous assets, and keeps mismatched existing delivery files and verified staging available for reconciliation.
 
 ```powershell
-python -B tools/verify_public_release.py --frozen <freeze-directory> --inventory-sha256 <sha256> --tag-commit <commit> --release-id <id> --maturity prerelease --receipt build/qualification/<new-readback-directory>
+python3 -B tools/verify_public_release.py --frozen <freeze-directory> --inventory-sha256 <sha256> --tag-commit <commit> --release-id <id> --maturity prerelease --receipt build/qualification/<new-readback-directory>
 ```
 
 Use `--maturity stable` for a qualified stable release.

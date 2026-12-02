@@ -116,6 +116,9 @@ try {
     New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force | Out-Null
     [IO.File]::WriteAllText($path,$leaf,[Text.UTF8Encoding]::new($false))
   }
+  if ($IsWindows) {
+    [IO.File]::SetAttributes((Join-Path $fixture 'build/scan/one.bin'), [IO.FileAttributes]::Hidden)
+  }
   $distPath = Join-Path $fixture 'dist/preview.bin'
   New-Item -ItemType Directory -Path (Split-Path -Parent $distPath) -Force | Out-Null
   [IO.File]::WriteAllText($distPath,'preview',[Text.UTF8Encoding]::new($false))
@@ -157,6 +160,25 @@ try {
   if (-not $slowGitReport.disk.build.complete -or $slowGitReport.disk.build.bytes -ne 23 -or
       -not $slowGitReport.disk.dist.complete -or $slowGitReport.disk.dist.bytes -ne 7) {
     throw '[mir-development-health-git-exhausted-directory-scan]'
+  }
+  $linkPath = Join-Path $fixture 'build/skip-link'
+  $linkType = if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }
+  New-Item -ItemType $linkType -Path $linkPath -Target (Join-Path $fixture 'tools') | Out-Null
+  try {
+    $linkReport = & $checker -RepoRoot $fixture -AsJson | ConvertFrom-Json -Depth 16
+    if (-not $linkReport.disk.build.complete -or $linkReport.disk.build.bytes -ne 23 -or
+        $linkReport.disk.build.reparse_points_skipped -ne 1) {
+      throw '[mir-development-health-reparse-observation]'
+    }
+    $linkAdmissionRejected = $false
+    try {
+      & $checker -RepoRoot $fixture -Mode AdmitOutput -OutputPath (Join-Path $fixture 'build/probe') -PlannedBytes 4096 | Out-Null
+    } catch {
+      $linkAdmissionRejected = $_.Exception.Message -match 'incomplete allocation accounting'
+    }
+    if (-not $linkAdmissionRejected) { throw '[mir-development-health-reparse-admission]' }
+  } finally {
+    Remove-Item -LiteralPath $linkPath -Force
   }
   $report = (& $checker -RepoRoot $fixture -AsJson -MaxEntriesPerRoot 2 -MaxScanSeconds 10 -MaxWorktrees 4 -MaxBranches 8 -OldWorktreeDays 7 -OldBranchDays 7 -BuildBudgetMiB 0 -NowUtc $freshWorktreeNow | ConvertFrom-Json -Depth 16)
   if ([string]$report.kind -cne 'MIRDevelopmentWorkspaceHealthV1' -or [string]$report.side_effects -cne 'none-report-only' -or -not [bool]$report.checkpoint_required -or @($report.checkpoint_reasons | Where-Object { $_ -match '^dirty:' }).Count -ne 1) { throw '[mir-development-health-report-shape]' }
@@ -254,7 +276,21 @@ try {
   try { & $checker -RepoRoot (Join-Path $fixture 'build') -AsJson | Out-Null } catch { $descendantRejected = $_.Exception.Message -match 'Git worktree root' }
   if (-not $descendantRejected) { throw '[mir-development-health-root-boundary]' }
 
-  [pscustomobject]@{ status='passed'; assertions=42; fixture=$fixture; hook_budget_seconds=[int]$hookReport.scan_limits.max_scan_seconds; mutations='none' } | ConvertTo-Json -Compress
+  $retainedPackage = 'build/packages/accepted-freeze'
+  $disposablePackage = 'build/packages/disposable-preview'
+  foreach ($relativePath in @($retainedPackage, $disposablePackage)) {
+    $directory = [IO.Directory]::CreateDirectory((Join-Path $fixture $relativePath))
+    [IO.File]::WriteAllText((Join-Path $directory.FullName 'inventory.txt'), 'fixture inventory')
+  }
+  [IO.File]::AppendAllText((Join-Path $fixture 'tracked.txt'), "`nAccepted freeze at $retainedPackage/inventory.txt.`n")
+  $cleaner = Join-Path $repo 'tools/commands/workspace/Remove-MIRStaleArtifacts.ps1'
+  $packageRows = @(& $cleaner -RepoRoot $fixture -ArtifactType package -OlderThanDays 0 -PassThru)
+  $retained = @($packageRows | Where-Object relative_path -ceq $retainedPackage)
+  $disposable = @($packageRows | Where-Object relative_path -ceq $disposablePackage)
+  if ($retained.Count -ne 1 -or $retained[0].status -cne 'pinned-reference') { throw '[mir-cleanup-referenced-package-unpinned]' }
+  if ($disposable.Count -ne 1 -or $disposable[0].status -cne 'eligible') { throw '[mir-cleanup-disposable-package-pinned]' }
+
+  [pscustomobject]@{ status='passed'; assertions=46; fixture=$fixture; hook_budget_seconds=[int]$hookReport.scan_limits.max_scan_seconds; mutations='none' } | ConvertTo-Json -Compress
 } finally {
   if ($null -ne $previousAuthorDate) { $env:GIT_AUTHOR_DATE = $previousAuthorDate } else { Remove-Item Env:GIT_AUTHOR_DATE -ErrorAction SilentlyContinue }
   if ($null -ne $previousCommitterDate) { $env:GIT_COMMITTER_DATE = $previousCommitterDate } else { Remove-Item Env:GIT_COMMITTER_DATE -ErrorAction SilentlyContinue }

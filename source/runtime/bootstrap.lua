@@ -409,6 +409,7 @@ local function on_configuration_changed(event)
   local cap_plan = lifecycle.preflight(true)
   local changes = event and event.mod_changes
   local muria = type(changes) == "table" and changes.Muria
+  local electronic_locomotives = type(changes) == "table" and changes.Electronic_Locomotives
   local mir = type(changes) == "table" and changes["more-infinite-research"]
   local secretas = type(changes) == "table" and changes.secretas
   local worker_route = worker_storage_route()
@@ -439,6 +440,11 @@ local function on_configuration_changed(event)
     -- inferred safely. Refuse before MIR writes state; keep the original save.
     error("MIR cannot safely add or remove Muria on an existing MIR save; restore the previous mod selection and original save", 2)
   end
+  if target.id == "f210" and type(electronic_locomotives) == "table"
+      and ((electronic_locomotives.old_version ~= nil) ~= (electronic_locomotives.new_version ~= nil))
+      and (mir == nil or mir.old_version ~= nil) then
+    error("MIR cannot safely add or remove Electronic_Locomotives on an existing MIR save; restore the previous mod selection and original save", 2)
+  end
   -- The first published-MIR4 preference transition has no durable old setting.
   -- This preflight must run before any lifecycle reconciler can write a level,
   -- ownership record, queue state, or disablement flag.
@@ -447,11 +453,17 @@ local function on_configuration_changed(event)
     and finite_research_speed.preflight(event, finite_research_speed_provider())
   if native_credits then
     native_credits.preflight_legacy_preference_transition(event, relevant_competing_provider_transition(event))
-    local prepared_source
+    local prepared_source, recipe_transfers
     if worker_default_plan and worker_default_plan.from_preparation_mod then
       prepared_source = worker_default_plan.checkpoint.native_credit_source
+      recipe_transfers = {}
+      for _, item in ipairs(worker_default_plan.items or {}) do
+        if item.restored and item.restored.prepared_recipe_transfers then
+          recipe_transfers[item.force.index] = item.restored.prepared_recipe_transfers
+        end
+      end
     end
-    family_credit_plan = native_credits.preflight_family_transition(event, nil, nil, prepared_source)
+    family_credit_plan = native_credits.preflight_family_transition(event, nil, nil, prepared_source, recipe_transfers)
   end
   local module_credit_plan = legacy_module_credits and legacy_module_credits.preflight(event)
   local cannon_credit_plan = legacy_cannon_credits and legacy_cannon_credits.preflight(event)
@@ -596,10 +608,16 @@ local function on_research_finished(event)
       worker_robot_storage.default_owner_on_research_finished(event, lifecycle.record_completed_worker_cap)
     if worker_robot_storage.on_research_event(event, true) or worker_default_changed then bind_runtime_events(library_events_scheduled) end
   end
-  if native_credits and native_credits.on_research_finished(event) then bind_runtime_events(library_events_scheduled) end
+  local restored_recipe
+  if native_credits then
+    local rebind, restored = native_credits.on_research_finished(event)
+    if rebind then bind_runtime_events(library_events_scheduled) end
+    restored_recipe = restored
+  end
   if native_gun_credits and native_gun_credits.on_research_finished(event) then bind_runtime_events(library_events_scheduled) end
   if (lifecycle.caps_active() or competing_retirements_active(event.research.name)) and not worker_storage_mutating(event) then
     lifecycle.on_research_finished(event)
+    if restored_recipe then lifecycle.on_research_finished({research=restored_recipe}) end
     if worker_default_settled then
       -- Its first native completion also fulfils the public prerequisite.
       -- Reconcile only that changed head's presentation, never the work queue.

@@ -3,6 +3,7 @@
 local definitions = require("research.native_gun_credit_definitions")
 local target = require("platform.target")
 local credit_work = require("runtime.native_credit_work")
+local native_queue = require("research.native_research_queue")
 local M = {}
 local MAIN, ROWS = definitions.main_id, definitions.descriptors()
 local KEY, MAX, MIR = "mir_native_gun_credits", 4294967295, "more-infinite-research"
@@ -137,7 +138,7 @@ local function observe(force)
   end
   local science = main.research_unit_ingredients and main.research_unit_ingredients[1]
   if type(science) ~= "table" or type(science.name) ~= "string" then refuse("missing public science") end
-  local observation = {force=force, main=main, completed=count(main), included=included,
+  local observation = {force=force, completed=count(main), included=included,
     private=not included.electric and not included.tesla, positive={}, negative={}}
   for _, row in ipairs(ROWS) do
     local category, scalar = row.category
@@ -188,14 +189,22 @@ local function observe(force)
 end
 
 local function queued(force)
+  local queue, reason = native_queue.validate(force.research_queue)
+  if not queue then refuse(reason .. "; reload the original save") end
   local value, current_seen = 0, false
-  for _, technology in ipairs(force.research_queue or {}) do
+  for _, technology in ipairs(queue) do
     if technology.name == MAIN then value = value + 1 end
     if technology == force.current_research then current_seen = true end
   end
   if force.current_research and force.current_research.name == MAIN and not current_seen then value = value + 1 end
   if not integer(value) then refuse("invalid native queue length") end
   return value
+end
+
+local function unfinished_work(force)
+  local main = force.technologies and force.technologies[MAIN]
+  if not main or main.valid == false then refuse("unfinished research is unavailable; reload the original save") end
+  return credit_work.invested_count(queued(force), main.saved_progress)
 end
 
 local function published_pair(event)
@@ -220,7 +229,7 @@ local function plan_force(force, event, fresh)
   if observation == nil then return nil end
   local prior = not fresh and record_for(force) or nil
   local previous, payable, pending = prior and prior.included, prior and prior.payable, 0
-  local work = credit_work.invested_count(queued(force), observation.main.saved_progress)
+  local work = unfinished_work(force)
   if prior then
     for _, row in ipairs(ROWS) do
       local category = row.category
@@ -263,7 +272,7 @@ local function plan_force(force, event, fresh)
     if not integer(positive) or not integer(negative) then refuse("unrepresentable native credit") end
     next_record.positive[category], next_record.negative[category] = positive, negative
   end
-  return {observation=observation, record=next_record}
+  return {observation=observation, work=work, record=next_record}
 end
 
 function M.preflight(event, fresh, selected_force)
@@ -308,30 +317,59 @@ local function apply_counts(observation, record)
     end
   end
   suppress(observation)
+  local force = observation.force
+  local technologies = force.technologies
+  if count(technologies[MAIN]) ~= observation.completed then
+    refuse("native credit write verification failed for public research on force " .. force.index .. ". Reload the original save")
+  end
+  for _, row in ipairs(ROWS) do
+    for _, direction in ipairs({"positive", "negative"}) do
+      local name = row[direction .. "_id"]
+      local holder = technologies[name]
+      if count(holder) ~= record[direction][row.category] or holder.enabled ~= false or holder.visible_when_disabled ~= false then
+        refuse("native credit write verification failed for " .. name .. " on force " .. force.index .. ". Reload the original save")
+      end
+    end
+  end
+end
+
+local function require_current_work(plan)
+  if unfinished_work(plan.observation.force) ~= plan.work then
+    refuse("stale unfinished work; reload the original save")
+  end
+end
+
+local function require_current_plan(plan)
+  local old, current = plan.observation, observe(plan.observation.force)
+  if current == nil or old.completed ~= current.completed then refuse("stale native plan") end
+  for _, row in ipairs(ROWS) do
+    local category = row.category
+    if old.included[category] ~= current.included[category]
+        or old.positive[category] ~= current.positive[category]
+        or old.negative[category] ~= current.negative[category] then refuse("stale native holders") end
+  end
+  require_current_work(plan)
 end
 
 function M.apply(plans)
   -- Recheck every force before the first write, including plans prepared
   -- before other configuration reconcilers.
-  for _, plan in ipairs(plans) do
-    local old, current = plan.observation, observe(plan.observation.force)
-    if current == nil or old.completed ~= current.completed then refuse("stale native plan") end
-    for _, row in ipairs(ROWS) do
-      local category = row.category
-      if old.included[category] ~= current.included[category]
-          or old.positive[category] ~= current.positive[category]
-          or old.negative[category] ~= current.negative[category] then refuse("stale native holders") end
-    end
-  end
+  for _, plan in ipairs(plans) do require_current_plan(plan) end
   if #plans == 0 then return refresh_pending() end
   local value = state() or {schema=1, forces={}}
   storage[KEY] = value
-  for _, plan in ipairs(plans) do
+  for index, plan in ipairs(plans) do
+    -- An earlier force's setters can run callbacks before these writes.
+    if index > 1 then require_current_plan(plan) end
     apply_counts(plan.observation, plan.record)
+    require_current_work(plan)
     value.forces[plan.observation.force.index] = plan.record
   end
   for _, plan in ipairs(plans) do
-    if plan.record.pending > 0 then reconcile_retired_work(plan.observation.force, plan.record) end
+    if plan.record.pending > 0 then
+      require_current_work(plan)
+      reconcile_retired_work(plan.observation.force, plan.record)
+    end
   end
   return refresh_pending()
 end
@@ -347,18 +385,17 @@ function M.on_research_finished(event)
   local observation, record = observe(research.force), record_for(research.force)
   if not observation or not record or record.pending == 0 then return false end
   if not observation.private or observation.completed ~= record.completed + 1 then refuse("unexpected unfinished completion") end
+  local positive = {}
   for _, row in ipairs(ROWS) do
     local category = row.category
     if observation.positive[category] ~= record.positive[category]
         or observation.negative[category] ~= record.negative[category] then refuse("changed unfinished holders") end
     local wanted = record.positive[category] + (record.payable[category] and 1 or 0)
     if not integer(wanted) then refuse("unfinished credit exceeds native range") end
+    positive[category] = wanted
   end
-  for _, row in ipairs(ROWS) do
-    local category = row.category
-    record.positive[category] = record.positive[category] + (record.payable[category] and 1 or 0)
-  end
-  apply_counts(observation, record)
+  apply_counts(observation, {positive=positive, negative=record.negative})
+  record.positive = positive
   record.completed, record.pending = observation.completed, record.pending - 1
   if record.pending == 0 then record.payable = record.included end
   reconcile_retired_work(research.force, record)

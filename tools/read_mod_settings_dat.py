@@ -16,11 +16,12 @@ VERSIONS = {(2, 0, 77, 0): "2.0.77", (2, 1, 23, 0): "2.1.23"}
 
 
 class Reader:
-    def __init__(self, data):
+    def __init__(self, data, *, allow_length_zero=False):
         if len(data) > MAX_FILE_BYTES:
             raise ValueError("file exceeds bound")
         self.data = data
         self.pos = 0
+        self.allow_length_zero = allow_length_zero
 
     def take(self, size):
         end = self.pos + size
@@ -47,7 +48,7 @@ class Reader:
             size = struct.unpack("<I", self.take(4))[0]
             if size < 255:
                 raise ValueError("noncanonical long string")
-        if size == 0 or size > MAX_STRING_BYTES:
+        if (size == 0 and not self.allow_length_zero) or size > MAX_STRING_BYTES:
             raise ValueError("invalid string size")
         return self.take(size).decode("utf-8", errors="strict")
 
@@ -82,6 +83,17 @@ class Reader:
         return result
 
 
+def startup_values(rows):
+    if type(rows) is not dict:
+        raise ValueError("expected a startup settings dictionary")
+    startup = {}
+    for name, row in rows.items():
+        if type(row) is not dict or set(row) != {"value"} or type(row["value"]) not in (bool, float, int, str):
+            raise ValueError("invalid startup setting shape")
+        startup[name] = row["value"]
+    return startup
+
+
 def decode(data):
     reader = Reader(data)
     header = struct.unpack("<4H", reader.take(8))
@@ -90,14 +102,9 @@ def decode(data):
     root = reader.tree()
     if reader.pos != len(data) or type(root) is not dict or set(root) != {"startup", "runtime-global", "runtime-per-user"}:
         raise ValueError("unexpected root or trailing bytes")
-    if root["runtime-global"] != {} or root["runtime-per-user"] != {} or type(root["startup"]) is not dict:
+    if root["runtime-global"] != {} or root["runtime-per-user"] != {}:
         raise ValueError("only scalar startup settings are supported")
-    startup = {}
-    for name, row in root["startup"].items():
-        if type(row) is not dict or set(row) != {"value"} or type(row["value"]) not in (bool, float, int, str):
-            raise ValueError("invalid startup setting shape")
-        startup[name] = row["value"]
-    return {"engine": VERSIONS[header], "startup": startup}
+    return {"engine": VERSIONS[header], "startup": startup_values(root["startup"])}
 
 
 def main():

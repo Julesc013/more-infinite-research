@@ -206,3 +206,11 @@ Observer 0.3.11 requires the same fourteen prepare/check pairs from the unchange
 The 12-only Research grid check follows the reviewed responsive layout: an owned frame's equal finite integer native minimum/maximum width bounds require five columns at width960 or above, three at620â€“959, two at440â€“619 and one below440. It reads the supported width bounds rather than the write-only `LuaStyle.width` convenience property. Earlier observers still require exactly two columns. Public element names, parent/type paths and mod ownership checks remain strict.
 
 These files do not establish native input, export, file, multiplayer or lifecycle acceptance. Static comparison covered the responsive hierarchy at `af5d96001f2d3e054986a20acfb867f2c8f2346a`; final coherent player-source review, exact package/fixture/controller bindings and native execution remain pending.
+
+## 5.0.33 development input observer
+
+Observer `0.3.15` binds the existing hardware input, drag, foreign-focus, removal and cold-restart sequence to the 5.0.33 development packages. Project the shared `control.lua`, `catalogue.lua` and the target metadata as `info.json`. Use `info-input-533-f200.json` for Factorio 2.0.77 with MIR 5.0.20033 or `info-input-533-f210.json` for Factorio 2.1.25 with MIR 5.0.21033. Install active-mods observer `0.1.0`. Both targets use the independent imported-state expectations and original protected save hashes in [Current helper-free inputs](#current-helper-free-inputs).
+
+The named host control covers both exact engine and mod combinations and rejects an adjacent engine or MIR version, an additional mod, and the missing active-mod observer. Native admission still requires locating the protected ZIPs, binding the actual player package and caller, and reviewing owned-window geometry before any input.
+
+For graphical Factorio 2.1.24, use `info-input-533-desktop-f210.json` to compose observer `0.3.16` against the same MIR 5.0.21033 package and protected input. Its host control exercises the full sequence on that exact combination and rejects Factorio 2.1.25. The Factorio 2.1.25 profile uses observer `0.3.15`.

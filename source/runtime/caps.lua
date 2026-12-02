@@ -10,6 +10,7 @@
 -- only when MIR changes it and can be owned independently of enablement.
 -- This module deliberately has no settings, event, prototype, or Generator
 -- dependency.  The caller supplies a small limits map where 0 means unlimited.
+local native_queue = require("research.native_research_queue")
 local M = {}
 
 local function positive_integer(value)
@@ -44,13 +45,12 @@ local function valid_level(technology)
 end
 
 local function assert_retained_queue(force, expected)
-  local actual = force.research_queue
-  if type(actual) ~= "table" then error("MIR native queue readback unavailable", 3) end
-  if #actual ~= #expected then error("MIR native queue dropped unselected research", 3) end
-  for index, technology in ipairs(expected) do
-    if not actual[index] or actual[index].name ~= technology.name then
-      error("MIR native queue changed unselected research order", 3)
-    end
+  local actual, reason = native_queue.validate(force.research_queue)
+  if not actual then error("MIR native queue readback unavailable: " .. reason, 3) end
+  local difference = native_queue.order_difference(actual, expected)
+  if difference then
+    error(difference == "length" and "MIR native queue dropped unselected research"
+      or "MIR native queue changed unselected research order", 3)
   end
 end
 
@@ -127,6 +127,8 @@ local function filter_queue(force, limits, unavailable)
   local current_unavailable = current_name and unavailable and unavailable[current_name] == true
   local current_disallowed = current_over_cap or current_unavailable
   if queue == nil then return false, nil, current_disallowed and current_name or nil end
+  local complete, reason = native_queue.validate(queue)
+  if not complete then error("MIR caps: " .. reason, 3) end
 
   local next_level, filtered, removed = {}, {}, 0
   for _, queued in ipairs(queue) do

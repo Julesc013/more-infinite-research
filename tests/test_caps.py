@@ -71,6 +71,22 @@ class CapsTests(unittest.TestCase):
           assert(speed.enabled and ownership[1] == nil)
         ''')
 
+    def test_incomplete_native_queue_cannot_remove_an_unselected_follower(self):
+        self.lua.execute('''
+          local capped = technology("worker-robots-speed-6", 11)
+          local follower = technology("foreign-research", 7)
+          follower.saved_progress = .23
+          local queue = {[1] = capped, [3] = follower}
+          local f = force(1, {[capped.name] = capped, [follower.name] = follower}, queue, capped, .42)
+          local ownership = {}
+          local ok, message = pcall(caps.reconcile, f, {[capped.name] = 10}, ownership)
+          assert(not ok and tostring(message):find("incomplete native queue", 1, true),
+            "cap reconciliation accepted a truncated queue")
+          assert(f.research_queue == queue and queue[3] == follower and follower.saved_progress == .23)
+          assert(f.current_research == capped and f.research_progress == .42 and capped.enabled)
+          assert(next(ownership) == nil)
+        ''')
+
     def test_earned_above_cap_disables_without_changing_earned_state(self):
         self.lua.execute('''
           local speed = technology("worker-robots-speed-6", 11, true)
@@ -334,6 +350,18 @@ class CapsTests(unittest.TestCase):
             and f.research_queue[2] == second and f.research_queue[3] == first)
           assert(f.current_research == first and f.research_progress == .42)
           assert(first.saved_progress == .17 and second.saved_progress == .27)
+        ''')
+
+    def test_shared_native_readback_checks_exact_order_with_both_setter_forms(self):
+        self.lua.execute('''
+          local queue = require("research.native_research_queue")
+          local first, second = technology("first", 1), technology("second", 1)
+          local actual = {first, second, first}
+          assert(queue.order_difference(actual, {"first", "second", "first"}) == nil)
+          assert(queue.order_difference(actual, {technology("first", 1), second, first}) == nil)
+          assert(queue.order_difference(actual, {"first", "second"}) == "length")
+          assert(queue.order_difference(actual, {"first", "first", "second"}) == "order")
+          assert(queue.order_difference(actual, {"first", "second", "second"}) == "order")
         ''')
 
     def test_ordinary_cap_rejects_native_loss_or_reordering_of_retained_queue(self):

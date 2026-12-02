@@ -76,6 +76,67 @@ function M.paid_family_terms(prototype)
   return {formula=formula, energy=energy, ignore_price=ignore_price, science=science}
 end
 
+function M.prepared_work_id(id, force, first_level)
+  return "mir-prepared-" .. id .. "-force-" .. force .. "-paid" .. (first_level and "-" .. first_level or "")
+end
+
+function M.matches_prepared_series(holder, series, multiplier)
+  local prototype = holder.prototype
+  return prototype.level == series.first and prototype.max_level == series.last
+    and holder.research_unit_count_formula == series.formula
+    and prototype.ignore_tech_cost_multiplier == series.ignore_price
+    and (series.ignore_price or series.multiplier == multiplier)
+end
+
+function M.close_effect(left, right)
+  return type(left) == "number" and type(right) == "number" and math.abs(left - right) <= .00000001
+end
+
+function M.covers_prepared_recipe_effects(old, effects)
+  local retained = {}
+  for _, effect in ipairs(effects or {}) do
+    if effect.type == "change-recipe-productivity" and M.close_effect(old[effect.recipe], effect.change) then
+      retained[effect.recipe] = true
+    end
+  end
+  for recipe in pairs(old) do
+    if not retained[recipe] then return false end
+  end
+  return true
+end
+
+-- The preparation helper supplies the per-force scalar from the verified
+-- original runtime. Single-level holders use that scalar directly. Repeated
+-- work uses the old formula over exactly the witnessed levels so Factorio
+-- keeps its original price progression and queue semantics.
+function M.append_prepared_work(technologies, quotes)
+  assert(type(quotes) == "table", "MIR prepared recipe quotes are unavailable")
+  local supported, ordinary = {}, {}
+  for _, id in pairs(M.paid_family_ids()) do supported[id] = true end
+  for _, technology in ipairs(technologies) do
+    if supported[technology.name] and not technology.hidden then ordinary[technology.name] = technology end
+  end
+  for _, quote in ipairs(quotes) do
+    local source = ordinary[quote.id]
+    assert(source, "MIR prepared recipe research has no current public owner")
+    local terms, ingredients = quote.terms, {}
+    for index = 3, #terms, 2 do ingredients[#ingredients + 1] = {terms[index], terms[index + 1]} end
+    local first_level = quote.count and quote.level
+    local holder = {type="technology", name=M.prepared_work_id(source.name, quote.force, first_level),
+      enabled=false, visible_when_disabled=false, ignore_tech_cost_multiplier=true,
+      icon=source.icon, icons=source.icons, icon_size=source.icon_size,
+      localised_name=source.localised_name or {"technology-name." .. source.name},
+      localised_description=source.localised_description,
+      unit={count=terms[1], time=terms[2] / 60, ingredients=ingredients}}
+    if first_level then
+      holder.max_level, holder.upgrade = first_level + quote.count - 1, true
+      holder.ignore_tech_cost_multiplier = quote.ignore_price
+      holder.unit.count, holder.unit.count_formula = nil, quote.formula
+    end
+    technologies[#technologies + 1] = holder
+  end
+end
+
 function M.published_beta_base_paid_recipe_sets()
   local out = {}
   for family, recipe in pairs(PUBLISHED_BETA_BASE_RECIPES) do out[family] = {[recipe]=true} end

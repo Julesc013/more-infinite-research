@@ -7,6 +7,7 @@ invoke ``-Execute``, Factorio, desktop capture/input, OCR or package constructio
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -65,18 +66,20 @@ if($definition.Count -ne 1){{throw 'sample dispatcher missing or ambiguous'}}
 $script:dispatches=[Collections.Generic.List[object]]::new()
 $script:replay_swaps=0
 function Invoke-MIRDirectLibraryResponsiveMenuSample {{
-  param($RepoRoot,$FactorioBin,$LibraryDirectory,$EngineDataDirectory,$BaseRows,$RunRoot,$WriteDataRoot,$Label,$Resources,$MirArchive,$TimeoutSeconds,$OrdinaryPlayerConfig,$OrdinaryMenuPreparation,$ActiveModsObserver)
+  param($RepoRoot,$FactorioBin,$LibraryDirectory,$EngineDataDirectory,$BaseRows,$RunRoot,$WriteDataRoot,$Label,$Resources,$MirArchive,$TimeoutSeconds,$OrdinaryPlayerConfig,$OrdinaryMenuPreparation,$ActiveModsObserver,$MenuActor,$LibraryLock)
+  if($LibraryLock -cne 'owner-lock'){{throw 'sample lost its borrowed library lock'}}
   $script:dispatches.Add([ordered]@{{label=$Label;version=$(if($null -eq $MirArchive){{$null}}else{{[string]$MirArchive.version}})}})
   [pscustomobject]@{{label=$Label;version=$(if($null -eq $MirArchive){{$null}}else{{[string]$MirArchive.version}})}}
 }}
 function Invoke-MIR5MenuReplaySwap {{
-  param($LibraryDirectory,$Published,$Replay,$WaitMilliseconds,$Action,$RecordRoot)
+  param($LibraryDirectory,$Published,$Replay,$WaitMilliseconds,$Action,$RecordRoot,$LibraryLock)
+  if($LibraryLock -cne 'owner-lock'){{throw 'replay lost its borrowed library lock'}}
   $script:replay_swaps++
   [pscustomobject]@{{sample=(& $Action);swap=[ordered]@{{replay=$true}};swap_record='host-stub'}}
 }}
 . ([scriptblock]::Create($definition[0].Extent.Text))
 $context=[pscustomobject]@{{root='host-root'}}
-$inputs=[pscustomobject]@{{repo='repo';factorio=[pscustomobject]@{{path='factorio'}};library='library';engine_data='data';base_rows=@();published=[pscustomobject]@{{version='4.7.20002'}};replay=[pscustomobject]@{{version='4.7.20002'}};candidate=[pscustomobject]@{{version='5.0.20000'}};timeout_seconds=1;library_idle_wait_milliseconds=0;active_mods_observer=''}}
+$inputs=[pscustomobject]@{{repo='repo';factorio=[pscustomobject]@{{path='factorio'}};library='library';engine_data='data';base_rows=@();published=[pscustomobject]@{{version='4.7.20002'}};replay=[pscustomobject]@{{version='4.7.20002'}};candidate=[pscustomobject]@{{version='5.0.20000'}};timeout_seconds=1;library_idle_wait_milliseconds=0;active_mods_observer='';menu_actor=$null;library_lock='owner-lock'}}
 $ordinary=[pscustomobject]@{{}};$preparation=[pscustomobject]@{{}}
 $control=Invoke-MIR5MenuComparisonSample -PlanRow ([pscustomobject]@{{arm='control-without-mir';label='control'}}) -Context $context -Inputs $inputs -OrdinaryPlayerConfig $ordinary -OrdinaryMenuPreparation $preparation -WriteDataRoot 'write-data' -RecordRoot 'records'
 $candidate=Invoke-MIR5MenuComparisonSample -PlanRow ([pscustomobject]@{{arm='candidate-mir5';label='candidate'}}) -Context $context -Inputs $inputs -OrdinaryPlayerConfig $ordinary -OrdinaryMenuPreparation $preparation -WriteDataRoot 'write-data' -RecordRoot 'records'
@@ -157,6 +160,61 @@ try{
 
 
 class MenuComparisonTests(unittest.TestCase):
+    def test_menu_preflight_requires_a_pinned_linux_storage_plan(self):
+        preflight = invoke_as_json("-Preflight -LinuxStoragePlanSha256 " + "A" * 64)
+        self.assertIn({'name': 'LinuxStoragePlanPath', 'reason': 'path-required'},
+                      preflight['missing'])
+        self.assertFalse(preflight['claims']['native_execution'])
+
+    def test_linux_receipt_requires_owned_click_distinct_labels_and_causal_response(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            command = r'''
+. ./tools/lib/validation/ResponsiveMenuRecord.ps1
+$root=__ROOT__
+$start='2026-12-02T14:44:00.000000Z'
+$observer=@{main=@(('A'*64),('B'*64),('C'*64));settings=@(('D'*64),('E'*64),('F'*64));click=@(640,374)}
+$window=@{process_id=42;handle=88;start_utc=$start;width=1280;height=720}
+function New-Frame($Name,$Labels,$Before){
+  $path=Join-Path $root ($Name+'.png')
+  [IO.File]::WriteAllText($path,$Name)
+  @{capture=@{window=$window;method='owned-x11-xwd-client';path=$path;sha256=(Get-FileHash $path).Hash
+    capture_started_qpc=$Before;capture_completed_qpc=$Before+1};observed_qpc=$Before+2;label_sha256=$Labels}
+}
+$main=New-Frame 'main' $observer.main 200
+$settings=New-Frame 'settings' $observer.settings 400
+$action=@{kind='owned-window-settings-click';process_id=42;window_handle=88;posted_qpc=300;x=640;y=374;events=@(
+  @{api='XTestFakeMotionEvent';x=640;y=374;accepted_by_xtest=$true},
+  @{api='XTestFakeButtonEvent';button=1;down=$true;accepted_by_xtest=$true},
+  @{api='XTestFakeButtonEvent';button=1;down=$false;accepted_by_xtest=$true}
+)}
+$observation=@{status='owned-menu-settings-response-observed';process_id=42;launch_qpc=100;clock_frequency=1000
+  first_menu=$main;response=$settings;action=$action;confirmed_response_seconds=.302
+  observer_max_iteration_seconds=.002;poll_interval_milliseconds=200}
+$arguments=@{Observation=$observation;OwnedProcessId=42;OwnedProcessStartUtc=[datetime]$start
+  LaunchBeforeQpc=100;LaunchAfterQpc=101;ClockFrequency=1000;ArtifactRoot=$root;LinuxObserver=$observer}
+$result=Read-MIRDirectLibraryResponsiveMenuRecord @arguments
+function Get-Refusal {
+  try { Read-MIRDirectLibraryResponsiveMenuRecord @arguments | Out-Null; 'accepted' }
+  catch { $_.Exception.Message }
+}
+$settings.label_sha256=$observer.main
+$labels=Get-Refusal
+$settings.label_sha256=$observer.settings
+$action.events[2].accepted_by_xtest=$false
+$click=Get-Refusal
+$action.events[2].accepted_by_xtest=$true
+$action.posted_qpc=401
+$order=Get-Refusal
+@{elapsed=$result.elapsed_seconds;labels=$labels;click=$click;order=$order}|ConvertTo-Json -Compress
+'''.replace('__ROOT__', powershell_literal(temporary))
+            result = subprocess.run(['pwsh', '-NoProfile', '-Command', command], cwd=ROOT,
+                                    text=True, capture_output=True, check=True)
+        observed = json.loads(result.stdout)
+        self.assertEqual(observed['elapsed'], .302)
+        self.assertEqual(observed['labels'], '[mir-responsive-menu-changed-settings-state]')
+        self.assertEqual(observed['click'], '[mir-responsive-menu-linux-click-events]')
+        self.assertEqual(observed['order'], '[mir-responsive-menu-challenge-response-order]')
+
     def test_prelaunch_refusal_keeps_exact_resource_snapshot_and_prior_samples(self):
         command = r"""
 $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
@@ -439,6 +497,7 @@ if($null-ne$clear-or[MIROwnedMenuNative]::FixtureIdentityReads-ne0){throw 'clear
         self.assertTrue(result["clear_window_unchanged"])
         self.assertFalse(result["native_execution"])
 
+    @unittest.skipUnless(sys.platform == "win32", "exercises the Windows System.Drawing writer")
     def test_owned_capture_png_writer_replaces_an_existing_longer_file(self):
         with tempfile.TemporaryDirectory() as temporary:
             target = Path(temporary) / "latest-owned-window.png"
@@ -769,6 +828,7 @@ try {{
         self.assertEqual(record["status"], "passed")
         self.assertTrue(record["action_failure_restored"])
         self.assertTrue(record["busy_lock_refused_without_mutation"])
+        self.assertTrue(record["borrowed_lock_remained_owned_after_restore"])
         self.assertFalse(record["claims"]["native_execution"])
 
     def test_wrapper_uses_the_governed_actor_and_has_no_custody_launcher(self):

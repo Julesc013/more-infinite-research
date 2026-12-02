@@ -71,7 +71,11 @@ function Invoke-MIR441LinuxResourceObservation {
   try{$envelope=([string]$lines[0]|ConvertFrom-Json -Depth 100)}catch{throw '[mir441-resource-linux-observer-json]'}
   if($exit-ne0-or$null-eq$envelope-or-not[bool]$envelope.ok){
     $code=Resolve-MIR441LinuxObservationFailureCode -Code ([string]$envelope.code)
-    throw ('['+$code+']')
+    $failure=[InvalidOperationException]::new('['+$code+']')
+    if($null-ne$envelope-and$null-ne$envelope.PSObject.Properties['detail']){
+      $failure.Data['mir441_linux_observation']=$envelope.detail
+    }
+    throw $failure
   }
   return $envelope.value
 }
@@ -974,7 +978,10 @@ function Invoke-MIR441MonitoredProcess {
     if(-not$isNaturalExitFailure){
       & $recordCleanup 'interrupted-ledger-write' $true {
         $null=Resolve-MIR441ProcessOutputPath -Policy $Policy -Path $ledger
-        Write-MIR441Json -Value ([ordered]@{observed_at=[DateTimeOffset]::UtcNow.ToString('o');phase='interrupted';timed_out=$timedOut;error=$failure.Exception.Message;resource_admission=$failure.Exception.Data['mir441_resource_admission'];peak_working_set_bytes=$peak;peak_sampled_private_bytes=$privatePeak}) -Path $ledger -Append
+        $interrupted=[ordered]@{observed_at=[DateTimeOffset]::UtcNow.ToString('o');phase='interrupted';timed_out=$timedOut;error=$failure.Exception.Message;resource_admission=$failure.Exception.Data['mir441_resource_admission'];peak_working_set_bytes=$peak;peak_sampled_private_bytes=$privatePeak}
+        $observation=$failure.Exception.Data['mir441_linux_observation']
+        if($null-ne$observation){$interrupted.linux_observation=$observation}
+        Write-MIR441Json -Value $interrupted -Path $ledger -Append
       }
     }
     throw $failure

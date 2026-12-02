@@ -71,7 +71,7 @@ UMask=0077
 NoNewPrivileges=yes
 PrivateTmp=yes
 TimeoutStartSec=120
-ExecStart=/usr/bin/pwsh -NoProfile -NonInteractive -File $installedDispatcher -Mode Consume -PolicyPath $installedPolicy
+ExecStart=/usr/bin/pwsh -NoProfile -NonInteractive -File $installedDispatcher -Mode Consume -PolicyPath $installedPolicy -JournalJson
 "@
   $path=@"
 [Unit]

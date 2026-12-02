@@ -27,6 +27,12 @@ try {
   Assert-Direct (@($selected|Where-Object {$_.name-ceq'more-infinite-research'-and$_.version-ceq'5.0.0'-and$_.enabled}).Count-eq1) 'profile-write'
   $hashes=Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $data -BaseRows $base -MirArchive $null
   Assert-Direct ($hashes.Count-eq1-and$hashes.ContainsKey('controlled_1.0.0.zip')-and$hashes['controlled_1.0.0.zip']-ceq(Get-MIRImmutableInputSha256 $archive)) 'archive-hash'
+  $missing=$base+@(
+    [pscustomobject]@{name='controlled';version='2.0.0';enabled=$true},
+    [pscustomobject]@{name='missing-addon';version='1.2.3';enabled=$true},
+    [pscustomobject]@{name='disabled-addon';version='1.0.0';enabled=$false}
+  )
+  Refuses-Direct {Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $data -BaseRows $missing -MirArchive $null} 'controlled 2.0.0 (0 found), missing-addon 1.2.3 (0 found)'
   $config=Join-Path $root 'fresh.ini';$write=Join-Path $root 'write';New-MIRDirectLibraryStartupConfig -Path $config -EngineDataDirectory $data -WriteDataDirectory $write
   Assert-Direct ((Get-Content -Raw -LiteralPath $config)-match'(?m)^enable-new-mods=false$') 'fresh-config'
   $engine=Get-MIRDirectLibraryStartupEngineIdentity -FactorioBin $factorio -EngineDataDirectory $data
@@ -43,8 +49,17 @@ try {
   Refuses-Direct {Get-MIRDirectLibraryOrdinaryMenuPlayerDataInput -Path $player -ExpectedEngineVersion '2.1.22'} '[mir-direct-startup-ordinary-menu-player-data-engine-version]'
   $preparation=Initialize-MIRDirectLibraryOrdinaryMenuSharedWriteData -WriteDataRoot (Join-Path $root 'shared') -PlayerData $playerInput
   Assert-Direct ($preparation.primary_measurement-eq$false-and(Test-Path -LiteralPath $preparation.destination.path)) 'player-data-copy'
-  $actor=Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo
-  Assert-Direct ((Test-Path -LiteralPath $actor.path)-and$actor.sha256-match'^[0-9A-F]{64}$'-and$actor.observation_sha256-match'^[0-9A-F]{64}$') 'responsive-actor'
+  if ($IsWindows) {
+    $actor=Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo
+    Assert-Direct ((Test-Path -LiteralPath $actor.path)-and$actor.sha256-match'^[0-9A-F]{64}$'-and$actor.observation_sha256-match'^[0-9A-F]{64}$') 'responsive-actor'
+  } elseif ($IsLinux) {
+    Refuses-Direct { Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo } '[mir-direct-startup-ordinary-menu-linux-observer-required]'
+    $actor=Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo -LinuxObserver @{sha256=('A'*64)}
+    Assert-Direct ((Split-Path -Leaf $actor.path)-ceq'Invoke-MIRResponsiveMenuActor.py'-and
+      $actor.observation_sha256-ceq('A'*64)-and$actor.helper_sha256.Count-eq3) 'responsive-linux-actor'
+  } else {
+    Refuses-Direct { Get-MIRDirectLibraryResponsiveMenuActor -RepoRoot $repo } '[mir-direct-startup-ordinary-menu-platform]'
+  }
   Assert-Direct (-not(Test-Path -LiteralPath (Join-Path $root 'shared-again'))) 'preparation-boundary'
   [pscustomobject]@{status='passed';checks=$checks;native_execution=$false;timing_execution=$false;package_materialization=$false}|ConvertTo-Json -Compress
 } finally {

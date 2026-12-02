@@ -88,13 +88,19 @@ function Get-MIRDevelopmentHealthBoundedDirectorySize {
     if($Stopwatch.ElapsedMilliseconds -ge $MaxMilliseconds){$limit='time-budget';break}
     $directory=$pending.Pop()
     try {
-      foreach($childPath in [IO.Directory]::EnumerateFileSystemEntries($directory)) {
+      foreach($child in [IO.DirectoryInfo]::new($directory).EnumerateFileSystemInfos()) {
         if($Stopwatch.ElapsedMilliseconds -ge $MaxMilliseconds){$limit='time-budget';break}
         $entries++;if($entries -gt $MaxEntries){$limit='entry-budget';break}
         try {
-          $child=Get-Item -LiteralPath $childPath -Force
-          if(($child.Attributes -band [IO.FileAttributes]::ReparsePoint)-ne 0){$reparsePoints++;continue}
-          if($child.PSIsContainer){$pending.Push($child.FullName)}elseif($child -is [IO.FileInfo]){$bytes+=[int64]$child.Length}
+          # Enumeration supplies cached metadata. Recheck it before counting
+          # an entry so disappearance or a replacement does not go unnoticed.
+          $child.Refresh()
+          $attributes=$child.Attributes
+          if([int]$attributes -eq -1){$errors++;continue}
+          if(($attributes -band [IO.FileAttributes]::ReparsePoint)-ne 0){$reparsePoints++;continue}
+          if(($attributes -band [IO.FileAttributes]::Directory)-ne 0){$pending.Push($child.FullName)}
+          elseif($child -is [IO.FileInfo]){$bytes+=[int64]$child.Length}
+          else{$errors++}
         } catch {$errors++}
       }
     } catch {$errors++}

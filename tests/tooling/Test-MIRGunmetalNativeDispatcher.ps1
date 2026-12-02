@@ -185,9 +185,10 @@ function New-DispatcherPolicy {
 }
 
 function New-DispatcherControl {
-  param([Parameter(Mandatory)][string]$Name)
-  $root=Join-Path ([IO.Path]::GetTempPath()) ('mir-dispatcher-'+$Name+'-'+[guid]::NewGuid().ToString('N'))
-  $control=[pscustomobject]@{root=$root;checkout=(Join-Path $root 'checkout');result_root=(Join-Path $root 'result-root');spool=(Join-Path $root 'spool')}
+  param([Parameter(Mandatory)][string]$Name,[string]$BaseDirectory=[IO.Path]::GetTempPath())
+  $parent=(Resolve-Path -LiteralPath $BaseDirectory).Path.TrimEnd([IO.Path]::DirectorySeparatorChar)
+  $root=Join-Path $parent ('mir-dispatcher-'+$Name+'-'+[guid]::NewGuid().ToString('N'))
+  $control=[pscustomobject]@{root=$root;parent=$parent;checkout=(Join-Path $root 'checkout');result_root=(Join-Path $root 'result-root');spool=(Join-Path $root 'spool')}
   foreach($directory in @($control.checkout,$control.result_root,$control.spool)){[IO.Directory]::CreateDirectory($directory)|Out-Null}
   $control|Add-Member -NotePropertyName base -NotePropertyValue (New-DispatcherPolicy -Control $control -RequestId ('native-control-'+$Name) -PacketText 'base')
   return $control
@@ -198,8 +199,7 @@ function Remove-DispatcherControl {
   param([Parameter(Mandatory)]$Control)
   if (-not (Test-Path -LiteralPath $Control.root -PathType Container)) { return }
   $root = Get-Item -LiteralPath (Resolve-Path -LiteralPath $Control.root).Path
-  $temporary = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).Path.TrimEnd([IO.Path]::DirectorySeparatorChar)
-  if ($root.Parent.FullName -ne $temporary -or $root.Name -notlike 'mir-dispatcher-*' -or
+  if ($root.Parent.FullName -ne $Control.parent -or $root.Name -notlike 'mir-dispatcher-*' -or
       ($root.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw '[gunmetal-dispatcher-control-cleanup-path]' }
   [IO.Directory]::Delete($root.FullName, $true)
 }
@@ -285,6 +285,49 @@ try {
   Assert-Dispatcher ($terminal.status-ceq'succeeded'-and$terminal.packet_sha256-ceq$normal.base.approval.packet_sha256-and$terminal.completion_envelope_sha256-match'^[A-F0-9]{64}$') 'packet-result-invocation-envelope-success'
   $script:fakeState='gone';$script:nextLaunchState='active';$null=Invoke-MIRGunmetalDispatcherConsume -Policy $normal.base
   Assert-Dispatcher ($script:launches-eq2-and(Get-MIRGunmetalDispatcherStateRecord -Policy $normal.base -Name running).request_id-ceq$successor.approval.request_id) 'successor-starts-only-after-prior-success'
+
+  $withdrawal = New-DispatcherControl -Name 'withdrawal'; $controls += @($withdrawal)
+  $null = Submit-MIRGunmetalDispatcherApproved -Policy $withdrawal.base
+  $script:fakeState = 'gone'
+  $null = Invoke-MIRGunmetalDispatcherConsume -Policy $withdrawal.base
+  $beforeLaunches = $script:launches
+  $duplicate = New-DispatcherPolicy -Control $withdrawal -RequestId 'native-control-withdrawal-duplicate' -PacketText 'duplicate'
+  $queued = Submit-MIRGunmetalDispatcherSuccessor -BasePolicy $withdrawal.base -SuccessorPolicyPath $duplicate.path
+  $withdrawArgs = @{Policy=$withdrawal.base; RequestId=$queued.request_id; PolicySha256=$queued.policy_sha256}
+  $pendingPath = Join-Path $withdrawal.spool 'state/pending.json'
+  $runningPath = Join-Path $withdrawal.spool 'state/running.json'
+  $pendingHash = Get-MIRGunmetalDispatcherSha256 $pendingPath
+  $runningHash = Get-MIRGunmetalDispatcherSha256 $runningPath
+  Refuses-Dispatcher { Withdraw-MIRGunmetalDispatcherPending -Policy $withdrawal.base -RequestId 'native-control-withdrawal-other' -PolicySha256 $queued.policy_sha256 } '[mir-gunmetal-dispatcher-withdrawal-identity]'
+  Refuses-Dispatcher { Withdraw-MIRGunmetalDispatcherPending -Policy $withdrawal.base -RequestId $queued.request_id -PolicySha256 ('0'*64) } '[mir-gunmetal-dispatcher-withdrawal-identity]'
+  $heldLock = Enter-MIRGunmetalDispatcherLock -Policy $withdrawal.base
+  try {
+    Assert-Dispatcher ((Withdraw-MIRGunmetalDispatcherPending @withdrawArgs).status -ceq 'busy') 'withdrawal-uses-dispatcher-lock'
+  } finally { $heldLock.Dispose() }
+  foreach ($state in @('hold','intent')) {
+    $statePath = Join-Path $withdrawal.spool "state/$state.json"
+    Write-MIRGunmetalDispatcherJson -Path $statePath -Value @{request_id=$queued.request_id}
+    Refuses-Dispatcher { Withdraw-MIRGunmetalDispatcherPending @withdrawArgs } '[mir-gunmetal-dispatcher-withdrawal-ineligible]'
+    Remove-Item -LiteralPath $statePath
+  }
+  Assert-Dispatcher ((Get-MIRGunmetalDispatcherSha256 $pendingPath) -ceq $pendingHash) 'withdrawal-refusals-preserve-pending-bytes'
+  $withdrawn = Withdraw-MIRGunmetalDispatcherPending @withdrawArgs
+  Assert-Dispatcher ($withdrawn.status -ceq 'withdrawn' -and -not (Test-Path -LiteralPath $pendingPath) -and
+    (Get-MIRGunmetalDispatcherSha256 $withdrawn.receipt_path) -ceq $pendingHash -and
+    (Get-MIRGunmetalDispatcherSha256 $runningPath) -ceq $runningHash) 'withdrawal-retires-exact-pointer-and-preserves-unrelated-running'
+  Refuses-Dispatcher { Submit-MIRGunmetalDispatcherSuccessor -BasePolicy $withdrawal.base -SuccessorPolicyPath $duplicate.path } '[mir-gunmetal-dispatcher-withdrawn-request-duplicate]'
+  $replacement = New-DispatcherPolicy -Control $withdrawal -RequestId 'native-control-withdrawal-replacement' -PacketText 'different reviewed work'
+  $null = Submit-MIRGunmetalDispatcherSuccessor -BasePolicy $withdrawal.base -SuccessorPolicyPath $replacement.path
+  $replacementHash = Get-MIRGunmetalDispatcherSha256 $pendingPath
+  Assert-Dispatcher ((Withdraw-MIRGunmetalDispatcherPending @withdrawArgs).status -ceq 'already-withdrawn' -and
+    (Get-MIRGunmetalDispatcherSha256 $pendingPath) -ceq $replacementHash -and
+    $script:launches -eq $beforeLaunches) 'withdrawal-retry-preserves-new-pending-request'
+  Write-DispatcherResult -Policy $withdrawal.base
+  $script:fakeState = 'gone'
+  $null = Invoke-MIRGunmetalDispatcherConsume -Policy $withdrawal.base
+  $null = Invoke-MIRGunmetalDispatcherConsume -Policy $withdrawal.base
+  Assert-Dispatcher ($script:launches -eq ($beforeLaunches+1) -and
+    (Get-MIRGunmetalDispatcherStateRecord -Policy $withdrawal.base -Name running).request_id -ceq $replacement.approval.request_id) 'only-new-request-launches-after-withdrawal'
 
   # A retained user-systemd oneshot reports ActiveState=active/SubState=exited.
   # That is a terminal property result, not a still-running native session.
@@ -374,6 +417,9 @@ try {
       Assert-Dispatcher ($waitingForSlot.status -ceq 'waiting-for-native-slot' -and
         $waitingForSlot.reason -ceq $reason -and $waitingForSlot.request_id -ceq $job.approval.request_id -and
         $script:launches -eq $beforeLaunches) "$reason-defers-launch"
+      $journal = ConvertTo-MIRGunmetalDispatcherJournalLine -Outcome $waitingForSlot | ConvertFrom-Json
+      Assert-Dispatcher ($journal.status -ceq 'waiting-for-native-slot' -and $journal.side_effects -ceq 'pending-retained' -and
+        $journal.request_id -ceq $job.approval.request_id -and $journal.reason -ceq $reason) "$reason-journal-record"
       Assert-Dispatcher ((Get-FileHash -LiteralPath $pendingPath).Hash -ceq $pendingHash -and
         -not (Test-Path -LiteralPath (Join-Path $shared.spool 'state/pending.signal')) -and
         -not (Test-Path -LiteralPath (Join-Path $shared.spool 'state/intent.json')) -and
@@ -498,11 +544,104 @@ try {
   $beforeLaunches=$script:launches;$finalizedStart=Invoke-MIRGunmetalDispatcherConsume -Policy $terminalRecovery.base
   Assert-Dispatcher ($finalizedStart.status-ceq'submitted'-and$script:launches-eq$beforeLaunches-and-not(Test-Path -LiteralPath (Join-Path $terminalRecovery.spool 'state/pending.json'))) 'terminal-crash-is-recognized-before-start'
 
+  # The mock launcher only acknowledges the unit. The controller writes its
+  # own receipt and reconciliation may publish its original bytes.
+  $ownerCases = @(
+    @{name='journal';state='gone';exit_code=0;expected='succeeded'},
+    @{name='unit';state='exited';exit_code=$null;expected='succeeded'},
+    @{name='wrong-packet';state='exited';exit_code=$null;expected='failed'},
+    @{name='lowercase-packet';state='exited';exit_code=$null;expected='failed'},
+    @{name='wrong-kind';state='exited';exit_code=$null;expected='failed'},
+    @{name='wrong-status';state='exited';exit_code=$null;expected='failed'},
+    @{name='missing';state='exited';exit_code=$null;expected='failed'},
+    @{name='nonzero';state='gone';exit_code=7;expected='failed'},
+    @{name='unobserved';state='gone';exit_code=$null;expected='interrupted'},
+    @{name='destination-conflict';state='exited';exit_code=$null;expected='failed'},
+    @{name='stale';state='gone';exit_code=$null;expected='rejected'}
+  )
+  $sharedDirectory=if($IsLinux){[Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)}else{[IO.Path]::GetTempPath()}
+  if ($IsLinux) {
+    $ownerCases+=@(
+      @{name='private-owner';expected='rejected'},
+      @{name='private-destination';expected='rejected'}
+    )
+  }
+  foreach ($case in $ownerCases) {
+    $name = $case.name
+    $baseDirectory=if($name -ceq 'private-destination'){'/tmp'}else{$sharedDirectory}
+    $control = New-DispatcherControl -Name "owner-$name" -BaseDirectory $baseDirectory
+    $controls += @($control)
+    $policyRecord = Get-Content -LiteralPath $control.base.path -Raw | ConvertFrom-Json -AsHashtable
+    $ownerDirectory = Join-Path $control.checkout 'controller-output'
+    $null = [IO.Directory]::CreateDirectory($ownerDirectory)
+    $ownerPath = Join-Path $ownerDirectory 'result.json'
+    if($name -ceq 'private-owner'){
+      $ownerPath=Join-Path '/var/tmp' ("mir-dispatcher-$([guid]::NewGuid().ToString('N'))/result.json")
+    } elseif($name -ceq 'private-destination'){
+      $ownerPath=Join-Path $sharedDirectory ("mir-dispatcher-$([guid]::NewGuid().ToString('N'))/result.json")
+    }
+    $policyRecord.approval.owner_result_path = $ownerPath
+    if ($name -ceq 'journal') {
+      Write-MIRGunmetalDispatcherJson -Path $control.base.path -Value $policyRecord
+      Refuses-Dispatcher { Get-MIRGunmetalDispatcherPolicy -Path $control.base.path } '[mir-gunmetal-dispatcher-owner-result-schema]'
+    }
+    $policyRecord.schema = 2
+    Write-MIRGunmetalDispatcherJson -Path $control.base.path -Value $policyRecord
+    $policy = Get-MIRGunmetalDispatcherPolicy -Path $control.base.path
+    $destination = $policy.approval.result_path
+    $packetHash = switch -Case ($name) {
+      'wrong-packet' { '0' * 64 }
+      'lowercase-packet' { $policy.approval.packet_sha256.ToLowerInvariant() }
+      default { $policy.approval.packet_sha256 }
+    }
+    $kind = if ($name -ceq 'wrong-kind') { 'DifferentResultV1' } else { 'MIRDispatcherControlResultV1' }
+    $status = if ($name -ceq 'wrong-status') { 'completed-await-independent-review' } else { 'passed' }
+    $receipt = @"
+{
+    "status" : "$status",
+    "kind": "$kind",
+    "packet_sha256" : "$packetHash"
+}
+
+"@ + "`n"
+    $null = Submit-MIRGunmetalDispatcherApproved -Policy $policy
+    $beforeLaunches = $script:launches
+    $script:fakeState = 'gone'
+    $script:nextLaunchState = 'active'
+    if ($name -ceq 'stale') { [IO.File]::WriteAllText($ownerPath, $receipt) }
+    $null = Invoke-MIRGunmetalDispatcherConsume -Policy $policy
+    if ($case.expected -ceq 'rejected') {
+      Assert-Dispatcher ($script:launches -eq $beforeLaunches) "owner-$name-rejected-before-launch"
+    } else {
+      Assert-Dispatcher ($script:launches -eq ($beforeLaunches + 1) -and
+        -not (Test-Path -LiteralPath $destination)) "owner-$name-launch-without-publication"
+      if ($name -cne 'missing') { [IO.File]::WriteAllText($ownerPath, $receipt) }
+      if ($name -ceq 'destination-conflict') { [IO.File]::WriteAllText($destination, 'preserve conflicting destination') }
+      $script:fakeState = $case.state
+      $script:fakeJournal = [pscustomobject]@{observed=($null -ne $case.exit_code);exit_code=$case.exit_code}
+      $null = Invoke-MIRGunmetalDispatcherConsume -Policy $policy
+    }
+    $terminal = Read-DispatcherTerminal -Control $control -RequestId $policy.approval.request_id
+    Assert-Dispatcher ($terminal.status -ceq $case.expected) "owner-$name-terminal-status"
+    if($name -cin @('private-owner','private-destination')){
+      Assert-Dispatcher ($terminal.reason -ceq 'private-tmp-result-path' -and -not (Test-Path -LiteralPath $ownerPath)) "owner-$name-private-receipt-path"
+    }
+    if ($case.expected -ceq 'succeeded') {
+      Assert-Dispatcher ((Get-FileHash -LiteralPath $destination).Hash -ceq
+        (Get-FileHash -LiteralPath $ownerPath).Hash) "owner-$name-original-receipt-bytes"
+    } elseif ($name -ceq 'destination-conflict') {
+      Assert-Dispatcher ([IO.File]::ReadAllText($destination) -ceq 'preserve conflicting destination') 'owner-destination-conflict-preserved'
+    } else {
+      Assert-Dispatcher (-not (Test-Path -LiteralPath $destination)) "owner-$name-no-publication"
+    }
+  }
+
   $plan=& $installer -Mode Compose -PolicyPath $normal.base.path -InstallRoot (Join-Path $normal.root 'install') -UnitDirectory (Join-Path $normal.root 'units')
   Assert-Dispatcher ($plan.files['mir-native-dispatcher.path'].Contains(('PathExists='+$normal.spool+'/state/pending.signal'))) 'edge-triggered-path-consumer-composed'
   $timer = $plan.files['mir-native-dispatcher.timer']
   Assert-Dispatcher ($timer.Contains('OnActiveSec=1min') -and $timer.Contains('OnUnitInactiveSec=1min') -and
     $plan.files['mir-native-dispatcher.service'].Contains('NoNewPrivileges=yes')) 'bounded-timer-and-unit-hardening'
+  Assert-Dispatcher ($plan.files['mir-native-dispatcher.service'].Contains('-JournalJson')) 'service-emits-json-journal-records'
 
   # A failed enable keeps only this transaction's bytes for a byte-identical
   # resume. Existing unrelated unit data is neither replaced nor removed.

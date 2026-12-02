@@ -744,8 +744,13 @@ class LibraryNativeInputFixtureControls(unittest.TestCase):
         self.lua.execute(r'''
           function run_input_observer(target,opponent,package_version,input_observer_version,layout_width,layout_columns,base_override)
             local settings_api=input_observer_version=="0.3.10" or input_observer_version=="0.3.11" or input_observer_version=="0.3.12" or input_observer_version=="0.3.13" or input_observer_version=="0.3.14"
-            local authored_page=input_observer_version=="0.3.6" or input_observer_version=="0.3.7" or input_observer_version=="0.3.8" or input_observer_version=="0.4.3" or input_observer_version=="0.3.9" or input_observer_version=="0.4.4" or input_observer_version=="0.4.5" or input_observer_version=="0.4.6" or input_observer_version=="0.4.7" or input_observer_version=="0.4.8"
+            local candidate_input=input_observer_version=="0.3.15" or input_observer_version=="0.3.16"
+            local authored_page=input_observer_version=="0.3.6" or input_observer_version=="0.3.7" or input_observer_version=="0.3.8" or input_observer_version=="0.4.3" or input_observer_version=="0.3.9" or input_observer_version=="0.4.4" or input_observer_version=="0.4.5" or input_observer_version=="0.4.6" or input_observer_version=="0.4.7" or input_observer_version=="0.4.8" or candidate_input
             authored_page=authored_page or settings_api
+            local flexible_layout=input_observer_version=="0.3.11" or input_observer_version=="0.3.12"
+              or input_observer_version=="0.3.13" or input_observer_version=="0.3.14" or candidate_input
+              or input_observer_version=="0.4.5" or input_observer_version=="0.4.6"
+              or input_observer_version=="0.4.7" or input_observer_version=="0.4.8"
             local helper_free=input_observer_version=="0.3.5" or input_observer_version=="0.4.1" or authored_page or input_observer_version=="0.4.2"
             local historical=assert(loadfile(historical_path))()
             local events={on_player_joined_game=1,on_gui_text_changed=2,on_gui_click=3,on_gui_location_changed=4,
@@ -852,7 +857,7 @@ class LibraryNativeInputFixtureControls(unittest.TestCase):
               local root=p.gui.screen[root_name]
               if not root or not root.valid then
                 root=element("frame",root_name);root.location=p.remembered_location or {x=200,y=100};root.style.width=1000
-                if input_observer_version=="0.3.11" or input_observer_version=="0.3.12" or input_observer_version=="0.4.5" or input_observer_version=="0.4.6" or input_observer_version=="0.3.13" or input_observer_version=="0.4.7" or input_observer_version=="0.3.14" or input_observer_version=="0.4.8" then
+                if flexible_layout then
                   root.style.width=layout_width or 1000
                   if opponent=="missing-layout-width" then root.style.maximal_width=nil end
                   if opponent=="mismatched-layout-width" then root.style.minimal_width=999 end
@@ -879,7 +884,7 @@ class LibraryNativeInputFixtureControls(unittest.TestCase):
                 local previous_grid=filters.mir_library_filter_grid
                 local grid=element(opponent=="bad-filter-grid" and "flow" or "table","mir_library_filter_grid")
                 grid.column_count=layout_columns or 2;filters.mir_library_filter_grid=grid
-                if input_observer_version=="0.3.11" or input_observer_version=="0.3.12" or input_observer_version=="0.4.5" or input_observer_version=="0.4.6" or input_observer_version=="0.3.13" or input_observer_version=="0.4.7" or input_observer_version=="0.3.14" or input_observer_version=="0.4.8" then grid.column_count=layout_columns or 5 end
+                if flexible_layout then grid.column_count=layout_columns or 5 end
                 for _,name in ipairs({"family","status","mode","sort","visibility"}) do
                   local id="mir_library_"..name
                   local field=element(opponent=="bad-filter-field" and "table" or "flow",id.."_field")
@@ -2317,6 +2322,37 @@ class LibraryNativeInputFixtureControls(unittest.TestCase):
                         base_override="2.1.24")
 
 
+
+
+    def test_533_input_observer_keeps_the_full_lifecycle_for_exact_candidate_tuples(self):
+        for target, base, wrong_base, observer, profile in (
+            ("f200", "2.0.77", "2.0.78", "0.3.15", "f200"),
+            ("f210", "2.1.25", "2.1.24", "0.3.15", "f210"),
+            ("f210", "2.1.24", "2.1.25", "0.3.16", "desktop-f210"),
+        ):
+            current = SHARED.alias_for("5.0.33", target).distribution_version
+            prior = SHARED.alias_for("5.0.32", target).distribution_version
+            with self.subTest(target=target, observer=observer):
+                metadata = json.loads((FIXTURE / f"info-input-533-{profile}.json").read_text())
+                self.assertEqual(metadata["version"], observer)
+                self.assertEqual(metadata["factorio_version"], base.rsplit(".", 1)[0])
+                self.assertEqual(metadata["dependencies"], [f"base = {base}", f"~ more-infinite-research = {current}"])
+                result = self.run_case(target, package_version=current, input_observer_version=observer,
+                    layout_width=700, layout_columns=3, base_override=base)
+                self.assertTrue(result["ok"], result["message"])
+                final = result["final"]
+                self.assertEqual((final["phase"], final["private_queries"], final["actual_joins"],
+                    final["requested_native_resets"], final["actual_removed_events"],
+                    final["actual_library_closed_events"]), ("delivered", 48, 5, 2, 1, 2))
+                self.assertTrue(final["imported_earnings"])
+                self.assertFalse(result["native_input_evidence"])
+            for engine, package, opponent in ((wrong_base, current, None), (base, prior, None),
+                                               (base, current, "extra-mod"),
+                                               (base, current, "helperfree-missing-active-observer")):
+                with self.subTest(target=target, engine=engine, package=package, observer=observer, opponent=opponent):
+                    result = self.run_case(target, opponent, package, observer, base_override=engine)
+                    self.assertFalse(result["ok"], result["message"])
+                    self.assertFalse(result["storage_initialized"], result["message"])
 
 
 class LibrarySupportExportObserverControls(unittest.TestCase):

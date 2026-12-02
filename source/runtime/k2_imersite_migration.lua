@@ -2,6 +2,7 @@
 -- Native setters own effects. This module never writes an aggregate bonus or
 -- reconstructs researchability, and runs only at named lifecycle boundaries.
 local contract = require("research.k2_imersite")
+local native_queue = require("research.native_research_queue")
 local M = {}
 local EARLY, TAIL = contract.early.id, contract.continuation.id
 local HOLDERS = {contract.carriers[1].id, contract.carriers[2].id}
@@ -32,11 +33,15 @@ local function same_names(left, right)
   return true
 end
 
+local function observed_queue(force)
+  local queue, reason = native_queue.validate(force.research_queue)
+  if not queue then error("MIR Imersite queue unavailable on force " .. force.index .. ": " .. reason, 2) end
+  return queue
+end
+
 local function queue_names(force)
-  local queue = force.research_queue
-  if type(queue) ~= "table" then error("MIR Imersite queue unavailable on force " .. force.index, 2) end
   local out = {}
-  for _, technology in ipairs(queue) do out[#out+1] = technology.name end
+  for _, technology in ipairs(observed_queue(force)) do out[#out+1] = technology.name end
   return out
 end
 
@@ -127,7 +132,8 @@ local function set_state(technology, state)
 end
 
 local function assert_queue_identity(force, names, current)
-  if not same_names(queue_names(force), names) or current_name(force) ~= (current or names[1]) then
+  if native_queue.order_difference(observed_queue(force), names)
+      or current_name(force) ~= (current or names[1]) then
     error("MIR Imersite queue readback differs", 2)
   end
 end
@@ -141,6 +147,37 @@ local function queue_rows(technologies, names)
   local rows = {}
   for _, id in ipairs(names) do rows[#rows+1] = assert(technologies[id], "MIR missing queued technology " .. id) end
   return rows
+end
+
+local function observe_foreign_followers(before, after, current, next_current)
+  local work, seen = {}, {}
+  -- A verified legacy queue can reintroduce rows absent from the live queue.
+  -- Repeated rows share one saved fraction on the same technology.
+  for _, queue in ipairs({before, after}) do
+    for _, technology in ipairs(queue) do
+      local id = technology.name
+      if id ~= EARLY and id ~= TAIL and id ~= HOLDERS[1] and id ~= HOLDERS[2]
+          and id ~= current and id ~= next_current and not seen[id] then
+        local level, progress = technology.level, technology.saved_progress
+        if not finite(level) or level < 1 or level ~= math.floor(level)
+            or not finite(progress) or progress < 0 or progress > 1 then
+          error("MIR Imersite cannot observe parked foreign research: " .. id, 2)
+        end
+        work[#work+1] = {name=id,level=level,progress=progress}
+        seen[id] = true
+      end
+    end
+  end
+  return work
+end
+
+local function assert_foreign_followers(technologies, work, phase)
+  for _, row in ipairs(work) do
+    local technology = technologies[row.name]
+    if not technology or technology.level ~= row.level or technology.saved_progress ~= row.progress then
+      error("MIR Imersite " .. phase .. " changed parked foreign research: " .. row.name, 2)
+    end
+  end
 end
 
 local function set_queue(force, rows, names, current, progress)
@@ -260,6 +297,7 @@ local function reconcile_force(force, change, records, legacy, preflight_only)
   end
   local destination_rows = queue_rows(technologies,plan.queue)
   local checkpoint_rows = queue_rows(technologies,queue)
+  local foreign_work = observe_foreign_followers(checkpoint_rows,destination_rows,current,plan.current or plan.queue[1])
   local bonus = force.recipes[contract.effect.recipe].productivity_bonus
   if not finite(bonus) then error("MIR invalid Imersite powder bonus on force " .. force.index,2) end
   if preflight_only then return end
@@ -271,6 +309,7 @@ local function reconcile_force(force, change, records, legacy, preflight_only)
     clear(technologies[HOLDERS[1]],1)
     clear(technologies[HOLDERS[2]],4)
     assert_queue_readback(force,plan.queue,plan.current,plan.progress)
+    assert_foreign_followers(technologies,foreign_work,"handoff")
     local after = force.recipes[contract.effect.recipe].productivity_bonus
     if not finite(after) or math.abs(after-bonus) > 0.0000001 then
       error("MIR Imersite handoff changed the earned powder bonus")
@@ -285,6 +324,7 @@ local function reconcile_force(force, change, records, legacy, preflight_only)
       technologies[id].visible_when_disabled = before[id].visible_when_disabled
     end
     set_queue(force,checkpoint_rows,queue,current,checkpoint_progress)
+    assert_foreign_followers(technologies,foreign_work,"rollback")
     error(tostring(failure),2)
   end
   records[force.index] = {schema=1,status="completed",earned=plan.earned,
