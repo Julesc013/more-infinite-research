@@ -66,18 +66,20 @@ if($definition.Count -ne 1){{throw 'sample dispatcher missing or ambiguous'}}
 $script:dispatches=[Collections.Generic.List[object]]::new()
 $script:replay_swaps=0
 function Invoke-MIRDirectLibraryResponsiveMenuSample {{
-  param($RepoRoot,$FactorioBin,$LibraryDirectory,$EngineDataDirectory,$BaseRows,$RunRoot,$WriteDataRoot,$Label,$Resources,$MirArchive,$TimeoutSeconds,$OrdinaryPlayerConfig,$OrdinaryMenuPreparation,$ActiveModsObserver)
+  param($RepoRoot,$FactorioBin,$LibraryDirectory,$EngineDataDirectory,$BaseRows,$RunRoot,$WriteDataRoot,$Label,$Resources,$MirArchive,$TimeoutSeconds,$OrdinaryPlayerConfig,$OrdinaryMenuPreparation,$ActiveModsObserver,$MenuActor,$LibraryLock)
+  if($LibraryLock -cne 'owner-lock'){{throw 'sample lost its borrowed library lock'}}
   $script:dispatches.Add([ordered]@{{label=$Label;version=$(if($null -eq $MirArchive){{$null}}else{{[string]$MirArchive.version}})}})
   [pscustomobject]@{{label=$Label;version=$(if($null -eq $MirArchive){{$null}}else{{[string]$MirArchive.version}})}}
 }}
 function Invoke-MIR5MenuReplaySwap {{
-  param($LibraryDirectory,$Published,$Replay,$WaitMilliseconds,$Action,$RecordRoot)
+  param($LibraryDirectory,$Published,$Replay,$WaitMilliseconds,$Action,$RecordRoot,$LibraryLock)
+  if($LibraryLock -cne 'owner-lock'){{throw 'replay lost its borrowed library lock'}}
   $script:replay_swaps++
   [pscustomobject]@{{sample=(& $Action);swap=[ordered]@{{replay=$true}};swap_record='host-stub'}}
 }}
 . ([scriptblock]::Create($definition[0].Extent.Text))
 $context=[pscustomobject]@{{root='host-root'}}
-$inputs=[pscustomobject]@{{repo='repo';factorio=[pscustomobject]@{{path='factorio'}};library='library';engine_data='data';base_rows=@();published=[pscustomobject]@{{version='4.7.20002'}};replay=[pscustomobject]@{{version='4.7.20002'}};candidate=[pscustomobject]@{{version='5.0.20000'}};timeout_seconds=1;library_idle_wait_milliseconds=0;active_mods_observer=''}}
+$inputs=[pscustomobject]@{{repo='repo';factorio=[pscustomobject]@{{path='factorio'}};library='library';engine_data='data';base_rows=@();published=[pscustomobject]@{{version='4.7.20002'}};replay=[pscustomobject]@{{version='4.7.20002'}};candidate=[pscustomobject]@{{version='5.0.20000'}};timeout_seconds=1;library_idle_wait_milliseconds=0;active_mods_observer='';menu_actor=$null;library_lock='owner-lock'}}
 $ordinary=[pscustomobject]@{{}};$preparation=[pscustomobject]@{{}}
 $control=Invoke-MIR5MenuComparisonSample -PlanRow ([pscustomobject]@{{arm='control-without-mir';label='control'}}) -Context $context -Inputs $inputs -OrdinaryPlayerConfig $ordinary -OrdinaryMenuPreparation $preparation -WriteDataRoot 'write-data' -RecordRoot 'records'
 $candidate=Invoke-MIR5MenuComparisonSample -PlanRow ([pscustomobject]@{{arm='candidate-mir5';label='candidate'}}) -Context $context -Inputs $inputs -OrdinaryPlayerConfig $ordinary -OrdinaryMenuPreparation $preparation -WriteDataRoot 'write-data' -RecordRoot 'records'
@@ -826,6 +828,7 @@ try {{
         self.assertEqual(record["status"], "passed")
         self.assertTrue(record["action_failure_restored"])
         self.assertTrue(record["busy_lock_refused_without_mutation"])
+        self.assertTrue(record["borrowed_lock_remained_owned_after_restore"])
         self.assertFalse(record["claims"]["native_execution"])
 
     def test_wrapper_uses_the_governed_actor_and_has_no_custody_launcher(self):
