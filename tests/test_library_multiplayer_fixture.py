@@ -4421,6 +4421,20 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           function Get-Process {throw 'no process rediscovery'}
           function Get-CimInstance {throw 'no process tree discovery'}
           . $env:MIR_TEST_SAMPLER
+          $required=@('Private_Clean: 1 kB','Private_Dirty: 7 kB','Swap: 2 kB')
+          $values=ConvertFrom-MIRLinuxOwnedPrivateMemory ($required+'Shared_Clean: 80 kB')
+          $huge=ConvertFrom-MIRLinuxOwnedPrivateMemory ($required+'Private_Hugetlb: 4 kB')
+          if($values.resident-ne8KB-or$values.swap-ne2KB-or$huge.resident-ne12KB){throw 'Linux private counter units or scope differ'}
+          $invalid=@{
+            duplicate=$required+'Private_Dirty: 7 kB'
+            malformed=$required+'Private_Hugetlb: unsupported'
+            missing=$required[0..1]
+          }
+          foreach($case in $invalid.GetEnumerator()){
+            $caught=$false
+            try{ConvertFrom-MIRLinuxOwnedPrivateMemory $case.Value|Out-Null}catch{$caught=$true}
+            if(-not$caught){throw "invalid Linux private counters were accepted: $($case.Key)"}
+          }
           $process=[Diagnostics.Process]::GetCurrentProcess()
           try {
             $slot=@([pscustomobject]@{phase='initial';role='server'})
@@ -4446,16 +4460,31 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
             if($peak.phase-cne'initial'-or$peak.role-cne'server'-or$peak.pid-ne$process.Id-or$peak.start_utc-cne$registration.start_utc){throw 'peak identity differs'}
             if($peak.working_set_peak_bytes-lt$firstWorkingSet-or$peak.elapsed_monotonic_milliseconds-lt$receipt.observations[0].elapsed_monotonic_milliseconds){throw 'invalid native high-water values'}
             $observer=$receipt.lifetime_peak_observer
+            $sample=$receipt.observations[0]
             if($IsLinux){
               if($null-ne$peak.paged_memory_peak_bytes-or$null-ne$observer.paged_memory_peak_bytes-or
-                  $observer.platform-cne'linux'-or$observer.sampled_private_bytes-cne'procfs VmData via System.Diagnostics.Process.PrivateMemorySize64'){
+                  $observer.platform-cne'linux'-or$observer.sampled_private_bytes-cne'smaps_rollup_private_resident_plus_swap'-or
+                  $sample.private_bytes-ne($sample.private_resident_bytes+$sample.private_swap_bytes)-or
+                  $sample.vm_data_bytes-lt0-or$sample.private_read_milliseconds-lt0){
                 throw 'Linux paged peak or private-byte provenance differs'
               }
-            }elseif($peak.paged_memory_peak_bytes-isnot[long]-or$peak.paged_memory_peak_bytes-lt0-or$observer.Contains('platform')){
+            }elseif($peak.paged_memory_peak_bytes-isnot[long]-or$peak.paged_memory_peak_bytes-lt0-or$observer.Contains('platform')-or
+                $sample.PSObject.Properties['vm_data_bytes']){
               throw 'Windows paged peak or receipt shape differs'
             }
             if([datetime]::Parse($peak.observed_utc).ToUniversalTime()-lt$process.StartTime.ToUniversalTime()){throw 'peak UTC precedes process creation'}
             if($receipt.lifetime_peak_observer.changes_periodic_observations-ne$false-or$process.HasExited){throw 'observer changed process lifetime or periodic semantics'}
+
+            $unreadable=New-MIROwnedProcessMemorySampler -ExpectedSlots $slot -IncludeLifetimePeaks
+            $unreadable.linux_private_memory=$true
+            $null=Register-MIROwnedProcessMemoryProcess $unreadable initial server $process
+            $readPrivate=${function:Read-MIRLinuxOwnedPrivateMemory}
+            try {
+              function Read-MIRLinuxOwnedPrivateMemory { throw 'simulated unavailable smaps_rollup' }
+              Add-MIROwnedProcessMemorySample $unreadable
+            } finally { ${function:Read-MIRLinuxOwnedPrivateMemory}=$readPrivate }
+            if(-not$unreadable.incomplete-or$unreadable.observations.Count-ne0-or
+                $unreadable.incomplete_reasons-notcontains'linux-private-memory-unreadable'){throw 'Linux sample fell back to an unrelated counter'}
 
             $drift=New-MIROwnedProcessMemorySampler -ExpectedSlots $slot -IncludeLifetimePeaks
             $driftRegistration=Register-MIROwnedProcessMemoryProcess $drift initial server $process

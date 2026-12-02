@@ -50,6 +50,8 @@ No-MIR must leave valid dependencies. Otherwise state the alternate comparator a
 
 Require no material regression on controls, peak/retained memory, save load, first Library open/search and actual runtime under predeclared tolerances. Report remaining unexplained gap from the direct replay. Do not remove technologies, weaken migration checks, alter settings or shrink primary profiles to make a result pass.
 
+For Linux Library retained-window comparisons, measure each owned peer's private resident memory plus swap using `smaps_rollup`. Record `VmData` and the reader cost alongside it for diagnosis. Treat archived `VmData` results as historical measurements of virtual memory and require a fresh identical-published control under the current definition before scoring a candidate.
+
 ## Work-count and footprint tests
 
 `PERF-05` — Vary unrelated recipes with fixed exact definitions: lookup/build counts should not grow with that unrelated domain. Vary active definitions/effects and test proportional output growth. Vary enabled broad operations separately, including increasing actual matches. Instrumented counts prove the implementation's work shape; uninstrumented native timings prove elapsed cost.
