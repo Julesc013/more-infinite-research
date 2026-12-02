@@ -16,6 +16,14 @@ source_of_truth_for:
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
 
+## Prepared recipe recovery and held 5.0.33 package comparison
+
+The prepared Linux Factorio 2.0.77 work is merged at `ea29fdce3bd2a2419c04942e7c594b2e2616e5e0`. Its protected Space Exploration replays cover original prices, repeated levels, intervening queue entries, retired recipe effects and cancellation with a cold resume. The original unprepared report and native Windows preparation remain open. [Merged source and exact native evidence](https://github.com/Julesc013/more-infinite-research/pull/2786)
+
+The offline release verifier rebuilt and matched the held 17 ZIPs and two checksum files under `E:/mir5-freeze/mir533-paid-assembler-release-aero-r02`. Inventory `b372820ab0a710abde7a5730b2f1e20ca0a00cf83a790d75401feb786886a73d` binds source `01f2dd165fa8d41caddc97f15f1597c559684a7e`. The held source tree and both edition records match the checked `main` promotion at `6cf502ac68f0b561b64a139b377e64630962094b`. [Held promotion](https://github.com/Julesc013/more-infinite-research/pull/2643)
+
+Comparing their selected player members with `41c9b33a8d6ac6d9ad80cdcf7ca5d7fc863465c0` found changelog-only changes in the twelve Factorio 0.6–0.17 editions, Factorio 0.18 and Factorio 1.0. Factorio 1.1 also changes the worker checkpoint and its two shared dependencies. Factorio 2.0 and 2.1 change 25 and 26 members respectively, including worker, cap and Library runtime, and Factorio 2.1 dependency metadata. Recheck the new package metadata and apply retained runtime evidence only where the relevant consumed inputs still match. [Verification contract](../spec/verification.md)
+
 ## Current Factorio 2.1 startup option help (2026-12-02)
 
 Native English and German clients on Factorio 2.1.24 resolved all 110 visible startup option descriptions with development package `5.0.21033`, SHA-256 `3E8CAE31CC0ED5171C239D00A92070E4095D3CD6AB18350782BF3BB6EB695888`, from player source tree `ce087231888512017a3ea921c5f59d7bd3d1c652`. The German client resolved 89 translations and 21 English fallbacks. Both clients reported the absent sentinel as untranslated and finished all callbacks. The affected Apply description now mentions the Lab manufacturing opt-in. The result uses the engine's native localization lookup and separate expected text. [Earlier dropdown-help repair](https://github.com/Julesc013/more-infinite-research/pull/2502)
