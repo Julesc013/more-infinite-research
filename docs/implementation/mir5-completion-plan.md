@@ -192,7 +192,7 @@ Inventory real entry points/callers. Consolidate portable packaging, changelog/r
 
 Migrate the host-plan owner only with exact ordered selection, isolated subprocesses, explicit runtime requirements, exit/failure behavior and bounded per-control timeout/cancellation preserved. A non-Lua selection should require only its actual dependencies. CI must install the interpreter before invoking it and bind the implementation/plan, not merely the wrapper hash. Consolidate duplicated historical-fetch declarations while retaining exact commits and each job's isolated checkout. Use the existing dispatcher; do not add a scheduler or giant command framework.
 
-**Exit per seam:** actual Windows/Linux invocations demonstrate equivalent preparation, child identity, timeout/output bounds, cancellation, terminal status, restoration and custody as applicable; old active duplication is removed. Timeout/unavailable/pass/fail remain different. Documentation uses only implemented commands. Preserve unique receipts and protected originals; platform helper replacement does not alter acceptance semantics.
+**Exit per seam.** Actual Linux invocations demonstrate the affected preparation, child identity, timeout and output bounds, cancellation, terminal status, restoration and custody. Remove superseded active duplication. Check changed Windows adapters under Windows when making a Windows-specific compatibility claim. Preserve unique receipts, protected originals and the difference between timeout, unavailable, pass and fail. Document implemented commands.
 
 ### WP-13: Independent, smaller test support
 

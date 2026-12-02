@@ -16,6 +16,8 @@ source_of_truth_for:
 
 Use the [completion plan](implementation/mir5-completion-plan.md) for the agreed design and work packages, [TODO](todo.md) for the next ready work, [roadmap](roadmap.md) for milestone outcomes, and [progress](progress.md) for dated implementation, qualification and delivery evidence. These pages reference the existing requirements and incident IDs; they do not create another request ledger or make planned behavior available in the product.
 
+Use Linux for required qualification and publication. Ubuntu runs the routine CI checks. Use the governed Linux runner with the exact headless engine for save migration, ordinary labs, effects and queues. When a check needs player input, rendering or multiplayer, use the pinned Linux desktop engine with the existing private displays and physical input runner. Use the [Linux publication procedure](#github-publication-after-a-reviewed-verdict) for GitHub. Run optional Windows compatibility checks when changing a Windows-specific launcher or integration.
+
 ## Build a local ZIP
 
 Install Git and Python 3 and make both available in your terminal. The packager uses Python's standard library; building a ZIP does not need Factorio, a private worker or release credentials. The following example uses a PowerShell terminal; the packager itself is portable. From a new checkout:
