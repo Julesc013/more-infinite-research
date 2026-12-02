@@ -8,11 +8,26 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 ### Bugfixes
 
+- Preserve paid recipe effects, original prices and unfinished work in prepared Space Exploration upgrades on Factorio 2.0.77.
+- Preserve paid worker cargo work in prepared Space Age upgrades on Factorio 2.1.24 and during the move to 2.1.25.
+- Accept unchanged Alien Biomes Graphics 0.8.0 in the supported Space Age worker upgrade.
+- Accept unchanged standalone Elevated Rails in the supported Factorio 2.1.24 upgrade with no invested worker cargo work.
+- Preserve paid assembler productivity research when upgrading the supported MIR 3.1.9 save on Factorio 2.1.
+- Keep the intended worker cargo queue entries when a force merge interrupts an unfinished transfer.
 - Verify unrelated active and parked research before clearing a restored worker cargo queue record.
 - Recheck archived worker cargo before changing each force when a removed provider returns, including forces reset during its absence.
 - Recheck all affected forces before recording a legacy worker cargo preparation.
 - Use shared edition and version checks when restoring a Factorio 1.1 worker cargo checkpoint on Factorio 2.0.
 - Fix a crash when a force with unfinished prepared recipe research is reset on Factorio 2.0.
+- Keep the selected research family when the Research Library refreshes an unchanged family list.
+
+### Changes
+
+- Keep Electronic Locomotives braking levels 8–11 and continue from level 12 on Factorio 2.1.
+
+### Optimizations
+
+- Reduce repeated work when listing and searching research in the Research Library on Factorio 2.0 and 2.1.
 
 ## [5.0.32] - 2026-11-29
 

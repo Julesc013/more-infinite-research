@@ -91,6 +91,14 @@ If an upgrade from MIR 4.7.20002 stops with `MIR-CREDIT-HISTORY` on Factorio 2.0
 
 The controlled Linux replays on MIR 5.0.20032 preserved 15 earned levels, 25% of level 16 and the next queued research in two saves with different recipe bonuses. They used Space Exploration 0.7.57, a worker cargo research cap of 10 and default values for the other worker settings. Windows preparation and the complete reported mod selection still need verification. [Replay evidence](progress.md#local-preparation-of-the-protected-foundry-save)
 
+#### Updating a prepared Space Exploration save to 5.0.33
+
+1. Use the 5.0.33 tools to prepare the untouched MIR 4.7.20002 save with Factorio 2.0.77, Space Exploration 0.7.57 and the original mod ZIPs. Keep the original save. [Get the preparation tools](development.md#get-the-5033-preparation-tools) · [Run preparation locally](development.md#run-preparation-locally)
+2. Enable the generated helper ZIP, apply the recovered startup settings and upgrade MIR to 5.0.20033. Load the prepared copy with the same other mods. Check the earned recipe bonuses, unfinished research and queue, then save and reload a separate copy. [Download MIR 5.0.20033](https://github.com/Julesc013/more-infinite-research/releases/download/v5.0.33/more-infinite-research_5.0.20033.zip)
+3. If the upgrade uses a temporary technology to carry the old payment terms or effects, keep the helper installed until every transferred level finishes, including parked research. Then save a separate copy, disable the helper and reload. Check the earned bonuses and the next ordinary research level before adopting that copy. [Verified helper removal](progress.md#helper-removal-after-repeated-prepared-recipe-work)
+
+Automatic and manual preparation passed on Linux with the controlled predecessor. The original reporter's direct upgrade, complete mod selection and Windows preparation remain unverified. [Linux preparation and replay evidence](progress.md#explicit-recipe-quote-export-during-local-preparation)
+
 ### Productivity providers and preferences
 
 - On Factorio 2.0.77 with the Base-game profile, a 0.01% recipe-productivity reward resolves to zero native bonus. The setting loads successfully; new levels add no productivity at that reward.

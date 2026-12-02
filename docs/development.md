@@ -286,6 +286,18 @@ Set-Location mir-recovery
 
 If you prefer a ZIP download, extract the same pinned source snapshot into a writable folder and open that folder in PowerShell 7. The full source download is about 122 MiB. [Download the pinned source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/5ce159421169e8e8e424e3d1b7ec2a4e8212b403)
 
+### Get the 5.0.33 preparation tools
+
+For a 5.0.33 upgrade, start with the tools from the 5.0.33 source tag. To fetch just the preparation sources, run the following in PowerShell 7. You can also [download the source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/refs/tags/v5.0.33) and open the extracted directory in PowerShell 7.
+
+```powershell
+git clone --branch v5.0.33 --depth 1 --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
+git -C mir-recovery sparse-checkout set tools source/research
+Set-Location mir-recovery
+```
+
+### Run preparation locally
+
 To prepare the copy locally, run the command below with PowerShell 7 and Python 3.11 or later. Check the interpreter with `python --version`. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
 
 ```powershell
@@ -308,7 +320,7 @@ When a development build uses a separate technology to retain the old recipe ter
 
 ### Manual preparation
 
-The steps below use the preparation tools in the current checkout. The pinned download above is for the published 5.0.32 recovery.
+The steps below use the preparation tools in the current checkout. The pinned commit offered above is for the published 5.0.32 recovery.
 
 If the old startup log is missing, run `python -B tools/read_save_mod_checksums.py <save.zip> --list-saved-mods`. Use the saved versions to locate the old archives, then start Factorio with that selection and the original startup settings. Check the new startup log against the untouched save before loading the predecessor. The roster includes saved data checksums for comparison. Archive bytes, startup settings and old research effects still require their own verification.
 
