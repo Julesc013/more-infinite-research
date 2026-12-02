@@ -510,6 +510,12 @@ The Factorio 1.1 archive changes only `research/native_research_queue.lua`. The 
 
 The comparison receipt is `E:/mir5-freeze/native-evidence-20261129-r01/mir533-cumulative-03087764-asset-comparison.json`, SHA-256 `908e787d463fb09b70d6a5f6de0ebea4cfd93036ec2132ecdc3fa4ba342cebbe`. These package checks supply the inputs for qualification. The unprepared Space Exploration upgrade still blocks 5.0.33.
 
+##### Library family selector release applicability
+
+The player tree at `de7c31a7d1ab73b6324425bb73ccad881b83448e` differs from the retained cumulative inventory only in `runtime/library.lua`. All 17 retained ZIPs rehashed against the inventory. Factorio 2.0 and 2.1 contain that member. The other 15 omit it. Verify the final inventory against these retained bytes and bind the changed Library evidence to the final Factorio 2.0 and 2.1 packages.
+
+The exact development Factorio 2.0 ZIP `8CE2B53FAC2E8B313B6D0FE0AFEE542081B70E20D5E5F451E6BBE405ECE7CB80` differs from the retained cumulative Factorio 2.0 ZIP only in that member. Both graphical clients passed the public All selection, selected-result and retained game-state checks on Factorio 2.0.77. The matched 12-session comparison started on that same ZIP under packet `86A1AD004CF28EBBBD1DE85F31D97BF78FF757C2EC366666D983075365BDE033` and systemd invocation `d714e977ced34b38aac321190f0970d2`. The compared workload, thresholds, control order and storage reserve match the prior scored run. Scored acceptance awaits terminal readback. [Exact source and graphical replay](https://github.com/Julesc013/more-infinite-research/pull/2862)
+
 #### Earlier package comparisons
 
 The release packager compared all 17 packages in memory between the held promotion `6cf502ac68f0b561b64a139b377e64630962094b` and development `8fe603b01faaeb33769761e7744ce8f537de3a4e`. Both rebuilt modern ZIPs for the promotion matched the recorded freeze hashes. Fourteen editions differed only in the changelog. Factorio 1.1 also changes the shared native queue, worker checkpoint and worker contract members. Factorio 2.0 and 2.1 change the same 13 executable members, spanning worker and recipe-credit transitions, cap and competing-provider behavior, Imersite recovery and the Library. Exact earlier observations retain their original archive identities. The comparison did not create a new release freeze.
