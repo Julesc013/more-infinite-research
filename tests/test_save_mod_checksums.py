@@ -384,6 +384,8 @@ class SaveModChecksumControls(unittest.TestCase):
                 archive.writestr("prepared/script.dat", b"fixture script state")
         prepared_bytes = (root / "sample-prepared.zip").read_bytes()
         (root / "corrupt-save.zip").write_bytes(prepared_bytes.replace(b"fixture script state", b"fixture script statu", 1))
+        with zipfile.ZipFile(root / "missing-script.zip", "w") as archive:
+            archive.writestr("prepared/level.dat0", zlib.compress(prepared_header + SAVED_STARTUP))
         (ps_library / "LoopbackRcon.ps1").write_text(r"""
 function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands) {
     if($Commands.Count -ne 1 -or $Commands[0] -cnotin @('/mir-prepare-legacy-worker prepare','/save mir-prepared')){
@@ -453,7 +455,7 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
         throw 'Expected checksum refusal before RCON'
     }
     $case=Split-Path -Leaf $library
-    if($case -cin @('verified','verified-quotes','bad-quotes','missing-quotes','matching-helper','changed-startup','corrupt-save')){
+    if($case -cin @('verified','verified-quotes','bad-quotes','missing-quotes','matching-helper','changed-startup','corrupt-save','missing-script')){
         [IO.File]::Copy((Join-Path $repo 'matching-checksum.log'),$logFile,$false)
         $stream=[IO.File]::Open($logFile,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
         $writer=[IO.StreamWriter]::new($stream)
@@ -468,6 +470,7 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
             $sample=switch($case){
                 'changed-startup'{'changed-startup.zip'}
                 'corrupt-save'{'corrupt-save.zip'}
+                'missing-script'{'missing-script.zip'}
                 default{'sample-prepared.zip'}
             }
             $preparedPath=Join-Path $Context.root 'prepare/saves/mir-prepared.zip'
@@ -509,7 +512,7 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
 """, encoding="utf-8")
         for case in ("missing", "memory", "busy", "refused", "checksum", "occupied",
                      "tampered-helper", "foreign-helper", "helper-race", "matching-helper", "verified",
-                     "changed-startup", "verified-quotes", "missing-quotes", "bad-quotes", "corrupt-save"):
+                     "changed-startup", "verified-quotes", "missing-quotes", "bad-quotes", "corrupt-save", "missing-script"):
             with self.subTest(case=case):
                 archives = root / case
                 archives.mkdir()
@@ -550,10 +553,11 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                     self.assertEqual(expected_files, sorted(path.name for path in archives.iterdir()))
                     continue
                 self.assertNotEqual(0, result.returncode)
-                if case in ("bad-quotes", "missing-quotes", "corrupt-save"):
+                if case in ("bad-quotes", "missing-quotes", "corrupt-save", "missing-script"):
                     expected = {"bad-quotes": "invalid prepared recipe research identity or terms",
                                 "missing-quotes": "The preparation run did not export recipe work",
-                                "corrupt-save": "Prepared save ZIP failed its CRC check for 'prepared/script.dat'"}
+                                "corrupt-save": "Prepared save ZIP failed its CRC check for 'prepared/script.dat'",
+                                "missing-script": "Prepared save ZIP requires one nonempty 'prepared/script.dat'"}
                     self.assertIn(expected[case], result.stderr)
                     self.assertFalse(result.stdout.strip())
                     self.assertFalse((output / "protected-copy.zip").exists())

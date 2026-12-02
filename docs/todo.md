@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-02
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -29,10 +29,18 @@ The prepared recipe recovery is merged. The [current Linux replay](progress.md#f
 | Machine | Assigned work | Handoff |
 | --- | --- | --- |
 | Aero 15X | Own the source investigation for the Space Exploration save-load blocker. Compare the two authenticated predecessor histories and establish which old fields can support a preservation decision. Own any resulting source and focused host checks. | Give the native executor one exact candidate or diagnostic packet with an independent expected result. Record the decision in the existing beta or player-issue record. |
-| Black Glass | Check custody for the two protected Foundry predecessors at the recorded [archive locator](progress.md#different-paid-histories-at-the-direct-upgrade-boundary). Verify Windows local preparation and successor reloads when the exact inputs and resource admission are available. | Send the verified locator, hashes and Windows readback to Aero. After this Windows assignment, pick up the existing Windows Library comparison when admitted. Use the existing maintainer Windows context for release readback when a promotion qualifies. |
+| Black Glass | Run the [Windows Space Exploration preparation replay](#black-glass-next-native-job) first. Check custody for the two protected Foundry predecessors at the recorded [archive locator](progress.md#different-paid-histories-at-the-direct-upgrade-boundary). | Return the runner handle, terminal result and verified evidence locator to Aero. Take the Windows Library comparison after this assignment closes. Use the existing maintainer Windows context for release readback when a promotion qualifies. |
 | Gunmetal | The [opposing Foundry replay](progress.md#opposing-foundry-recovery-on-the-current-factorio-20-package) and [Factorio 2.1 preparation readback](progress.md#verified-save-completion-on-factorio-2124) are complete on their pinned Linux inputs. Run the next reviewed Space Exploration native diagnostic when the exact input and expected observation are available. The [Factorio 2.0.77 minimum-engine replay](progress.md#factorio-20-minimum-engine-upgrade-on-the-current-package) passed on the retained Base save. Bind the [passed imported Library lifecycle](progress.md#imported-library-baseline-and-graphical-lifecycle-on-the-current-package) to the release candidate and identify any changed client inputs that require replay. Use the existing Linux Library comparison for the next selected performance change. | The coordinator submits the pinned packet, confirms the live systemd invocation, and collects terminal, hashes and cleanup over SSH. Gunmetal has no resident agent by default. The installed dispatcher executes approved packets. |
 
 The coordinator selects one active native job and at most one pending native job across these assignments. Record the actual runner handle in the existing PR or progress entry when a job starts. An assignment in this table can be waiting for inputs or admission.
+
+### Black Glass next native job
+
+1. Reuse the [Windows Foundry preparation inputs](progress.md#local-preparation-of-the-protected-foundry-save) in the existing Black Glass checkout. Verify the Factorio 2.0.77 Windows executable, protected MIR 4.7.20002 and Space Exploration 0.7.57 save `849205945F2D81510A61F31B058D45F3F4323FACFBBC1BEE6945997C7BB4D814`, and exact saved roster. Use the existing memory, disk and direct-library admission checks before launching.
+2. Run the [local preparation command](development.md#prepare-a-witnessed-legacy-worker-save) from checked `dev`, including the prepared-save script state check. Verify that the original rehashes, all 22 old data checksums and 959 startup settings match, and the prepared ZIP and helper validate. Keep the original and all input archives in place.
+3. Load the prepared ZIP under Factorio 2.0.77 with candidate `09642298D102B5BDA0647F730863B9F44680243639CF5895770C0DD875E9337F`. Verify all four historical +150% recipe effects, zero capsule-scrapping bonuses, 15 paid levels, 25% of level 16 and Stone Wall next. Finish the research in ordinary labs using the remaining 96 of each required pack, then verify the resulting effects and queue through two cold loads. Return exact hashes, terminal status, library restoration and owned scratch closeout.
+
+The private runner registry returned zero runners and the Black Glass SSH endpoint timed out on 2026-12-02. Record the native job handle once a reachable Black Glass session accepts the run. The original unprepared player report retains its own release gate.
 
 ## First bounded batch
 
