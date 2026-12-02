@@ -298,8 +298,9 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
 
     def test_prepared_space_exploration_rechecks_recorded_quotes_without_queued_worker(self):
         checkpoint = ROOT / "source/research/worker_storage_checkpoint.lua"
+        recipe_reader = ROOT / "source/runtime/prepared_recipe_checkpoint.lua"
         self.lua.execute(r'''
-          local path = ...
+          local path, reader_path = ...
           local recipe_id = "recipe-prod-research_low_density_structure-1"
           local worker_id = "worker-robots-storage-4"
           local science = {{name="automation-science-pack", amount=1}}
@@ -339,7 +340,10 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             local quote = frame.paid[recipe_id]
             local issued = {force=1,id=recipe_id,level=quote.level,terms={128,3600,"automation-science-pack",1}}
             env.prototypes = {mod_data={["mir-prepared-recipe-work"]={data={quotes={issued}}}}}
-            local with_holders = assert(loadfile(path,"t",env))()
+            local plan_recipes = assert(loadfile(reader_path,"t",env))().plan
+            local function restore_with_quotes(saved,force,native,equal)
+              return checkpoint.restore_frame(saved,force,native,equal,nil,plan_recipes)
+            end
             local contracts = require("research.native_credit_contracts")
             local emitted = {{type="technology",name=recipe_id,icon="recipe.png"}}
             contracts.append_prepared_work(emitted,{issued})
@@ -348,33 +352,33 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               and holder.unit.count==128 and holder.unit.time==60 and holder.unit.ingredients[1][2]==1)
             force.technologies[holder.name] = {name=holder.name, enabled=false, researched=false, saved_progress=0,
               research_unit_count=128,research_unit_energy=3600,research_unit_ingredients=science,prototype={effects={}}}
-            assert(with_holders.restore_frame(saved,force,native,equal)==native)
+            assert(restore_with_quotes(saved,force,native,equal)==native)
             local history=saved.native_credit_source.families.research_low_density_structure
             recipe.prototype.effects={{type="change-recipe-productivity",recipe="new-recipe",change=.1}}
             -- Receiving a new effect preserves the matching-price public route.
-            assert(with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers==nil)
+            assert(restore_with_quotes(saved,force,native,equal).prepared_recipe_transfers==nil)
             history.effects["retired-recipe"]=.1
-            local effect_move=with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
+            local effect_move=restore_with_quotes(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
             assert(effect_move.includes_current_effects and effect_move.current_count==128)
             history.effects["retired-recipe"]=nil
             recipe.prototype.effects=nil
             native.prepared_recipe_transfers=nil
             issued.level=2
-            local usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
+            local usable, reason=pcall(restore_with_quotes,saved,force,native,equal)
             assert(not usable and tostring(reason):find("holder does not match the original quote",1,true), tostring(reason))
             issued.level=1
             force.technologies[holder.name].research_unit_count=320
-            usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
+            usable, reason=pcall(restore_with_quotes,saved,force,native,equal)
             assert(not usable and tostring(reason):find("holder does not match the original quote",1,true), tostring(reason))
             force.technologies[holder.name].research_unit_count=128
             recipe.research_unit_count=8000
             recipe.research_unit_count_formula="8000"
-            local moved = with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
+            local moved = restore_with_quotes(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
             assert(moved.holder==holder.name and moved.current_count==8000 and moved.queued==(queued and 1 or 0))
             assert(moved.parked==(queued and 0 or .25) and moved.active==0)
             if queued then
               frame.queue[2]=recipe_id
-              usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
+              usable, reason=pcall(restore_with_quotes,saved,force,native,equal)
               assert(not usable and tostring(reason):find("all outstanding levels",1,true), tostring(reason))
               issued.count,issued.formula,issued.ignore_price,issued.multiplier=2,"128",false,1
               quote.multiplier=1
@@ -384,10 +388,10 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               series_holder.level,series_holder.research_unit_count_formula=1,"128"
               series_holder.prototype={level=1,max_level=2,ignore_tech_cost_multiplier=false,effects={}}
               force.technologies[series_id]=series_holder
-              local series_move=with_holders.restore_frame(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
+              local series_move=restore_with_quotes(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
               assert(series_move.holder==series_id and series_move.queued==2 and series_move.series.last==2)
               env.game.difficulty_settings.technology_price_multiplier=2
-              usable, reason=pcall(with_holders.restore_frame,saved,force,native,equal)
+              usable, reason=pcall(restore_with_quotes,saved,force,native,equal)
               assert(not usable and tostring(reason):find("sequence differs",1,true), tostring(reason))
               frame.queue[2]=nil
               env.game.difficulty_settings.technology_price_multiplier=1
@@ -401,7 +405,7 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             recipe.research_unit_count_formula="128"
             assert(checkpoint.restore_frame(saved,force,native,equal)==native)
           end
-        ''', checkpoint.as_posix())
+        ''', checkpoint.as_posix(), recipe_reader.as_posix())
 
     def test_private_space_age_preparation_captures_worker_only_and_is_inactive_on_successor(self):
         checkpoint = ROOT / "source/research/worker_storage_checkpoint.lua"

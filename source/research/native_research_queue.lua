@@ -15,4 +15,13 @@ function M.validate(queue, limit)
   return queue
 end
 
+-- A native load can scale progress when the unit count changes. The paused
+-- predecessor still supplies the authority for the transferred fraction.
+function M.matches_paid_progress(original, observed, transfer)
+  if original == observed then return true end
+  return transfer ~= nil and type(original) == "number" and original >= 0 and original < 1
+    and type(observed) == "number" and observed >= 0 and observed < 1
+    and math.abs(original * transfer.terms[1] - observed * transfer.current_count) < .00001
+end
+
 return M

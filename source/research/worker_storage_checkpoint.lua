@@ -2,9 +2,6 @@
 -- the source copy is available. Factorio can discard work during conversion.
 local native_queue = require("research.native_research_queue")
 local worker_contract = require("research.worker_storage_contract")
-local mod_data = prototypes and prototypes.mod_data
-local prepared_recipe_work = mod_data and mod_data["mir-prepared-recipe-work"]
-local credit_contracts = prepared_recipe_work and require("research.native_credit_contracts")
 local M = {key="mir_worker_storage_engine_checkpoint", source_base="1.1.110",
   legacy_mir="4.7.20002", canonical_worker="worker-robots-storage-4", ordinary_worker="mir-worker-storage-default-4"}
 local MIR, WORKER, ORDINARY = "more-infinite-research", M.canonical_worker, M.ordinary_worker
@@ -57,63 +54,6 @@ function M.work_terms(technology)
     terms[#terms + 1] = ingredient.amount
   end
   return terms
-end
-
-local function prepared_recipe_transfers(saved, row, force, equal)
-  if not prepared_recipe_work then return end
-  local transfers = {}
-  for _, quote in ipairs(prepared_recipe_work.data.quotes) do
-    if quote.force == force.index then
-      local original = row.paid[quote.id]
-      local name = credit_contracts.prepared_work_id(quote.id, force.index, quote.count and quote.level)
-      local source = force.technologies[quote.id]
-      local holder = force.technologies[name]
-      require_frame(original and original.level == quote.level and equal(original.terms, quote.terms)
-        and holder and not holder.researched and not holder.enabled and holder.saved_progress == 0
-        and #(holder.prototype.effects or {}) == 0 and equal(original.terms, M.work_terms(holder)),
-        "prepared recipe holder does not match the original quote on " .. force.name .. ": " .. quote.id)
-      local family = quote.id:match("^recipe%-prod%-(.+)%-1$")
-      local history = saved.native_credit_source.families[family]
-      require_frame(source and source.level == quote.level and history and source.prototype,
-        "prepared recipe history or level changed on " .. force.name .. ": " .. quote.id)
-      local queued = 0
-      for _, id in ipairs(row.queue) do if id == quote.id then queued = queued + 1 end end
-      local series
-      if quote.count then
-        series = {first=quote.level, last=quote.level + quote.count - 1,
-          formula=quote.formula, ignore_price=quote.ignore_price, multiplier=quote.multiplier}
-        local difficulty = game.difficulty_settings
-        require_frame(queued == quote.count and queued > 1 and series.last < 4294967295
-          and series.formula == history.terms.formula and series.ignore_price == history.terms.ignore_price
-          and series.multiplier == original.multiplier and holder.level == series.first
-          and credit_contracts.matches_prepared_series(holder, series, difficulty and difficulty.technology_price_multiplier),
-          "prepared recipe sequence differs from the original queue or price on " .. force.name .. ": " .. quote.id)
-      end
-      local current = M.work_terms(source)
-      local matching_terms = equal(original.terms, current)
-        and history.terms.formula == source.research_unit_count_formula
-        and history.terms.ignore_price == source.prototype.ignore_tech_cost_multiplier
-      local keeps_effects = credit_contracts.covers_prepared_recipe_effects(history.effects, source.prototype.effects)
-      if not matching_terms or not keeps_effects then
-        local parked = queued > 0 and row.queued_saved[quote.id]
-          or history.detached and history.detached[force.index] and history.detached[force.index].progress or 0
-        local active = row.queue[1] == quote.id and row.current_progress or 0
-        require_frame((queued <= 1 or series) and (queued > 0 or parked > 0) and quote.level < 4294967295
-          and source.enabled and not source.researched,
-          "prepared recipe transfer requires the original terms of all outstanding levels on " .. force.name .. ": " .. quote.id)
-        transfers[quote.id] = {id=quote.id, holder=name, level=quote.level, terms=original.terms,
-          current_count=current[1], active=active, parked=parked, queued=queued, effects=history.effects, series=series,
-          includes_current_effects=matching_terms}
-      end
-    end
-  end
-  if next(transfers) then return transfers end
-end
-
--- Loading a changed price can scale a fraction while retaining paid units.
--- The paused original owns both the quote and the fraction used for transfer.
-local function expected_progress(original, observed, transfer)
-  return original == observed or transfer and credit_contracts.matches_prepared_progress(original, observed, transfer)
 end
 
 local function worker_terms(technology)
@@ -378,7 +318,7 @@ end
 
 -- Only zero or absent work may be supplied by the paused source. Any surviving
 -- nonzero progress, force state or queue order has to corroborate that source.
-function M.restore_frame(saved, force, native, equal, planned_bonus)
+function M.restore_frame(saved, force, native, equal, planned_bonus, plan_recipes)
   local row = saved.forces[force.index]
   require_frame(type(row) == "table" and row.name == force.name
     and row.level == native.next_level and not native.researched,
@@ -401,7 +341,7 @@ function M.restore_frame(saved, force, native, equal, planned_bonus)
     -- The same engine can corroborate the entire checkpoint. Missing work
     -- does not get the restoration allowance used across the 1.1 boundary.
     if saved.mir == M.legacy_mir and saved.native_credit_source ~= nil then
-      transfers = prepared_recipe_transfers(saved, row, force, equal)
+      transfers = plan_recipes and plan_recipes(saved, row, force, equal, require_frame)
       -- An unchanged fraction, including zero for queued research, does not
       -- establish that the original force's native quote survived.
       for name, paid in pairs(row.paid) do
@@ -419,12 +359,12 @@ function M.restore_frame(saved, force, native, equal, planned_bonus)
       observed_saved = {}
       for name, value in pairs(native.queued_saved) do
         local transfer = transfers[name]
-        observed_saved[name] = transfer and expected_progress(row.queued_saved[name], value, transfer)
+        observed_saved[name] = transfer and native_queue.matches_paid_progress(row.queued_saved[name], value, transfer)
           and row.queued_saved[name] or value
       end
     end
     require_frame(native.saved_progress == row.saved_progress
-      and expected_progress(row.current_progress, native.current_progress, head)
+      and native_queue.matches_paid_progress(row.current_progress, native.current_progress, head)
       and equal(row.queue, native.queue) and equal(row.queued_saved, observed_saved),
       "same-engine checkpoint progress or queue changed on " .. force.name)
   end
@@ -442,11 +382,11 @@ function M.restore_frame(saved, force, native, equal, planned_bonus)
     local active = name == row.queue[1] and row.current_progress or parked
     local native_parked = technology.saved_progress
     local transfer = transfers and transfers[name]
-    require_frame(native_parked == 0 or expected_progress(parked, native_parked, transfer)
-      or expected_progress(active, native_parked, transfer),
+    require_frame(native_parked == 0 or native_queue.matches_paid_progress(parked, native_parked, transfer)
+      or native_queue.matches_paid_progress(active, native_parked, transfer),
       "surviving queued research changed on " .. force.name)
     if native.current == name then
-      require_frame(native.current_progress == 0 or expected_progress(active, native.current_progress, transfer),
+      require_frame(native.current_progress == 0 or native_queue.matches_paid_progress(active, native.current_progress, transfer),
         "surviving active research changed on " .. force.name)
     end
     if name ~= WORKER and not transfer and (parked > 0 or active > 0) and (worker_queued or space_age) then

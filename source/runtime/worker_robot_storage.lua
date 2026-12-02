@@ -5,6 +5,7 @@ local M = {}
 local KEY, MIR = "mir_worker_storage_route", "more-infinite-research"
 local engine_checkpoint = require("research.worker_storage_checkpoint")
 local target = require("platform.target")
+local recipe_checkpoint = target.id == "f200" and require("runtime.prepared_recipe_checkpoint")
 
 local function refuse(reason, route)
   error("MIR worker storage history: " .. reason .. "; restore the previous mod selection and original save"
@@ -2176,7 +2177,7 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     else
       local source = default_frame(force, prepared and recovery.id or recovery.canonical, finished)
       local restored = checkpoint and engine_checkpoint.restore_frame(checkpoint, force, source, equal_plain,
-        context.worker_checkpoint_bonus)
+        context.worker_checkpoint_bonus, recipe_checkpoint and recipe_checkpoint.plan)
       local public = prepared and default_frame(force, recovery.canonical, finished, source) or source
       local destination = default_frame(force, id, finished, source)
       local gate = gate_frame(force, source, owned ~= nil and context.configuration == true)
