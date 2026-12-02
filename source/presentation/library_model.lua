@@ -319,16 +319,14 @@ local function copy_settings(settings)
   return result
 end
 
-local function row_identity(declaration, id, translations)
-  local name, search_text = display_name(translations, id)
-  return {
-    id = id,
-    name = name,
-    search_text = search_text,
-    family = declaration and declaration.family or "external",
-    locale_key = declaration and declaration.locale_key or nil,
-    recipe = declaration and declaration.recipe or nil
-  }
+local function row_identity(declaration, id, translations, row)
+  row = row or {}
+  row.id = id
+  row.name, row.search_text = display_name(translations, id)
+  row.family = declaration and declaration.family or "external"
+  row.locale_key = declaration and declaration.locale_key or nil
+  row.recipe = declaration and declaration.recipe or nil
+  return row
 end
 
 local function populate_row_state(row, force, declaration, technology, queue_count, queue_index, current, context)
@@ -588,6 +586,8 @@ function M.rows(force, catalogue, view, translations, context, prepared)
   -- Explicit mode and status filters still run before the fallback recipe search.
   local search_first = normalized.search ~= "" and normalized.mode == 1 and normalized.status == 1
   local selected = {}
+  -- Only identities rejected before state collection can be reused.
+  local identity
   for id, technology in pairs(candidates) do
     local declaration = by_id[id]
     local family = declaration and declaration.family or "external"
@@ -595,8 +595,10 @@ function M.rows(force, catalogue, view, translations, context, prepared)
     if family_matches(family, normalized.family)
         and (normalized.visibility ~= 1 or not hidden) and (normalized.visibility ~= 2 or hidden)
         and not private_credit(context, id) and M.technology_visible(technology, id, context) then
-      local row = row_identity(declaration, id, translations)
-      if not search_first or query_matches(row, technology, normalized, context) then
+      identity = row_identity(declaration, id, translations, identity)
+      if not search_first or query_matches(identity, technology, normalized, context) then
+        local row = identity
+        identity = nil
         populate_row_state(row, force, declaration, technology, queue_count, queue_index, current, context)
         row.hidden = hidden
         local matched = search_first or row_matches(row, normalized, technology, context)
