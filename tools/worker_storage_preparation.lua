@@ -132,9 +132,8 @@ commands.add_command("mir-prepare-legacy-worker", help, function(command)
           return
         end
         state.native_credit_source = source
-        if #quotes > 0 and not command.player_index then
-          helpers.write_file("mir-prepared-recipe-work.json", helpers.table_to_json(quotes), false, 0)
-        end
+        local export = #quotes == 0 and "[]" or helpers.table_to_json(quotes)
+        helpers.write_file("mir-prepared-recipe-work.json", export, false, command.player_index or 0)
       else
         local holder = prototypes.technology["mir-worker-storage-prepared-paid-4"]
         if not holder or holder.research_unit_count_formula ~= formula then

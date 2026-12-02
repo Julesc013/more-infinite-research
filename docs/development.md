@@ -306,6 +306,8 @@ For Space Exploration, follow the [support guide's preparation and upgrade steps
 
 ### Manual preparation
 
+The steps below use the preparation tools in the current checkout. The pinned download above is for the published 5.0.32 recovery.
+
 If the old startup log is missing, run `python -B tools/read_save_mod_checksums.py <save.zip> --list-saved-mods`. Use the saved versions to locate the old archives, then start Factorio with that selection and the original startup settings. Check the new startup log against the untouched save before loading the predecessor. The roster includes saved data checksums for comparison. Archive bytes, startup settings and old research effects still require their own verification.
 
 The save reader supports the observed Factorio 2.0.77, 2.1.23, 2.1.24 and 2.1.25 map formats. Use `--write-saved-startup <new-file>` to recover the scalar startup settings and `--factorio-log <log-file>` to verify the exact engine patch and saved mod checksums. The receipt identifies the settings-file format separately when it differs from the save's engine. These operations establish the predecessor configuration. Paid research effects and unfinished work still come from the running predecessor.
@@ -334,7 +336,15 @@ Enable the generated ZIP and restart with the original selection and settings. O
 python -B tools/read_save_mod_checksums.py path/to/original-save.zip --factorio-log path/to/factorio-current.log --with-preparation
 ```
 
-When that check passes, run `/mir-prepare-legacy-worker prepare` as an administrator. If it reports that recipe productivity preparation is unavailable, stop and keep the original save. Otherwise, save the paused copy under a new name and exit. Load it with the qualified MIR5 archive, the same preparation mod and the same old add-ons and settings. Verify the earned effects, unfinished research and queue, then save the successor separately. For an existing JSON witness, the builder and the checksum reader still accept `--witness path/to/original-mods.json`. Later add-on or settings changes have separate acceptance cases.
+When that check passes, run `/mir-prepare-legacy-worker prepare` as an administrator. If it reports that recipe productivity preparation is unavailable, stop and keep the original save. Otherwise, save the paused copy under a new name and exit. For Space Exploration, the successful command writes `script-output/mir-prepared-recipe-work.json` in the Factorio user data directory of the administrator or server that ran it. Keep the export and the startup log from that run with the paused copy.
+
+For the Space Exploration successor, build the helper again with both of those files, even if the recipe export contains an empty list.
+
+```powershell
+python -B tools/build_worker_storage_preparation.py path/to/original-save.zip --factorio-log path/to/factorio-current.log --recipe-work path/to/script-output/mir-prepared-recipe-work.json --output-directory build/worker-preparation-successor
+```
+
+Use the resulting helper ZIP for the Space Exploration upgrade. For Space Age, use the original preparation ZIP. Open the paused copy with the qualified MIR5 archive and the same add-ons and settings. Verify the earned effects, unfinished research and queue, then save the successor separately. For an existing JSON witness, the builder and checksum reader still accept `--witness path/to/original-mods.json` when generating the initial helper. Later add-on or settings changes have separate acceptance cases.
 
 For a later add-on change that affects the worker price, the qualification build accepts `--previous-formula` with the exact formula observed in the witnessed predecessor. Use that preparation archive from the beginning. With MIR5 and the old add-on still loaded, run `/mir-prepare-legacy-worker prepare-addon-change` and save another paused copy. Keep the same engine, MIR5 archive, Space Exploration, preparation mod and startup settings for the add-on change. Retain the preparation mod until the old-priced work has finished and the ordinary worker owns the earned levels again. Verify the pack cost, earned cargo, remaining queue and cold loads in this case before offering the procedure to players.
 

@@ -30,7 +30,7 @@ def recipe_work_lua(path):
     if len(payload) > 256 * 1024:
         raise ValueError("prepared recipe work exceeds the export bound")
     rows = json.loads(payload)
-    if not isinstance(rows, list) or not rows:
+    if not isinstance(rows, list):
         raise ValueError("expected a list of prepared recipe quotes")
 
     def positive_uint(value):
@@ -70,6 +70,8 @@ def recipe_work_lua(path):
             formula = json.dumps(formula, ensure_ascii=False)
             extra = f',count={int(count)},formula={formula},ignore_price={str(ignore_price).lower()},multiplier={multiplier}'
         serialized.append((force, tech, f'{{force={int(force)},id="{tech}",level={int(level)},terms={{{encoded_terms}}}{extra}}}'))
+    if not serialized:
+        return None
     return "{" + ",\n".join(entry[2] for entry in sorted(serialized)) + "}"
 
 
@@ -148,8 +150,8 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
                 f'  data:extend{{{{type="mod-data", name="{NAME}", data={{formula={formula}}}}}}}\n'
                 'end\n'
             )
-        if recipe_work is not None:
-            rows = recipe_work_lua(recipe_work)
+        rows = recipe_work_lua(recipe_work) if recipe_work is not None else None
+        if rows is not None:
             members["data.lua"] = (
                 'local checkpoint = require("research.worker_storage_checkpoint")\n'
                 'if checkpoint.decode_worker_version(mods["more-infinite-research"]) == "f200" then\n'
