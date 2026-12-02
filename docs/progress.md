@@ -440,6 +440,17 @@ The development Factorio 2.1 ZIP `29B8640FD2DDC9A3D652885D0063CD09FFF70BD2BA7FF4
 
 The dispatcher matched packet `D8701F1DC58FD52374ED184B0454E8468E9C7A72C7F262908815309164343B31`. The protected save and original shared library controls rehashed. The 88-path `mir-current-worker-graphics-gunmetal-r01-verified.zip` under `E:/mir5-freeze/native-evidence-20261129-r01` rehashed to `D3760C86C10D0DAD2B8AF248205DAB92A876DBA0C59341290F81A26BC4096F4F`. Closeout retired 5,476,352 allocated scratch bytes. The original reporter save, full selection and release hold retain their separate verdicts.
 
+#### Alien Biomes Graphics regression on the frozen 5.0.33 candidate
+
+Both runs used protected MIR 4.7.21003 save `5A4FF9E84BA2FC37A2035ABB37DE607E685E022DE651FD4FA02F7F9AEA23BA7E` from Factorio 2.1.24. Both upgraded on Factorio 2.1.25 with the same pinned Space Age selection and unchanged Alien Biomes Graphics 0.8.0.
+
+| Player ZIP | Native result |
+| --- | --- |
+| Published 5.0.21032, SHA-256 `5D0578AA25F6EC8FB4D43BDA717D9ACA8D1457E938DDF47311EC76D7421611BC` | The retained run refused the input at configuration change with `MIR-WORKER-HISTORY` and `addon predecessor is unverified: alien-biomes-graphics=0.8.0`. It wrote no successor save. The adverse log rehashed against the [original replay archive](#5033-replacement-with-alien-biomes-graphics). |
+| Frozen 5.0.21033, SHA-256 `51935CBF6EBA51A60388CA7F638C5DEDFBEB3225B44398DDE913BA811E38C5C5` | The run kept the 1,012-unit research price, 36% active and 23% parked work, and the repeated worker entries ahead of Physical Projectile Damage. Ordinary labs spent 647 of each of six science packs and raised cargo from four to five. Both cold loads of `EE747195F8B8929899308D3FF63EF9292FCEF650F7F623D1247E84AF6437940E` matched the completed research, parked work, bonuses and queues. |
+
+The candidate came from committed source `4440567eb6c1d7bfb863691359656132dcde95e9` and inventory `04e87782bcce337319902f22e986b94bbee960ef244d4b6f996c577acd3e1500`. Dispatcher packet `5150BF907887EF567406F21BCA2372036D17BC7F59A85D9D7BB6DF107E56C1D7` matched invocation `cd5bb74688b84f40bcf3ad3e5f309e04`. The original rehashed and the shared library restored. The 88-path `E:/mir5-freeze/native-evidence-20261129-r01/mir-current-worker-graphics-gunmetal-r03-verified.zip` rehashed to `4BA64BE42CE08AF02D5F36BBC36B3579E1A50FF07A49E220D445B5C4BC9A7B30`. Closeout retired 5,484,544 allocated scratch bytes. This verifies the reduced reproduction on the frozen ZIP. The original reporter save, full selection and publication remain open. [Worker upgrade reports](https://github.com/Julesc013/more-infinite-research/issues/1944)
+
 #### Current Space Age and Solar Productivity worker upgrades
 
 The current Factorio 2.1 ZIP `3E8CAE31CC0ED5171C239D00A92070E4095D3CD6AB18350782BF3BB6EB695888` from `01be6c502a9f311eb84c6b6304d8ee23eeede3ad` opened the retained 11-mod Space Age reproducer `2B74C6F42C17A54E41E4E5D8C0D0022C0FE22123F8A41F2A2FCCDF40FA39237F`. The single load moved from Factorio 2.1.24 and MIR 4.7.21003 to Factorio 2.1.25 and the new MIR package. It preserved the 1,012-unit worker price, 36% active work, 23% parked work and repeated worker entries ahead of projectile damage. The ordinary lab used 647 of each of six packs and increased cargo from four to five. Both 1,200-update cold loads of `C541AF8BF9397CD2E7E5000E3746A40CC666C69AE0359725CA0370AC991661A8` matched the completed force and queue frames.
