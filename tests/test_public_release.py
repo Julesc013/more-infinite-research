@@ -316,6 +316,7 @@ class PublicReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "download bytes"):
             self.verify()
         self.assertEqual((self.destination / name).read_bytes(), self.assets[name])
+        self.assertEqual(list(self.destination.parent.iterdir()), [self.destination])
 
     def test_existing_delivery_with_legacy_note_names_is_verified_in_place(self):
         self.destination.mkdir(parents=True)
@@ -358,6 +359,14 @@ class PublicReleaseTests(unittest.TestCase):
         self.assertEqual((stage / "upload-text.txt").read_bytes(), self.upload)
 
         self.remote_head = self.head
+        name = next(iter(self.assets))
+        self.downloads[name] = b"WRNG"
+        with self.assertRaisesRegex(ValueError, "download bytes"):
+            self.verify()
+        self.assertEqual(list(self.destination.parent.iterdir()), [stage])
+        self.assertEqual((stage / name).read_bytes(), self.assets[name])
+        self.downloads[name] = self.assets[name]
+
         self.status = b"?? unfinished.txt"
         with self.assertRaisesRegex(ValueError, "checkout must be clean"):
             self.verify()

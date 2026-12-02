@@ -166,10 +166,10 @@ def _verified_asset(tag, expected, public, stage):
             or ("label" in expected and public["label"] != expected["label"])):
         raise ValueError(f"Unexpected public metadata for {name}")
     data = _read(url, size, "application/octet-stream")
-    (stage / name).write_bytes(data)
     actual = release.digest(data)
     if len(data) != size or actual != expected_hash:
-        raise ValueError(f"Unexpected anonymous download bytes for {name}")
+        raise ValueError(f"Unexpected anonymous download bytes for {name} (read {len(data)} bytes, SHA-256 {actual})")
+    (stage / name).write_bytes(data)
     return {"name": name, "id": public["id"], "bytes": size, "sha256": actual}
 
 
@@ -257,14 +257,21 @@ def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prere
         raise ValueError("Unexpected primary dist path")
     dist.mkdir(exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=f".{tag}-readback-", dir=dist))
-    with ThreadPoolExecutor(max_workers=4) as workers:
-        verified = list(workers.map(
-            lambda name: _verified_asset(tag, assets[name], remote[name], stage), assets
-        ))
-    (stage / "release-notes.md").write_bytes(notes)
-    (stage / "upload-text.txt").write_bytes(upload)
+    note_files = {"release-notes.md": notes, "upload-text.txt": upload}
+    try:
+        with ThreadPoolExecutor(max_workers=4) as workers:
+            verified = list(workers.map(
+                lambda name: _verified_asset(tag, assets[name], remote[name], stage), assets
+            ))
+        for name, data in note_files.items():
+            (stage / name).write_bytes(data)
+    except BaseException:
+        for name in (*assets, *note_files):
+            (stage / name).unlink(missing_ok=True)
+        stage.rmdir()
+        raise
     files = {item["name"]: item["sha256"] for item in verified}
-    files.update({"release-notes.md": release.digest(notes), "upload-text.txt": release.digest(upload)})
+    files.update({name: release.digest(data) for name, data in note_files.items()})
     try:
         primary_head = _primary_revision(primary)
     except ValueError as error:
