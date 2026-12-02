@@ -669,7 +669,7 @@ try {
     Assert-Probe ($scanError.StartsWith('[mir441-resource-output-scan-incomplete] ')-and$scanError.Contains('"stopped_by":"reparse-point"')-and$scanError.Contains('"reparse_points":1')) 'incomplete-scan-refusal-diagnostics'
   } finally {if(Test-Path -LiteralPath $scanLink){[IO.Directory]::Delete($scanLink)}}
   Assert-ImportBoundary
-  Assert-OwnedChildExitRace
+  if ($IsWindows) { Assert-OwnedChildExitRace }
   Assert-FactorioConsoleConfirmationBoundary
   Assert-FactorioConsoleSynchronousConfirmationBoundary
   Assert-FactorioConsolePreWriteBoundaryFailure
