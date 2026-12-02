@@ -189,6 +189,18 @@ function Assert-MIRLibraryDependencies {
   }
 }
 
+function Assert-MIRBorrowedLibraryLock {
+  param([Parameter(Mandatory)][IO.FileStream]$Lock,[Parameter(Mandatory)][string]$LockPath)
+  try{if($Lock.SafeFileHandle.IsClosed){throw '[mir-library-borrowed-lock-closed]'};$lockName=$Lock.Name}catch{throw '[mir-library-borrowed-lock-closed]'}
+  if(-not$Lock.CanRead-or-not$Lock.CanWrite){throw '[mir-library-borrowed-lock-access]'}
+  $comparison=if($IsWindows){[StringComparison]::OrdinalIgnoreCase}else{[StringComparison]::Ordinal}
+  if(-not[string]::Equals([IO.Path]::GetFullPath($lockName),[IO.Path]::GetFullPath($LockPath),$comparison)){throw '[mir-library-borrowed-lock-path]'}
+  $probe=$null
+  try{$probe=[IO.File]::Open($LockPath,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::ReadWrite)}catch [IO.IOException]{}
+  finally{if($null-ne$probe){$probe.Dispose()}}
+  if($null-ne$probe){throw '[mir-library-borrowed-lock-exclusive]'}
+}
+
 function Start-MIRLibraryActivation {
   [CmdletBinding()]
   param(
@@ -215,14 +227,7 @@ function Start-MIRLibraryActivation {
     try{$lock=[IO.File]::Open($lockPath,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}catch{throw '[mir-library-busy] Another activation owns the library.'}
   }else{
     $lock=$LibraryLock
-    try{if($lock.SafeFileHandle.IsClosed){throw '[mir-library-borrowed-lock-closed]'};$lockName=$lock.Name}catch{throw '[mir-library-borrowed-lock-closed]'}
-    if(-not$lock.CanRead-or-not$lock.CanWrite){throw '[mir-library-borrowed-lock-access]'}
-    $comparison=if($IsWindows){[StringComparison]::OrdinalIgnoreCase}else{[StringComparison]::Ordinal}
-    if(-not[string]::Equals([IO.Path]::GetFullPath($lockName),[IO.Path]::GetFullPath($lockPath),$comparison)){throw '[mir-library-borrowed-lock-path]'}
-    $probe=$null
-    try{$probe=[IO.File]::Open($lockPath,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::ReadWrite)}catch [IO.IOException]{}
-    finally{if($null-ne$probe){$probe.Dispose()}}
-    if($null-ne$probe){throw '[mir-library-borrowed-lock-exclusive]'}
+    Assert-MIRBorrowedLibraryLock -Lock $lock -LockPath $lockPath
   }
   $handles=[Collections.Generic.List[object]]::new();$journal=$null
   $journalPath=Join-Path $library '.mir-active-profile.json'
