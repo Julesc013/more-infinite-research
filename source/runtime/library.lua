@@ -177,6 +177,11 @@ local SORT_INDEX = {
   ["name-asc"] = 3,
   ["name-desc"] = 4
 }
+local AGGREGATE_FAMILY_CAPTIONS = {
+  mir = "mir-browser.scope-mir",
+  all = "mir-browser.scope-all",
+  external = "mir-browser.scope-native"
+}
 
 -- The published browser offered its aggregate choices plus actual authored
 -- family descriptors.  These values come only from the compact declaration
@@ -203,8 +208,10 @@ local function family_values()
 end
 
 local function family_option(value)
+  if type(value) ~= "string" then return nil end
+  if AGGREGATE_FAMILY_CAPTIONS[value] then return value end
   local _, known = family_values()
-  return type(value) == "string" and known[value] and value or nil
+  return known[value] and value or nil
 end
 
 local function family_from_index(value)
@@ -213,9 +220,8 @@ local function family_from_index(value)
 end
 
 local function family_caption(family, native_names)
-  if family == "mir" then return {"mir-browser.scope-mir"} end
-  if family == "all" then return {"mir-browser.scope-all"} end
-  if family == "external" then return {"mir-browser.scope-native"} end
+  local aggregate_caption = AGGREGATE_FAMILY_CAPTIONS[family]
+  if aggregate_caption then return {aggregate_caption} end
   -- Authored technology names can require localized parameters. Use the
   -- engine's complete name rather than invoking its locale key without them.
   if native_names[family] ~= nil then return native_names[family] end
@@ -224,7 +230,9 @@ end
 
 local function family_items(values, player)
   local native_names = {}
-  for _, row in ipairs(authored_declarations()) do
+  -- Only choices following the three aggregate entries use native captions.
+  local declarations = #values > 3 and authored_declarations() or {}
+  for _, row in ipairs(declarations) do
     local family = type(row) == "table" and technology_id(row.family) or nil
     if family and native_names[family] == nil then
       local ok, name = pcall(function()
