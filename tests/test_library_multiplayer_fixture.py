@@ -2546,9 +2546,8 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           $nextReplayIdentity=Get-MIRImmutableInputFileIdentity $nextReplay
           $live=$metadata+@{path=$published;sha256=(Get-MIRImmutableInputSha256 $published)}
           $inputReplay=$metadata+@{path=$nextReplay;sha256=(Get-MIRImmutableInputSha256 $nextReplay)}
-          $swap=Invoke-MIR5MenuReplaySwap -LibraryDirectory $library -LibraryLock $lease.library_lock -Published $live -Replay $inputReplay -RecordRoot $root -Action {
-            [IO.File]::ReadAllText($published)
-          }
+          $observe={ [IO.File]::ReadAllText($published) }.GetNewClosure()
+          $swap=Invoke-MIR5MenuReplaySwap -LibraryDirectory $library -LibraryLock $lease.library_lock -Published $live -Replay $inputReplay -RecordRoot $root -Action $observe
           if ($swap.sample -cne 'replay' -or !$swap.swap.restored -or (Get-MIRNativeArchiveLeaseRecord -Path $journal).Contains('menu_replay') -or
               (Get-MIRImmutableInputFileIdentity $published) -cne $publishedIdentity -or
               (Get-MIRImmutableInputFileIdentity $nextReplay) -cne $nextReplayIdentity) {throw 'normal swap did not clear its lease record and restore both archives'}
