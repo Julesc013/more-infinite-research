@@ -179,14 +179,16 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               technologies={[identity]=worker, [paid_id]={name=paid_id, level=16, researched=false, saved_progress=.27,
                 research_unit_count=128, research_unit_energy=3600, research_unit_ingredients=paid_prototype.research_unit_ingredients}},
               current_research=worker, research_progress=.125, research_queue={worker}}
+            local admin = false
+            local callback, inspect, tick_handler, message, exported, exported_to
             local game = {tick=100, tick_paused=false, forces={[1]=force},
               difficulty_settings={technology_price_multiplier=2},
-              get_player=function() return {admin=false, print=function() end} end}
-            local callback, inspect, tick_handler, message, exported
+              get_player=function() return {admin=admin, print=function(text) message=text end} end}
             local env = setmetatable({game=game, storage={}, log=function(text) message=text end,
               helpers={table_to_json=function(rows) return rows end,
                 write_file=function(path, rows, append, player)
-                  assert(path=="mir-prepared-recipe-work.json" and not append and player==0); exported=rows
+                  assert(path=="mir-prepared-recipe-work.json" and not append)
+                  exported, exported_to = rows, player
                 end},
               defines={events={on_tick=1}},
               script={active_mods={base=original.base, [mir]=version, ["space-exploration"]="0.7.57", [helper]="0.1.0"},
@@ -242,7 +244,11 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               local quote = state.forces[1].paid[paid_id]
               assert(quote.level==16 and quote.terms[1]==128 and quote.terms[2]==3600)
               assert(#exported==1 and exported[1].force==1 and exported[1].id==paid_id
-                and exported[1].level==16 and exported[1].terms==quote.terms)
+                and exported[1].level==16 and exported[1].terms==quote.terms and exported_to==0)
+              admin=true
+              callback{parameter=operation, player_index=1}
+              state=assert(inspect())
+              assert(exported_to==1 and exported[1].terms==state.forces[1].paid[paid_id].terms)
               assert(state.forces[1].queued_saved[paid_id]==nil and force.technologies[paid_id].saved_progress==.27)
               effect.type="unlock-recipe"
               callback{parameter=operation}
@@ -256,6 +262,7 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
               local recaptured = completed.native_credit_source.families.research_low_density_structure
               assert(recaptured.completed[1]==15 and recaptured.detached[1]==nil)
               assert(completed.forces[1].paid[paid_id]==nil)
+              assert(exported=="[]" and exported_to==0)
               effect.type="unlock-recipe"
               alternate.name, alternate.level, alternate.researched = paid_id, 1, false
               callback{parameter=operation}

@@ -42,7 +42,8 @@ if($saved.engine -cne $engineIdentity.base_version -or $saved.save_sha256.ToUppe
   throw 'Use an untouched predecessor save and its exact Factorio installation.'
 }
 $mirVersion=$saved.mods['more-infinite-research'].version
-if($saved.engine -ceq '2.0.77'){
+$spaceExploration=$saved.engine -ceq '2.0.77'
+if($spaceExploration){
   if($mirVersion -cne '4.7.20002' -or -not $saved.mods.Contains('space-exploration') -or $saved.mods['space-exploration'].version -cne '0.7.57'){
     throw 'Use an untouched MIR 4.7.20002 and Space Exploration 0.7.57 predecessor save.'
   }
@@ -222,8 +223,11 @@ try{
     throw 'The prepared save changed the predecessor startup settings. Keep using the original save.'
   }
   $deliveryPackage=$package
-  $quotes=Join-Path $prepareDir 'script-output/mir-prepared-recipe-work.json'
-  if(Test-Path -LiteralPath $quotes -PathType Leaf){
+  if($spaceExploration){
+    $quotes=Join-Path $prepareDir 'script-output/mir-prepared-recipe-work.json'
+    if(-not (Test-Path -LiteralPath $quotes -PathType Leaf)){
+      throw 'The preparation run did not export recipe work. Keep the original save and retry preparation.'
+    }
     $deliveryPackage=Invoke-PreparationPython $builder @($original.FullName,'--factorio-log',
       (Join-Path $prepareDir 'factorio-current.log'),'--recipe-work',$quotes,'--output-directory',
       (Join-Path $ctx.root 'successor-helper'))
