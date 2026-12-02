@@ -2,7 +2,7 @@
 
 These checks execute PowerShell planning, prerequisite, temporary archive-swap
 and observer-loop controls with synthetic capture/OCR boundaries. They never
-invoke ``-Execute``, Factorio, desktop capture/input, OCR or package construction.
+launch Factorio, use desktop capture/input or OCR, or construct player packages.
 """
 import json
 from pathlib import Path
@@ -158,6 +158,67 @@ try{
 
 
 class MenuComparisonTests(unittest.TestCase):
+    def test_linux_storage_plan_requires_a_path_and_digest_for_execution(self):
+        expected = "path-required" if sys.platform.startswith("linux") else "linux-execution-required"
+        args = "-Execute" if sys.platform.startswith("linux") else "-Preflight -LinuxStoragePlanSha256 " + "A" * 64
+        blocked = invoke_as_json(args)
+        self.assertEqual(blocked["status"], "blocked-prerequisites")
+        self.assertIn(
+            {"name": "LinuxStoragePlanPath", "reason": expected}, blocked["missing"]
+        )
+
+        if sys.platform.startswith("linux"):
+            with tempfile.TemporaryDirectory() as temporary:
+                plan = Path(temporary) / "storage.json"
+                plan.write_text("{}", encoding="utf-8")
+                argument = f"-Preflight -LinuxStoragePlanPath {powershell_literal(plan)}"
+                self.assertIn(
+                    {"name": "LinuxStoragePlanPath", "reason": "sha256-required"},
+                    invoke_as_json(argument)["missing"],
+                )
+                pinned = invoke_as_json(argument + " -LinuxStoragePlanSha256 " + "A" * 64)
+                self.assertNotIn("LinuxStoragePlanPath", [row["name"] for row in pinned["missing"]])
+
+    def test_comparison_checks_the_control_root_and_keeps_artifacts_under_the_data_root(self):
+        command = rf"""
+$ErrorActionPreference='Stop'
+$tokens=$null;$errors=$null
+$ast=[System.Management.Automation.Language.Parser]::ParseFile({powershell_literal(SCRIPT)},[ref]$tokens,[ref]$errors)
+if($errors.Count){{throw 'comparison did not parse'}}
+function Read-Assignment($name) {{
+    $found=@($ast.FindAll({{param($node)
+        $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+        $node.Left.Extent.Text -ceq ('$'+$name) -and $node.Right.Extent.Text -notmatch '^\$null$'
+    }},$true))
+    if($found.Count -ne 1){{throw "assignment differs: $name"}}
+    [scriptblock]::Create($found[0].Extent.Text)
+}}
+function New-MIRNativeProbeResourceContext {{
+    param($RepoRoot,$OutputRoot,$ExpectedPeakMemoryMiB,$MaxNewOutputMiB,[switch]$UseExactOutputRoot,
+          $InitialAdmissionWaitSeconds,$LinuxStoragePlanPath,$LinuxStoragePlanSha256,$LibraryRoot)
+    if(-not $UseExactOutputRoot -or $LinuxStoragePlanPath -cne 'storage.json' -or
+        $LinuxStoragePlanSha256 -cne ('A'*64) -or $LibraryRoot -cne 'library'){{throw 'storage context lost'}}
+    [pscustomobject]@{{control_root=$OutputRoot;root='data';policy='storage-policy';peak_memory_bytes=1024}}
+}}
+function Get-MIRNativeProbeRemainingOutputBytes($Context) {{ 4096 }}
+function Wait-MIRDirectLibraryStartupAdmission {{
+    param($Policy,$WorkRoot,$EstimatedPeakBytes,$ExpectedPeakMemoryBytes,$AdmissionWaitSeconds,$Phase)
+    if($WorkRoot -cne 'control' -or $Policy -cne 'storage-policy'){{throw 'wrong admission root or policy'}}
+    $WorkRoot
+}}
+$repo='repo';$OutputRoot='control';$ExpectedPeakMemoryMiB=1;$MaxNewOutputMiB=1;$AdmissionWaitSeconds=0
+$LinuxStoragePlanPath='storage.json';$LinuxStoragePlanSha256='A'*64;$library='library'
+$planRow=[pscustomobject]@{{label='fixture'}}
+. (Read-Assignment 'resources')
+. (Read-Assignment 'admission')
+[ordered]@{{artifacts=$resources.root;admission=$admission}} | ConvertTo-Json -Compress
+"""
+        result = subprocess.run(
+            ["pwsh", "-NoProfile", "-Command", command], cwd=ROOT, text=True, capture_output=True
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {"artifacts": "data", "admission": "control"})
+
     def test_linux_receipt_requires_owned_click_distinct_labels_and_causal_response(self):
         with tempfile.TemporaryDirectory() as temporary:
             command = r'''

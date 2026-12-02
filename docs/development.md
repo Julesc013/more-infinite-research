@@ -422,6 +422,8 @@ Linux execution takes `-LinuxObserverPath` and `-ExpectedLinuxObserverSha256`. F
 
 The [six original pilot actor/log/resource bodies](../spec/evidence/f210-menu-aa-pilot-source-records-r01.json) have now been independently rehashed and reviewed; the [retained diagnosis](../spec/evidence/f210-menu-repeatability-diagnosis-r01.json) records same-clock phase arithmetic and its limits. Body delivery/review is complete. Owner scheduling, actual preflight and caller freeze remain pending; the original failed A/A verdict and full final-candidate performance requirement remain unchanged.
 
+On Linux, execution also takes `-LinuxStoragePlanPath` and `-LinuxStoragePlanSha256`. Use the existing governed `control`, `data` and `library` roles. `-OutputRoot` names the plan's control root, while the plan's data root receives the launch receipts and artifacts. `-ArchiveLibrary` must match the plan's library root. The same plan controls initial admission, per-sample admission and the native launch paths.
+
 The plan-only command starts no Factorio process:
 
 ```powershell
