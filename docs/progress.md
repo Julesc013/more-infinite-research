@@ -446,6 +446,12 @@ The exact frozen Factorio 2.0 ZIP `748D161A56629AD179FDF02E4F8EDAD9A6EEBB947E6A0
 
 The dispatcher matched exit zero for packet `3B0F7CD45D6206BAFF208207D81168EE39D3FE04CF0A82783D805AF0CD10F9FF`, and the direct library restored. The archive `/mnt/files/mir5-native/mir533-prepared-se-readback-gunmetal-r01/verified-frozen-prepared-se-upgrade.zip` indexes 97 paths and rehashed to `7ED2D347131EA398D727838B7EED435C8299C37645D612BC39225DD658D2DBEB`. The new successor rehashed to `A7E82AD9B9066B4B155191A137E9F45EC4D7A2620EB50C6589639696025E4CED` and matched the retained development archive byte-for-byte. The index points to that single retained copy. Closeout reclaimed 2,662,400 allocated bytes on `/home` and 20,316,160 on `/mnt/files`.
 
+#### Prepared Space Exploration upgrade on the cumulative Factorio 2.0 package
+
+Gunmetal ran the same protected Space Exploration 0.7.57 checkpoint `FD6653DAEF4C4AD80D67FD0B6942C7D2F47ABAA1E00176A138246CAFF9BF6C5B` against the [cumulative 5.0.33 development ZIP](#cumulative-5033-development-inventory) `918BCC2D3A0C4E9D8766F33B17CCC9CF4E7D2D553329DD79EFF00E53A458A2B2` on Factorio 2.0.77. The transfer and two separate cold loads independently matched the earlier frozen run. They retained eight cargo, all 200 paid units of worker level nine at its 10,251-unit price, both worker queue entries and their unrelated follower, night vision, the six conquest effects and +150% productivity on both low-density-structure recipes. The protected inputs rehashed unchanged and the successor save `4C3D56167D964C714640902DC5C98ADFEBED386BC8C0AB0D0D0E60EC4607A4C2` passed ZIP validation.
+
+The dispatcher accepted packet `0B6F5B8621A36975D53C8218A5839545B2CEC21EB57A00F203F6D6EE27D0FE6D` and exit zero for invocation `e17ead2de5ab40f6876aa6a672f70164`. The original direct-library controls and fixture were restored, and the runner reclaimed 6,234,112 allocated scratch bytes on `/home`. The 93-path evidence archive `/mnt/files/mir5-native/mir-cumulative-f200-prepared-se-gunmetal-r01/verified-cumulative-prepared-se-upgrade.zip` contains the checked player ZIP for subsequent Factorio 2.0 runs. It is 3,148,642 bytes and rehashed to `A2F576261CA9E7CA12A8C057695EB156B3A90726FC24C29DF6672786179385F2`. This prepared checkpoint qualifies for these exact bytes. The reported unprepared Foundry upgrade and the original factory remain open.
+
 ### Package scope after the held 5.0.33 replacement
 
 #### Current 5.0.33 freeze and promotion readback
