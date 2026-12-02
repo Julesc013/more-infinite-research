@@ -33,10 +33,16 @@ LOG_CHECKSUM = re.compile(rb"^\s*\d+\.\d+ Checksum of (.+): (\d+)\s*$")
 
 def read_prefix(save, *, verify_zip=False):
     with zipfile.ZipFile(save) as archive:
-        chunks = [item for item in archive.infolist()
+        members = archive.infolist()
+        chunks = [item for item in members
                   if item.filename.count("/") == 1 and item.filename.endswith("/level.dat0")]
         if len(chunks) != 1:
             raise ValueError("expected one root level.dat0 map chunk")
+        if verify_zip:
+            script_path = chunks[0].filename.rsplit("/", 1)[0] + "/script.dat"
+            scripts = [item for item in members if item.filename == script_path]
+            if len(scripts) != 1 or scripts[0].file_size == 0:
+                raise ValueError(f"Prepared save ZIP requires one nonempty {script_path!r}")
         decoder = zlib.decompressobj()
         header = bytearray()
         with archive.open(chunks[0]) as compressed:
@@ -46,7 +52,7 @@ def read_prefix(save, *, verify_zip=False):
                     break
                 header.extend(decoder.decompress(block, HEADER_LIMIT - len(header)))
         if verify_zip:
-            for member in archive.infolist():
+            for member in members:
                 try:
                     with archive.open(member) as contents:
                         while contents.read(1024 * 1024):
@@ -229,7 +235,7 @@ def main():
     evidence.add_argument("--inspect-saved-startup", action="store_true",
                           help="Report the saved mod roster and startup settings hash without writing a file")
     evidence.add_argument("--verify-prepared-save", action="store_true",
-                          help="Check every ZIP member's CRC and report the saved roster and startup settings hash")
+                          help="Require script.dat and check every ZIP member's CRC, then report the configuration")
     parser.add_argument("--with-preparation", action="store_true",
                         help="Check the startup log after enabling only the preparation mod")
     args = parser.parse_args()
