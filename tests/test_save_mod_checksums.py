@@ -269,7 +269,7 @@ class SaveModChecksumControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "preparation mode"):
             verify_save_log(self.path, log, with_preparation=True)
         log.write_bytes(STARTUP_LOG + PREPARATION_LOG_ROW)
-        with self.assertRaisesRegex(ValueError, "preparation mode"):
+        with self.assertRaisesRegex(ValueError, "different row count"):
             verify_save_log(self.path, log)
         self.assertEqual(verify_save_log(self.path, log, with_preparation=True)["mods"], WITNESS)
 
@@ -520,6 +520,22 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
             if((Split-Path -Leaf $library) -ceq 'upgrade-bad-cold' -and $phase -ceq 'cold2'){
                 Add-Content -LiteralPath $logFile -Value '   4.000 Checksum of base: 0'
             }
+            if($phase -ceq 'cold2'){
+                switch (Split-Path -Leaf $library) {
+                    'upgrade-extra-mod' { Add-Content -LiteralPath $logFile -Value '   4.000 Checksum of extra: 123' }
+                    'upgrade-wrong-version' {
+                        $text=[IO.File]::ReadAllText($logFile).Replace('5.0.20033','5.0.20032')
+                        [IO.File]::WriteAllText($logFile,$text)
+                    }
+                    'upgrade-wrong-engine' {
+                        $text=[IO.File]::ReadAllText($logFile).Replace('Factorio 2.0.77','Factorio 2.0.78')
+                        [IO.File]::WriteAllText($logFile,$text)
+                    }
+                    'upgrade-tampered-helper' {
+                        [IO.File]::WriteAllText((Join-Path $library 'mir-worker-storage-preparation_0.1.0.zip'),'changed helper')
+                    }
+                }
+            }
             if(-not (& $CompletionPredicate)){throw 'Cold load not accepted'}
         }
         return
@@ -533,7 +549,7 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
         throw 'Expected checksum refusal before RCON'
     }
     $case=Split-Path -Leaf $library
-    if($case -cin @('verified','verified-quotes','bad-quotes','missing-quotes','matching-helper','changed-startup','corrupt-save','missing-script','upgrade-success','upgrade-bad-cold','upgrade-no-host')){
+    if($case -cin @('verified','verified-quotes','bad-quotes','missing-quotes','matching-helper','changed-startup','corrupt-save','missing-script') -or $case -like 'upgrade-*'){
         [IO.File]::Copy((Join-Path $repo 'matching-checksum.log'),$logFile,$false)
         $stream=[IO.File]::Open($logFile,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::ReadWrite)
         $writer=[IO.StreamWriter]::new($stream)
@@ -591,7 +607,8 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
         for case in ("missing", "memory", "busy", "active-engine", "engine-started-during-staging",
                      "refused", "checksum", "occupied", "late-occupied",
                      "tampered-helper", "foreign-helper", "helper-race", "matching-helper", "verified",
-                     "changed-startup", "verified-quotes", "missing-quotes", "bad-quotes", "corrupt-save", "missing-script", "upgrade-success", "upgrade-bad-cold", "upgrade-no-host"):
+                     "changed-startup", "verified-quotes", "missing-quotes", "bad-quotes", "corrupt-save", "missing-script", "upgrade-success", "upgrade-bad-cold", "upgrade-no-host",
+                     "upgrade-extra-mod", "upgrade-wrong-version", "upgrade-wrong-engine", "upgrade-tampered-helper"):
             with self.subTest(case=case):
                 archives = root / case
                 archives.mkdir()
@@ -626,7 +643,11 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                     self.assertTrue(successor.is_file(), result.stderr)
                     self.assertEqual(successor.read_bytes(), (root / "sample-successor.zip").read_bytes())
                     self.assertTrue((output / "library-restored.txt").is_file())
-                    self.assertEqual([".mir-library.lock", "mod-list.json"], sorted(path.name for path in archives.iterdir()))
+                    expected_files = [".mir-library.lock", "mod-list.json"]
+                    if case == "upgrade-tampered-helper":
+                        self.assertEqual(foreign.read_bytes(), b"changed helper")
+                        expected_files.append(foreign.name)
+                    self.assertEqual(sorted(expected_files), sorted(path.name for path in archives.iterdir()))
                     self.assertEqual((archives / "mod-list.json").read_text(), "original controls")
                     if case == "upgrade-success":
                         self.assertEqual(result.returncode, 0, result.stderr)
@@ -635,7 +656,15 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                         self.assertEqual(receipt["cold_loads"], 2)
                     else:
                         self.assertNotEqual(result.returncode, 0)
-                        self.assertIn("no loaded game" if case == "upgrade-no-host" else "startup checksum", result.stderr)
+                        expected_reason = {
+                            "upgrade-bad-cold": "duplicate or invalid mod checksum",
+                            "upgrade-no-host": "no loaded game",
+                            "upgrade-extra-mod": "different row count",
+                            "upgrade-wrong-version": "differs from witness for more-infinite-research",
+                            "upgrade-wrong-engine": "save requires Factorio 2.0.77 but witness used 2.0.78",
+                            "upgrade-tampered-helper": "changed before cleanup",
+                        }
+                        self.assertIn(expected_reason[case], result.stderr)
                         self.assertTrue((output / "successor-helper/mir-worker-storage-preparation_0.1.0.zip").is_file())
                     continue
                 if case in ("verified", "verified-quotes", "matching-helper"):
