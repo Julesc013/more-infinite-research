@@ -498,6 +498,8 @@ python3 -B tools/verify_public_release.py --frozen <freeze-directory> --inventor
 
 Use `--maturity stable` for a qualified stable release.
 
+If delivery stops after the anonymous assets are verified, keep the receipt directory and staged files. Rerun the same command with `--resume` and the same `--receipt` after restoring a clean, synchronized primary checkout. It rechecks the public identity and the retained hashes before installation.
+
 ## Determinism and visual context
 
 Read [the architecture explainer](architecture.md) once, then only the relevant spec/diagram. For ordering, runtime, migration or package work, include [determinism](../spec/determinism.md) in the task packet. Do not supply all diagrams or old transcripts to every task.

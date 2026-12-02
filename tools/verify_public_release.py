@@ -221,7 +221,7 @@ def _frozen_inventory(frozen, inventory_sha256):
     return inventory
 
 
-def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prerelease, receipt):
+def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prerelease, receipt, *, resume=False):
     if not COMMIT.fullmatch(commit) or not SHA256.fullmatch(inventory_sha256) or release_id <= 0:
         raise ValueError("A full reviewed commit, frozen inventory digest and valid release ID are required")
     inventory_sha256 = inventory_sha256.lower()
@@ -236,16 +236,32 @@ def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prere
     if _git_text(primary, "rev-parse", commit + "^{tree}") != source["tree"]:
         raise ValueError("The reviewed tag commit differs from the frozen tree")
     notes, upload, notes_blob = _notes(primary, commit, title)
-    receipt.mkdir(parents=True, exist_ok=False)
+    checkpoint_path = receipt / "verified-download-stage.json"
+    release_binding = {"tag_commit": commit, "release_id": release_id, "prerelease": prerelease,
+                       "inventory_sha256": inventory_sha256}
+    checkpoint = None
+    if resume:
+        if (receipt / "anonymous-readback.json").exists():
+            raise ValueError("The receipt already records a completed delivery")
+        if not checkpoint_path.is_file():
+            raise ValueError("The receipt has no verified anonymous download checkpoint")
+        checkpoint = json.loads(checkpoint_path.read_bytes())
+        if not isinstance(checkpoint, dict) or checkpoint.get("release") != release_binding:
+            raise ValueError("The verified download checkpoint belongs to a different release")
+        observations = Path(tempfile.mkdtemp(prefix="resume-", dir=receipt))
+    else:
+        receipt.mkdir(parents=True, exist_ok=False)
+        observations = receipt
 
     def read_public(suffix):
-        ref = _public_metadata("git/ref/tags/" + tag, receipt, f"public-tag{suffix}.json")["object"]
+        ref = _public_metadata("git/ref/tags/" + tag, observations, f"public-tag{suffix}.json")["object"]
         target = ref
         if ref["type"] == "tag":
-            target = _public_metadata("git/tags/" + ref["sha"], receipt, f"public-tag-annotation{suffix}.json")["object"]
+            target = _public_metadata("git/tags/" + ref["sha"], observations,
+                                      f"public-tag-annotation{suffix}.json")["object"]
         if target["type"] != "commit" or target["sha"] != commit:
             raise ValueError("The public tag does not point to the reviewed commit")
-        public = _public_metadata(f"releases/{release_id}", receipt, f"public-release{suffix}.json")
+        public = _public_metadata(f"releases/{release_id}", observations, f"public-release{suffix}.json")
         if (public["id"], public["tag_name"], public["name"], public["draft"], public["prerelease"],
             public.get("immutable")) != (release_id, tag, title, False, prerelease, False) or not public["published_at"]:
             raise ValueError("The public release identity, maturity or state differs")
@@ -261,35 +277,62 @@ def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prere
     if dist.resolve() != dist:
         raise ValueError("Unexpected primary dist path")
     dist.mkdir(exist_ok=True)
-    stage = Path(tempfile.mkdtemp(prefix=f".{tag}-readback-", dir=dist))
+    stage_prefix = f".{tag}-readback-"
+    destination = dist / tag
     note_files = {"release-notes.md": notes, "upload-text.txt": upload}
-    try:
-        with ThreadPoolExecutor(max_workers=4) as workers:
-            verified = list(workers.map(
-                lambda name: _verified_asset(tag, assets[name], remote[name], stage), assets
-            ))
-        for name, data in note_files.items():
-            (stage / name).write_bytes(data)
-    except BaseException:
-        for name in (*assets, *note_files):
-            (stage / name).unlink(missing_ok=True)
-        stage.rmdir()
-        raise
+    identity_fields = ("id", "size", "state", "label", "browser_download_url", "digest")
+    asset_identity = {name: [remote[name].get(field) for field in identity_fields] for name in assets}
+    if resume:
+        leaf = checkpoint.get("stage")
+        if not isinstance(leaf, str) or not re.fullmatch(re.escape(stage_prefix) + r"[A-Za-z0-9_]+", leaf):
+            raise ValueError("The verified download checkpoint names an invalid staging directory")
+        stage = dist / leaf
+        if stage.resolve() != stage or destination.resolve() != destination:
+            raise ValueError("Unexpected staged or installed delivery path")
+        if checkpoint.get("tag_reference") != list(tag_reference) or checkpoint.get("assets") != asset_identity:
+            raise ValueError("The public tag or asset metadata changed since the anonymous download")
+        verified = [{"name": name, "id": remote[name]["id"], "bytes": row["bytes"],
+                     "sha256": row.get("archive_sha256", row.get("sha256"))} for name, row in assets.items()]
+    else:
+        stage = Path(tempfile.mkdtemp(prefix=stage_prefix, dir=dist))
+        try:
+            with ThreadPoolExecutor(max_workers=4) as workers:
+                verified = list(workers.map(
+                    lambda name: _verified_asset(tag, assets[name], remote[name], stage), assets
+                ))
+            for name, data in note_files.items():
+                (stage / name).write_bytes(data)
+        except BaseException:
+            for name in (*assets, *note_files):
+                (stage / name).unlink(missing_ok=True)
+            stage.rmdir()
+            raise
     files = {item["name"]: item["sha256"] for item in verified}
     files.update({name: release.digest(data) for name, data in note_files.items()})
+    retained = stage if stage.exists() else destination
     try:
+        if resume and _file_hashes(retained) != files:
+            raise ValueError("The retained download bytes differ from the verified inventory or notes")
         public, final_tag_reference, final_remote = read_public("-after")
         if final_tag_reference != tag_reference:
             raise ValueError("The public tag reference changed during verification")
-        identity_fields = ("id", "size", "state", "label", "browser_download_url", "digest")
         if any(remote[name].get(field) != final_remote[name].get(field)
                for name in assets for field in identity_fields):
             raise ValueError("The published asset metadata changed during verification")
+        if not resume:
+            with checkpoint_path.open("xb") as stream:
+                stream.write(release.canonical_json({"release": release_binding, "stage": stage.name,
+                                                     "tag_reference": tag_reference, "assets": asset_identity}))
         primary_head = _primary_revision(primary)
-    except (OSError, ValueError) as error:
-        raise ValueError(f"{error}. Verified downloads remain at {stage}") from error
-    destination = dist / tag
-    installed_files = _install(stage, destination, files)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        description = "Retained download files" if resume else "Verified downloads"
+        raise ValueError(f"{error}. {description} remain at {retained}") from error
+    if stage.exists():
+        installed_files = _install(stage, destination, files)
+    else:
+        installed_files = _file_hashes(destination)
+        if installed_files != files:
+            raise ValueError("The installed files differ from the verified delivery")
     result = {
         "tag": tag, "tag_commit": commit, "release_id": release_id, "release_url": public["html_url"],
         "prerelease": prerelease, "source_tree": source["tree"], "primary_head": primary_head,
@@ -298,7 +341,8 @@ def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prere
         "readback_tool_sha256": release.digest(Path(__file__).read_bytes()),
         "verified_assets": verified, "local_directory": str(destination), "local_file_sha256": installed_files,
     }
-    (receipt / "anonymous-readback.json").write_bytes(release.canonical_json(result))
+    with (receipt / "anonymous-readback.json").open("xb") as stream:
+        stream.write(release.canonical_json(result))
     return result
 
 
@@ -415,10 +459,11 @@ def main():
     parser.add_argument("--tag-commit", required=True)
     parser.add_argument("--release-id", type=int)
     parser.add_argument("--maturity", choices=("prerelease", "stable"))
-    parser.add_argument("--receipt", type=Path, help="New directory for the release readback")
+    parser.add_argument("--receipt", type=Path, help="Readback receipt directory, new unless resuming")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--draft", action="store_true", help="Verify an authenticated private draft without installing files")
     modes.add_argument("--promotion-only", action="store_true", help="Verify the current remote main and required checks before tagging")
+    modes.add_argument("--resume", action="store_true", help="Recheck and install downloads from an existing public readback checkpoint")
     args = parser.parse_args()
     if args.promotion_only:
         if not COMMIT.fullmatch(args.tag_commit):
@@ -439,7 +484,7 @@ def main():
         print(f"{result['tag']} private draft verified with {result['assets']} complete assets")
         return
     result = verify_delivery(args.primary, args.frozen, args.inventory_sha256, args.tag_commit,
-                             args.release_id, args.maturity == "prerelease", args.receipt)
+                             args.release_id, args.maturity == "prerelease", args.receipt, resume=args.resume)
     print(f"{result['tag']} verified anonymously and delivered {len(result['verified_assets'])} assets "
           f"and matching notes to {result['local_directory']}")
 

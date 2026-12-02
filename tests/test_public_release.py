@@ -43,6 +43,7 @@ class PublicReleaseTests(unittest.TestCase):
             for index, name in enumerate(("branch-policy", "verification-plan", "native-tooling-controls", "host-controls"), 1)
         ]
         self.status = b""
+        self.status_timeout = False
         self.direct_tag = {"type": "commit", "sha": self.commit}
         self.tag_object = self.direct_tag
         self.version = "5.0.21023"
@@ -89,6 +90,8 @@ class PublicReleaseTests(unittest.TestCase):
 
     def fake_git(self, primary, *args):
         self.assertEqual(primary, self.primary)
+        if args[0] == "status" and self.status_timeout:
+            raise readback.subprocess.TimeoutExpired(["git", *args], 30)
         return {
             ("rev-parse", self.commit + "^{tree}"): self.tree.encode(),
             ("show", f"{self.commit}:docs/release-notes.md"): self.notes,
@@ -117,12 +120,13 @@ class PublicReleaseTests(unittest.TestCase):
             return Response(json.dumps(metadata[endpoint]).encode())
         return Response(self.downloads[url.rsplit("/", 1)[1]])
 
-    def verify(self, prerelease=True):
-        self.run_number += 1
+    def verify(self, prerelease=True, *, resume=False):
+        if not resume:
+            self.run_number += 1
         receipt = self.frozen / f"receipt-{self.run_number}"
         with patch.object(readback, "_git", self.fake_git), patch.object(readback, "urlopen", self.fake_http):
             return readback.verify_delivery(self.primary, self.frozen, self.inventory_sha256, self.commit,
-                                            34, prerelease, receipt)
+                                            34, prerelease, receipt, resume=resume)
 
     def verify_draft(self, draft=True):
         self.public.update(draft=draft, published_at=None if draft else self.public["published_at"])
@@ -255,6 +259,48 @@ class PublicReleaseTests(unittest.TestCase):
         self.assertEqual({path.name: path.read_bytes() for path in self.destination.iterdir()},
                          {**self.assets, "release-notes.md": self.body, "upload-text.txt": self.upload})
         self.assertEqual(list(self.destination.parent.iterdir()), [self.destination])
+
+    def interrupt_delivery(self):
+        self.status_timeout = True
+        with self.assertRaisesRegex(ValueError, "timed out.*Verified downloads remain"):
+            self.verify()
+        self.status_timeout = False
+        self.requests.clear()
+        return next(self.destination.parent.glob(f".{self.tag}-readback-*"))
+
+    def test_resume_after_checkout_timeout_reuses_downloads(self):
+        stage = self.interrupt_delivery()
+        result = self.verify(resume=True)
+        self.assertTrue(all(url.startswith(readback.API) for url in self.requests))
+        self.assertEqual(len(result["verified_assets"]), len(self.assets))
+        self.assertEqual({path.name: path.read_bytes() for path in self.destination.iterdir()},
+                         {**self.assets, "release-notes.md": self.body, "upload-text.txt": self.upload})
+        self.assertFalse(stage.exists())
+
+    def test_resume_after_install_accepts_the_verified_destination(self):
+        stage = self.interrupt_delivery()
+        stage.rename(self.destination)
+        result = self.verify(resume=True)
+        self.assertTrue(all(url.startswith(readback.API) for url in self.requests))
+        self.assertEqual(result["local_directory"], str(self.destination))
+        self.assertEqual({path.name: path.read_bytes() for path in self.destination.iterdir()},
+                         {**self.assets, "release-notes.md": self.body, "upload-text.txt": self.upload})
+
+    def test_resume_rejects_tampered_staged_bytes(self):
+        stage = self.interrupt_delivery()
+        (stage / next(iter(self.assets))).write_bytes(b"fail")
+        with self.assertRaisesRegex(ValueError, "retained download bytes differ"):
+            self.verify(resume=True)
+        self.assert_no_asset_downloads()
+        self.assertTrue(stage.exists())
+
+    def test_resume_rejects_replaced_public_asset(self):
+        stage = self.interrupt_delivery()
+        self.public["assets"][0]["id"] += 500
+        with self.assertRaisesRegex(ValueError, "metadata changed since the anonymous download"):
+            self.verify(resume=True)
+        self.assert_no_asset_downloads()
+        self.assertTrue(stage.exists())
 
     def test_transient_failures_during_asset_download_retry_anonymously(self):
         url = self.public["assets"][0]["browser_download_url"]
