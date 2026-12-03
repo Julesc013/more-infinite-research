@@ -5,12 +5,13 @@ local INPUT_OBSERVER = script.active_mods["mir-fixture-mir5-library-native-input
 local MIR_533_BY_OBSERVER = {
   ["0.3.15"] = { ["2.0.77"] = "5.0.20033", ["2.1.25"] = "5.0.21033" },
   ["0.3.16"] = { ["2.1.24"] = "5.0.21033" },
+  ["0.3.18"] = { ["2.1.24"] = "5.0.21033" },
 }
 local candidate_dependencies = MIR_533_BY_OBSERVER[INPUT_OBSERVER]
 local INPUT_533 = candidate_dependencies ~= nil
 local MIR_533 = INPUT_533 and candidate_dependencies[script.active_mods.base]
 local EXACT_533 = MIR_533 and script.active_mods["more-infinite-research"] == MIR_533
-local SETTINGS_API = INPUT_OBSERVER=="0.3.10" or INPUT_OBSERVER=="0.3.11" or INPUT_OBSERVER=="0.3.12" or INPUT_OBSERVER=="0.3.13" or INPUT_OBSERVER=="0.3.14"
+local SETTINGS_API = INPUT_OBSERVER=="0.3.10" or INPUT_OBSERVER=="0.3.11" or INPUT_OBSERVER=="0.3.12" or INPUT_OBSERVER=="0.3.13" or INPUT_OBSERVER=="0.3.14" or INPUT_OBSERVER=="0.3.18"
 local settings_probe = SETTINGS_API and require("legacy-settings-search")
 local SETTINGS_STAGES = {"research", "settings-options-baseline", "settings-options-repair",
   "settings-options-retained-default", "settings-options-no-match", "restore-settings-options-empty", "restore-research"}

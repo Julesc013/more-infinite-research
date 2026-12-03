@@ -3433,10 +3433,41 @@ function M.default_owner_on_force_created(event)
   return M.apply_default_owner_transfer(M.plan_default_owner_transfer(nil, nil, false, {created_force=event.force.index}))
 end
 
+local function clear_parked_provider_force(saved, index)
+  saved.forces[index] = nil
+  if next(saved.forces) == nil then storage[REMOVAL_KEY] = nil end
+end
+
+local function retire_parked_provider_force(index, name, reset_force)
+  local saved = storage[REMOVAL_KEY]
+  local pending = type(saved) == "table" and saved.schema == 2 and type(saved.forces) == "table" and saved.forces[index]
+  if not pending then return false end
+  if type(pending) ~= "table" or type(name) ~= "string" or name == "" or pending.name ~= name then
+    recover_error("parked provider research does not match the affected force identity")
+  end
+  if reset_force then
+    if type(pending.technologies) ~= "table" then recover_error("parked provider research has no work record") end
+    local queue = snapshot(reset_force, recovery.id)
+    for id in pairs(pending.technologies) do
+      local prototype = native_prototype(id)
+      local frame = snapshot(reset_force, id, queue)
+      if not prototype or frame.next_level ~= prototype.level or frame.researched or frame.allowance ~= 0 then
+        recover_error("force reset retained parked provider work: " .. id)
+      end
+    end
+  end
+  if storage[REMOVAL_KEY] ~= saved or saved.forces[index] ~= pending then
+    recover_error("parked provider research changed during force retirement")
+  end
+  clear_parked_provider_force(saved, index)
+  return true
+end
+
 function M.default_owner_on_force_reset(event)
   local state = owner_record()
   local force = event and event.force
-  if not state or state.kind == "provider-retired" or not force then return false end
+  if not state or not force then return false end
+  if state.kind == "provider-retired" then return retire_parked_provider_force(force.index, force.name, force) end
   local archive = detached_provider_archive_for_force(force.index, force.name)
   -- The reset event follows the native reset. Retire the archived research
   -- only when the reset also cleared its native provider credit.
@@ -3501,8 +3532,13 @@ end
 
 function M.default_owner_on_forces_merged(event)
   local state = owner_record()
-  if not state or state.kind == "provider-retired" or not event or not event.destination then return false end
+  if not state or not event or not event.destination then return false end
   local destination, source_index = event.destination, event.source_index
+  if state.kind == "provider-retired" then
+    if not integer(source_index) or source_index == destination.index then return false end
+    -- Factorio destroyed the source and kept the destination's research.
+    return retire_parked_provider_force(source_index, event.source_name)
+  end
   if not integer(source_index) or source_index == destination.index or not state.forces[source_index]
       or not state.forces[destination.index] then recover_error("default native merge has unknown force identity") end
   local archive = detached_provider_archive_for_force(source_index, event.source_name)
@@ -3804,8 +3840,7 @@ local function resume_provider_queue(force, route, before_apply)
   if storage[REMOVAL_KEY] ~= saved or saved.forces[force.index] ~= pending or not equal_plain(pending, admitted) then
     recover_error("parked provider research history changed during resumption; reload the original copy")
   end
-  saved.forces[force.index] = nil
-  if next(saved.forces) == nil then storage[REMOVAL_KEY] = nil end
+  clear_parked_provider_force(saved, force.index)
   return true, "Restored the parked provider research queue."
 end
 

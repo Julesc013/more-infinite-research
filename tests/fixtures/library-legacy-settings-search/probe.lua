@@ -55,11 +55,14 @@ end
 
 local function count_from(label, list_count)
   local caption = label.caption
+  local parameter = type(caption) == "table" and caption[2]
+  -- Factorio converts numeric LocalisedString parameters to text.
+  local count = type(parameter) == "string" and parameter:match("^%d+$") and tonumber(parameter) or parameter
   if type(caption) ~= "table" or caption[1] ~= "mir-browser.settings-count"
-      or not whole(caption[2], 0, MAX_SETTING_DESCRIPTORS) or caption[2] ~= list_count then
-    fail("settings count differs")
+      or not whole(count, 0, MAX_SETTING_DESCRIPTORS) or count ~= list_count then
+    fail("settings count differs: parameter=" .. tostring(parameter) .. ", list=" .. tostring(list_count))
   end
-  return caption[2], caption
+  return count, caption
 end
 
 local function scope_from(label)

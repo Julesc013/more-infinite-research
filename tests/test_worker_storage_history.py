@@ -3731,19 +3731,21 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
 
     # Model the native frame after an explicit LuaForce.reset(). The native
     # replay separately witnesses the engine clearing the affected force.
-    ABSENT_NATIVE_RESET = r'''
+    NATIVE_FORCE_RESET = r'''
       local function native_reset(force, keep_credit)
-        for _,id in ipairs{CANONICAL,ORDINARY,HEAD,ID,CREDIT}do
-          if id~=CREDIT or not keep_credit then
-            local technology,prototype=force.technologies[id],prototypes.technology[id]
+        force.research_queue={};force.research_progress=0
+        for _,id in ipairs{CANONICAL,ORDINARY,HEAD,ID,CREDIT,tier5,tier6}do
+          local prototype=prototypes.technology[id]
+          if prototype and (id~=CREDIT or not keep_credit) then
+            local technology=force.technologies[id]
             technology.level=prototype.level
             technology.researched=false
             technology.saved_progress=0
-            technology.enabled=prototype.enabled
-            technology.visible_when_disabled=prototype.visible_when_disabled
+            technology.enabled=prototype.enabled == true
+            technology.visible_when_disabled=prototype.visible_when_disabled == true
           end
         end
-        force.research_queue={};force.research_progress=0;foreign_bonus[force.index]=0
+        foreign_bonus[force.index]=0
         history.on_force_reset{force=force}
       end
     '''
@@ -3751,7 +3753,7 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
     def test_provider_return_after_explicit_force_reset_preserves_the_other_force(self):
         for name in ("player", "detached"):
             with self.subTest(force=name):
-                lua=self.returned_provider_world(self.ABSENT_NATIVE_RESET + f'\nreset_name="{name}"\n' + r'''
+                lua=self.returned_provider_world(self.NATIVE_FORCE_RESET + f'\nreset_name="{name}"\n' + r'''
                   local affected=game.forces[reset_name]
                   local other=reset_name=="player" and detached or player
                   local before,archive=frame(other),storage[removal_key]
@@ -3786,7 +3788,7 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
     def test_provider_reset_requires_the_same_force_and_no_surviving_credit(self):
         for opponent in ("retained-credit", "reused-index"):
             with self.subTest(opponent=opponent):
-                self.returned_provider_world(self.ABSENT_NATIVE_RESET + f'\nlocal opponent="{opponent}"\n' + r'''
+                self.returned_provider_world(self.NATIVE_FORCE_RESET + f'\nlocal opponent="{opponent}"\n' + r'''
                   native_reset(detached,opponent=="retained-credit")
                   local archive=storage[removal_key]
                   if opponent=="reused-index" then archive.forces[detached.index].name="another-force" end
@@ -3933,7 +3935,7 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
     def test_provider_return_revalidates_archived_and_reset_forces_before_their_writes(self):
         for reset in (False, True):
             with self.subTest(reset=reset):
-                during_absence = self.ABSENT_NATIVE_RESET + r'''
+                during_absence = self.NATIVE_FORCE_RESET + r'''
                   native_reset(detached)
                   assert(history.default_owner_on_force_reset{force=detached})
                 ''' if reset else None
@@ -3985,20 +3987,36 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(child.enabled and child.research_unit_count == 1518 and not parent.researched)
         ''')
 
-    def test_provider_return_retains_work_waiting_for_a_provider_prerequisite(self):
+    def parked_provider_world(self, park_detached=False):
         lua = self.returned_provider_world()
+        lua.globals().park_detached = park_detached
         lua.execute(r'''
-          local prerequisite={name="provider-unlock",researched=false}
+          -- Finite provider data disables the ordinary owner and its debit prototype.
+          for _,id in ipairs{ORDINARY,HEAD} do
+            local prototype=prototypes.technology[id]
+            prototype.enabled,prototype.visible_when_disabled=false,false
+          end
+          prerequisite={name="provider-unlock",researched=false}
           local prerequisites=player.technologies[tier5].prerequisites or {}
           prerequisites[prerequisite.name]=prerequisite
           player.technologies[tier5].prerequisites=prerequisites
           player.technologies[tier6].prerequisites={player.technologies[tier5]}
           local archived = archived_removal.forces[player.index]
           archived.queue[#archived.queue+1], archived.queued_saved[tier6] = tier6, 0
+          if park_detached then
+            local other=archived_removal.forces[detached.index]
+            other.queue[#other.queue+1], other.queued_saved[tier6] = tier6, .3125
+            detached.technologies[tier6].prerequisites={prerequisite}
+          end
           writes=0
           local plan, legacy=delegate(return_event,provider_route(5))
           assert(writes==0 and storage[removal_key]==archived_removal)
           assert(history.default_owner_apply(plan));history.apply(legacy)
+        ''')
+        return lua
+
+    def test_provider_return_retains_work_waiting_for_a_provider_prerequisite(self):
+        self.parked_provider_world().execute(r'''
           assert(player.current_research.name==OTHER and player.research_progress==.41 and #player.research_queue==1)
           assert(player.technologies[tier5].saved_progress==.1875 and player.technologies[tier5].research_unit_count==1012)
           assert(storage[removal_key] and not prerequisite.researched)
@@ -4013,6 +4031,68 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(#player.research_queue==3 and player.research_queue[2].name==tier5 and player.research_queue[3].name==tier6)
           assert(player.technologies[tier5].saved_progress==.1875 and player.technologies[tier5].research_unit_count==1012)
           assert(player.technologies[tier6].enabled and player.technologies[tier6].research_unit_count==1518)
+        ''')
+
+    def test_provider_force_reset_retires_only_work_actually_reset(self):
+        self.parked_provider_world(park_detached=True).execute(self.NATIVE_FORCE_RESET + r'''
+          local saved=storage[removal_key]
+          local own, other=saved.forces[player.index], saved.forces[detached.index]
+          local other_frame=frame(detached)
+          assert(saved.schema==2 and own.technologies[tier5].saved_progress==.1875)
+          assert(other.technologies[tier6].saved_progress==.3125)
+
+          native_reset(uninvested)
+          writes=0
+          assert(not history.default_owner_on_force_reset{force=uninvested})
+          assert(writes==0 and saved.forces[player.index]==own and saved.forces[detached.index]==other)
+
+          native_reset(player)
+          writes=0
+          assert(history.default_owner_on_force_reset{force=player}, "reset left the parked provider record behind")
+          assert(writes==0 and saved.forces[player.index]==nil and saved.forces[detached.index]==other)
+          assert(same(frame(detached),other_frame) and detached.technologies[tier6].saved_progress==.3125)
+          local ok, failure=pcall(history.default_owner_on_force_reset,{force=detached})
+          assert(not ok and tostring(failure):find("force reset retained parked provider work",1,true), tostring(failure))
+          assert(writes==0 and saved.forces[detached.index]==other)
+          history.on_load();history.default_owner_on_load()
+          native_reset(detached)
+          writes=0
+          assert(history.default_owner_on_force_reset{force=detached})
+          assert(writes==0 and storage[removal_key]==nil, "reset left a stale removal block")
+          assert(history.command({parameter="prepare-removal"},provider_route(5)), messages[#messages])
+          assert(storage[removal_key].schema==1)
+        ''')
+
+    def test_provider_force_merge_retires_the_source_and_keeps_the_destination(self):
+        self.parked_provider_world(park_detached=True).execute(r'''
+          local saved=storage[removal_key]
+          local source, destination=saved.forces[detached.index], saved.forces[player.index]
+          assert(source.technologies[tier6].saved_progress==.3125)
+          assert(destination.technologies[tier5].saved_progress==.1875)
+          local destination_frame=frame(player)
+          local event={source_index=detached.index,source_name=detached.name,destination=player}
+          game.forces.detached=nil
+          writes=0
+          local ok, retired=pcall(history.default_owner_on_forces_merged,{
+            source_index=event.source_index,source_name="reused-index",destination=player})
+          assert(not ok or not retired)
+          assert(writes==0 and saved.forces[event.source_index]==source)
+          history.on_forces_merged(event)
+          local replacement=setmetatable({index=event.source_index,name=event.source_name},{
+            __index=function() error("parked retirement inspected the replacement force") end,
+            __newindex=function() error("parked retirement changed the replacement force") end,
+          })
+          game.forces.detached=replacement
+          assert(history.default_owner_on_forces_merged(event), "merge left the source's parked provider record behind")
+          assert(writes==0 and game.forces.detached==replacement)
+          assert(saved.forces[event.source_index]==nil and saved.forces[player.index]==destination)
+          assert(same(frame(player),destination_frame) and player.technologies[tier5].saved_progress==.1875)
+          game.forces.detached=nil
+          history.on_load();history.default_owner_on_load()
+          prerequisite.researched=true
+          assert(history.command({parameter="resume player"},provider_route(5)))
+          assert(storage[removal_key]==nil and player.current_research.name==OTHER and player.research_progress==.41)
+          assert(player.technologies[tier5].saved_progress==.1875 and player.research_queue[2].name==tier5)
         ''')
 
     def test_provider_return_parks_the_active_fraction_when_only_its_prerequisite_is_missing(self):
