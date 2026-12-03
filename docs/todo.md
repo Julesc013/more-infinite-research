@@ -77,7 +77,7 @@ Gunmetal finished the [5.0.37 Library timing comparison](progress.md#current-503
 
 Gunmetal passed the [one-command Space Exploration recovery](progress.md#staged-5037-space-exploration-recovery) and [ordinary lab payment with two gameplay cold loads](progress.md#ordinary-lab-payment-after-5037-space-exploration-recovery) on published 5.0.37. The retained successor preserved the 200 paid units at their 10,251-unit price, queue and unrelated effects through the controlled worker-price case. Carry this result into the stable freeze review.
 
-Aero 15X owns review of the [German Library search timing miss](progress.md#current-5037-library-timing-assignment) using the retired run's retained inputs and observations. Black Glass holds the verified archive. Compare the matched query, translation state and result rows first. The paired fixture checks the submitted query and a selected result. Use a focused native search and render diagnostic to capture complete ordered results and translation readiness if the retained observations leave either unclear. Keep the full timing verdict open until a qualified run passes the declared checks.
+Aero 15X owns review of the [split Library timing observations](progress.md#split-library-search-opens-on-published-5037). Black Glass holds the archive. The matched query and one selected row survived both arms. Profile translation and row construction separately from GUI updates inside the German-targeted open. Gunmetal runs that bounded probe under the same one-job policy. Keep the [full timing verdict](progress.md#current-5037-library-timing-assignment) open until an exact candidate passes the declared checks.
 
 ### Black Glass preparation custody
 
