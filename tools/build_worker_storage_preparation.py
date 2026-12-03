@@ -21,6 +21,7 @@ NATIVE_QUEUE = "research/native_research_queue.lua"
 CREDIT_CONTRACTS = "research/native_credit_contracts.lua"
 WORKER_CONTRACT = "research/worker_storage_contract.lua"
 SPACE_AGE_MODS = ("base", "elevated-rails", "quality", "recycler", "space-age")
+PY_COAL_MODS = {"pycoalprocessing": "3.0.44", "pycoalprocessinggraphics": "3.0.9", "pypostprocessing": "3.0.42"}
 RECIPE_WORK = "mir-prepared-recipe-work"
 
 
@@ -99,13 +100,21 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
     if engine == "2.0.77" and mir == "4.7.20002" and selection.get("space-exploration") == "0.7.57":
         factorio_version = "2.0"
         dependencies = ["base = 2.0.77", "more-infinite-research >= 4.7.20002", "space-exploration = 0.7.57"]
+    elif (engine == "2.0.77" and mir == "4.7.20002" and selection.get("base") == engine
+          and "space-exploration" not in selection
+          and all(selection.get(name) == version for name, version in PY_COAL_MODS.items())):
+        if previous_formula is not None:
+            raise ValueError("previous-formula preparation is available only for Space Exploration on Factorio 2.0.77")
+        factorio_version = "2.0"
+        dependencies = ["base = 2.0.77", "more-infinite-research >= 4.7.20002"]
+        dependencies.extend(f"{name} = {version}" for name, version in PY_COAL_MODS.items())
     elif (engine in ("2.1.24", "2.1.25") and mir == "4.7.21003"
           and "space-exploration" not in selection
           and all(selection.get(name) == engine for name in SPACE_AGE_MODS)):
         if previous_formula is not None:
             raise ValueError("previous-formula preparation is available only for Space Exploration on Factorio 2.0.77")
         if recipe_work is not None:
-            raise ValueError("recipe work preparation is available only for Space Exploration on Factorio 2.0.77")
+            raise ValueError("recipe work preparation is available only for supported Factorio 2.0.77 predecessors")
         factorio_version = "2.1"
         # Let the original 2.1.24 helper load on 2.1.25. The saved profile and
         # MIR's checkpoint reader still require the exact synchronized patch.
@@ -113,7 +122,7 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         dependencies = [f"{name} {operator} {engine}" for name in SPACE_AGE_MODS]
         dependencies.append("more-infinite-research >= 4.7.21003")
     else:
-        raise ValueError("expected the published MIR 4.7.20002 Space Exploration predecessor on Factorio 2.0.77 "
+        raise ValueError("expected the published MIR 4.7.20002 Space Exploration or exact Py Coal predecessor on Factorio 2.0.77 "
                          "or MIR 4.7.21003 with synchronized official Space Age mods on Factorio 2.1.24 or 2.1.25")
     if NAME in selection:
         raise ValueError("start with the original save before worker preparation")

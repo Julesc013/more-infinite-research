@@ -793,8 +793,11 @@ local function unknown_paid_mask(event, force, observation, queued, current, can
     "startup_changed=" .. value(startup_changed),
     "ledger=" .. (current and "present" or "absent"), "family_history=absent",
   }
+  local guide = checkpoint.legacy_recipe_profile(active) == "published472-py-coal"
+    and "Preparing a Py Coal save" or "Preparing a Space Exploration save"
   local recovery = can_prepare
-    and "Keep the original save. Follow Preparing a Space Exploration save in the MIR support guide to capture recipe research on a copy with the original mods and startup settings before upgrading."
+    and ("Keep the original save. Follow " .. guide .. " in the MIR support guide to capture recipe research"
+      .. " on a copy with the original mods and startup settings before upgrading.")
     or "Restore the original save and inputs. An independently known historical mask is required."
   family_failure("unknown first paid mask. " .. recovery .. " [" .. table.concat(fields, " ") .. "]")
 end
@@ -961,15 +964,13 @@ local function legacy_family_context(event)
     end
   end
   local beta_base = beta_origin and (same_inputs and plain_base or beta_added_base or beta_patch24)
-  local se_version = active["space-exploration"]
-  local se_change = type(changes) == "table" and changes["space-exploration"]
-  local old_se = se_change == nil and se_version or type(se_change) == "table" and se_change.old_version
-  local legacy_se = f200_destination and old == "4.7.20002" and active.base == "2.0.77" and old_se == "0.7.57"
+  local legacy_recipe = f200_destination and old == checkpoint.legacy_mir
+    and checkpoint.legacy_recipe_profile(active, changes) ~= nil
   return {beta_base=beta_base, beta_unchanged=beta_unchanged, m4_base=m4_base,
     beta_added_base=beta_added_base,
     data_only_base=data_only_base, base_paid_recipes=data_only_base or m4_base and m4_mask
       or beta_base and PUBLISHED_BASE_RECIPES,
-    legacy_se=legacy_se, prepared_legacy=legacy_se and unchanged and se_version == "0.7.57",
+    legacy_recipe=legacy_recipe, prepared_legacy=legacy_recipe and unchanged,
     sif502=old == "5.0.20002" and previous_sif,
     sif473=unchanged and previous_sif and (old == "4.7.20002" or old == "4.7.20003")}
 end
@@ -1287,9 +1288,9 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
               and (observation.completed > 0 or invested_count > 0) then
             family_failure("unproven investment in a family absent from the published data-only source")
           end
-          -- The legacy Space Exploration checkpoint verifies the price of
+          -- The legacy recipe checkpoint verifies the price of
           -- unfinished public work, including research at the first level.
-          local needs_history = invested_count > 0 and (observation.private or context.legacy_se)
+          local needs_history = invested_count > 0 and (observation.private or context.legacy_recipe)
           if fresh or observation.completed == 0 and not needs_history then prior_included = observation.included
           elseif context.sif502 or context.sif473 and observation.private then
             if not complete_sif_checked then

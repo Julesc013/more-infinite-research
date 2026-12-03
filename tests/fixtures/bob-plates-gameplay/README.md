@@ -1,0 +1,11 @@
+# Bob Plates Base-only Bronze native witness
+
+This private Factorio 2.1.23 fixture uses the exact Base-only Bob Plates selection from [the q097 profile](../../profiles/popular-bobplates-base-f210-2123.json). Independently captured q097 published MIR 4.7.21003 Bronze rows and upstream route facts are in [the existing facts archive](../bob-plates-f210-captured-facts.json.gz). The ordinary electric mixing furnace and its native crafting speed of 2 come from `bobplates_3.0.2.zip`, member `bobplates/prototypes/entity/entities.lua`.
+
+On a fresh map the fixture checks both Bronze research identities, their prerequisites, science, formulas, 30-second research time and 2% native effect per level. It grants only the three named non-MIR prerequisites, then an ordinary lab completes the three finite levels and level four of the continuation using 3,000 automation and 1,600 utility science packs. Test power and a temporary force laboratory-speed stimulus bound the execution. The stimulus is restored before saving. Research prices, time, recipes and entity prototypes remain unchanged.
+
+The same module-free native electric mixing furnace makes 30 Bronze crafts before and after research with 90 copper plates and 60 tin plates per arm. The fixture requires 150 output before, 160 after, a native 8% recipe bonus and a final productivity remainder of 0.4. The final save preserves both research levels, payment observations, an empty queue and the machine state. Each fresh reload observes that saved state and emits its own result marker.
+
+Compose a private default-settings execution profile from the q097 profile and select the exact candidate MIR archive plus this fixture version `0.1.0`. Pin the actual Linux headless 2.1.23 binary, each selected archive, and the observer archive whose members match the retained observer source. Use the existing `tools/Invoke-NativeFixture.ps1` dispatcher path with `-CaseName bob-plates-gameplay -Headless`, both fixture source paths, the active-mods observer, the exact MIR archive SHA-256 and an admitted Linux storage plan. The runner opens `mir5-native-complete.zip` in two separate cold processes.
+
+This case targets fresh Base-only Bronze gameplay after shared material validation. The Space Age selection, wider catalogue gameplay, historical saves and release acceptance require their own evidence.

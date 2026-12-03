@@ -3755,6 +3755,11 @@
             "captures": 64
           },
           "remaining_verification": "The Factorio 2.0 interaction matrix, other listed lifecycle and detail cases, paired UI timing and retained memory keep their own acceptance requirements. The historical and stable gates remain open."
+        },
+        {
+          "id": "public533-bilingual-availability-input",
+          "evidence": "docs/progress.md#published-5033-bilingual-availability-input",
+          "scope": "The published Factorio 2.1 package passed the 30-step bilingual Availability replay at 75 percent scale. Wheel movement, return to the prior offset, filtering, preserved force state and shared-library restoration were independently checked on the 19-archive Bob profile. Keep the separate family selection and remaining interaction verdicts."
         }
       ],
       "test_subjects": [
@@ -3766,7 +3771,7 @@
         "The delivered live recipe productivity/current-maximum/saturation detail is restored in this bounded correction, with authored locale values and read-only selected native facts. Independent integration review and affected native/package/performance acceptance remain open."
       ],
       "remaining_qualification": [
-        "Bind the passing governed Linux comparison of 32 calibration controls, 32 scored endpoints and six retained-memory comparisons to the final Factorio 2.0 package. Qualify applicable Windows performance and remaining save-load and churn paths. Preserve the earlier R02 timing diagnostics and five adverse same-published memory controls in their original scope. See docs/progress.md#scored-linux-comparison-on-the-current-library-package.",
+        "The published 5.0.33 Factorio 2.0 ZIP passed the governed Linux comparison of 32 calibration controls, 32 scored endpoints and six retained-memory comparisons. Finish remaining save-load and churn paths. Keep Windows performance separately scoped. Preserve the earlier R02 timing diagnostics and five adverse same-published memory controls in their original scope. See docs/progress.md#published-5033-library-timing-and-retained-memory.",
         "Preserve documented locale fallback/visual limits;the named Space Age native-laboratory explanation and Base absence rows are now observed in the exact corrected7b0 client cases above. This does not establish arbitrary third-party translation quality.",
         "Qualify the accepted1026/1027 Library corrections on the final coherent F200/F210 player packages: actual Esc/E close and dragging/location retention, foreign GUI focus during asynchronous refresh, vanished-root subscription retirement and removed-player translation resumption. Preserve earlier client receipts at their original inputs.",
         "Earned or persisted private selections/queue state and foreign hidden-row inspection still require affected native cases. Fresh F2001D45 and F2102DDD zero-credit private visibility/action/native-state checks now pass;do not relabel them as positive imported credit or paired timing evidence.",
@@ -7544,6 +7549,12 @@
           "evidence": "spec/evidence/candidate524-same-edition-save-frontier.json",
           "related_record": "CONT-11 public524-nine-same-edition-save-upgrades",
           "scope": "All nine supported targets have a named save-upgrade result on the exact published 5.0.24 ZIPs. The separate Factorio 0.18.47 experimental load smoke awaits its engine. Additional settings, DLC and mod closures retain their individual qualification scopes."
+        },
+        {
+          "id": "public533-nine-named-minimum-engine-upgrades",
+          "evidence": "docs/progress.md#named-minimum-engine-upgrades-on-published-5033",
+          "related_record": "CONT-13 public524-nine-same-edition-save-upgrade-applicability",
+          "scope": "Seven named historical same-edition checkpoints carry forward through archive identity or checked consumed-input correspondence. The exact published Factorio 2.0.77 and 2.1.23 ZIPs passed both protected Base routes and two cold loads on each engine. The Factorio 2.1 replay also completed saved work in an ordinary lab. Additional profiles, earlier engine journeys, and experimental F018 keep their separate verdicts."
         }
       ],
       "test_subjects": [
@@ -7552,7 +7563,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Use the exact 5.0.24 named upgrade and cold-load evidence for all nine supported editions. Review its applicability to any later candidate and finish the affected edition-native scopes. Preserve the experimental F018 metadata and load-smoke limit.",
+        "Retain the named upgrade and cold-load evidence for all nine supported editions on 5.0.24 and its checked applicability or replay on published 5.0.33. Check any later candidate's consumed input changes. Preserve the experimental F018 metadata and load-smoke limit.",
         "Extend the exact Factorio 2.0.77 and 2.1.23 Base observations to the remaining admitted profile and state changes. Retain the seven reduced-edition obligations and the original named-route evidence.",
         "Close the affected named engine/provider/preference and public-beta-to-successor checks under the existing finite migration matrix. Unselected adjacent/DLC/provider axes remain unverified without a support claim, not additional campaigns or passed routes."
       ],
@@ -8551,6 +8562,11 @@
             "spec/evidence/science-default-catalogue-chain.json"
           ],
           "scope": "Fresh historical and modern data/settings receipts are bounded evidence, not final-candidate qualification."
+        },
+        {
+          "id": "public533-anonymous-release-and-primary-custody",
+          "evidence": "docs/progress.md#published-5033-beta",
+          "scope": "The published GitHub prerelease's 17 player ZIPs and two checksum files passed anonymous readback. The identical files and tagged notes reached the clean primary checkout. Preserve the tagged source, release identity, exact hashes and matching local copies. A later stable release requires its own reviewed verdict and delivery receipt."
         }
       ],
       "test_subjects": [
@@ -8575,7 +8591,7 @@
     ],
     "scope": "Reconcile this named science-binding delta explicitly. Older broad comparisons retain their exact predecessor/package/source scope; reuse requires a reviewed unaffected-input argument, not relabelling as4.7.3 execution."
   },
-  "current_delivery_progress": "docs/progress.md#current-release-and-qualification-2026-11-28",
+  "current_delivery_progress": "docs/progress.md#published-5033-beta",
   "current_candidate": {
     "status": "retained-historical-checkpoint",
     "source": "0b20bc472562ee22cb32393afab29f2a43c0c8ec",
