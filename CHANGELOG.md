@@ -4,6 +4,14 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.36] - 2026-12-03
+
+### Bugfixes
+
+- Recover Ferrum worker cargo preparations left behind by earlier force merges.
+- Preserve the receiving force's cargo bonus, paid research and queue through Ferrum removal and return.
+- Handle Factorio 2.1 restoring the enabled flag on a retired worker research holder during prepared Ferrum removal.
+
 ## [5.0.35] - 2026-12-03
 
 ### Bugfixes

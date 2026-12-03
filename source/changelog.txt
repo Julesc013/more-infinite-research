@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.36
+Date: 2026-12-03
+
+  Bugfixes:
+
+    - Recover Ferrum worker cargo preparations left behind by earlier force merges.
+    - Preserve the receiving force's cargo bonus, paid research and queue through Ferrum removal and return.
+    - Handle Factorio 2.1 restoring the enabled flag on a retired worker research holder during prepared Ferrum removal.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.35
 Date: 2026-12-03
 
