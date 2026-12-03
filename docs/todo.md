@@ -18,7 +18,7 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Next GitHub beta
 
-The [5.0.35 candidate](https://github.com/Julesc013/more-infinite-research/pull/2908) carries the merged parked worker recovery fix. Gunmetal passed the [versioned Factorio 2.1 Ferrum route and direct upgrade from 5.0.34](progress.md#mir-5035-qualification). Complete the Factorio 2.0 affected provider replay and bind the selected older-release upgrade evidence. Aero 15X reviews which retained outcomes still apply. Black Glass keeps the primary checkout and verified deliveries in custody. The coordinator owns the exact freeze, checked promotion and Linux publication.
+The [5.0.35 candidate](https://github.com/Julesc013/more-infinite-research/pull/2908) carries the merged parked worker recovery fix. Gunmetal passed the [affected Ferrum routes on both modern engines and the direct Factorio 2.1 upgrade from 5.0.34](progress.md#mir-5035-qualification). Aero 15X reviews the exact package binding and the older-release upgrade evidence. Black Glass keeps the primary checkout and verified deliveries in custody. The coordinator owns the exact freeze, checked promotion and Linux publication.
 
 [5.0.34 shipped on GitHub](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.34) at 16:31 AEDT on 3 December. The [delivery readback](progress.md#published-5034-beta) verified all 19 public assets and the matching primary delivery. Gunmetal qualified the supported Py Coal preparation route and the Base Bronze crafting replay on the versioned ZIPs. Keep the documented Py Coal scope, the original player reports and the remaining stable work in their existing records.
 
