@@ -328,6 +328,8 @@ The command checks the saved mod versions before reserving resources for Factori
 
 On Factorio 2.0.77 with Space Exploration 0.7.57, run the same command against the untouched MIR 4.7.20002 save. Add `-UpgradeArchive path/to/more-infinite-research_5.0.20033.zip` and `-UpgradeArchiveSha256 <sha256 from SHA256SUMS.txt>`, and choose a fresh output directory. The command prepares the old research under the original mod versions, loads a copy under MIR 5.0.20033, then verifies the saved mod roster and startup settings through two fresh loads. A successful result reports `upgraded` and names `successor_save`, `archive` and `startup_settings`. Use those three files with MIR 5.0.20033 and the same add-ons. Keep the original save and the original mod ZIPs.
 
+For the verified older-price worker cargo route on Linux, use `v5.0.37` in the sparse checkout command above. Pass `more-infinite-research_5.0.20037.zip` and its SHA-256 from the same release, leaving the original add-on selection intact. Use the generated successor, helper and startup settings together with MIR 5.0.20037. Keep the helper enabled through the remaining paid worker research. [5.0.37 downloads](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.37) · [Ordinary lab and cold-load evidence](progress.md#ordinary-lab-payment-after-5037-space-exploration-recovery)
+
 For the supported Py Coal upgrade, use the same command with the Factorio 2.0 ZIP, checksum and preparation tool from the release that includes Py Coal recovery. Start with the old save and keep the original mod selection and startup settings through the first upgraded save. [Py Coal recovery scope](support.md#preparing-a-py-coal-save)
 
 For a prepared Space Age save, keep the original Factorio patch or move from 2.1.24 to 2.1.25 with all five official mods updated together. If an older helper requires 2.1.24 exactly, prepare again from the untouched original with the current command. Keep the original third-party add-ons and worker settings on the first MIR5 load. The worker checkpoint still needs its original research terms, bonuses, progress and queue to agree with the loaded copy.
@@ -340,7 +342,7 @@ When a development build uses a separate technology to retain the old recipe ter
 
 ### Manual preparation
 
-The steps below use the preparation tools in the current checkout. The pinned commit offered above is for the published 5.0.32 recovery.
+The steps below use the preparation tools in the selected checkout.
 
 If the old startup log is missing, run `python3 -B tools/read_save_mod_checksums.py <save.zip> --list-saved-mods`. Use the saved versions to locate the old archives, then start Factorio with that selection and the original startup settings. Check the new startup log against the untouched save before loading the predecessor. The roster includes saved data checksums for comparison. Archive bytes, startup settings and old research effects still require their own verification.
 
