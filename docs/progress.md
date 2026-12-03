@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-03
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -18,11 +18,9 @@ The [completion plan](implementation/mir5-completion-plan.md) defines the consol
 
 ## Published 5.0.34 beta
 
-GitHub prerelease `467296821` was published at 16:31:14 AEDT on 3 December 2026. Its tag points to checked `main` `835c5644875e8a6d3a4efeb694fc008287d2b37f` on the `v5.0.33` release history. The complete tree `c7908826b6fb106546c96c0bac9af7b8898d8492` matches the Linux freeze and checked `dev`. All four post-merge checks passed. The authenticated draft and both release-administration probes passed. [GitHub prerelease](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.34) · [Checked promotion](https://github.com/Julesc013/more-infinite-research/pull/2899)
+GitHub prerelease `467296821` went live at 16:31:14 AEDT on 3 December 2026. The annotated tag resolves to main commit `835c5644875e8a6d3a4efeb694fc008287d2b37f`, with the exact reviewed tree `c7908826b6fb106546c96c0bac9af7b8898d8492`. Both previous beta tags are in that main ancestry. The four required checks passed on the promotion and on merged main. The promotion records the exact Py Coal preparation and two cold loads on Factorio 2.0.77 and the four Bronze lab levels, 150-to-160 plate output and two cold loads on Factorio 2.1.23. Those controlled results leave the original player configurations and stable acceptance open. [Public beta](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.34) · [Checked promotion and native evidence](https://github.com/Julesc013/more-infinite-research/pull/2899)
 
-The exact Factorio 2.0 package prepared the controlled published MIR 4.7.20002 Py Coal witness and opened it twice with its original settings. A separate lab run on the same package and resulting protected save retained the ten percent bonus, 42 percent active work and the queue, then finished the quoted 16,000-unit level. The result held twenty percent productivity on the active force and 27 percent parked work on the other force through both cold loads. The verified archives `witness-upgrade-candidate-verified.zip` and `py-coal-prepared-payment-verified-native.zip` in `E:/mir5-freeze/mir534-qualification-r01` rehashed to `89869255728D70AC155EC4EBE378B58FA4544B8C50670BDF522BD4F3F6FE5278` and `208D614E4B116672D7A8E420E60CC7859F463583F0BD37E4D8E1513B2D27767B`. The exact Factorio 2.1 package passed four Bronze lab levels, both crafting arms and both cold loads. Its archive rehashed to `5362B3A4297FA629AB5764758E2E50FEE417729DE558C8D17DB645817A8C9442`. These are the selected beta upgrade and production cases. The broader stable verdict remains open.
-
-Anonymous readback verified all 17 player ZIPs and both checksum files against inventory `816A2C08A57A99F6A50F7A981B09083FC478B61996983599DE8F7455D681A5FF`. The primary checkout's `dist/v5.0.34` received the same 19 files and the two tagged texts. It was clean and equal to `origin/dev` at delivery. `E:/mir5-freeze/mir534-qualification-r01/public-readback/anonymous-readback.json` rehashed to `C60F4194A69641DE5AC16FDEE1D9DF27B5F55A3A71766464FA23879D1360284C`. Closeout retired 16,855,043 duplicate bytes after checking the canonical copies. The two modern test ZIPs have separate execution and custody references.
+Aero verified all 17 ZIPs and both checksum files anonymously. The independent inventory `D1B76D67FE56F59F1FF9B46795C4912ECD008027E6B8A4812DFF2C766FF2164D` has the same 19 payload names, lengths and digests as the staged release. The promotion retains the Linux freeze inventory identity. The clean primary checkout received the verified files and matching notes and upload text in `dist/v5.0.34`. Closeout retained 9,641,140 logical bytes in the delivery and 301,363 logical bytes in the separate inventory and readback custody. No download staging directory remained. The receipt is `E:/mir5-freeze/mir534-aero-public-readback-r01/readback/anonymous-readback.json`, SHA-256 `1CB4CEBA1D93E25B747308DFB92BB76C8CDCA6D5F35FF720B2015BFC96ADDBBD`.
 
 ## Legacy Settings search on published 5.0.33
 

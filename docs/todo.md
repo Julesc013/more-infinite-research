@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-02
+last_reviewed: 2026-12-03
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -18,7 +18,7 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Next GitHub beta
 
-[5.0.34 shipped on GitHub](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.34) at 16:31 AEDT on 3 December. The [delivery readback](progress.md#published-5034-beta) verified the exact Py Coal preparation and lab payment, the Factorio 2.1 Bronze crafting replay, all 19 anonymous release files and the matching primary handoff. Continue the stable verdict on those published inputs and the affected paths below.
+[5.0.34 shipped on GitHub](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.34) at 16:31 AEDT on 3 December. The [delivery readback](progress.md#published-5034-beta) verified all 19 public assets and the matching primary delivery. Gunmetal qualified the supported Py Coal preparation route and the Base Bronze crafting replay on the versioned ZIPs. Keep the documented Py Coal scope, the original player reports and the remaining stable work in their existing records.
 
 [5.0.33 shipped on GitHub](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.33) at 10:24 AEDT on 3 December. The [delivery readback](progress.md#published-5033-beta) verified all 17 ZIPs and both checksum files anonymously and delivered the same bytes and notes to the primary checkout. Gunmetal passed the [Space Age worker upgrade](progress.md#alien-biomes-graphics-regression-on-the-cumulative-factorio-21-package), the [automated Space Exploration upgrade](progress.md#end-to-end-upgrade-from-the-untouched-foundry-save) and the [30% recipe effect comparison](progress.md#native-productivity-quantum-during-a-prepared-upgrade) on the selected packages. The [scored Library comparison](progress.md#published-5033-library-timing-and-retained-memory) passed and its scratch has been retired. [Next native sequence](https://github.com/Julesc013/more-infinite-research/pull/2874)
 
