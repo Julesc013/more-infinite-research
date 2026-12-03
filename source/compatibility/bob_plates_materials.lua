@@ -10,10 +10,6 @@ local M = {}
 
 local function fail(message) error("MIR5 F210 Bob Plates material catalogue: " .. message, 3) end
 
-local function finite(value)
-  return type(value) == "number" and value == value and value > -math.huge and value < math.huge
-end
-
 M.select, M.applies = profile_selector.select, profile_selector.applies
 
 local function expected_or_default(actual, expected, key, default)
@@ -109,20 +105,6 @@ local function validate_product(raw, definition)
   end
 end
 
-local function stream_for(values, definition)
-  local stream = type(values) == "table" and type(values.streams) == "table" and values.streams[definition.key] or nil
-  if type(stream) ~= "table" or type(stream.enabled) ~= "boolean"
-      or not finite(stream.base_cost) or stream.base_cost < 1
-      or not finite(stream.linear_increment) or stream.linear_increment < 0
-      or not finite(stream.growth_factor) or stream.growth_factor < 1
-      or not finite(stream.max_level) or stream.max_level < 0 or stream.max_level ~= math.floor(stream.max_level)
-      or not finite(stream.research_time) or stream.research_time <= 0
-      or not finite(stream.effect_percent) or stream.effect_percent <= 0 then
-    fail(definition.key .. " resolved settings are invalid")
-  end
-  return stream
-end
-
 function M.preflight(raw, active_mods)
   local profile = M.select(active_mods)
   if profile == nil then return nil end
@@ -158,7 +140,7 @@ function M.technologies(values, raw, active_mods, return_context)
   end
   local output = {}
   for _, definition in ipairs(material_definitions) do
-    local stream = stream_for(values, definition)
+    local stream = stages.stream(values, definition.key, fail, true)
     local early = stages.technology(definition, definition.early, stream, fail)
     local continuation = stages.technology(definition, definition.continuation, stream, fail)
     continuation.localised_description = stages.continuation_description(definition, stream)
