@@ -4,6 +4,13 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.34] - 2026-12-03
+
+### Bugfixes
+
+- Preserve earned recipe productivity and unfinished research when upgrading a prepared legacy Py Coal save on Factorio 2.0.77.
+- Use the same material settings validation for Bob/Angel, Bob Core, Bob Plates, BobTech and Py Coal research.
+
 ## [5.0.33] - 2026-11-30
 
 ### Bugfixes

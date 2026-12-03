@@ -1,6 +1,5 @@
--- Pure finite material-stage renderer shared by explicit compatibility
--- bindings.  Adapters retain selection and raw-prototype preflight; this
--- module only builds a fresh technology from one already accepted stage.
+-- Resolved stream validation and finite stage rendering for explicit material
+-- bindings. Adapters retain selection and raw-prototype preflight.
 local cost = require("research.cost")
 
 local M = {}
@@ -8,6 +7,21 @@ local OVERLAY = "__core__/graphics/icons/technology/constants/constant-recipe-pr
 
 local function finite(value)
   return type(value) == "number" and value == value and value > -math.huge and value < math.huge
+end
+
+function M.stream(values, key, fail, require_max_level)
+  local stream = type(values) == "table" and type(values.streams) == "table" and values.streams[key] or nil
+  if type(stream) ~= "table" or type(stream.enabled) ~= "boolean"
+      or not finite(stream.base_cost) or stream.base_cost < 1
+      or not finite(stream.linear_increment) or stream.linear_increment < 0
+      or not finite(stream.growth_factor) or stream.growth_factor < 1
+      or require_max_level and (not finite(stream.max_level)
+        or stream.max_level < 0 or stream.max_level ~= math.floor(stream.max_level))
+      or not finite(stream.research_time) or stream.research_time <= 0
+      or not finite(stream.effect_percent) or stream.effect_percent <= 0 then
+    fail(key .. " resolved settings are invalid")
+  end
+  return stream
 end
 
 local function copy_names(names)
