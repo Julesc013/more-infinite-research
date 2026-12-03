@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-03
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -15,6 +15,12 @@ source_of_truth_for:
 # MIR 5 release progress
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
+
+## Published 5.0.34 beta
+
+GitHub prerelease `467296821` went live at 16:31:14 AEDT on 3 December 2026. The annotated tag resolves to main commit `835c5644875e8a6d3a4efeb694fc008287d2b37f`, with the exact reviewed tree `c7908826b6fb106546c96c0bac9af7b8898d8492`. Both previous beta tags are in that main ancestry. The four required checks passed on the promotion and on merged main. The promotion records the exact Py Coal preparation and two cold loads on Factorio 2.0.77 and the four Bronze lab levels, 150-to-160 plate output and two cold loads on Factorio 2.1.23. Those controlled results leave the original player configurations and stable acceptance open. [Public beta](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.34) · [Checked promotion and native evidence](https://github.com/Julesc013/more-infinite-research/pull/2899)
+
+Aero verified all 17 ZIPs and both checksum files anonymously. The independent inventory `D1B76D67FE56F59F1FF9B46795C4912ECD008027E6B8A4812DFF2C766FF2164D` has the same 19 payload names, lengths and digests as the staged release. The promotion retains the Linux freeze inventory identity. The clean primary checkout received the verified files and matching notes and upload text in `dist/v5.0.34`. Closeout retained 9,641,140 logical bytes in the delivery and 301,363 logical bytes in the separate inventory and readback custody. No download staging directory remained. The receipt is `E:/mir5-freeze/mir534-aero-public-readback-r01/readback/anonymous-readback.json`, SHA-256 `1CB4CEBA1D93E25B747308DFB92BB76C8CDCA6D5F35FF720B2015BFC96ADDBBD`.
 
 ## Factorio 2.1 validation of shared material settings
 

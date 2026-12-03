@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-02
+last_reviewed: 2026-12-03
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -17,6 +17,8 @@ source_of_truth_for:
 Start here, then read the selected work package in the [completion plan](implementation/mir5-completion-plan.md), its existing contract and owning source. [Progress](progress.md) owns current evidence and execution; [roadmap](roadmap.md) owns milestone order. This page selects next actions and does not replace the 87 original request decisions, 17 continuity subjects or original player issues.
 
 ## Next GitHub beta
+
+[5.0.34 shipped on GitHub](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.34) at 16:31 AEDT on 3 December. The [delivery readback](progress.md#published-5034-beta) verified all 19 public assets and the matching primary delivery. Gunmetal qualified the supported Py Coal preparation route and the Base Bronze crafting replay on the versioned ZIPs. Keep the documented Py Coal scope, the original player reports and the remaining stable work in their existing records.
 
 [5.0.33 shipped on GitHub](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.33) at 10:24 AEDT on 3 December. The [delivery readback](progress.md#published-5033-beta) verified all 17 ZIPs and both checksum files anonymously and delivered the same bytes and notes to the primary checkout. Gunmetal passed the [Space Age worker upgrade](progress.md#alien-biomes-graphics-regression-on-the-cumulative-factorio-21-package), the [automated Space Exploration upgrade](progress.md#end-to-end-upgrade-from-the-untouched-foundry-save) and the [30% recipe effect comparison](progress.md#native-productivity-quantum-during-a-prepared-upgrade) on the selected packages. The [scored Library comparison](progress.md#published-5033-library-timing-and-retained-memory) passed and its scratch has been retired. [Next native sequence](https://github.com/Julesc013/more-infinite-research/pull/2874)
 
@@ -38,7 +40,7 @@ Gunmetal owns the native Linux gate. The coordinator uses Ubuntu CI and the Linu
 | --- | --- | --- |
 | Aero 15X | Review the selected edition bytes and which preservation, report and client results carry forward. Own resulting source and focused host checks. | Give the coordinator the exact input delta and the smallest native replay with independent expectations when a changed path needs coverage. |
 | Black Glass | Keep the primary checkout and verified delivery synchronized. Preserve the [Windows preparation inputs and admission receipt](#black-glass-preparation-custody). | Read back release hashes and notes in the primary checkout. Use the verified maintainer identity for any GitHub administration on this machine. |
-| Gunmetal | Verify Base-only Bob Plates physical output and run the next accepted stable checks. Use Linux headless Factorio for saves, labs and queues, and the private graphical clients for Library interaction. | The coordinator submits the approved packet and records the invocation, actual result and scratch cleanup. |
+| Gunmetal | Run the next accepted stable checks. Use Linux headless Factorio for saves, labs and queues, and the private graphical clients for Library interaction. | The coordinator submits the approved packet and records the invocation, actual result and scratch cleanup. |
 
 Gunmetal owns the scheduled native qualification work. Use headless Factorio for saves, labs, effects and queues. Use the existing private Linux displays and actual Factorio clients for graphical, multiplayer and Library checks. The coordinator selects one active native job and at most one pending native job across these assignments. Record the actual runner handle in the existing PR or progress entry when a job starts. An assignment in this table can be waiting for inputs or admission. The controlled [processing-unit pair](progress.md#broader-public-processing-unit-reference-on-published-and-frozen-packages) and [cap-ten Foundry replay](progress.md#applicability-of-the-prepared-foundry-replay-to-the-cumulative-factorio-20-package) already supply their scoped evidence. Schedule any further preservation replay against the cumulative ZIP only when an applicable changed input or an unresolved case is identified. Preserve the original and require ordinary payment, queue preservation and two cold reloads for the selected check.
 
