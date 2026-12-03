@@ -12,10 +12,6 @@ local function fail(message)
   error("MIR5 F200 Bob/Angel material catalogue: " .. message, 3)
 end
 
-local function finite(value)
-  return type(value) == "number" and value == value and value > -math.huge and value < math.huge
-end
-
 -- Named bindings qualify this variant only; unrelated foreign technology is
 -- not reconstructed or certified here.
 function M.is_f200_bob_angel(active_mods)
@@ -128,28 +124,13 @@ local function validate_raw(raw, definition)
   end
 end
 
-local function stream_for(values, definition)
-  local stream = type(values) == "table" and type(values.streams) == "table"
-    and values.streams[definition.key] or nil
-  if type(stream) ~= "table" or type(stream.enabled) ~= "boolean"
-      or not finite(stream.base_cost) or stream.base_cost < 1
-      or not finite(stream.linear_increment) or stream.linear_increment < 0
-      or not finite(stream.growth_factor) or stream.growth_factor < 1
-      or not finite(stream.research_time) or stream.research_time <= 0
-      or not finite(stream.effect_percent) or stream.effect_percent <= 0 then
-    fail(definition.key .. " resolved settings are invalid")
-  end
-  return stream
-end
-
-
 function M.technologies(values, raw, active_mods)
   if not M.is_f200_bob_angel(active_mods) then return {} end
 
   local streams = {}
   for index, definition in ipairs(DEFINITIONS) do
     validate_raw(raw, definition)
-    streams[index] = stream_for(values, definition)
+    streams[index] = stages.stream(values, definition.key, fail)
   end
 
   local output = {}
