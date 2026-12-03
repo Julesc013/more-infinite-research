@@ -388,6 +388,19 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             end
             force.technologies[worker_id]=nil
             assert(equal(verify_without_worker_owner()[recipe_id],moved))
+            if queued then
+              local other = {name="stone-wall",level=1,research_unit_count=15,research_unit_energy=600,
+                research_unit_ingredients=science}
+              force.technologies[other.name] = other
+              frame.queue[2], frame.queued_saved[other.name] = other.name, .125
+              frame.paid[other.name] = {level=1,terms={15,600,"automation-science-pack",1}}
+              assert(equal(verify_without_worker_owner()[recipe_id],moved))
+              other.research_unit_energy = 601
+              local accepted, refusal = pcall(verify_without_worker_owner)
+              assert(not accepted and tostring(refusal):find("prepared research terms changed",1,true), tostring(refusal))
+              frame.queue[2], frame.queued_saved[other.name], frame.paid[other.name] = nil, nil, nil
+              force.technologies[other.name] = nil
+            end
             local function rejects_worker_debt()
               local accepted, refusal=pcall(verify_without_worker_owner)
               assert(not accepted and tostring(refusal):find("outstanding worker research or changed cargo",1,true), tostring(refusal))

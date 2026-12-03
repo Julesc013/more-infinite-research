@@ -339,7 +339,7 @@ local function queue_row(saved, force)
   return row
 end
 
-local function verify_same_engine_work(saved, row, force, native, equal, plan_recipes)
+local function verify_same_engine_work(saved, row, force, native, equal, plan_recipes, verify_terms)
   local transfers
   if saved.mir == M.legacy_mir and saved.native_credit_source ~= nil then
     transfers = plan_recipes and plan_recipes(saved, row, force, equal, require_frame)
@@ -348,8 +348,12 @@ local function verify_same_engine_work(saved, row, force, native, equal, plan_re
       local count = type(paid) == "table" and type(paid.terms) == "table" and paid.terms[1]
       require_frame(type(count) == "number" and count > 0 and count % 1 == 0
         and technology and paid.level == technology.level
-        and (count == technology.research_unit_count or transfers and transfers[name]),
+        and (transfers and transfers[name] or count == technology.research_unit_count),
         "prepared research price changed on " .. force.name .. ": " .. name)
+      if verify_terms and not (transfers and transfers[name]) then
+        require_frame(equal(paid.terms, M.work_terms(technology)),
+          "prepared research terms changed on " .. force.name .. ": " .. name)
+      end
     end
   end
   local head = transfers and transfers[row.queue[1]]
@@ -374,7 +378,7 @@ function M.verify_recipe_frame(saved, force, native, equal, plan_recipes)
   require_frame(row.level == 4 and row.saved_progress == 0 and row.queued_saved[WORKER] == nil
     and row.bonus == force.worker_robots_storage_bonus,
     "the prepared recipe copy has outstanding worker research or changed cargo on " .. force.name)
-  return verify_same_engine_work(saved, row, force, native, equal, plan_recipes)
+  return verify_same_engine_work(saved, row, force, native, equal, plan_recipes, true)
 end
 
 -- Only zero or absent work may be supplied by the paused source. Any surviving
