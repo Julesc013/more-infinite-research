@@ -75,6 +75,8 @@ Gunmetal owns the scheduled native qualification work. Use headless Factorio for
 
 Gunmetal's active assignment is the [5.0.37 Library timing comparison](progress.md#current-5037-library-timing-assignment). The coordinator has one pending assignment for the [controlled Alien Biomes Graphics worker upgrade](progress.md#alien-biomes-graphics-worker-upgrade-on-published-5034) on exact 5.0.21037. The offline check verified the protected 4.7.21003 predecessor, the retained 5.0.21032 refusal evidence and the published package. The projected save changes only the fixture's observer version check. Its receipt `E:/mir5-freeze/mir537-f210-worker-graphics-r01/offline-receipt.json` rehashed to `3CA3DFD7FFB3075C8AF6529195488D8D073DDA92ED4C552E01D355A4F16D383B`. Admit the native upgrade, ordinary lab settlement and two cold loads after the timing slot clears. The reporter's original configuration remains separate.
 
+After the Alien Biomes Graphics replay, select the [staged Space Exploration recovery](progress.md#staged-5037-space-exploration-recovery) for the next Gunmetal slot. Verify the published one-command path against the protected 4.7.20002 save, then check the original worker price, paid units, queue and earned effects through ordinary lab settlement and two cold loads. Issue a fresh request when the slot is available.
+
 ### Black Glass preparation custody
 
 The 5.0.33 upgrade tests use Gunmetal. Retain the [Windows Foundry preparation inputs](progress.md#local-preparation-of-the-protected-foundry-save), including the protected save, original mod archives and admission receipt, as compatibility evidence.
