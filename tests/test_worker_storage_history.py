@@ -1352,6 +1352,44 @@ class WorkerDefaultNativeOwnerTransferTests(unittest.TestCase):
                 lua=self.world(target);lua.globals().old="5.0."+("200"if target=="f200"else"210")+str(patch).zfill(2)
                 lua.execute('seed_owner();assert(history.apply_default_owner_transfer(history.plan_default_owner_transfer(owner_event(old),nil,false)))')
 
+    def test_upgrade_accepts_an_uninvested_owner_already_disabled_with_its_predecessor(self):
+        for target, old in (("f200", "5.0.20002"), ("f210", "5.0.21002")):
+            with self.subTest(target=target):
+                lua = self.world(target)
+                lua.globals().old = old
+                lua.execute(r'''
+                  seed_owner()
+                  local public = uninvested.technologies[CANONICAL]
+                  local owner = uninvested.technologies[ORDINARY]
+                  public.enabled = false
+                  owner.enabled = false
+                  local before = all_frames()
+                  writes = 0
+                  local plan = history.plan_default_owner_transfer(owner_event(old), nil, false)
+                  assert(writes == 0 and same(before, all_frames()))
+                  assert(history.apply_default_owner_transfer(plan))
+                  assert(same(frame(uninvested), before[uninvested.index]))
+                  assert(player.worker_robots_storage_bonus == before[player.index].bonus)
+                  assert(player.current_research.name == ORDINARY and player.research_progress == .375)
+                  assert(player.research_queue[2].name == OTHER)
+                ''')
+
+    def test_disabled_pair_with_paid_destination_still_refuses_before_writes(self):
+        for paid in ('owner.saved_progress = .125', 'owner.level = 5'):
+            with self.subTest(paid=paid):
+                lua = self.world()
+                lua.execute(r'''
+                  seed_owner()
+                  local owner = uninvested.technologies[ORDINARY]
+                  uninvested.technologies[CANONICAL].enabled = false
+                  owner.enabled = false
+                ''' + paid + r'''
+                  local before = all_frames()
+                  writes = 0
+                  assert(not pcall(history.plan_default_owner_transfer, owner_event("5.0.21002"), nil, false))
+                  assert(writes == 0 and same(before, all_frames()) and storage[OWNER_KEY] == nil)
+                ''')
+
     def test_private_head_ignores_map_multiplier_without_exempting_ordinary_work(self):
         for target in ("f200", "f210"):
             for multiplier, public_exempt in ((1, False), (2, False), (4, False), (.5, True), (4, True)):
@@ -1403,7 +1441,8 @@ class WorkerDefaultNativeOwnerTransferTests(unittest.TestCase):
           'prototypes.technology[HEAD].research_unit_ingredients[1].name="wrong"','prototypes.technology[HEAD].ignore_tech_cost_multiplier=false',
           'detached.technologies[ORDINARY].saved_progress=.1','detached.technologies[ORDINARY].level=5',
           'suspended.technologies[HEAD].researched=true','suspended.technologies[HEAD].enabled=true',
-          'uninvested.technologies[ORDINARY].enabled=false','suspended.technologies[CANONICAL].saved_progress=1',
+          'uninvested.technologies[CANONICAL].enabled=true;uninvested.technologies[ORDINARY].enabled=false',
+          'suspended.technologies[CANONICAL].saved_progress=1',
           'event.mod_startup_settings_changed=true','event.mod_changes["more-infinite-research"].new_version="5.0.21013"',
           'event.mod_changes.foreign={old_version="1",new_version="2"}',
           'script.active_mods.foreign="1";event.mod_changes.foreign={new_version="1"}',

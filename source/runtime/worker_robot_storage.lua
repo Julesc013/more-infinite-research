@@ -2242,8 +2242,11 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
         -- this force's authenticated paid work until its ordinary completion.
       elseif not prior or refresh then
         if owned and not refresh then recover_error("default force history is missing") end
+        -- Runtime availability can already have disabled both identities. The
+        -- transfer inherits the public owner's flag after the paid-work checks.
+        local disabled_with_public = not destination.enabled and not public.enabled
         if not mirrored_first and (destination.next_level ~= 4 or destination.researched or destination.saved_progress ~= 0
-            or destination.occurrences ~= 0 or destination.enabled ~= prototype.enabled
+            or destination.occurrences ~= 0 or (destination.enabled ~= prototype.enabled and not disabled_with_public)
             or destination.visible ~= prototype.visible_when_disabled or gate_paid(gate)) then
           recover_error("full default owner/debit is not pristine")
         end
