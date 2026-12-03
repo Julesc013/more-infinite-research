@@ -77,7 +77,7 @@ Gunmetal finished the [5.0.37 Library timing comparison](progress.md#current-503
 
 Gunmetal passed the [one-command Space Exploration recovery](progress.md#staged-5037-space-exploration-recovery) and [ordinary lab payment with two gameplay cold loads](progress.md#ordinary-lab-payment-after-5037-space-exploration-recovery) on published 5.0.37. The retained successor preserved the 200 paid units at their 10,251-unit price, queue and unrelated effects through the controlled worker-price case. Carry this result into the stable freeze review.
 
-Aero 15X owns the [Library open boundary comparison](progress.md#library-open-phase-boundaries). Black Glass holds both verified probe archives. The slow public open took 11.001 ms with 2.801 ms inside the timed Library body. Measure player and option lookup, the early Library entry path and post-open subscription reconciliation against the outer remote call. Gunmetal runs that bounded probe under the same one-job policy. Keep the [full timing verdict](progress.md#current-5037-library-timing-assignment) open until an exact candidate passes the declared checks.
+Aero 15X owns the [Library open boundary comparison](progress.md#library-open-phase-boundaries). Gunmetal completed the [bridge probe](progress.md#library-open-bridge-timings) and Black Glass verified the retained evidence. The slow region differed across the two probes. On the next idle Gunmetal window, check whether per-thread CPU measurement can distinguish work from waiting at this scale. Use matched model work counts if the available observer cannot resolve the interval. Keep the [full timing verdict](progress.md#current-5037-library-timing-assignment) open until an exact candidate passes the declared checks.
 
 ### Black Glass preparation custody
 
