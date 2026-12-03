@@ -18,7 +18,7 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Next GitHub beta
 
-The [5.0.35 candidate](https://github.com/Julesc013/more-infinite-research/pull/2908) carries the merged parked worker recovery fix. Gunmetal passed the [affected Ferrum routes on both modern engines and the direct Factorio 2.1 upgrade from 5.0.34](progress.md#mir-5035-qualification). Aero 15X reviews the exact package binding and the older-release upgrade evidence. Black Glass keeps the primary checkout and verified deliveries in custody. The coordinator owns the exact freeze, checked promotion and Linux publication.
+[5.0.35 shipped on GitHub](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.35) at 20:46 AEDT on 3 December with the parked worker recovery fix. Gunmetal qualified the [affected Ferrum routes on both modern engines](progress.md#mir-5035-qualification), and Aero 15X [verified all 19 assets anonymously and delivered the matching packages and notes](progress.md#published-5035-beta). Select the next release work from the remaining preservation and stable acceptance obligations below.
 
 [5.0.34 shipped on GitHub](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.34) at 16:31 AEDT on 3 December. The [delivery readback](progress.md#published-5034-beta) verified all 19 public assets and the matching primary delivery. Gunmetal qualified the supported Py Coal preparation route and the Base Bronze crafting replay on the versioned ZIPs. Keep the documented Py Coal scope, the original player reports and the remaining stable work in their existing records.
 
@@ -36,7 +36,7 @@ The [Factorio 2.1 tabs and exports review](progress.md#applicability-of-factorio
 
 ### Direct upgrade checks for 5.0.35
 
-Gunmetal checked the three most recent public MIR5 betas and the latest MIR4 release against [one 5.0.35 Factorio 2.1 candidate](https://github.com/Julesc013/more-infinite-research/pull/2908). Aero 15X reviews the remaining frozen editions against the [nine named MIR 4.7.3 upgrade verdicts](progress.md#named-minimum-engine-upgrades-on-published-5033) and identifies affected routes for replay. Black Glass verifies matching primary delivery after publication.
+Gunmetal checked the three preceding public MIR5 betas and the latest MIR4 release against the [published 5.0.35 Factorio 2.1 package](progress.md#published-5035-beta). Aero 15X reviews the remaining frozen editions against the [nine named MIR 4.7.3 upgrade verdicts](progress.md#named-minimum-engine-upgrades-on-published-5033) and identifies affected routes for replay.
 
 | Published predecessor | Protected case | Verified result |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ Gunmetal checked the three most recent public MIR5 betas and the latest MIR4 rel
 | 5.0.32 | Factorio 2.1.25 protected Ferrum save after provider return following a force merge | [Direct upgrade preserved the native force frame](progress.md#published-5032-and-5033-ferrum-upgrades) through two cold loads. |
 | 4.7.3 | Factorio 2.1.23 Base save with earned and unfinished worker cargo research | [Preserved the paid work, completed it in an ordinary lab and passed two cold loads](progress.md#published-473-earned-worker-upgrade). |
 
-Bind the exact four results in the [upgrade handoff](https://github.com/Julesc013/more-infinite-research/pull/2908#issuecomment-7372317003) to the release freeze and publication verdict.
+The four results bind to the released Factorio 2.1 ZIP. Review the retained Factorio 2.0.77 5.0.20034 Ferrum waiting save for a direct replay on 5.0.20035, using the existing lifecycle observations as the expectation for paid research, ordered queues and cold loads.
 
 ## Work by machine
 
@@ -55,7 +55,7 @@ Gunmetal owns the native Linux gate. The coordinator uses Ubuntu CI and the Linu
 | --- | --- | --- |
 | Aero 15X | Review the remaining historical source and test groups after the [tagged test-tree intake](progress.md#tagged-5024-through-5034-continuity). Own edition applicability and focused host fixes. | Give the coordinator the exact input delta and the smallest native replay with independent expectations when a changed path needs coverage. |
 | Black Glass | Keep the primary checkout and verified delivery synchronized. Preserve the [Windows preparation inputs and admission receipt](#black-glass-preparation-custody). | Read back release hashes and notes in the primary checkout. Use the verified maintainer identity for any GitHub administration on this machine. |
-| Gunmetal | Run the affected lifecycle checks for the next checked freeze. The [protected Alien Biomes Graphics upgrade](progress.md#alien-biomes-graphics-worker-upgrade-on-published-5034) and the [full Factorio 2.1 Bob/Angel steel replay](progress.md#full-bobangel-steel-replay-on-factorio-21) passed on published 5.0.34. | The [protected Ferrum pair](https://github.com/Julesc013/more-infinite-research/pull/2903) reproduced the reset and merge refusals on 5.0.34 and passed on the corrected package. Bind that result to the selected release. |
+| Gunmetal | Run the next affected native route after input review. The [published 5.0.35 lifecycle qualification](progress.md#mir-5035-qualification) binds the Ferrum reset and merge fix to both modern ZIPs. | Retain the [Alien Biomes Graphics](progress.md#alien-biomes-graphics-worker-upgrade-on-published-5034) and [Bob/Angel steel](progress.md#full-bobangel-steel-replay-on-factorio-21) readbacks. Give the coordinator the exact matched inputs and outcome for each selected replay. |
 
 Gunmetal owns the scheduled native qualification work. Use headless Factorio for saves, labs, effects and queues. Use the existing private Linux displays and actual Factorio clients for graphical, multiplayer and Library checks. The coordinator selects one active native job and at most one pending native job across these assignments. Record the actual runner handle in the existing PR or progress entry when a job starts. An assignment in this table can be waiting for inputs or admission. The controlled [processing-unit pair](progress.md#broader-public-processing-unit-reference-on-published-and-frozen-packages) and [cap-ten Foundry replay](progress.md#applicability-of-the-prepared-foundry-replay-to-the-cumulative-factorio-20-package) already supply their scoped evidence. Schedule any further preservation replay against the cumulative ZIP only when an applicable changed input or an unresolved case is identified. Preserve the original and require ordinary payment, queue preservation and two cold reloads for the selected check.
 
