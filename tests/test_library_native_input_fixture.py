@@ -11,6 +11,7 @@ import unittest
 import zipfile
 
 import mir_test_versions as SHARED
+from historical_sources import read_legacy_settings_probe
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/library-native-input"
@@ -613,9 +614,6 @@ class LibraryNativeInputFixtureControls(unittest.TestCase):
                     current = json.loads((FIXTURE / f"info-{kind}-{target}.json").read_text())
                     self.assertEqual(current, dict(previous, version=version,
                         dependencies=[f"base = {base}", f"~ more-infinite-research = {player}"]))
-        probe = ROOT / "tests/fixtures/library-legacy-settings-search/probe.lua"
-        self.assertEqual(hashlib.sha256(probe.read_bytes()).hexdigest().upper(),
-                         "9917CA4DD0F9373E0D2480ABE74DD8520D34FA84C1F628DEAC6BA4F546800234")
 
     def test_512_runs_all_fourteen_settings_pairs_then_full_input_lifecycle(self):
         stages = ["research", "settings-options-baseline", "settings-options-repair",
@@ -2050,9 +2048,6 @@ class LibraryNativeInputFixtureControls(unittest.TestCase):
                     current = json.loads((FIXTURE / f"info-{kind}-{target}.json").read_text())
                     self.assertEqual(current, dict(previous, version=version,
                         dependencies=[f"base = {base}", f"~ more-infinite-research = {player}"]))
-        probe = ROOT / "tests/fixtures/library-legacy-settings-search/probe.lua"
-        self.assertEqual(hashlib.sha256(probe.read_bytes()).hexdigest().upper(),
-                         "9917CA4DD0F9373E0D2480ABE74DD8520D34FA84C1F628DEAC6BA4F546800234")
 
 
 
@@ -2186,9 +2181,7 @@ class LibraryNativeInputFixtureControls(unittest.TestCase):
                     current = json.loads((FIXTURE / f"info-{kind}-{target}.json").read_text())
                     self.assertEqual(current, dict(previous, version=version,
                         dependencies=[f"base = {base}", f"~ more-infinite-research = {player}"]))
-        probe = ROOT / "tests/fixtures/library-legacy-settings-search/probe.lua"
-        self.assertEqual(hashlib.sha256(probe.read_bytes()).hexdigest().upper(),
-                         "9917CA4DD0F9373E0D2480ABE74DD8520D34FA84C1F628DEAC6BA4F546800234")
+        read_legacy_settings_probe(ROOT)
 
 
 
