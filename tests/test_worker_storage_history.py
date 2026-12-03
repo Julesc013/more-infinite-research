@@ -6489,6 +6489,56 @@ class WorkerUnchangedSelectionDefaultOriginTests(unittest.TestCase):
     def world(self, target="f210"):
         return build_default_native_owner_world(LuaRuntime, target=target, source_root=ROOT / "source")
 
+    def test_configuration_preserves_jointly_disabled_uninvested_worker_and_unrelated_work(self):
+        lua = self.world("f210")
+        lua.execute(r'''
+          -- Discovery Tree may disable a newly emitted owner on a force whose
+          -- public worker research is also disabled, despite the authored flag.
+          assert(prototypes.technology[ORDINARY].enabled == true)
+          uninvested.technologies[CANONICAL].enabled=false
+          uninvested.technologies[ORDINARY].enabled=false
+          player.research_queue={OTHER};player.research_progress=.375
+          suspended.technologies[OTHER].saved_progress=.27
+          local before=all_frames();writes=0;queue_writes={};progress_writes={}
+          local event=owner_event("5.0.21002")
+          local plan=history.default_owner_preflight(event,nil,true)
+          assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+          assert(plan.record.producer.kind=="unchanged-mir5-default")
+          assert(history.default_owner_apply(plan))
+          for _,force in pairs(game.forces)do
+            local old,now=before[force.index],frame(force)
+            assert(now.owner.level==old.source.level and now.owner.researched==old.source.researched)
+            assert(now.owner.saved==old.source.saved and now.owner.enabled==old.source.enabled)
+            assert(now.owner.visible==old.source.visible and same(now.debit,old.debit))
+            assert(now.bonus==old.bonus and now.current==old.current and now.progress==old.progress)
+            assert(now.other_saved==old.other_saved and same(now.queue,old.queue) and same(now.private,old.private))
+            assert(queue_writes[force.index]==nil and progress_writes[force.index]==nil)
+          end
+          assert(uninvested.technologies[ORDINARY].enabled==false)
+        ''')
+
+    def test_disabled_successor_requires_matching_public_flag_and_configuration_context(self):
+        for opponent in ("destination-only", "paid-debit", "foreign-owner", "ordinary-event"):
+            with self.subTest(opponent=opponent):
+                lua = self.world("f210")
+                lua.globals().opponent = opponent
+                lua.execute(r'''
+                  uninvested.technologies[CANONICAL].enabled=false
+                  uninvested.technologies[ORDINARY].enabled=false
+                  if opponent=="destination-only" then uninvested.technologies[CANONICAL].enabled=true
+                  elseif opponent=="paid-debit" then uninvested.technologies[HEAD].level=5;uninvested.technologies[HEAD].enabled=false
+                  elseif opponent=="foreign-owner" then creators[ORDINARY]="foreign" end
+                  local before=all_frames();writes=0
+                  local event=owner_event("5.0.21002")
+                  local ok
+                  if opponent=="ordinary-event" then
+                    ok=pcall(history.plan_default_owner_transfer,event,nil,false,{})
+                  else
+                    ok=pcall(history.default_owner_preflight,event,nil,true)
+                  end
+                  assert(not ok and writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+                ''')
+
     def test_known_nil_history_versions_preserve_paid_and_pending_work_with_unchanged_qol(self):
         for target in ("f200","f210"):
             for old_patch in (9,10,11):

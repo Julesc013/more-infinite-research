@@ -2242,8 +2242,12 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
         -- this force's authenticated paid work until its ordinary completion.
       elseif not prior or refresh then
         if owned and not refresh then recover_error("default force history is missing") end
+        -- Another configuration hook can disable both aliases before the
+        -- new owner is recorded. The transfer retains that restriction.
+        local preserve_disabled = context.configuration == true and not initializing and not refresh
+          and not public.enabled and not destination.enabled
         if not mirrored_first and (destination.next_level ~= 4 or destination.researched or destination.saved_progress ~= 0
-            or destination.occurrences ~= 0 or destination.enabled ~= prototype.enabled
+            or destination.occurrences ~= 0 or (destination.enabled ~= prototype.enabled and not preserve_disabled)
             or destination.visible ~= prototype.visible_when_disabled or gate_paid(gate)) then
           recover_error("full default owner/debit is not pristine")
         end
@@ -3188,9 +3192,8 @@ function M.default_owner_preflight(event, route, split_current, planned_bonus)
     return plan
   end
   if not default_active(route, split_current) then return nil end
-  local context = (owned or planned_bonus)
-    and {configuration=owned and true or nil, worker_checkpoint_bonus=planned_bonus} or nil
-  return M.plan_default_owner_transfer(event, route, false, context)
+  return M.plan_default_owner_transfer(event, route, false,
+    {configuration=true, worker_checkpoint_bonus=planned_bonus})
 end
 
 function M.default_owner_apply(plan)
