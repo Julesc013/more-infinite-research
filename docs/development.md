@@ -452,7 +452,17 @@ Prepare a new source version only for a new public release: align the canonical 
 
 GitHub's `prerelease` flag is the maturity decision. Select and review it explicitly before publication; no beta counter, RC suffix or minimum prerelease sequence exists. Prereleases stay GitHub-only and disclose the actual acceptance scope and unresolved gates. Stable releases still need complete applicable stable acceptance. Stable Portal uploads use the identical tested GitHub ZIPs and checksums for the nine Portal editions, without metadata conversion or rebuild. The maintainer owns those uploads; F018 and early best-effort editions remain GitHub-only.
 
-Until MIR5 reaches stable, aim to publish a qualified GitHub beta each day at 18:00 Australia/Sydney. Skip the slot if the candidate has outstanding prerelease checks. Publish a qualified emergency hotfix as soon as its checks pass, then resume the daily beta schedule.
+### Daily release cadence
+
+Use 18:00 Australia/Sydney as the normal daily GitHub release opportunity during active development and maintenance. Publish the qualified cumulative candidate at that slot. Publish an urgent fix as soon as its affected checks and release review pass. Give substantial changes the time they need and use the next ready slot. Choose prerelease or stable by the reviewed acceptance of the exact candidate.
+
+At the start of the batch, use [the worklist](todo.md) to name the coordinator, the candidate scope, the smallest decisive checks and their owners. Put the longest affected check first. Use the governed Linux runner for required tests and publication, with one active native job and at most one pending job. Use headless Factorio for save and gameplay invariants and a real client for graphical or multiplayer behavior. Reuse exact archives and still-applicable evidence. For a known regression, preserve the result on the previously failing package and compare the correction on the same protected input.
+
+When a gate fails or a runner is unavailable, record the exact failure or missing input, who owns it, and the next decisive check. Change the execution path as soon as another governed Linux path can verify the same behavior. A reduced replay must exercise the original failing mechanism and keep the remaining scope visible. Continue independent review, documentation and other ready checks while the native owner resolves the failure. A missed slot uses the same worklist and evidence at the next opportunity.
+
+Freeze the checked source and build the candidate once. Use the [publication procedure](#github-publication-after-a-reviewed-verdict) to read back the draft, publish, verify anonymous downloads and install matching bytes and notes in the synchronized primary checkout. Close the batch by [reclaiming verified staging duplicates](#start-with-a-bounded-task) while keeping original saves, adverse evidence and the delivered packages in custody.
+
+### Superseding a held candidate
 
 Before a newer patch supersedes a held candidate, stop its pending publisher and identify where its undelivered changes reach players. Preserve the exact hold, source tag, draft ID and asset hashes. Retire the matching draft by exact release ID when authorized, verify its absence on GitHub, and keep the original version reserved as history.
 

@@ -33,7 +33,7 @@ These are not serial waiting rooms. Required preservation fixes and their counte
 
 The next changed public source version is selected against actual live tags/releases at freeze; the intake expected `.28` after published `.27`, but builds, commits and documentation updates consume no number. Preserve the held `.25` disposition and every published byte. Source-minor rollover requires WP-05 and its applicable native evidence; an API addition alone does not force a product-major rewrite.
 
-Keep the existing [release opportunities](development.md#source-release-versions-and-maturity), including the recorded daily qualified-beta opportunity at 18:00 Australia/Sydney and checked urgent corrections. This roadmap changes neither that schedule nor publication authorization. A suggested weekly planning review may organize work, but does not replace the current release policy or require a weekly minor. A candidate ships only after its applicable gates; the calendar cannot supply acceptance.
+Follow the [daily release cadence](development.md#daily-release-cadence) for the regular publication opportunity, urgent fixes and larger changes that need more time. The release verdict owns the accepted scope for each published candidate.
 
 GitHub maturity, Portal availability and stable acceptance are separate facts. Agent-managed releases remain GitHub-only under the existing contract; the maintainer owns Portal actions. The observed `.27` Portal presence must not be used to silently amend channel policy or declare all edition artifacts verified. This roadmap authorizes no publication action by itself.
 
