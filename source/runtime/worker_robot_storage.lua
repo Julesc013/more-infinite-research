@@ -2286,7 +2286,14 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
   if local_force and not seen[local_force] then recover_error("default local event force is unavailable") end
   if #items == 0 then recover_error("default transfer requires native force frames") end
   if owned then
-    for index in pairs(owned.forces) do if not seen[index] then recover_error("stale default owner force record") end end
+    for index in pairs(owned.forces) do
+      if not seen[index] then
+        if not removal then recover_error("stale default owner force record") end
+        -- The removal checkpoint covers the live roster. A destroyed force
+        -- can leave retired flags behind, but has no native work to restore.
+        record.forces[index] = nil
+      end
+    end
   end
   if removal then
     for index in pairs(removal.forces) do if not seen[index] then recover_error("prepared removal has a stale force") end end
@@ -3535,9 +3542,13 @@ function M.default_owner_on_forces_merged(event)
   if not state or not event or not event.destination then return false end
   local destination, source_index = event.destination, event.source_index
   if state.kind == "provider-retired" then
-    if not integer(source_index) or source_index == destination.index then return false end
+    if not integer(source_index) or source_index == destination.index
+        or type(event.source_name) ~= "string" or event.source_name == "" then return false end
     -- Factorio destroyed the source and kept the destination's research.
-    return retire_parked_provider_force(source_index, event.source_name)
+    local retired_owner = state.forces[source_index] ~= nil
+    local retired_work = retire_parked_provider_force(source_index, event.source_name)
+    state.forces[source_index] = nil
+    return retired_owner or retired_work
   end
   if not integer(source_index) or source_index == destination.index or not state.forces[source_index]
       or not state.forces[destination.index] then recover_error("default native merge has unknown force identity") end
