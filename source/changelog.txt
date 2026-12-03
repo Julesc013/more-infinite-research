@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.34
+Date: 2026-12-03
+
+  Bugfixes:
+
+    - Preserve earned recipe productivity and unfinished research when upgrading a prepared legacy Py Coal save on Factorio 2.0.77.
+    - Use the same material settings validation for Bob/Angel, Bob Core, Bob Plates, BobTech and Py Coal research.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.33
 Date: 2026-11-30
 
