@@ -3520,8 +3520,8 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
             ''')
 
 
-    def removal_world(self):
-        lua=self.world()
+    def removal_world(self, target="f210"):
+        lua=self.world(target)
         self.prepare_removal_world(lua)
         lua.execute(r'''
           local recovery=require("research.worker_storage_recovery")
@@ -3694,8 +3694,8 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                 ''')
 
 
-    def returned_provider_world(self, during_absence=None):
-        lua=self.removal_world()
+    def returned_provider_world(self, during_absence=None, target="f210"):
+        lua=self.removal_world(target)
         lua.execute(r'''
           assert(history.default_owner_apply(history.default_owner_preflight(removal_event,nil,true)))
           retained=saved_removal
@@ -3996,8 +3996,8 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(child.enabled and child.research_unit_count == 1518 and not parent.researched)
         ''')
 
-    def parked_provider_world(self, park_detached=False):
-        lua = self.returned_provider_world()
+    def parked_provider_world(self, park_detached=False, target="f210"):
+        lua = self.returned_provider_world(target=target)
         lua.globals().park_detached = park_detached
         lua.execute(r'''
           -- Finite provider data disables the ordinary owner and its debit prototype.
@@ -4106,9 +4106,10 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
         ''')
 
     def test_provider_removal_after_an_earlier_merge_preserves_the_surviving_force(self):
-        for parked_source, reenabled in ((True, False), (False, False), (False, True)):
-            with self.subTest(parked_source=parked_source, reenabled=reenabled):
-                lua = self.parked_provider_world(park_detached=True)
+        cases = (("f210", True, False), ("f210", False, False), ("f210", False, True), ("f200", False, True))
+        for target, parked_source, reenabled in cases:
+            with self.subTest(target=target, parked_source=parked_source, reenabled=reenabled):
+                lua = self.parked_provider_world(park_detached=True, target=target)
                 lua.globals().parked_source = parked_source
                 lua.globals().reenabled = reenabled
                 lua.execute(r'''
@@ -4150,6 +4151,12 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                     assert(writes==0 and storage[removal_key]==saved_removal)
                     holder.saved_progress=0
                     writes=0
+                  end
+                  if reenabled and require('platform.target').id=='f200' then
+                    local ok,reason=pcall(history.default_owner_preflight,removal_event,nil,true)
+                    assert(not ok and tostring(reason):find('private worker history or flags changed',1,true),reason)
+                    assert(writes==0 and storage[removal_key]==saved_removal)
+                    return
                   end
                   assert(history.default_owner_apply(history.default_owner_preflight(removal_event,nil,true)))
                   local archived=storage[removal_key]

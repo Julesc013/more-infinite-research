@@ -1530,7 +1530,8 @@ local function default_contract(prepared, departing_provider)
     if prepared.contract ~= contract then recover_error("prepared/default owner work contracts differ") end
     -- Authenticate every force and the complete native holder before allowing
     -- any invested private row past the ordinary pristine-private guard.
-    local frames = departing_provider and prepared_frames(prepared, true) or prepared_current(prepared, {kind="default"})
+    local frames = departing_provider and prepared_frames(prepared, target.id == "f210")
+      or prepared_current(prepared, {kind="default"})
     for _, item in ipairs(frames) do
       if item.frame.allowance > item.record.limit - item.frame.next_level + 1 then
         recover_error("prepared work exceeds its authenticated quota")
@@ -1975,9 +1976,9 @@ end
 local function provider_removal_force(saved, force, prior, prepared, source, public, destination, gate, source_prototype)
   local old = saved.forces[force.index]
   local observed_holder = technology_values(source)
-  -- The validated removal may re-enable only the completed, retired holder.
+  -- Factorio 2.1 can re-enable the completed, retired holder during removal.
   -- Compare its work and remaining flags with the checkpoint as before.
-  if retired_holder_reenabled(prepared, source) then observed_holder.enabled = false end
+  if target.id == "f210" and retired_holder_reenabled(prepared, source) then observed_holder.enabled = false end
   if type(old) ~= "table" or old.name ~= force.name
       or not equal_plain(old.preserved_holder, observed_holder) or old.gate_paid ~= gate_paid(gate)
       or not pristine_default_frame(destination, recovery.ordinary_default_id) or destination.visible then
