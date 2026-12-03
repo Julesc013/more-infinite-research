@@ -18,19 +18,6 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Next GitHub beta
 
-### Direct upgrade checks for 5.0.35
-
-The coordinator uses [one 5.0.35 candidate](https://github.com/Julesc013/more-infinite-research/pull/2908) to check the three most recent public MIR5 betas and the latest MIR4 release. Gunmetal runs each selected protected save with its recorded engine and add-ons. Aero 15X checks the frozen editions against the [nine named MIR 4.7.3 upgrade verdicts](progress.md#named-minimum-engine-upgrades-on-published-5033) and identifies affected routes for replay. Black Glass verifies matching primary delivery after publication.
-
-| Published predecessor | Protected case | Current result |
-| --- | --- | --- |
-| 5.0.34 | Factorio 2.1.25 with Ferrum cargo research already parked | [Passed the direct upgrade, both force actions and untouched resume](progress.md#direct-upgrade-from-published-5034-to-the-5035-candidate). |
-| 5.0.33 | Establish a protected Ferrum starting copy under the exact public Factorio 2.1 ZIP, then upgrade it with its queue and paid work intact | Exact public ZIP staged. The retained Ferrum successor from a private candidate has a different package hash. |
-| 5.0.32 | Factorio 2.1 save after Ferrum returns following a force merge | Protected published successor staged. Verify earned cargo, unfinished research and queue through upgrade and cold reloads. |
-| 4.7.3 | Factorio 2.1.23 Base save with earned and unfinished worker cargo research | Original save staged. Reuse the named minimum-engine expectations, including ordinary payment and two cold loads. |
-
-The [upgrade handoff](https://github.com/Julesc013/more-infinite-research/pull/2908#issuecomment-7372317003) records exact inputs and disposition. Run the remaining cases in the existing native lane and record their verdicts before publication.
-
 [5.0.34 shipped on GitHub](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.34) at 16:31 AEDT on 3 December. The [delivery readback](progress.md#published-5034-beta) verified all 19 public assets and the matching primary delivery. Gunmetal qualified the supported Py Coal preparation route and the Base Bronze crafting replay on the versioned ZIPs. Keep the documented Py Coal scope, the original player reports and the remaining stable work in their existing records.
 
 [5.0.33 shipped on GitHub](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.33) at 10:24 AEDT on 3 December. The [delivery readback](progress.md#published-5033-beta) verified all 17 ZIPs and both checksum files anonymously and delivered the same bytes and notes to the primary checkout. Gunmetal passed the [Space Age worker upgrade](progress.md#alien-biomes-graphics-regression-on-the-cumulative-factorio-21-package), the [automated Space Exploration upgrade](progress.md#end-to-end-upgrade-from-the-untouched-foundry-save) and the [30% recipe effect comparison](progress.md#native-productivity-quantum-during-a-prepared-upgrade) on the selected packages. The [scored Library comparison](progress.md#published-5033-library-timing-and-retained-memory) passed and its scratch has been retired. [Next native sequence](https://github.com/Julesc013/more-infinite-research/pull/2874)
@@ -44,6 +31,19 @@ The [prepared recipe recovery](progress.md#full-zip-check-before-returning-a-pre
 The [cumulative 5.0.33 development inventory](progress.md#cumulative-5033-development-inventory) remains the retained package baseline for WP-10 and WP-15. The [later Library selector correction](progress.md#library-family-selector-release-applicability) affects the Factorio 2.0 and 2.1 ZIPs. Gunmetal uses the exact patched Factorio 2.0 ZIP for the matched Library run. Aero 15X owns the applicability review of the final edition contents. The coordinator uses the [Linux release procedure](development.md#github-publication-after-a-reviewed-verdict) for subsequent checked promotions and draft readback.
 
 The [Factorio 2.1 tabs and exports review](progress.md#applicability-of-factorio-21-tabs-and-exports-to-published-5033) binds the repeated tab circuit, the paid-worker Queue view and the six role-local exports to the published ZIP for that fixture. The separate [published native Queue handoff](progress.md#published-5033-native-worker-queue-handoff) passed for both clients. Aero 15X verified the [full profile application](progress.md#published-5033-full-profile-application) and the [scope of Base-only diagnostics evidence](progress.md#applicability-of-base-only-diagnostics-options-to-published-5033).
+
+### Direct upgrade checks for 5.0.35
+
+Gunmetal checked the three most recent public MIR5 betas and the latest MIR4 release against [one 5.0.35 Factorio 2.1 candidate](https://github.com/Julesc013/more-infinite-research/pull/2908). Aero 15X reviews the remaining frozen editions against the [nine named MIR 4.7.3 upgrade verdicts](progress.md#named-minimum-engine-upgrades-on-published-5033) and identifies affected routes for replay. Black Glass verifies matching primary delivery after publication.
+
+| Published predecessor | Protected case | Verified result |
+| --- | --- | --- |
+| 5.0.34 | Factorio 2.1.25 with Ferrum cargo research already parked | [Direct upgrade, both force actions and untouched resume](progress.md#direct-upgrade-from-published-5034-to-the-5035-candidate), with two cold loads per action. |
+| 5.0.33 | Factorio 2.1.25 Ferrum save made under the exact public 5.0.33 ZIP | [Preserved the worker cargo, paid research and queue](progress.md#published-5032-and-5033-ferrum-upgrades) through two cold loads. |
+| 5.0.32 | Factorio 2.1.25 protected Ferrum save after provider return following a force merge | [Direct upgrade preserved the native force frame](progress.md#published-5032-and-5033-ferrum-upgrades) through two cold loads. |
+| 4.7.3 | Factorio 2.1.23 Base save with earned and unfinished worker cargo research | [Preserved the paid work, completed it in an ordinary lab and passed two cold loads](progress.md#published-473-earned-worker-upgrade). |
+
+Bind the exact four results in the [upgrade handoff](https://github.com/Julesc013/more-infinite-research/pull/2908#issuecomment-7372317003) to the release freeze and publication verdict.
 
 ## Work by machine
 
