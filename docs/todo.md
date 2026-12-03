@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-03
+last_reviewed: 2026-12-04
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -18,7 +18,7 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Next GitHub beta
 
-Follow the [daily release cadence](development.md#daily-release-cadence). The normal publication opportunity is 18:00 Australia/Sydney. Use the machine assignments below for the next decisive checks and record a named reason and owner when a candidate misses the slot.
+Follow the [daily release cadence](development.md#daily-release-cadence). The normal publication opportunity is 18:00 Australia/Sydney. If a candidate misses it, use the machine assignments below to record the exact gate, its owner, the next decisive check and the next release decision. Review whether a qualified cumulative candidate can deliver the independent fixes while the held work continues.
 
 [5.0.37 shipped as a GitHub prerelease](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.37) at 04:11 AEDT on 4 December. Gunmetal qualified the default worker cargo correction on the two affected engines, with the published refusals and the corrected cold loads in custody. Black Glass holds the [19 anonymously verified assets and matching notes](progress.md#published-5037-beta). Use the next release opportunity for a qualified change. The coordinator owns the general unprepared Discovery Tree upgrade decision and selects the next stable acceptance work below.
 
