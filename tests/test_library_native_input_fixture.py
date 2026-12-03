@@ -741,8 +741,9 @@ class LibraryNativeInputFixtureControls(unittest.TestCase):
         self.lua.globals().fingerprint = lambda value: json.dumps(plain(value), sort_keys=True)
         self.lua.execute(r'''
           function run_input_observer(target,opponent,package_version,input_observer_version,layout_width,layout_columns,base_override)
-            local settings_api=input_observer_version=="0.3.10" or input_observer_version=="0.3.11" or input_observer_version=="0.3.12" or input_observer_version=="0.3.13" or input_observer_version=="0.3.14"
-            local candidate_input=input_observer_version=="0.3.15" or input_observer_version=="0.3.16"
+            local settings_api=input_observer_version=="0.3.10" or input_observer_version=="0.3.11" or input_observer_version=="0.3.12"
+              or input_observer_version=="0.3.13" or input_observer_version=="0.3.14" or input_observer_version=="0.3.18"
+            local candidate_input=input_observer_version=="0.3.15" or input_observer_version=="0.3.16" or input_observer_version=="0.3.18"
             local authored_page=input_observer_version=="0.3.6" or input_observer_version=="0.3.7" or input_observer_version=="0.3.8" or input_observer_version=="0.4.3" or input_observer_version=="0.3.9" or input_observer_version=="0.4.4" or input_observer_version=="0.4.5" or input_observer_version=="0.4.6" or input_observer_version=="0.4.7" or input_observer_version=="0.4.8" or candidate_input
             authored_page=authored_page or settings_api
             local flexible_layout=input_observer_version=="0.3.11" or input_observer_version=="0.3.12"
@@ -2316,6 +2317,24 @@ class LibraryNativeInputFixtureControls(unittest.TestCase):
 
 
 
+
+    def test_533_settings_observer_keeps_the_exact_desktop_tuple(self):
+        desktop = json.loads((FIXTURE / "info-input-533-desktop-f210.json").read_text())
+        metadata = json.loads((FIXTURE / "info-input-533-settings-api-f210.json").read_text())
+        self.assertEqual(metadata, dict(desktop, version="0.3.18"))
+        player = SHARED.alias_for("5.0.33", "f210").distribution_version
+        result = self.run_case("f210", package_version=player, input_observer_version="0.3.18",
+                               layout_width=700, layout_columns=3, base_override="2.1.24")
+        self.assertTrue(result["ok"], result["message"])
+        search = result["final"]["legacy_settings_search"]
+        self.assertTrue(search["completed"])
+        self.assertEqual(len(search["observations"]), 14)
+        for wrong_base, wrong_player in (("2.1.25", player), ("2.1.24", "5.0.21032")):
+            with self.subTest(base=wrong_base, player=wrong_player):
+                rejected = self.run_case("f210", package_version=wrong_player,
+                                         input_observer_version="0.3.18", base_override=wrong_base)
+                self.assertFalse(rejected["ok"], rejected["message"])
+                self.assertFalse(rejected["storage_initialized"], rejected["message"])
 
     def test_533_input_observer_keeps_the_full_lifecycle_for_exact_candidate_tuples(self):
         for target, base, wrong_base, observer, profile in (
