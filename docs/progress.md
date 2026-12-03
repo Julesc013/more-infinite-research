@@ -869,6 +869,12 @@ Gunmetal ran the same protected Space Exploration 0.7.57 checkpoint `FD6653DAEF4
 
 The dispatcher accepted packet `0B6F5B8621A36975D53C8218A5839545B2CEC21EB57A00F203F6D6EE27D0FE6D` and exit zero for invocation `e17ead2de5ab40f6876aa6a672f70164`. The original direct-library controls and fixture were restored, and the runner reclaimed 6,234,112 allocated scratch bytes on `/home`. The 93-path evidence archive `/mnt/files/mir5-native/mir-cumulative-f200-prepared-se-gunmetal-r01/verified-cumulative-prepared-se-upgrade.zip` contains the checked player ZIP for subsequent Factorio 2.0 runs. It is 3,148,642 bytes and rehashed to `A2F576261CA9E7CA12A8C057695EB156B3A90726FC24C29DF6672786179385F2`. This prepared checkpoint qualifies for these exact bytes. The reported unprepared Space Exploration upgrade and the original factory remain open.
 
+#### Staged 5.0.37 Space Exploration recovery
+
+Gunmetal verified the protected 4.7.20002 predecessor `C49E7C9DB0B8A30B3F7730B6FD941ED34D0129E249C3A9CAC2E562F9D7BDF984`, its Factorio 2.0.77 and Space Exploration 0.7.57 archive roster, and published 5.0.20037 `8E5F7F18F3AFCDA8BD937E74A884F309A0DA2EA40D186FB75D59F1A2C61C09AD`. The single private fixture needed for the existing roster is available by hash for temporary staging under the library lease. This original supplies the historical worker price case. The cumulative 5.0.33 comparison above used a separate checkpoint with seeded recipe productivity.
+
+Packet `FA40C83C8F32130431B151A301604C92B159F01E4D4956F25A8ECF1F5760F972` and the exact release tool remain staged in `~/.local/state/mir/qualification/mir523-editor-cold-r02/checkout/build/p/mir537-legacy-se-recovery-jules-r01` on Gunmetal. The dispatcher withdrew the unissued request to preserve the Alien Biomes Graphics assignment. Its `withdrawn-mir537-legacy-se-recovery-jules-r01.json` receipt rehashed to `9E929A15255DDB934351488D46B5A3B66753364BA5BB2FF2E923B35F51118535`. The stage occupies 2,547,712 allocated bytes on `/home` and reuses the common engine and archives. The command, ordinary lab settlement and gameplay cold-load checks still need to run on 5.0.37. Preserve the original and retire the staged tool and owned native output after the replacement request closes and its evidence is verified.
+
 ### Package scope after the held 5.0.33 replacement
 
 #### Current 5.0.33 freeze and promotion readback
