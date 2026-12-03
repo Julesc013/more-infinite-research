@@ -34,6 +34,19 @@ The [cumulative 5.0.33 development inventory](progress.md#cumulative-5033-develo
 
 The [Factorio 2.1 tabs and exports review](progress.md#applicability-of-factorio-21-tabs-and-exports-to-published-5033) binds the repeated tab circuit, the paid-worker Queue view and the six role-local exports to the published ZIP for that fixture. The separate [published native Queue handoff](progress.md#published-5033-native-worker-queue-handoff) passed for both clients. Aero 15X verified the [full profile application](progress.md#published-5033-full-profile-application) and the [scope of Base-only diagnostics evidence](progress.md#applicability-of-base-only-diagnostics-options-to-published-5033).
 
+### Direct upgrade checks for 5.0.35
+
+Gunmetal checked the three most recent public MIR5 betas and the latest MIR4 release against [one 5.0.35 Factorio 2.1 candidate](https://github.com/Julesc013/more-infinite-research/pull/2908). Aero 15X reviews the remaining frozen editions against the [nine named MIR 4.7.3 upgrade verdicts](progress.md#named-minimum-engine-upgrades-on-published-5033) and identifies affected routes for replay. Black Glass verifies matching primary delivery after publication.
+
+| Published predecessor | Protected case | Verified result |
+| --- | --- | --- |
+| 5.0.34 | Factorio 2.1.25 with Ferrum cargo research already parked | [Direct upgrade, both force actions and untouched resume](progress.md#direct-upgrade-from-published-5034-to-the-5035-candidate), with two cold loads per action. |
+| 5.0.33 | Factorio 2.1.25 Ferrum save made under the exact public 5.0.33 ZIP | [Preserved the worker cargo, paid research and queue](progress.md#published-5032-and-5033-ferrum-upgrades) through two cold loads. |
+| 5.0.32 | Factorio 2.1.25 protected Ferrum save after provider return following a force merge | [Direct upgrade preserved the native force frame](progress.md#published-5032-and-5033-ferrum-upgrades) through two cold loads. |
+| 4.7.3 | Factorio 2.1.23 Base save with earned and unfinished worker cargo research | [Preserved the paid work, completed it in an ordinary lab and passed two cold loads](progress.md#published-473-earned-worker-upgrade). |
+
+Bind the exact four results in the [upgrade handoff](https://github.com/Julesc013/more-infinite-research/pull/2908#issuecomment-7372317003) to the release freeze and publication verdict.
+
 ## Work by machine
 
 Gunmetal owns the native Linux gate. The coordinator uses Ubuntu CI and the Linux release procedure for the other required checks. Black Glass remains available for optional Windows compatibility and primary-checkout delivery.
