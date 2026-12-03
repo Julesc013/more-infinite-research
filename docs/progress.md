@@ -42,6 +42,19 @@ Gunmetal replayed fresh preparation, removal, a cold load without Ferrum, provid
 
 Anonymous downloads matched inventory `2324575F9674A43D266E85EB0AEC03B1EDB953ACF57FD71CBDC11643FFA2C1B2`. The clean synchronized primary checkout holds the 17 ZIPs, two checksum files and matching notes and upload text in `dist/v5.0.36`. All 21 files passed a second local hash check. The anonymous readback receipt rehashed to `574C457453F66989F5773617B92034A776EAAF2FB6E1003AFCB8D8D308BDB1ED`. Automatic policy review blocked deletion of 38 verified staging files totaling 19,290,062 bytes and the focused Git readback scratch on E. These remain under `E:/mir5-freeze/mir536-linux-freeze-r01` and `E:/mir5-freeze/mir536-release-r01`, alongside the retained inventory and receipts. [Public beta](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.36)
 
+## Direct upgrades to published 5.0.36 on Factorio 2.1
+
+Gunmetal used the anonymously verified Factorio 2.1 ZIP `53CB7C922230B049E99EFBA870750F170C1CDCCCECDF9EDD746CED9CCBE805AC` from published 5.0.36. The three most recent MIR5 betas and the latest MIR4 release each supplied a protected save. All three controllers verified the installed mod selection and restored the shared library.
+
+| Predecessor | Engine and protected case | Result |
+| --- | --- | --- |
+| 5.0.35 | Factorio 2.1.25, Ferrum save after provider return | Six cargo slots, 18.75 percent of the original 1,012-unit research and the ordered queue matched through two cold loads. |
+| 5.0.34 | Factorio 2.1.25, parked Ferrum save before the prerequisite | The direct version change preserved both force frames. Reset, merge and untouched resume each passed two cold loads. The waiting research kept its original price and progress. |
+| 5.0.33 | Factorio 2.1.25, Ferrum save after provider return | The same earned cargo, 1,012-unit research, paid fraction and queue matched through two cold loads. |
+| 4.7.3 | Factorio 2.1.23, Base save with earned and unfinished worker cargo research | The original 1,518-unit research and about 12.5 percent paid progress survived the upgrade. Ordinary lab payment completed the level. The other force's paid work, queue and both cold loads matched. |
+
+Independent readback matched all twenty native stage logs to their systemd terminal receipts, checked the save chains and rehashed the protected inputs. Invocations `6b5da31186da4830a7e892861c1eb247`, `763a1b4acac244d6beb0a8b55058b29c` and `b9dc97634cdc4ae3904d4a772b65d768` retain their exact controller packets. `/mnt/files/mir5-native/mir536-direct-upgrade-matrix-jules-r01/verified-published-5036-f210-upgrades.zip` rehashed to `128D0EFB562D5960A8B238B0F91E7B185D77A7B2549DE0FFF69ECB5E4C858EDF`. Closeout verified 1,030 archive members, retired 33,345,536 allocated scratch bytes and retained the 11,777,754-byte archive. The separate Discovery Tree replay and stable acceptance remain open.
+
 ## Published 5.0.35 beta
 
 GitHub prerelease `467528254` went live at 20:46:56 AEDT on 3 December 2026. Its annotated tag resolves to checked main commit `b518d96ebae86e9cf6179c51be794fe84d44cbef` and exact tree `fdd5cae51f8fe32bf3d67adfabbbe536754e62ed`. The four required checks passed both before and after promotion. Main retains the published 5.0.34 ancestry. The reviewed Linux freeze, merged development source and tagged release share player tree `0ee1d83e8899a4bc0dcd22dbef0440483d86b44b`. The release covers the verified Ferrum reset and merge routes below. Stable acceptance remains open. [Public beta](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.35) · [Checked promotion](https://github.com/Julesc013/more-infinite-research/pull/2910)
