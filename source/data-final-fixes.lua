@@ -458,7 +458,8 @@ end
 
 local recipe_preparation = mods["mir-worker-storage-preparation"] == "0.1.0"
   and data.raw["mod-data"] and data.raw["mod-data"]["mir-prepared-recipe-work"]
-if recipe_preparation and mods["space-exploration"] == "0.7.57" and require("platform.target").id == "f200" then
+if recipe_preparation and require("platform.target").id == "f200"
+    and require("research.worker_storage_checkpoint").legacy_recipe_profile(mods) then
   require("research.native_credit_contracts").append_prepared_work(technologies, recipe_preparation.data.quotes)
 end
 generator.install(technologies, data)
