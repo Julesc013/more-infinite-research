@@ -18,7 +18,7 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Next GitHub beta
 
-The [5.0.35 candidate](https://github.com/Julesc013/more-infinite-research/pull/2908) carries the merged parked worker recovery fix. Gunmetal passed the [affected Ferrum routes on both modern engines and the direct Factorio 2.1 upgrade from 5.0.34](progress.md#mir-5035-qualification). Aero 15X reviews the exact package binding and the older-release upgrade evidence. Black Glass keeps the primary checkout and verified deliveries in custody. The coordinator owns the exact freeze, checked promotion and Linux publication.
+[5.0.35 shipped as a GitHub prerelease](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.35) at 20:46 AEDT on 3 December. Gunmetal passed the [affected Ferrum routes on both modern engines and the direct Factorio 2.1 upgrade from 5.0.34](progress.md#mir-5035-qualification). Aero 15X independently verified the exact package binding. Black Glass holds the [19 anonymously verified assets and matching primary delivery](progress.md#published-5035-beta). Stable acceptance continues below.
 
 [5.0.34 shipped on GitHub](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.34) at 16:31 AEDT on 3 December. The [delivery readback](progress.md#published-5034-beta) verified all 19 public assets and the matching primary delivery. Gunmetal qualified the supported Py Coal preparation route and the Base Bronze crafting replay on the versioned ZIPs. Keep the documented Py Coal scope, the original player reports and the remaining stable work in their existing records.
 
@@ -45,7 +45,7 @@ Gunmetal checked the three most recent public MIR5 betas and the latest MIR4 rel
 | 5.0.32 | Factorio 2.1.25 protected Ferrum save after provider return following a force merge | [Direct upgrade preserved the native force frame](progress.md#published-5032-and-5033-ferrum-upgrades) through two cold loads. |
 | 4.7.3 | Factorio 2.1.23 Base save with earned and unfinished worker cargo research | [Preserved the paid work, completed it in an ordinary lab and passed two cold loads](progress.md#published-473-earned-worker-upgrade). |
 
-Bind the exact four results in the [upgrade handoff](https://github.com/Julesc013/more-infinite-research/pull/2908#issuecomment-7372317003) to the release freeze and publication verdict.
+The [reviewed promotion](https://github.com/Julesc013/more-infinite-research/pull/2910) binds the four results to the published 5.0.35 freeze. The separately retained [older merged Ferrum save](progress.md#earlier-merged-ferrum-saves-on-published-5035) loads on 5.0.35 and still refuses another removal preparation. First repair that command for an independently absent force, compare the published refusal and corrected command on the protected copy, and preserve the destination work and queue through two cold loads. Keep the older reset save with its still-present force as an opposing case. Gunmetal owns the native comparison, Aero 15X checks force identity and evidence, and Black Glass holds the original read-only.
 
 ## Work by machine
 
