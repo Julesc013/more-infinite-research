@@ -101,7 +101,7 @@ Start the upgrade from the old save so MIR can capture the original effects befo
 
 ### Preparing a Py Coal save
 
-If (MIR-CREDIT-HISTORY) stops an upgrade from MIR 4.7.20002 on Factorio 2.0.77 with Py Coal Processing 3.0.44, Py Coal Processing Graphics 3.0.9 and Py Post-processing 3.0.42, start with the untouched save and its original mod ZIPs. Use the preparation tool and the Factorio 2.0 archive from the release that supplies Py Coal recovery. The procedure records the recipe effects in the older environment and checks the upgraded copy through two reloads. [Preparation command](development.md#upgrade-a-space-exploration-save-in-one-command)
+If `MIR-CREDIT-HISTORY` stops an upgrade from MIR 4.7.20002 on Factorio 2.0.77 with Py Coal Processing 3.0.44, Py Coal Processing Graphics 3.0.9 and Py Post-processing 3.0.42, start with the untouched save and its original mod ZIPs. This route covers saves with no earned or unfinished legacy infinite worker cargo research and an unchanged cargo bonus. Use the preparation tool and the Factorio 2.0 archive from the release that supplies Py Coal recovery. The procedure records the recipe effects in the older environment and checks the upgraded copy through two reloads. [Preparation command](development.md#upgrade-a-space-exploration-save-in-one-command)
 
 Keep the original save. After a successful upgrade, use the new save, generated helper ZIP and recovered startup settings with the same other mods. Check the earned bonuses, unfinished research and queue before adopting the new save.
 
