@@ -99,6 +99,12 @@ The controlled Linux replays on MIR 5.0.20032 preserved 15 earned levels, 25% of
 
 Start the upgrade from the old save so MIR can capture the original effects before Factorio replaces the recipe definitions. A direct load without that history stops with `MIR-CREDIT-HISTORY`. The Linux checks use controlled predecessors. The original reporter's complete mod selection and Windows preparation remain unverified. [Linux preparation and replay evidence](progress.md#5033-hold-on-unprepared-space-exploration-recipe-history)
 
+### Preparing a Py Coal save
+
+If (MIR-CREDIT-HISTORY) stops an upgrade from MIR 4.7.20002 on Factorio 2.0.77 with Py Coal Processing 3.0.44, Py Coal Processing Graphics 3.0.9 and Py Post-processing 3.0.42, start with the untouched save and its original mod ZIPs. Use the preparation tool and the Factorio 2.0 archive from the release that supplies Py Coal recovery. The procedure records the recipe effects in the older environment and checks the upgraded copy through two reloads. [Preparation command](development.md#upgrade-a-space-exploration-save-in-one-command)
+
+Keep the original save. After a successful upgrade, use the new save, generated helper ZIP and recovered startup settings with the same other mods. Check the earned bonuses, unfinished research and queue before adopting the new save.
+
 ### Productivity providers and preferences
 
 - On Factorio 2.0.77 with the Base-game profile, a 0.01% recipe-productivity reward resolves to zero native bonus. The setting loads successfully; new levels add no productivity at that reward.

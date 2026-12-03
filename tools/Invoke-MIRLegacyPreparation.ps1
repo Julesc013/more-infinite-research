@@ -54,10 +54,15 @@ if($saved.engine -cne $engineIdentity.base_version -or $saved.save_sha256.ToUppe
   throw 'Use an untouched predecessor save and its exact Factorio installation.'
 }
 $mirVersion=$saved.mods['more-infinite-research'].version
-$spaceExploration=$saved.engine -ceq '2.0.77'
-if($spaceExploration){
-  if($mirVersion -cne '4.7.20002' -or -not $saved.mods.Contains('space-exploration') -or $saved.mods['space-exploration'].version -cne '0.7.57'){
-    throw 'Use an untouched MIR 4.7.20002 and Space Exploration 0.7.57 predecessor save.'
+$legacy200=$saved.engine -ceq '2.0.77'
+if($legacy200){
+  $spaceExploration=$saved.mods.Contains('space-exploration') -and $saved.mods['space-exploration'].version -ceq '0.7.57'
+  $pyCoal= -not $saved.mods.Contains('space-exploration')
+  foreach($pair in @(@('base','2.0.77'),@('pycoalprocessing','3.0.44'),@('pycoalprocessinggraphics','3.0.9'),@('pypostprocessing','3.0.42'))){
+    if(-not $saved.mods.Contains($pair[0]) -or $saved.mods[$pair[0]].version -cne $pair[1]){$pyCoal=$false}
+  }
+  if($mirVersion -cne '4.7.20002' -or -not ($spaceExploration -or $pyCoal)){
+    throw 'Use an untouched MIR 4.7.20002 Space Exploration 0.7.57 or exact Py Coal predecessor save.'
   }
 }else{
   if($mirVersion -cne '4.7.21003' -or $saved.mods.Contains('space-exploration')){
@@ -69,11 +74,14 @@ if($spaceExploration){
     }
   }
 }
-if($upgrade -and -not $spaceExploration){throw 'The one-command upgrade requires the Factorio 2.0.77 Space Exploration predecessor.'}
+if($upgrade -and -not $legacy200){throw 'The one-command upgrade requires a supported Factorio 2.0.77 predecessor.'}
 if($upgrade){
   $upgradeFile=Get-Item -LiteralPath $UpgradeArchive -ErrorAction Stop
-  if($upgradeFile -isnot [IO.FileInfo] -or $upgradeFile.Name -cne 'more-infinite-research_5.0.20033.zip' -or
-      (Get-MIRImmutableInputSha256 -Path $upgradeFile.FullName) -cne $UpgradeArchiveSha256.ToUpperInvariant()){
+  if($upgradeFile -isnot [IO.FileInfo] -or $upgradeFile.Name -cnotmatch '^more-infinite-research_(?<version>5\.0\.200(?<patch>[0-9]{2}))\.zip$'){
+    throw 'The successor must be a MIR 5.0 Factorio 2.0 archive.'
+  }
+  $upgradeVersion=$Matches['version']
+  if([int]$Matches['patch'] -lt 33 -or (Get-MIRImmutableInputSha256 -Path $upgradeFile.FullName) -cne $UpgradeArchiveSha256.ToUpperInvariant()){
     throw 'The successor archive name or SHA-256 does not match.'
   }
   $archiveProof=Invoke-PreparationPython $reader @($upgradeFile.FullName,'--verify-archive')
@@ -83,11 +91,11 @@ if($upgrade){
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $zip=[IO.Compression.ZipFile]::OpenRead($upgradeFile.FullName)
   try{
-    $entries=@($zip.Entries | Where-Object FullName -CEQ 'more-infinite-research_5.0.20033/info.json')
+    $entries=@($zip.Entries | Where-Object FullName -CEQ "more-infinite-research_$upgradeVersion/info.json")
     if($entries.Count -ne 1){throw 'The successor archive has no unique info.json.'}
     $stream=[IO.StreamReader]::new($entries[0].Open())
     try{$info=$stream.ReadToEnd() | ConvertFrom-Json -AsHashtable}finally{$stream.Dispose()}
-    if($info.name -cne 'more-infinite-research' -or $info.version -cne '5.0.20033' -or $info.factorio_version -cne '2.0'){
+    if($info.name -cne 'more-infinite-research' -or $info.version -cne $upgradeVersion -or $info.factorio_version -cne '2.0'){
       throw 'The successor archive has an unexpected identity.'
     }
   }finally{$zip.Dispose()}
@@ -333,7 +341,7 @@ try{
     throw 'The prepared save changed the predecessor startup settings. Keep using the original save.'
   }
   $deliveryPackage=$package
-  if($spaceExploration){
+  if($legacy200){
     $quotes=Join-Path $prepareDir 'script-output/mir-prepared-recipe-work.json'
     if(-not (Test-Path -LiteralPath $quotes -PathType Leaf)){
       throw 'The preparation run did not export recipe work. Keep the original save and retry preparation.'
@@ -362,7 +370,7 @@ try{
     $successorHashes[$upgradeFile.Name]=$upgradeHash
     $successorHashes[$leaf]=$upgradeHelperHash
     $successorRows=@($rows | ForEach-Object {
-      if($_.name -ceq 'more-infinite-research') {[pscustomobject]@{name=$_.name;version='5.0.20033';enabled=$true}} else {$_}
+      if($_.name -ceq 'more-infinite-research') {[pscustomobject]@{name=$_.name;version=$upgradeVersion;enabled=$true}} else {$_}
     })
     $successor=Join-Path $ctx.root 'upgrade/saves/mir-upgraded.zip'
     $preparedHash=$preparedRoster.save_sha256.ToUpperInvariant()
@@ -371,7 +379,7 @@ try{
     if($successorRoster.engine -cne '2.0.77' -or $successorRoster.mods.Count -ne $preparedRoster.mods.Count -or
        $successorRoster.settings_sha256.ToUpperInvariant() -cne $settingsHash){throw 'The successor save has unexpected engine, roster or settings.'}
     foreach($name in $preparedRoster.mods.Keys){
-      $version=if($name -ceq 'more-infinite-research'){'5.0.20033'}else{$preparedRoster.mods[$name].version}
+      $version=if($name -ceq 'more-infinite-research'){$upgradeVersion}else{$preparedRoster.mods[$name].version}
       if(-not $successorRoster.mods.Contains($name) -or $successorRoster.mods[$name].version -cne $version){throw "The successor roster changed $name unexpectedly."}
       if($name -cnotin @('more-infinite-research','mir-worker-storage-preparation') -and
          $successorRoster.mods[$name].data_checksum -ne $preparedRoster.mods[$name].data_checksum){throw "The successor changed the data checksum for $name."}

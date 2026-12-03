@@ -169,11 +169,19 @@ function M.register_source()
   end)
 end
 
+function M.legacy_recipe_profile(active)
+  if active.base ~= LEGACY_BASE then return nil end
+  local space_exploration = active["space-exploration"]
+  if space_exploration == LEGACY_SE then return "published472-space-exploration" end
+  if space_exploration == nil and active.pycoalprocessing == "3.0.44"
+      and active.pycoalprocessinggraphics == "3.0.9" and active.pypostprocessing == "3.0.42" then
+    return "published472-py-coal"
+  end
+end
+
 function M.legacy_preparation_profile(original)
   if type(original) ~= "table" or getmetatable(original) ~= nil or original[M.preparation_mod] ~= nil then return nil end
-  if original[MIR] == M.legacy_mir and original.base == LEGACY_BASE and original["space-exploration"] == LEGACY_SE then
-    return "published472-space-exploration"
-  end
+  if original[MIR] == M.legacy_mir then return M.legacy_recipe_profile(original) end
   if original[MIR] ~= M.published_space_age_mir or (original.base ~= "2.1.24" and original.base ~= "2.1.25")
       or original["space-exploration"] ~= nil then return nil end
   for name in pairs(SPACE_AGE_ENGINE_MODS) do
@@ -294,10 +302,10 @@ function M.claim(saved, event, target)
   end
   local matching_package = target.id == "f200" and active.base == target.minimum_base and matching_mir
   if saved.formula ~= nil then
-    require_frame(matching_package and saved.mir == M.legacy_mir and active["space-exploration"] == LEGACY_SE
+    require_frame(matching_package and saved.mir == M.legacy_mir and M.legacy_recipe_profile(active) ~= nil
       and event.mod_startup_settings_changed == false and type(saved.formula) == "string"
       and #saved.formula > 0 and #saved.formula <= 1024,
-      "open the prepared Space Exploration copy with its previous mod selection and settings")
+      "open the prepared legacy copy with its previous mod selection and settings")
   else
     require_frame(matching_package and type(base) == "table" and base.old_version == M.source_base
       and base.new_version == active.base and M.matches_engine_upgrade_versions(saved.mir, active[MIR]),

@@ -2042,6 +2042,37 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   no_foreign_write(force)
                 ''')
 
+    def test_prepared_py_coal_requires_and_preserves_witnessed_recipe_history(self):
+        self._prepared_se_credit_world(level=2)
+        self.lua.execute(r'''
+          local family, recipe = "research_low_density_structure", "low-density-structure"
+          local mods = {base="2.0.77", pycoalprocessing="3.0.44", pycoalprocessinggraphics="3.0.9",
+            pypostprocessing="3.0.42", ["more-infinite-research"]="5.0.20031"}
+          reload_credits(mods, "f200", nil, "5.0.20031")
+          local checkpoint = require("research.worker_storage_checkpoint")
+          local original = {base=mods.base, pycoalprocessing=mods.pycoalprocessing,
+            pycoalprocessinggraphics=mods.pycoalprocessinggraphics, pypostprocessing=mods.pypostprocessing,
+            ["more-infinite-research"]="4.7.20002"}
+          assert(checkpoint.legacy_preparation_profile(original) == "published472-py-coal")
+          local ok, message = pcall(native_credits.preflight_family_transition,event)
+          assert(not ok and tostring(message):find("Preparing a Py Coal save",1,true), message)
+          assert(next(storage)==nil)
+
+          mods.pypostprocessing = "3.0.43"
+          assert(not pcall(native_credits.preflight_family_transition,event,nil,nil,prepared))
+          mods.pypostprocessing = original.pypostprocessing
+          event.mod_startup_settings_changed = true
+          assert(not pcall(native_credits.preflight_family_transition,event,nil,nil,prepared))
+          event.mod_startup_settings_changed = false
+          assert(next(storage)==nil)
+
+          local plan = native_credits.preflight_family_transition(event,nil,nil,prepared)
+          native_credits.on_configuration_changed(event,plan)
+          close(own_contribution(force,family,recipe),.1)
+          close(own_contribution(force,family,"casting-low-density-structure"),0)
+          no_foreign_write(force)
+        ''')
+
     def test_prepared_se_requires_the_original_native_recipe_quantum(self):
         # F200 observed 56 hundredths for .56789 and 30 for .3. The .53 row
         # exercises a native 53-hundredth value that maps to 52 if reauthored.
