@@ -4138,9 +4138,10 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                 ''')
 
     def test_published_5035_refuses_the_destroyed_parked_provider_record(self):
-        published=subprocess.run(
-            ["git","show","v5.0.35:source/runtime/worker_robot_storage.lua"],
-            cwd=ROOT,check=True,capture_output=True,text=True
+        published_commit = "b518d96ebae86e9cf6179c51be794fe84d44cbef"
+        published = subprocess.run(
+            ["git", "--no-replace-objects", "show", f"{published_commit}:source/runtime/worker_robot_storage.lua"],
+            cwd=ROOT, check=True, capture_output=True, text=True,
         ).stdout
         lua=self.parked_provider_world()
         lua.globals().published_5035=published
