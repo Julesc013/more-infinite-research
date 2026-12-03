@@ -2042,6 +2042,32 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   no_foreign_write(force)
                 ''')
 
+    def test_changed_py_coal_provider_does_not_bypass_unfinished_recipe_history(self):
+        for version in ("3.0.43", None):
+            with self.subTest(new_version=version):
+                self.setUp()
+                self._prepared_se_credit_world(level=1)
+                self.lua.globals().new_postprocessing = version
+                self.lua.execute(r'''
+                  local mods = {base="2.0.77", pycoalprocessing="3.0.44", pycoalprocessinggraphics="3.0.9",
+                    pypostprocessing=new_postprocessing, ["more-infinite-research"]="5.0.20031"}
+                  reload_credits(mods, "f200", nil, "5.0.20031")
+                  event.mod_changes.pypostprocessing = {old_version="3.0.42", new_version=new_postprocessing}
+                  local main = force.technologies["recipe-prod-research_low_density_structure-1"]
+                  local foreign = force.technologies.foreign
+                  local queue = {main, foreign}
+                  force.research_queue, force.current_research, force.research_progress = queue, main, .25
+                  local ok, message = pcall(native_credits.preflight_family_transition,event)
+                  assert(not ok and tostring(message):find("unknown first paid mask",1,true), message)
+                  assert(not tostring(message):find("Preparing a Py Coal save",1,true), message)
+                  assert(next(storage)==nil)
+                  for _, state in pairs(force._states) do
+                    assert(state.writes.level==0 and state.writes.enabled==0)
+                  end
+                  assert(force.research_queue==queue and force.current_research==main and force.research_progress==.25)
+                  no_foreign_write(force)
+                ''')
+
     def test_prepared_py_coal_requires_and_preserves_witnessed_recipe_history(self):
         self._prepared_se_credit_world(level=2)
         self.lua.execute(r'''

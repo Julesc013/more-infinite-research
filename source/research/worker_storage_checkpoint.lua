@@ -169,12 +169,17 @@ function M.register_source()
   end)
 end
 
-function M.legacy_recipe_profile(active)
+function M.legacy_recipe_profile(active, changes)
   if active.base ~= LEGACY_BASE then return nil end
-  local space_exploration = active["space-exploration"]
+  local function version(name)
+    local change = changes and changes[name]
+    if change == nil then return active[name] end
+    if type(change) == "table" then return change.old_version end
+  end
+  local space_exploration = version("space-exploration")
   if space_exploration == LEGACY_SE then return "published472-space-exploration" end
-  if space_exploration == nil and active.pycoalprocessing == "3.0.44"
-      and active.pycoalprocessinggraphics == "3.0.9" and active.pypostprocessing == "3.0.42" then
+  if space_exploration == nil and version("pycoalprocessing") == "3.0.44"
+      and version("pycoalprocessinggraphics") == "3.0.9" and version("pypostprocessing") == "3.0.42" then
     return "published472-py-coal"
   end
 end
