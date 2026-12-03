@@ -17,6 +17,14 @@ def read_captured_settings(repository, path, expected_sha256):
     return read_captured_source(repository, MIR5_SETTINGS_CAPTURE, path, expected_sha256)
 
 
+def read_legacy_settings_probe(repository):
+    return read_captured_source(
+        repository, "085df7ef6027f08cd2f4d43e348f1ea15f155168",
+        "tests/fixtures/library-legacy-settings-search/probe.lua",
+        "9917CA4DD0F9373E0D2480ABE74DD8520D34FA84C1F628DEAC6BA4F546800234",
+    )
+
+
 def read_captured_source(repository, revision, path, expected_sha256):
     if (not isinstance(path, str) or not path or "\\" in path or ":" in path
             or PurePosixPath(path).is_absolute()

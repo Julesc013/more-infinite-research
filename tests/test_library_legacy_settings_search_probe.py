@@ -4,6 +4,8 @@ import sys
 from pathlib import Path
 import unittest
 
+from historical_sources import read_legacy_settings_probe
+
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = ROOT / "tests/fixtures/library-legacy-settings-search/probe.lua"
 
@@ -22,7 +24,7 @@ class LibraryLegacySettingsSearchProbeTests(unittest.TestCase):
         self.lua = LuaRuntime(unpack_returned_tuples=True)
         self.lua.globals().probe_path = PROBE.as_posix()
         self.lua.execute(r'''
-          function run_legacy_settings_probe(opponent, invalid)
+          function run_legacy_settings_probe(opponent, invalid, source)
             local tick,world=0,1
             local calls={}
             local function node(parent,element_type,name,mod)
@@ -79,14 +81,18 @@ class LibraryLegacySettingsSearchProbeTests(unittest.TestCase):
                 items={"Default options"}
               else items={} end
               if opponent=="wrong-query" and retained_settings=="repair" then settings_query.text="wrong" end
-              list.items=items;count.caption={"mir-browser.settings-count",#items}
+              local count_parameter=#items
+              if opponent=="localised-count-text" then count_parameter=tostring(count_parameter) end
+              if opponent=="wrong-localised-count-text" then count_parameter=tostring(count_parameter+1) end
+              list.items=items;count.caption={"mir-browser.settings-count",count_parameter}
               scope_label.caption={"mir-browser.settings-scope-" .. (opponent=="stale-scope-label" and "research" or retained_scope)}
             end
             remote={call=function(interface,method,index,options)
               if interface~="more-infinite-research-browser" or method~="open" or index~=player.index then error("wrong remote facade") end
               calls[#calls+1]=options;render(options);return true
             end}
-            local probe=assert(loadfile(probe_path))().new({player=player,research_query="science",tick=function()return tick end,
+            local load_probe = source and assert(load(source)) or assert(loadfile(probe_path))
+            local probe=load_probe().new({player=player,research_query="science",tick=function()return tick end,
               assert_world=function()if world~=1 then error("protected world changed")end end})
             if invalid=="early" then probe.prepare("research");return pcall(function()probe.check("research")end) end
             if invalid=="order" then return pcall(function()probe.prepare("settings-options-baseline")end) end
@@ -127,6 +133,17 @@ class LibraryLegacySettingsSearchProbeTests(unittest.TestCase):
         self.assertEqual(calls[4], {"search": "x" * 161})
         self.assertEqual(calls[5], {"tab": "settings", "settings_scope": "options", "search": ""})
         self.assertEqual(calls[6], {"tab": "research"})
+
+    def test_native_localised_count_parameter_must_match_the_list(self):
+        original = read_legacy_settings_probe(ROOT).decode("utf-8")
+        with self.assertRaisesRegex(Exception, "settings count differs"):
+            self.lua.globals().run_legacy_settings_probe("localised-count-text", "", original)
+        result, _ = self.lua.globals().run_legacy_settings_probe("localised-count-text", "")
+        baseline = plain(result)["observations"]["settings-options-baseline"]
+        self.assertEqual(baseline["list_count"], 3)
+        self.assertEqual(baseline["count_caption"], ["mir-browser.settings-count", "3"])
+        with self.assertRaisesRegex(Exception, "settings count differs"):
+            self.lua.globals().run_legacy_settings_probe("wrong-localised-count-text", "")
 
     def test_rejects_wrong_remote_projection_or_protected_world_mutation(self):
         for opponent in ("old-route-only-changes-research", "wrong-query", "wrong-scope", "stale-scope-label", "unfiltered-rows", "foreign-ownership",

@@ -8223,7 +8223,7 @@
       "remaining_implementation": [],
       "remaining_qualification": [
         "Retain the existing API1.0 documented-subset/capability/version/budget freeze at its original 42032477 source and package inputs. Review the final candidate consumed API/helper, Generator, configuration, target, metadata, fixture/controller, engine/mod, save and endpoint inputs before evidence reuse; run only genuinely affected documented methods/closures and consumer/client boundaries. Preserve original execution identities, adverse receipts and both legacy runtime bridges. Unknown/computed/external consumers remain unknown; no arbitrary third-party method or historical-target qualification follows, and no unchanged API campaign is restarted.",
-        "Qualify the legacy-browser-tab-aware-search-correction on the final corrected package with explicit and retained Settings-tab legacy search and independent native/research-query state. Keep current frozen501 execution distinct;do not claim host opposition as native acceptance.",
+        "Carry the bounded native legacy Settings result at docs/progress.md#legacy-settings-search-on-published-5033 into stable review where its inputs match. Factorio 2.1.24 on published 5.0.33 verified explicit and retained Settings-tab search and independent Research queries with two clients. The consumed Library and browser inputs match published 5.0.34. Keep the earlier frozen501 execution and host opposition distinct.",
         "Complete remaining historical/inter-release and actual legacy-consumer reconciliation without fabricating unavailable originals,retiring unknown consumers,or restoring unconsumed preview frameworks."
       ]
     },
@@ -8591,7 +8591,7 @@
     ],
     "scope": "Reconcile this named science-binding delta explicitly. Older broad comparisons retain their exact predecessor/package/source scope; reuse requires a reviewed unaffected-input argument, not relabelling as4.7.3 execution."
   },
-  "current_delivery_progress": "docs/progress.md#published-5033-beta",
+  "current_delivery_progress": "docs/progress.md#published-5034-beta",
   "current_candidate": {
     "status": "retained-historical-checkpoint",
     "source": "0b20bc472562ee22cb32393afab29f2a43c0c8ec",
@@ -8785,6 +8785,58 @@
         "sha256": "36E6DBFBEDA8485C12303316A7652D37F0EA78D41DED8AC821AC7157202B805F"
       },
       "remaining": "Semantic obligations, inter-release-only tests, original discussions, and native verification retain their own existing scopes."
+    },
+    "tagged_524_through_534_test_review": {
+      "reviewed_on": "2026-12-03",
+      "tagged_window": "v5.0.24 through v5.0.34",
+      "published_after_baseline": 8,
+      "tag_only": {
+        "v5.0.25": "f8b968be32d57ccc6e0bf8b91564379dab01b7fb",
+        "v5.0.28": "ab7dde3c558a06d4062a09e1d39f0ad34e7b3a8b"
+      },
+      "public_delivery": "docs/progress.md#published-5034-beta",
+      "scope": "Both tag-only commits are ancestors of the public 5.0.34 commit. This additive intake covers changed tagged Python names and groups. Native applicability, other test bodies and the other historical sources retain independent review.",
+      "unique_added_blobs": 141,
+      "changed_same_name_python_tests": 64,
+      "same_name_review_groups": [
+        {"count": 26, "suites": "worker_storage_history, native_family_paid_credits", "mapping": "The current tests retain provider and force custody, malformed and unproven history guards, paid masks, partial work and exact queue rights. Updated examples bind exact editions and add version, archive, diagnostics and later-force opponents."},
+        {"count": 15, "suites": "bootstrap, f110_f200_transition_fixture, competing_productivity, k2_imersite_migration, lifecycle, save_mod_checksums, secretas_continuation", "mapping": "The current tests retain preparation leases, unchanged original custody, native queue ownership and all-force revalidation. They add named pathways and observers. GUI listeners remain lazy, with permanent start and close entry points checked separately from active subscriptions."},
+        {"count": 14, "suites": "library, library_model, library_multiplayer_fixture, library_profile_reader, locale_catalogue", "mapping": "The current tests retain render refresh, independent queries, exact fixture and engine admission, two-client cleanup, and localized discovery and help. Deliberate redundant writes are removed. Window and profile samples use their original pinned inputs."},
+        {"count": 8, "suites": "host_controls, package, public_release", "mapping": "The workflow uses one fetched-input declaration; the content closure and encoded package checks remain. Draft and retry tests continue to reject downloads or replacement before validation while allowing metadata probes needed for exact-head readback."},
+        {"count": 1, "suites": "automatic_families", "mapping": "The eligible opt-in still emits the published Lab technology with its exact price, science and effect. Additional recipe opponents preserve its independent assembler selection."}
+      ],
+      "named_test_mappings": [
+        {
+          "original": "v5.0.26:tests/test_native_family_paid_credits.py::test_configuration_counts_the_native_queue_once_per_force_not_per_recipe",
+          "current": "tests/test_native_family_paid_credits.py::test_configuration_counts_the_native_queue_per_force_and_phase",
+          "disposition": "The queue scan remains per force under each of four explicit validation and application phases. The pending debt and untouched foreign state assertions remain."
+        },
+        {
+          "original": "v5.0.28:tests/test_continuation_ownership.py::test_unqualified_muria_provider_changes_refuse_before_mir_state_writes",
+          "current": "tests/test_continuation_ownership.py::test_unqualified_finite_provider_changes_refuse_before_mir_state_writes",
+          "disposition": "The same Muria add, removal and existing-provider first-install checks also cover Electronic Locomotives."
+        },
+        {
+          "original": "v5.0.31:tests/test_automatic_families.py::test_factorio_21_lab_manufacturing_accepts_science_items",
+          "current": "tests/test_automatic_families.py::test_factorio_21_historical_manufacturing_uses_its_named_recipe_and_science",
+          "disposition": "The same guaranteed, implicit and random yield checks also verify the independently eligible assembler."
+        },
+        {
+          "original": "1c18219d56ad7a879ddc3aa8513b1021eec43878:tests/test_save_mod_checksums.py::test_local_preparation_discards_only_its_working_copy_after_refusal",
+          "current": "tests/test_save_mod_checksums.py::test_local_preparation_validates_before_capturing_and_cleans_staged_inputs",
+          "disposition": "The single inter-release-only name is carried by the combined preparation control, including unchanged original save, owned working-copy retirement and protected foreign files."
+        }
+      ],
+      "evidence": [
+        {
+          "path": "E:/mir5-freeze/mir534-f210-menu-qualification-r01/bounded-tag-test-intake.json",
+          "sha256": "55F7F49D33405066FA36CA84A87C7F2B7D8B545ECFDCB82A6DB2848D823A7FDA"
+        },
+        {
+          "path": "E:/mir5-freeze/mir534-f210-menu-qualification-r01/inter-release-tag-window-readback.json",
+          "sha256": "5E12DEC8EC2C9CC09E8B5730E518C93C88A26CAA46226EC4568719CE2D906E0E"
+        }
+      ]
     },
     "replacement_525_native_evidence": {
       "reviewed_on": "2026-11-26",
