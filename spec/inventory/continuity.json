@@ -8798,6 +8798,12 @@
       "scope": "Both tag-only commits are ancestors of the public 5.0.34 commit. This additive intake covers changed tagged Python names and groups. Native applicability, other test bodies and the other historical sources retain independent review.",
       "unique_added_blobs": 141,
       "changed_same_name_python_tests": 64,
+      "changed_non_python_test_paths": {
+        "paths": 24,
+        "paths_absent_from_534": 0,
+        "review": "The tagged fixture changes pin the later Library identities and geometry and add the Base Bronze fixture. The host driver centralizes exact historical inputs. The tooling controls add Linux process, display, lease and write-admission opponents while retaining original intent. Linux terminal readback checks actual leased bytes; Windows additionally checks active OS file sharing. The branch-policy change in this window is explanatory.",
+        "native_scope": "Keep each fixture's actual startup, gameplay, client or timing record separate. An unchanged path or a source review cannot supply its missing native verdict."
+      },
       "same_name_review_groups": [
         {"count": 26, "suites": "worker_storage_history, native_family_paid_credits", "mapping": "The current tests retain provider and force custody, malformed and unproven history guards, paid masks, partial work and exact queue rights. Updated examples bind exact editions and add version, archive, diagnostics and later-force opponents."},
         {"count": 15, "suites": "bootstrap, f110_f200_transition_fixture, competing_productivity, k2_imersite_migration, lifecycle, save_mod_checksums, secretas_continuation", "mapping": "The current tests retain preparation leases, unchanged original custody, native queue ownership and all-force revalidation. They add named pathways and observers. GUI listeners remain lazy, with permanent start and close entry points checked separately from active subscriptions."},
@@ -9474,7 +9480,7 @@
         "remaining": "Representative fixtures do not supply reporter mod/settings/save identity. Keep the original unresolved scope and actual missing-input reason; do not invent a substitute reproduction."
       }
     ],
-    "next_bounded_work": "Use the existing stable_coverage_review rows and concrete_remaining_cases as the current worklist. Black Glass first advances an actionable unresolved save/startup/ownership defect, including issue1806 without inventing paid history; otherwise execute the prepared imported-save Library input/export/client case and other ready native/performance work. Aero delivers bounded historical/coverage/source corrections and independent review. The510 hotfix/delivery milestone is complete in its stated scope, not stable acceptance. Preserve current published bytes, exact earlier results and every unresolved row; choose the next ready concrete case rather than restarting whole campaigns or introducing another audit framework.",
+    "next_bounded_work": "Use docs/todo.md for the coordinator's current work and stable_coverage_review.current_readback_5034 for the status of selected coverage rows. Gunmetal owns required native execution. Aero 15X reconciles historical groups and exact candidate applicability. Black Glass owns the synchronized primary delivery. Preserve the completed Library and startup results, the known failing predecessors and each unresolved report. Select the next changed or unverified path under its existing contract.",
     "bounded_intent_reviews": [
       {
         "subjects": [
@@ -18445,6 +18451,38 @@
         "native_execution": false
       },
       "prior_public_candidate": "MIR5.0.8 GitHub prerelease437224420 is delivered: main492bbda6249e9b42b1e28ea1db113ac347bcd66b, player27bf06293a4b2723e0b853551c63ecc5b21bf7d6, annotated tage37d7ff814fcae08041c36badfdba0559695fa85. PackageEE9ABA74, support correspondence446FF4D8, anonymous/local delivery324EE5C7 and final publisher1B91D9C5 accept their exact scopes. All469 packaged Lua members, metadata and migrations remain unchanged from the reviewed B package set. Actual native observations retain c7d/EEF and their tested Factorio2.1.23 scope; locale/changelog applicability is explicit, not a new native execution or an all-edition native verdict. Stable remains NOT READY.",
+      "current_readback_5034": {
+        "reviewed_on": "2026-12-03",
+        "published_candidate": "v5.0.34",
+        "stable_verdict": "open",
+        "worklist": "docs/todo.md#stable-preparation-and-continuing-work",
+        "selected_rows": [
+          {
+            "rows": [0, 1, 2, 3],
+            "observed": "The published 5.0.33 functional checklist includes responsive browser controls, tabs, focus/lifecycle, exports, profile application and saved views. Explicit and retained Settings search passed on two native clients and its consumed inputs match 5.0.34.",
+            "evidence": ["docs/progress.md#research-library-acceptance-on-published-5033", "docs/progress.md#legacy-settings-search-on-published-5033", "https://github.com/Julesc013/more-infinite-research/issues/1768"],
+            "remaining": "Bind applicable results to the stable freeze and keep Discovery Tree and any changed behavior within their own commitments."
+          },
+          {
+            "rows": [4, 5, 6],
+            "observed": "The Base cap path applies to published 5.0.34 on both modern engines. All nine named 4.7.3 upgrades have published 5.0.33 native results. Published 5.0.34 has the direct Space Age worker and prepared Space Exploration replays.",
+            "evidence": ["docs/progress.md#applicability-of-the-base-cap-round-trip-to-published-5034", "docs/progress.md#named-minimum-engine-upgrades-on-published-5033", "docs/progress.md#alien-biomes-graphics-worker-upgrade-on-published-5034", "https://github.com/Julesc013/more-infinite-research/pull/2904"],
+            "remaining": "Finish applicable older and supported-profile cases, the parked provider reset and merge comparison, and original case resolution. The tested direct-upgrade observations are identical for two distinct legacy entitlements."
+          },
+          {
+            "rows": [7],
+            "observed": "Both published 5.0.34 Bob/Angel menu comparisons meet the 50 percent MIR-added startup objective. The published 5.0.33 Foundation III load and update comparisons and Library timing and retained memory passed on their recorded profiles.",
+            "evidence": ["docs/progress.md#factorio-20-bobangel-startup-on-published-5034", "docs/progress.md#factorio-21-bobangel-startup-on-published-5034", "docs/progress.md#published-5033-foundation-iii-load-time-and-peak-memory", "docs/progress.md#published-5033-foundation-iii-update-time", "docs/progress.md#published-5033-library-timing-and-retained-memory"],
+            "remaining": "Review consumed inputs at the stable freeze and complete applicable gameplay stress and performance obligations still outside those comparisons."
+          },
+          {
+            "rows": [9, 10, 11],
+            "observed": "Published 5.0.34 has coherent package metadata, 19 anonymously verified assets and a matching local delivery. Recent tagged and inter-release test changes have bounded review and the original 87 decisions are retained.",
+            "evidence": ["docs/progress.md#published-5034-beta", "docs/progress.md#tagged-5024-through-5034-continuity", "https://github.com/Julesc013/more-infinite-research/pull/2900"],
+            "remaining": "Finish historical source, discussion and playtest reconciliation under VER-07, bind the acceptance results to one exact candidate, review its stable verdict and publish with the established administration and delivery checks."
+          }
+        ]
+      },
       "bounded_current_update": {
         "reviewed_against": "fd5e77492c79fe325bb0ae7e26608d1af10c1eb7",
         "published_candidate": "v5.0.10",
