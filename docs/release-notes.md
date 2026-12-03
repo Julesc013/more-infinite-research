@@ -1,7 +1,7 @@
 ---
-title: "MIR 5.0.34 beta release notes"
+title: "MIR 5.0.35 beta release notes"
 status: current
-applies_to: "MIR 5.0.34 GitHub prerelease"
+applies_to: "MIR 5.0.35 GitHub prerelease"
 audience: player
 doc_type: reference
 owner: mir-maintainers
@@ -9,12 +9,12 @@ last_reviewed: 2026-12-03
 supersedes: []
 superseded_by: []
 source_of_truth_for:
-  - mir-534-release-notes
+  - mir-535-release-notes
 ---
 
-This beta adds a preparation route for older Py Coal saves on Factorio 2.0.77.
+This beta fixes worker cargo recovery after a force reset or merge.
 
-- The supported upgrade from MIR 4.7.20002 retains earned recipe productivity, active and parked research, and queue order. Run the preparation tool on the untouched save with its original mod ZIPs. Keep that original until you have checked the upgraded copy.
-- This route covers the documented Py Coal versions when no earned or unfinished legacy infinite worker cargo research must transfer.
+- When a returned research provider has work waiting on a prerequisite, resetting the affected force or merging it into another force clears the obsolete record. Research and queues on the other forces are preserved.
+- If a save already reports pending provider research from a reset or merged force, use a protected copy saved before that action and update MIR before repeating it.
 
-[Py Coal preparation instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.34/docs/support.md#preparing-a-py-coal-save) · [Supported editions and other upgrades](https://github.com/Julesc013/more-infinite-research/blob/v5.0.34/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.35/docs/support.md)

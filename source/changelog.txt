@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.35
+Date: 2026-12-03
+
+  Bugfixes:
+
+    - Clear stale parked worker cargo records when their force is reset or merged after the research provider returns.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.34
 Date: 2026-12-03
 
