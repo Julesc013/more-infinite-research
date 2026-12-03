@@ -28,7 +28,7 @@ The [prepared recipe recovery](progress.md#full-zip-check-before-returning-a-pre
 
 The [cumulative 5.0.33 development inventory](progress.md#cumulative-5033-development-inventory) remains the retained package baseline for WP-10 and WP-15. The [later Library selector correction](progress.md#library-family-selector-release-applicability) affects the Factorio 2.0 and 2.1 ZIPs. Gunmetal uses the exact patched Factorio 2.0 ZIP for the matched Library run. Aero 15X owns the applicability review of the final edition contents. The coordinator uses the [Linux release procedure](development.md#github-publication-after-a-reviewed-verdict) for subsequent checked promotions and draft readback.
 
-The [Factorio 2.1 tabs and exports review](progress.md#applicability-of-factorio-21-tabs-and-exports-to-published-5033) binds the repeated tab circuit, the paid-worker Queue view and the six role-local exports to the published ZIP for that fixture. The coordinator owns the distinct published native Queue handoff replay on Gunmetal. Aero 15X owns profile application evidence.
+The [Factorio 2.1 tabs and exports review](progress.md#applicability-of-factorio-21-tabs-and-exports-to-published-5033) binds the repeated tab circuit, the paid-worker Queue view and the six role-local exports to the published ZIP for that fixture. The separate [published native Queue handoff](progress.md#published-5033-native-worker-queue-handoff) passed for both clients. Aero 15X owns the remaining profile application evidence.
 
 ## Work by machine
 
