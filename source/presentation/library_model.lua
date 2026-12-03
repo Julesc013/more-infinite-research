@@ -14,6 +14,7 @@ local MAX_RECIPE_TARGETS = 512
 local MAX_NATIVE_EFFECT_SCAN = 1024
 local INFINITE_MAX_LEVEL = 4294967295
 local SEARCH_LABEL_SEPARATOR = "\31"
+local SHARP_S = "\195\159"
 local PRODUCTIVITY_HEADROOM_EPSILON = 0.000000001
 
 local function finite_number(value)
@@ -55,7 +56,8 @@ function M.search_text(value, context)
   else
     value = ascii_casefold(value)
   end
-  return (value:gsub("\195\159", "ss"))
+  if not value:find(SHARP_S, 1, true) then return value end
+  return (value:gsub(SHARP_S, "ss"))
 end
 
 local function normalize_search_separators(value)

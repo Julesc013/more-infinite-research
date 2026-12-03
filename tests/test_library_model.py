@@ -972,6 +972,7 @@ class LibraryModelTests(unittest.TestCase):
           local force = {technologies = {[id] = gear}, research_queue = {}}
           local declared = {{id = id, family = "research_gears"}}
           local sharp_s = string.char(195, 159)
+          local upper_sharp_s = string.char(225, 186, 158)
           local upper_a, lower_a = string.char(195, 132), string.char(195, 164)
           local upper_o, lower_o = string.char(195, 150), string.char(195, 182)
           local upper_u, lower_u = string.char(195, 156), string.char(195, 188)
@@ -982,11 +983,14 @@ class LibraryModelTests(unittest.TestCase):
           local function native_lower(value)
             calls[#calls + 1] = value
             value = value:gsub(upper_a, lower_a):gsub(upper_o, lower_o):gsub(upper_u, lower_u)
+            value = value:gsub(upper_sharp_s, sharp_s)
             value = value:gsub(cyrillic_upper, cyrillic_lower):gsub(greek_upper, greek_lower)
             return (value:gsub("[A-Z]", function(letter) return string.char(string.byte(letter) + 32) end))
           end
           assert(model.matches_search("Iron-Gear", "iron gear", {search_normalizer = native_lower}))
           assert(#calls == 1, "separator-insensitive matching repeated native casefolding")
+          assert(model.search_text("STRA" .. upper_sharp_s .. "E", {search_normalizer = native_lower}) == "strasse",
+            "sharp-S expansion must use the result of native casefolding")
           local translated = {[id] = "Fu" .. sharp_s .. " Gr" .. lower_o .. sharp_s .. "e "
             .. upper_a .. "rger " .. upper_u .. "bung " .. cyrillic_upper .. " " .. greek_upper}
           for _, search in ipairs{
