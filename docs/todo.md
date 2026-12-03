@@ -42,7 +42,7 @@ The [Factorio 2.1 tabs and exports review](progress.md#applicability-of-factorio
 
 ### Direct upgrade checks for 5.0.37
 
-Gunmetal reused the protected Base saves from 4.7.3, 5.0.34, 5.0.35 and 5.0.36 on the frozen 5.0.37 Factorio 2.0 package. All four upgrades and eight cold loads passed. Bind this result for the Factorio 2.0 Base matrix. The coordinator owns the Factorio 2.1 replay using the retained predecessor saves. [Factorio 2.0 results](progress.md#direct-upgrades-to-5037-on-factorio-20)
+Gunmetal reused the protected Base saves from 4.7.3, 5.0.34, 5.0.35 and 5.0.36 on the 5.0.37 Factorio 2.0 package and passed both cold loads in each case. The Factorio 2.1 package passed the returned Ferrum upgrades from 5.0.35 and 5.0.36 and the Base upgrade from 4.7.3. The latest MIR4 route completed its retained worker level in an ordinary lab. Bind the verified source, save and package evidence to the named profiles. [Factorio 2.0 results](progress.md#direct-upgrades-to-5037-on-factorio-20) · [Factorio 2.1 results](progress.md#direct-upgrades-to-5037-on-factorio-21)
 
 ### Direct upgrade checks for 5.0.36
 
