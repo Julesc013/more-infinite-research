@@ -18,6 +18,8 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Next GitHub beta
 
+Follow the [daily release cadence](development.md#daily-release-cadence). The normal publication opportunity is 18:00 Australia/Sydney. Use the machine assignments below for the next decisive checks and record a named reason and owner when a candidate misses the slot.
+
 [5.0.35 shipped as a GitHub prerelease](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.35) at 20:46 AEDT on 3 December. Gunmetal passed the [affected Ferrum routes on both modern engines and the direct Factorio 2.1 upgrade from 5.0.34](progress.md#mir-5035-qualification). Aero 15X independently verified the exact package binding. Black Glass holds the [19 anonymously verified assets and matching primary delivery](progress.md#published-5035-beta). Stable acceptance continues below.
 
 [5.0.34 shipped on GitHub](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.34) at 16:31 AEDT on 3 December. The [delivery readback](progress.md#published-5034-beta) verified all 19 public assets and the matching primary delivery. Gunmetal qualified the supported Py Coal preparation route and the Base Bronze crafting replay on the versioned ZIPs. Keep the documented Py Coal scope, the original player reports and the remaining stable work in their existing records.
