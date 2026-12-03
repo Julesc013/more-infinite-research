@@ -536,6 +536,11 @@ local function private_contract()
   return recovery.fingerprint(native_prototype(recovery.id))
 end
 
+local function retired_holder_reenabled(record, frame)
+  return not record.pending and not record.enabled and frame.enabled and frame.allowance == 0
+    and native_prototype(recovery.id).enabled == false
+end
+
 local function prepared_frames(state, configuration)
   if private_contract() ~= state.contract then recover_error("preserved worker effect/cost/science contract changed") end
   local out, seen = {}, {}
@@ -545,8 +550,7 @@ local function prepared_frames(state, configuration)
     local frame = snapshot(force, recovery.id)
     -- Factorio can re-enable an earned prerequisite on configuration. An
     -- empty retired MIR holder still has no authority for another level.
-    local retire = configuration and state.phase == "provider" and not record.pending
-      and not record.enabled and frame.enabled and frame.allowance == 0 and native_prototype(recovery.id).enabled == false
+    local retire = configuration and state.phase == "provider" and retired_holder_reenabled(record, frame)
     if frame.next_level ~= record.next_level or (frame.enabled ~= record.enabled and not retire)
         or frame.visible ~= record.visible then recover_error("private worker history or flags changed") end
     seen[force.index] = true
@@ -1526,7 +1530,7 @@ local function default_contract(prepared, departing_provider)
     if prepared.contract ~= contract then recover_error("prepared/default owner work contracts differ") end
     -- Authenticate every force and the complete native holder before allowing
     -- any invested private row past the ordinary pristine-private guard.
-    local frames = departing_provider and prepared_frames(prepared) or prepared_current(prepared, {kind="default"})
+    local frames = departing_provider and prepared_frames(prepared, true) or prepared_current(prepared, {kind="default"})
     for _, item in ipairs(frames) do
       if item.frame.allowance > item.record.limit - item.frame.next_level + 1 then
         recover_error("prepared work exceeds its authenticated quota")
@@ -1968,10 +1972,14 @@ local function retire_detached_provider_force(archive, index)
   archive.forces[index], archive.detached[index] = nil, nil
 end
 
-local function provider_removal_force(saved, force, prior, source, public, destination, gate, source_prototype)
+local function provider_removal_force(saved, force, prior, prepared, source, public, destination, gate, source_prototype)
   local old = saved.forces[force.index]
+  local observed_holder = technology_values(source)
+  -- The validated removal may re-enable only the completed, retired holder.
+  -- Compare its work and remaining flags with the checkpoint as before.
+  if retired_holder_reenabled(prepared, source) then observed_holder.enabled = false end
   if type(old) ~= "table" or old.name ~= force.name
-      or not equal_plain(old.preserved_holder, technology_values(source)) or old.gate_paid ~= gate_paid(gate)
+      or not equal_plain(old.preserved_holder, observed_holder) or old.gate_paid ~= gate_paid(gate)
       or not pristine_default_frame(destination, recovery.ordinary_default_id) or destination.visible then
     recover_error("surviving MIR holder, force or debit changed after provider removal")
   end
@@ -2042,7 +2050,7 @@ local function provider_removal_force(saved, force, prior, source, public, desti
     current_progress=current == source.current and source.current_progress or (current and results_saved[current] or 0)}
   local flags = prior.former_owner_flags
   local enabled = flags and flags.enabled or false
-  if flags == nil or source.allowance > 0 then enabled = source.enabled end
+  if flags == nil or source.allowance > 0 then enabled = observed_holder.enabled end
   if source.occurrences > 0 and not enabled then recover_error("prepared MIR work retains a disabled owner") end
   if source.occurrences > 0 or public.occurrences > 0 then
     requeueable(force, {queue=result_queue, occurrences=source.occurrences, enabled=source.enabled}, true, true)
@@ -2223,7 +2231,8 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
       local departure
       if removal then
         if not prior then recover_error("retired default force has no preparation authority") end
-        departure = provider_removal_force(removal, force, prior, source, public, destination, gate, source_prototype)
+        departure = provider_removal_force(removal, force, prior, state.forces[force.index], source, public,
+          destination, gate, source_prototype)
         action, moved = "transfer", true
         next_force = {phase="owned", retired_flags={enabled=public.enabled, visible=public.visible,
           disabled_by_mir=public.enabled, visibility_hidden_by_mir=false}}
