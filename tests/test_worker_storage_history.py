@@ -3520,8 +3520,8 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
             ''')
 
 
-    def removal_world(self):
-        lua=self.world()
+    def removal_world(self, target="f210"):
+        lua=self.world(target)
         self.prepare_removal_world(lua)
         lua.execute(r'''
           local recovery=require("research.worker_storage_recovery")
@@ -3633,6 +3633,9 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
             ('game.tick=game.tick+1', 'prepared tick'),
             ('removal_event.mod_changes.provider.old_version="2.0"', 'recorded version'),
             ('player.research_progress=.4', 'surviving current research progress'),
+            ('player.technologies[ID].enabled=false', 'private worker history or flags changed'),
+            ('player.technologies[ID].visible_when_disabled=not player.technologies[ID].visible_when_disabled',
+             'private worker history or flags changed'),
             ('foreign_bonus[detached.index]=foreign_bonus[detached.index]+1', 'native cargo outside'),
             ('saved_removal.technologies[tier5].effects[1].modifier=.5', 'matching native holder'),
             ('saved_removal.technologies.invented={}', 'research contract differs'),
@@ -3691,8 +3694,8 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                 ''')
 
 
-    def returned_provider_world(self, during_absence=None):
-        lua=self.removal_world()
+    def returned_provider_world(self, during_absence=None, target="f210"):
+        lua=self.removal_world(target)
         lua.execute(r'''
           assert(history.default_owner_apply(history.default_owner_preflight(removal_event,nil,true)))
           retained=saved_removal
@@ -3993,8 +3996,8 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(child.enabled and child.research_unit_count == 1518 and not parent.researched)
         ''')
 
-    def parked_provider_world(self, park_detached=False):
-        lua = self.returned_provider_world()
+    def parked_provider_world(self, park_detached=False, target="f210"):
+        lua = self.returned_provider_world(target=target)
         lua.globals().park_detached = park_detached
         lua.execute(r'''
           -- Finite provider data disables the ordinary owner and its debit prototype.
@@ -4103,10 +4106,12 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
         ''')
 
     def test_provider_removal_after_an_earlier_merge_preserves_the_surviving_force(self):
-        for parked_source in (True, False):
-            with self.subTest(parked_source=parked_source):
-                lua = self.parked_provider_world(park_detached=True)
+        cases = (("f210", True, False), ("f210", False, False), ("f210", False, True), ("f200", False, True))
+        for target, parked_source, reenabled in cases:
+            with self.subTest(target=target, parked_source=parked_source, reenabled=reenabled):
+                lua = self.parked_provider_world(park_detached=True, target=target)
                 lua.globals().parked_source = parked_source
+                lua.globals().reenabled = reenabled
                 lua.execute(r'''
                   -- Older merges removed the live force and its prepared quota.
                   game.forces.detached=nil
@@ -4114,6 +4119,15 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                   prerequisite.researched=true
                   assert(history.command({parameter="resume player"},provider_route(5)))
                   if not parked_source then storage[removal_key]=nil end
+                  if reenabled then
+                    -- The native case has already retired its earned private holder.
+                    local holder=player.technologies[ID]
+                    local record=storage.mir_worker_storage_route.forces[player.index]
+                    assert(player.current_research.name==OTHER)
+                    holder.saved_progress,holder.enabled=0,false
+                    record.pending,record.enabled,record.limit=false,false,record.next_level-1
+                    prototypes.technology[ID].enabled=false
+                  end
                   history.on_load();history.default_owner_on_load()
                   assert(storage[OWNER_KEY].forces[detached.index])
                   local before=frame(player)
@@ -4128,6 +4142,22 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                 self.remove_provider(lua)
                 lua.execute(r'''
                   local prepared=saved_removal.forces[player.index]
+                  if reenabled then
+                    local holder=player.technologies[ID]
+                    holder.enabled,holder.saved_progress=true,.125
+                    writes=0
+                    local ok,reason=pcall(history.default_owner_preflight,removal_event,nil,true)
+                    assert(not ok and tostring(reason):find('private worker history or flags changed',1,true),reason)
+                    assert(writes==0 and storage[removal_key]==saved_removal)
+                    holder.saved_progress=0
+                    writes=0
+                  end
+                  if reenabled and require('platform.target').id=='f200' then
+                    local ok,reason=pcall(history.default_owner_preflight,removal_event,nil,true)
+                    assert(not ok and tostring(reason):find('private worker history or flags changed',1,true),reason)
+                    assert(writes==0 and storage[removal_key]==saved_removal)
+                    return
+                  end
                   assert(history.default_owner_apply(history.default_owner_preflight(removal_event,nil,true)))
                   local archived=storage[removal_key]
                   assert(archived.forces[detached.index]==nil and storage[OWNER_KEY].forces[detached.index]==nil)
