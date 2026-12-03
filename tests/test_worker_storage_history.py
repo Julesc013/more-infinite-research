@@ -4100,7 +4100,6 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
             ["git","show","v5.0.35:source/runtime/worker_robot_storage.lua"],
             cwd=ROOT,check=True,capture_output=True,text=True
         ).stdout
-        self.assertIn('resume pending provider research before preparing another removal',published)
         lua=self.parked_provider_world()
         lua.globals().published_5035=published
         lua.execute(r'''
@@ -4112,6 +4111,7 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           local before,live=copy(stale),frame(detached)
           writes=0
           assert(not history.command({parameter="prepare-removal"},provider_route(5)))
+          assert(messages[#messages]:find("resume pending provider research before preparing another removal",1,true))
           assert(writes==0 and storage[removal_key]==stale and same(stale,before) and same(live,frame(detached)))
         ''')
 
@@ -4139,7 +4139,7 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
         ''')
 
     def test_destroyed_parked_provider_record_refuses_live_reused_or_malformed_identity(self):
-        for opponent in ("live-reset", "reused-name", "reused-index", "malformed-row", "changed-settings"):
+        for opponent in ("live-reset", "reused-name", "reused-index", "mixed-roster", "malformed-row", "changed-settings"):
             with self.subTest(opponent=opponent):
                 lua=self.parked_provider_world()
                 lua.globals().opponent=opponent
@@ -4153,6 +4153,10 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                       game.forces.player={index=99,name="player"}
                     elseif opponent=="reused-index" then
                       game.forces[player.index]={index=player.index,name="replacement"}
+                    elseif opponent=="mixed-roster" then
+                      local live=copy(stale.forces[player.index])
+                      live.name=detached.name
+                      stale.forces[detached.index]=live
                     elseif opponent=="malformed-row" then
                       stale.forces[player.index].queue.extra="unexpected"
                     else
@@ -4163,6 +4167,9 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                   local frames=opponent~="reused-name" and opponent~="reused-index" and all_frames() or nil
                   writes=0
                   assert(not history.command({parameter="prepare-removal"},provider_route(5)))
+                  if opponent=="mixed-roster" then
+                    assert(messages[#messages]:find("resume pending provider research before preparing another removal",1,true))
+                  end
                   assert(writes==0 and storage[removal_key]==stale and same(stale,before)
                     and (frames==nil or same(frames,all_frames())))
                 ''')
