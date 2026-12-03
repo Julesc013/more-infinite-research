@@ -18,7 +18,7 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Next GitHub beta
 
-Follow the [release cadence](development.md#daily-release-cadence) and publish a qualified cumulative candidate when ready. At the 18:00 Australia/Sydney checkpoint, use the machine assignments below to record any held gate, its owner, the next decisive check and the next release decision. Review whether a qualified cumulative candidate can deliver the independent fixes while the held work continues.
+Use the [release cadence](development.md#daily-release-cadence) and the machine assignments below to prepare one qualified cumulative candidate for 18:00 Australia/Sydney. Publish a qualified urgent fix as soon as its checks pass. If a gate holds the candidate at the checkpoint, record the gate, owner, next decisive check and next decision time here. Review whether a separately qualified candidate can deliver the independent fixes while the held work continues.
 
 [5.0.37 shipped as a GitHub prerelease](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.37) at 04:11 AEDT on 4 December. Gunmetal qualified the default worker cargo correction on the two affected engines, with the published refusals and the corrected cold loads in custody. Black Glass holds the [19 anonymously verified assets and matching notes](progress.md#published-5037-beta). Use the next release opportunity for a qualified change. The coordinator owns the general unprepared Discovery Tree upgrade decision and selects the next stable acceptance work below.
 

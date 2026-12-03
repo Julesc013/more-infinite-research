@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: how-to
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-04
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -462,15 +462,15 @@ GitHub's `prerelease` flag is the maturity decision. Select and review it explic
 
 ### Daily release cadence
 
-Publish each qualified cumulative candidate when its affected checks and release review pass. Two or three releases in a day are reasonable when independent fixes are ready. Use 18:00 Australia/Sydney as a regular checkpoint and carry an unfinished candidate to the next opportunity. Choose prerelease or stable by the reviewed acceptance of the exact candidate.
+Aim for one cumulative GitHub release a day at 18:00 Australia/Sydney when there are qualified player changes. Publish a qualified urgent fix as soon as its publication checks pass, even if a release has already gone out that day. Skip the slot if no player change is ready or a larger change needs another day of qualification. Choose prerelease or stable by the reviewed acceptance of the exact candidate.
 
-At the start of the batch, use [the worklist](todo.md) to name the coordinator, the candidate scope, the smallest decisive checks and their owners. Put the longest affected check first. Use the governed Linux runner for required tests and publication, with one active native job and at most one pending job. Use headless Factorio for save and gameplay invariants and a real client for graphical or multiplayer behavior. Reuse exact archives and still-applicable evidence. For a known regression, preserve the result on the previously failing package and compare the correction on the same protected input.
+At the start of the batch, use [the worklist](todo.md) to name the coordinator, the candidate scope, the smallest decisive checks and their owners. Start the longest affected check early enough to leave time for review, publication and download verification. Use the governed Linux runner for required tests and publication, with one active native job and at most one pending job. Use headless Factorio for save and gameplay invariants and a real client for graphical or multiplayer behavior. Reuse exact archives and still-applicable evidence. For a known regression, preserve the failure on the earlier published package and verify the expected behavior on the successor using separate copies of the same protected input.
 
 When a check stalls, read the existing launch receipt, process and log first. Fix a launcher or host failure there, or move to an available governed Linux path that tests the same behavior. Reproduce Factorio data-stage, save-load and gameplay failures at the stage where they occur. Retry when the runner, inputs, instrumentation or implementation has changed in a way that can answer the recorded question. If a player save is unavailable, reproduce the failing mechanism from the report with controlled inputs and record the scope that still needs verification. If the old environment holds facts needed to preserve paid work, qualify a local preparation route and document any direct-upgrade limit explicitly.
 
-At the first missed slot, record the exact failed or pending gate, the owner, the next decisive check and the next release decision in the worklist. Give an in-flight check time when its readback shows progress. Keep independent fixes and reviews moving. Keep a held change on its review branch where possible, or preserve its commits and evidence through a checked removal from the candidate. Release independent changes at the next opportunity only if the resulting cumulative candidate passes its own applicable gates. Leave the held work assigned and reuse the evidence that still applies.
+At the first missed slot with an open gate, record the exact failed or pending gate, the owner, the next decisive check and the next decision time in the worklist. Before repeating the same hold at the next checkpoint, review the evidence with the owner and choose whether to finish a progressing check, switch to an equivalent governed test or qualify an independent candidate. Keep a held change on its review branch where possible, or preserve its commits and evidence through a checked removal from the candidate. Verify that the remaining source and packages meet the applicable upgrade and release gates before publishing them. Leave the held work assigned and reuse the evidence that still applies.
 
-The 5.0.33 and 5.0.34 recoveries used protected reproductions, native comparisons and verified delivery. Their remaining player-specific and stable scope is recorded with the evidence. [5.0.33 upgrade and publication](progress.md#5033-hold-on-unprepared-space-exploration-recipe-history) · [5.0.34 qualification and publication](progress.md#published-5034-beta)
+The 5.0.33 and 5.0.34 recoveries used protected reproductions, native comparisons and verified delivery. Their remaining player-specific and stable scope is recorded with the evidence. [5.0.33 upgrade](progress.md#5033-hold-on-unprepared-space-exploration-recipe-history) · [5.0.33 delivery](progress.md#published-5033-beta) · [5.0.34 delivery](progress.md#published-5034-beta)
 
 Freeze the checked source and build the candidate once. Use the [publication procedure](#github-publication-after-a-reviewed-verdict) to read back the draft, publish, verify anonymous downloads and install matching bytes and notes in the synchronized primary checkout. Close the batch by [reclaiming verified staging duplicates](#start-with-a-bounded-task) while keeping original saves, adverse evidence and the delivered packages in custody.
 
