@@ -3126,10 +3126,34 @@ function M.default_owner_on_init(route, split_current)
   return M.apply_default_owner_transfer(M.plan_default_owner_transfer(nil, route, true))
 end
 
+local function plan_py_recipe_preparation(saved, event)
+  engine_checkpoint.claim(saved, event, target)
+  local seen, transfers = {}, {}
+  for _, force in ipairs(forces()) do
+    local queue, parked, _, current, fraction = snapshot_queue(force, recovery.canonical)
+    if current ~= queue[1] or not progress(fraction) then recover_error("inconsistent native current/queue frame") end
+    local worker = force.technologies[recovery.canonical]
+    transfers[force.index] = engine_checkpoint.verify_recipe_frame(saved, force, {
+      queue=queue, queued_saved=parked, current_progress=fraction, saved_progress=worker and worker.saved_progress or 0,
+    }, equal_plain, recipe_checkpoint.plan)
+    seen[force.index] = true
+  end
+  for index in pairs(saved.forces) do
+    if not seen[index] then recover_error("the prepared recipe force set changed") end
+  end
+  return {source=saved.native_credit_source, transfers=transfers, was_paused=saved.was_paused}
+end
+
 function M.default_owner_preflight(event, route, split_current, planned_bonus)
   local owned = owner_record()
-  if (storage[engine_checkpoint.key] or engine_checkpoint.read_legacy_preparation(event, target))
-      and not default_active(route, split_current) then
+  local engine_saved = storage[engine_checkpoint.key]
+  local prepared = not engine_saved and engine_checkpoint.read_legacy_preparation(event, target)
+  if (engine_saved or prepared) and not default_active(route, split_current) then
+    if prepared and not owned and storage[KEY] == nil and storage[REMOVAL_KEY] == nil
+        and type(prepared.native_credit_source) == "table"
+        and engine_checkpoint.legacy_preparation_profile(prepared.source_mods) == "published472-py-coal" then
+      return nil, plan_py_recipe_preparation(prepared, event)
+    end
     recover_error("worker engine checkpoint requires the ordinary worker owner")
   end
   if owned and owned.kind == "provider-retired" then

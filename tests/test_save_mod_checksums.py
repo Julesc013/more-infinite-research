@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 import zlib
 
@@ -63,6 +64,34 @@ class SaveModChecksumControls(unittest.TestCase):
             archive.writestr("protected/level.dat0", zlib.compress(data))
             if second_chunk:
                 archive.writestr("another/level.dat0", zlib.compress(data))
+
+    def test_py_coal_preparation_requires_exact_profile_and_restricts_formula(self):
+        versions = {"base": "2.0.77", "more-infinite-research": "4.7.20002",
+                    "pycoalprocessing": "3.0.44", "pycoalprocessinggraphics": "3.0.9",
+                    "pypostprocessing": "3.0.42"}
+        def proof(selection):
+            return {"engine": "2.0.77", "save_sha256": "abc", "factorio_log_sha256": "def",
+                    "mods": {name: {"version": version} for name, version in selection.items()}}
+        quotes = self.path.with_name("quotes.json")
+        quotes.write_text(json.dumps([{"force": 1, "id": "recipe-prod-research_low_density_structure-1",
+                                       "level": 16, "terms": [128, 3600, "automation-science-pack", 1]}]))
+        output = self.path.with_name("py-helper")
+        with patch("build_worker_storage_preparation.verify_save_log", return_value=proof(versions)):
+            result = build(self.path, None, output, factorio_log=self.path, recipe_work=quotes)
+        with zipfile.ZipFile(result["archive"]) as package:
+            root = "mir-worker-storage-preparation_0.1.0"
+            info = json.loads(package.read(f"{root}/info.json"))
+            self.assertIn("pycoalprocessing = 3.0.44", info["dependencies"])
+            self.assertIn(b"recipe-prod-research_low_density_structure-1", package.read(f"{root}/data.lua"))
+            self.assertIn(b'["pypostprocessing"] = "3.0.42"', package.read(f"{root}/profile.lua"))
+        for change in ({"pycoalprocessing": "3.0.45"}, {"pycoalprocessinggraphics": "3.0.8"},
+                       {"pypostprocessing": "3.0.41"}, {"space-exploration": "0.7.56"}):
+            with self.subTest(change=change), patch("build_worker_storage_preparation.inspect_save", return_value=proof(versions | change)):
+                with self.assertRaisesRegex(ValueError, "exact Py Coal"):
+                    build(self.path, None, self.path.with_name("refused"), verify_at_startup=True)
+        with patch("build_worker_storage_preparation.verify_save_log", return_value=proof(versions)):
+            with self.assertRaisesRegex(ValueError, "previous-formula.*only for Space Exploration"):
+                build(self.path, None, self.path.with_name("refused"), "675*1.5^(L-4)", factorio_log=self.path)
 
     def test_exact_roster_with_large_version_component(self):
         self.write_map(HEADER + b"\x03" + BASE + MIR + FIXTURE + STOCK)
