@@ -3555,6 +3555,13 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
             end
           end
           history.command({parameter="prepare-removal"},provider_route(5))
+        ''')
+        self.remove_provider(lua)
+        return lua
+
+    @staticmethod
+    def remove_provider(lua):
+        lua.execute(r'''
           saved_removal=assert(storage[removal_key],messages[#messages])
           return_prototypes={}
           for name in pairs(saved_removal.technologies)do
@@ -3581,7 +3588,6 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           removal_event={mod_startup_settings_changed=true,mod_changes={provider={old_version="1.0"}}}
           writes=0
         ''')
-        return lua
 
     def test_prepared_removal_restores_earned_native_levels_and_separates_unavailable_work(self):
         lua=self.removal_world()
@@ -4086,6 +4092,7 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(history.default_owner_on_forces_merged(event), "merge left the source's parked provider record behind")
           assert(writes==0 and game.forces.detached==replacement)
           assert(saved.forces[event.source_index]==nil and saved.forces[player.index]==destination)
+          assert(storage[OWNER_KEY].forces[event.source_index]==nil, "merge left the source's retired owner behind")
           assert(same(frame(player),destination_frame) and player.technologies[tier5].saved_progress==.1875)
           game.forces.detached=nil
           history.on_load();history.default_owner_on_load()
@@ -4094,6 +4101,121 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(storage[removal_key]==nil and player.current_research.name==OTHER and player.research_progress==.41)
           assert(player.technologies[tier5].saved_progress==.1875 and player.research_queue[2].name==tier5)
         ''')
+
+    def test_provider_removal_after_an_earlier_merge_preserves_the_surviving_force(self):
+        for parked_source in (True, False):
+            with self.subTest(parked_source=parked_source):
+                lua = self.parked_provider_world(park_detached=True)
+                lua.globals().parked_source = parked_source
+                lua.execute(r'''
+                  -- Older merges removed the live force and its prepared quota.
+                  game.forces.detached=nil
+                  history.on_forces_merged{source_index=detached.index,destination=player}
+                  prerequisite.researched=true
+                  assert(history.command({parameter="resume player"},provider_route(5)))
+                  if not parked_source then storage[removal_key]=nil end
+                  history.on_load();history.default_owner_on_load()
+                  assert(storage[OWNER_KEY].forces[detached.index])
+                  local before=frame(player)
+                  writes=0
+                  assert(history.command({parameter="prepare-removal"},provider_route(5)),messages[#messages])
+                  local checkpoint=storage[removal_key]
+                  assert(checkpoint.schema==1 and checkpoint.forces[detached.index]==nil and game.tick_paused)
+                  assert(writes==0 and same(frame(player),before))
+                  assert(not history.command({parameter="prepare-removal"},provider_route(5)))
+                  assert(storage[removal_key]==checkpoint and writes==0)
+                ''')
+                self.remove_provider(lua)
+                lua.execute(r'''
+                  local prepared=saved_removal.forces[player.index]
+                  assert(history.default_owner_apply(history.default_owner_preflight(removal_event,nil,true)))
+                  local archived=storage[removal_key]
+                  assert(archived.forces[detached.index]==nil and storage[OWNER_KEY].forces[detached.index]==nil)
+                  assert(player.worker_robots_storage_bonus==prepared.bonus)
+                  assert(player.current_research.name==OTHER and player.research_progress==.41)
+                  assert(same(archived.forces[player.index].queue,{OTHER,tier5,tier6}))
+                  assert(archived.forces[player.index].technologies[tier5].saved_progress==.1875)
+                ''')
+
+    def test_published_5035_refuses_the_destroyed_parked_provider_record(self):
+        published_commit = "b518d96ebae86e9cf6179c51be794fe84d44cbef"
+        published = subprocess.run(
+            ["git", "--no-replace-objects", "show", f"{published_commit}:source/runtime/worker_robot_storage.lua"],
+            cwd=ROOT, check=True, capture_output=True, text=True,
+        ).stdout
+        lua=self.parked_provider_world()
+        lua.globals().published_5035=published
+        lua.execute(r'''
+          history=assert(load(published_5035))()
+          local stale=storage[removal_key]
+          game.forces.player=nil
+          history.on_forces_merged({source_index=player.index,destination=detached})
+          history.on_load();history.default_owner_on_load()
+          local before,live=copy(stale),frame(detached)
+          writes=0
+          assert(not history.command({parameter="prepare-removal"},provider_route(5)))
+          assert(messages[#messages]:find("resume pending provider research before preparing another removal",1,true))
+          assert(writes==0 and storage[removal_key]==stale and same(stale,before) and same(live,frame(detached)))
+        ''')
+
+    def test_destroyed_parked_provider_record_can_be_replaced_by_a_new_removal_checkpoint(self):
+        self.parked_provider_world().execute(r'''
+          local stale=storage[removal_key]
+          assert(stale.schema==2 and stale.forces[player.index] and not stale.forces[detached.index])
+          local parked,live=copy(stale),frame(detached)
+          writes=0
+          assert(not history.command({parameter="prepare-removal"},provider_route(5)))
+          assert(writes==0 and storage[removal_key]==stale and same(stale,parked))
+
+          -- This is the old merged-save shape. The private history received
+          -- the merge event, but the old default-owner callback left source
+          -- provider work parked after Factorio destroyed that source force.
+          game.forces.player=nil
+          history.on_forces_merged({source_index=player.index,destination=detached})
+          history.on_load();history.default_owner_on_load()
+          assert(storage[removal_key]==stale and stale.forces[player.index])
+          writes=0
+          assert(history.command({parameter="prepare-removal"},provider_route(5)),messages[#messages])
+          local checkpoint=storage[removal_key]
+          assert(checkpoint.schema==1 and checkpoint.forces[player.index]==nil and checkpoint.forces[detached.index])
+          assert(same(live,frame(detached)) and writes==0 and game.tick_paused)
+        ''')
+
+    def test_destroyed_parked_provider_record_refuses_live_reused_or_malformed_identity(self):
+        for opponent in ("live-reset", "reused-name", "reused-index", "mixed-roster", "malformed-row", "changed-settings"):
+            with self.subTest(opponent=opponent):
+                lua=self.parked_provider_world()
+                lua.globals().opponent=opponent
+                lua.execute(self.NATIVE_FORCE_RESET + r'''
+                  local stale=storage[removal_key]
+                  if opponent=="live-reset" then
+                    native_reset(player)
+                  else
+                    game.forces.player=nil
+                    if opponent=="reused-name" then
+                      game.forces.player={index=99,name="player"}
+                    elseif opponent=="reused-index" then
+                      game.forces[player.index]={index=player.index,name="replacement"}
+                    elseif opponent=="mixed-roster" then
+                      local live=copy(stale.forces[player.index])
+                      live.name=detached.name
+                      stale.forces[detached.index]=live
+                    elseif opponent=="malformed-row" then
+                      stale.forces[player.index].queue.extra="unexpected"
+                    else
+                      stale.settings.enabled=not stale.settings.enabled
+                    end
+                  end
+                  local before=copy(stale)
+                  local frames=opponent~="reused-name" and opponent~="reused-index" and all_frames() or nil
+                  writes=0
+                  assert(not history.command({parameter="prepare-removal"},provider_route(5)))
+                  if opponent=="mixed-roster" then
+                    assert(messages[#messages]:find("resume pending provider research before preparing another removal",1,true))
+                  end
+                  assert(writes==0 and storage[removal_key]==stale and same(stale,before)
+                    and (frames==nil or same(frames,all_frames())))
+                ''')
 
     def test_provider_return_parks_the_active_fraction_when_only_its_prerequisite_is_missing(self):
         self.returned_provider_world().execute(r'''

@@ -2286,7 +2286,14 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
   if local_force and not seen[local_force] then recover_error("default local event force is unavailable") end
   if #items == 0 then recover_error("default transfer requires native force frames") end
   if owned then
-    for index in pairs(owned.forces) do if not seen[index] then recover_error("stale default owner force record") end end
+    for index in pairs(owned.forces) do
+      if not seen[index] then
+        if not removal then recover_error("stale default owner force record") end
+        -- The removal checkpoint covers the live roster. A destroyed force
+        -- can leave retired flags behind, but has no native work to restore.
+        record.forces[index] = nil
+      end
+    end
   end
   if removal then
     for index in pairs(removal.forces) do if not seen[index] then recover_error("prepared removal has a stale force") end end
@@ -3535,9 +3542,13 @@ function M.default_owner_on_forces_merged(event)
   if not state or not event or not event.destination then return false end
   local destination, source_index = event.destination, event.source_index
   if state.kind == "provider-retired" then
-    if not integer(source_index) or source_index == destination.index then return false end
+    if not integer(source_index) or source_index == destination.index
+        or type(event.source_name) ~= "string" or event.source_name == "" then return false end
     -- Factorio destroyed the source and kept the destination's research.
-    return retire_parked_provider_force(source_index, event.source_name)
+    local retired_owner = state.forces[source_index] ~= nil
+    local retired_work = retire_parked_provider_force(source_index, event.source_name)
+    state.forces[source_index] = nil
+    return retired_owner or retired_work
   end
   if not integer(source_index) or source_index == destination.index or not state.forces[source_index]
       or not state.forces[destination.index] then recover_error("default native merge has unknown force identity") end
@@ -3723,11 +3734,107 @@ end
 
 function M.resume(force, route) return resume(force, route) end
 
+local function parked_provider_route_settings(saved, route)
+  if not equal_plain(saved.route, copy(route))
+      or not same_worker_configuration(checked_worker_configuration(saved.settings), relevant_worker_configuration()) then
+    recover_error("parked provider research no longer matches its route or settings")
+  end
+end
+
+local function stale_parked_provider_checkpoint(route)
+  local saved = storage[REMOVAL_KEY]
+  if type(saved) ~= "table" or saved.schema ~= 2 or getmetatable(saved) ~= nil then
+    recover_error("invalid parked provider research")
+  end
+  fields(saved, {schema=true, route=true, providers=true, technologies=true, settings=true, forces=true})
+  if type(saved.route) ~= "table" or getmetatable(saved.route) ~= nil
+      or type(saved.providers) ~= "table" or getmetatable(saved.providers) ~= nil
+      or type(saved.technologies) ~= "table" or getmetatable(saved.technologies) ~= nil
+      or type(saved.forces) ~= "table" or getmetatable(saved.forces) ~= nil then
+    recover_error("invalid parked provider research")
+  end
+  checked({schema=1, route=saved.route})
+  parked_provider_route_settings(saved, route)
+
+  local names, providers, max_levels = provider_checkpoint_scope(route)
+  for name, version in pairs(saved.providers) do
+    if not providers[name] or type(version) ~= "string" or version == "" or script.active_mods[name] ~= version then
+      recover_error("parked provider version changed: " .. tostring(name))
+    end
+    providers[name] = nil
+  end
+  if next(providers) then recover_error("parked provider version is unavailable") end
+  for _, name in ipairs(names) do
+    if not equal_plain(provider_research_contract(name), saved.technologies[name]) then
+      recover_error("parked provider research contract changed: " .. name)
+    end
+  end
+  for name in pairs(saved.technologies) do
+    if not max_levels[name] then recover_error("parked provider research has an unknown technology: " .. tostring(name)) end
+  end
+  return saved, max_levels
+end
+
+local function parked_provider_force(saved, max_levels, index)
+  local pending = saved.forces[index]
+  if type(pending) ~= "table" or getmetatable(pending) ~= nil then
+    recover_error("parked provider research has an invalid force record")
+  end
+  fields(pending, {name=true, queue=true, technologies=true})
+  if type(pending.name) ~= "string" or pending.name == "" or type(pending.queue) ~= "table"
+      or getmetatable(pending.queue) ~= nil or type(pending.technologies) ~= "table"
+      or getmetatable(pending.technologies) ~= nil then recover_error("parked provider research has an invalid force record") end
+  local queue_names = {}
+  for key in pairs(pending.queue) do
+    if not integer(key) or key > #pending.queue then recover_error("parked provider research has an invalid queue") end
+  end
+  for _, name in ipairs(pending.queue) do
+    if type(name) ~= "string" or name == "" then recover_error("parked provider research has an invalid queue") end
+    queue_names[name] = true
+  end
+  local parked = 0
+  for name, row in pairs(pending.technologies) do
+    local terms = saved.technologies[name]
+    fields(row, {next_level=true, researched=true, enabled=true, visible=true, saved_progress=true, count=true})
+    if not max_levels[name] or not terms or not integer(row.next_level) or row.next_level < terms.first_level
+        or row.next_level > terms.max_level + 1 or type(row.researched) ~= "boolean"
+        or type(row.enabled) ~= "boolean" or type(row.visible) ~= "boolean"
+        or not progress(row.saved_progress) or not integer(row.count) or not queue_names[name] then
+      recover_error("parked provider research has an invalid technology record: " .. tostring(name))
+    end
+    parked = parked + 1
+  end
+  if parked == 0 then recover_error("parked provider research has no provider work") end
+  return pending
+end
+
+-- A published pre-5.0.35 merge could leave a parked-provider record after
+-- the source force was destroyed. It is safe to supersede that record only
+-- when every row still refers to a force that no longer exists by either
+-- saved identity. The same reader protects ordinary provider resumption.
+local function stale_parked_provider_removal(route)
+  local saved, max_levels = stale_parked_provider_checkpoint(route)
+  local names, rows = {}, 0
+  for index in pairs(saved.forces) do
+    if not integer(index) then recover_error("parked provider research has an invalid force index") end
+    local pending = parked_provider_force(saved, max_levels, index)
+    if names[pending.name] then recover_error("parked provider research has duplicate force identities") end
+    names[pending.name], rows = true, rows + 1
+    if game.forces[index] ~= nil or game.forces[pending.name] ~= nil then
+      recover_error("resume pending provider research before preparing another removal")
+    end
+  end
+  if rows == 0 then recover_error("parked provider research has no force records") end
+  return saved
+end
+
 local function prepare_provider_removal(route, before_apply)
   if not route then recover_error("provider removal preparation requires the provider to be installed") end
   local pending = storage[REMOVAL_KEY]
-  if type(pending) == "table" and pending.schema == 2 then recover_error("resume pending provider research before preparing another removal") end
-  if storage[REMOVAL_KEY] ~= nil then recover_error("cancel the existing removal preparation before recording another") end
+  local stale = type(pending) == "table" and pending.schema == 2 and stale_parked_provider_removal(route) or nil
+  if storage[REMOVAL_KEY] ~= nil and pending ~= stale then
+    recover_error("cancel the existing removal preparation before recording another")
+  end
   local _, owned, items = retired_provider_current(nil, route)
   local prior = checked_state()
   if not prior or prior.kind ~= "prepared" or prior.phase ~= "provider"
@@ -3773,6 +3880,7 @@ local function prepare_provider_removal(route, before_apply)
   -- The live native frame remains the authority until the save is put aside.
   -- Stop movement between recording the frame and saving this prepared copy.
   before_apply()
+  if storage[REMOVAL_KEY] ~= pending then recover_error("parked provider research changed during removal preparation") end
   game.tick_paused = true
   storage[REMOVAL_KEY] = checkpoint
   return true, "Recorded provider research in this paused copy. Save it under a new name and keep the original."
@@ -3796,8 +3904,8 @@ local function resume_provider_queue(force, route, before_apply)
   local saved = storage[REMOVAL_KEY]
   local pending = saved.forces[force.index]
   retired_provider_current(nil, route)
-  if pending.name ~= force.name or not equal_plain(saved.route, copy(route))
-      or not same_worker_configuration(checked_worker_configuration(saved.settings), relevant_worker_configuration()) then
+  parked_provider_route_settings(saved, route)
+  if pending.name ~= force.name then
     recover_error("parked provider research no longer matches its force or settings")
   end
   for name, version in pairs(saved.providers) do
