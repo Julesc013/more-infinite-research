@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.35
+Date: 2026-12-03
+
+  Bugfixes:
+
+    - Allow worker cargo preparation after a force reset or merge retires that force's parked research.
+    - Preserve the receiving force's paid research and queue when the source force is retired.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.34
 Date: 2026-12-03
 
