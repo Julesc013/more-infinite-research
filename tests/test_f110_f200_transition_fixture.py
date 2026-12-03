@@ -383,6 +383,29 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
             local moved = restore_with_quotes(saved,force,native,equal).prepared_recipe_transfers[recipe_id]
             assert(moved.holder==holder.name and moved.current_count==8000 and moved.queued==(queued and 1 or 0))
             assert(moved.parked==(queued and 0 or .25) and moved.active==0)
+            local function verify_without_worker_owner()
+              return checkpoint.verify_recipe_frame(saved,force,native,equal,plan_recipes)
+            end
+            force.technologies[worker_id]=nil
+            assert(equal(verify_without_worker_owner()[recipe_id],moved))
+            local function rejects_worker_debt()
+              local accepted, refusal=pcall(verify_without_worker_owner)
+              assert(not accepted and tostring(refusal):find("outstanding worker research or changed cargo",1,true), tostring(refusal))
+            end
+            frame.level=5
+            rejects_worker_debt()
+            frame.level,frame.saved_progress=4,.25
+            rejects_worker_debt()
+            frame.saved_progress,frame.queued_saved[worker_id]=0,0
+            rejects_worker_debt()
+            frame.queued_saved[worker_id],force.worker_robots_storage_bonus=nil,4
+            rejects_worker_debt()
+            force.worker_robots_storage_bonus=3
+            native.current_progress=.5
+            local unchanged, refusal=pcall(verify_without_worker_owner)
+            assert(not unchanged and tostring(refusal):find("checkpoint progress or queue changed",1,true), tostring(refusal))
+            native.current_progress=0
+            force.technologies[worker_id]=worker
             if queued then
               frame.queue[2]=recipe_id
               usable, reason=pcall(restore_with_quotes,saved,force,native,equal)

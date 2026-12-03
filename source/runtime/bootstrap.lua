@@ -413,9 +413,11 @@ local function on_configuration_changed(event)
   local mir = type(changes) == "table" and changes["more-infinite-research"]
   local secretas = type(changes) == "table" and changes.secretas
   local worker_route = worker_storage_route()
-  local worker_default_plan = worker_robot_storage
-    and worker_robot_storage.default_owner_preflight(event, worker_route, WORKER_DEFAULT_SPLIT,
+  local worker_default_plan, prepared_recipes
+  if worker_robot_storage then
+    worker_default_plan, prepared_recipes = worker_robot_storage.default_owner_preflight(event, worker_route, WORKER_DEFAULT_SPLIT,
       se_system_force_plan and se_system_force_plan.worker_storage_bonus)
+  end
   local worker_provider_handover = worker_robot_storage
     and worker_robot_storage.default_owner_delegated(worker_default_plan)
   local worker_prepared_default = worker_default_plan and worker_default_plan.prepared_default == true
@@ -454,7 +456,9 @@ local function on_configuration_changed(event)
   if native_credits then
     native_credits.preflight_legacy_preference_transition(event, relevant_competing_provider_transition(event))
     local prepared_source, recipe_transfers
-    if worker_default_plan and worker_default_plan.from_preparation_mod then
+    if prepared_recipes then
+      prepared_source, recipe_transfers = prepared_recipes.source, prepared_recipes.transfers
+    elseif worker_default_plan and worker_default_plan.from_preparation_mod then
       prepared_source = worker_default_plan.checkpoint.native_credit_source
       recipe_transfers = {}
       for _, item in ipairs(worker_default_plan.items or {}) do
