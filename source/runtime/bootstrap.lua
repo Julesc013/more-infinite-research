@@ -533,6 +533,7 @@ local function on_configuration_changed(event)
   end
   if legacy_module_credits then legacy_module_credits.reconcile_configuration() end
   if diagnostics then diagnostics.startup("MIR configuration change") end
+  if prepared_recipes then game.tick_paused = prepared_recipes.was_paused end
 end
 
 local function on_load()

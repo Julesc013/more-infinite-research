@@ -3141,7 +3141,7 @@ local function plan_py_recipe_preparation(saved, event)
   for index in pairs(saved.forces) do
     if not seen[index] then recover_error("the prepared recipe force set changed") end
   end
-  return {source=saved.native_credit_source, transfers=transfers}
+  return {source=saved.native_credit_source, transfers=transfers, was_paused=saved.was_paused}
 end
 
 function M.default_owner_preflight(event, route, split_current, planned_bonus)

@@ -567,6 +567,39 @@ class BootstrapTests(unittest.TestCase):
             and cannon_credit_calls.preflight==nil)
         ''')
 
+    def test_recipe_only_upgrade_restores_the_saved_pause_after_success(self):
+        for mode in ("unpause", "remain-paused", "reject"):
+            with self.subTest(mode=mode):
+                self.setUp()
+                self.lua.globals().pause_mode = mode
+                self.lua.execute('''
+                  install_modules(false,false,false,true)
+                  package.preload["platform.target"]=function()return {id="f200",recipe_productivity=true}end
+                  install_runtime()
+                  game.tick_paused=true
+                  local worker=require("runtime.worker_robot_storage")
+                  local prepared={source={},transfers={},was_paused=pause_mode=="remain-paused"}
+                  worker.default_owner_preflight=function()return nil,prepared end
+                  package.preload["runtime.worker_robot_storage"]=function()return worker end
+                  load_control()
+                  local credits=require("runtime.native_credits")
+                  credits.preflight_family_transition=function(_,_,_,source,transfers)
+                    assert(game.tick_paused and source==prepared.source and transfers==prepared.transfers)
+                    return "recipe-plan"
+                  end
+                  credits.on_configuration_changed=function(_,plan)
+                    assert(game.tick_paused and plan=="recipe-plan")
+                    if pause_mode=="reject" then error("recipe apply refused") end
+                  end
+                  local ok,message=pcall(handlers.configuration,{mod_changes={}})
+                  if pause_mode=="reject" then
+                    assert(not ok and tostring(message):find("recipe apply refused",1,true) and game.tick_paused)
+                  else
+                    assert(ok,message)
+                    assert(game.tick_paused==prepared.was_paused)
+                  end
+                ''')
+
     def test_native_credit_boundary_preflights_precede_each_lifecycle_writer(self):
         cases = (
             ("preflight_force_created", "on_force_created", 1, "{force=player.force}"),
