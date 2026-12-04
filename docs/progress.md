@@ -214,6 +214,10 @@ The published run's original reader rejected marks inside the profiler because i
 
 Packet `21D9C43CB50906A6C0EBE56FBA59C91BC69B7E2E9586CD9EE77770DF774AADBC` and invocation `cd69f854cf3a4cb0983ebc8cc7124ec0` matched exit zero. The independent full readback checked 2,808 indexed paths, recalculated the scores and verified restoration of the direct library. The archive `E:/mir5-freeze/native-evidence-20261129-r01/mir540-library-stock-7d69c-r02/verified-library-timing.zip` has SHA-256 `CAA974BBD4AB1E35A03D2DD6221F8AF6A6CE25D4CAB1B3A04C9C38E6BEF2D0BD`. Closeout reclaimed 397,848,576 allocated bytes on Gunmetal and deleted the 52,856-byte duplicate terminal capsule on Black Glass after matching its originals to retained evidence.
 
+#### Reuse of Library row technology lookups
+
+The Research renderer reuses the live technology it reads for a row icon when an untranslated caption needs its native name. The selected-detail snapshot reuses its existing lookup too. A focused control measured three reads of the non-selected technology across the old model and renderer and two with the change. It verified the icon, native caption, fallback when the native name is unavailable and the existing selection. All 154 Library host controls passed in the local check under Lupa 2.6 with Lua 5.2. Verify that the measured native refresh exercises this path before attributing a timing change to it.
+
 ### API 1.0 package scope on 5.0.40
 
 The [published 5.0.24 API production replay](#mir-5024-native-api-soak-and-cross-engine-upgrade-2026-11-25) retains its original Factorio 2.0.77 and 2.1.24 package identities. Comparing both exact published 5.0.24 and 5.0.40 ZIPs found identical public data and runtime API modules, the same Generator, a version-only `platform/target.lua` change and unchanged interface registration. The changed `data-final-fixes.lua` and runtime initialization called for fresh physical and cold-load verification. The scope receipt `E:/mir5-freeze/mir540-release-r01/api-524-to-5040-package-scope.json`, SHA-256 `575F4753A190B21F08873FCD95DEDB624460B1C97779B36B599FD1A1AFB695CD`, rehashes the four original fixture archives per engine.
