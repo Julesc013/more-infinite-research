@@ -2154,7 +2154,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
 
     def test_prepared_changed_price_finishes_one_old_level_and_credits_the_old_mask(self):
         for case in ("active", "parked", "stale-quote", "repeated", "same-price-retirement", "unsupported-effect",
-                     "native-retirement", "older-mixed-record", "changed-held-quantum"):
+                     "native-retirement", "older-mixed-record", "changed-held-quantum", "retirement-drops-follower",
+                     "retirement-reorders-followers"):
             with self.subTest(case=case):
                 self.setUp()
                 raw = {"native-retirement": .3, "changed-held-quantum": .53}.get(case, .1)
@@ -2193,6 +2194,12 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   local active = case~="parked"
                   local queue = active and {main,foreign} or {foreign}
                   if series then queue[3]=main end
+                  if case=="retirement-reorders-followers" then
+                    local follower=make_technology("second-foreign",{effects={}},1,false,true)
+                    follower.saved_progress=0
+                    force.technologies[follower.name]=follower
+                    queue[3]=follower
+                  end
                   force.research_queue=nil
                   force.current_research=queue[1]; force.research_progress=active and (same_price and .25 or .004) or .31
                   foreign.saved_progress=.19
@@ -2236,6 +2243,29 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     return
                   end
                   local plan=native_credits.preflight_family_transition(event,nil,nil,prepared,transfers)
+                  if case=="retirement-drops-follower" or case=="retirement-reorders-followers" then
+                    local metatable=getmetatable(main)
+                    local write=metatable.__newindex
+                    metatable.__newindex=function(self,key,value)
+                      write(self,key,value)
+                      if key=="enabled" and value==false then
+                        assert(queue[1]==holder and queue[2]==foreign)
+                        if case=="retirement-drops-follower" then
+                          table.remove(queue,2)
+                        else
+                          queue[2],queue[3]=queue[3],queue[2]
+                        end
+                      end
+                    end
+                    local ok,reason=pcall(native_credits.on_configuration_changed,event,plan)
+                    local expected=case=="retirement-drops-follower" and "dropped" or "reordered"
+                    assert(not main.enabled, "the source retirement was not reached")
+                    assert(not ok, "prepared recipe transfer accepted a queue that "..expected.." unrelated work")
+                    assert(tostring(reason):find("native queue "..expected.." prepared recipe work",1,true),reason)
+                    local state=storage.mir_native_credits
+                    assert(state.forces[1]==nil and (not state.prepared or state.prepared[1]==nil))
+                    return
+                  end
                   native_credits.on_configuration_changed(event,plan)
                   assert(native_credits.needs_research_events() and not main.enabled and main.saved_progress==0)
                   assert(holder.enabled and not holder.researched and holder.saved_progress==(active and 0 or .25))
