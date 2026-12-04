@@ -128,6 +128,14 @@ Gunmetal repeated the full comparison prelude with the standard client leader pl
 
 Packet `BB17F882858B25B5FA894DEDE6CFE658423DC6052AE3D0B6306AF7A5EB2EAE32` matched invocation `71e51285840b4b4cbd06396d87f37916` and exit status 1. The 975-path archive `E:/mir5-freeze/native-evidence-20261129-r01/mir539-library-stock-scored-gunmetal-r02/verified-library-timing.zip` rehashed to `E373A704B5D699FE758EA7CE15EA59E84C4336BFD783E1B66783A5B98AB15155`. The shared library restored and Gunmetal retired 137,338,880 allocated scratch bytes.
 
+#### Per-client search and refresh diagnostic
+
+Gunmetal replayed the two published MIR 4.7.20002 control sessions on Factorio 2.0.77 with the same restart save, workload and standard CPU placement. The private fixture timed each language's public Browser call separately during search and refresh. The summed native call differences were +0.221081 ms for the English client's refresh, −0.133353 ms for the German client's search and +1.590489 ms for the German client's refresh. The earlier timing spikes did not recur in these measured calls.
+
+Four of eight call brackets aligned in each session. The largest observer snapshots took 6.811 and 4.896 ms. At those markers the lower wall bracket exceeded the native duration by 0.016 and 0.023 ms, while the upper bracket exceeded it by 6.862 and 4.971 ms. The observer reads `/proc/thread-self/schedstat` synchronously after the boundary clocks. A clock-only boundary probe with deferred output is the next calibration change. Any independent run-queue observation must stay outside the measured call. Keep the existing 32 stock controls and thresholds. The old spikes remain unattributed and the 5.0.39 candidate has no score from this diagnostic.
+
+Packet `65152F16676AB0B1BE04DCFEAC0B61F86FA4720C5B13A32B564668955047A910` matched reattachment and exit zero for invocation `194e4affcb5c4024b19748a5a637e686`. The 503-path archive `E:/mir5-freeze/native-evidence-20261129-r01/mir539-library-client-calls-gunmetal-r01/verified-library-timing.zip` rehashed to `CFB19347BC0FB8A5AD43A80404A4ED7716173C926056B39B8D192F540AC2B28F`. It references 84 unchanged bodies in the sealed parent archives. The shared library restored and Gunmetal retired 72,151,040 allocated scratch bytes.
+
 ## Published 5.0.38 bilingual Library tabs and exports
 
 Two Linux clients on Factorio 2.1.24 passed the protected 30-step replay on published 5.0.21038 ZIP `4C9BD589155BE0529A21A85DA35B945526F3E0BA3DB8D63E1845FE017A485E7A`. The verifier checked 26 physical inputs, 60 captures and all eight files from six export actions. Both players could visit Queue, Settings and Help, return to Research, and produce their own full and compact profiles and explicit diagnostic exports. The verification covered file scope, schema, runtime versions, player identity and matching full and diagnostic profiles. The protected 5.0.28 seed stayed at `830438B565033B031BD6E3AA1D3D65D28A1EAB57AA7D8D6E8F7FDF3835CB70FE`.
