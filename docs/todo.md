@@ -50,6 +50,10 @@ The [cumulative 5.0.33 development inventory](progress.md#cumulative-5033-develo
 
 The [Factorio 2.1 tabs and exports review](progress.md#applicability-of-factorio-21-tabs-and-exports-to-published-5033) binds the repeated tab circuit, the paid-worker Queue view and the six role-local exports to the published ZIP for that fixture. The separate [published native Queue handoff](progress.md#published-5033-native-worker-queue-handoff) passed for both clients. Aero 15X verified the [full profile application](progress.md#published-5033-full-profile-application) and the [scope of Base-only diagnostics evidence](progress.md#applicability-of-base-only-diagnostics-options-to-published-5033).
 
+### Direct upgrade checks for the next freeze
+
+Published 5.0.40 passed the [protected Factorio 2.0 Base matrix](progress.md#direct-upgrades-to-published-5040-on-factorio-20) from 4.7.3 and the preceding three MIR5 betas. The next candidate's rolling predecessor set is 5.0.40, 5.0.39, 5.0.38 and 4.7.3, subject to the public tags at freeze. Aero 15X checks which exact earlier saves, profiles and verdicts apply across both modern engines. Gunmetal runs the newest predecessor and any affected or unqualified routes. Keep prepared legacy recovery and the seven named older-edition upgrades in their own scope. [Evidence-reuse contract](../spec/verification.md#additional-determinism-and-consumer-gates)
+
 ### Direct upgrade checks for 5.0.37
 
 Gunmetal passed protected direct upgrades from 4.7.3, 5.0.34, 5.0.35 and 5.0.36 on the published 5.0.37 ZIPs for Factorio 2.0 and 2.1. The Factorio 2.0 cases use Base. The Factorio 2.1 cases cover parked Ferrum work, returned Ferrum ownership and the Base 4.7.3 upgrade. The 4.7.3 Factorio 2.1 case completed its retained worker level in an ordinary lab. The parked Ferrum case passed separate reset, merge and untouched resume checks. Every named successor completed two cold loads. Carry these scoped verdicts into the stable freeze review. [Factorio 2.0 results](progress.md#direct-upgrades-to-5037-on-factorio-20) · [Factorio 2.1 results](progress.md#direct-upgrades-to-5037-on-factorio-21)
@@ -142,6 +146,8 @@ Do these as separate reviewed units. One implementation owner, one independent r
 ## Stable preparation and continuing work
 
 Required save-safety and compatibility fixes, carried parity, affected Library/client behavior, valid performance measurements and one coherent release freeze gate stable. Broader API additions, tooling consolidation and unrelated module moves can continue in compatible 5.x work. Use the [completion plan](implementation/mir5-completion-plan.md) to select each structural slice by the write authority or player behavior it improves.
+
+The [Imersite active-level handoff](progress.md#imersite-active-level-handoff-after-5040) passed on the private Factorio 2.1 ZIP. Aero 15X binds the tested route to the next versioned ZIP and checks its new predecessor coverage. Gunmetal replays any changed preservation inputs. The coordinator checks whether the qualified Imersite fix can ship independently while Library performance work continues. Black Glass retains the existing release delivery and verifies the new one after publication.
 
 Gunmetal completed the [5.0.40 Library comparison and refresh diagnostic](progress.md#published-5040-library-timing-and-retained-memory). German refresh missed its allowance by 0.477 ms, with all controls and retained-memory comparisons passing. The aligned diagnostic observed both extra thread CPU time and runnable wait. The coordinator owns removal of repeated query normalization and native effect reads on the refresh path. Gunmetal owns the affected exact-package replay. Aero 15X reviews the package and readback before another scored run. Black Glass retains the verified archives. Review the result at the next daily release checkpoint.
 
