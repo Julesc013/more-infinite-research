@@ -770,6 +770,7 @@ end
 
 local function research_context(force)
   local context = discovery_context(force, search_context())
+  context.search_native_lowercase = context.search_normalizer ~= nil
   context.private_credit_ids = private_credit_ids
   context.research_triggers_supported = target.id == "f200" or target.id == "f210"
   context.recipe_productivity_supported = target.recipe_productivity == true
