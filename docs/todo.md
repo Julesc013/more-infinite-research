@@ -60,7 +60,7 @@ The 5.0.41 Base matrices passed on [Factorio 2.0](progress.md#direct-upgrades-to
 
 The [worker-retirement candidate review](progress.md#rolling-predecessor-and-worker-package-scope) found one changed player member on each modern engine before the release version changes. Gunmetal uses the verified 5.0.42 Factorio 2.0 Base successor for the next rolling upgrade on the exact freeze. Black Glass verifies the matching Factorio 2.1 saved output from the retained run for the same purpose. Aero 15X checks which earlier Base, prepared legacy and older-edition results still apply to the affected routes. [Evidence-reuse contract](../spec/verification.md#additional-determinism-and-consumer-gates)
 
-Use the [verified Factorio 2.0 predecessors](progress.md#rolling-predecessor-and-worker-package-scope) for the older direct-upgrade controls. The retained saves cover 4.7.3 and the three published betas immediately preceding 5.0.43. At the stable freeze, update that selection for any newer published predecessor. Aero 15X maps earlier verdicts to unchanged inputs, Gunmetal replays changed or uncovered routes on the exact candidate, and Black Glass verifies the retained Factorio 2.1 inputs and final delivery.
+The [5.0.43 Factorio 2.0 Base matrix](progress.md#direct-base-upgrades-on-the-5043-factorio-20-freeze) covers 4.7.3 and all three immediately preceding published betas. Update the selection for any newer published predecessor at the stable freeze. Aero 15X maps earlier verdicts to unchanged inputs, Gunmetal replays changed or uncovered routes on the exact candidate, and Black Glass verifies the retained Factorio 2.1 inputs and final delivery.
 
 ### Direct upgrade checks for 5.0.37
 
