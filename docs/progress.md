@@ -122,6 +122,10 @@ Both Library modules are byte-identical across the published 5.0.40 Factorio 2.0
 
 Reuse the [German 2.1.24 client actor and protected save](#german-sharp-s-search-on-factorio-21) to check the stable ID query, `Fliessband` and the opposing empty-result query. The retained `Fliessband` frame also shows the selected belt technology's next-level +10%, +5% and +2% benefits and the splitter, belt and underground-belt recipe rows. Compare those details on the final ZIP because the changed model now reads native effects once. The archive and frame hashes were read back before discarding the 930,131-byte screenshot extraction. This scope review ran offline. It leaves package binding and the client run open.
 
+#### Secondary recipe query for the final client replay
+
+After the opposing empty query in the same German client, enter `underground belt`. Require the sole result to be `recipe-prod-research_belts-1` and verify its recipe details. This search reaches the secondary `underground-belt` recipe in the authored Base effects. An offline Lua 5.2 comparison used the model from `v5.0.41` and the current model from `3ce758139` with the authored Base effects and German label. Both matched the belt row on a fresh query and again with cached recipe IDs, and both returned zero rows for `underground-beltzz`. The instrumented calls for the named recipe ID dropped from one to zero per positive query. All 209 selected Library host checks passed. The real client still needs to exercise this query with the final Factorio 2.1 ZIP.
+
 ## Prepared recipe queue qualification for 5.0.39
 
 The [prepared queue correction](https://github.com/Julesc013/more-infinite-research/pull/2973) reads back the full ordered queue after retiring the old research and restoring paid progress, before writing the new ownership record. Both late omission and late reordering returned success in the old host controls. The revised controls reject each case, and all 97 focused credit tests and required CI checks passed.
