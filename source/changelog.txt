@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.42
+Date: 2026-12-05
+
+  Optimizations:
+
+    - Avoid repeated search normalization, recipe-ID lowercasing and technology lookups when refreshing the Research Library on
+      Factorio 2.0 and 2.1.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.41
 Date: 2026-12-05
 
