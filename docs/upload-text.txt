@@ -1,6 +1,8 @@
-MIR 5.0.42
+MIR 5.0.43
 Channel: GitHub prerelease (beta).
 
-This beta reduces repeated work in the Research Library on Factorio 2.0 and 2.1. MIR reuses research lookups when refreshing the list and does less text processing when matching recipe IDs.
+This beta fixes save upgrades that stopped when Factorio re-enabled retired worker robot cargo research before its first level was paid.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.42/docs/support.md)
+- If this affected your save, retry from the original save with the same mods and startup settings.
+
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.43/docs/support.md)

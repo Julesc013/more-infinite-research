@@ -6243,7 +6243,7 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
 
 
 class WorkerPaidHeadConfigurationFlagTests(unittest.TestCase):
-    """Model the observed config-only re-enable of a paid native infinite H5."""
+    """Model configuration-only re-enabling of retired default technologies."""
 
     def world(self, target="f210"):
         lua = build_full_default_provider_handover_world(LuaRuntime, target=target, source_root=ROOT / "source")
@@ -6416,6 +6416,51 @@ class WorkerPaidHeadConfigurationFlagTests(unittest.TestCase):
                   local before=all_frames();writes=0
                   assert(not pcall(history.default_owner_preflight,default_config(),nil,true))
                   assert(writes==0 and same(before,all_frames()))
+                ''')
+
+    def test_mir_upgrade_resettles_an_unpaid_owned_public_alias(self):
+        lua = self.world()
+        lua.execute(r'''
+          init_default()
+          player.research_queue={OTHER}
+          player.research_progress=.42
+          local retired=player.technologies[CANONICAL]
+          retired.enabled=true
+          local event=owner_event("5.0.21039")
+          local ownership=copy(storage[OWNER_KEY])
+          local before=all_frames()
+          assert(before[player.index].source.level==4 and before[player.index].owner.level==4)
+          assert(before[player.index].debit.level==4 and not before[player.index].debit.enabled)
+          writes=0;queue_writes={};progress_writes={}
+          local plan=history.default_owner_preflight(event,nil,true)
+          assert(writes==0 and same(before,all_frames()))
+          assert(history.default_owner_apply(plan))
+          before[player.index].source.enabled=false
+          assert(same(before,all_frames()) and same(ownership,storage[OWNER_KEY]))
+          assert(next(queue_writes)==nil and next(progress_writes)==nil)
+          writes=0
+          local again=history.default_owner_preflight(event,nil,true)
+          assert(not again.changed and not history.default_owner_apply(again) and writes==0)
+        ''')
+
+    def test_unpaid_public_alias_refuses_a_paid_debit_or_foreign_retirement(self):
+        for change in (
+            "player.technologies[HEAD].level=5",
+            "local rights=storage[OWNER_KEY].forces[player.index].retired_flags;"
+            "rights.enabled=false;rights.disabled_by_mir=false",
+        ):
+            with self.subTest(change=change):
+                lua = self.world()
+                lua.execute(r'''
+                  init_default()
+                  player.technologies[CANONICAL].enabled=true
+                ''' + change + r'''
+                  local before=all_frames()
+                  local ownership=copy(storage[OWNER_KEY])
+                  writes=0
+                  local ok,reason=pcall(history.default_owner_preflight,owner_event("5.0.21039"),nil,true)
+                  assert(not ok and tostring(reason):find("full default native owner/first-level debit changed",1,true))
+                  assert(writes==0 and same(before,all_frames()) and same(ownership,storage[OWNER_KEY]))
                 ''')
 
     def test_raw_head_enabled_is_sealed_against_both_stale_directions(self):

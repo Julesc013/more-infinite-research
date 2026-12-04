@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: how-to
 owner: mir-maintainers
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-05
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -67,7 +67,7 @@ For a headless case that needs the simulation to run without connected players, 
 
 Submit a reviewed job to the installed dispatcher with `-Mode SubmitSuccessor -PolicyPath <installed policy> -SuccessorPolicyPath <reviewed job policy>`. This verifies the execution account, spool, scheduling checkout, result root and native unit before writing the pending request. When a native case uses a separate short checkout for display sockets, keep its scheduled launcher under the installed checkout and pin the separate launcher by hash.
 
-If a submission response is lost, retry with the same reviewed policy while the pinned inputs remain available. The dispatcher returns `already-queued` for an exact pending request or recovers the recorded `already-starting`, `already-running` or `already-terminal` receipt. The advanced reply carries the receipt path and dispatch ID, plus the invocation ID for an acknowledged run or the outcome for a terminal request. Receipt recovery is read-only and preserves any independently queued successor.
+If a submission response is lost, retry with the same reviewed policy. The dispatcher requires the pinned live inputs for a new submission or an `already-queued`, `already-starting` or `already-running` reply. After the packet and launcher are retired, it can still return `already-terminal` by checking the matching policy, retained request snapshot and terminal record. The advanced reply carries the receipt path and dispatch ID, plus the invocation ID for an acknowledged run or the outcome for a terminal request. Receipt recovery is read-only and preserves any independently queued successor.
 
 Retry `ReplaceHeldSuccessor` with the same reviewed policy and disposition reference. The dispatcher preserves the original hold record and keeps the approved decision in `requests/<ID>/held-disposition.json`. A matching retry returns that receipt and can finish removing the matching hold after an interruption. A different policy or reference cannot replace a recorded approval. The recovery timer observes the approved pointer if an interruption prevented its launch signal. Keep the receipt with the native result and original hold.
 
@@ -472,7 +472,7 @@ GitHub's `prerelease` flag is the maturity decision. Select and review it explic
 
 ### Daily release cadence
 
-Aim for one qualified patch at the daily 18:00 Australia/Sydney release review. Publish an urgent fix as soon as its exact candidate qualifies, even between reviews. Skip the slot when a larger change needs another day or no candidate is ready. Keep the daily review even when nothing ships. The reviewed acceptance of the exact candidate determines whether it ships as a prerelease or stable.
+Aim for one qualified release a day at 18:00 Australia/Sydney. Ship an urgent hotfix as soon as its exact candidate qualifies, including when a routine release has already shipped that day. A larger change can take an extra day. Keep the daily 18:00 review even when an urgent patch shipped earlier or no candidate is ready. The reviewed acceptance of the exact candidate determines whether it ships as a prerelease or stable.
 
 At the start of the batch, use [the worklist](todo.md) to name the coordinator, the candidate scope, the smallest decisive checks and their owners. Start the longest affected check early enough to leave time for review, publication and download verification. Use the governed Linux runner for required tests and publication, with one active native job and at most one pending job. Use headless Factorio for save and gameplay invariants and a real client for graphical or multiplayer behavior. Reuse exact archives and still-applicable evidence. For a known regression, preserve the failure on the earlier published package and verify the expected behavior on the successor using separate copies of the same protected input.
 
