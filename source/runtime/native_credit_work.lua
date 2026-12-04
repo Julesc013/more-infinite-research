@@ -52,16 +52,20 @@ function M.prepare_move(force, transfers, fail)
   return move
 end
 
-function M.move_prepared(force, transfers, fail)
-  local move = M.prepare_move(force, transfers, fail)
-  for _, name in ipairs(move.names) do force.technologies[transfers[name].holder].enabled = true end
-  if move.replace_queue then force.research_queue = move.queue end
+local function require_prepared_queue(force, expected, fail)
   local queue = native_queue.validate(force.research_queue, 1000)
-  local difference = queue and native_queue.order_difference(queue, move.queue)
+  local difference = queue and native_queue.order_difference(queue, expected)
   if not queue or difference then
     fail(difference == "order" and "native queue reordered prepared recipe work"
       or "native queue dropped prepared recipe work")
   end
+end
+
+function M.move_prepared(force, transfers, fail)
+  local move = M.prepare_move(force, transfers, fail)
+  for _, name in ipairs(move.names) do force.technologies[transfers[name].holder].enabled = true end
+  if move.replace_queue then force.research_queue = move.queue end
+  require_prepared_queue(force, move.queue, fail)
   for _, name in ipairs(move.names) do
     local source = force.technologies[name]
     source.saved_progress, source.enabled = 0, false
@@ -82,6 +86,7 @@ function M.move_prepared(force, transfers, fail)
   for name, progress in pairs(move.saved) do
     if (force.technologies[name].saved_progress or 0) ~= progress then fail("native parked progress changed for " .. name) end
   end
+  require_prepared_queue(force, move.queue, fail)
 end
 
 return M
