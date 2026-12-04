@@ -311,6 +311,42 @@ try {
   $script:fakeState='gone';$script:nextLaunchState='active';$null=Invoke-MIRGunmetalDispatcherConsume -Policy $normal.base
   Assert-Dispatcher ($script:launches-eq2-and(Get-MIRGunmetalDispatcherStateRecord -Policy $normal.base -Name running).request_id-ceq$successor.approval.request_id) 'successor-starts-only-after-prior-success'
 
+  if ($IsLinux) {
+    $retiredInputs = @{}
+    foreach ($path in @($normal.base.approval.packet, $normal.base.approval.launcher, $secondSuccessor.approval.packet)) {
+      $retiredInputs[$path] = [IO.File]::ReadAllBytes($path)
+    }
+    $activeHash = Get-MIRGunmetalDispatcherSha256 $runningPath
+    $successorPendingHash = Get-MIRGunmetalDispatcherSha256 $pendingPath
+    $archivedPolicy = Join-Path (Get-MIRGunmetalDispatcherRequestDirectory -Policy $normal.base -RequestId $terminal.request_id) 'policy.json'
+    try {
+      Remove-Item -LiteralPath @($normal.base.approval.packet, $normal.base.approval.launcher)
+      $approvedRetry = & $dispatcher -Mode SubmitApproved -PolicyPath $normal.base.path
+      $successorRetry = & $dispatcher -Mode SubmitSuccessor -PolicyPath $successor.path -SuccessorPolicyPath $archivedPolicy
+      foreach ($retry in @($approvedRetry, $successorRetry)) {
+        Assert-Dispatcher ($retry.status -ceq 'already-terminal' -and $retry.terminal_status -ceq 'succeeded' -and
+          $retry.receipt_path -ceq $terminalPath -and $retry.dispatch_id -ceq $terminal.dispatch_id -and
+          $retry.policy_sha256 -ceq $normal.base.policy_sha256 -and $retry.side_effects -ceq 'none') 'retired-inputs-recover-completed-receipt'
+      }
+      [IO.File]::WriteAllText($normal.base.approval.launcher, 'changed launcher')
+      Refuses-Dispatcher { & $dispatcher -Mode SubmitApproved -PolicyPath $normal.base.path } '[mir-gunmetal-dispatcher-launcher-hash]'
+      Remove-Item -LiteralPath $normal.base.approval.launcher
+      Refuses-Dispatcher { & $dispatcher -Mode SubmitSuccessor -PolicyPath $successor.path -SuccessorPolicyPath $conflictPath } '[mir-gunmetal-dispatcher-submit-retry-identity]'
+      Refuses-Dispatcher { & $dispatcher -Mode SubmitSuccessor -PolicyPath $normal.base.path -SuccessorPolicyPath $successor.path } '[mir-gunmetal-dispatcher-path-missing]'
+      Refuses-Dispatcher { & $dispatcher -Mode ValidatePolicy -PolicyPath $normal.base.path } '[mir-gunmetal-dispatcher-path-missing]'
+
+      Remove-Item -LiteralPath $secondSuccessor.approval.packet
+      Refuses-Dispatcher { & $dispatcher -Mode SubmitSuccessor -PolicyPath $successor.path -SuccessorPolicyPath $secondSuccessor.path } '[mir-gunmetal-dispatcher-path-missing]'
+      $unsubmitted = Get-MIRGunmetalDispatcherRequestDirectory -Policy $normal.base -RequestId $secondSuccessor.approval.request_id
+      Assert-Dispatcher ($script:launches -eq 2 -and -not (Test-Path -LiteralPath $unsubmitted) -and
+        (Get-MIRGunmetalDispatcherSha256 $terminalPath) -ceq $terminalHash -and
+        (Get-MIRGunmetalDispatcherSha256 $pendingPath) -ceq $successorPendingHash -and
+        (Get-MIRGunmetalDispatcherSha256 $runningPath) -ceq $activeHash) 'retired-retries-and-refusals-preserve-dispatch-state'
+    } finally {
+      foreach ($path in $retiredInputs.Keys) { [IO.File]::WriteAllBytes($path, $retiredInputs[$path]) }
+    }
+  }
+
   $withdrawal = New-DispatcherControl -Name 'withdrawal'; $controls += @($withdrawal)
   $null = Submit-MIRGunmetalDispatcherApproved -Policy $withdrawal.base
   $script:fakeState = 'gone'
