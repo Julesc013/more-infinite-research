@@ -179,7 +179,7 @@ Gunmetal [captured both distinct Discovery Tree flag histories](progress.md#disc
 
   Gunmetal owns the next Foundation III measurements on the publicly verified Factorio 2.0 ZIP of 5.0.41. The private Library change stays outside this assignment. Rebind the exact package to the protected map and unchanged workloads, run load and peak RSS first, then steady update under the same reserve and independent readbacks. Aero 15X reviews applicability to the final stable freeze. Black Glass retains the original and the sealed results. [Foundation III preparation](progress.md#foundation-iii-exact-candidate-preparation)
 
-  Gunmetal replayed both prepared Factorio 1.1 checkpoints on 5.0.37 after the worker transfer changed. Both ordinary lab completions and all four cold loads passed. The [5.0.39 applicability readback](progress.md#headless-bridge-and-base-cap-applicability-to-5039) carries forward both prepared bridge cases and both same-package Base cap round trips. Bind those named routes at the stable freeze.
+  The [5.0.41 applicability readback](progress.md#prepared-bridge-and-base-cap-applicability-to-5041) carries forward both prepared Factorio 1.1 bridge cases and both same-package Base cap round trips. Keep the ordinary-lab observations, four bridge cold loads and eight cap cold loads under their original 5.0.37 execution identities. Aero 15X rechecks consumed inputs at the stable freeze. Gunmetal replays changed or uncovered routes.
 - [ ] **WP-16 — Retain the growth-research question separately.** Validate metric semantics and an ethical, bounded observational design before collecting data. It is not a stable gate or authorization for a scheduler or rank-refresh release.
 
 ## Completing a task
