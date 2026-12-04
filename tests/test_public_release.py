@@ -72,6 +72,10 @@ class PublicReleaseTests(unittest.TestCase):
                 row["label"] = name
             public = {**row, "id": index + 40, "size": len(data), "state": "uploaded",
                       "browser_download_url": f"https://github.com/{readback.REPOSITORY}/releases/download/{self.tag}/{name}"}
+            if name == "SHA256SUMS.txt":
+                public["label"] = "SHA256 checksums"
+            if name == "SHA256SUMS-early.txt":
+                public["label"] = "SHA256 checksums (early editions)"
             self.public["assets"].append(public)
             rows[name] = row
         body = {
@@ -133,10 +137,6 @@ class PublicReleaseTests(unittest.TestCase):
         for asset in self.public["assets"]:
             name = asset["name"]
             asset["digest"] = "sha256:" + release.digest(self.assets[name])
-            if name == "SHA256SUMS.txt":
-                asset["label"] = "SHA256 checksums"
-            if name == "SHA256SUMS-early.txt":
-                asset["label"] = "SHA256 checksums (early editions)"
 
         def metadata(endpoint, path):
             return {"object": self.tag_object} if endpoint.startswith("git/") else self.public
@@ -259,6 +259,19 @@ class PublicReleaseTests(unittest.TestCase):
         self.assertEqual({path.name: path.read_bytes() for path in self.destination.iterdir()},
                          {**self.assets, "release-notes.md": self.body, "upload-text.txt": self.upload})
         self.assertEqual(list(self.destination.parent.iterdir()), [self.destination])
+
+    def test_public_delivery_rejects_unlabeled_checksums(self):
+        for name in ("SHA256SUMS.txt", "SHA256SUMS-early.txt"):
+            with self.subTest(name=name):
+                asset = next(row for row in self.public["assets"] if row["name"] == name)
+                label = asset["label"]
+                try:
+                    asset["label"] = None
+                    with self.assertRaisesRegex(ValueError, "Unexpected public metadata"):
+                        self.verify()
+                    self.assertFalse(self.destination.exists())
+                finally:
+                    asset["label"] = label
 
     def interrupt_delivery(self):
         self.status_timeout = True

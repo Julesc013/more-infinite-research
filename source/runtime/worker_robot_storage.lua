@@ -2204,11 +2204,11 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
         and not default_owner_frame_has_unsettled_work(destination, id)
       if context.created_force == force.index and prior then recover_error("new default force already has history") end
       local action, next_force = "validate", prior and clone(prior) or nil
-      -- A configuration can re-enable either side of the paid pair. To
-      -- retire the public row again, require MIR's saved retirement right
-      -- and the paid debit. The pair check verifies the work.
+      -- Configuration can re-enable a retired public row before or after the
+      -- first level is paid. Require MIR's saved retirement right. The pair
+      -- check below still verifies the debit and absence of public work.
       local settle_source = context.configuration == true and prior and prior.phase == "owned"
-        and prior.retired_flags.disabled_by_mir and source.enabled and gate_paid(gate) or false
+        and prior.retired_flags.disabled_by_mir and source.enabled or false
       local legacy = legacy_active and default_frame(force, legacy_id, finished, source) or nil
       if legacy_retuned and (not prior or prior.phase ~= "legacy")
           and default_owner_frame_has_invested_work(destination, id) then

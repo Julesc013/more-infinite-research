@@ -144,10 +144,10 @@ def _promotion_checks(primary, commit):
 
 
 def _public_assets(inventory):
-    rows = [*inventory["assets"], inventory["checksums"]]
+    rows = [*inventory["assets"], {**inventory["checksums"], "label": "SHA256 checksums"}]
     if "early_cohort" in inventory:
         cohort = inventory["early_cohort"]
-        rows.extend([*cohort["assets"], cohort["checksums"]])
+        rows.extend([*cohort["assets"], {**cohort["checksums"], "label": "SHA256 checksums (early editions)"}])
     assets = {row["name"]: row for row in rows}
     if len(assets) != len(rows) or any(
         name.lower() in RESERVED_NAMES or not re.fullmatch(r"[A-Za-z0-9_.-]+", name)
@@ -163,7 +163,7 @@ def _verified_asset(tag, expected, public, stage):
     expected_hash = expected.get("archive_sha256", expected.get("sha256"))
     url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{quote(name)}"
     if (public["browser_download_url"] != url or public["size"] != size or public["state"] != "uploaded"
-            or ("label" in expected and public["label"] != expected["label"])):
+            or ("label" in expected and public.get("label") != expected["label"])):
         raise ValueError(f"Unexpected public metadata for {name}")
     data = _read(url, size, "application/octet-stream")
     actual = release.digest(data)
@@ -380,7 +380,6 @@ def _draft_assets(metadata, release_id, tag, title, prerelease, notes, expected)
     assets = {item["name"]: item for item in metadata["assets"]}
     if len(metadata["assets"]) != len(expected) or assets.keys() != expected.keys():
         raise ValueError("The staged asset inventory differs")
-    labels = {"SHA256SUMS.txt": "SHA256 checksums", "SHA256SUMS-early.txt": "SHA256 checksums (early editions)"}
     result = {}
     seen_ids = set()
     for name, row in expected.items():
@@ -389,7 +388,7 @@ def _draft_assets(metadata, release_id, tag, title, prerelease, notes, expected)
         asset_id = remote["id"]
         if (type(asset_id) is not int or asset_id <= 0 or asset_id in seen_ids
                 or remote["state"] != "uploaded" or remote["size"] != row["bytes"]
-                or remote["label"] != row.get("label", labels.get(name))
+                or remote.get("label") != row.get("label")
                 or remote.get("digest", "").lower() != f"sha256:{digest}"):
             raise ValueError(f"Unexpected draft metadata for {name}")
         seen_ids.add(asset_id)
