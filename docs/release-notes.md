@@ -1,7 +1,7 @@
 ---
-title: "MIR 5.0.37 beta release notes"
+title: "MIR 5.0.38 beta release notes"
 status: current
-applies_to: "MIR 5.0.37 GitHub prerelease"
+applies_to: "MIR 5.0.38 GitHub prerelease"
 audience: player
 doc_type: reference
 owner: mir-maintainers
@@ -9,11 +9,9 @@ last_reviewed: 2026-12-04
 supersedes: []
 superseded_by: []
 source_of_truth_for:
-  - mir-537-release-notes
+  - mir-538-release-notes
 ---
 
-This beta preserves disabled worker cargo research when MIR first takes over the default research during a save upgrade on Factorio 2.0 or 2.1.
+This beta reduces text processing during Research Library searches on Factorio 2.0 and 2.1. German `ß` and `ss` matching still works as before.
 
-- Upgrade on a copy of your save. Factorio can reset third-party research availability during an upgrade. If you use Discovery Tree, check the research availability you rely on before replacing your original save.
-
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.37/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.38/docs/support.md)

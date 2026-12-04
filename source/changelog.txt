@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.38
+Date: 2026-12-04
+
+  Changes:
+
+    - Reduce text processing during Research Library searches while preserving localized matches on Factorio 2.0 and 2.1.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.37
 Date: 2026-12-04
 
