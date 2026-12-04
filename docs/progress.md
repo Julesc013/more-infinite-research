@@ -447,6 +447,12 @@ The BobTech and Angel smelting profile exercised three families and five technol
 
 The two archives under `E:/mir5-freeze/mir533-material-qualification-f210-r01`, `bob-core-gameplay-verified-native.zip` and `bob-tech-gameplay-verified-native.zip`, rehashed to `7AF99E9813E066E229E0C7ED3584810606D71679AA31458C2C7A9F42B78522D5` and `92DD19DE4D88F88167EEE36583A886E9A5036FC22247F6F00087426088BC580A`. Each verified 43 custody paths. Closeout retired 7,811,072 allocated scratch bytes. The wider catalogue, ordinary tuning, other material adapters and applicability to a stable freeze retain separate evidence.
 
+#### Bob Core and BobTech applicability to 5.0.39
+
+The anonymous 5.0.21033 and 5.0.21039 archives matched their published hashes, passed CRC checks and kept the same 260-member order and Factorio 2.1.23 floor. The original native custody record identifies the private test ZIP as the 5.0.21033 member set with six material bodies from `f5295481792e9e1620a1513321aaf8617777998a`. All six bodies match published 5.0.21039 byte for byte. Against that recorded package composition, the successor changes version and history metadata, German Library search, worker transitions and prepared legacy recipe handling.
+
+The two named profiles use their pinned material add-ons and observers, fresh headless data stages, ordinary labs with the recorded test acceleration, and unchanged-configuration cold loads. The changed paths require the preparation helper, a worker transition, named Factorio 2.0 history or a Library search. The recorded alloy output, named recipe bonuses, lab consumption and both cold loads per profile carry forward under those engine, mod and settings identities. The original executions retain their private test ZIP identity.
+
 ### Factorio 2.1 Base-only Bob Plates
 
 The pinned [Base-only profile](../tests/profiles/popular-bobplates-base-f210-2123.json) used the same Factorio 2.1.23 Linux headless engine and private player ZIP `0FA8CDB4779C2F079D8D61076219F0E43C09DC48F828F168FD98EAF7B2672AD7`. Its fixture checked the published bronze count, time and effect, then used test-accelerated count and time for one native lab completion. It consumed one automation pack, reached bronze level two and earned two percent native recipe productivity. Both cold loads matched save `68B92C1B4DE80FD5727DDFE5382810E81306EABF6C9DA6EC25FD5296DB91380A`. The case covers the Base profile's bronze research and save behavior. Its ordinary-speed research costs and physical crafting output have separate evidence.
