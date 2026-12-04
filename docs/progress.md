@@ -124,7 +124,7 @@ Reuse the [German 2.1.24 client actor and protected save](#german-sharp-s-search
 
 #### Secondary recipe query for the final client replay
 
-After the opposing empty query in the same German client, enter `underground belt`. Require the sole result to be `recipe-prod-research_belts-1` and verify its recipe details. This search reaches the secondary `underground-belt` recipe in the authored Base effects. An offline Lua 5.2 comparison used the model from `v5.0.41` and the current model from `3ce758139` with the authored Base effects and German label. Both matched the belt row on a fresh query and again with cached recipe IDs, and both returned zero rows for `underground-beltzz`. The instrumented calls for the named recipe ID dropped from one to zero per positive query. All 209 selected Library host checks passed. The real client still needs to exercise this query with the final Factorio 2.1 ZIP.
+Select the MIR research family in the same German client and enter `underground belt` after the opposing empty query. Require the sole result to be `recipe-prod-research_belts-1` and verify its recipe details. This search reaches the secondary `underground-belt` recipe in the authored Base effects. An offline Lua 5.2 comparison used the model from `v5.0.41` and the current model from `3ce758139` with the authored Base effects and German label. Both matched the belt row on a fresh query and again with cached recipe IDs, and both returned zero rows for `underground-beltzz`. The instrumented calls for the named recipe ID dropped from one to zero per positive query. All 209 selected Library host checks passed. The real client still needs to exercise this query with the final Factorio 2.1 ZIP.
 
 ## Prepared recipe queue qualification for 5.0.39
 
