@@ -46,7 +46,11 @@ Gunmetal wrote a protected 5.0.40 Base save using the published Factorio 2.1 ZIP
 
 Packet `C204C24CF0F933906FF2C3EC15862C2A71B3CE3D233E2A42C8A999F28EA596D4` matched invocation `061126a5c32d4e2c9ae53176f7128036` and exit zero. The independent readback verified all 12 native observations against the retained force expectations and checked restoration of the direct library. The 76-member archive `/mnt/files/mir5-native/mir541-f210-recent-settled-jules-r01/verified-5041-f210-recent-settled-upgrades.zip` rehashed to `43E51D2B29F90BD7DC9E3339BC220F7376CF98003E6E2421CAD5DF570EE3A778`. Closeout reclaimed 31,748,096 allocated bytes on the home volume and retained 3,145,728 allocated bytes on the evidence volume.
 
-The `native/from40/successor.zip` member was written by the public 5.0.41 package and rehashed to `515033F148137FC5103D7DCA2ED7071D3F04F7C64776A7E3595D613BFFA2BE2A`. Use it as the newest Factorio 2.1 Base predecessor for the next freeze. The 4.7.3 ordinary-lab route has its own protected input and dispatcher result.
+The `native/from40/successor.zip` member was written by the public 5.0.41 package and rehashed to `515033F148137FC5103D7DCA2ED7071D3F04F7C64776A7E3595D613BFFA2BE2A`. Use it as the newest Factorio 2.1 Base predecessor for the next freeze.
+
+Gunmetal also loaded the intact 4.7.3 Base save on the same published 5.0.21041 ZIP. The fixture observed around 12.5% active worker progress at the original 1,518-unit price before normal lab payment completed the level. Worker research advanced to level seven, the queue advanced in order, the other force kept its work, and both cold loads preserved the resulting force frames. The original save rehashed to `33304EADB46949673086A417F7E4260FA455E2EA98DFFDEFCB11EFEE2A058876`.
+
+Packet `BE09DF001E9008AB74F9AF26F2C16BC7E5238E26E7C9EE4D148A9D5AB992C498` matched invocation `988212f432784c0b9f4f9dcd9850224e` and exit zero. The independent readback verified all four native stages and the 29-member archive `/mnt/files/mir5-native/mir541-f210-mir473-minimum-jules-r01/verified-5041-f210-mir473-upgrade.zip` at SHA-256 `EE3B5ABDC8EED2B510440275136EE1C4FA6D8326572B7BEB1F0761C970A2B7DD`. Closeout reclaimed 10,354,688 allocated bytes on the home volume and retained 1,572,864 allocated evidence bytes.
 
 ### Direct upgrades to the 5.0.41 freeze on Factorio 2.0
 
