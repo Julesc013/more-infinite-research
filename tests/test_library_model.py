@@ -990,7 +990,7 @@ class LibraryModelTests(unittest.TestCase):
           assert(model.matches_search("Iron-Gear", "iron gear", {search_normalizer = native_lower}))
           assert(#calls == 1, "separator-insensitive matching repeated native casefolding")
           assert(model.search_text("STRA" .. upper_sharp_s .. "E", {search_normalizer = native_lower}) == "strasse",
-            "sharp-S expansion must use the result of native casefolding")
+            "uppercase sharp S must have the same spelling as lowercase sharp S")
           local translated = {[id] = "Fu" .. sharp_s .. " Gr" .. lower_o .. sharp_s .. "e "
             .. upper_a .. "rger " .. upper_u .. "bung " .. cyrillic_upper .. " " .. greek_upper}
           for _, search in ipairs{
@@ -1008,6 +1008,26 @@ class LibraryModelTests(unittest.TestCase):
           assert(gear.level == 3 and gear.enabled and not gear.researched
             and #force.research_queue == 0,
             "localized row search changed native research state")
+        ''')
+
+    def test_german_belt_search_preserves_sharp_s_before_native_transliteration(self):
+        self.lua.execute('''
+          local id = "recipe-prod-research_belts-1"
+          local sharp_s = string.char(195, 159)
+          local upper_sharp_s = string.char(225, 186, 158)
+          local belt = "Flie" .. sharp_s .. "band"
+          local context = {search_normalizer = function(value)
+            -- Factorio 2.1.24 folds the lowercase sharp S to a single s.
+            return (value:gsub(sharp_s, "s"):gsub(upper_sharp_s, "s"):lower())
+          end}
+          local force = {technologies = {[id] = technology(id)}, research_queue = {}}
+          local declared = {{id = id, family = "research_belts"}}
+          local translated = {[id] = belt .. "-Produktivitat"}
+          for _, query in ipairs{"Fliessband", belt, "FLIE" .. upper_sharp_s .. "BAND"} do
+            local rows = model.rows(force, declared, {search = query}, translated, context)
+            assert(#rows == 1 and rows[1].id == id, "native fold lost the authored belt title")
+          end
+          assert(#model.rows(force, declared, {search = "mirzzyxnonexistent538"}, translated, context) == 0)
         ''')
 
     def test_stable_secondary_recipe_ids_remain_searchable_without_translated_labels(self):
