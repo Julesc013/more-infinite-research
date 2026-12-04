@@ -6,9 +6,9 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 ## [5.0.38] - 2026-12-04
 
-### Changes
+### Bugfixes
 
-- Reduce text processing during Research Library searches while preserving localized matches on Factorio 2.0 and 2.1.
+- Match German `ß` and `ss` spellings in Research Library searches on Factorio 2.0 and 2.1.
 
 ## [5.0.37] - 2026-12-04
 

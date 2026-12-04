@@ -462,7 +462,7 @@ GitHub's `prerelease` flag is the maturity decision. Select and review it explic
 
 ### Daily release cadence
 
-Aim for one cumulative GitHub release a day at 18:00 Australia/Sydney when there are qualified player changes. Publish a qualified urgent fix as soon as its publication checks pass, even if a release has already gone out that day. Skip the slot if no player change is ready or a larger change needs another day of qualification. Choose prerelease or stable by the reviewed acceptance of the exact candidate.
+When qualified player changes are ready, aim for about two or three GitHub releases in 24 hours. Use 18:00 Australia/Sydney as the daily coordination checkpoint. Publish a qualified urgent fix as soon as its publication checks pass. The actual release count follows qualification, including days with no release. Choose prerelease or stable by the reviewed acceptance of the exact candidate.
 
 At the start of the batch, use [the worklist](todo.md) to name the coordinator, the candidate scope, the smallest decisive checks and their owners. Start the longest affected check early enough to leave time for review, publication and download verification. Use the governed Linux runner for required tests and publication, with one active native job and at most one pending job. Use headless Factorio for save and gameplay invariants and a real client for graphical or multiplayer behavior. Reuse exact archives and still-applicable evidence. For a known regression, preserve the failure on the earlier published package and verify the expected behavior on the successor using separate copies of the same protected input.
 

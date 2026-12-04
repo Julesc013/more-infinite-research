@@ -1,6 +1,6 @@
 MIR 5.0.38
 Channel: GitHub prerelease (beta).
 
-This beta reduces text processing during Research Library searches on Factorio 2.0 and 2.1. German `ß` and `ss` matching still works as before.
+This beta fixes German Research Library searches on Factorio 2.0 and 2.1. Typing `Fliessband` finds `Fließband-Produktivität`.
 
 [Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.38/docs/support.md)
