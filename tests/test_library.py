@@ -77,6 +77,46 @@ class LibraryTests(unittest.TestCase):
           assert(storage.mir_library.players[1].selected==gear.name)
         ''')
 
+    def test_research_search_skips_refolding_plain_lowercase_recipe_ids(self):
+        self.lua.execute(r'''
+          package.preload["presentation.library_model"]=nil
+          package.loaded["presentation.library_model"]=nil
+          local lower_id="copper-widget_72"
+          local upper_a, lower_a=string.char(195,132), string.char(195,164)
+          local bilingual_id="F"..upper_a.."HR-SPULE"
+          local calls={}
+          helpers={multilingual_to_lower=function(value)
+            calls[value]=(calls[value] or 0)+1
+            return (value:gsub(upper_a,lower_a)):lower()
+          end}
+          boot()
+          player.request_translation=nil
+          player.request_translations=nil
+          gear.prototype.effects={{type="unlock-recipe",recipe=lower_id}}
+          foreign.prototype.effects={{type="unlock-recipe",recipe=bilingual_id}}
+          library_declarations={
+            {id=gear.name,family="research_gears"},
+            {id=foreign.name,family="research_gears"}
+          }
+          local root=library.open(player,{family="mir",query="no matching research"})
+          local function search(query,id)
+            assert(library.open(player,{family="mir",query=query,selected=id})==root)
+            local list=research_content(root).mir_library_list_pane.mir_library_results
+            assert(#list.items==1 and list.selected_index==1)
+            assert(list.items[1][2]=="[img=technology/"..id.."] ")
+          end
+
+          calls={}
+          search("COPPER WIDGET 72",gear.name)
+          search("COPPER WIDGET 72",gear.name)
+          assert(calls[lower_id]==nil,
+            "already-lowercase recipe ID reached the engine lowercasing helper "..tostring(calls[lower_id]).." times")
+          assert((calls["COPPER WIDGET 72"] or 0)>0,"uppercase query must use native lowercasing")
+          calls={}
+          search("f"..lower_a.."hr spule",foreign.name)
+          assert((calls[bilingual_id] or 0)>0,"non-ASCII recipe ID must use native lowercasing")
+        ''')
+
     def test_settings_refresh_handles_unavailable_readable_style_bounds(self):
         self.lua.execute('''
           for _, missing in ipairs{{maximal_width=true}, {maximal_height=true},

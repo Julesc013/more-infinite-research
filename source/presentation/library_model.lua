@@ -70,8 +70,11 @@ local function normalize_search_separators(value)
   return normalized:gsub("^ ", ""):gsub(" $", "")
 end
 
-function M.matches_search(value, search, context, required_term)
-  local folded = M.search_text(value, context)
+function M.matches_search(value, search, context, required_term, recipe_id)
+  -- Factorio's lowercasing helper leaves these recipe identifiers unchanged.
+  local already_lower = recipe_id and type(context) == "table" and context.search_native_lowercase == true
+    and not value:find("[^a-z0-9_%-]")
+  local folded = already_lower and value or M.search_text(value, context)
   if required_term then
     if #folded < #search or not string.find(folded, required_term, 1, true) then return false end
     if required_term == search then return true end
@@ -488,7 +491,7 @@ local function recipe_id_matches(id, technology, view, context)
   local cached = cache and cache.recipes[id]
   if cached then
     for _, recipe in ipairs(cached) do
-      if M.matches_search(recipe, view.search, context, view.required_search_term) then return true end
+      if M.matches_search(recipe, view.search, context, view.required_search_term, true) then return true end
     end
     return false
   end
@@ -504,7 +507,7 @@ local function recipe_id_matches(id, technology, view, context)
       local kind = native_read(effect, "type")
       if kind == "unlock-recipe" or kind == "change-recipe-productivity" then
         local recipe = bounded_string(native_read(effect, "recipe"), MAX_TEXT)
-        if recipe and M.matches_search(recipe, view.search, context, view.required_search_term) then return true end
+        if recipe and M.matches_search(recipe, view.search, context, view.required_search_term, true) then return true end
         if recipes then
           bytes = bytes + (recipe and #recipe or 0) + 24
           if recipe and bytes <= cache.remaining_bytes then recipes[#recipes + 1] = recipe
