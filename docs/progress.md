@@ -16,6 +16,14 @@ source_of_truth_for:
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
 
+## Published 5.0.43 beta
+
+[MIR 5.0.43](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.43) shipped as a mutable GitHub prerelease at 10:47 AEDT on 5 December. Release `469845576` and the annotated tag bind to checked `main` commit `34a372159812d0566b7d045b801f23aea1de367f`, the direct successor of the published 5.0.42 commit. The four post-merge checks, the Linux administration preflight and the separate mutability probe passed. The enrolled signing key was unavailable in the Linux release session, so the tag is unsigned.
+
+The draft and anonymous readbacks verified all 17 ZIPs and both checksum files. Black Glass independently rehashed those assets and the two matching notes under `dist/v5.0.43` in the clean, synchronized primary checkout. The promoted inventory SHA-256 is `589991569E477BD1D5201C004D11FC468D94CF84EE9A6B9F795BAFB4491EA11C`. The anonymous delivery receipt `E:/mir5-freeze/mir543-release-controls-r01/anonymous-readback/anonymous-readback.json` rehashed to `56A5A47D571661FBC0F5187F3DC11B1F968A95A494F5BAD2CA7DF1696A786478`. The verifier retained its checked downloads while `dev` moved, then installed the same bytes after the checkout synchronized.
+
+Closeout retired 9,649,712 bytes of duplicate private draft downloads and 7,220,829 bytes of duplicate freeze assets on Black Glass. The two exact modern execution ZIPs remain in the freeze directory because native evidence refers to them. The original inventory, source and release receipts remain in custody. This release completes the hotfix delivery. Stable acceptance remains open.
+
 ## MIR 5.0.43 hotfix qualification
 
 The exact `5.0.20043` ZIP `BE0E68C3CDD9F50D1421EFAE6702AABED5912719E1E5D34AB3C79A130872314C` loaded the retained published 5.0.42 Base save on Factorio 2.0.77. The observation preserved the five earned recipe effects, worker price, active braking research, parked processing-unit work and ordered queue. Both cold loads returned checksum `510837487`. The verified 36-path archive `E:/mir5-freeze/verified-mir543-f200-upgrade.zip` has SHA-256 `69DCFA28D021F73FE5F3F499CEE4965EDF3DF3A12C000BD35D6F6CFCA038A55B`. Gunmetal restored the direct library and retired 3,215,360 allocated scratch bytes. The [additional Base matrix](#direct-base-upgrades-on-the-5043-factorio-20-freeze) covers the exact same package and three earlier predecessors.
