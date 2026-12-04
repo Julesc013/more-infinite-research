@@ -16,6 +16,12 @@ source_of_truth_for:
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
 
+## Published 5.0.40 beta
+
+[MIR 5.0.40](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.40) shipped as an expedited GitHub prerelease at 22:09 AEDT on 4 December. The [prepared recipe transfer fix](https://github.com/Julesc013/more-infinite-research/pull/2999) protects paid progress against attachment to the wrong research level. The [checked main promotion](https://github.com/Julesc013/more-infinite-research/pull/3005) and [affected package results](#mir-5040-frozen-package-qualification) qualified that release scope.
+
+Release `469047410` and annotated tag `v5.0.40` were read back against `3128822be9d6f19eb7dfbc134b4d50c86aa25c45`. The Linux administration and separate mutability probes passed. All 17 ZIPs and both checksum files matched the bound inventory in the private draft and again through anonymous public downloads. Black Glass verified the same 19 assets, release notes and upload text in the clean, synchronized primary checkout at `dist/v5.0.40`. The inventory SHA-256 is `110AB0CF16EC27187D1DCB8BA47F01FA6514D0ECFF75AC65B0F7579B7B2F371C` and the anonymous readback receipt SHA-256 is `B3ADD92A2D485E59D13193B53BBBA58F58E5236C3145A406B44995DFE0847095`, under `E:/mir5-freeze/mir540-release-r01`.
+
 ## MIR 5.0.40 frozen package qualification
 
 The checked [5.0.40 freeze](https://github.com/Julesc013/more-infinite-research/pull/3004) contains all 17 edition ZIPs and both checksum files. Gunmetal's freeze readback `EA9B68AB403212EE3851FFEBD658180B37E4E283071E9EA7D08832731CDEB02D` binds inventory `3C7B6564011888FF742C32E0ADA26FA1DE0DA4CF7852E706BA5BEF2793B63F4A` to commit `174136ac64504744d4a60d4e143734f6697992ce` and player tree `88304a91e07ffc46af765a182c5fef1688b29813`. The freeze and receipt are under `/mnt/files/mir5-native/mir540-release-r01`. The checked development merge has the same player tree and release notes.
