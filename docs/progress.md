@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-05
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -121,6 +121,12 @@ The sealed archive `E:/mir5-freeze/native-evidence-20261129-r01/mir540-library-s
 The [earlier German refresh diagnostic](#published-5038-german-refresh-diagnostic) was repeated on the exact released 5.0.20040 ZIP. In the aligned German call, 5.0.20040 added 6.789938 ms in wall time, 2.768391–2.849844 ms in thread CPU time, and 3.992198 ms of runnable wait against published 4.7.20002. The English brackets were unaligned. This diagnostic leaves the scored finding and allowance in force.
 
 Packet `1FF2980FC9581D0BF07FE68607E3D3A14DC8E5A7D9AAC5E3A982492ED183D791` matched invocation `409d3943168048b3adeeaf64031975eb`. The 493-path archive `E:/mir5-freeze/mir540-de-refresh-cost-r01/verified-de-refresh-diagnostic.zip` rehashed to `9C735C25344C7C982190EF321C4E17AB53163ABDD1F4F402C26A7DEC31DB8918`. The direct library restored and 67,817,472 allocated scratch bytes were retired.
+
+### Identical-package control on the Library refresh fix
+
+The run for the merged [Library refresh fix](https://github.com/Julesc013/more-infinite-research/pull/3011) stopped after two warm-ups and two identical published controls on Factorio 2.0.77. German refresh measured 4.027286 ms and 17.141356 ms with the same 4.7.20002 ZIP. The 13.114070 ms difference exceeded the unchanged 5 ms allowance. The other 31 controls passed. The original German client logs place the difference before the first restart. The run yielded zero candidate timing verdicts and zero retained-memory verdicts. It recorded no per-call thread CPU or scheduler wait for the failed control.
+
+The sealed 975-path archive `E:/mir5-freeze/native-evidence-20261129-r01/mir540-library-stock-7d69c-r01/verified-library-timing.zip` rehashed to `CA26D46574503BC709B855BEC8EB868D853455C90B4200704AFAE5897C3AF305`. Packet `C5245DD3E28BA1CA4C4E13FB3B2731BAE3F04490C5B0DC099A888A96B0B15F51` matched invocation `b6c32a94b0144fecb65816cf2462024a` through reattachment and the expected nonzero exit. All ten library paths matched the pre-run snapshot. Closeout retired 137,289,728 allocated scratch bytes. The private package `70C774FD0F68F447FE95AC4FBE99565284A21BCB1721B0E7796C5B8AC6D90676` remains unqualified for Library performance.
 
 ## Published 5.0.38 Library timing and retained memory
 
