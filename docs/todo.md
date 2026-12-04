@@ -54,7 +54,7 @@ The [Factorio 2.1 tabs and exports review](progress.md#applicability-of-factorio
 
 ### Direct upgrade checks for the next freeze
 
-The [5.0.41 Factorio 2.0 Base matrix](progress.md#direct-upgrades-to-the-5041-freeze-on-factorio-20) passed from 4.7.3, 5.0.38, 5.0.39 and 5.0.40. Gunmetal holds the verified successor for use as the 5.0.41 predecessor after public delivery. Aero 15X checks the Factorio 2.1 profile coverage and which prior verdicts apply to the next exact freeze. Gunmetal runs the newest predecessor and any affected or unqualified routes. Keep prepared legacy recovery and the seven named older-edition upgrades in their own scope. [5.0.40 matrix](progress.md#direct-upgrades-to-published-5040-on-factorio-20) · [Evidence-reuse contract](../spec/verification.md#additional-determinism-and-consumer-gates)
+The 5.0.41 Base matrices passed on [Factorio 2.0](progress.md#direct-upgrades-to-the-5041-freeze-on-factorio-20) and [Factorio 2.1](progress.md#direct-upgrades-to-published-5041-on-factorio-21) from 4.7.3, 5.0.38, 5.0.39 and 5.0.40. The 4.7.3 Factorio 2.1 case completed the retained level in an ordinary lab. Both engines have a verified 5.0.41 successor for the next freeze. Aero 15X checks prior verdicts against that freeze, and Gunmetal runs the newest predecessor and changed or unqualified routes. Keep named prepared legacy recovery and older-edition upgrades in scope. [Evidence-reuse contract](../spec/verification.md#additional-determinism-and-consumer-gates)
 
 ### Direct upgrade checks for 5.0.37
 
