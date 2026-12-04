@@ -30,6 +30,12 @@ Gunmetal passed the protected Factorio 2.0.77 Base upgrades from MIR 4.7.3, 5.0.
 
 Packet `B9D0D0763AFFACA2B3963C2FCAF56BC73EA7B296E0FC62FFD988A31AFB4BFA75` matched successful dispatcher invocation `a5cf6c0b826d4e2882620f979115e93d`. The 80-member archive `/mnt/files/mir5-native/mir539-f200-direct-upgrade-matrix-jules-r01/verified-5039-f200-direct-upgrades.zip` rehashed to `26CD7F2CCA80244E598954404CACA97BB8F14DABFAA43C879BD9F48A081144BB`. Closeout retired 10,141,696 allocated bytes from Gunmetal's home volume. The [Linux freeze readback](https://github.com/Julesc013/more-infinite-research/pull/2976#issuecomment-7402603121) verified all 17 ZIPs and two checksums. The final Factorio 2.0 package differs from the prepared-recipe execution ZIP only in `changelog.txt`.
 
+## Direct 5.0.38 upgrade to the 5.0.39 freeze on Factorio 2.1
+
+Gunmetal used published 5.0.21038 ZIP `4C9BD589155BE0529A21A85DA35B945526F3E0BA3DB8D63E1845FE017A485E7A` to write the protected Base input `238A5DBBE7C189D597CDBCE39F54D04FA5CC02FE556CEB4CEA731B58E271211F` on Factorio 2.1.23. The frozen 5.0.21039 ZIP `056E7086E0F13B24D3D32684386E4C1D4FAD27A64B0B58F8B2E54172B12A7045` preserved the settled worker entitlement, the gear research's 32,000-unit price and 0.42 paid units, both ordered queues and the independent force frames. The published writer and frozen successor each passed two fresh cold loads with unchanged save bytes. The pinned source and restored direct library verified.
+
+Packet `5A8595ED02797A773A1ECB7B1712BEA5FB5B4EB9FCC3CCB6843400AE9FDF6C75` matched dispatcher invocation `713afa43a4b44f2d93088f190f32a274` and exit zero. The 46-member archive `/mnt/files/mir5-native/mir539-f210-mir538-settled-jules-r01/verified-5039-f210-mir538-upgrade.zip` rehashed to `6D252CB82FFC2301E28B147E42BFB8F2CDDB3B14B6C16E9B05D755B30F220646`. Closeout retired 15,773,696 allocated bytes from Gunmetal's home volume and retained 1,543,267 archive bytes. This result covers the named direct Base route.
+
 ## Published 5.0.38 beta
 
 GitHub published MIR 5.0.38 as prerelease `468636417` at 14:09:46 AEDT on 4 December. The annotated `v5.0.38` tag points to `ee64a0c1bae1e558c9cd449c4a4a6460c639b7c4`. Its tree `b1964523e2cd378e89feccc92ab60106bea6f6c9` matches the reviewed source `5ec4dce79c308c9e88ee034966119abd3050ee5f` and checked `dev` at delivery. The four post-merge checks passed and both release-administration probes confirmed the required mutable release settings. [Checked promotion](https://github.com/Julesc013/more-infinite-research/pull/2963)
