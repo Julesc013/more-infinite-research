@@ -60,22 +60,28 @@ class ExitRecorderRecoveryTests(unittest.TestCase):
 
             display_cli = root / "report.py"
             display_cli.write_text("import json, sys\nprint(json.dumps(sys.argv[1:]))\n", encoding="utf-8")
-            result = subprocess.run(
-                ["bash", str(recorder), "A" * 64, "--recover-displays", sys.executable,
-                 str(display_cli), "B" * 64, str(old), str(current)],
-                capture_output=True, text=True, check=False, timeout=10,
-                env=dict(os.environ, INVOCATION_ID="c" * 32, SERVICE_RESULT="exit-code",
-                         EXIT_CODE="exited", EXIT_STATUS="1"),
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            terminal, *receipts = result.stdout.splitlines()
-            self.assertIn("result=exit-code code=exited status=1", terminal)
-            self.assertEqual(
-                [json.loads(record) for record in receipts],
-                [["--module-sha256", "B" * 64, "--mode", "recover", "--checkout", str(case),
-                  "--plan", str(plan), "--plan-sha256", digest(plan), "--ready-sha256", digest(ready)]
-                 for case, plan, ready in reversed(selected)],
-            )
+            expected = [
+                ["--module-sha256", "B" * 64, "--mode", "recover", "--checkout", str(case),
+                 "--plan", str(plan), "--plan-sha256", digest(plan), "--ready-sha256", digest(ready)]
+                for case, plan, ready in reversed(selected)
+            ]
+            for service_result, code, status, recover in (
+                ("exit-code", "exited", "1", True),
+                ("success", "killed", "TERM", True),
+                ("success", "exited", "0", False),
+            ):
+                with self.subTest(code=code, status=status):
+                    result = subprocess.run(
+                        ["bash", str(recorder), "A" * 64, "--recover-displays", sys.executable,
+                         str(display_cli), "B" * 64, str(old), str(current)],
+                        capture_output=True, text=True, check=False, timeout=10,
+                        env=dict(os.environ, INVOCATION_ID="c" * 32, SERVICE_RESULT=service_result,
+                                 EXIT_CODE=code, EXIT_STATUS=status),
+                    )
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    terminal, *receipts = result.stdout.splitlines()
+                    self.assertIn(f"result={service_result} code={code} status={status}", terminal)
+                    self.assertEqual([json.loads(record) for record in receipts], expected if recover else [])
 
 
 class FakeProcess:
