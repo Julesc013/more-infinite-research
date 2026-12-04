@@ -167,6 +167,8 @@ Gunmetal [captured both distinct Discovery Tree flag histories](progress.md#disc
 
   The [private Factorio 2.0 package comparison](progress.md#headless-preservation-evidence-for-the-private-factorio-20-package) carries forward the published prepared recipe replay, the four direct Base upgrades and the headless API case. Recheck the exact stable package and run changed paths. The two Library members still need their graphical and performance verdicts.
 
+  Gunmetal owns the next Foundation III measurements once the Library comparison releases the native slot and the exact package is selected. The offline binding already preserves both Foundation workloads, thresholds and original map. Review admission against the selected ZIP and use the existing independent readbacks. [Foundation III preparation](progress.md#foundation-iii-exact-candidate-preparation)
+
   Gunmetal replayed both prepared Factorio 1.1 checkpoints on 5.0.37 after the worker transfer changed. Both ordinary lab completions and all four cold loads passed. The [5.0.39 applicability readback](progress.md#headless-bridge-and-base-cap-applicability-to-5039) carries forward both prepared bridge cases and both same-package Base cap round trips. Bind those named routes at the stable freeze.
 - [ ] **WP-16 — Retain the growth-research question separately.** Validate metric semantics and an ethical, bounded observational design before collecting data. It is not a stable gate or authorization for a scheduler or rank-refresh release.
 
