@@ -26,6 +26,12 @@ Release `469402631` and annotated tag `v5.0.41` were read back against `43856411
 
 Closeout retired 18 duplicate staging files on Black Glass after verifying their hashes against primary delivery. The original manifest and the frozen Factorio 2.1 ZIP remain in custody because the native archive references that exact file. The Linux administration runtime and private draft download copies were removed after verification. Stable acceptance remains open.
 
+### Unchanged acceptance inputs on published 5.0.41
+
+Black Glass rehashed both published package sets for all nine stable editions and compared their contents against the release inventory and prior evidence. The seven legacy editions changed only the changelog and version fields. The existing [same-edition minimum-engine upgrade verdicts](#legacy-upgrades-and-pre-save-settings-on-5040) carry forward on those exact packages. In both modern editions, the only additional change was the Imersite runtime migration. It sits outside the pre-save path, so the two Bob/Angel settings responses retain their original timing verdicts.
+
+Both [API production profiles measured on 5.0.40](#linux-api-production-on-published-5040) lacked the Krastorio 2 dependencies required to load the changed Imersite module. The profiles, observed package hashes and two cold-load observations per engine were checked against the sealed native result. The API code and the production paths used by those fixtures are byte-identical. Carry these named results forward with their original measured package and engine identities. The readback is `E:/mir5-freeze/mir541-imersite-evidence-r01/legacy-menu-api-5041-applicability.json`, SHA-256 `FF7A8098975E97EF172F08C1D45CF951269D15B59F3E5E9A5DFDEC11179BCC81`.
+
 ## Published 5.0.40 beta
 
 [MIR 5.0.40](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.40) shipped as an expedited GitHub prerelease at 22:09 AEDT on 4 December. The [prepared recipe transfer fix](https://github.com/Julesc013/more-infinite-research/pull/2999) protects paid progress against attachment to the wrong research level. The [checked main promotion](https://github.com/Julesc013/more-infinite-research/pull/3005) and [affected package results](#mir-5040-frozen-package-qualification) qualified that release scope.
