@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: how-to
 owner: mir-maintainers
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-05
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -472,7 +472,7 @@ GitHub's `prerelease` flag is the maturity decision. Select and review it explic
 
 ### Daily release cadence
 
-Aim for one qualified patch at the daily 18:00 Australia/Sydney release review. Publish an urgent fix as soon as its exact candidate qualifies, even between reviews. Skip the slot when a larger change needs another day or no candidate is ready. Keep the daily review even when nothing ships. The reviewed acceptance of the exact candidate determines whether it ships as a prerelease or stable.
+Review release readiness daily at 18:00 Australia/Sydney. Publish a patch as soon as its exact candidate qualifies. Two or three releases in a day are fine when each qualifies. Keep the daily review when more, fewer or none are ready. The reviewed acceptance of the exact candidate determines whether it ships as a prerelease or stable.
 
 At the start of the batch, use [the worklist](todo.md) to name the coordinator, the candidate scope, the smallest decisive checks and their owners. Start the longest affected check early enough to leave time for review, publication and download verification. Use the governed Linux runner for required tests and publication, with one active native job and at most one pending job. Use headless Factorio for save and gameplay invariants and a real client for graphical or multiplayer behavior. Reuse exact archives and still-applicable evidence. For a known regression, preserve the failure on the earlier published package and verify the expected behavior on the successor using separate copies of the same protected input.
 
