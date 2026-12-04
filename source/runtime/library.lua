@@ -352,7 +352,6 @@ local function local_view(raw)
   -- The data-only model independently normalizes its own read surface. Keep
   -- this UI-owned record narrow and copy back only fields this host owns.
   local normalized = library_model.normalize({
-    search = value.query,
     family = value.family,
     mode = value.mode,
     status = value.status,
@@ -364,9 +363,8 @@ local function local_view(raw)
     selected = value.selected
   })
   if type(normalized) == "table" then
-    -- Retain exactly what the player typed. The model receives a detached,
-    -- normalized search view during rendering; storing that value would lose
-    -- case and prevent a native multilingual normalizer from seeing it later.
+    -- The model normalizes the query when it renders the list. Retain the
+    -- player's spelling and case for future edits and multilingual search.
     value.family = family_option(normalized.family) or "mir"
     value.mode = whole_option(normalized.mode, 1, 3) or 1
     value.status = type(normalized.status) == "number" and normalized.status or 1
@@ -740,8 +738,8 @@ local function legacy_marker(player, frame)
   return type_ok and marker_type == "tabbed-pane" and marker or nil
 end
 
-local function model_view(view, context)
-  return library_model.normalize({
+local function model_view(view)
+  return {
     search = view.query,
     family = view.family,
     mode = view.mode,
@@ -752,7 +750,7 @@ local function model_view(view, context)
     visibility = view.visibility,
     hidden = view.hidden,
     selected = view.selected
-  }, context)
+  }
 end
 
 local function search_context()
@@ -772,6 +770,7 @@ end
 
 local function research_context(force)
   local context = discovery_context(force, search_context())
+  context.search_native_lowercase = context.search_normalizer ~= nil
   context.private_credit_ids = private_credit_ids
   context.research_triggers_supported = target.id == "f200" or target.id == "f210"
   context.recipe_productivity_supported = target.recipe_productivity == true
@@ -1020,7 +1019,7 @@ local function rows_for(player, view, context, labels)
   if declaration_cache.prepared == nil then
     declaration_cache.prepared = library_model.prepare_declarations(authored)
   end
-  local rows, unavailable = library_model.rows(player.force, authored, model_view(view, context),
+  local rows, unavailable = library_model.rows(player.force, authored, model_view(view),
     labels or EMPTY_TRANSLATIONS, context, declaration_cache.prepared)
   if type(rows) ~= "table" then return {}, "research" end
   return rows, unavailable
@@ -1028,7 +1027,8 @@ end
 
 local function selected_detail(player, view, context, labels)
   if not view.selected then return nil end
-  return library_model.detail(player.force, authored_declarations(), model_view(view, context), labels or EMPTY_TRANSLATIONS, context)
+  return library_model.detail(player.force, authored_declarations(), {selected = view.selected},
+    labels or EMPTY_TRANSLATIONS, context)
 end
 
 local function set_shortcut(player, toggled)
@@ -1070,9 +1070,9 @@ local function rebuild_owned_legacy_root(player, view)
   return true
 end
 
-local function native_technology_name(player, id)
+local function native_technology_name(player, id, observed_technology)
   local ok, name = pcall(function()
-    local technology = player.force.technologies[id]
+    local technology = observed_technology or player.force.technologies[id]
     return valid(technology) and technology.localised_name or nil
   end)
   if ok and (type(name) == "table" or (type(name) == "string" and name ~= "")) then return name end
@@ -1149,11 +1149,11 @@ local function open_recipe_entry(player, detail, index)
   return ok
 end
 
-local function caption(row, player)
+local function caption(row, player, technology)
   if type(row.name) == "string" and row.name ~= "" and row.name ~= row.id then return row.name end
   -- Native widgets can localize complete names before the asynchronous cache
   -- supplies search/sort text. Keep that cache and its scheduling unchanged.
-  local native_name = native_technology_name(player, row.id)
+  local native_name = native_technology_name(player, row.id, technology)
   if native_name ~= nil then return native_name end
   if type(row.name) == "string" and row.name ~= "" then return row.name end
   return row.id or ""
@@ -1197,8 +1197,7 @@ local function stage_annotations()
   return stage_annotation_cache
 end
 
-local function list_caption(row, player, stage)
-  local text = caption(row, player)
+local function list_caption(row, text, stage)
   if type(stage) ~= "table" then return text end
   local cap = whole_number(row.cap, 1) and row.cap or nil
   if whole_number(stage.fixed_maximum, 1) then
@@ -1334,7 +1333,7 @@ local function detail_inputs(player, row, detail, panes, recipes)
   local inputs = {
     revision = 1, id = row.id, force = player.force.index, locale = player.locale,
     width = panes.detail_width, height = panes.detail_height,
-    title = caption(row, player), native_name = technology.localised_name,
+    title = caption(row, player, technology), native_name = technology.localised_name,
     status = row.status, current = row.current, queued_count = row.queued_count, queue_index = row.queue_index,
     level = row.current_level, cap = row.cap, cap_state = row.cap_state, cap_setting = row.cap_setting,
     effects = detail.effects, effects_complete = detail.effects_complete, cost = detail.cost,
@@ -1689,8 +1688,9 @@ local function update_research_content(content, player, view, context, translati
   local stages = stage_annotations()
   local item_labels = {}
   for index, row in ipairs(rows) do
-    local text = list_caption(row, player, stages[row.id])
-    item_labels[index] = known_technology(player, row.id)
+    local technology = known_technology(player, row.id)
+    local text = list_caption(row, caption(row, player, technology), stages[row.id])
+    item_labels[index] = technology
       and {"", "[img=technology/" .. row.id .. "] ", text} or text
   end
   local selected_index = row_index(rows, view.selected) or 0
@@ -2122,7 +2122,7 @@ local function update_availability_content(content, player, view, context)
   local active_mods = script and script.active_mods or {}
   local effective_streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
   local rows = availability.rows(active_mods, target, player.force, nil, effective_streams)
-  local query = model_view(view, context).search
+  local query = library_model.normalize(model_view(view), context).search
   local translations
   if query ~= "" and #rows > 0 then
     translations = open_translation_cache(player, view, rows)

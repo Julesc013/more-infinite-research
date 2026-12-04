@@ -70,8 +70,11 @@ local function normalize_search_separators(value)
   return normalized:gsub("^ ", ""):gsub(" $", "")
 end
 
-function M.matches_search(value, search, context, required_term)
-  local folded = M.search_text(value, context)
+function M.matches_search(value, search, context, required_term, recipe_id)
+  -- Factorio's lowercasing helper leaves these recipe identifiers unchanged.
+  local already_lower = recipe_id and type(context) == "table" and context.search_native_lowercase == true
+    and not value:find("[^a-z0-9_%-]")
+  local folded = already_lower and value or M.search_text(value, context)
   if required_term then
     if #folded < #search or not string.find(folded, required_term, 1, true) then return false end
     if required_term == search then return true end
@@ -384,9 +387,7 @@ local function populate_row_state(row, force, declaration, technology, queue_cou
   else row.status = "locked" end
 end
 
-local function copy_recipe_targets(technology)
-  local prototype = native_read(technology, "prototype")
-  local effects = native_read(prototype, "effects")
+local function copy_recipe_targets(effects)
   local result, seen, complete = {}, {}, true
   if effects == nil then return result, complete end
   local ok = pcall(function()
@@ -412,11 +413,10 @@ end
 
 -- Read only the selected authored research's named productive recipes. Lists
 -- never call this helper, and no native object or derived cache is retained.
-local function recipe_benefits(force, technology, row, context)
+local function recipe_benefits(force, effects, row, context)
   if type(context) ~= "table" or context.recipe_productivity_supported ~= true then
     return nil, "unsupported"
   end
-  local effects = native_read(native_read(technology, "prototype"), "effects")
   local ids, changes, complete, only_productivity = {}, {}, true, true
   local ok = pcall(function()
     for index, effect in ipairs(effects or {}) do
@@ -491,7 +491,7 @@ local function recipe_id_matches(id, technology, view, context)
   local cached = cache and cache.recipes[id]
   if cached then
     for _, recipe in ipairs(cached) do
-      if M.matches_search(recipe, view.search, context, view.required_search_term) then return true end
+      if M.matches_search(recipe, view.search, context, view.required_search_term, true) then return true end
     end
     return false
   end
@@ -507,7 +507,7 @@ local function recipe_id_matches(id, technology, view, context)
       local kind = native_read(effect, "type")
       if kind == "unlock-recipe" or kind == "change-recipe-productivity" then
         local recipe = bounded_string(native_read(effect, "recipe"), MAX_TEXT)
-        if recipe and M.matches_search(recipe, view.search, context, view.required_search_term) then return true end
+        if recipe and M.matches_search(recipe, view.search, context, view.required_search_term, true) then return true end
         if recipes then
           bytes = bytes + (recipe and #recipe or 0) + 24
           if recipe and bytes <= cache.remaining_bytes then recipes[#recipes + 1] = recipe
@@ -637,8 +637,7 @@ local function copy_effect_description(value, budget, depth)
   return out
 end
 
-local function copy_effects(technology)
-  local effects = native_read(native_read(technology, "prototype"), "effects")
+local function copy_effects(effects)
   local result, complete = {}, true
   if effects == nil then return result, complete end
   local ok = pcall(function()
@@ -698,8 +697,7 @@ end
 -- Detail reads one selected native technology directly. It never builds the
 -- full native catalogue or asks Factorio to translate, navigate, or mutate.
 function M.detail(force, catalogue, view, translations, context)
-  local normalized = M.normalize(view, context)
-  local id = normalized.selected
+  local id = type(view) == "table" and bounded_string(view.selected, MAX_SEARCH) or nil
   if id == nil then return nil, "no_selection" end
   if private_credit(context, id) then return nil, "technology_not_found" end
   local queue_count, queue_index, current = queue_facts(force)
@@ -716,15 +714,16 @@ function M.detail(force, catalogue, view, translations, context)
   end
   local row = row_identity(declaration, id, translations)
   populate_row_state(row, force, declaration, technology, queue_count, queue_index, current, context)
-  local effects, effects_complete = copy_effects(technology)
+  local native_effects = native_read(native_read(technology, "prototype"), "effects")
+  local effects, effects_complete = copy_effects(native_effects)
   local cost, ingredients_complete = copy_cost(technology)
   row.effects, row.effects_complete = effects, effects_complete
   row.cost, row.ingredients_complete = cost, ingredients_complete
-  row.recipe_targets, row.recipe_targets_complete = copy_recipe_targets(technology)
+  row.recipe_targets, row.recipe_targets_complete = copy_recipe_targets(native_effects)
   if declaration then
     row.recipe_benefits, row.recipe_benefits_state, row.next_level_eligible,
       row.next_level_has_effective_benefit, row.recipe_benefits_only_effects =
-      recipe_benefits(force, technology, row, context)
+      recipe_benefits(force, native_effects, row, context)
   end
   return row
 end

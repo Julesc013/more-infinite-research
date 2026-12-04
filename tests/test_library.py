@@ -10,6 +10,113 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class LibraryTests(unittest.TestCase):
+    def test_research_refresh_normalizes_the_query_once(self):
+        self.lua.execute(r'''
+          package.preload["presentation.library_model"]=nil
+          package.loaded["presentation.library_model"]=nil
+          boot()
+          library_declarations={{id=gear.name,family="research_gears"}}
+          local root=library.open(player,{query="GEAR",selected=gear.name})
+          local field=research_filters(root).mir_library_query
+          local model=require("presentation.library_model")
+          local normalize=model.normalize
+          local query_reads=0
+          model.normalize=function(view, context)
+            if context and (view.search=="GEAR" or view.search=="gear") then
+              query_reads=query_reads+1
+            end
+            return normalize(view, context)
+          end
+          assert(library.open(player,{search="GEAR",selected=gear.name})==root)
+          assert(query_reads==1,"one refresh normalized the same search "..query_reads.." times")
+          assert(research_filters(root).mir_library_query==field and field.text=="GEAR")
+          local list=research_content(root).mir_library_list_pane.mir_library_results
+          assert(#list.items==1 and list.selected_index==1)
+          assert(storage.mir_library.players[1].selected==gear.name)
+        ''')
+
+    def test_research_refresh_reuses_the_technology_for_an_untranslated_row(self):
+        self.lua.execute(r'''
+          package.preload["presentation.library_model"]=nil
+          package.loaded["presentation.library_model"]=nil
+          boot()
+          player.request_translation=nil
+          player.request_translations=nil
+          library_declarations={
+            {id=gear.name,family="research_gears"},
+            {id=foreign.name,family="research_gears"}
+          }
+          local options={family="mir",selected=gear.name}
+          local root=library.open(player,options)
+          local technology_reads=0
+          local technologies=player.force.technologies
+          player.force.technologies=setmetatable({}, {
+            __index=function(_,id)
+              if id==foreign.name then technology_reads=technology_reads+1 end
+              return technologies[id]
+            end,
+            __pairs=function() return pairs(technologies) end
+          })
+          local function refresh_with_caption(expected)
+            technology_reads=0
+            assert(library.open(player,options)==root)
+            assert(technology_reads==2,
+              "expected the model and renderer to read the non-selected technology once each, got "..technology_reads)
+            local items=research_content(root).mir_library_list_pane.mir_library_results.items
+            for _,item in ipairs(items) do
+              if item[2]=="[img=technology/"..foreign.name.."] " then
+                assert(item[3]==expected)
+                return
+              end
+            end
+            error("non-selected technology icon is missing")
+          end
+          refresh_with_caption(foreign.localised_name)
+          foreign.localised_name=nil
+          refresh_with_caption(foreign.name)
+          assert(storage.mir_library.players[1].selected==gear.name)
+        ''')
+
+    def test_research_search_skips_refolding_plain_lowercase_recipe_ids(self):
+        self.lua.execute(r'''
+          package.preload["presentation.library_model"]=nil
+          package.loaded["presentation.library_model"]=nil
+          local lower_id="copper-widget_72"
+          local upper_a, lower_a=string.char(195,132), string.char(195,164)
+          local bilingual_id="F"..upper_a.."HR-SPULE"
+          local calls={}
+          helpers={multilingual_to_lower=function(value)
+            calls[value]=(calls[value] or 0)+1
+            return (value:gsub(upper_a,lower_a)):lower()
+          end}
+          boot()
+          player.request_translation=nil
+          player.request_translations=nil
+          gear.prototype.effects={{type="unlock-recipe",recipe=lower_id}}
+          foreign.prototype.effects={{type="unlock-recipe",recipe=bilingual_id}}
+          library_declarations={
+            {id=gear.name,family="research_gears"},
+            {id=foreign.name,family="research_gears"}
+          }
+          local root=library.open(player,{family="mir",query="no matching research"})
+          local function search(query,id)
+            assert(library.open(player,{family="mir",query=query,selected=id})==root)
+            local list=research_content(root).mir_library_list_pane.mir_library_results
+            assert(#list.items==1 and list.selected_index==1)
+            assert(list.items[1][2]=="[img=technology/"..id.."] ")
+          end
+
+          calls={}
+          search("COPPER WIDGET 72",gear.name)
+          search("COPPER WIDGET 72",gear.name)
+          assert(calls[lower_id]==nil,
+            "already-lowercase recipe ID reached the engine lowercasing helper "..tostring(calls[lower_id]).." times")
+          assert((calls["COPPER WIDGET 72"] or 0)>0,"uppercase query must use native lowercasing")
+          calls={}
+          search("f"..lower_a.."hr spule",foreign.name)
+          assert((calls[bilingual_id] or 0)>0,"non-ASCII recipe ID must use native lowercasing")
+        ''')
+
     def test_settings_refresh_handles_unavailable_readable_style_bounds(self):
         self.lua.execute('''
           for _, missing in ipairs{{maximal_width=true}, {maximal_height=true},

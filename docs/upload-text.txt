@@ -1,6 +1,6 @@
-MIR 5.0.41
+MIR 5.0.42
 Channel: GitHub prerelease (beta).
 
-This beta protects paid Imersite productivity research when upgrading a Krastorio 2 Spaced Out save on Factorio 2.1. MIR checks the active technology and level before committing the restored queue and research progress.
+This beta reduces repeated work in the Research Library on Factorio 2.0 and 2.1. MIR reuses research lookups when refreshing the list and does less text processing when matching recipe IDs.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.41/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.42/docs/support.md)
