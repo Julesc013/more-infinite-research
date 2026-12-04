@@ -16,6 +16,16 @@ source_of_truth_for:
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
 
+## Published 5.0.41 beta
+
+[MIR 5.0.41](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.41) shipped as an expedited GitHub prerelease at 03:14 AEDT on 5 December. The [Imersite active-level fix](https://github.com/Julesc013/more-infinite-research/pull/3008) protects paid research during the Krastorio 2 Spaced Out handoff on Factorio 2.1. The [checked promotion](https://github.com/Julesc013/more-infinite-research/pull/3024) carried the published 5.0.40 Library code into this release. The held Library work and its adverse score remain in development.
+
+The exact 5.0.21041 ZIP `0F8A217B38509DD0C31EDD774C3ACAA86FAC6E04C7270DAA8A5CD04A935E2057` passed the protected direct MIR 4.6 upgrade on Factorio 2.1.23. It retained five completed levels and 42% paid progress on level six. An ordinary lab completed level six and both read-only cold loads recorded level seven next, 12% powder productivity and checksum `2977569679`. The original save and library controls reverified. The 87-path archive `E:/mir5-freeze/mir541-imersite-evidence-r01/verified-imersite-frozen-native.zip` has SHA-256 `D814ED49BD09609CDD30B5D966F7FECB5FCE3DFD15F98F7A3286C0E8728DB46C`.
+
+Release `469402631` and annotated tag `v5.0.41` were read back against `43856411ba15bd645bb20e3ab7aa5f7e13c29867`. The post-merge checks, fresh Linux administration check and separate mutability probe passed. All 17 ZIPs and two checksum files matched the inventory in the private draft and again over anonymous public downloads. Black Glass verified the same assets and both matching notes in the clean synchronized primary checkout at `dist/v5.0.41`. The promoted inventory SHA-256 is `F80E8FE89381CE2C25E3B339550F9337F7CE470A63D6152C41FBB5F1A900A58E`. The anonymous receipt SHA-256 is `B9BF2D0C4BD303682BBCD661FE41A8E5588230E5B106AC2BF62FD4B5FAB8398B`, under `E:/mir5-freeze/mir541-imersite-evidence-r01`.
+
+Closeout retired 18 duplicate staging files on Black Glass after verifying their hashes against primary delivery. The original manifest and the frozen Factorio 2.1 ZIP remain in custody because the native archive references that exact file. The Linux administration runtime and private draft download copies were removed after verification. Stable acceptance remains open.
+
 ## Published 5.0.40 beta
 
 [MIR 5.0.40](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.40) shipped as an expedited GitHub prerelease at 22:09 AEDT on 4 December. The [prepared recipe transfer fix](https://github.com/Julesc013/more-infinite-research/pull/2999) protects paid progress against attachment to the wrong research level. The [checked main promotion](https://github.com/Julesc013/more-infinite-research/pull/3005) and [affected package results](#mir-5040-frozen-package-qualification) qualified that release scope.
