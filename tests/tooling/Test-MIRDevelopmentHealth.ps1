@@ -282,15 +282,22 @@ try {
     $directory = [IO.Directory]::CreateDirectory((Join-Path $fixture $relativePath))
     [IO.File]::WriteAllText((Join-Path $directory.FullName 'inventory.txt'), 'fixture inventory')
   }
-  [IO.File]::AppendAllText((Join-Path $fixture 'tracked.txt'), "`nAccepted freeze at $retainedPackage/inventory.txt.`n")
+  $referenceLines = 1..3 | ForEach-Object { "Accepted freeze note $_ refers to $retainedPackage/inventory.txt." }
+  [IO.File]::AppendAllText((Join-Path $fixture 'tracked.txt'), "`n$($referenceLines -join "`n")`n")
   $cleaner = Join-Path $repo 'tools/commands/workspace/Remove-MIRStaleArtifacts.ps1'
-  $packageRows = @(& $cleaner -RepoRoot $fixture -ArtifactType package -OlderThanDays 0 -PassThru)
+  $packageAudit = @{ RepoRoot = $fixture; ArtifactType = 'package'; OlderThanDays = 0; MaxPlanEntries = 2; PassThru = $true }
+  $packageRows = @(& $cleaner @packageAudit)
   $retained = @($packageRows | Where-Object relative_path -ceq $retainedPackage)
   $disposable = @($packageRows | Where-Object relative_path -ceq $disposablePackage)
   if ($retained.Count -ne 1 -or $retained[0].status -cne 'pinned-reference') { throw '[mir-cleanup-referenced-package-unpinned]' }
   if ($disposable.Count -ne 1 -or $disposable[0].status -cne 'eligible') { throw '[mir-cleanup-disposable-package-pinned]' }
 
-  [pscustomobject]@{ status='passed'; assertions=46; fixture=$fixture; hook_budget_seconds=[int]$hookReport.scan_limits.max_scan_seconds; mutations='none' } | ConvertTo-Json -Compress
+  $referenceLimited = @(& $cleaner @packageAudit -MaxTrackedReferenceMatches 1)
+  if ($referenceLimited.Count -ne $packageRows.Count -or ($referenceLimited | Where-Object status -cne 'unsafe-inspection')) {
+    throw '[mir-cleanup-incomplete-reference-audit-admitted]'
+  }
+
+  [pscustomobject]@{ status='passed'; assertions=47; fixture=$fixture; hook_budget_seconds=[int]$hookReport.scan_limits.max_scan_seconds; mutations='none' } | ConvertTo-Json -Compress
 } finally {
   if ($null -ne $previousAuthorDate) { $env:GIT_AUTHOR_DATE = $previousAuthorDate } else { Remove-Item Env:GIT_AUTHOR_DATE -ErrorAction SilentlyContinue }
   if ($null -ne $previousCommitterDate) { $env:GIT_COMMITTER_DATE = $previousCommitterDate } else { Remove-Item Env:GIT_COMMITTER_DATE -ErrorAction SilentlyContinue }

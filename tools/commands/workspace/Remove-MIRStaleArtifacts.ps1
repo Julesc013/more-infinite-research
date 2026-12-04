@@ -42,7 +42,9 @@ param(
   # callers never need this; every mutation it makes is still subject to the
   # complete exact-boundary and no-follow pre-delete audit.
   [Parameter(DontShow)]
-  [scriptblock]$BeforeApplyTestHook
+  [scriptblock]$BeforeApplyTestHook,
+  [ValidateRange(1, 100000)]
+  [int]$MaxTrackedReferenceMatches = 10000
 )
 
 $ErrorActionPreference = 'Stop'
@@ -693,7 +695,6 @@ function Get-MIRArtifactTrackedReferenceIndex {
   }
   $needles = @($needleToRelativePaths.Keys | Sort-Object)
   $batchSize = 128
-  $matchedLineLimit = [Math]::Max($MaxPlanEntries, 1)
   $matchedLineCount = 0
 
   try {
@@ -726,8 +727,8 @@ function Get-MIRArtifactTrackedReferenceIndex {
             Assert-MIRArtifactAuditBudget
             Write-MIRArtifactAuditProgress
             $matchedLineCount++
-            if ($matchedLineCount -gt $matchedLineLimit) {
-              throw "Git reference batch scan exceeded its bounded $matchedLineLimit-match limit."
+            if ($matchedLineCount -gt $MaxTrackedReferenceMatches) {
+              throw "Git reference batch scan exceeded its bounded $MaxTrackedReferenceMatches-match limit."
             }
             $separator = $line.IndexOf(':')
             if ($separator -le 0) {
