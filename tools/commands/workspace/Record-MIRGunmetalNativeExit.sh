@@ -17,7 +17,8 @@ python=$3
 display_cli=$4
 module_sha=$5
 shift 5
-if [[ ${SERVICE_RESULT:-unknown} == success ]]; then exit 0; fi
+# A requested stop can report success even when the process was killed.
+if [[ ${SERVICE_RESULT:-unknown} == success && ${EXIT_CODE:-unknown} == exited && ${EXIT_STATUS:-unknown} == 0 ]]; then exit 0; fi
 recovery_status=0
 for (( index=$#; index>=1; index-- )); do
     case_root=${!index}
