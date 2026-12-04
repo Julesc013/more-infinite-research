@@ -2155,7 +2155,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
     def test_prepared_changed_price_finishes_one_old_level_and_credits_the_old_mask(self):
         for case in ("active", "parked", "stale-quote", "repeated", "same-price-retirement", "unsupported-effect",
                      "native-retirement", "older-mixed-record", "changed-held-quantum", "retirement-drops-follower",
-                     "retirement-reorders-followers"):
+                     "retirement-reorders-followers", "retirement-advances-current", "progress-switches-current"):
             with self.subTest(case=case):
                 self.setUp()
                 raw = {"native-retirement": .3, "changed-held-quantum": .53}.get(case, .1)
@@ -2191,7 +2191,9 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   main.research_unit_count, main.saved_progress=current_price,0
                   holder.research_unit_count, holder.research_unit_energy, holder.saved_progress=128,3600,0
                   holder.research_unit_ingredients={{name="test",amount=1}}
-                  local active = case~="parked"
+                  local retirement_advances = case=="retirement-advances-current"
+                  local progress_switches = case=="progress-switches-current"
+                  local active = case~="parked" and not retirement_advances
                   local queue = active and {main,foreign} or {foreign}
                   if series then queue[3]=main end
                   if case=="retirement-reorders-followers" then
@@ -2202,19 +2204,27 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   end
                   force.research_queue=nil
                   force.current_research=queue[1]; force.research_progress=active and (same_price and .25 or .004) or .31
-                  foreign.saved_progress=.19
+                  foreign.saved_progress=retirement_advances and 0 or .19
                   local row=prepared.families[family]
                   if not active then
                     main.saved_progress=.004
                     row.detached={[1]={level=16,progress=.25}}
                   end
+                  local active_progress=force.research_progress
+                  if progress_switches then force.research_progress=nil end
                   setmetatable(force,{
-                    __index=function(_,key) if key=="research_queue" then return queue end end,
+                    __index=function(_,key)
+                      if key=="research_queue" then return queue end
+                      if key=="research_progress" and progress_switches then return active_progress end
+                    end,
                     __newindex=function(self,key,value)
                       if key=="research_queue" then
                         queue={}
                         for i,name in ipairs(value) do queue[i]=assert(self.technologies[name]) end
                         self.current_research=queue[1]; self.research_progress=0
+                      elseif key=="research_progress" and progress_switches then
+                        active_progress=value
+                        if value==.25 then self.current_research=foreign end
                       else rawset(self,key,value) end
                     end,
                   })
@@ -2243,25 +2253,34 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                     return
                   end
                   local plan=native_credits.preflight_family_transition(event,nil,nil,prepared,transfers)
-                  if case=="retirement-drops-follower" or case=="retirement-reorders-followers" then
+                  local expected_failure
+                  if retirement_advances or case=="retirement-drops-follower" or case=="retirement-reorders-followers" then
                     local metatable=getmetatable(main)
                     local write=metatable.__newindex
                     metatable.__newindex=function(self,key,value)
                       write(self,key,value)
-                      if key=="enabled" and value==false then
-                        assert(queue[1]==holder and queue[2]==foreign)
-                        if case=="retirement-drops-follower" then
-                          table.remove(queue,2)
-                        else
-                          queue[2],queue[3]=queue[3],queue[2]
-                        end
+                      if key~="enabled" or value~=false then return end
+                      if retirement_advances then
+                        assert(queue[1]==foreign and force.current_research==foreign)
+                        foreign.level=foreign.level+1
+                        return
                       end
+                      assert(queue[1]==holder and queue[2]==foreign)
+                      if case=="retirement-drops-follower" then table.remove(queue,2)
+                      else queue[2],queue[3]=queue[3],queue[2] end
                     end
-                    local ok,reason=pcall(native_credits.on_configuration_changed,event,plan)
                     local expected=case=="retirement-drops-follower" and "dropped" or "reordered"
+                    expected_failure=retirement_advances and "native current research changed during prepared recipe transfer"
+                      or "native queue "..expected.." prepared recipe work"
+                  elseif progress_switches then
+                    expected_failure="native current research changed during prepared recipe transfer"
+                  end
+                  if expected_failure then
+                    local ok,reason=pcall(native_credits.on_configuration_changed,event,plan)
                     assert(not main.enabled, "the source retirement was not reached")
-                    assert(not ok, "prepared recipe transfer accepted a queue that "..expected.." unrelated work")
-                    assert(tostring(reason):find("native queue "..expected.." prepared recipe work",1,true),reason)
+                    assert(not progress_switches or force.current_research==foreign, "the progress setter did not switch current research")
+                    assert(not ok, "prepared recipe transfer accepted corrupted native research")
+                    assert(tostring(reason):find(expected_failure,1,true),reason)
                     local state=storage.mir_native_credits
                     assert(state.forces[1]==nil and (not state.prepared or state.prepared[1]==nil))
                     return
