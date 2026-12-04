@@ -101,7 +101,7 @@ Finish each job by verifying custody of its required inputs, results and failure
 
 On Linux, the storage optimizer previews eligible duplicates. Its hardlink conversion requires enforced file sharing to protect the retained source during replacement. Use the existing verified job cleanup for disposable Linux outputs. [Storage optimizer](../tools/commands/workspace/Optimize-MIRArtifactStorage.ps1)
 
-Preview `tools/commands/workspace/Remove-MIRStaleArtifacts.ps1` for stale typed output and apply it to the verified disposable scope. Report what was removed, any retained locations and the actual free-space change on each affected volume.
+Preview `tools/commands/workspace/Remove-MIRStaleArtifacts.ps1` for stale typed output and apply it to the verified disposable scope. `-MaxPlanEntries` bounds the number of artifact candidates. `-MaxTrackedReferenceMatches` independently bounds the reference scan, and an incomplete scan protects the affected artifacts. Report what was removed, any retained locations and the actual free-space change on each affected volume.
 
 A useful task packet is short:
 
