@@ -1069,9 +1069,9 @@ local function rebuild_owned_legacy_root(player, view)
   return true
 end
 
-local function native_technology_name(player, id)
+local function native_technology_name(player, id, observed_technology)
   local ok, name = pcall(function()
-    local technology = player.force.technologies[id]
+    local technology = observed_technology or player.force.technologies[id]
     return valid(technology) and technology.localised_name or nil
   end)
   if ok and (type(name) == "table" or (type(name) == "string" and name ~= "")) then return name end
@@ -1148,11 +1148,11 @@ local function open_recipe_entry(player, detail, index)
   return ok
 end
 
-local function caption(row, player)
+local function caption(row, player, technology)
   if type(row.name) == "string" and row.name ~= "" and row.name ~= row.id then return row.name end
   -- Native widgets can localize complete names before the asynchronous cache
   -- supplies search/sort text. Keep that cache and its scheduling unchanged.
-  local native_name = native_technology_name(player, row.id)
+  local native_name = native_technology_name(player, row.id, technology)
   if native_name ~= nil then return native_name end
   if type(row.name) == "string" and row.name ~= "" then return row.name end
   return row.id or ""
@@ -1196,8 +1196,7 @@ local function stage_annotations()
   return stage_annotation_cache
 end
 
-local function list_caption(row, player, stage)
-  local text = caption(row, player)
+local function list_caption(row, text, stage)
   if type(stage) ~= "table" then return text end
   local cap = whole_number(row.cap, 1) and row.cap or nil
   if whole_number(stage.fixed_maximum, 1) then
@@ -1333,7 +1332,7 @@ local function detail_inputs(player, row, detail, panes, recipes)
   local inputs = {
     revision = 1, id = row.id, force = player.force.index, locale = player.locale,
     width = panes.detail_width, height = panes.detail_height,
-    title = caption(row, player), native_name = technology.localised_name,
+    title = caption(row, player, technology), native_name = technology.localised_name,
     status = row.status, current = row.current, queued_count = row.queued_count, queue_index = row.queue_index,
     level = row.current_level, cap = row.cap, cap_state = row.cap_state, cap_setting = row.cap_setting,
     effects = detail.effects, effects_complete = detail.effects_complete, cost = detail.cost,
@@ -1688,8 +1687,9 @@ local function update_research_content(content, player, view, context, translati
   local stages = stage_annotations()
   local item_labels = {}
   for index, row in ipairs(rows) do
-    local text = list_caption(row, player, stages[row.id])
-    item_labels[index] = known_technology(player, row.id)
+    local technology = known_technology(player, row.id)
+    local text = list_caption(row, caption(row, player, technology), stages[row.id])
+    item_labels[index] = technology
       and {"", "[img=technology/" .. row.id .. "] ", text} or text
   end
   local selected_index = row_index(rows, view.selected) or 0

@@ -35,6 +35,48 @@ class LibraryTests(unittest.TestCase):
           assert(storage.mir_library.players[1].selected==gear.name)
         ''')
 
+    def test_research_refresh_reuses_the_technology_for_an_untranslated_row(self):
+        self.lua.execute(r'''
+          package.preload["presentation.library_model"]=nil
+          package.loaded["presentation.library_model"]=nil
+          boot()
+          player.request_translation=nil
+          player.request_translations=nil
+          library_declarations={
+            {id=gear.name,family="research_gears"},
+            {id=foreign.name,family="research_gears"}
+          }
+          local options={family="mir",selected=gear.name}
+          local root=library.open(player,options)
+          local technology_reads=0
+          local technologies=player.force.technologies
+          player.force.technologies=setmetatable({}, {
+            __index=function(_,id)
+              if id==foreign.name then technology_reads=technology_reads+1 end
+              return technologies[id]
+            end,
+            __pairs=function() return pairs(technologies) end
+          })
+          local function refresh_with_caption(expected)
+            technology_reads=0
+            assert(library.open(player,options)==root)
+            assert(technology_reads==2,
+              "expected the model and renderer to read the non-selected technology once each, got "..technology_reads)
+            local items=research_content(root).mir_library_list_pane.mir_library_results.items
+            for _,item in ipairs(items) do
+              if item[2]=="[img=technology/"..foreign.name.."] " then
+                assert(item[3]==expected)
+                return
+              end
+            end
+            error("non-selected technology icon is missing")
+          end
+          refresh_with_caption(foreign.localised_name)
+          foreign.localised_name=nil
+          refresh_with_caption(foreign.name)
+          assert(storage.mir_library.players[1].selected==gear.name)
+        ''')
+
     def test_settings_refresh_handles_unavailable_readable_style_bounds(self):
         self.lua.execute('''
           for _, missing in ipairs{{maximal_width=true}, {maximal_height=true},
