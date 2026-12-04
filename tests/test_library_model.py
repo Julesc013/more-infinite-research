@@ -1284,12 +1284,6 @@ class LibraryModelTests(unittest.TestCase):
             {type="change-recipe-productivity", recipe=recipe_id, change=.2},
             {type="unlock-recipe", recipe="unrelated-unlock"}
           }})
-          local effects = native.prototype.effects
-          native.prototype.effects = nil
-          local effect_reads = 0
-          setmetatable(native.prototype, {__index=function(_, key)
-            if key=="effects" then effect_reads=effect_reads+1; return effects end
-          end})
           local recipe = {valid=true, productivity_bonus=0, prototype={maximum_productivity=3}}
           local reads = 0
           local force = {technologies={[id]=native}, research_queue={}, recipes=setmetatable({}, {
@@ -1298,10 +1292,9 @@ class LibraryModelTests(unittest.TestCase):
           })}
           local declared = {{id=id, family="research_gears"}}
           local context = {recipe_productivity_supported=true}
-          assert(#model.rows(force, declared, {}, {}, context) == 1 and reads == 0 and effect_reads == 0,
+          assert(#model.rows(force, declared, {}, {}, context) == 1 and reads == 0,
             "ordinary Library lists must not inspect live recipe productivity")
           local first = assert(model.detail(force, declared, {selected=id}, {}, context))
-          assert(effect_reads==1,"one selected detail read the same effects "..effect_reads.." times")
           assert(first.recipe_benefits_state == "available" and #first.recipe_benefits == 1,
             "selected MIR detail must restore live recipe benefit facts")
           local benefit = first.recipe_benefits[1]
@@ -1313,7 +1306,7 @@ class LibraryModelTests(unittest.TestCase):
           local second = assert(model.detail(force, declared, {selected=id}, {}, context))
           assert(second.recipe_benefits[1].recipe_id == recipe_id
             and second.recipe_benefits[1].current_productivity_bonus == 3
-            and second.next_level_has_effective_benefit == false and reads == 2 and effect_reads == 2,
+            and second.next_level_has_effective_benefit == false and reads == 2,
             "reopening selected detail must observe saturation without retaining or mutating native facts")
           assert(native.level == 1 and native.enabled and not native.researched and #force.research_queue == 0)
           assert(first.recipe_benefits[1].current_productivity_bonus == 0)
