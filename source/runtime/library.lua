@@ -352,6 +352,7 @@ local function local_view(raw)
   -- The data-only model independently normalizes its own read surface. Keep
   -- this UI-owned record narrow and copy back only fields this host owns.
   local normalized = library_model.normalize({
+    search = value.query,
     family = value.family,
     mode = value.mode,
     status = value.status,
@@ -363,8 +364,9 @@ local function local_view(raw)
     selected = value.selected
   })
   if type(normalized) == "table" then
-    -- The model normalizes the query when it renders the list. Retain the
-    -- player's spelling and case for future edits and multilingual search.
+    -- Retain exactly what the player typed. The model receives a detached,
+    -- normalized search view during rendering; storing that value would lose
+    -- case and prevent a native multilingual normalizer from seeing it later.
     value.family = family_option(normalized.family) or "mir"
     value.mode = whole_option(normalized.mode, 1, 3) or 1
     value.status = type(normalized.status) == "number" and normalized.status or 1
@@ -738,8 +740,8 @@ local function legacy_marker(player, frame)
   return type_ok and marker_type == "tabbed-pane" and marker or nil
 end
 
-local function model_view(view)
-  return {
+local function model_view(view, context)
+  return library_model.normalize({
     search = view.query,
     family = view.family,
     mode = view.mode,
@@ -750,7 +752,7 @@ local function model_view(view)
     visibility = view.visibility,
     hidden = view.hidden,
     selected = view.selected
-  }
+  }, context)
 end
 
 local function search_context()
@@ -1018,7 +1020,7 @@ local function rows_for(player, view, context, labels)
   if declaration_cache.prepared == nil then
     declaration_cache.prepared = library_model.prepare_declarations(authored)
   end
-  local rows, unavailable = library_model.rows(player.force, authored, model_view(view),
+  local rows, unavailable = library_model.rows(player.force, authored, model_view(view, context),
     labels or EMPTY_TRANSLATIONS, context, declaration_cache.prepared)
   if type(rows) ~= "table" then return {}, "research" end
   return rows, unavailable
@@ -1026,8 +1028,7 @@ end
 
 local function selected_detail(player, view, context, labels)
   if not view.selected then return nil end
-  return library_model.detail(player.force, authored_declarations(), {selected = view.selected},
-    labels or EMPTY_TRANSLATIONS, context)
+  return library_model.detail(player.force, authored_declarations(), model_view(view, context), labels or EMPTY_TRANSLATIONS, context)
 end
 
 local function set_shortcut(player, toggled)
@@ -2121,7 +2122,7 @@ local function update_availability_content(content, player, view, context)
   local active_mods = script and script.active_mods or {}
   local effective_streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
   local rows = availability.rows(active_mods, target, player.force, nil, effective_streams)
-  local query = library_model.normalize(model_view(view), context).search
+  local query = model_view(view, context).search
   local translations
   if query ~= "" and #rows > 0 then
     translations = open_translation_cache(player, view, rows)
