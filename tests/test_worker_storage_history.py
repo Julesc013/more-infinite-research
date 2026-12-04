@@ -6443,6 +6443,26 @@ class WorkerPaidHeadConfigurationFlagTests(unittest.TestCase):
           assert(not again.changed and not history.default_owner_apply(again) and writes==0)
         ''')
 
+    def test_unpaid_public_alias_refuses_a_paid_debit_or_foreign_retirement(self):
+        for change in (
+            "player.technologies[HEAD].level=5",
+            "local rights=storage[OWNER_KEY].forces[player.index].retired_flags;"
+            "rights.enabled=false;rights.disabled_by_mir=false",
+        ):
+            with self.subTest(change=change):
+                lua = self.world()
+                lua.execute(r'''
+                  init_default()
+                  player.technologies[CANONICAL].enabled=true
+                ''' + change + r'''
+                  local before=all_frames()
+                  local ownership=copy(storage[OWNER_KEY])
+                  writes=0
+                  local ok,reason=pcall(history.default_owner_preflight,owner_event("5.0.21039"),nil,true)
+                  assert(not ok and tostring(reason):find("full default native owner/first-level debit changed",1,true))
+                  assert(writes==0 and same(before,all_frames()) and same(ownership,storage[OWNER_KEY]))
+                ''')
+
     def test_raw_head_enabled_is_sealed_against_both_stale_directions(self):
         for context in ("default", "handover", "retired"):
             for initially_enabled in (False, True):
