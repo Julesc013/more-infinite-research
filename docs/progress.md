@@ -289,6 +289,10 @@ The verified `E:/mir5-freeze/mir534-f200-menu-r01/verified-534-f200-menu.zip` re
 
 The exact modern package pairs changed only the changelog, synchronized version metadata and the runtime worker-storage controller. The retained 38-launch comparisons for each engine end at the rendered Settings response, before any save is loaded or the worker controller runs. The applicability review rehashed the 14 Factorio 2.0 and 32 Factorio 2.1 non-engine dependency archives and checked 1,800 Lua and manifest members for references to MIR's name or API. The two published 5.0.34 startup verdicts apply to 5.0.37 for those profiles and that endpoint. The timings still come from the 5.0.34 runs. The readback `E:/mir5-freeze/mir537-release-r01/bobangel-menu-5037-applicability.json` rehashed to `39A3097060B2A65564FA29D6BF28012055BFE480133B002AC84D7BCEC0AFE7C0`.
 
+### Applicability of both Bob/Angel startup comparisons to published 5.0.38
+
+Both 5.0.38 ZIPs retain the package inputs used by the pre-save Settings response. Each changes the changelog, synchronized version metadata and `presentation/library_model.lua`. The changed Library code enters through `runtime/library.lua`, outside the 108 package modules reached by settings and data on either engine. The prior review bound the 14 and 32 external archive inputs and checked their MIR references. The synchronized worker-checkpoint version checks require prepared-upgrade inputs absent from the menu profiles. The original Factorio 2.0.77 and 2.1.24 measurements carry forward for the two named menu profiles. Keep the published 5.0.34 measurements under their original identities. Save-load and Library performance retain separate evidence. [Joint readback](#applicability-of-the-seven-legacy-minimum-engine-runs-to-5038)
+
 ## Factorio 2.0 Bob/Angel prototype capture on published 5.0.34
 
 Gunmetal captured the exact published 5.0.20034 archive `9A2BE5B89D3E1C78E3625B21460BD29AD196ECA2E05784E3F326853479E40744` on the matched graphical Factorio 2.0.77 profile. Startup settings matched the historical control. The only prototype differences were the existing hidden worker reservation and the authored mining-drill description. The first admission refused because the older capture checkout had been retired. The retry reused the existing F200 timing checkout and its equivalent capture command with explicit dependency validation. The archive retains that earlier refusal.
@@ -1173,6 +1177,12 @@ The Factorio 2.0.77 and 2.1.23 Base saves have neither a legacy preparation help
 ##### Applicability of the seven legacy minimum-engine runs to 5.0.37
 
 The readback compared published 5.0.34 and anonymously verified 5.0.37 ZIPs for Factorio 0.13.20, 0.14.23, 0.15.40, 0.16.51, 0.17.79, 1.0.0 and 1.1.110. Both sets passed CRC checks. Each pair kept every member path and differed only in its appended changelog, `info.json` version and distribution literal in `platform/target.lua`. The two API readers expose that version. The Factorio 1.1 same-edition case still registers the source checkpoint through its unchanged entry point. Carry the seven named predecessor, engine and save verdicts forward under their original execution identities. The exact member readback is `E:/mir5-freeze/mir537-release-r01/legacy-minimum-edition-applicability.json` at SHA-256 `5A74E273A5F7CB341944C72A2C50F588695787A0D6ADD426DC9805FB78CD4C1D`. The modern editions retain their own native requirements.
+
+##### Applicability of the seven legacy minimum-engine runs to 5.0.38
+
+All nine selected 5.0.37 and 5.0.38 ZIP pairs rehashed against anonymous delivery and passed CRC checks. The seven legacy pairs retain all member paths and differ only in the appended changelog, the `info.json` version and the single synchronized distribution literal. The two API readers expose the product version. Factorio 1.1 also retains a checkpoint reader for prepared upgrades. Only its source command registration is called by this edition. Carry the seven named 4.7.3 same-edition save upgrades to 5.0.38 under their original native engine, predecessor and execution identities.
+
+The readback `E:/mir5-freeze/mir538-release-r01/legacy-and-menu-5038-applicability.json` rehashed to `1EE80E9A9508EDDC91FF304BA04F16560C653B222B14DE6BA60CFAC77E792065`. It links both batches to the anonymous receipts and exact package hashes, with member and caller checks for the [modern menu observations](#applicability-of-both-bobangel-startup-comparisons-to-published-5038). The modern save-upgrade and stable acceptance requirements keep their own evidence.
 
 ##### Published Factorio 2.1.23 minimum-engine replay
 
