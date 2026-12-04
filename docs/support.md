@@ -287,6 +287,8 @@ To make a material's research unlimited, enable it and set its maximum level to 
 
 - With Discovery Tree, ordinary Library lists, search, details and queue labels follow each force's discovery state. Private earned-research holders stay internal. Before removing Discovery Tree, follow its own instructions: select **None** and turn off its essential-tech option. MIR does not reveal all hidden research on removal.
 
+- Factorio can reset whether individual technologies are enabled when an upgrade changes research prototypes. If a technology controlled by another mod changes unexpectedly, keep the upgraded copy for diagnosis and reopen the original with the previous engine, mods and startup settings. The technology's owner needs the state from that original configuration to restore its setting reliably. [Factorio migration behavior](https://lua-api.factorio.com/latest/auxiliary/migrations.html#lua-migrations)
+
 - MIR does not claim universal modpack support. Results apply to their actual Factorio version, MIR package, mod set, settings, save and action. A safe outcome may be a workaround, a request for a reproducible save, a documented limitation or a refusal to change ambiguous saved state.
 
 ## Performance claims
