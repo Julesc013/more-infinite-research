@@ -262,7 +262,22 @@ try {
   $pendingPath=Join-Path $normal.spool 'state/pending.json'
   $terminalPath=Join-Path $normal.spool ('terminal/'+$normal.base.approval.request_id+'.json')
   $runningHash=(Get-FileHash -LiteralPath $runningPath).Hash
+  $runningBytes=[IO.File]::ReadAllBytes($runningPath)
   $pendingHash=(Get-FileHash -LiteralPath $pendingPath).Hash
+  $runningRetry = Submit-MIRGunmetalDispatcherApproved -Policy $normal.base
+  Assert-Dispatcher ($runningRetry.kind -ceq 'MIRGunmetalNativeDispatcherSubmissionV2' -and
+    $runningRetry.status -ceq 'already-running' -and $runningRetry.receipt_path -ceq $runningPath -and
+    $runningRetry.request_id -ceq $normal.base.approval.request_id -and
+    $runningRetry.policy_sha256 -ceq $normal.base.policy_sha256 -and
+    $runningRetry.invocation_id -ceq $script:fakeInvocation -and $script:launches -eq 1 -and
+    (Get-FileHash -LiteralPath $runningPath).Hash -ceq $runningHash -and
+    (Get-FileHash -LiteralPath $pendingPath).Hash -ceq $pendingHash) 'running-submit-retry-preserves-invocation-and-successor'
+  $conflict = Get-Content -LiteralPath $normal.base.path -Raw | ConvertFrom-Json
+  $conflict.approval.review_reference = 'control-conflicting-review'
+  $conflictPath = Join-Path $normal.root 'conflicting-review.json'
+  Write-MIRGunmetalDispatcherJson -Path $conflictPath -Value $conflict -NewOnly
+  Refuses-Dispatcher { Submit-MIRGunmetalDispatcherSuccessor -BasePolicy $normal.base -SuccessorPolicyPath $conflictPath } '[mir-gunmetal-dispatcher-submit-retry-identity]'
+  Assert-Dispatcher ($script:launches -eq 1 -and (Get-FileHash -LiteralPath $pendingPath).Hash -ceq $pendingHash) 'conflicting-submit-retry-preserves-successor'
   foreach($mode in @('query-error','query-partial')){
     $script:fakeState=$mode
     $observation=Invoke-MIRGunmetalDispatcherConsume -Policy $normal.base
@@ -283,6 +298,16 @@ try {
   $null=Invoke-MIRGunmetalDispatcherConsume -Policy $normal.base
   $terminal=Read-DispatcherTerminal -Control $normal -RequestId $normal.base.approval.request_id
   Assert-Dispatcher ($terminal.status-ceq'succeeded'-and$terminal.packet_sha256-ceq$normal.base.approval.packet_sha256-and$terminal.completion_envelope_sha256-match'^[A-F0-9]{64}$') 'packet-result-invocation-envelope-success'
+  $terminalHash = Get-MIRGunmetalDispatcherSha256 $terminalPath
+  [IO.File]::WriteAllBytes($runningPath, $runningBytes)
+  $terminalRetry = Submit-MIRGunmetalDispatcherSuccessor -BasePolicy $normal.base -SuccessorPolicyPath $normal.base.path
+  Assert-Dispatcher ($terminalRetry.status -ceq 'already-terminal' -and $terminalRetry.receipt_path -ceq $terminalPath -and
+    $terminalRetry.terminal_status -ceq 'succeeded' -and $terminalRetry.dispatch_id -ceq $terminal.dispatch_id -and
+    $script:launches -eq 1 -and (Get-MIRGunmetalDispatcherSha256 $terminalPath) -ceq $terminalHash -and
+    (Get-MIRGunmetalDispatcherSha256 $runningPath) -ceq $runningHash -and
+    (Get-MIRGunmetalDispatcherSha256 $pendingPath) -ceq $pendingHash) 'terminal-submit-retry-precedes-stale-running-receipt'
+  $finalized = Invoke-MIRGunmetalDispatcherConsume -Policy $normal.base
+  Assert-Dispatcher ($finalized.status -ceq 'running-terminal-finalized' -and $script:launches -eq 1) 'consumer-retains-terminal-cleanup-ownership'
   $script:fakeState='gone';$script:nextLaunchState='active';$null=Invoke-MIRGunmetalDispatcherConsume -Policy $normal.base
   Assert-Dispatcher ($script:launches-eq2-and(Get-MIRGunmetalDispatcherStateRecord -Policy $normal.base -Name running).request_id-ceq$successor.approval.request_id) 'successor-starts-only-after-prior-success'
 
@@ -456,6 +481,10 @@ try {
     $script:launches-eq($beforeLaunches+1) -and (Test-Path -LiteralPath $intentPath) -and
     -not (Test-Path -LiteralPath $startTerminalPath)) 'acknowledgement-query-error-preserves-durable-intent'
   $intentHash=(Get-FileHash -LiteralPath $intentPath).Hash
+  $intentRetry = Submit-MIRGunmetalDispatcherApproved -Policy $starting.base
+  Assert-Dispatcher ($intentRetry.status -ceq 'already-starting' -and $intentRetry.receipt_path -ceq $intentPath -and
+    -not $intentRetry.PSObject.Properties['invocation_id'] -and $script:launches -eq ($beforeLaunches+1) -and
+    (Get-FileHash -LiteralPath $intentPath).Hash -ceq $intentHash) 'intent-submit-retry-preserves-unacknowledged-launch'
   foreach($mode in @('query-partial','activating-without-pid')){
     $script:fakeState=$mode
     $recoveryObservation=Invoke-MIRGunmetalDispatcherConsume -Policy $starting.base

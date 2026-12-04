@@ -1035,12 +1035,61 @@ function Invoke-MIRGunmetalDispatcherConsume {
   } finally {$lock.Dispose()}
 }
 
+function Get-MIRGunmetalDispatcherSubmissionReceipt {
+  param([Parameter(Mandatory)]$BasePolicy,[Parameter(Mandatory)]$CandidatePolicy,[string]$PredecessorRequestId='',[string]$DispositionReference='')
+  $requestId = $CandidatePolicy.approval.request_id
+  $states = @(
+    @{status='already-terminal'; kind='MIRGunmetalNativeDispatcherTerminalV2'; path="terminal/$requestId.json"; maximum=8388608}
+    @{status='already-running'; kind='MIRGunmetalNativeDispatcherRunningV2'; path='state/running.json'; maximum=65536}
+    @{status='already-starting'; kind='MIRGunmetalNativeDispatcherLaunchIntentV1'; path='state/intent.json'; maximum=65536}
+  )
+  # Terminal commit can precede removal of the running record and pending
+  # pointer. Return the most advanced receipt without changing either slot.
+  foreach ($state in $states) {
+    $path = Join-Path $BasePolicy.spool $state.path
+    if (-not (Test-Path -LiteralPath $path)) { continue }
+    $receipt = Read-MIRGunmetalDispatcherJson -Path $path -MaximumBytes $state.maximum
+    if ($receipt.request_id -cne $requestId) {
+      if ($state.status -ceq 'already-terminal') { throw '[mir-gunmetal-dispatcher-submit-retry-identity]' }
+      continue
+    }
+    $snapshot = Get-MIRGunmetalDispatcherRequestSnapshot -BasePolicy $BasePolicy -RequestId $requestId
+    if (-not (Test-MIRGunmetalDispatcherSnapshotIdentity -Request $snapshot.request -Candidate $CandidatePolicy -PolicySha256 $CandidatePolicy.policy_sha256 -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference) -or
+        $receipt.kind -cne $state.kind -or
+        $receipt.request_snapshot_sha256 -cne $snapshot.request.policy_sha256 -or
+        $receipt.packet_sha256 -cne $snapshot.request.packet_sha256 -or
+        $receipt.launcher_sha256 -cne $snapshot.request.launcher_sha256 -or
+        $receipt.dispatch_id -cnotmatch '^[A-Fa-f0-9]{32}$') {
+      throw '[mir-gunmetal-dispatcher-submit-retry-identity]'
+    }
+    $result = [ordered]@{
+      kind='MIRGunmetalNativeDispatcherSubmissionV2'
+      status=$state.status
+      request_id=$requestId
+      policy_sha256=$snapshot.request.policy_sha256
+      receipt_path=$path
+      dispatch_id=$receipt.dispatch_id
+      side_effects='none'
+    }
+    if ($state.status -ceq 'already-terminal') {
+      if ($receipt.status -cnotin @('succeeded','failed','interrupted','rejected')) { throw '[mir-gunmetal-dispatcher-submit-retry-identity]' }
+      $result.terminal_status = $receipt.status
+    }
+    if ($state.status -ceq 'already-running') {
+      $invocation = $receipt.launch.start_ack.invocation_id
+      if ($invocation -cnotmatch '^[A-Fa-f0-9]{32}$') { throw '[mir-gunmetal-dispatcher-submit-retry-identity]' }
+      $result.invocation_id = $invocation
+    }
+    return [pscustomobject]$result
+  }
+}
+
 function Submit-MIRGunmetalDispatcherPolicy {
   param([Parameter(Mandatory)]$BasePolicy,[Parameter(Mandatory)]$CandidatePolicy,[string]$PredecessorRequestId='',[string]$DispositionReference='')
   Assert-MIRGunmetalDispatcherSchedulingIdentity -Base $BasePolicy -Candidate $CandidatePolicy
   New-MIRGunmetalDispatcherDirectories -Policy $BasePolicy
-  $running=Get-MIRGunmetalDispatcherStateRecord -Policy $BasePolicy -Name running
-  $intent=Get-MIRGunmetalDispatcherStateRecord -Policy $BasePolicy -Name intent
+  $receipt = Get-MIRGunmetalDispatcherSubmissionReceipt -BasePolicy $BasePolicy -CandidatePolicy $CandidatePolicy -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference
+  if ($null -ne $receipt) { return $receipt }
   $pending=Get-MIRGunmetalDispatcherPending -Policy $BasePolicy
   $candidatePolicySha256 = $CandidatePolicy.policy_sha256
   if($null-ne$pending) {
@@ -1056,9 +1105,6 @@ function Submit-MIRGunmetalDispatcherPolicy {
     }
     return [pscustomobject]@{kind='MIRGunmetalNativeDispatcherSubmissionV2';status='already-queued';request_id=$pending.snapshot.request.request_id;policy_sha256=$candidatePolicySha256;side_effects='recovered an exact immutable pending request; no launcher or native process was started.'}
   }
-  if($null-ne$running-and$running.request_id-ceq$CandidatePolicy.approval.request_id){throw '[mir-gunmetal-dispatcher-active-request-duplicate]'}
-  if($null-ne$intent-and$intent.request_id-ceq$CandidatePolicy.approval.request_id){throw '[mir-gunmetal-dispatcher-intent-request-duplicate]'}
-  if(Test-Path -LiteralPath (Join-Path $BasePolicy.spool ('terminal/'+$CandidatePolicy.approval.request_id+'.json'))){throw '[mir-gunmetal-dispatcher-terminal-request-duplicate]'}
   $snapshot=New-MIRGunmetalDispatcherRequestSnapshot -BasePolicy $BasePolicy -CandidatePolicy $CandidatePolicy -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference
   Set-MIRGunmetalDispatcherPending -Policy $BasePolicy -Snapshot $snapshot -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference
   $sideEffects = if ($snapshot.recovered) { 'adopted an exact immutable request snapshot and wrote its pending pointer; no launcher or native process was started.' } else { 'one immutable request snapshot and one atomic pending pointer; no launcher or native process was started.' }
