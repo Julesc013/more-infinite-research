@@ -112,9 +112,10 @@ function Get-MIRGunmetalDispatcherExpectedNativeUnit {
 }
 
 function Get-MIRGunmetalDispatcherPolicy {
-  param([Parameter(Mandatory)][string]$Path)
+  param([Parameter(Mandatory)][string]$Path,[switch]$AllowRetiredLaunchInputs)
   $path = Resolve-MIRGunmetalDispatcherPath -Path $Path
-  $policy = Read-MIRGunmetalDispatcherJson -Path $path
+  $policyFile = Read-MIRGunmetalDispatcherJson -Path $path -IncludeBytes
+  $policy = $policyFile.value
   if ($policy.schema -notin @(1,2) -or $policy.kind -cne 'MIRGunmetalNativeDispatcherPolicyV1') {
     throw '[mir-gunmetal-dispatcher-policy-schema]'
   }
@@ -157,8 +158,8 @@ function Get-MIRGunmetalDispatcherPolicy {
       throw '[mir-gunmetal-dispatcher-policy-relative-path]'
     }
   }
-  $launcher = Resolve-MIRGunmetalDispatcherPath -Path (Join-Path $checkout $approval.launcher_relative_path) -Root $checkout
-  $packet = Resolve-MIRGunmetalDispatcherPath -Path (Join-Path $checkout $approval.packet_relative_path) -Root $checkout
+  $launcher = Resolve-MIRGunmetalDispatcherPath -Path (Join-Path $checkout $approval.launcher_relative_path) -Root $checkout -MayNotExist:$AllowRetiredLaunchInputs
+  $packet = Resolve-MIRGunmetalDispatcherPath -Path (Join-Path $checkout $approval.packet_relative_path) -Root $checkout -MayNotExist:$AllowRetiredLaunchInputs
   if ((Split-Path -Leaf $launcher) -cne 'Launch-Transient.sh') { throw '[mir-gunmetal-dispatcher-launcher-name]' }
   if ((Split-Path -Leaf $packet) -cne 'packet.json' -or (Split-Path -Parent $launcher) -cne (Split-Path -Parent $packet)) {
     throw '[mir-gunmetal-dispatcher-packet-location]'
@@ -168,8 +169,14 @@ function Get-MIRGunmetalDispatcherPolicy {
       throw '[mir-gunmetal-dispatcher-policy-hash]'
     }
   }
-  if ((Get-MIRGunmetalDispatcherSha256 $launcher) -cne $approval.launcher_sha256.ToUpperInvariant()) { throw '[mir-gunmetal-dispatcher-launcher-hash]' }
-  if ((Get-MIRGunmetalDispatcherSha256 $packet) -cne $approval.packet_sha256.ToUpperInvariant()) { throw '[mir-gunmetal-dispatcher-packet-hash]' }
+  $launcherPresent = -not $AllowRetiredLaunchInputs -or (Test-Path -LiteralPath $launcher)
+  $packetPresent = -not $AllowRetiredLaunchInputs -or (Test-Path -LiteralPath $packet)
+  if ($AllowRetiredLaunchInputs -and (($launcherPresent -and -not (Test-Path -LiteralPath $launcher -PathType Leaf)) -or
+      ($packetPresent -and -not (Test-Path -LiteralPath $packet -PathType Leaf)))) {
+    throw '[mir-gunmetal-dispatcher-file-required]'
+  }
+  if ($launcherPresent -and (Get-MIRGunmetalDispatcherSha256 $launcher) -cne $approval.launcher_sha256.ToUpperInvariant()) { throw '[mir-gunmetal-dispatcher-launcher-hash]' }
+  if ($packetPresent -and (Get-MIRGunmetalDispatcherSha256 $packet) -cne $approval.packet_sha256.ToUpperInvariant()) { throw '[mir-gunmetal-dispatcher-packet-hash]' }
   $result = Resolve-MIRGunmetalDispatcherPath -Path (Assert-MIRGunmetalDispatcherText $approval.result_path '[mir-gunmetal-dispatcher-policy-result-path]') -Root $resultRoot -MayNotExist
   if ((Split-Path -Leaf $result) -cne 'result.json') { throw '[mir-gunmetal-dispatcher-result-name]' }
   $ownerResult = ''
@@ -192,13 +199,14 @@ function Get-MIRGunmetalDispatcherPolicy {
   }
   return [pscustomobject][ordered]@{
     path = $path
-    policy_sha256 = Get-MIRGunmetalDispatcherSha256 $path
+    policy_sha256 = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($policyFile.bytes))
     account = $account
     spool = $spool
     checkout = $checkout
     result_root = $resultRoot
     shared_library_roots = $sharedLibraryRoots
     unit = $unit
+    launch_inputs_present = $launcherPresent -and $packetPresent
     approval = [pscustomobject][ordered]@{
       request_id = $id
       owner = $account
@@ -225,8 +233,9 @@ function New-MIRGunmetalDispatcherDirectories {
 }
 
 function Enter-MIRGunmetalDispatcherLock {
-  param([Parameter(Mandatory)]$Policy)
-  try { return [IO.File]::Open((Join-Path $Policy.spool 'state/dispatcher.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None) } catch [IO.IOException] { return $null }
+  param([Parameter(Mandatory)]$Policy,[switch]$Existing)
+  $mode = if ($Existing) { [IO.FileMode]::Open } else { [IO.FileMode]::OpenOrCreate }
+  try { return [IO.File]::Open((Join-Path $Policy.spool 'state/dispatcher.lock'),$mode,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None) } catch [IO.IOException] { return $null }
 }
 
 function Write-MIRGunmetalDispatcherBytes {
@@ -322,14 +331,15 @@ function New-MIRGunmetalDispatcherRequestSnapshot {
 }
 
 function Get-MIRGunmetalDispatcherRequestSnapshot {
-  param([Parameter(Mandatory)]$BasePolicy,[Parameter(Mandatory)][string]$RequestId)
+  param([Parameter(Mandatory)]$BasePolicy,[Parameter(Mandatory)][string]$RequestId,[switch]$AllowRetiredLaunchInputs)
   $directory=Get-MIRGunmetalDispatcherRequestDirectory -Policy $BasePolicy -RequestId $RequestId
   $request=Read-MIRGunmetalDispatcherJson -Path (Join-Path $directory 'request.json') -MaximumBytes 16384
   if($request.schema-ne1-or$request.kind-cne'MIRGunmetalNativeDispatcherRequestSnapshotV1'-or$request.request_id-cne$RequestId){throw '[mir-gunmetal-dispatcher-request-schema]'}
   if($request.policy_sha256 -isnot [string]-or$request.policy_sha256 -cnotmatch '^[A-Fa-f0-9]{64}$'){throw '[mir-gunmetal-dispatcher-request-policy-hash]'}
   $policyPath=Join-Path $directory 'policy.json'
   if((Get-MIRGunmetalDispatcherSha256 $policyPath) -cne $request.policy_sha256.ToUpperInvariant()){throw '[mir-gunmetal-dispatcher-request-policy-hash]'}
-  $policy=Get-MIRGunmetalDispatcherPolicy -Path $policyPath
+  $policy=Get-MIRGunmetalDispatcherPolicy -Path $policyPath -AllowRetiredLaunchInputs:$AllowRetiredLaunchInputs
+  if($policy.policy_sha256 -cne $request.policy_sha256.ToUpperInvariant()){throw '[mir-gunmetal-dispatcher-request-policy-hash]'}
   Assert-MIRGunmetalDispatcherSchedulingIdentity -Base $BasePolicy -Candidate $policy
   foreach($field in @('request_id','packet_sha256','launcher_sha256','result_path','result_kind','result_status')) {
     if([string]$request.$field -cne [string]$policy.approval.$field){throw '[mir-gunmetal-dispatcher-request-identity]'}
@@ -1053,7 +1063,7 @@ function Get-MIRGunmetalDispatcherSubmissionReceipt {
       if ($state.status -ceq 'already-terminal') { throw '[mir-gunmetal-dispatcher-submit-retry-identity]' }
       continue
     }
-    $snapshot = Get-MIRGunmetalDispatcherRequestSnapshot -BasePolicy $BasePolicy -RequestId $requestId
+    $snapshot = Get-MIRGunmetalDispatcherRequestSnapshot -BasePolicy $BasePolicy -RequestId $requestId -AllowRetiredLaunchInputs:($state.status -ceq 'already-terminal')
     if (-not (Test-MIRGunmetalDispatcherSnapshotIdentity -Request $snapshot.request -Candidate $CandidatePolicy -PolicySha256 $CandidatePolicy.policy_sha256 -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference) -or
         $receipt.kind -cne $state.kind -or
         $receipt.request_snapshot_sha256 -cne $snapshot.request.policy_sha256 -or
@@ -1087,43 +1097,52 @@ function Get-MIRGunmetalDispatcherSubmissionReceipt {
 function Submit-MIRGunmetalDispatcherPolicy {
   param([Parameter(Mandatory)]$BasePolicy,[Parameter(Mandatory)]$CandidatePolicy,[string]$PredecessorRequestId='',[string]$DispositionReference='')
   Assert-MIRGunmetalDispatcherSchedulingIdentity -Base $BasePolicy -Candidate $CandidatePolicy
-  New-MIRGunmetalDispatcherDirectories -Policy $BasePolicy
-  $receipt = Get-MIRGunmetalDispatcherSubmissionReceipt -BasePolicy $BasePolicy -CandidatePolicy $CandidatePolicy -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference
-  if ($null -ne $receipt) { return $receipt }
-  $pending=Get-MIRGunmetalDispatcherPending -Policy $BasePolicy
-  $candidatePolicySha256 = $CandidatePolicy.policy_sha256
-  if($null-ne$pending) {
-    $samePending = (
-      $pending.pending.request_id -ceq $CandidatePolicy.approval.request_id -and
-      $pending.pending.policy_sha256 -ceq $candidatePolicySha256 -and
-      [string]$pending.pending.predecessor_request_id -ceq [string]$PredecessorRequestId -and
-      [string]$pending.pending.disposition_reference -ceq [string]$DispositionReference
-    )
-    if (-not $samePending) { throw '[mir-gunmetal-dispatcher-pending-slot-not-empty]' }
-    if (-not (Test-MIRGunmetalDispatcherSnapshotIdentity -Request $pending.snapshot.request -Candidate $CandidatePolicy -PolicySha256 $candidatePolicySha256 -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference)) {
-      throw '[mir-gunmetal-dispatcher-pending-identity]'
-    }
-    return [pscustomobject]@{kind='MIRGunmetalNativeDispatcherSubmissionV2';status='already-queued';request_id=$pending.snapshot.request.request_id;policy_sha256=$candidatePolicySha256;side_effects='recovered an exact immutable pending request; no launcher or native process was started.'}
+  $hasLaunchInputs = $BasePolicy.launch_inputs_present -and $CandidatePolicy.launch_inputs_present
+  if ($hasLaunchInputs) {
+    New-MIRGunmetalDispatcherDirectories -Policy $BasePolicy
+  } else {
+    $terminalPath = Join-Path $BasePolicy.spool ('terminal/'+$CandidatePolicy.approval.request_id+'.json')
+    if (-not (Test-Path -LiteralPath $terminalPath -PathType Leaf)) { throw '[mir-gunmetal-dispatcher-path-missing]' }
   }
-  $snapshot=New-MIRGunmetalDispatcherRequestSnapshot -BasePolicy $BasePolicy -CandidatePolicy $CandidatePolicy -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference
-  Set-MIRGunmetalDispatcherPending -Policy $BasePolicy -Snapshot $snapshot -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference
-  $sideEffects = if ($snapshot.recovered) { 'adopted an exact immutable request snapshot and wrote its pending pointer; no launcher or native process was started.' } else { 'one immutable request snapshot and one atomic pending pointer; no launcher or native process was started.' }
-  return [pscustomobject]@{kind='MIRGunmetalNativeDispatcherSubmissionV2';status='queued';request_id=$snapshot.request_id;policy_sha256=$snapshot.policy_sha256;side_effects=$sideEffects}
+  $lock = Enter-MIRGunmetalDispatcherLock -Policy $BasePolicy -Existing:(-not $hasLaunchInputs)
+  if ($null -eq $lock) { return [pscustomobject]@{status='busy';side_effects='none'} }
+  try {
+    $receipt = Get-MIRGunmetalDispatcherSubmissionReceipt -BasePolicy $BasePolicy -CandidatePolicy $CandidatePolicy -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference
+    if (-not $hasLaunchInputs -and ($null -eq $receipt -or $receipt.status -cne 'already-terminal')) {
+      throw '[mir-gunmetal-dispatcher-path-missing]'
+    }
+    if ($null -ne $receipt) { return $receipt }
+    $pending=Get-MIRGunmetalDispatcherPending -Policy $BasePolicy
+    $candidatePolicySha256 = $CandidatePolicy.policy_sha256
+    if($null-ne$pending) {
+      $samePending = (
+        $pending.pending.request_id -ceq $CandidatePolicy.approval.request_id -and
+        $pending.pending.policy_sha256 -ceq $candidatePolicySha256 -and
+        [string]$pending.pending.predecessor_request_id -ceq [string]$PredecessorRequestId -and
+        [string]$pending.pending.disposition_reference -ceq [string]$DispositionReference
+      )
+      if (-not $samePending) { throw '[mir-gunmetal-dispatcher-pending-slot-not-empty]' }
+      if (-not (Test-MIRGunmetalDispatcherSnapshotIdentity -Request $pending.snapshot.request -Candidate $CandidatePolicy -PolicySha256 $candidatePolicySha256 -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference)) {
+        throw '[mir-gunmetal-dispatcher-pending-identity]'
+      }
+      return [pscustomobject]@{kind='MIRGunmetalNativeDispatcherSubmissionV2';status='already-queued';request_id=$pending.snapshot.request.request_id;policy_sha256=$candidatePolicySha256;side_effects='recovered an exact immutable pending request; no launcher or native process was started.'}
+    }
+    $snapshot=New-MIRGunmetalDispatcherRequestSnapshot -BasePolicy $BasePolicy -CandidatePolicy $CandidatePolicy -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference
+    Set-MIRGunmetalDispatcherPending -Policy $BasePolicy -Snapshot $snapshot -PredecessorRequestId $PredecessorRequestId -DispositionReference $DispositionReference
+    $sideEffects = if ($snapshot.recovered) { 'adopted an exact immutable request snapshot and wrote its pending pointer; no launcher or native process was started.' } else { 'one immutable request snapshot and one atomic pending pointer; no launcher or native process was started.' }
+    return [pscustomobject]@{kind='MIRGunmetalNativeDispatcherSubmissionV2';status='queued';request_id=$snapshot.request_id;policy_sha256=$snapshot.policy_sha256;side_effects=$sideEffects}
+  } finally {$lock.Dispose()}
 }
 
 function Submit-MIRGunmetalDispatcherApproved {
   param([Parameter(Mandatory)]$Policy)
-  New-MIRGunmetalDispatcherDirectories -Policy $Policy
-  $lock=Enter-MIRGunmetalDispatcherLock -Policy $Policy;if($null-eq$lock){return [pscustomobject]@{status='busy';side_effects='none'}}
-  try { return Submit-MIRGunmetalDispatcherPolicy -BasePolicy $Policy -CandidatePolicy $Policy } finally {$lock.Dispose()}
+  return Submit-MIRGunmetalDispatcherPolicy -BasePolicy $Policy -CandidatePolicy $Policy
 }
 
 function Submit-MIRGunmetalDispatcherSuccessor {
   param([Parameter(Mandatory)]$BasePolicy,[Parameter(Mandatory)][string]$SuccessorPolicyPath)
-  $successor=Get-MIRGunmetalDispatcherPolicy -Path $SuccessorPolicyPath
-  New-MIRGunmetalDispatcherDirectories -Policy $BasePolicy
-  $lock=Enter-MIRGunmetalDispatcherLock -Policy $BasePolicy;if($null-eq$lock){return [pscustomobject]@{status='busy';side_effects='none'}}
-  try { return Submit-MIRGunmetalDispatcherPolicy -BasePolicy $BasePolicy -CandidatePolicy $successor } finally {$lock.Dispose()}
+  $successor=Get-MIRGunmetalDispatcherPolicy -Path $SuccessorPolicyPath -AllowRetiredLaunchInputs
+  return Submit-MIRGunmetalDispatcherPolicy -BasePolicy $BasePolicy -CandidatePolicy $successor
 }
 
 function Withdraw-MIRGunmetalDispatcherPending {
@@ -1271,7 +1290,7 @@ if($MyInvocation.InvocationName -ne '.') {
     return
   }
   if(-not $IsLinux){throw '[mir-gunmetal-dispatcher-linux-required]'}
-  $policy=Get-MIRGunmetalDispatcherPolicy -Path $PolicyPath
+  $policy=Get-MIRGunmetalDispatcherPolicy -Path $PolicyPath -AllowRetiredLaunchInputs:($Mode -in @('SubmitApproved','SubmitSuccessor'))
   switch($Mode) {
     'SubmitApproved' { Submit-MIRGunmetalDispatcherApproved -Policy $policy }
     'SubmitSuccessor' { if([string]::IsNullOrWhiteSpace($SuccessorPolicyPath)){throw '[mir-gunmetal-dispatcher-successor-policy-required]'};Submit-MIRGunmetalDispatcherSuccessor -BasePolicy $policy -SuccessorPolicyPath $SuccessorPolicyPath }
