@@ -10,6 +10,26 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class LibraryTests(unittest.TestCase):
+    def test_research_refresh_normalizes_the_query_once(self):
+        self.lua.execute(r'''
+          boot()
+          local root=library.open(player,{query="GEAR",selected=gear.name})
+          local field=research_filters(root).mir_library_query
+          local model=require("presentation.library_model")
+          local normalize=model.normalize
+          local query_reads=0
+          model.normalize=function(view, context)
+            if view.search=="GEAR" or view.search=="gear" then
+              query_reads=query_reads+1
+            end
+            return normalize(view, context)
+          end
+          assert(library.open(player,{search="GEAR",selected=gear.name})==root)
+          assert(query_reads==1,"one refresh normalized the same search "..query_reads.." times")
+          assert(research_filters(root).mir_library_query==field and field.text=="GEAR")
+          assert(storage.mir_library.players[1].selected==gear.name)
+        ''')
+
     def test_settings_refresh_handles_unavailable_readable_style_bounds(self):
         self.lua.execute('''
           for _, missing in ipairs{{maximal_width=true}, {maximal_height=true},

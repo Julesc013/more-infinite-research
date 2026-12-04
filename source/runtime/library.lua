@@ -740,8 +740,8 @@ local function legacy_marker(player, frame)
   return type_ok and marker_type == "tabbed-pane" and marker or nil
 end
 
-local function model_view(view, context)
-  return library_model.normalize({
+local function model_view(view)
+  return {
     search = view.query,
     family = view.family,
     mode = view.mode,
@@ -752,7 +752,7 @@ local function model_view(view, context)
     visibility = view.visibility,
     hidden = view.hidden,
     selected = view.selected
-  }, context)
+  }
 end
 
 local function search_context()
@@ -1020,7 +1020,7 @@ local function rows_for(player, view, context, labels)
   if declaration_cache.prepared == nil then
     declaration_cache.prepared = library_model.prepare_declarations(authored)
   end
-  local rows, unavailable = library_model.rows(player.force, authored, model_view(view, context),
+  local rows, unavailable = library_model.rows(player.force, authored, model_view(view),
     labels or EMPTY_TRANSLATIONS, context, declaration_cache.prepared)
   if type(rows) ~= "table" then return {}, "research" end
   return rows, unavailable
@@ -1028,7 +1028,8 @@ end
 
 local function selected_detail(player, view, context, labels)
   if not view.selected then return nil end
-  return library_model.detail(player.force, authored_declarations(), model_view(view, context), labels or EMPTY_TRANSLATIONS, context)
+  return library_model.detail(player.force, authored_declarations(), {selected = view.selected},
+    labels or EMPTY_TRANSLATIONS, context)
 end
 
 local function set_shortcut(player, toggled)
@@ -2122,7 +2123,7 @@ local function update_availability_content(content, player, view, context)
   local active_mods = script and script.active_mods or {}
   local effective_streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
   local rows = availability.rows(active_mods, target, player.force, nil, effective_streams)
-  local query = model_view(view, context).search
+  local query = library_model.normalize(model_view(view), context).search
   local translations
   if query ~= "" and #rows > 0 then
     translations = open_translation_cache(player, view, rows)
