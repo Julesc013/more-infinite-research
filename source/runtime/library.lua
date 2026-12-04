@@ -352,7 +352,6 @@ local function local_view(raw)
   -- The data-only model independently normalizes its own read surface. Keep
   -- this UI-owned record narrow and copy back only fields this host owns.
   local normalized = library_model.normalize({
-    search = value.query,
     family = value.family,
     mode = value.mode,
     status = value.status,
@@ -364,9 +363,8 @@ local function local_view(raw)
     selected = value.selected
   })
   if type(normalized) == "table" then
-    -- Retain exactly what the player typed. The model receives a detached,
-    -- normalized search view during rendering; storing that value would lose
-    -- case and prevent a native multilingual normalizer from seeing it later.
+    -- The model normalizes the query when it renders the list. Retain the
+    -- player's spelling and case for future edits and multilingual search.
     value.family = family_option(normalized.family) or "mir"
     value.mode = whole_option(normalized.mode, 1, 3) or 1
     value.status = type(normalized.status) == "number" and normalized.status or 1

@@ -12,14 +12,17 @@ ROOT = Path(__file__).resolve().parents[1]
 class LibraryTests(unittest.TestCase):
     def test_research_refresh_normalizes_the_query_once(self):
         self.lua.execute(r'''
+          package.preload["presentation.library_model"]=nil
+          package.loaded["presentation.library_model"]=nil
           boot()
+          library_declarations={{id=gear.name,family="research_gears"}}
           local root=library.open(player,{query="GEAR",selected=gear.name})
           local field=research_filters(root).mir_library_query
           local model=require("presentation.library_model")
           local normalize=model.normalize
           local query_reads=0
           model.normalize=function(view, context)
-            if view.search=="GEAR" or view.search=="gear" then
+            if context and (view.search=="GEAR" or view.search=="gear") then
               query_reads=query_reads+1
             end
             return normalize(view, context)
@@ -27,6 +30,8 @@ class LibraryTests(unittest.TestCase):
           assert(library.open(player,{search="GEAR",selected=gear.name})==root)
           assert(query_reads==1,"one refresh normalized the same search "..query_reads.." times")
           assert(research_filters(root).mir_library_query==field and field.text=="GEAR")
+          local list=research_content(root).mir_library_list_pane.mir_library_results
+          assert(#list.items==1 and list.selected_index==1)
           assert(storage.mir_library.players[1].selected==gear.name)
         ''')
 
