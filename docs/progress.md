@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-03
+last_reviewed: 2026-12-04
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -965,7 +965,26 @@ On Factorio 2.0.77, both clients ran the German-targeted query `recipe prod rese
 
 The private 5.0.20037 probe ZIP `72F75D75D2D68D129FA69E9CE53BD817BEF5C50E4F037F9CD478DF8034BECC14` changed the instrumentation in `runtime/bootstrap.lua` and `runtime/library.lua` and matched the published package on the other 257 members. Packet `2E38A6F1FA92A01E87710D77B50AADC29EF2AE8B79E91760D5F768C502F1AF7F` matched invocation `c548e47044ef44d894ca0edee815c3a2` and exit zero. The archive `E:/mir5-freeze/mir537-library-bridge-detail-r01/verified-library-bridge-detail.zip` rehashed to `85574B34D0E5DABA6E3CACA235A83BC7297443F7D0FC737845C8A8B9921EA4AB`. Readback verified both clients, the 257 unchanged members and restored library controls. Closeout retired 34,189,312 allocated bytes. The scored verdict remains open.
 
-The retained process observations sample memory at a target interval of 250 ms. To investigate an individual open, first calibrate a higher-resolution CPU-time observer on a known busy and sleeping process. Match the observer and timing markers to the same client and thread. If available sampling cannot distinguish a delay of a few milliseconds, use matched candidate and fallback-query work counts to test whether the slow interval involves more model work before changing the player code.
+The retained process observations sample memory at a target interval of 250 ms. A Gunmetal calibration distinguished an 8 ms busy thread from an idle sibling after the burst, but the running task counter advanced in roughly 4 ms steps. The external per-thread CPU clock returned `EINVAL`. The calibration receipts are `cpu-observer-calibration.json` (`A901C03B1AD428A2C4969B2612939A88F6C7CC26133A52E3764ACCE5079A6971`) and `cpu-observer-running-thread.json` (`2680559ECF75F3409E15013903E0118DEE134E86418989B0B9B938499EBA098F`) beside the bridge archive. That sampler could not resolve an individual Library interval. The crossover counted model work directly, and the separate CPU timing test below used paired engine and thread measurements.
+
+##### Library search work count and CPU placement
+
+The English and German clients opened the same German Research query and selected the same single mining-drill result. Each counted 288 native entries and row candidates, 271 eligible rows and text searches over 28,734 bytes, 270 recipe-ID fallbacks, 270 cache hits, 299 cached recipe IDs visited and zero native recipe effects read. The English client took 6.735 ms for the open and 5.621 ms in the row model. The German client took 2.602 ms for the open and 1.545 ms in the row model. The recorded work counts match despite the elapsed-time gap.
+
+The work counts were enabled only around the selected query in the private player ZIP `A19D0F7D1B8CB6A274FA2484C4966B8B739EAE013590760940B1A0A3854AAF23`. Its two changed members were `runtime/library.lua` and `presentation/library_model.lua`, relative to the prior bridge ZIP. Packet `86D7172CE59A2B08E248CF0B6B3AA911D25B1F6DD8D8A0F31FDB26B7DF021F8F` matched invocation `fb9a711fd3244bf389cc1c2f1edfac53` and exit zero. The 258-path archive `E:/mir5-freeze/mir537-library-work-counts-r01/verified-library-work-counts.zip` rehashed to `3491F60A562A85BC2124970E0C4BE95B8493BD2270783E2658C1B5E2D0D1B00A`. Both client logs were independently rescanned, the library controls restored and 34,193,408 allocated bytes reclaimed.
+
+The crossover kept the engine, seed save, profile, player and fixture bytes fixed. The English client moved from CPU pair `2,6` to `3,7`, and the German client moved from `3,7` to `2,6`. The server and renderer placements stayed fixed. Gunmetal verified each initial and restarted client's thread masks before the corresponding timing marker. The earlier row-model delay did not follow either CPU pair. Both crossed clients again reported the same identity and model work counts as the first run.
+
+| Case | Client | German open (ms) | Translation interval (ms) | Row model (ms) |
+| --- | --- | ---: | ---: | ---: |
+| Original placement | English | 6.735 | 0.096 | 5.621 |
+| Original placement | German | 2.602 | 0.089 | 1.545 |
+| Crossed placement | English | 6.510 | 4.098 | 1.531 |
+| Crossed placement | German | 6.687 | 4.103 | 1.585 |
+
+The crossed run put a roughly 4 ms increase in the translation interval on both clients. This interval covers cache lookup and population, request dispatch and label lookup. Include it in the next paired CPU-time comparison. The source of the crossover's elapsed delay remains open, as does the published scoring verdict.
+
+Packet `7FB7468AEB3458671012B7CC2D72991C51C2B50F473545A973F74DB4C7B30CDC` matched invocation `d6e5f5f45bf64a228e4ff530fa8e1013` and exit zero. The archive `E:/mir5-freeze/mir537-library-cross-r01/verified-library-cross-placement.zip` rehashed to `B4C5C2C852E4EE280AB6F8854B548BABDA0F0AD7A78853B0397C2FA5C8FDC901`. Readback verified the applied placement, counts and 258 evidence paths. Library controls restored and closeout reclaimed 34,193,408 allocated bytes. Both runs were unscored diagnostics.
 
 ##### CPU time during Library search on 5.0.37
 
