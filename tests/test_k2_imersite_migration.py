@@ -72,6 +72,7 @@ class ImersiteMigrationTests(unittest.TestCase):
                   values.progress_write_currents=values.progress_write_currents or {}
                   values.progress_write_currents[#values.progress_write_currents+1]=values.current_research.name
                   values.research_progress=value
+                  if values.after_progress_write then values.after_progress_write() end
                 else values[key]=value end
               end})
             total()
@@ -283,6 +284,34 @@ class ImersiteMigrationTests(unittest.TestCase):
           assert(force.current_research.name == H and #force.research_queue == 1 and force.research_progress == .42)
           assert(math.abs(force.recipes["kr-imersite-powder"].productivity_bonus-bonus) < 1e-9)
         ''')
+
+    def test_foreign_active_level_change_refuses_handoff(self):
+        for boundary, writes in (("after_queue_write", 1), ("after_progress_write", 2)):
+            with self.subTest(boundary=boundary):
+                self.lua.execute('''
+                  local boundary, writes = ...
+                  local force,rows,values = world(5)
+                  local foreign = {name="foreign-research",level=17,saved_progress=0}
+                  values.technologies[foreign.name] = foreign
+                  force.research_queue = {foreign,values.technologies[H]}
+                  values.research_progress = .37
+                  values[boundary] = function()
+                    values[boundary] = nil
+                    values.current_research = {name=foreign.name,level=18}
+                  end
+                  local bonus,records=force.recipes["kr-imersite-powder"].productivity_bonus,{}
+                  local ok,message=pcall(migration.reconcile_force,force,.02,records)
+                  assert(not ok, "handoff recorded work against a different tier of the foreign queue head")
+                  assert(tostring(message):find("queue readback differs",1,true),tostring(message))
+                  assert(values.progress_writes == writes)
+                  assert(next(records)==nil and rows[H].level==6 and rows[H].saved_progress==.42 and rows[H].enabled)
+                  assert(rows[T].level==4 and force.current_research==foreign and foreign.level==17)
+                  assert(force.research_progress==.37 and force.research_queue[2]==values.technologies[H])
+                  assert(math.abs(force.recipes["kr-imersite-powder"].productivity_bonus-bonus)<1e-9)
+                  assert(migration.reconcile_force(force,.02,records))
+                  assert(records[1].earned==5 and force.research_queue[2]==values.technologies[T])
+                  assert(force.current_research==foreign and foreign.level==17 and force.research_progress==.37)
+                ''', boundary, writes)
 
     def test_detached_queue_refusal_preserves_original_error_and_carrier_work(self):
         self.lua.execute('''
