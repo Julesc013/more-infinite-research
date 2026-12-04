@@ -131,15 +131,17 @@ local function set_state(technology, state)
   technology.saved_progress = state.saved_progress
 end
 
-local function assert_queue_identity(force, names, current)
+local function assert_queue_identity(force, names, current, level)
+  local active = force.current_research
   if native_queue.order_difference(observed_queue(force), names)
-      or current_name(force) ~= (current or names[1]) then
+      or (active and active.name) ~= (current or names[1])
+      or (active and active.level) ~= level then
     error("MIR Imersite queue readback differs", 2)
   end
 end
 
-local function assert_queue_readback(force, names, current, progress)
-  assert_queue_identity(force,names,current)
+local function assert_queue_readback(force, names, current, level, progress)
+  assert_queue_identity(force,names,current,level)
   if force.research_progress ~= (current and progress or 0) then error("MIR Imersite progress readback differs", 2) end
 end
 
@@ -180,13 +182,13 @@ local function assert_foreign_followers(technologies, work, phase)
   end
 end
 
-local function set_queue(force, rows, names, current, progress)
+local function set_queue(force, rows, names, current, level, progress)
   force.research_queue = rows
-  assert_queue_identity(force,names,current)
+  assert_queue_identity(force,names,current,level)
   -- Native progress has no setter when no technology is being researched.
   -- Detached work belongs to Technology.saved_progress, restored above.
-  if current_name(force) ~= nil then force.research_progress = current and progress or 0 end
-  assert_queue_readback(force,names,current,progress)
+  if current or names[1] then force.research_progress = current and progress or 0 end
+  assert_queue_readback(force,names,current,level,progress)
 end
 
 local function mapped_public_destinations(source_queue, plan_queue)
@@ -297,18 +299,22 @@ local function reconcile_force(force, change, records, legacy, preflight_only)
   end
   local destination_rows = queue_rows(technologies,plan.queue)
   local checkpoint_rows = queue_rows(technologies,queue)
-  local foreign_work = observe_foreign_followers(checkpoint_rows,destination_rows,current,plan.current or plan.queue[1])
+  local checkpoint_head, destination_head = current or queue[1], plan.current or plan.queue[1]
+  local checkpoint_level = checkpoint_head and technologies[checkpoint_head].level
+  local planned_levels = {[EARLY]=plan.early.level,[TAIL]=plan.tail.level}
+  local destination_level = destination_head and (planned_levels[destination_head] or technologies[destination_head].level)
+  local foreign_work = observe_foreign_followers(checkpoint_rows,destination_rows,current,destination_head)
   local bonus = force.recipes[contract.effect.recipe].productivity_bonus
   if not finite(bonus) then error("MIR invalid Imersite powder bonus on force " .. force.index,2) end
   if preflight_only then return end
   local applied, failure = pcall(function()
     set_state(technologies[EARLY],plan.early)
     set_state(technologies[TAIL],plan.tail)
-    set_queue(force,destination_rows,plan.queue,plan.current,plan.progress)
+    set_queue(force,destination_rows,plan.queue,plan.current,destination_level,plan.progress)
     restore_public_flags(technologies,before,plan,source_queue)
     clear(technologies[HOLDERS[1]],1)
     clear(technologies[HOLDERS[2]],4)
-    assert_queue_readback(force,plan.queue,plan.current,plan.progress)
+    assert_queue_readback(force,plan.queue,plan.current,destination_level,plan.progress)
     assert_foreign_followers(technologies,foreign_work,"handoff")
     local after = force.recipes[contract.effect.recipe].productivity_bonus
     if not finite(after) or math.abs(after-bonus) > 0.0000001 then
@@ -323,7 +329,7 @@ local function reconcile_force(force, change, records, legacy, preflight_only)
       technologies[id].enabled = before[id].enabled
       technologies[id].visible_when_disabled = before[id].visible_when_disabled
     end
-    set_queue(force,checkpoint_rows,queue,current,checkpoint_progress)
+    set_queue(force,checkpoint_rows,queue,current,checkpoint_level,checkpoint_progress)
     assert_foreign_followers(technologies,foreign_work,"rollback")
     error(tostring(failure),2)
   end
