@@ -136,6 +136,12 @@ Gunmetal upgraded the retained 5.0.41 Base save `932E3BED17E104D8D7282B3EE589F33
 
 The Jules dispatcher retained the pending request while the stock timing unit ran under the agents account, then started the replay automatically when that unit released the native slot. Packet `8BABC4F4ADB5B337B3C4EB791A5E00D7867879B163E05A355D93CD9F86613071` matched invocation `4ee3aeb343f9469bbf550726ee016d68` and exit zero. The 38-member readback archive `/mnt/files/mir5-native/mir542-f200-direct-upgrade-jules-r01/verified-5042-f200-direct-upgrade.zip` rehashed to `DEEB3436B09D6E30BD0CDBA0ADFBDC0A90012DFC911A436FB4494A1FF8AE0139`. Closeout reclaimed 3,162,112 allocated bytes on `/home` and retained 1,966,080 allocated bytes on the evidence volume, including the candidate ZIP for comparison at freeze.
 
+#### Rolling predecessor and worker package scope
+
+The `native/write-data/saves/mir-base-successor.zip` member of the sealed Factorio 2.0 archive rehashed to `4C8A1895B496497FC0340D52C936CE210AE371696F78BB747C4D36DDF02DAA87`. Its saved mod roster reports Factorio 2.0.77 and MIR 5.0.20042. The archive records both successful cold reads at checksum `76306770`. The save was inspected in memory and remains in the sealed archive for the next rolling upgrade.
+
+Aero 15X compared the ordered package projections for published 5.0.42 and the worker-retirement change at `cc6e51377011287b1425581137cdda248efe9852`. All 17 member inventories and edition metadata matched. The sole changed member was `runtime/worker_robot_storage.lua` in the Factorio 2.0 and 2.1 ZIPs. The other 15 projections matched byte for byte before a version bump. The existing full-pair, price, queue and no-write guards still govern the worker transition. The exact affected native replays supply the new release verdicts. [Worker-retirement correction](https://github.com/Julesc013/more-infinite-research/pull/3052)
+
 ### Direct upgrades to published 5.0.40 on Factorio 2.0
 
 Gunmetal passed protected Base upgrades on Factorio 2.0.77 from MIR 4.7.3, 5.0.37, 5.0.38 and 5.0.39 to published ZIP `758A62057AF67190ECDBB9DD1823696632C7B6AB14029227A8C3C0EE9C40AD29`. Each successor retained the five +10% recipe bonuses, 675-unit worker price, parked processing-unit work, active braking progress and ordered queue. Both cold loads agreed for each successor. The original saves and restored library matched their input hashes. [Freeze and native comparison](https://github.com/Julesc013/more-infinite-research/pull/3004)
