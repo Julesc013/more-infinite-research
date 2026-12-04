@@ -15,6 +15,7 @@ local MAX_NATIVE_EFFECT_SCAN = 1024
 local INFINITE_MAX_LEVEL = 4294967295
 local SEARCH_LABEL_SEPARATOR = "\31"
 local SHARP_S = "\195\159"
+local UPPER_SHARP_S = "\225\186\158"
 local PRODUCTIVITY_HEADROOM_EPSILON = 0.000000001
 
 local function finite_number(value)
@@ -48,6 +49,10 @@ end
 -- spelling keeps the existing German full-fold search expectation narrow.
 function M.search_text(value, context)
   if type(value) ~= "string" then return nil end
+  -- Factorio can transliterate sharp S to a single s. Preserve the
+  -- Library's German spelling before handing the text to the engine.
+  if value:find(SHARP_S, 1, true) then value = value:gsub(SHARP_S, "ss") end
+  if value:find(UPPER_SHARP_S, 1, true) then value = value:gsub(UPPER_SHARP_S, "ss") end
   local normalizer = type(context) == "table" and context.search_normalizer or nil
   if type(normalizer) == "function" then
     local ok, normalized = pcall(normalizer, value)
