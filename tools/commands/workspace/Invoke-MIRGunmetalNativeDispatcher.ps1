@@ -1173,40 +1173,88 @@ function Withdraw-MIRGunmetalDispatcherPending {
 function Replace-MIRGunmetalDispatcherHeldSuccessor {
   param([Parameter(Mandatory)]$BasePolicy,[Parameter(Mandatory)][string]$SuccessorPolicyPath,[Parameter(Mandatory)][string]$DispositionReference)
   if([string]::IsNullOrWhiteSpace($DispositionReference)-or$DispositionReference.Length-gt1024){throw '[mir-gunmetal-dispatcher-disposition-reference]'}
-  $successor=Get-MIRGunmetalDispatcherPolicy -Path $SuccessorPolicyPath
+  $successor = Get-MIRGunmetalDispatcherPolicy -Path $SuccessorPolicyPath
+  Assert-MIRGunmetalDispatcherSchedulingIdentity -Base $BasePolicy -Candidate $successor
+  $id = $successor.approval.request_id
+  $receiptPath = Join-Path (Get-MIRGunmetalDispatcherRequestDirectory -Policy $BasePolicy -RequestId $id) 'held-disposition.json'
+  $holdPath = Join-Path $BasePolicy.spool 'state/hold.json'
   New-MIRGunmetalDispatcherDirectories -Policy $BasePolicy
   $lock=Enter-MIRGunmetalDispatcherLock -Policy $BasePolicy;if($null-eq$lock){return [pscustomobject]@{status='busy';side_effects='none'}}
   try {
-    $hold=Get-MIRGunmetalDispatcherStateRecord -Policy $BasePolicy -Name hold
-    $pending=Get-MIRGunmetalDispatcherPending -Policy $BasePolicy
-    if($null-eq$hold-or$null-eq$pending){throw '[mir-gunmetal-dispatcher-held-successor-required]'}
-    if($successor.approval.request_id-ceq$hold.predecessor_request_id){throw '[mir-gunmetal-dispatcher-held-request-not-distinct]'}
-    $samePending=($successor.approval.request_id-ceq$pending.pending.request_id)
-    if($samePending) {
-      # A disposition can release the exact already-held immutable request. A
-      # matching ID with different policy bytes is never an amendment: it is a
-      # collision and must be submitted as a distinct reviewed successor.
-      if((Get-MIRGunmetalDispatcherSha256 $successor.path) -cne $pending.snapshot.request.policy_sha256){throw '[mir-gunmetal-dispatcher-held-snapshot-policy-mismatch]'}
-      $snapshot=[pscustomobject]@{request_id=$pending.snapshot.request.request_id;policy_sha256=$pending.snapshot.request.policy_sha256;path=(Join-Path (Get-MIRGunmetalDispatcherRequestDirectory -Policy $BasePolicy -RequestId $pending.snapshot.request.request_id) 'request.json')}
-    } else {
-      if($successor.approval.packet_sha256-ceq$hold.predecessor_packet_sha256-and$successor.approval.launcher_sha256-ceq$pending.snapshot.policy.approval.launcher_sha256){throw '[mir-gunmetal-dispatcher-held-unchanged-rerun]'}
-      $snapshot=New-MIRGunmetalDispatcherRequestSnapshot -BasePolicy $BasePolicy -CandidatePolicy $successor -PredecessorRequestId $hold.predecessor_request_id -DispositionReference $DispositionReference
-    }
-    Set-MIRGunmetalDispatcherPending -Policy $BasePolicy -Snapshot $snapshot -PredecessorRequestId $hold.predecessor_request_id -DispositionReference $DispositionReference
-    $holdPath = Join-Path $BasePolicy.spool 'state/hold.json'
-    $archive=Join-Path $BasePolicy.spool ('held/'+$hold.predecessor_request_id+'-'+$snapshot.request_id+'.json')
-    if (Test-Path -LiteralPath $archive) {
-      $archived = Read-MIRGunmetalDispatcherJson -Path $archive -MaximumBytes 65536
-      if ($archived.predecessor_request_id -cne $hold.predecessor_request_id -or $archived.predecessor_packet_sha256 -cne $hold.predecessor_packet_sha256) {
+    $holdFile = if (Test-Path -LiteralPath $holdPath) { Read-MIRGunmetalDispatcherJson -Path $holdPath -IncludeBytes }
+    $receipt = if (Test-Path -LiteralPath $receiptPath) { Read-MIRGunmetalDispatcherJson -Path $receiptPath -MaximumBytes 16384 }
+    if ($null -eq $receipt -and $null -eq $holdFile) { throw '[mir-gunmetal-dispatcher-held-successor-required]' }
+    $predecessor = if ($null -ne $receipt) { $receipt.predecessor_request_id } else { $holdFile.value.predecessor_request_id }
+    $null = Get-MIRGunmetalDispatcherRequestDirectory -Policy $BasePolicy -RequestId $predecessor
+    if ($id -ceq $predecessor) { throw '[mir-gunmetal-dispatcher-held-request-not-distinct]' }
+    $archive = Join-Path $BasePolicy.spool ('held/'+$predecessor+'-'+$id+'.json')
+    $clearHold = $null -ne $holdFile
+    $sideEffects = 'none'
+
+    if ($null -ne $receipt) {
+      $snapshot = Get-MIRGunmetalDispatcherRequestSnapshot -BasePolicy $BasePolicy -RequestId $id
+      if ($receipt.schema -ne 1 -or $receipt.kind -cne 'MIRGunmetalNativeDispatcherHeldDispositionV1' -or
+          $receipt.status -cnotin @('released','replaced') -or $receipt.request_id -cne $id -or
+          $receipt.policy_sha256 -cne $successor.policy_sha256 -or $snapshot.request.policy_sha256 -cne $receipt.policy_sha256 -or
+          $receipt.disposition_reference -cne $DispositionReference) {
+        throw '[mir-gunmetal-dispatcher-held-disposition-identity]'
+      }
+      $archived = Read-MIRGunmetalDispatcherJson -Path $archive -IncludeBytes
+      if ($archived.value.kind -cne 'MIRGunmetalNativeDispatcherHoldV1' -or $archived.value.predecessor_request_id -cne $predecessor -or
+          [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($archived.bytes)) -cne $receipt.hold_sha256) {
         throw '[mir-gunmetal-dispatcher-held-archive-conflict]'
       }
-    } else {
-      # Archive the validated record as written. Parsing JSON timestamps can
-      # normalize their spelling and change the receipt hash.
-      Write-MIRGunmetalDispatcherBytes -Path $archive -Bytes ([IO.File]::ReadAllBytes($holdPath))
+      $clearHold = $clearHold -and $holdFile.value.predecessor_request_id -ceq $predecessor -and $holdFile.value.request_id -ceq $archived.value.request_id
     }
-    Remove-Item -LiteralPath $holdPath -Force
-    return [pscustomobject]@{kind='MIRGunmetalNativeDispatcherHeldDispositionV1';status=$(if($samePending){'released'}else{'replaced'});request_id=$snapshot.request_id;predecessor_request_id=$hold.predecessor_request_id;side_effects=$(if($samePending){'existing immutable successor snapshot was released with an explicit disposition; no launcher was started.'}else{'new immutable successor snapshot and pending pointer only; no launcher was started.'})}
+
+    if ($clearHold) {
+      $hold = $holdFile.value
+      $pending = Get-MIRGunmetalDispatcherPending -Policy $BasePolicy
+      if ($hold.kind -cne 'MIRGunmetalNativeDispatcherHoldV1' -or $null -eq $pending) { throw '[mir-gunmetal-dispatcher-held-successor-required]' }
+      $pointer = $pending.pending
+      $samePending = $pointer.request_id -ceq $id
+      $approved = -not [string]::IsNullOrEmpty($pointer.predecessor_request_id) -or -not [string]::IsNullOrEmpty($pointer.disposition_reference)
+      if ($approved -or $null -ne $receipt) {
+        if (-not $samePending -or $pointer.policy_sha256 -cne $successor.policy_sha256 -or
+            $pointer.predecessor_request_id -cne $predecessor -or $pointer.disposition_reference -cne $DispositionReference) {
+          throw '[mir-gunmetal-dispatcher-held-disposition-identity]'
+        }
+      } elseif ($hold.request_id -cne $pointer.request_id) {
+        throw '[mir-gunmetal-dispatcher-held-disposition-identity]'
+      }
+      $holdHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($holdFile.bytes))
+      $archiveExists = Test-Path -LiteralPath $archive
+      if (($null -ne $receipt -and $receipt.hold_sha256 -cne $holdHash) -or
+          ($archiveExists -and (Get-MIRGunmetalDispatcherSha256 $archive) -cne $holdHash)) {
+        throw '[mir-gunmetal-dispatcher-held-archive-conflict]'
+      }
+      if ($null -eq $receipt) {
+        if ($samePending) {
+          if ($successor.policy_sha256 -cne $pointer.policy_sha256) { throw '[mir-gunmetal-dispatcher-held-snapshot-policy-mismatch]' }
+          $snapshot = $pending.snapshot.request
+        } else {
+          if ($successor.approval.packet_sha256 -ceq $hold.predecessor_packet_sha256 -and $successor.approval.launcher_sha256 -ceq $pending.snapshot.policy.approval.launcher_sha256) {
+            throw '[mir-gunmetal-dispatcher-held-unchanged-rerun]'
+          }
+          $snapshot = New-MIRGunmetalDispatcherRequestSnapshot -BasePolicy $BasePolicy -CandidatePolicy $successor -PredecessorRequestId $predecessor -DispositionReference $DispositionReference
+        }
+        # The pending pointer commits the approval. The hold keeps it from
+        # running until its original bytes and receipt are in durable custody.
+        if (-not $approved) {
+          Set-MIRGunmetalDispatcherPending -Policy $BasePolicy -Snapshot $snapshot -PredecessorRequestId $predecessor -DispositionReference $DispositionReference
+        }
+        if (-not $archiveExists) { Write-MIRGunmetalDispatcherBytes -Path $archive -Bytes $holdFile.bytes }
+        $receipt = [ordered]@{
+          schema=1;kind='MIRGunmetalNativeDispatcherHeldDispositionV1';status=$(if ($samePending) {'released'} else {'replaced'})
+          request_id=$id;predecessor_request_id=$predecessor;policy_sha256=$successor.policy_sha256
+          disposition_reference=$DispositionReference;hold_sha256=$holdHash
+        }
+        Write-MIRGunmetalDispatcherJson -Path $receiptPath -Value $receipt -NewOnly
+      }
+      Remove-Item -LiteralPath $holdPath -Force
+      $sideEffects = 'state-only'
+    }
+    return [pscustomobject]@{kind=$receipt.kind;status=$receipt.status;request_id=$id;predecessor_request_id=$predecessor;receipt_path=$receiptPath;side_effects=$sideEffects}
   } finally {$lock.Dispose()}
 }
 
