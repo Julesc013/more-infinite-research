@@ -8844,6 +8844,42 @@
         }
       ]
     },
+    "tagged_library_fixture_intent_review": {
+      "reviewed_on": "2026-12-04",
+      "subject": "CONT-10",
+      "tagged_window": "v5.0.24 through v5.0.39",
+      "reviewed_against": "15a4645bc668ca34376a7bf4ff260e32e86289d7",
+      "fixture_and_profile_paths_absent": 0,
+      "groups": [
+        {
+          "path": "tests/fixtures/library-legacy-settings-search/probe.lua",
+          "historical_tags": ["v5.0.24", "v5.0.35"],
+          "current_blob": "e5505b158484fcecc827f73b4e48223c8083e731",
+          "mapping": "The observer decodes Factorio's decimal-string count parameter and still requires the exact localized caption key, a bounded integer and equality with the full visible options list. The query sequence, saved Research query and foreign-state assertions remain covered, including a mismatched count."
+        },
+        {
+          "path": "tests/fixtures/library-native-input/control.lua",
+          "historical_tags": ["v5.0.24", "v5.0.33", "v5.0.35"],
+          "current_blob": "1df78157080f9b88807ce59e232a39deb007cdad",
+          "mapping": "Exact 5.0.33 engine and mod selections extend the existing deferred-baseline and player-index reuse behavior to those profiles. The observer still requires the actual client roles, joins, retained view and protected world. The added Settings observer uses the same options-search probe."
+        },
+        {
+          "path": "tests/fixtures/library-paired-browser/control.lua",
+          "historical_tags": ["v5.0.24", "v5.0.25", "v5.0.26"],
+          "current_blob": "593b9a28e8aeed3fb6e36022d4230662e234a411",
+          "archive_register": "tests/fixtures/library-paired-browser/candidate-archives.lua",
+          "archive_register_blob": "37dad8792efa8517e89ea04219c75a47dc9e3553",
+          "mapping": "The archive register preserves the earlier candidate identities. The paired shape reader retains the original layout and admits the authored nested filter and list layout. The malformed shape, fixed seed, four profiler actions, screenshot settlement and genuine cold restart controls still exercise both arms."
+        }
+      ],
+      "host_controls": {
+        "source": "641ecbd69aaddd6c8c54ab61ba2d57bd7db54c2f",
+        "url": "https://github.com/Julesc013/more-infinite-research/actions/runs/47292666046/job/144905124442",
+        "methods_passed": 114,
+        "native_execution": false
+      },
+      "native_scope": "The earlier Settings, imported client and paired timing results retain their executed packages and profiles. This review covers the tagged fixture intent. Use the exact client and performance evidence for stable qualification."
+    },
     "replacement_525_native_evidence": {
       "reviewed_on": "2026-11-26",
       "scope": "Apply named exact-package results to existing obligations. Remaining source, test intent and stable qualification stay open.",

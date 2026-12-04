@@ -462,7 +462,7 @@ GitHub's `prerelease` flag is the maturity decision. Select and review it explic
 
 ### Daily release cadence
 
-Aim for one planned GitHub patch a day at 18:00 Australia/Sydney when qualified player changes are ready. Publish urgent fixes as soon as their candidates qualify. Skip the scheduled slot when a larger change needs more time or no candidate is ready. Review the worklist at 18:00 even when nothing ships. The reviewed acceptance of the exact candidate determines whether it ships as a prerelease or stable.
+Use 18:00 Australia/Sydney for the daily worklist review and planned GitHub patch opportunity. Publish each qualified patch when ready. Use two or three patches in 24 hours as a flexible planning pace, with room for additional releases or a day without one. The reviewed acceptance of the exact candidate determines whether it ships as a prerelease or stable.
 
 At the start of the batch, use [the worklist](todo.md) to name the coordinator, the candidate scope, the smallest decisive checks and their owners. Start the longest affected check early enough to leave time for review, publication and download verification. Use the governed Linux runner for required tests and publication, with one active native job and at most one pending job. Use headless Factorio for save and gameplay invariants and a real client for graphical or multiplayer behavior. Reuse exact archives and still-applicable evidence. For a known regression, preserve the failure on the earlier published package and verify the expected behavior on the successor using separate copies of the same protected input.
 
