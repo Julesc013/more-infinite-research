@@ -4,7 +4,7 @@ Date: 2026-12-04
 
   Bugfixes:
 
-    - Verify the full research queue after transferring prepared recipe work on Factorio 2.0 and 2.1.
+    - Verify the full research queue after transferring prepared recipe work on Factorio 2.0.
 
 ---------------------------------------------------------------------------------------------------
 Version: 5.0.38

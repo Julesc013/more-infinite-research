@@ -12,6 +12,6 @@ source_of_truth_for:
   - mir-539-release-notes
 ---
 
-This beta checks the final research queue when transferring prepared recipe work on Factorio 2.0 and 2.1. The upgrade stops if queued research is dropped or reordered during the transfer.
+This beta checks the final research queue when transferring prepared recipe work on Factorio 2.0. The upgrade stops if queued research is dropped or reordered during the transfer.
 
 [Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.39/docs/support.md)

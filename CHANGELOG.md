@@ -8,7 +8,7 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 ### Bugfixes
 
-- Verify the full research queue after transferring prepared recipe work on Factorio 2.0 and 2.1.
+- Verify the full research queue after transferring prepared recipe work on Factorio 2.0.
 
 ## [5.0.38] - 2026-12-04
 

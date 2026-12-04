@@ -16,6 +16,14 @@ source_of_truth_for:
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
 
+## Prepared recipe queue qualification for 5.0.39
+
+The [prepared queue correction](https://github.com/Julesc013/more-infinite-research/pull/2973) reads back the full ordered queue after retiring the old research and restoring paid progress, before writing the new ownership record. Both late omission and late reordering returned success in the old host controls. The revised controls reject each case, and all 97 focused credit tests and required CI checks passed.
+
+The Factorio 2.0.77 replay used the retained prepared copy and helper in the [verified quote-capture archive](#explicit-recipe-quote-export-during-local-preparation). Its execution ZIP `06ED5E25C86C0F6AF4F5586550ABD45052D78BD47798CABA1602528AC6C6C4B0` came from `e636f7272b1dc825975ecaf026cf96fcc167647a`. Stone Wall completed between the two paid levels. Ordinary labs spent 96 and 256 units of each original science pack, the two levels retained their +20% productivity, and both cold loads passed. The restored direct library and protected prepared copy rehashed. Packet `2F7C1AEF58D8ED1E1E108D1B5BF6A0052A5ACDD1B3FEB48CB1036C91540001F0` matched invocation `a2dda70b50414f69a282b51a85c89ffc` and exit zero.
+
+The verified 34-member archive `/mnt/files/mir5-native/mir539-prepared-queue-jules-r01/verified-mir539-paid-queue.zip` rehashed to `A5441A7DEA51B1393A6C905B7887BD30486949C25022BE924BEC409A27ACE945`. Closeout reclaimed 2,985,984 allocated bytes from Gunmetal's home volume and 3,518,464 from its data volume. Independent source review traced the changed call to Factorio 2.0 prepared recipe transfers. Factorio 2.1's Space Age checkpoint admits worker work with an absent recipe source and settles existing recipe holds through a separate path. The release copy narrows the changelog and notes to the affected engine and requires a final member readback against the native execution ZIP.
+
 ## Published 5.0.38 beta
 
 GitHub published MIR 5.0.38 as prerelease `468636417` at 14:09:46 AEDT on 4 December. The annotated `v5.0.38` tag points to `ee64a0c1bae1e558c9cd449c4a4a6460c639b7c4`. Its tree `b1964523e2cd378e89feccc92ab60106bea6f6c9` matches the reviewed source `5ec4dce79c308c9e88ee034966119abd3050ee5f` and checked `dev` at delivery. The four post-merge checks passed and both release-administration probes confirmed the required mutable release settings. [Checked promotion](https://github.com/Julesc013/more-infinite-research/pull/2963)
