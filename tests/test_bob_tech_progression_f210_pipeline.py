@@ -214,7 +214,7 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
         lua = LuaRuntime(unpack_returned_tuples=True)
         lua.execute("package.path = ... .. '/?.lua;' .. package.path", (ROOT / "source").as_posix())
         lua.execute(r"""
-          local checkpoint_path, contracts_path, control_path, recipe_checkpoint_path = ...
+          local checkpoint_path, contracts_path, control_path, recipe_checkpoint_path, native_credits_path = ...
           local mir, helper = "more-infinite-research", "mir-worker-storage-preparation"
           local id = "recipe-prod-research_science_pack_productivity-1"
           local original = {base="2.1.25", ["elevated-rails"]="2.1.25", quality="2.1.25",
@@ -331,6 +331,7 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
                 ignore_tech_cost_multiplier=not quote.count,effects={}}}
           end
           local reader=assert(loadfile(recipe_checkpoint_path,"t",env))()
+          runtime_started=true
           local event={mod_startup_settings_changed=false,mod_changes={[mir]={old_version=original[mir],new_version=active[mir]}}}
           local target={id="f210",distribution_version=active[mir]}
           local function plan() return reader.preflight_q114_old(event,target,function(reason)error(reason,0)end) end
@@ -365,6 +366,7 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
           opponent(function()single.prototype.max_level=2 end,function()single.prototype.max_level=1 end,"single-level holder is not finite")
           opponent(function()marker.quotes={exported[1]}end,function()marker.quotes=exported end,"does not cover")
           marker.q114_phase="current"; assert(plan()==nil);marker.q114_phase="old"
+          runtime_started=false
           active[mir]=original[mir]
           callback{parameter="cancel"};assert(not inspect() and not env.game.tick_paused)
           config_changed{mod_startup_settings_changed=true,mod_changes={}}
@@ -372,10 +374,75 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
           active[mir]="5.0.21046";callback=nil
           assert(loadfile(control_path,"t",env))()
           assert(callback==nil)
+          -- Load the captured helper state on the successor and use the actual
+          -- native credit entry point and shared queue mover. The force double
+          -- supplies the native queue setter's names-to-technology behavior.
+          env.storage[checkpoint.key]=saved;env.game.tick_paused=true
+          local prior_require=env.require
+          env.require=function(name)
+            assert(not runtime_started,"Factorio require is restricted to control-stage loading")
+            if name=="runtime.prepared_recipe_checkpoint" then return reader end
+            if name=="platform.target" then return target end
+            if name=="runtime.catalogue" then return {
+              native_credit_groups=function()return {}end,native_credit_scalars=function()return {}end}end
+            if name=="research.native_credit_definitions" or name=="runtime.native_credit_vectors"
+                or name=="runtime.native_credit_work" then return require(name)end
+            return prior_require(name)
+          end
+          for _,f in ipairs(forces) do
+            local queue=f.research_queue;f.research_queue=nil
+            for _,technology in pairs(f.technologies)do technology.force=f end
+            setmetatable(f,{__index=function(_,key)if key=="research_queue" then return queue end end,
+              __newindex=function(self,key,value)
+                if key=="research_queue" then
+                  queue={};for index,name in ipairs(value)do queue[index]=assert(self.technologies[name])end
+                  self.current_research=queue[1];self.research_progress=0
+                else rawset(self,key,value)end
+              end})
+          end
+          local native_credits=assert(loadfile(native_credits_path,"t",env))()
+          runtime_started=true
+          local admitted=native_credits.preflight_family_transition(event)
+          forces[4].technologies[id].saved_progress=.34
+          local ok,message=pcall(native_credits.on_configuration_changed,event,admitted)
+          assert(not ok and tostring(message):find("detached progress changed",1,true),tostring(message))
+          assert(not env.storage.mir_native_credits)
+          forces[4].technologies[id].saved_progress=.33;unchanged()
+          admitted=native_credits.preflight_family_transition(event)
+          native_credits.on_configuration_changed(event,admitted)
+          local state=assert(env.storage.mir_native_credits)
+          assert(state.q114_handoff.source==saved and native_credits.needs_research_events())
+          assert(not state.prepared[3] and forces[3].technologies[id].enabled)
+          for _,quote in ipairs(exported)do
+            local f=forces[quote.force];local h=f.technologies[contracts.prepared_work_id(id,quote.force,quote.count and 2)]
+            local held=assert(state.prepared[quote.force][id])
+            assert(held.mode=="q114-old-price" and held.level==2 and held.terms[1]==16000
+              and held.native_effects[packs[1]]==.1 and h.enabled and not f.technologies[id].enabled
+              and f.technologies[id].level==2 and f.technologies[id].saved_progress==0)
+          end
+          local first=forces[1].technologies[contracts.prepared_work_id(id,1,2)]
+          local second=forces[2].technologies[contracts.prepared_work_id(id,2,2)]
+          assert(forces[1].research_queue[1]==first and forces[1].research_queue[2]==foreign
+            and forces[1].research_queue[3]==first and forces[1].research_progress==.42 and foreign.saved_progress==.125)
+          assert(forces[2].research_queue[1].name==foreign.name and forces[2].research_queue[2]==second
+            and forces[2].research_queue[3]==second and second.saved_progress==.27 and forces[2].research_progress==.125)
+          assert(#forces[4].research_queue==0 and single.saved_progress==.33)
+          native_credits.on_load();assert(native_credits.needs_research_events())
+          ok,message=pcall(native_credits.on_research_finished,{research=first,by_script=false})
+          assert(not ok and tostring(message):find("current-contract phase",1,true) and forces[1].technologies[id].level==2)
+          ok,message=pcall(native_credits.on_research_finished,{research=foreign,by_script=false})
+          assert(not ok and tostring(message):find("current-contract phase",1,true))
+          local held=state.prepared[1][id]
+          ok,message=pcall(native_credits.on_research_cancelled,{force=forces[1],research={[first.name]=1}})
+          assert(not ok and tostring(message):find("current-contract phase",1,true)
+            and state.prepared[1][id]==held and forces[1].research_queue[3]==first and forces[1].research_progress==.42)
+          ok,message=pcall(native_credits.preflight_family_transition,{})
+          assert(not ok and tostring(message):find("current-contract phase",1,true) and state.q114_handoff)
         """, (ROOT / "source/research/worker_storage_checkpoint.lua").as_posix(),
             (ROOT / "source/research/native_credit_contracts.lua").as_posix(),
             (ROOT / "tools/worker_storage_preparation.lua").as_posix(),
-            (ROOT / "source/runtime/prepared_recipe_checkpoint.lua").as_posix())
+            (ROOT / "source/runtime/prepared_recipe_checkpoint.lua").as_posix(),
+            (ROOT / "source/runtime/native_credits.lua").as_posix())
 
     def test_configured_time_cost_and_effect_preserve_the_native_science_choice(self):
         for case in ("q005", "q113", "q114"):

@@ -2,9 +2,16 @@
 local mod_data = prototypes and prototypes.mod_data
 local prepared_recipe_work = mod_data and mod_data["mir-prepared-recipe-work"]
 local credit_contracts = prepared_recipe_work and require("research.native_credit_contracts")
+local q114_source = prepared_recipe_work and prepared_recipe_work.data.q114_phase
+  and require("compatibility.bob_core_selection").q114_source
 local checkpoint = require("research.worker_storage_checkpoint")
+local queue = require("research.native_research_queue")
 local work_terms = checkpoint.work_terms
 local M = {}
+
+function M.q114_phase()
+  return prepared_recipe_work and prepared_recipe_work.data.q114_phase
+end
 
 function M.plan(saved, row, force, equal, require_frame, old_q114)
   if not prepared_recipe_work then return end
@@ -56,7 +63,8 @@ function M.plan(saved, row, force, equal, require_frame, old_q114)
           "prepared recipe transfer requires the original terms of all outstanding levels on " .. force.name .. ": " .. quote.id)
         transfers[quote.id] = {id=quote.id, holder=name, level=quote.level, terms=original.terms,
           current_count=current[1], active=active, parked=parked, queued=queued, effects=history.effects, series=series,
-          includes_current_effects=matching_terms}
+          includes_current_effects=matching_terms, mode=old_q114 and "q114-old-price" or nil,
+          native_effects=old_q114 and history.effects or nil}
       end
     end
   end
@@ -73,11 +81,32 @@ local function same_values(left, right)
   return true
 end
 
+function M.require_q114_effects(prototype, expected, fail)
+  local effects = {}
+  for _, effect in ipairs(prototype.effects or {}) do
+    if effect.type ~= "change-recipe-productivity" or type(effect.recipe) ~= "string"
+        or effects[effect.recipe] ~= nil or type(effect.change) ~= "number" or not (effect.change > 0) then
+      fail("prepared BobTech recipe effect is invalid")
+    end
+    effects[effect.recipe] = effect.change
+  end
+  if not next(effects) or not same_values(effects, expected) then fail("prepared BobTech recipe effects changed") end
+end
+
+function M.require_q114_earnings(force, expected, fail)
+  local bonuses = {}
+  for recipe in pairs(expected) do
+    bonuses[recipe] = force.recipes[recipe] and force.recipes[recipe].productivity_bonus
+    if type(bonuses[recipe]) ~= "number" then fail("prepared BobTech recipe bonus is unavailable") end
+  end
+  if not same_values(bonuses, expected) then fail("prepared BobTech earned bonuses changed on " .. force.name) end
+end
+
 function M.preflight_q114_old(event, target, fail)
   local marker = prepared_recipe_work and prepared_recipe_work.data
   if not marker or marker.q114_phase ~= "old" then return end
   local function require_frame(condition, reason) if not condition then fail(reason) end end
-  local saved = checkpoint.read_q114_preparation(event, target)
+  local saved = checkpoint.read_q114_preparation(event, target, q114_source)
   local id = credit_contracts.q114_old_terms().public
   local history = saved.q114
   local prototype = prototypes.technology[id]
@@ -92,15 +121,7 @@ function M.preflight_q114_old(event, target, fail)
     and same_values(terms.science, history.terms.science) and terms.energy == history.terms.energy
     and terms.formula == history.terms.formula and terms.ignore_price == history.terms.ignore_price,
     "prepared BobTech old public research terms changed")
-  local effects = {}
-  for _, effect in ipairs(prototype.effects or {}) do
-    require_frame(effect.type == "change-recipe-productivity" and type(effect.recipe) == "string"
-      and effects[effect.recipe] == nil and type(effect.change) == "number" and effect.change > 0,
-      "prepared BobTech recipe effect is invalid")
-    effects[effect.recipe] = effect.change
-  end
-  require_frame(next(effects) ~= nil and same_values(effects, history.effects), "prepared BobTech recipe effects changed")
-  local queue = require("research.native_research_queue")
+  M.require_q114_effects(prototype, history.effects, fail)
   local transfers, seen, quoted = {}, {}, {}
   for _, quote in ipairs(marker.quotes) do
     require_frame(type(quote) == "table" and quote.id == id and quote.force and not quoted[quote.force],
@@ -125,12 +146,12 @@ function M.preflight_q114_old(event, target, fail)
       and source.enabled == prior.enabled and source.visible_when_disabled == prior.visible
       and source.saved_progress == prior.saved_progress and checkpoint.valid_progress(prior.saved_progress),
       "prepared BobTech level, flags or detached progress changed on " .. force.name)
-    local bonuses = {}
-    for recipe in pairs(effects) do
-      bonuses[recipe] = force.recipes[recipe] and force.recipes[recipe].productivity_bonus
-      require_frame(type(bonuses[recipe]) == "number", "prepared BobTech recipe bonus is unavailable")
+    require_frame(type(prior.bonuses) == "table" and type(history.effects) == "table", "prepared BobTech bonus record is unavailable")
+    for recipe in pairs(history.effects) do
+      require_frame(type(prior.bonuses[recipe]) == "number", "prepared BobTech recipe bonus is unavailable")
     end
-    require_frame(same_values(bonuses, prior.bonuses), "prepared BobTech earned bonuses changed on " .. force.name)
+    for recipe in pairs(prior.bonuses) do require_frame(history.effects[recipe], "prepared BobTech bonus record contains another recipe") end
+    M.require_q114_earnings(force, prior.bonuses, fail)
     local invested = actual.queued_saved[id] ~= nil or source.saved_progress > 0
     local detached = history.detached[force.index]
     require_frame((detached == nil and (actual.queued_saved[id] ~= nil or source.saved_progress == 0))

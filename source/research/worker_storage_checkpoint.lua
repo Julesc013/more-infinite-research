@@ -257,7 +257,7 @@ end
 
 -- The first BobTech phase must still be the witnessed old selection, with
 -- the only product version transition being the prepared MIR replacement.
-function M.read_q114_preparation(event, target)
+function M.read_q114_preparation(event, target, q114_source)
   local active = script.active_mods
   local changes = type(event) == "table" and event.mod_changes
   local change = type(changes) == "table" and changes[MIR]
@@ -270,7 +270,7 @@ function M.read_q114_preparation(event, target)
     and type(saved) == "table" and saved.purpose == "q114-science-terms" and saved.mir == change.old_version
     and type(saved.source_mods) == "table" and saved.source_mods[MIR] == saved.mir
     and saved.source_mods[M.preparation_mod] == nil
-    and require("compatibility.bob_core_selection").q114_source(saved.source_mods, edition, order)
+    and q114_source(saved.source_mods, edition, order)
     and M.matches_source_selection(active, saved.source_mods),
     "the prepared BobTech science source or startup selection changed")
   for name, row in pairs(changes) do
