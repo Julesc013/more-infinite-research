@@ -908,11 +908,18 @@ function M.select(active_mods, raw, withheld)
   local bob_angel = M.is_bob_angel(active_mods)
   if bob_angel then apply_bob_angel(definitions); profile = "bob-angel-f200" end
   local bob_core, bob_core_delta = M.is_bob_core(active_mods), nil
+  local q114_preparation = target.id == "f210" and type(active_mods) == "table"
+    and active_mods["mir-worker-storage-preparation"] == "0.1.0"
+    and require("research.native_credit_contracts").q114_preparation(active_mods, raw) or nil
+  assert(not q114_preparation or not bob_core and bob_tech_progression == "space-age",
+    "MIR prepared BobTech science terms require the individual Space Age profile")
   if bob_core then
     bob_core_delta = apply_bob_core(definitions)
     profile = "bob-core-f210"
   elseif bob_tech_progression == "space-age" then
-    apply_authored_definitions(definitions, bob_tech.space_age_definition_delta)
+    if not q114_preparation or q114_preparation.q114_phase == "current" then
+      apply_authored_definitions(definitions, bob_tech.space_age_definition_delta)
+    end
   end
   if py.coal then
     definitions, replacement_product_target_families, excluded_product_target_recipes = apply_py_coal(definitions)
@@ -1066,7 +1073,7 @@ function M.select(active_mods, raw, withheld)
   return {profile = profile, definitions = supported_definitions(definitions), continuations = continuations,
     external_continuations = external_continuations,
     worker_storage = next(worker_storage) ~= nil and worker_storage or nil,
-    bob_tech_progression = bob_tech_progression,
+    bob_tech_progression = bob_tech_progression, q114_preparation = q114_preparation,
     native_owners = M.native_owners(active_mods), recipe_patches = recipe_patches,
     k2_imersite = k2so and k2so.imersite or false, sif_retained = sif_retained, native_paid = native_paid,
     k2_imersite_carriers = target.id == "f210" and k2_base,
