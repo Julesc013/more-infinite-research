@@ -122,6 +122,8 @@ script.on_event(defines.events.on_tick,function()
   require_fact(s ~= nil,"missing fixture state")
   local f=game.forces.player
   if s.phase == "pending" then
+    -- Loading the initial seed is not a completed-state cold reload.
+    cold=false
     local parked=game.create_force(PARKED)
     for _,force in ipairs({f,parked}) do
       for _,name in ipairs(SCIENCE) do force.technologies[name].researched=true end
