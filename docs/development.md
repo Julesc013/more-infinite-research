@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: how-to
 owner: mir-maintainers
-last_reviewed: 2026-12-05
+last_reviewed: 2026-12-06
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -340,6 +340,24 @@ On Factorio 2.0.77 with Space Exploration 0.7.57, run the same command against t
 For the verified older-price worker cargo route on Linux, use `v5.0.37` in the sparse checkout command above. Pass `more-infinite-research_5.0.20037.zip` and its SHA-256 from the same release, leaving the original add-on selection intact. Use the generated successor, helper and startup settings together with MIR 5.0.20037. Keep the helper enabled through the remaining paid worker research. [5.0.37 downloads](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.37) · [Ordinary lab and cold-load evidence](progress.md#ordinary-lab-payment-after-5037-space-exploration-recovery)
 
 For the supported Py Coal upgrade, use the same command with the Factorio 2.0 ZIP, checksum and preparation tool from the release that includes Py Coal recovery. Start with the old save and keep the original mod selection and startup settings through the first upgraded save. [Py Coal recovery scope](support.md#preparing-a-py-coal-save)
+
+### Upgrade a BobTech Space Age save in one command
+
+For the MIR 5 BobTech Space Age route, use the tools from the source tag of the release supplying the corrected science-productivity contract, alongside that release's Factorio 2.1 ZIP and matching checksum. If using the sparse checkout procedure above, include the compatibility declarations: `git -C mir-recovery sparse-checkout set tools source/research source/compatibility`. Do not use the 5.0.33 tools for this correction.
+
+Exit Factorio. In the selected source checkout, run the command with PowerShell 7 and Python 3.11 or later. Use the same Factorio 2.1 patch that produced the protected save, a writable directory containing its exact original archives, a separate corrected MIR ZIP, and a fresh output directory. Replace the example paths and checksum with your verified inputs.
+
+```powershell
+& ./tools/Invoke-MIRLegacyPreparation.ps1 `
+  -OriginalSave path/to/untouched-MIR5-save.zip `
+  -FactorioBin path/to/factorio/bin/x64/factorio `
+  -ArchiveLibrary path/to/original-mod-archives `
+  -OutputRoot build/tmp/bobtech-preparation `
+  -UpgradeArchive path/to/more-infinite-research_5.0.21046.zip `
+  -UpgradeArchiveSha256 <sha256 from SHA256SUMS.txt>
+```
+
+The procedure verifies the predecessor save and startup checksums, captures the actual research terms, then runs the old-contract transfer and current-contract handoff in order. A successful result reports `upgraded`, `q114_phases` containing `old` and `current`, `cold_loads` equal to 2, and the `successor_save`, `archive` and `startup_settings` paths. Use those three delivered files with the corrected MIR ZIP and identical remaining mods. The old-phase helper is internal to the command, not a second helper to install. Retain the delivered helper at its exact engine patch until all outstanding old-price research has settled. [Player instructions and scope](support.md#preparing-a-bobtech-space-age-save)
 
 For a prepared Space Age save, keep the original Factorio patch or move from 2.1.24 to 2.1.25 with all five official mods updated together. If an older helper requires 2.1.24 exactly, prepare again from the untouched original with the current command. Keep the original third-party add-ons and worker settings on the first MIR5 load. The worker checkpoint still needs its original research terms, bonuses, progress and queue to agree with the loaded copy.
 

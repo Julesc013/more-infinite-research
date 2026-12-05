@@ -176,6 +176,79 @@ class SaveModChecksumControls(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), original)
         self.assertFalse(output.exists())
 
+    def test_bobtech_preparation_helper_builds_explicit_old_and_current_quote_phases(self):
+        official = ("base", "elevated-rails", "quality", "space-age", "recycler")
+        engine = "2.1.25"
+        versions = dict.fromkeys(official, engine) | {
+            "more-infinite-research": "5.0.21045", "bobtech": "2.1.0", "editor": "0.1.0"}
+        original = b"protected-old-bobtech"
+        self.path.write_bytes(original)
+
+        def proof(selection):
+            return {"engine": engine, "mods": {name: {"version": version, "data_checksum": index}
+                    for index, (name, version) in enumerate(selection.items(), 1)},
+                    "save_sha256": sha256(original).hexdigest(), "factorio_log_sha256": "1" * 64}
+
+        root = "mir-worker-storage-preparation_0.1.0"
+        with patch("build_worker_storage_preparation.inspect_save", return_value=proof(versions)):
+            captured = build(self.path, None, self.path.with_name("bobtech-capture"), verify_at_startup=True)
+        with zipfile.ZipFile(captured["archive"]) as package:
+            self.assertNotIn(f"{root}/data.lua", package.namelist())
+            self.assertIn(f"{root}/compatibility/bob_core_selection.lua", package.namelist())
+            info = json.loads(package.read(f"{root}/info.json"))
+            self.assertEqual("2.1", info["factorio_version"])
+            self.assertIn("more-infinite-research >= 5.0.21045", info["dependencies"])
+            self.assertIn("bobtech = 2.1.0", info["dependencies"])
+        quote_path = self.path.with_name("q114-quotes.json")
+        old = ["automation-science-pack", "logistic-science-pack", "chemical-science-pack",
+               "production-science-pack", "military-science-pack", "utility-science-pack",
+               "space-science-pack", "agricultural-science-pack", "metallurgic-science-pack",
+               "electromagnetic-science-pack", "cryogenic-science-pack", "promethium-science-pack"]
+        quote_path.write_text(json.dumps([{
+            "force": 1, "id": "recipe-prod-research_science_pack_productivity-1", "level": 2,
+            "terms": [16000, 7200] + [entry for pack in old for entry in (pack, 1)],
+            "count": 2, "formula": "8000*2^(L-1)", "ignore_price": False, "multiplier": 1}]))
+        rows = {}
+        with patch("build_worker_storage_preparation.verify_save_log", return_value=proof(versions)) as verifier:
+            for phase in ("old", "current"):
+                built = build(self.path, None, self.path.with_name("bobtech-" + phase),
+                              factorio_log=self.path, recipe_work=quote_path, q114_phase=phase)
+                with zipfile.ZipFile(built["archive"]) as package:
+                    version = "0.1.0" if phase == "old" else "0.1.1"
+                    phase_root = f"mir-worker-storage-preparation_{version}"
+                    self.assertEqual(f"{phase_root}.zip", Path(built["archive"]).name)
+                    self.assertEqual(version, json.loads(package.read(f"{phase_root}/info.json"))["version"])
+                    body = package.read(f"{phase_root}/data.lua").decode()
+                    self.assertIn(f'q114_phase="{phase}",quotes=', body)
+                    self.assertIn('== "f210"', body)
+                    self.assertIn("count=2", body)
+                    rows[phase] = body.replace(f'q114_phase="{phase}"', 'q114_phase="phase"')
+                verifier.assert_called_with(self.path, self.path, with_preparation=True)
+            self.assertEqual(rows["old"], rows["current"])
+            quote_path.write_text("[]")
+            for phase, version in (("old", "0.1.0"), ("current", "0.1.1")):
+                built = build(self.path, None, self.path.with_name("bobtech-empty-" + phase),
+                              factorio_log=self.path, recipe_work=quote_path, q114_phase=phase)
+                with zipfile.ZipFile(built["archive"]) as package:
+                    body = package.read(f"mir-worker-storage-preparation_{version}/data.lua").decode()
+                    self.assertIn(f'q114_phase="{phase}",quotes={{}}', body)
+            with self.assertRaisesRegex(ValueError, "explicit old/current"):
+                build(self.path, None, self.path.with_name("refused"), factorio_log=self.path, recipe_work=quote_path)
+            with self.assertRaisesRegex(ValueError, "requires the verified old quote"):
+                build(self.path, None, self.path.with_name("refused"), factorio_log=self.path, q114_phase="old")
+        for change in ({"more-infinite-research": "5.0.21046"}, {"bobtech": ""}, {"quality": "2.1.24"},
+                       {"angelssmelting": "2.1.0"}, {"Krastorio2": "2.1.0"},
+                       {"space-exploration": "0.7.0"}, {"Krastorio2-spaced-out": "2.0.0"},
+                       {"pycoalprocessing": "3.0.0"}, dict.fromkeys(
+                           ("boblibrary", "bobores", "bobplates", "bobelectronics"), "2.1.0")):
+            with self.subTest(change=change), patch("build_worker_storage_preparation.verify_save_log",
+                    return_value=proof(versions | change)):
+                with self.assertRaisesRegex(ValueError, "exact MIR5 F210 predecessor"):
+                    build(self.path, None, self.path.with_name("refused"), factorio_log=self.path,
+                          recipe_work=quote_path, q114_phase="old")
+        self.assertEqual(original, self.path.read_bytes())
+        self.assertFalse(self.path.with_name("refused").exists())
+
     def test_factorio_21_preparation_builder_pins_the_official_space_age_predecessor(self):
         official = ("base", "elevated-rails", "quality", "space-age", "recycler")
         witness_path = self.path.with_name("witness.json")
@@ -413,6 +486,7 @@ class SaveModChecksumControls(unittest.TestCase):
         ps_library.mkdir(parents=True)
         for name in ("tools/read_save_mod_checksums.py", "tools/read_mod_settings_dat.py", "tools/write_mod_settings_dat.py",
                      "tools/build_worker_storage_preparation.py", "tools/worker_storage_preparation.lua", "source/LICENSE",
+                     "source/compatibility/bob_core_selection.lua",
                      "source/research/worker_storage_checkpoint.lua", "source/research/worker_storage_contract.lua",
                      "source/research/native_research_queue.lua", "source/research/native_credit_contracts.lua"):
             target = root / name
@@ -444,14 +518,68 @@ class SaveModChecksumControls(unittest.TestCase):
         (root / "successor.log").write_bytes(
             (root / "matching-checksum.log").read_bytes().replace(b"4.7.20002", b"5.0.20033")
             + b"   3.001 Hosting game at IP ADDR:({127.0.0.1:12345})\n")
+        # Independent F210 predecessor and both distinct native successor
+        # rosters. The child double supplies files/logs, not candidate logic.
+        q_versions = dict.fromkeys(("base", "elevated-rails", "quality", "space-age", "recycler"), "2.1.23") | {
+            "more-infinite-research": "5.0.21045", "bobtech": "2.1.0", "editor": "0.1.0"}
+        q_witness = {name: (version, index) for index, (name, version) in enumerate(q_versions.items(), 1)}
+        q_capture = q_witness | {"mir-worker-storage-preparation": ("0.1.0", 0)}
+        q_old = q_capture | {"more-infinite-research": ("5.0.21046", 81), "mir-worker-storage-preparation": ("0.1.0", 13)}
+        q_current = q_old | {"mir-worker-storage-preparation": ("0.1.1", 14)}
+
+        def write_q_save(filename, witness):
+            rows = bytearray()
+            for name, (version, checksum) in witness.items():
+                rows.extend(bytes((len(name),)) + name.encode("ascii"))
+                for number in map(int, version.split(".")):
+                    rows.extend(bytes((number,)) if number < 255 else b"\xff" + struct.pack("<H", number))
+                rows.extend(struct.pack("<I", checksum))
+            header = struct.pack("<4H", 2, 1, 23, 2) + HEADER[8:]
+            with zipfile.ZipFile(root / filename, "w") as archive:
+                archive.writestr("q114/level.dat0", zlib.compress(header + bytes((len(witness),)) + rows + STOCK + SAVED_STARTUP))
+                archive.writestr("q114/script.dat", filename.encode("ascii"))
+
+        def write_q_log(filename, witness, marker="", script_only=False):
+            lines = ["0.000 2026-12-05; Factorio 2.1.23 (build 1, linux64, headless, space-age)"]
+            lines.extend(f"1.000 Loading mod {name} {version} (data.lua)" for name, (version, _) in witness.items()
+                         if not (script_only and name == "mir-worker-storage-preparation"))
+            lines.extend(f"2.000 Checksum of {name}: {checksum}" for name, (_, checksum) in witness.items())
+            lines.extend([marker, "3.000 Starting RCON interface", "3.001 Hosting game at IP ADDR:({127.0.0.1:12345})"])
+            (root / filename).write_text("\n".join(lines) + "\n", encoding="ascii")
+
+        write_q_save("q114-protected.zip", q_witness)
+        write_q_save("q114-captured.zip", q_capture)
+        write_q_save("q114-old.zip", q_old)
+        write_q_save("q114-current.zip", q_current)
+        write_q_save("q114-wrong-roster.zip", q_current | {"mir-worker-storage-preparation": ("0.1.0", 14)})
+        write_q_log("q114-capture.log", q_capture, script_only=True)
+        write_q_log("q114-old.log", q_old, "[MIR BobTech preparation] Old-contract handoff verified and frozen.")
+        write_q_log("q114-current.log", q_current, "[MIR BobTech preparation] Current-contract handoff verified.")
+        write_q_log("q114-cold.log", q_current)
+        q_candidate = root / "more-infinite-research_5.0.21046.zip"
+        with zipfile.ZipFile(q_candidate, "w") as archive:
+            archive.writestr("more-infinite-research_5.0.21046/info.json", json.dumps({
+                "name": "more-infinite-research", "version": "5.0.21046", "factorio_version": "2.1"}))
+        q_candidate_hash = sha256(q_candidate.read_bytes()).hexdigest()
+        q_original = (root / "q114-protected.zip").read_bytes()
+        q_packs = ["automation-science-pack", "logistic-science-pack", "chemical-science-pack", "production-science-pack",
+                   "military-science-pack", "utility-science-pack", "space-science-pack", "agricultural-science-pack",
+                   "metallurgic-science-pack", "electromagnetic-science-pack", "cryogenic-science-pack", "promethium-science-pack"]
+        (root / "q114-quotes.json").write_text(json.dumps([{
+            "force": 1, "id": "recipe-prod-research_science_pack_productivity-1", "level": 2,
+            "terms": [16000, 7200] + [entry for pack in q_packs for entry in (pack, 1)],
+            "count": 2, "formula": "8000*2^(L-1)", "ignore_price": False, "multiplier": 1}]), encoding="utf-8")
         prepared_bytes = (root / "sample-prepared.zip").read_bytes()
         (root / "corrupt-save.zip").write_bytes(prepared_bytes.replace(b"fixture script state", b"fixture script statu", 1))
         with zipfile.ZipFile(root / "missing-script.zip", "w") as archive:
             archive.writestr("prepared/level.dat0", zlib.compress(prepared_header + SAVED_STARTUP))
         (ps_library / "LoopbackRcon.ps1").write_text(r"""
 function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands) {
-    if($Commands.Count -ne 1 -or $Commands[0] -cnotin @('/mir-prepare-legacy-worker prepare','/save mir-prepared','/save mir-upgraded')){
+    if($Commands.Count -ne 1 -or $Commands[0] -cnotin @('/mir-prepare-legacy-worker prepare','/save mir-prepared','/save mir-old-phase','/save mir-upgraded')){
         throw 'unexpected preparation command'
+    }
+    if($env:MIR_TEST_RCON_LOG){
+        Add-Content -LiteralPath $env:MIR_TEST_RCON_LOG -Value $Commands[0]
     }
 }
 """, encoding="utf-8")
@@ -459,6 +587,8 @@ function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands) {
         engine = engine_root / "bin/x64/factorio"
         engine.parent.mkdir(parents=True)
         engine.touch()
+        q_engine = engine.with_name("factorio21")
+        q_engine.touch()
         (engine_root / "data").mkdir()
         (engine_root / "data/server-settings.example.json").write_text("{}", encoding="utf-8")
         (ps_library / "DirectLibraryStartupMeasurement.ps1").write_text(r"""
@@ -475,7 +605,9 @@ function Get-MIRImmutableInputSha256($Path) {
     }
     (Get-FileHash -LiteralPath $Path).Hash
 }
-function Get-MIRDirectLibraryStartupEngineIdentity($FactorioBin,$EngineDataDirectory) { @{base_version='2.0.77'} }
+function Get-MIRDirectLibraryStartupEngineIdentity($FactorioBin,$EngineDataDirectory) {
+    @{base_version=if((Split-Path -Leaf $FactorioBin) -ceq 'factorio21'){'2.1.23'}else{'2.0.77'}}
+}
 function New-MIRNativeProbeResourceContext($RepoRoot,$OutputRoot,[switch]$UseExactOutputRoot,
     $ExpectedPeakMemoryMiB,$MaxNewOutputMiB,$LibraryRoot,$LinuxStoragePlanPath,$LinuxStoragePlanSha256) {
     switch (Split-Path -Leaf $LibraryRoot) {
@@ -500,6 +632,10 @@ function Get-MIRDirectLibraryStartupArchiveHashes($LibraryDirectory,$EngineDataD
     if ((Split-Path -Leaf $LibraryDirectory) -ceq 'missing') {
         throw 'test required archive missing'
     }
+    if((Split-Path -Leaf $LibraryDirectory) -like 'q114-*'){
+        $leaf='more-infinite-research_5.0.21045.zip'
+        return @{$leaf=(Get-FileHash -LiteralPath (Join-Path $LibraryDirectory $leaf)).Hash}
+    }
     @{}
 }
 function Assert-MIRLibraryIdle {
@@ -517,7 +653,7 @@ function Start-MIRLibraryActivation($LibraryDirectory,$EngineDataDirectory,$Prof
     Assert-MIRLibraryIdle
     $control=Join-Path $LibraryDirectory 'mod-list.json'
     $before=if(Test-Path -LiteralPath $control){[IO.File]::ReadAllText($control)}else{$null}
-    if((Split-Path -Leaf $LibraryDirectory) -like 'upgrade-*'){[IO.File]::WriteAllText($control,'active profile')}
+    if((Split-Path -Leaf $LibraryDirectory) -like 'upgrade-*' -or (Split-Path -Leaf $LibraryDirectory) -like 'q114-*'){[IO.File]::WriteAllText($control,'active profile')}
     @{control=$control;before=$before}
 }
 function Add-MIRNativeProbeLibraryActivation($Context,$Activation) {}
@@ -529,6 +665,78 @@ function Complete-MIRLibraryActivation($Activation) {
 }
 function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$TimeoutSeconds,$CompletionPredicate) {
     $phase=Split-Path -Leaf (Split-Path -Parent $Arguments[1])
+    $case=Split-Path -Leaf $library
+    if($case -like 'q114-*'){
+        $directory=Join-Path $Context.root $phase
+        $selection=Get-Content -Raw -LiteralPath (Join-Path $directory 'profile.json') | ConvertFrom-Json -AsHashtable
+        $helperVersion=if($phase -cin @('prepare','old-phase')){'0.1.0'}else{'0.1.1'}
+        $mir=if($phase -ceq 'prepare'){'5.0.21045'}else{'5.0.21046'}
+        $mirLeaf="more-infinite-research_$mir.zip"
+        $helperLeaf="mir-worker-storage-preparation_$helperVersion.zip"
+        if(($selection.mods | Where-Object name -CEQ 'more-infinite-research').version -cne $mir -or
+           ($selection.mods | Where-Object name -CEQ 'mir-worker-storage-preparation').version -cne $helperVersion -or
+           $selection.archive_sha256.Count -ne 2 -or
+           $selection.archive_sha256[$mirLeaf] -cne (Get-FileHash -LiteralPath (Join-Path $library $mirLeaf)).Hash -or
+           $selection.archive_sha256[$helperLeaf] -cne (Get-FileHash -LiteralPath (Join-Path $library $helperLeaf)).Hash){
+            throw 'incorrect phase profile'
+        }
+        if($helperVersion -ceq '0.1.1' -and (Test-Path -LiteralPath (Join-Path $library 'mir-worker-storage-preparation_0.1.0.zip'))){
+            throw 'old helper still installed during current phase'
+        }
+        $input= $Arguments[[Array]::IndexOf($Arguments,'--start-server')+1]
+        $fixtureInput=switch($phase){
+            'prepare'{'q114-protected.zip'}
+            'old-phase'{'q114-captured.zip'}
+            'upgrade'{'q114-old.zip'}
+            default{'q114-current.zip'}
+        }
+        if((Get-FileHash -LiteralPath $input).Hash -cne (Get-FileHash -LiteralPath (Join-Path $repo $fixtureInput)).Hash){
+            throw 'incorrect phase input'
+        }
+        $logFile=Join-Path $directory 'factorio-current.log'
+        $fixtureLog=switch($phase){'prepare'{'q114-capture.log'} 'old-phase'{'q114-old.log'} 'upgrade'{'q114-current.log'} default{'q114-cold.log'}}
+        [IO.File]::Copy((Join-Path $repo $fixtureLog),$logFile,$false)
+        if(($phase -ceq 'old-phase' -and $case -ceq 'q114-missing-old-marker') -or
+           ($phase -ceq 'upgrade' -and $case -ceq 'q114-missing-current-marker')){
+            $text=[IO.File]::ReadAllText($logFile) -replace '(?m)^\[MIR BobTech preparation\].*\r?\n',''
+            [IO.File]::WriteAllText($logFile,$text)
+            if(& $CompletionPredicate){throw 'missing phase marker accepted'}
+            throw 'test required phase marker missing'
+        }
+        if($phase -cin @('cold1','cold2')){
+            if(-not (& $CompletionPredicate)){throw 'BobTech cold load not accepted'}
+            if($phase -ceq 'cold2'){
+                if($case -ceq 'q114-tampered-helper'){
+                    [IO.File]::WriteAllText((Join-Path $library $helperLeaf),'changed helper')
+                }
+                if($case -ceq 'q114-changed-delivery'){
+                    [IO.File]::WriteAllText((Join-Path $Context.root "successor-helper/$helperLeaf"),'changed delivered helper')
+                }
+            }
+            return
+        }
+        if($phase -ceq 'prepare'){
+            if(& $CompletionPredicate){throw 'BobTech capture ended before command'}
+            $quoteDir=Join-Path $directory 'script-output'
+            [void][IO.Directory]::CreateDirectory($quoteDir)
+            $quote=if($case -ceq 'q114-empty'){'[]'}else{[IO.File]::ReadAllText((Join-Path $repo 'q114-quotes.json'))}
+            Set-Content -LiteralPath (Join-Path $quoteDir 'mir-prepared-recipe-work.json') -Value $quote
+            Add-Content -LiteralPath $logFile -Value 'BobTech science terms recorded.'
+        }
+        if(& $CompletionPredicate){throw 'BobTech phase ended before save'}
+        $fixtureSave=switch($phase){'prepare'{'q114-captured.zip'} 'old-phase'{'q114-old.zip'} default{
+            if($case -ceq 'q114-wrong-roster'){'q114-wrong-roster.zip'}else{'q114-current.zip'}
+        }}
+        $saveName=switch($phase){'prepare'{'mir-prepared'} 'old-phase'{'mir-old-phase'} default{'mir-upgraded'}}
+        $save=Join-Path $directory "saves/$saveName.zip"
+        [IO.File]::Copy((Join-Path $repo $fixtureSave),$save,$false)
+        $target=(Join-Path (Split-Path -Parent $save) $saveName).Replace('\','/')
+        Add-Content -LiteralPath $logFile -Value "   3.040 Info AppManager.cpp:416: Saving game as $target"
+        if(& $CompletionPredicate){throw 'BobTech accepted incomplete save'}
+        Add-Content -LiteralPath $logFile -Value '   3.050 Info AppManagerStates.cpp:2111: Saving finished'
+        if(-not (& $CompletionPredicate)){throw 'BobTech phase save not accepted'}
+        return
+    }
     if($phase -cin @('upgrade','cold1','cold2')){
         $logFile=Join-Path $Context.root "$phase/factorio-current.log"
         [IO.File]::Copy((Join-Path $repo 'successor.log'),$logFile,$false)
@@ -794,6 +1002,94 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                 self.assertTrue((output / "library-restored.txt").is_file())
                 self.assertFalse(list(output.glob("mir-worker-storage-preparation_*.zip")))
                 self.assertFalse(list(archives.glob("mir-worker-storage-preparation_*.zip")))
+
+        for case in ("q114-success", "q114-empty", "q114-missing-old-marker", "q114-missing-current-marker",
+                     "q114-wrong-roster", "q114-tampered-helper", "q114-changed-delivery", "q114-occupied-current"):
+            with self.subTest(case=case):
+                archives = root / case
+                archives.mkdir()
+                predecessor = archives / "more-infinite-research_5.0.21045.zip"
+                predecessor.write_bytes(b"protected predecessor archive")
+                control = archives / "mod-list.json"
+                control.write_text("original controls", encoding="utf-8")
+                installed_current = archives / "mir-worker-storage-preparation_0.1.1.zip"
+                if case == "q114-occupied-current":
+                    installed_current.write_bytes(b"archive owned by another caller")
+                output = root / f"output-{case}"
+                commands_log = output / "rcon-commands.txt"
+                command = [pwsh, "-NoProfile", "-File", str(ROOT / "tools/Invoke-MIRLegacyPreparation.ps1"),
+                           "-OriginalSave", str(root / "q114-protected.zip"), "-FactorioBin", str(q_engine),
+                           "-ArchiveLibrary", str(archives), "-OutputRoot", str(output), "-RepoRoot", str(root),
+                           "-Python", sys.executable, "-UpgradeArchive", str(q_candidate), "-UpgradeArchiveSha256", q_candidate_hash]
+                result = subprocess.run(command, env=dict(os.environ, MIR_TEST_RCON_LOG=str(commands_log)),
+                                        capture_output=True, text=True, timeout=45)
+                self.assertEqual(q_original, (root / "q114-protected.zip").read_bytes())
+                self.assertEqual(q_candidate_hash, sha256(q_candidate.read_bytes()).hexdigest())
+                self.assertEqual(predecessor.read_bytes(), b"protected predecessor archive")
+                self.assertEqual(control.read_text(), "original controls")
+                self.assertFalse((output / "protected-copy.zip").exists())
+                self.assertFalse((archives / q_candidate.name).exists())
+                self.assertFalse((archives / "mir-worker-storage-preparation_0.1.0.zip").exists())
+                if case == "q114-occupied-current":
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("current-contract helper filename is occupied", result.stderr)
+                    self.assertEqual(installed_current.read_bytes(), b"archive owned by another caller")
+                    self.assertFalse(commands_log.exists())
+                    self.assertFalse((output / "prepare").exists())
+                    continue
+                prepared = output / "prepare/saves/mir-prepared.zip"
+                old_save = output / "old-phase/saves/mir-old-phase.zip"
+                old_helper = output / "old-phase-helper/mir-worker-storage-preparation_0.1.0.zip"
+                capture_helper = output / "mir-worker-storage-preparation_0.1.0.zip"
+                final_save = output / "upgrade/saves/mir-upgraded.zip"
+                final_helper = output / "successor-helper/mir-worker-storage-preparation_0.1.1.zip"
+                self.assertEqual(prepared.read_bytes(), (root / "q114-captured.zip").read_bytes(), result.stderr)
+                self.assertTrue((output / "library-restored.txt").is_file())
+                self.assertTrue(final_helper.is_file())
+                expected = ["/mir-prepare-legacy-worker prepare", "/save mir-prepared", "/save mir-old-phase", "/save mir-upgraded"]
+                if case == "q114-missing-old-marker":
+                    expected = expected[:2]
+                elif case == "q114-missing-current-marker":
+                    expected = expected[:3]
+                self.assertEqual(commands_log.read_text().splitlines(), expected, result.stderr)
+                if case in ("q114-success", "q114-empty"):
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    receipt = json.loads(result.stdout)
+                    self.assertEqual(receipt["status"], "upgraded")
+                    self.assertEqual(receipt["q114_phases"], ["old", "current"])
+                    self.assertEqual(receipt["cold_loads"], 2)
+                    self.assertEqual(receipt["old_phase_sha256"], sha256((root / "q114-old.zip").read_bytes()).hexdigest().upper())
+                    self.assertEqual(receipt["successor_sha256"], sha256(final_save.read_bytes()).hexdigest().upper())
+                    self.assertEqual(Path(receipt["archive"]), final_helper)
+                    self.assertEqual(receipt["archive_sha256"], sha256(final_helper.read_bytes()).hexdigest().upper())
+                    self.assertEqual(final_save.read_bytes(), (root / "q114-current.zip").read_bytes())
+                    self.assertFalse(old_save.exists())
+                    self.assertFalse(old_helper.exists())
+                    self.assertFalse(capture_helper.exists())
+                    with zipfile.ZipFile(final_helper) as package:
+                        marker = package.read("mir-worker-storage-preparation_0.1.1/data.lua")
+                        self.assertIn(b'q114_phase="current",quotes=', marker)
+                        self.assertIn(b'quotes={}' if case == "q114-empty" else b'count=2', marker)
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(result.stdout.strip())
+                    reason = {"q114-missing-old-marker": "required phase marker missing",
+                              "q114-missing-current-marker": "required phase marker missing",
+                              "q114-wrong-roster": "successor roster changed mir-worker-storage-preparation",
+                              "q114-tampered-helper": "changed before cleanup",
+                              "q114-changed-delivery": "delivered helper or recovered settings changed"}[case]
+                    self.assertIn(reason, result.stderr)
+                    self.assertTrue(capture_helper.is_file())
+                    self.assertTrue(old_helper.is_file())
+                    if case != "q114-missing-old-marker":
+                        self.assertEqual(old_save.read_bytes(), (root / "q114-old.zip").read_bytes())
+                    if case in ("q114-missing-old-marker", "q114-missing-current-marker"):
+                        self.assertFalse(final_save.exists())
+                    self.assertEqual((output / "cold2").exists(), case in ("q114-tampered-helper", "q114-changed-delivery"))
+                if case == "q114-tampered-helper":
+                    self.assertEqual(installed_current.read_bytes(), b"changed helper")
+                else:
+                    self.assertFalse(installed_current.exists())
 
 
 if __name__ == "__main__":
