@@ -1,6 +1,6 @@
 -- Independent published q117/q118 contract; no data-stage changes.
 local CASE, SAVE = "ironclad-native-continuity", "mir5-native-complete"
-local OLD, NEW = "4.7.21003", "5.0.21045"
+local OLD, NEW = "4.7.21003", "5.0.21046"
 local MIR, TARGET, TAIL = "more-infinite-research", "weapon-shooting-speed-7", "stone-wall"
 local FOREIGN = "ironclad-foreign"
 local BASELINE = {bullet=1.5, ["shotgun-shell"]=1.6, ["mortar-bomb"]=3.4, ["cannon-shell"]=2.3, rocket=3.4}
