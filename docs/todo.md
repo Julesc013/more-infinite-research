@@ -161,6 +161,8 @@ Do these as separate reviewed units. One implementation owner, one independent r
 - [ ] **WP-12/13 — Review the host-plan ownership boundary.** Local setup and both CI jobs now share the [exact historical source input list](../tests/historical-source-inputs.json). Keep current commands working, one plan, pinned runtimes, independent expectations, timeouts, output/custody and platform differences explicit.
 
   Gunmetal [deployed and verified the dispatcher reconnect fix](progress.md#installed-native-dispatcher-reconnect-recovery). Black Glass retains the verified rollback policy and installer readback at `E:/mir5-freeze/mir-dispatcher-reconnect-deployment-r01`. The [latest SSH dispatcher readback](progress.md#held-disposition-readback-after-launch-cleanup) verifies the durable receipt after closing the controlled job and retiring its launch files.
+  Black Glass owns the first real primary-checkout package admission integration under WP-12: direct package CLI writes hold the existing guard for ZIP and record creation, account for outstanding reservations and retain failure output. Aero 15X reviews other production writers and unique retained worktree outputs before any additional disposal. Verify the Linux host path; machine-wide quotas and ungoverned writers remain separate.
+
 - [ ] **WP-14 — Tighten touched documentation and atlas generation.** Link current truth once, label old worklists historical and keep exact evidence locators. Verify the atlas's displayed/downloaded revision before claiming live refresh.
 
 ## Stable preparation and continuing work
