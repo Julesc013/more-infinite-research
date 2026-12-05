@@ -321,7 +321,7 @@ Set-Location mir-recovery
 
 ### Run preparation locally
 
-To prepare the copy locally, exit Factorio and run the command below with PowerShell 7 and Python 3.11 or later. On Linux, the command uses `python3` when available. Pass `-Python` to select a specific interpreter. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
+To prepare the copy locally, exit Factorio and run the command below with PowerShell 7 and Python 3.11 or later. On Linux, the command uses `python3` when available. Pass `-Python` to select a specific interpreter. Use the untouched original save, the exact Factorio installation and a writable directory containing the original mod ZIPs. The command accepts the MIR 4.7.20002 and Space Exploration 0.7.57 route on Factorio 2.0.77, and the MIR 4.7.21003 worker route with synchronized Space Age mods on Factorio 2.1.23, 2.1.24 or 2.1.25. Use a fresh output directory under `build/tmp` or `build/p`.
 
 ```powershell
 & ./tools/Invoke-MIRLegacyPreparation.ps1 `
@@ -340,6 +340,12 @@ On Factorio 2.0.77 with Space Exploration 0.7.57, run the same command against t
 For the verified older-price worker cargo route on Linux, use `v5.0.37` in the sparse checkout command above. Pass `more-infinite-research_5.0.20037.zip` and its SHA-256 from the same release, leaving the original add-on selection intact. Use the generated successor, helper and startup settings together with MIR 5.0.20037. Keep the helper enabled through the remaining paid worker research. [5.0.37 downloads](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.37) · [Ordinary lab and cold-load evidence](progress.md#ordinary-lab-payment-after-5037-space-exploration-recovery)
 
 For the supported Py Coal upgrade, use the same command with the Factorio 2.0 ZIP, checksum and preparation tool from the release that includes Py Coal recovery. Start with the old save and keep the original mod selection and startup settings through the first upgraded save. [Py Coal recovery scope](support.md#preparing-a-py-coal-save)
+
+### Upgrade a MIR 4.7 Space Age save in one command
+
+If the direct upgrade reports an unverified add-on predecessor, the worker history needs a witness from the original configuration; an apparently empty loaded worker is not proof that older work was absent. Keep the original save and all its saved mod versions and startup settings. Use the exact same Factorio 2.1.23, 2.1.24 or 2.1.25 engine and synchronized official mods. Obtain the source tools and Factorio 2.1 ZIP and checksum from the release supplying this route (minimum MIR 5.0.47).
+
+Run the [local preparation command](#run-preparation-locally) with the original save and add `-UpgradeArchive path/to/more-infinite-research_5.0.21047.zip` and `-UpgradeArchiveSha256 <sha256 from SHA256SUMS.txt>`, using a fresh output directory. The existing command witnesses every force's worker state under the original archives, opens a separate prepared copy with the corrected MIR, verifies its saved roster/startup settings and checks two cold starts. This does not qualify changing the engine patch or mod selection during that first transfer. The returned helper stays with the upgraded save until outstanding worker work has been settled; check the actual paid research and queue before adopting the copy. Do not force a transfer if the historical and current work contracts differ.
 
 ### Upgrade a BobTech Space Age save in one command
 

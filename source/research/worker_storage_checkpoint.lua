@@ -194,7 +194,7 @@ end
 function M.legacy_preparation_profile(original)
   if type(original) ~= "table" or getmetatable(original) ~= nil or original[M.preparation_mod] ~= nil then return nil end
   if original[MIR] == M.legacy_mir then return M.legacy_recipe_profile(original) end
-  if original[MIR] ~= M.published_space_age_mir or (original.base ~= "2.1.24" and original.base ~= "2.1.25")
+  if original[MIR] ~= M.published_space_age_mir or (original.base ~= "2.1.23" and original.base ~= "2.1.24" and original.base ~= "2.1.25")
       or original["space-exploration"] ~= nil then return nil end
   for name in pairs(SPACE_AGE_ENGINE_MODS) do
     if original[name] ~= original.base then return nil end
