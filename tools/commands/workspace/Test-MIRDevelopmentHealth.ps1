@@ -320,6 +320,15 @@ if ($Mode -in @('AdmitOutput','RecoverOutput')) {
       try { $previous = $reader.ReadToEnd() | ConvertFrom-Json -AsHashtable } finally { $reader.Dispose() }
       if ($previous.kind -cne 'MIRDevelopmentOutputBatchV1' -or $previous.batch_id -cnotmatch '^[0-9a-f]{32}$' -or
           $previous.allocation -cnotin @('build','dist')) { throw 'Interrupted output ownership record is invalid; preserve it for reviewed recovery.' }
+      foreach ($field in @('current_bytes','planned_bytes','reserved_bytes','allocation_bytes','minimum_free_bytes','controller_pid')) {
+        if (-not $previous.ContainsKey($field) -or $previous[$field] -isnot [long] -or $previous[$field] -lt 0) {
+          throw "Interrupted output ownership record has invalid or missing $field; preserve it for reviewed recovery."
+        }
+      }
+      if ($previous.planned_bytes -le 0 -or $previous.allocation_bytes -le 0 -or $previous.minimum_free_bytes -le 0 -or
+          $previous.controller_pid -le 0 -or ($IsLinux -and [string]::IsNullOrWhiteSpace($previous.mount_identity))) {
+        throw 'Interrupted output ownership record lacks its original admission bounds.'
+      }
       $pendingPath = Get-MIROutputLeasePath $previous.batch_id 'pending.json'
       $writer = Read-MIROutputWriter $previous.batch_id
       $terminal = $null -ne $writer -and $writer.terminal
@@ -401,8 +410,8 @@ if ($Mode -in @('AdmitOutput','RecoverOutput')) {
       if ($ManagedPackageWriter) {
         $batchId = [guid]::NewGuid().ToString('N')
         $batch = @{kind='MIRDevelopmentOutputBatchV1'; batch_id=$batchId; allocation=$kind; mount_identity=$admittedMount;
-          controller_pid=$PID; current_bytes=$usage.bytes; planned_bytes=$PlannedBytes; reserved_bytes=$OutstandingBytes;
-          allocation_bytes=$allocation; minimum_free_bytes=($MinimumFreeMiB * 1MB)}
+          controller_pid=[long]$PID; current_bytes=[long]$usage.bytes; planned_bytes=$PlannedBytes; reserved_bytes=$OutstandingBytes;
+          allocation_bytes=[long]$allocation; minimum_free_bytes=[long]($MinimumFreeMiB * 1MB)}
         $bytes = [Text.Encoding]::UTF8.GetBytes(($batch | ConvertTo-Json -Compress))
         $lock.Position = 0; $lock.Write($bytes, 0, $bytes.Length); $lock.Flush($true)
         $pending = [IO.File]::Open((Get-MIROutputLeasePath $batchId 'pending.json'), 'CreateNew', 'Write', 'None')

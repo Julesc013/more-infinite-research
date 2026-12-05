@@ -510,10 +510,22 @@ $q = $env:MIR_TEST_REQUEST | ConvertFrom-Json
             self.assertFalse(output.exists())
             refused = self._package_cli(script, source, output)
             self.assertNotEqual(refused.returncode, 0)
-            recovered = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(guard),
+            recovery_command = ["pwsh", "-NoProfile", "-NonInteractive", "-File", str(guard),
                 "-RepoRoot", str(root), "-Mode", "RecoverOutput", "-OutputPath", str(output),
                 "-RecoveryBatchId", batch["batch_id"], "-RecoveryReference", "owned controller terminated before callback start",
-                "-AsJson"], capture_output=True, text=True, timeout=15)
+                "-AsJson"]
+            raw_lease = lease.read_bytes()
+            try:
+                incomplete = dict(batch)
+                del incomplete["minimum_free_bytes"]
+                lease.write_text(json.dumps(incomplete), encoding="utf-8")
+                invalid = subprocess.run(recovery_command, capture_output=True, text=True, timeout=15)
+                self.assertNotEqual(invalid.returncode, 0)
+                self.assertIn("invalid or missing minimum_free_bytes", invalid.stderr)
+                self.assertTrue(pending.is_file())
+            finally:
+                lease.write_bytes(raw_lease)
+            recovered = subprocess.run(recovery_command, capture_output=True, text=True, timeout=15)
             self.assertEqual(recovered.returncode, 0, recovered.stderr)
             self.assertFalse(pending.exists())
             self.assertEqual(json.loads(recovered.stdout)["current_bytes"], 0)
