@@ -32,6 +32,7 @@ param(
   # Validate the complete current Linux composition without creating a world,
   # starting a display, activating a client, or claiming a seed result.
   [switch]$ComposeOnly,
+  [AllowNull()][IO.FileStream]$LibraryLock=$null,
   [string]$RepoRoot=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 )
 $ErrorActionPreference='Stop'
@@ -899,6 +900,7 @@ function Invoke-MultiplayerFixturePreparation {
     [string]$LinuxStoragePlanPath,
     [string]$LinuxStoragePlanSha256,
     [string]$LinuxSessionDataRoot,
+    [AllowNull()][IO.FileStream]$LibraryLock=$null,
     [switch]$StandaloneIdentityDiscovery,
     $DiscoveryFixture,
     [scriptblock]$CreateOnlyInvoker
@@ -913,6 +915,7 @@ function Invoke-MultiplayerFixturePreparation {
       ExpectedMIRArchiveSha256=$ExpectedMIRArchiveSha256;ActiveModsObserver='mir-fixture-mir5-active-mods-observer'
       CaseName=$FixtureCase;OutputRoot=$PreparationRoot;CreateOnly=$true;ExpectedPeakMemoryMiB=4096;TimeoutSeconds=180;RepoRoot=$RepoRoot
     }
+    if($null-ne$LibraryLock){$nativeArguments.LibraryLock=$LibraryLock}
     $preparationDataRoot=$PreparationRoot
     if($LinuxStoragePlanPath){
       $nativeArguments.MaxNewOutputMiB=128
@@ -1074,6 +1077,10 @@ $output=Resolve-MIR441RecoveryScratchPath -Path $OutputRoot
 Assert-Session (-not(Test-Path -LiteralPath $output) -or @(Get-ChildItem -LiteralPath $output -Force).Count -eq 0) 'output is not empty'
 $engine=(Resolve-Path -LiteralPath $FactorioBin).Path
 $library=(Resolve-Path -LiteralPath $ArchiveLibrary).Path
+if($null-ne$LibraryLock){
+  Assert-Session (-not $StandaloneIdentityDiscovery) 'standalone identity discovery owns its archive separately'
+  Assert-MIRBorrowedLibraryLock -Lock $LibraryLock -LockPath (Join-Path $library '.mir-library.lock')
+}
 $templateProfile=(Resolve-Path -LiteralPath $ProfilePath).Path
 $profile=$templateProfile
 $selection=Get-Content -LiteralPath $profile -Raw|ConvertFrom-Json -AsHashtable
@@ -1203,7 +1210,8 @@ if($ComposeOnly){
   Assert-MIRDirectLibraryStartupDeclaredInputs -ProfileDefinition $selection -EngineIdentity $engineIdentity -ArchiveHashes $actualHashes -ErrorPrefix 'mir5-multiplayer-compose'
   $layout=New-MultiplayerSessionLayout -Context $resources -EngineData $engineData -Target $target -StandaloneClientNames:$false
   $writeStoragePolicy=if($resources.PSObject.Properties['policy']){$resources.policy}else{$null}
-  $leasePath=Join-Path $library '.mir-library.lock';$lease=[IO.File]::Open($leasePath,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+  $ownsLease=$null-eq$LibraryLock
+  $lease=if($ownsLease){[IO.File]::Open((Join-Path $library '.mir-library.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}else{$LibraryLock}
   $record=$null;$activation=$null
   try{
     try{
@@ -1230,12 +1238,12 @@ if($ComposeOnly){
         if($null-ne$record){$record.library_control_restoration=$restoration}
       }
     }
-  }finally{$lease.Dispose()}
+  }finally{if($ownsLease){$lease.Dispose()}}
   Assert-Session ($null-ne$record) 'ComposeOnly did not reach a zero-native composition record'
   $record.process_runs=@($resources.runs.ToArray());Write-MIRNativeProbeResult -Context $resources -Record $record
   exit 0
 }
-$preparationResult=Invoke-MultiplayerFixturePreparation -ArchiveLibrary $library -FactorioBin $engine -ProfilePath $profile -FixtureSources $fixtureSourcesForRun -ExpectedMIRArchiveSha256 $ExpectedMIRArchiveSha256 -FixtureCase $FixtureCase -PreparationRoot $preparation -RepoRoot $repo -StandaloneIdentityDiscovery:$StandaloneIdentityDiscovery -DiscoveryFixture $discoveryFixture @preparationStorageArguments
+$preparationResult=Invoke-MultiplayerFixturePreparation -ArchiveLibrary $library -FactorioBin $engine -ProfilePath $profile -FixtureSources $fixtureSourcesForRun -ExpectedMIRArchiveSha256 $ExpectedMIRArchiveSha256 -FixtureCase $FixtureCase -PreparationRoot $preparation -RepoRoot $repo -StandaloneIdentityDiscovery:$StandaloneIdentityDiscovery -DiscoveryFixture $discoveryFixture -LibraryLock $LibraryLock @preparationStorageArguments
 $prepared=$preparationResult.prepared;$seed=[string]$preparationResult.seed;$discoveryInstall=$preparationResult.install
 $record=[ordered]@{
   kind=$(if($StandaloneIdentityDiscovery){'MIR5StandaloneIdentityDiscoveryNativeResultV1'}else{switch($FixtureCase){'library-multiplayer'{'MIR5LibraryMultiplayerNativeResultV1'};'library-paired-browser'{'MIR5LibraryPairedBrowserNativeResultV1'};default{'MIR5ScriptedEffectsMultiplayerNativeResultV1'}}});case=$FixtureCase;status='started';source_head=$prepared.source_head
@@ -1255,7 +1263,7 @@ try {
   $hashes=@{};foreach($entry in $selection.archive_sha256.GetEnumerator()){$hashes[$entry.Key]=$entry.Value}
   $hashes[[IO.Path]::GetFileName([string]$prepared.mir_archive.path)]=$ExpectedMIRArchiveSha256.ToUpperInvariant()
   foreach($fixture in $prepared.fixtures){$hashes[[IO.Path]::GetFileName([string]$fixture.archive)]=$fixture.sha256}
-  $activation=Start-MIRLibraryActivation -LibraryDirectory $library -EngineDataDirectory $engineData -ProfilePath $profile -ArchiveHashes $hashes -SettingsMode Defaults
+  $activation=Start-MIRLibraryActivation -LibraryDirectory $library -EngineDataDirectory $engineData -ProfilePath $profile -ArchiveHashes $hashes -SettingsMode Defaults -LibraryLock $LibraryLock
   Add-MIRNativeProbeLibraryActivation -Context $resources -Activation $activation
   # Validate the entire fixed launch set before starting the governed tree.
   Assert-MIRLibraryLaunch -Activation $activation -FactorioBin $engine -WriteStoragePolicy $resources.policy -Arguments @('--config',$serverConfig,'--mod-directory',$library,'--disable-audio','--no-log-rotation','--start-server',$seed,'--server-settings',$serverSettings,'--bind','127.0.0.1','--port',[string]$serverPort,'--rcon-bind',('127.0.0.1:'+ $rconPort),'--rcon-password',$rconPassword)
