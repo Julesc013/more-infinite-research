@@ -21,7 +21,7 @@ function M.prepare_move(force, transfers, fail)
   if not queue then fail(reason) end
   local current = force.current_research
   local head, progress = current and current.name, current and force.research_progress or 0
-  local move = {queue={}, saved={}, names={}, head=head, head_level=current and current.level, progress=progress}
+  local move = {queue={}, saved={}, names={}, head=head, progress=progress}
   local occurrences = {}
   for index, technology in ipairs(queue) do
     local name = technology.name
@@ -46,17 +46,25 @@ function M.prepare_move(force, transfers, fail)
     if transfer.queued > 0 then move.replace_queue = true end
     move.saved[name], move.saved[transfer.holder] = nil, transfer.parked
     if head == name then
-      move.head, move.head_level, move.progress = transfer.holder, holder.level, transfer.active
+      move.head, move.progress = transfer.holder, transfer.active
     end
     move.names[#move.names + 1] = name
   end
+  local levels, missing = native_queue.capture_levels(force.technologies, move.queue)
+  if not levels then fail("cannot observe prepared recipe queue level: " .. missing) end
+  move.levels = levels
   table.sort(move.names)
   return move
 end
 
-local function require_prepared_queue(force, expected, fail)
+local function require_prepared_queue(force, move, fail)
   local queue = native_queue.validate(force.research_queue, 1000)
-  local difference = queue and native_queue.order_difference(queue, expected)
+  local difference, name
+  if queue then difference, name = native_queue.order_difference(queue, move.queue, move.levels) end
+  if difference == "level" then
+    fail(name == move.head and "native current research changed during prepared recipe transfer"
+      or "native queued research level changed during prepared recipe transfer: " .. name)
+  end
   if not queue or difference then
     fail(difference == "order" and "native queue reordered prepared recipe work"
       or "native queue dropped prepared recipe work")
@@ -65,7 +73,7 @@ end
 
 local function require_prepared_head(force, move, fail)
   local head = force.current_research
-  if (head and head.name) ~= move.head or (head and head.level) ~= move.head_level then
+  if (head and head.name) ~= move.head or (head and head.level) ~= move.levels[move.head] then
     fail("native current research changed during prepared recipe transfer")
   end
 end
@@ -74,7 +82,7 @@ function M.move_prepared(force, transfers, fail)
   local move = M.prepare_move(force, transfers, fail)
   for _, name in ipairs(move.names) do force.technologies[transfers[name].holder].enabled = true end
   if move.replace_queue then force.research_queue = move.queue end
-  require_prepared_queue(force, move.queue, fail)
+  require_prepared_queue(force, move, fail)
   for _, name in ipairs(move.names) do
     local source = force.technologies[name]
     source.saved_progress, source.enabled = 0, false
@@ -93,7 +101,7 @@ function M.move_prepared(force, transfers, fail)
   for name, progress in pairs(move.saved) do
     if (force.technologies[name].saved_progress or 0) ~= progress then fail("native parked progress changed for " .. name) end
   end
-  require_prepared_queue(force, move.queue, fail)
+  require_prepared_queue(force, move, fail)
   require_prepared_head(force, move, fail)
   if move.head and force.research_progress ~= move.progress then fail("native active progress changed during prepared recipe transfer") end
 end
