@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-05
+last_reviewed: 2026-12-06
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -42,7 +42,7 @@ The current [Library diagnostic and final scoring assignment](#stable-preparatio
 
 After the active q114 assignment closes, select the smallest decisive native gap for the next candidate. The q117/q118 Ironclad actual useful-effect/ordinary-payment replay has its exact provider input; keep it next among independent parity checks rather than duplicate an active native reservation. The actual-owner Discovery Tree preparation boundary, original-report applicability, and final edition/performance/determinism binding remain stable obligations; new API breadth and optional file reorganization are not automatic release vetoes.
 
-The maintainer also requests an English-only visual review of published 5.0.45, covering all Library tabs and subviews (Research, Queue, Availability, Settings and Help), selected/detail/search/empty states, profile/export controls, resized views and the scrolled native startup, map and player settings. Retain dozens of distinct actual PNGs with engine, package, locale, resolution and hashes, rather than duplicate whole graphical-run archives. Use existing English captures for immediate review and the next available isolated graphical session for uncovered views; do not interrupt the active preservation job or treat this design review as a replacement for a stable UI gate.
+The [English-only visual review of published 5.0.45](progress.md#english-5045-visual-review) is collected: 70 current PNGs, all Library tabs and the Not added view, profile exports, widths, and native startup sampled through the bottom. The maintainer can inspect the local gallery at `C:/Downloads/MIR5-UI-review-2026-12-05/index.html`. Aero 15X owns the next bounded UI review decision: prioritize the cost/science detail above the fold at small sizes, the scrolled-off-screen export result, and clearer grouping and terminology for startup/Other options; follow with native read-only queue status and empty/availability-state presentation. Keep the exact existing settings identities and native research authority. These are review findings, not new native qualification or automatic release vetoes; no competing graphical assignment while the next preservation job is active.
 
 ### Black Glass preparation custody
 
