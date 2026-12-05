@@ -2569,6 +2569,21 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           $null=Complete-MIRNativeArchiveLease $lease
           if ((Test-Path -LiteralPath $journal) -or !$lease.library_lock.SafeFileHandle.IsClosed -or
               (Get-MIRImmutableInputFileIdentity $borrowed) -cne $borrowedIdentity) {throw 'normal closeout changed a borrowed archive'}
+          # A capture borrows the staged lease lock for its activation. Do not
+          # remove its selected archive when activation restoration refuses.
+          $guardStage=Join-Path $root 'guard-stage'
+          $null=[IO.Directory]::CreateDirectory($guardStage)
+          $guardSource=Join-Path $guardStage $name
+          [IO.File]::WriteAllText($guardSource,'guard-candidate')
+          $guardLease=Start-MIRNativeArchiveLease -LibraryDirectory $library -OutputRoot $guardStage -ArchiveSources @(@{file_name=$name;source_path=$guardSource;sha256=(Get-MIRImmutableInputSha256 $guardSource)}) -MoveStagedArchives
+          $activationJournal=Join-Path $library '.mir-active-profile.json'
+          [IO.File]::WriteAllText($activationJournal,'unrestored controls sentinel')
+          $activationRefused=$false
+          try { $null=Complete-MIRNativeArchiveLease $guardLease }
+          catch { $activationRefused=$_.Exception.Message -match '\[mir-native-archive-lease-activation-unrestored\]' }
+          if (!$activationRefused -or !(Test-Path -LiteralPath $journal) -or !(Test-Path -LiteralPath $activationJournal) -or
+              [IO.File]::ReadAllText($target) -cne 'guard-candidate' -or (Test-Path -LiteralPath $guardSource) -or
+              !$guardLease.library_lock.SafeFileHandle.IsClosed) {throw 'unrestored capture activation lost its archive or durable recovery'}
         '''
         temporary_parent = ROOT / "build" / "tmp"
         temporary_parent.mkdir(parents=True, exist_ok=True)

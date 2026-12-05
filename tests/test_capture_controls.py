@@ -227,7 +227,7 @@ def prototype_capture_declared_input_guard_cases() -> dict:
         "$profileDefinition -EngineIdentity $engineIdentity -ArchiveHashes "
         "$archiveHashes -ErrorPrefix 'mir5-prototype-capture'"
     )
-    if source.count(guard) != 1:
+    if source[:offset].count(guard) != 1:
         raise AssertionError("prototype capture declared-input assertion is missing or ambiguous")
 
     with tempfile.TemporaryDirectory(prefix="mir5-prototype-capture-preflight-") as temp:
@@ -1034,6 +1034,40 @@ def loaded_selection_launch_cases(*, remove_coverage: bool = False) -> dict:
 
 
 class CaptureControlTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux bound storage required")
+    def test_external_prototype_capture_refuses_before_staging_when_storage_is_unavailable(self):
+        with tempfile.TemporaryDirectory(prefix="mir-capture-external-") as directory:
+            root = Path(directory)
+            engine = root / "engine/bin/x64/factorio"
+            engine.parent.mkdir(parents=True)
+            engine.write_bytes(b"host-only engine identity; never executed")
+            base = root / "engine/data/base"
+            base.mkdir(parents=True)
+            (base / "info.json").write_text(json.dumps({"name": "base", "version": "2.1.23", "dependencies": []}))
+            library = root / "library"
+            library.mkdir()
+            name = "more-infinite-research_5.0.21047"
+            candidate = root / (name + ".zip")
+            with zipfile.ZipFile(candidate, "w") as archive:
+                archive.writestr(name + "/info.json", json.dumps({"name": "more-infinite-research", "version": "5.0.21047", "factorio_version": "2.1", "dependencies": ["base"]}))
+            original = candidate.read_bytes()
+            profile = root / "profile.json"
+            profile.write_text(json.dumps({"mods": [{"name": "base", "version": "2.1.23", "enabled": True}]}))
+            output = ROOT / "build/tmp" / root.name
+            missing_plan = root / "absent-storage.json"
+            result = subprocess.run([
+                "pwsh", "-NoProfile", "-NonInteractive", "-File", str(PROTOTYPE_CAPTURE),
+                "-ArchiveLibrary", str(library), "-FactorioBin", str(engine), "-ProfilePath", str(profile),
+                "-OutputRoot", str(output), "-MIRArchive", str(candidate), "-ExpectedMIRArchiveSha256",
+                hashlib.sha256(original).hexdigest().upper(), "-StageExternalMIRArchive",
+                "-LinuxStoragePlanPath", str(missing_plan), "-LinuxStoragePlanSha256", "0" * 64,
+            ], cwd=ROOT, capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn("absent-storage.json", result.stdout + result.stderr)
+            self.assertFalse(output.exists())
+            self.assertEqual([], list(library.iterdir()))
+            self.assertEqual(original, candidate.read_bytes())
+
     def test_broad_native_receipts_preserve_failures_and_data_only_scope(self):
         payload = (ROOT / "spec/evidence/broad-ecosystem-f210-b2-native-receipts.json.gz").read_bytes()
         self.assertEqual(hashlib.sha256(payload).hexdigest().upper(),
