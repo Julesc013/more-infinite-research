@@ -5,7 +5,7 @@ applies_to: "MIR players and upgrades"
 audience: player
 doc_type: guide
 owner: mir-maintainers
-last_reviewed: 2026-11-24
+last_reviewed: 2026-12-06
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -72,6 +72,17 @@ source_of_truth_for:
 
 - These routes do not automatically cover different expansion, provider, startup-setting or mod combinations. Older histories and best-effort editions retain their stated limits. A successful load is not proof that every earned effect or queued research state was preserved.
 
+### Updating MIR 5.0.21011 before changing other mods
+
+If the first load reports `MIR worker storage history: default transfer requires the unchanged mod selection`, keep the untouched original save. Do not remove research or reset its level to make the save load.
+
+1. On a separate copy, restore the original non-MIR mods, their versions and startup settings using **Sync mods with save** as described above.
+2. Install the [MIR 5.0.45 beta](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.45) package `more-infinite-research_5.0.21045.zip` and disable the older MIR version. Do not add, remove or update other mods on this first load.
+3. Load the copy, inspect cargo capacity and the research queue, including active and paused work, then save under a new name and exit.
+4. Make the intended add-on change on a copy of that accepted intermediate save. Inspect the state again, save and reload before adopting it.
+
+A controlled Factorio 2.1.23 to 2.1.24 test reproduced the simultaneous Far Reach 2.1.0 addition refusal in both MIR 5.0.21014 and 5.0.21045. The staged MIR-first update preserved the worker research, earned cargo capacity, ordered queue and unfinished work; ordinary research completed and two subsequent reloads passed. This establishes the staged route for the tested selection, not arbitrary add-ons or the [original reported installation](https://github.com/Julesc013/more-infinite-research/issues/1944). If the first stage still refuses, keep the original and its mod/settings selection; do not force a transfer.
+
 ### Moving a Factorio 1.1 save to 2.0
 
 Use the normal save-loading procedure for ordinary MIR updates within the same Factorio engine. When moving a save from Factorio 1.1.110 to 2.0.77, Factorio can clear active Worker Robot Cargo Size research before MIR reads the save. The preparation command records the original queue, price and unfinished work in the 1.1 copy. MIR restores them automatically on the verified route with unchanged research prices and science packs. MIR 5.0.26 includes this procedure in both editions.
@@ -99,6 +110,16 @@ For a save already recovered using 5.0.20032, the tested low-density-structure c
 If `MIR-CREDIT-HISTORY` stops an upgrade from MIR 4.7.20002 on Factorio 2.0.77 with Py Coal Processing 3.0.44, Py Coal Processing Graphics 3.0.9 and Py Post-processing 3.0.42, start with the untouched save and its original mod ZIPs. This route covers saves with no earned or unfinished legacy infinite worker cargo research and an unchanged cargo bonus. Use the preparation tool and the Factorio 2.0 archive from the release that supplies Py Coal recovery. The procedure records the recipe effects in the older environment and checks the upgraded copy through two reloads. [Preparation command](development.md#upgrade-a-space-exploration-save-in-one-command)
 
 Keep the original save. After a successful upgrade, use the new save, generated helper ZIP and recovered startup settings with the same other mods. Check the earned bonuses, unfinished research and queue before adopting the new save.
+
+### Preparing a BobTech Space Age save
+
+If an upgrade stops with `MIR-Q114-PREPARE`, restore the untouched earlier MIR 5 save. The corrected Science productivity continuation adds the Advanced Logistic Science Pack to the new research price. Previously queued or parked levels must retain their original twelve-pack price and already-earned bonuses; do not discard them or change the original settings to force a direct load.
+
+1. Keep the original Factorio 2.1 patch, synchronized official Space Age mods, Bob's Technology and Bob's Library archives and all other saved mod versions. Use the preparation tools, Factorio 2.1 ZIP and checksum from the release that supplies this correction. [BobTech one-command upgrade](development.md#upgrade-a-bobtech-space-age-save-in-one-command)
+2. Run preparation against the untouched save. The command captures the old research, prepares the outstanding levels at their original price, upgrades a separate copy and verifies its saved mod selection and two cold starts. It returns the upgraded save, recovered startup settings and the matching generated helper ZIP. You do not need to send your save to anyone or have a GitHub account.
+3. Load the upgraded copy with that exact helper and the remaining original mods and settings. Check the earned productivity, current and parked science research and queue. Keep the helper and original engine patch while any force still has outstanding old-price work; cancellation may leave parked work. Do not remove the helper or update the engine merely because research is no longer at the front of the queue. After all transfers settle, test a separate save copy without the helper before adopting it.
+
+The controlled Linux route starts from MIR 5.0.21044 with Factorio 2.1.24, Bob's Technology 3.0.0 and Bob's Library 3.0.1. It does not establish the same result for arbitrary settings, add-on combinations, older saves or Windows execution. A direct upgrade may succeed when absence of old-price work is independently established; otherwise the preparation refusal protects the original obligation.
 
 ### Productivity providers and preferences
 

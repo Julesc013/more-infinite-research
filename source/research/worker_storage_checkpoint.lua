@@ -68,35 +68,42 @@ local function worker_terms(technology)
   return terms
 end
 
+-- Capture the existing ordered research frame independently of any worker
+-- identity. The worker reader still serializes its established record shape.
+function M.capture_queue_frame(force, read_saved_progress, excluded)
+  local queue, parked, paid = {}, {}, {}
+  local current = force.current_research
+  local fraction = force.research_progress
+  local native, reason = M.native_queue(force)
+  require_frame(native, reason)
+  for index, technology in ipairs(native) do
+    local name = technology.name
+    local prior = read_saved_progress(force, technology) or 0
+    require_frame(M.valid_progress(prior), "invalid native queued progress")
+    queue[index], parked[name] = name, prior
+    if name ~= excluded and (prior > 0 or current and current.name == name and fraction > 0) then
+      paid[name] = {level=technology.level, terms=M.work_terms(technology)}
+    end
+  end
+  require_frame(queue[1] == (current and current.name) and M.valid_progress(fraction),
+    "current native research or progress differs from the queue")
+  return {queue=queue, queued_saved=parked, current_progress=fraction, paid=paid}, native
+end
+
 function M.capture(read_saved_progress, identity, preserve_flags)
   identity = identity or WORKER
   local saved = {schema=1, tick=game.tick, was_paused=game.tick_paused, mir=script.active_mods[MIR], forces={}}
   for _, force in pairs(game.forces) do
     local worker = force.technologies[identity]
     local terms = worker_terms(worker)
-    local queue, parked, paid = {}, {}, {}
-    local current = force.current_research
-    local fraction = force.research_progress
-    local native, reason = M.native_queue(force)
-    require_frame(native, reason)
-    for index, technology in ipairs(native) do
-      local name = technology.name
-      local prior = read_saved_progress(force, technology) or 0
-      require_frame(M.valid_progress(prior), "invalid native queued progress")
-      queue[index], parked[name] = name, prior
-      if name ~= identity and (prior > 0 or current and current.name == name and fraction > 0) then
-        paid[name] = {level=technology.level, terms=M.work_terms(technology)}
-      end
-    end
+    local frame = M.capture_queue_frame(force, read_saved_progress, identity)
     local worker_progress = read_saved_progress(force, worker) or 0
-    require_frame(queue[1] == (current and current.name) and M.valid_progress(fraction) and M.valid_progress(worker_progress),
-      "current native research or progress differs from the queue")
-    saved.forces[force.index] = {name=force.name, bonus=force.worker_robots_storage_bonus,
-      level=worker.level, terms=terms, saved_progress=worker_progress,
-      queue=queue, queued_saved=parked, current_progress=fraction, paid=paid}
+    require_frame(M.valid_progress(worker_progress), "current native research or progress differs from the queue")
+    frame.name, frame.bonus = force.name, force.worker_robots_storage_bonus
+    frame.level, frame.terms, frame.saved_progress = worker.level, terms, worker_progress
+    saved.forces[force.index] = frame
     if identity == ORDINARY or preserve_flags then
-      saved.forces[force.index].enabled = worker.enabled
-      saved.forces[force.index].visible = worker.visible_when_disabled
+      frame.enabled, frame.visible = worker.enabled, worker.visible_when_disabled
     end
   end
   require_frame(next(saved.forces) ~= nil, "no force research was observed")
@@ -199,8 +206,8 @@ local function advances_space_age_patch(active, original)
   return type(original) == "table" and original.base == "2.1.24" and active.base == "2.1.25"
 end
 
-local function matches_preparation_selection(active, original, patch_upgrade)
-  if M.legacy_preparation_profile(original) == nil then return false end
+function M.matches_source_selection(active, original, patch_upgrade)
+  if type(active) ~= "table" or type(original) ~= "table" then return false end
   for name, version in pairs(original) do
     local expected = patch_upgrade and SPACE_AGE_ENGINE_MODS[name] and active.base or version
     if name ~= MIR and active[name] ~= expected then return false end
@@ -209,6 +216,10 @@ local function matches_preparation_selection(active, original, patch_upgrade)
     if name ~= MIR and name ~= M.preparation_mod and original[name] == nil then return false end
   end
   return true
+end
+
+local function matches_preparation_selection(active, original, patch_upgrade)
+  return M.legacy_preparation_profile(original) ~= nil and M.matches_source_selection(active, original, patch_upgrade)
 end
 
 function M.matches_preparation_selection(active, original)
@@ -242,6 +253,32 @@ local function require_fresh(saved)
   require_frame(saved.schema == 1 and type(saved.tick) == "number" and game.tick >= saved.tick
     and game.tick - saved.tick <= 1 and type(saved.was_paused) == "boolean"
     and type(saved.forces) == "table", "the preparation expired")
+end
+
+-- The first BobTech phase must still be the witnessed old selection, with
+-- the only product version transition being the prepared MIR replacement.
+function M.read_q114_preparation(event, target, q114_source)
+  local active = script.active_mods
+  local changes = type(event) == "table" and event.mod_changes
+  local change = type(changes) == "table" and changes[MIR]
+  local saved = preparation_snapshot(active)
+  local edition, order = M.decode_worker_version(type(change) == "table" and change.old_version)
+  local new_edition, new_order = M.decode_worker_version(active[MIR])
+  require_frame(target.id == "f210" and edition == "f210" and order <= 45
+    and new_edition == "f210" and new_order > 45 and change.new_version == active[MIR]
+    and active[MIR] == target.distribution_version and event.mod_startup_settings_changed == false
+    and type(saved) == "table" and saved.purpose == "q114-science-terms" and saved.mir == change.old_version
+    and type(saved.source_mods) == "table" and saved.source_mods[MIR] == saved.mir
+    and saved.source_mods[M.preparation_mod] == nil
+    and q114_source(saved.source_mods, edition, order)
+    and M.matches_source_selection(active, saved.source_mods),
+    "the prepared BobTech science source or startup selection changed")
+  for name, row in pairs(changes) do
+    require_frame(name == MIR or name == M.preparation_mod or row.old_version == row.new_version,
+      "the prepared BobTech science source changed another mod: " .. name)
+  end
+  require_fresh(saved)
+  return saved
 end
 
 function M.read_addon_change_preparation(event, target)

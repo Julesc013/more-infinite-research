@@ -78,6 +78,40 @@ local function require_prepared_head(force, move, fail)
   end
 end
 
+-- Completion can legitimately expose no active research while the remaining
+-- queue is already visible. Preserve that exact event frame, not a settled
+-- queue assumption or a duplicate copy of unrelated technology state.
+function M.observe_retained_frame(force, fail)
+  local native, reason = native_queue.validate(force.research_queue, 1000)
+  if not native then fail(reason) end
+  local head, progress = force.current_research, force.research_progress
+  local frame = {queue={}, saved={}, head=head and head.name, progress=progress}
+  for index, technology in ipairs(native) do
+    local name, parked = technology.name, technology.saved_progress
+    if type(parked) ~= "number" or not (parked >= 0 and parked < 1) then
+      fail("native parked progress is unavailable for " .. name)
+    end
+    frame.queue[index], frame.saved[name] = name, parked
+  end
+  local missing
+  frame.levels, missing = native_queue.capture_levels(force.technologies, frame.queue)
+  if not frame.levels then fail("cannot observe retained research level: " .. missing) end
+  if native_queue.order_difference(native, frame.queue, frame.levels) then fail("native retained research levels disagree") end
+  if type(progress) ~= "number" or not (progress >= 0 and progress < 1)
+      or head and (frame.queue[1] ~= head.name or frame.levels[head.name] ~= head.level)
+      or not head and progress ~= 0 then fail("native retained research head or progress is unavailable") end
+  return frame
+end
+
+function M.require_retained_frame(force, frame, fail)
+  require_prepared_queue(force, frame, fail)
+  require_prepared_head(force, frame, fail)
+  if force.research_progress ~= frame.progress then fail("native retained active research progress changed") end
+  for name, progress in pairs(frame.saved) do
+    if force.technologies[name].saved_progress ~= progress then fail("native retained parked research changed for " .. name) end
+  end
+end
+
 function M.move_prepared(force, transfers, fail)
   local move = M.prepare_move(force, transfers, fail)
   for _, name in ipairs(move.names) do force.technologies[transfers[name].holder].enabled = true end

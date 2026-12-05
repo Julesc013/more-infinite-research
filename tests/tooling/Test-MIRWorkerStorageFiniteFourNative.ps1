@@ -96,11 +96,11 @@ function New-SyntheticMarker {
 }
 
 function New-SyntheticSave {
-    param([Parameter(Mandatory)][string]$Path,[string]$Payload='native-state')
+    param([Parameter(Mandatory)][string]$Path,[string]$Payload='native-state',[string]$EntryName='level.dat')
     $zip=$null;$writer=$null
     try {
         $zip=[IO.Compression.ZipFile]::Open($Path,[IO.Compression.ZipArchiveMode]::Create)
-        $entry=$zip.CreateEntry('level.dat')
+        $entry=$zip.CreateEntry($EntryName)
         $writer=[IO.StreamWriter]::new($entry.Open(),[Text.UTF8Encoding]::new($false))
         $writer.Write($Payload)
     } finally {
@@ -420,6 +420,33 @@ Add-Check 'complete reader rejects a save whose ZIP member CRC no longer verifie
     [IO.File]::WriteAllBytes($chain.source.protected_save,$bytes)
     $chain.source.protected_initial=Get-FiniteFourNativeFingerprint $chain.source.protected_save
     Assert-Refuses -Contains 'source save CRC or level data differs' -Action { Read-FiniteFourNativeCompleteChain -Chain $chain | Out-Null }
+}
+
+Add-Check 'complete reader rejects a valid ZIP with only a misnamed level member' {
+    $chain=New-SyntheticCompleteChain -Root (Join-Path $OutputRoot 'misnamed-level-save')
+    $wrong=Join-Path $OutputRoot 'wrong-level-name.zip'
+    New-SyntheticSave $wrong 'not a native map member' 'map/notlevel.dat0'
+    [IO.File]::Copy($wrong,$chain.source.protected_save,$true)
+    $chain.source.protected_initial=Get-FiniteFourNativeFingerprint $chain.source.protected_save
+    Assert-Refuses -Contains 'source save CRC or level data differs' -Action { Read-FiniteFourNativeCompleteChain -Chain $chain | Out-Null }
+}
+
+Add-Check 'both current controllers refuse drift in their shared integrity dependency' {
+    $opponent=Join-Path $OutputRoot 'integrity-helper-opponent'
+    $helperDir=Join-Path $opponent 'lib/validation'
+    [IO.Directory]::CreateDirectory($helperDir)|Out-Null
+    $helperName='NativeSaveZipIntegrity.ps1'
+    $helper=Join-Path $helperDir $helperName
+    [IO.File]::Copy((Join-Path $repo ('tools/lib/validation/'+$helperName)),$helper)
+    [IO.File]::AppendAllText($helper,"`n# opposing helper bytes`n")
+    $pwsh=Get-Command pwsh -ErrorAction Stop
+    foreach($controller in @($ControllerPath,(Join-Path $repo 'tools/Invoke-WorkerStorageSECargoCapTenNative.ps1'))){
+        $copy=Join-Path $opponent ([IO.Path]::GetFileName($controller))
+        [IO.File]::Copy($controller,$copy)
+        $out=Join-Path $opponent 'must-not-write.json'
+        $output=@(& $pwsh.Source -NoProfile -NonInteractive -File $copy -Mode Validate -PacketPath $PacketPath -OutputPath $out 2>&1)
+        if($LASTEXITCODE-eq0 -or ($output -join ' ') -notmatch 'Native save ZIP integrity helper is missing or its SHA-256 differs' -or (Test-Path -LiteralPath $out)) {throw "controller accepted altered shared helper: $($output -join ' ')"}
+    }
 }
 
 Add-Check 'complete reader rejects an altered protected source after its captured source completion' {

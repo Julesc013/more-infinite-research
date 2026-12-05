@@ -191,5 +191,6 @@ tests/fixtures/worker-storage-se-cap-ten-native/prerequisites.lua text eol=lf
 tools/lib/validation/ImmutableInputStaging.ps1 text eol=lf
 tools/lib/compatibility/LibraryActivation.ps1 text eol=lf
 tools/lib/validation/NativeProbeResources.ps1 text eol=lf
+tools/lib/validation/NativeSaveZipIntegrity.ps1 text eol=lf
 tools/lib/validation/ResourceGovernor.ps1 text eol=lf
 tools/lib/validation/LinuxWriteStorage.ps1 text eol=lf

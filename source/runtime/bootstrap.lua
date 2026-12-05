@@ -665,10 +665,16 @@ end
 
 local function on_research_cancelled(event)
   if worker_robot_storage and worker_robot_storage.on_research_event(event) then bind_runtime_events(library_events_scheduled) end
-  if native_credits and native_credits.on_research_cancelled(event) then bind_runtime_events(library_events_scheduled) end
+  local restored_recipe
+  if native_credits then
+    local rebind, restored = native_credits.on_research_cancelled(event)
+    if rebind then bind_runtime_events(library_events_scheduled) end
+    restored_recipe = restored
+  end
   if native_gun_credits and native_gun_credits.on_research_cancelled(event) then bind_runtime_events(library_events_scheduled) end
   if (lifecycle.caps_active() or competing_retirements_active()) and not worker_storage_mutating(event) then
     lifecycle.on_research_cancelled(event)
+    if restored_recipe then lifecycle.on_research_cancelled({research=restored_recipe}) end
   end
   if competing_productivity then competing_productivity.on_research_cancelled(event) end
   request_library_refresh(event)

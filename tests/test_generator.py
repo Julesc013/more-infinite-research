@@ -10,8 +10,8 @@ import unittest
 
 from catalogue_presentation import expected_base_presentation_rows
 from historical_sources import read_published_source
-from generator_world import build_generator_world, lua_table
-from worker_storage_recovery_fixture import expected_private_worker_row, expected_provider_credit_row
+from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
+from worker_storage_recovery_fixture import expected_private_worker_row, expected_worker_default_split_rows
 from native_credit_oracle import (
     NATIVE_FAMILY_RECIPES,
     captured_public_productivity_recipes,
@@ -21,6 +21,7 @@ from native_credit_oracle import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
 
 MODERN_ORACLE = json.loads(
     (ROOT / "spec/inventory/modern-f210-470.json").read_text(encoding="utf-8")
@@ -28,13 +29,6 @@ MODERN_ORACLE = json.loads(
 F200_MODERN_ORACLE = json.loads(
     (ROOT / "spec/inventory/modern-f200-470.json").read_text(encoding="utf-8")
 )
-SCIENCE_SOURCE_ORACLE = json.loads(
-    (ROOT / "tests/fixtures/science-source-native-oracle.json").read_text(encoding="utf-8")
-)
-K2SO_MATERIAL_FACTS = json.loads(
-    (ROOT / "spec/inventory/k2so-material-facts.json").read_text(encoding="utf-8")
-)
-
 # Exact data-raw rows retained from the accepted published 4.7 F210 captures:
 # vanilla inventory, Space Age capture, and K2SO capture respectively. Keeping
 # them here makes this host control portable; it does not read local build data.
@@ -63,61 +57,6 @@ K2SO_MATERIAL_ADDITION_PROVENANCE = {
         "k2-materials/MIR4-A05-K2-Materials-ClosureV1.json"
     ),
 }
-
-
-def _current_k2so_material_facts():
-    """Return only named raw rows independently captured for the three additions."""
-    current = K2SO_MATERIAL_FACTS["current_no_mir_native"]
-    recipe_rows = {}
-    for row in current["recipes"]:
-        name = row["recipe"]
-        if (row["enabled"] is not False or row["allow_productivity"] is not True
-                or row["ignored_by_productivity"] != {
-                    "present_on_recipe": False,
-                    "present_on_ingredients": [False] * len(row["ingredients"]),
-                    "present_on_products": [False] * len(row["products"]),
-                }
-                or row["probability"] != {
-                    "present_on_recipe": False,
-                    "present_on_ingredients": [False] * len(row["ingredients"]),
-                    "present_on_products": [False] * len(row["products"]),
-                }
-                or row["shared_probability"] != {
-                    "present_on_recipe": False,
-                    "present_on_ingredients": [False] * len(row["ingredients"]),
-                    "present_on_products": [False] * len(row["products"]),
-                }
-                or row["independent_probability"] != {
-                    "present_on_recipe": False,
-                    "present_on_ingredients": [False] * len(row["ingredients"]),
-                    "present_on_products": [False] * len(row["products"]),
-                }
-                or row["extra_count_fraction"] != {
-                    "present_on_recipe": False,
-                    "present_on_ingredients": [False] * len(row["ingredients"]),
-                    "present_on_products": [False] * len(row["products"]),
-                }):
-            raise AssertionError(f"invalid captured K2SO material recipe facts: {name}")
-        recipe_rows[name] = {
-            "enabled": row["enabled"],
-            "allow_productivity": row["allow_productivity"],
-            "ingredients": row["ingredients"],
-            "results": row["products"],
-        }
-    owner_rows = {}
-    for row in current["owners"]:
-        if len(row["relevant_effects"]) != 1:
-            raise AssertionError(f"invalid captured K2SO material owner facts: {row['technology']}")
-        owner_rows[row["technology"]] = {"effects": row["relevant_effects"]}
-    icons = {}
-    for row in current["items"]:
-        if row["icon_size"] != {"present": False, "value": None}:
-            raise AssertionError(f"unexpected native item icon_size: {row['item']}")
-        icons[row["item"]] = row["icon"]
-    return {"recipe": recipe_rows, "technology": owner_rows, "icons": icons}
-
-
-K2SO_MATERIAL_NATIVE = _current_k2so_material_facts()
 
 
 def _intended_k2so_material_row(name, item, routes, science, owners):
@@ -195,16 +134,6 @@ K2SO_INTENDED_MATERIAL_ROWS.update({
 
 
 
-def plain_lua(value):
-    if not hasattr(value, "items"):
-        return value
-    items = dict(value.items())
-    numeric = sorted(key for key in items if isinstance(key, int))
-    if len(numeric) == len(items) and numeric == list(range(1, len(items) + 1)):
-        return [plain_lua(items[index]) for index in numeric]
-    return {key: plain_lua(item) for key, item in items.items()}
-
-
 K2SO_MODS = {
     "space-age": "2.1.23", "Krastorio2": "2.1.4", "Krastorio2-spaced-out": "2.0.19",
     "Krastorio2Assets": "2.1.0", "k2so-assets": "1.0.7",
@@ -228,26 +157,6 @@ def host_row(row):
             and output.get("prerequisites") == {}):
         output["prerequisites"] = []
     return output
-
-
-def expected_worker_default_split_rows(historical_canonical):
-    """Explicit additions over the immutable published canonical4 work row.
-
-    This oracle never calls the current constructor or reads candidate output.
-    Historical rows keep their complete independent expected values.
-    """
-    assert historical_canonical["name"] == "worker-robots-storage-4"
-    assert historical_canonical["level"] == 4 and historical_canonical["max_level"] == "infinite"
-    tail = deepcopy(historical_canonical)
-    tail.update(name="mir-worker-storage-default-4", level=4, hidden=False)
-    gate = deepcopy(historical_canonical)
-    gate.update(name="mir-worker-storage-head-4", level=4, max_level="infinite", hidden=True,
-                enabled=False, visible_when_disabled=False, prerequisites=[], ignore_tech_cost_multiplier=True)
-    gate["effects"][0]["modifier"] = -historical_canonical["effects"][0]["modifier"]
-    gate["unit"] = {"count": 1, "time": 1,
-                    "ingredients": [[historical_canonical["unit"]["ingredients"][0][0], 1]]}
-    credit = {**expected_provider_credit_row(), "prerequisites": []}
-    return {tail["name"]: tail, gate["name"]: gate, credit["name"]: credit}
 
 
 GROWTH_SETTING_MAXIMUM = 1000

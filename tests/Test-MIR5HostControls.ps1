@@ -247,10 +247,13 @@ if ($Plan) {
   [pscustomobject]$manifest
   return
 }
-if ([string]::IsNullOrWhiteSpace($LuaRuntimeDir)) { $LuaRuntimeDir = [string]$env:MIR5_LUA_RUNTIME }
-if ([string]::IsNullOrWhiteSpace($LuaRuntimeDir)) { throw '[mir5-host-controls-lua-runtime-required]' }
-$runtime = (Resolve-Path -LiteralPath $LuaRuntimeDir -ErrorAction Stop).Path
-if (-not (Test-Path -LiteralPath (Join-Path $runtime 'lupa') -PathType Container)) { throw '[mir5-host-controls-lua-runtime-invalid]' }
+$runtime = $null
+if (@($controls | Where-Object { [bool]$_.lua }).Count -gt 0) {
+  if ([string]::IsNullOrWhiteSpace($LuaRuntimeDir)) { $LuaRuntimeDir = [string]$env:MIR5_LUA_RUNTIME }
+  if ([string]::IsNullOrWhiteSpace($LuaRuntimeDir)) { throw '[mir5-host-controls-lua-runtime-required]' }
+  $runtime = (Resolve-Path -LiteralPath $LuaRuntimeDir -ErrorAction Stop).Path
+  if (-not (Test-Path -LiteralPath (Join-Path $runtime 'lupa') -PathType Container)) { throw '[mir5-host-controls-lua-runtime-invalid]' }
+}
 $pythonCommand = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $pythonCommand) { $pythonCommand = Get-Command python3 -CommandType Application -ErrorAction Stop | Select-Object -First 1 }
 $python = $pythonCommand.Source
