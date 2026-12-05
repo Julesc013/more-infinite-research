@@ -5,10 +5,11 @@ import sys
 import unittest
 
 from native_credit_oracle import verified_public_rows
-from worker_storage_recovery_fixture import expected_private_worker_row
-from test_generator import expected_worker_default_split_rows
+from generator_world import build_generator_world, plain_lua, read_generator_fixture_inputs
+from worker_storage_recovery_fixture import expected_private_worker_row, expected_worker_default_split_rows
 
 ROOT = Path(__file__).resolve().parents[1]
+SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
 
 
 class RecipeSchemaRepairTests(unittest.TestCase):
@@ -96,13 +97,12 @@ class RecipeSchemaRepairTests(unittest.TestCase):
         ''')
 
     def test_real_data_entry_loads_the_body_only_for_the_two_admitted_versions(self):
-        import test_generator
         for selected in (False, True):
             with self.subTest(selected=selected):
-                host = test_generator.build_generator_world(
+                host = build_generator_world(
                     LuaRuntime, source_root=ROOT / "source",
-                    science_sources=test_generator.SCIENCE_SOURCE_ORACLE["profiles"],
-                    material_native=test_generator.K2SO_MATERIAL_NATIVE,
+                    science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+                    material_native=K2SO_MATERIAL_NATIVE,
                 )
                 host.globals().selected = selected
                 host.execute('''
@@ -138,7 +138,7 @@ class RecipeSchemaRepairTests(unittest.TestCase):
                   end
                 ''')
                 actual = {
-                    row["name"]: test_generator.plain_lua(row)
+                    row["name"]: plain_lua(row)
                     for row in host.globals().schema_output.values()
                 }
                 self.assertEqual(actual.pop("mir-worker-storage-preservation-4"), expected_private_worker_row())

@@ -29,6 +29,26 @@ def expected_provider_credit_row():
     return row
 
 
+def expected_worker_default_split_rows(historical_canonical):
+    """Explicit additions over the immutable published canonical4 work row.
+
+    This oracle never calls the current constructor or reads candidate output.
+    Historical rows keep their complete independent expected values.
+    """
+    assert historical_canonical["name"] == "worker-robots-storage-4"
+    assert historical_canonical["level"] == 4 and historical_canonical["max_level"] == "infinite"
+    tail = deepcopy(historical_canonical)
+    tail.update(name="mir-worker-storage-default-4", level=4, hidden=False)
+    gate = deepcopy(historical_canonical)
+    gate.update(name="mir-worker-storage-head-4", level=4, max_level="infinite", hidden=True,
+                enabled=False, visible_when_disabled=False, prerequisites=[], ignore_tech_cost_multiplier=True)
+    gate["effects"][0]["modifier"] = -historical_canonical["effects"][0]["modifier"]
+    gate["unit"] = {"count": 1, "time": 1,
+                    "ingredients": [[historical_canonical["unit"]["ingredients"][0][0], 1]]}
+    credit = {**expected_provider_credit_row(), "prerequisites": []}
+    return {tail["name"]: tail, gate["name"]: gate, credit["name"]: credit}
+
+
 MINIMAL_NATIVE_FACTS = r'''
 function install_worker_recovery_facts(worlds)
   local ID="mir-worker-storage-preservation-4"
