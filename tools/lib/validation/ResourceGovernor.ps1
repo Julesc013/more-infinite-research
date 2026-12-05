@@ -1,4 +1,5 @@
 Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'NativeProbeCommon.ps1')
 . (Join-Path $PSScriptRoot 'LinuxWriteStorage.ps1')
 
 function Test-MIR441UseLinuxHostMemory {

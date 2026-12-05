@@ -1,5 +1,4 @@
 Set-StrictMode -Version Latest
-. (Join-Path $PSScriptRoot 'NativeProbeCommon.ps1')
 . (Join-Path $PSScriptRoot 'ResourceGovernor.ps1')
 . (Join-Path $PSScriptRoot 'ImmutableInputStaging.ps1')
 
