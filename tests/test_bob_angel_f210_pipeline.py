@@ -805,8 +805,9 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         name = f"recipe-prod-research_material_copper_tungsten-{level}"
                         expected = deepcopy(self._expected(case)[name])
                         expected["effects"][0]["recipe"] = "angels-molten-copper-tungsten-smelting-1"
-                        expected["prerequisites"] = ["angels-copper-tungsten-smelting-1"
-                            if value == "angels-tungsten-smelting-1" else value for value in expected["prerequisites"]]
+                        # The provider's new unlock owner can be unresearched
+                        # when an invested ordinary Bob/Angel save is upgraded.
+                        # Both research stages retain their authored access.
                         self.assertEqual(_contract(expected), _contract(rows[name]))
                         self.assertEqual(["angels-molten-copper-tungsten-smelting-1"],
                                          declarations[name]["productivity_recipes"])

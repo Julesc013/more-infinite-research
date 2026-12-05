@@ -447,20 +447,10 @@ function M.select(profile, active_mods)
   end
   for _, definition in ipairs(delta.additions) do bind_effects(definition) end
   for _, definition in pairs(delta.definition_overrides) do bind_effects(definition) end
-  for _, definition in ipairs(delta.material_stages) do
-    bind_effects(definition)
-    -- The combined Base adapter owns only this named copper-tungsten chain.
-    -- Preserve its identity/cost/science and bind both stages to the new owner.
-    if definition.key == "research_material_copper_tungsten" then
-      for _, stage in ipairs({definition.early, definition.continuation}) do
-        for index, name in ipairs(stage.prerequisites) do
-          if name == "angels-tungsten-smelting-1" then
-            stage.prerequisites[index] = bindings["bob-copper-tungsten-alloy"].owner
-          end
-        end
-      end
-    end
-  end
+  -- Keep established research access when the replacement recipe's owner is
+  -- newly unresearched. Changing prerequisites removes native queued work
+  -- during the mod change, before the runtime can verify its preservation.
+  for _, definition in ipairs(delta.material_stages) do bind_effects(definition) end
   return delta
 end
 
