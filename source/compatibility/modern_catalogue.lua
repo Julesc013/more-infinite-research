@@ -608,9 +608,10 @@ function M.angel_material_definitions(active_mods)
   return material_definitions(require("compatibility.modern_catalogue.angel_f210").base.material_stages)
 end
 
-function M.bob_angel_f210_material_definitions(active_mods)
+function M.bob_angel_f210_material_definitions(active_mods, delta)
   if M.bob_angel_f210_profile(active_mods) ~= "base" then return {} end
-  return material_definitions(require("compatibility.modern_catalogue.bob_angel_f210").base.material_stages)
+  delta = delta or require("compatibility.modern_catalogue.bob_angel_f210").select("base", active_mods)
+  return material_definitions(delta.material_stages)
 end
 
 local function apply_bob_angel(definitions)
@@ -962,7 +963,7 @@ function M.select(active_mods, raw, withheld)
   local bob_angel_f210_delta
   if bob_angel_f210 then
     bob_angel_f210_delta = require("compatibility.modern_catalogue.bob_angel_f210")
-      [bob_angel_f210 == "space-age" and "space_age" or "base"]
+      .select(bob_angel_f210, active_mods)
     apply_authored_definitions(definitions, bob_angel_f210_delta)
     local by_key = {}
     for _, definition in ipairs(definitions) do by_key[definition.key] = definition end
@@ -1075,7 +1076,7 @@ function M.select(active_mods, raw, withheld)
     bob_tech_materials = bob_tech_materials,
     angel_f210_profile = angel_f210, angel_materials = angel_materials,
     bob_angel_f210_profile = bob_angel_f210,
-    bob_angel_f210_materials = M.bob_angel_f210_material_definitions(active_mods),
+    bob_angel_f210_materials = M.bob_angel_f210_material_definitions(active_mods, bob_angel_f210_delta),
     bob_native_continuations = M.retains_bob_native_continuations(active_mods),
     py_coal = py.coal, py_hightech = py.hightech, bob_warfare = bob_warfare,
     bob_productivity = bob_productivity,

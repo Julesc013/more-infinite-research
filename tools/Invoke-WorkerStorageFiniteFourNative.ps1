@@ -9,6 +9,11 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Current controller dependency, separate from the historical packet's helper pins.
+$saveZipIntegrityPath=Join-Path $PSScriptRoot 'lib/validation/NativeSaveZipIntegrity.ps1'
+if(-not(Test-Path -LiteralPath $saveZipIntegrityPath -PathType Leaf) -or (Get-FileHash -LiteralPath $saveZipIntegrityPath -Algorithm SHA256).Hash -cne 'A092E8C3B3A0CCEFB7920AD65BDEACF4EB6B8DA706CD97A1149C9D2D65D889C7'){throw 'Native save ZIP integrity helper is missing or its SHA-256 differs'}
+. $saveZipIntegrityPath
+
 $script:CanonicalActorMembers = @(
     [ordered]@{role='observer control';sha256='6C8FB257FEB3BE0614F32A4F8AADA558946F5C43EEC5378804F3FAF20630F276';bytes=6530},
     [ordered]@{role='observer info';sha256='CECDAE11F13FE2D4ED92FFD78AB0D153809703F3CA29DB8269118F0159C1A519';bytes=294},
@@ -257,17 +262,6 @@ function Assert-FiniteFourNativeColdRun {
     if(-not(Test-Path -LiteralPath $StdoutPath -PathType Leaf)-or -not([IO.File]::ReadAllText($StdoutPath).Contains('Test passed'))){throw "$Name lacks Test passed"}
 }
 
-function Test-FiniteFourNativeSaveZip {
-    param([Parameter(Mandatory)][string]$Path,[Parameter(Mandatory)][string]$Name)
-    if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){throw "$Name save is missing"}
-    $python=Get-Command python3 -ErrorAction SilentlyContinue
-    if($null-eq$python){$python=Get-Command python -ErrorAction SilentlyContinue}
-    if($null-eq$python){throw "$Name save CRC reader is unavailable"}
-    $program='import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; assert any(e.filename.endswith(("level.dat","level.dat0")) for e in z.infolist())'
-    $output=@(& $python.Source -I -c $program $Path 2>&1)
-    if($LASTEXITCODE-ne0){throw "$Name save CRC or level data differs: $($output -join ' ')"}
-}
-
 function Read-FiniteFourNativeCompleteChain {
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Chain)
     foreach($stage in @('source','successor','cold1','cold2')){Require-FiniteFourNative ($Chain.Contains($stage)-and$Chain[$stage]-is[System.Collections.IDictionary]) "chain lacks $stage"}
@@ -279,7 +273,7 @@ function Read-FiniteFourNativeCompleteChain {
         (-not [IO.File]::ReadAllText($source['log']).Contains('Saving finished'))) {
         throw 'source log lacks completion/save evidence'
     }
-    Test-FiniteFourNativeSaveZip -Path $source['protected_save'] -Name 'source'
+    Assert-MIRNativeSaveZipIntegrity -Path $source['protected_save'] -Name 'source'
     Require-FiniteFourNative $source.Contains('protected_initial') 'source protected initial fingerprint is absent'
     $sourceBefore=Assert-FiniteFourNativeFingerprintRecord -Expected $source['protected_initial'] -Path $source['protected_save'] -Name 'protected source'
     Assert-FiniteFourNativeDistinctCopy -ProtectedPath $source['protected_save'] -WorkingPath $successor['working_input'] -Name 'successor'
@@ -294,7 +288,7 @@ function Read-FiniteFourNativeCompleteChain {
         throw 'successor log lacks completion/save evidence'
     }
     Assert-FiniteFourNativeFingerprint -Before $sourceBefore -Path $source['protected_save'] -Name 'protected source'|Out-Null
-    Test-FiniteFourNativeSaveZip -Path $successor['protected_save'] -Name 'successor'
+    Assert-MIRNativeSaveZipIntegrity -Path $successor['protected_save'] -Name 'successor'
     Require-FiniteFourNative $successor.Contains('protected_initial') 'successor protected initial fingerprint is absent'
     $successorBefore=Assert-FiniteFourNativeFingerprintRecord -Expected $successor['protected_initial'] -Path $successor['protected_save'] -Name 'protected successor'
     foreach($cold in @($cold1,$cold2)){

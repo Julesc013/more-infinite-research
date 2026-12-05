@@ -132,7 +132,6 @@ local COPPER_TUNGSTEN_STAGE = {
   key="research_material_copper_tungsten", item="bob-copper-tungsten-alloy",
   icon="__bobplates__/graphics/icons/plate/copper-tungsten-plate.png", icon_size=32,
   effects={effect("bob-copper-tungsten-alloy", 1)},
-  routes={{recipe="bob-copper-tungsten-alloy"}},
   early={id="recipe-prod-research_material_copper_tungsten-1", science="science_bob_angel_base_ordinary",
     prerequisites={"automation-science-pack", "logistic-science-pack", "chemical-science-pack",
       "production-science-pack", "angels-tungsten-smelting-1"}, max_level=3,
@@ -366,15 +365,26 @@ local function require_lithium(raw, profile, callback)
   end
 end
 
-local function require_tungsten(raw, profile, callback)
+local function require_tungsten(raw, profile, callback, bindings)
   require_recipe(raw, "angels-plate-tungsten", "item", "tungsten-plate", 12, callback)
-  require_recipe(raw, "tungsten-carbide", "item", "tungsten-carbide", 20, callback)
-  local owner_recipes = {"angels-plate-tungsten", "tungsten-carbide"}
-  if profile == "base" then
-    require_recipe(raw, "bob-copper-tungsten-alloy", "item", "bob-copper-tungsten-alloy", 25, callback)
-    owner_recipes[#owner_recipes + 1] = "bob-copper-tungsten-alloy"
+  require_owner(raw, "angels-tungsten-smelting-1", {"angels-plate-tungsten"}, callback)
+  for _, route in ipairs({{"tungsten-carbide", 20}, {"bob-copper-tungsten-alloy", 25}}) do
+    if route[1] ~= "bob-copper-tungsten-alloy" or profile == "base" then
+      local binding = bindings and bindings[route[1]]
+      if binding then
+        local recipe = require_recipe(raw, binding.recipe, "item", route[1], binding.results[1].amount, callback)
+        local ordinary = require("compatibility.ordinary_rows")
+        if not ordinary.matches(recipe.ingredients, binding.ingredients)
+            or not ordinary.matches(recipe.results, binding.results) then
+          fail("named route changed: " .. binding.recipe, callback)
+        end
+        require_owner(raw, binding.owner, {binding.recipe}, callback)
+      else
+        require_recipe(raw, route[1], "item", route[1], route[2], callback)
+        require_owner(raw, "angels-tungsten-smelting-1", {route[1]}, callback)
+      end
+    end
   end
-  require_owner(raw, "angels-tungsten-smelting-1", owner_recipes, callback)
 end
 
 local function require_native_steel(raw, callback)
@@ -407,7 +417,7 @@ end
 -- All failures occur before root-owned data-final publication.  The adapter
 -- checks no profile-wide version tuple, graphics, recipe reachability, or
 -- candidate output.
-function M.preflight(raw, profile, callback)
+function M.preflight(raw, profile, callback, delta)
   if profile ~= "base" and profile ~= "space-age" then fail("unknown profile", callback) end
   if type(raw) ~= "table" or type(raw.recipe) ~= "table" or type(raw.technology) ~= "table"
       or type(raw.item) ~= "table" then
@@ -416,15 +426,36 @@ function M.preflight(raw, profile, callback)
   require_angel_breeding(raw, profile, callback)
   require_common_angel_routes(raw, profile, callback)
   require_lithium(raw, profile, callback)
-  require_tungsten(raw, profile, callback)
+  require_tungsten(raw, profile, callback, delta and delta.tungsten_bindings)
   require_science_inputs(raw, profile, callback)
   if profile == "space-age" then require_native_steel(raw, callback) end
-  return copy(profile == "space-age" and M.space_age or M.base)
+  return copy(delta or (profile == "space-age" and M.space_age or M.base))
 end
 
-function M.delta(profile)
+function M.select(profile, active_mods)
   if profile ~= "base" and profile ~= "space-age" then error("MIR F210 Bob+Angel unknown profile", 2) end
-  return copy(profile == "space-age" and M.space_age or M.base)
+  local original = profile == "space-age" and M.space_age or M.base
+  if type(active_mods) ~= "table" or active_mods.extendedangels == nil then return original end
+  local delta = copy(original)
+  local bindings = copy(require("compatibility.modern_catalogue.extended_angels"))
+  delta.tungsten_bindings = bindings
+  local function bind_effects(definition)
+    for _, effect in ipairs(definition.effects or {}) do
+      local binding = bindings[effect.recipe]
+      if binding then effect.recipe = binding.recipe end
+    end
+  end
+  for _, definition in ipairs(delta.additions) do bind_effects(definition) end
+  for _, definition in pairs(delta.definition_overrides) do bind_effects(definition) end
+  -- Keep established research access when the replacement recipe's owner is
+  -- newly unresearched. Changing prerequisites removes native queued work
+  -- during the mod change, before the runtime can verify its preservation.
+  for _, definition in ipairs(delta.material_stages) do bind_effects(definition) end
+  return delta
+end
+
+function M.delta(profile, active_mods)
+  return copy(M.select(profile, active_mods))
 end
 
 return M
