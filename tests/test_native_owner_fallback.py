@@ -75,6 +75,29 @@ class NativeOwnerFallbackTests(unittest.TestCase):
                 packs = {ingredient[0] if isinstance(ingredient, list) else ingredient["name"] for ingredient in row["unit"]["ingredients"]}
                 self.assertEqual(BASE_SCIENCE | EXTRA_SCIENCE[family], packs)
 
+    def test_named_steel_paid_transition_endpoint_terms(self):
+        # Independent literal terms for the same-archive native transition.
+        # This tests construction only, not Factorio's paid-unit conversion.
+        family = "research_steel"
+        for base, formula in ((4, "(4+4*(L-1))*1.25^(L-1)"), (8, "(8+4*(L-1))*1.25^(L-1)")):
+            with self.subTest(base=base):
+                case = self.boot(family, uncovered=True)
+                for prefix, value in (("ips-cost-base-", base), ("ips-cost-linear-increment-", 4),
+                                      ("ips-research-time-", 1), ("ips-effect-per-level-", 17)):
+                    case.lua.globals().settings.startup[prefix + family].value = value
+                before = case.owner_rows()
+                case.pipeline()
+                self.assertEqual(before, case.owner_rows())
+                row = fixture.plain(case.lua.globals().data.raw.technology["recipe-prod-research_steel-1"])
+                self.assertEqual(formula, row["unit"]["count_formula"])
+                self.assertNotIn("count", row["unit"])
+                self.assertEqual(1, row["unit"]["time"])
+                self.assertEqual("infinite", row["max_level"])
+                self.assertEqual([{"type": "change-recipe-productivity", "recipe": "mir-fixture-adopt-steel-plate",
+                                   "change": .17}], row["effects"])
+        actor = Path(__file__).resolve().parent / "fixtures/native-owner-fallback/transition-control.lua"
+        case.lua.execute("assert(load(...))", actor.read_text(encoding="utf-8"))
+
     def test_recovered_eligible_steel_fixture_asserts_current_pipeline_and_rejects_ineligible_recipe(self):
         helper = Path(__file__).resolve().parent / "fixtures/native-owner-fallback/helper"
         for eligible in (True, False):

@@ -142,7 +142,7 @@ $file=Join-Path $env:MIR_TEST_OUTPUT 'settings.dat'
 $hash=Get-FixtureSha $file
 $defaults=Get-FixtureSettingsArguments @{settings_mode='Defaults'} '' '' $false '' 'old-case'
 if($defaults.Count-ne1-or$defaults.SettingsMode-cne'Defaults'){throw 'default path changed'}
-foreach($mode in @('valid','no-explicit-inputs','missing-path','missing-hash','defaults-profile','protected-profile','declaration','content-hash','header','oversize','restricted','no-save','wrong-case','wrong-target','lab-source','lab-upgrade','lab-wrong-engine','lab-no-engine','lab-restricted')){
+foreach($mode in @('valid','no-explicit-inputs','missing-path','missing-hash','defaults-profile','protected-profile','declaration','content-hash','header','oversize','restricted','no-save','wrong-case','wrong-target','lab-source','lab-upgrade','lab-wrong-engine','lab-no-engine','lab-restricted','fallback-source','fallback-upgrade','fallback-wrong-engine','fallback-no-engine','fallback-restricted','fallback-wrong-target','fallback-wrong-case')){
  $profile=@{settings_mode='File';settings_sha256=$hash;target='f210'}
  $settingsArguments=@{ProfileDefinition=$profile;Path=$file;Sha256=$hash;RestrictedMode=$false;InputSave='protected.zip';Case='native-research-speed-finite'}
  if($mode-ceq'no-explicit-inputs'){$settingsArguments.Path='';$settingsArguments.Sha256=''}
@@ -172,8 +172,18 @@ foreach($mode in @('valid','no-explicit-inputs','missing-path','missing-hash','d
   if($mode-ceq'lab-no-engine'){$profile.Remove('engine')}
   if($mode-ceq'lab-restricted'){$settingsArguments.RestrictedMode=$true}
  }
+ if($mode.StartsWith('fallback-')){
+  $settingsArguments.Case='native-owner-fallback-paid-transition'
+  $profile.engine=@{version='2.1.23'}
+  if($mode-ceq'fallback-source'){$settingsArguments.InputSave=''}
+  if($mode-ceq'fallback-wrong-engine'){$profile.engine.version='2.1.24'}
+  if($mode-ceq'fallback-no-engine'){$profile.Remove('engine')}
+  if($mode-ceq'fallback-restricted'){$settingsArguments.RestrictedMode=$true}
+  if($mode-ceq'fallback-wrong-target'){$profile.target='f200'}
+  if($mode-ceq'fallback-wrong-case'){$settingsArguments.Case='native-owner-fallback'}
+ }
  $accepted=$true;try{$selected=Get-FixtureSettingsArguments @settingsArguments}catch{$accepted=$false}
- if($accepted-ne($mode-cin@('valid','lab-source','lab-upgrade'))){throw ('settings guard differs: '+$mode)}
+ if($accepted-ne($mode-cin@('valid','lab-source','lab-upgrade','fallback-source','fallback-upgrade'))){throw ('settings guard differs: '+$mode)}
  if($accepted-and($selected.SettingsMode-cne'File'-or$selected.SettingsSha256-cne$hash-or$selected.SettingsPath-cne$file)){throw 'selected settings changed'}
 }
 $source=[IO.File]::ReadAllText($env:MIR_TEST_RUNNER)
