@@ -362,6 +362,23 @@ class CapsTests(unittest.TestCase):
           assert(queue.order_difference(actual, {"first", "second"}) == "length")
           assert(queue.order_difference(actual, {"first", "first", "second"}) == "order")
           assert(queue.order_difference(actual, {"first", "second", "second"}) == "order")
+          local names = {"first", "second", "first"}
+          local technologies = {first=first,second=second}
+          local levels = assert(queue.capture_levels(technologies, names))
+          assert(levels.first == 1 and levels.second == 1)
+          assert(queue.order_difference(actual, names, levels) == nil)
+          second.level=2
+          local kind, name=queue.order_difference(actual, names, levels)
+          assert(kind=="level" and name=="second")
+          assert(queue.order_difference(actual, names) == nil)
+          local maximum=assert(queue.capture_levels({last={level=4294967295}}, {"last"}))
+          assert(maximum.last==4294967295)
+          for _, invalid in ipairs({0, -1, 1.5, math.huge, 4294967296, "1"}) do
+            local result, missing=queue.capture_levels({bad={level=invalid}}, {"bad"})
+            assert(result==nil and missing=="bad")
+          end
+          local result, missing=queue.capture_levels({}, {"bad"})
+          assert(result==nil and missing=="bad")
         ''')
 
     def test_ordinary_cap_rejects_native_loss_or_reordering_of_retained_queue(self):
