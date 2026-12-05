@@ -214,7 +214,11 @@ class SaveModChecksumControls(unittest.TestCase):
                 built = build(self.path, None, self.path.with_name("bobtech-" + phase),
                               factorio_log=self.path, recipe_work=quote_path, q114_phase=phase)
                 with zipfile.ZipFile(built["archive"]) as package:
-                    body = package.read(f"{root}/data.lua").decode()
+                    version = "0.1.0" if phase == "old" else "0.1.1"
+                    phase_root = f"mir-worker-storage-preparation_{version}"
+                    self.assertEqual(f"{phase_root}.zip", Path(built["archive"]).name)
+                    self.assertEqual(version, json.loads(package.read(f"{phase_root}/info.json"))["version"])
+                    body = package.read(f"{phase_root}/data.lua").decode()
                     self.assertIn(f'q114_phase="{phase}",quotes=', body)
                     self.assertIn('== "f210"', body)
                     self.assertIn("count=2", body)

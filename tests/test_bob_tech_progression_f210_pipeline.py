@@ -105,7 +105,7 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
         self.assertEqual([[name, 1] for name in space_age_packs], row["unit"]["ingredients"])
         self.assertIn({"type": "change-recipe-productivity", "recipe": extra, "change": .1}, row["effects"])
 
-    def q114_prepared(self, phase, quotes=None, *, case="q114", helper="0.1.0", startup=None):
+    def q114_prepared(self, phase, quotes=None, *, case="q114", helper=None, startup=None):
         # Independent actual old12 facts, not read from the candidate or its quote validator.
         packs = ["automation-science-pack", "logistic-science-pack", "chemical-science-pack",
                  "production-science-pack", "military-science-pack", "utility-science-pack",
@@ -122,7 +122,7 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
             "type": "mod-data", "name": "mir-prepared-recipe-work",
             "data": {"q114_phase": phase, "quotes": default if quotes is None else quotes}}
         mods = deepcopy(self.context["cases"][case]["selection"])
-        mods["mir-worker-storage-preparation"] = helper
+        mods["mir-worker-storage-preparation"] = helper or ("0.1.1" if phase == "current" else "0.1.0")
         return self.stage(case, raw=raw, mods=mods, startup=startup)
 
     def test_q114_predecessor_terms_are_finite_preparation_only_and_phase_identical(self):
@@ -167,10 +167,11 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
             self.assertIn("individual Space Age profile", error)
             self.assertEqual(0, lua.globals().technology_writes)
         lua, error = self.q114_prepared("old", helper="0.1.1")
-        self.assertIsNone(error)
-        rows = from_lua(lua, lua.globals().emitted)
-        self.assertNotIn(repeated, rows)
-        self.assertEqual([[name, 1] for name in old + [advanced]], rows[public]["unit"]["ingredients"])
+        self.assertIn("invalid prepared BobTech science terms phase", error)
+        self.assertEqual(0, lua.globals().technology_writes)
+        lua, error = self.q114_prepared("current", helper="0.1.0")
+        self.assertIn("invalid prepared BobTech science terms phase", error)
+        self.assertEqual(0, lua.globals().technology_writes)
         custom = {"ips-cost-base-research_science_pack_productivity": 9000,
                   "ips-cost-growth-research_science_pack_productivity": 3,
                   "ips-research-time-research_science_pack_productivity": 45}

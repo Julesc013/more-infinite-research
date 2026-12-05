@@ -16,6 +16,7 @@ from read_save_mod_checksums import PREPARATION_MOD, inspect_save, verify_save, 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = PREPARATION_MOD
 VERSION = "0.1.0"
+Q114_CURRENT_VERSION = "0.1.1"
 CHECKPOINT = "research/worker_storage_checkpoint.lua"
 NATIVE_QUEUE = "research/native_research_queue.lua"
 CREDIT_CONTRACTS = "research/native_credit_contracts.lua"
@@ -157,11 +158,12 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         f"  [{json.dumps(name, ensure_ascii=False)}] = {json.dumps(version)},\n"
         for name, version in sorted(selection.items())
     ) + "}\n"
+    version = Q114_CURRENT_VERSION if q114_phase == "current" else VERSION
     info = {
-        "name": NAME, "version": VERSION, "title": "MIR Worker Storage Preparation",
+        "name": NAME, "version": version, "title": "MIR Worker Storage Preparation",
         "author": "Julesc013", "factorio_version": factorio_version, "dependencies": dependencies,
     }
-    root = f"{NAME}_{VERSION}"
+    root = f"{NAME}_{version}"
     buffer = BytesIO()
     with zipfile.ZipFile(buffer, "w") as package:
         members = {

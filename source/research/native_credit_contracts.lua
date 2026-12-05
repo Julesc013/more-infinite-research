@@ -65,6 +65,7 @@ end
 -- separate from the five collected recipe-credit masks above.
 local Q114_PUBLIC = "recipe-prod-research_science_pack_productivity-1"
 local Q114_ADVANCED = "bob-advanced-logistic-science-pack"
+local Q114_PREPARATION_VERSIONS = {old="0.1.0", current="0.1.1"}
 local Q114_OLD_PACKS = {"automation-science-pack", "logistic-science-pack", "chemical-science-pack",
   "production-science-pack", "military-science-pack", "utility-science-pack", "space-science-pack",
   "agricultural-science-pack", "metallurgic-science-pack", "electromagnetic-science-pack",
@@ -74,6 +75,10 @@ function M.q114_old_terms()
   local packs = {}
   for index, name in ipairs(Q114_OLD_PACKS) do packs[index] = name end
   return {public=Q114_PUBLIC, advanced=Q114_ADVANCED, packs=packs}
+end
+
+function M.q114_preparation_version(phase)
+  return Q114_PREPARATION_VERSIONS[phase]
 end
 
 function M.matches_q114_old_science(science)
@@ -89,7 +94,8 @@ end
 -- public infinite family. The old contract stays public during the first
 -- stage so the native engine can retain the original paid queue.
 function M.q114_preparation(active, raw)
-  if type(active) ~= "table" or active["mir-worker-storage-preparation"] ~= "0.1.0" then return end
+  local version = type(active) == "table" and active["mir-worker-storage-preparation"]
+  if not version then return end
   local mods = type(raw) == "table" and raw["mod-data"]
   if type(mods) ~= "table" then return end
   local marker = mods["mir-prepared-recipe-work"]
@@ -97,7 +103,7 @@ function M.q114_preparation(active, raw)
   assert(type(marker) == "table" and type(marker.data) == "table", "MIR invalid prepared BobTech science terms data")
   local data = marker.data
   if data.q114_phase == nil then return end
-  assert((data.q114_phase == "old" or data.q114_phase == "current") and type(data.quotes) == "table",
+  assert(Q114_PREPARATION_VERSIONS[data.q114_phase] == version and type(data.quotes) == "table",
     "MIR invalid prepared BobTech science terms phase")
   return data
 end

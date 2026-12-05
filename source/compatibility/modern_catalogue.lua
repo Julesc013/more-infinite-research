@@ -909,7 +909,7 @@ function M.select(active_mods, raw, withheld)
   if bob_angel then apply_bob_angel(definitions); profile = "bob-angel-f200" end
   local bob_core, bob_core_delta = M.is_bob_core(active_mods), nil
   local q114_preparation = target.id == "f210" and type(active_mods) == "table"
-    and active_mods["mir-worker-storage-preparation"] == "0.1.0"
+    and active_mods["mir-worker-storage-preparation"] ~= nil
     and require("research.native_credit_contracts").q114_preparation(active_mods, raw) or nil
   assert(not q114_preparation or not bob_core and bob_tech_progression == "space-age",
     "MIR prepared BobTech science terms require the individual Space Age profile")
