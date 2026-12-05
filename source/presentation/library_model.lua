@@ -483,6 +483,15 @@ local function mode_matches(row, mode)
   return row.finite == false
 end
 
+local function literal_recipe_ids(recipes, budget)
+  local bytes = 64
+  for _, recipe in ipairs(recipes) do
+    bytes = bytes + #recipe + 1
+    if bytes > budget or recipe:find("[^a-z0-9_.%-]") then return nil end
+  end
+  return table.concat(recipes, "\0"), bytes
+end
+
 -- Raw affected recipe IDs remain searchable before/without translation.
 -- Inspect this eligible research's native array lazily after a text miss.
 -- Cache complete raw identities for the host's current prototype lifetime.
@@ -490,6 +499,11 @@ local function recipe_id_matches(id, technology, view, context)
   local cache = type(context) == "table" and context.recipe_search_cache or nil
   local cached = cache and cache.recipes[id]
   if cached then
+    -- A missing term in the joined literal IDs is absent from each ID too.
+    -- An apparent match still uses the complete normalization and search.
+    if cached.literal_ids and view.required_search_term and context.ascii_recipe_prefilter
+        and cached.search_normalizer == context.search_normalizer
+        and not cached.literal_ids:find(view.required_search_term, 1, true) then return false end
     for _, recipe in ipairs(cached) do
       if M.matches_search(recipe, view.search, context, view.required_search_term, true) then return true end
     end
@@ -521,6 +535,14 @@ local function recipe_id_matches(id, technology, view, context)
   end)
   -- A complete miss supplies every recipe ID. A match keeps the native early exit.
   if ok and not matched and recipes then
+    if context.ascii_recipe_prefilter and #recipes > 0 then
+      local literal_ids, index_bytes = literal_recipe_ids(recipes, cache.remaining_bytes - bytes)
+      if literal_ids then
+        recipes.literal_ids = literal_ids
+        recipes.search_normalizer = context.search_normalizer
+        bytes = bytes + index_bytes
+      end
+    end
     cache.recipes[id] = recipes
     cache.remaining_bytes = cache.remaining_bytes - bytes
   end

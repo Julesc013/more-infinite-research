@@ -1012,6 +1012,8 @@ local function rows_for(player, view, context, labels)
   if view.query ~= "" then
     if recipe_search_cache == nil then recipe_search_cache = {remaining_bytes = MAX_RECIPE_SEARCH_CACHE_BYTES, recipes = {}} end
     context.recipe_search_cache = recipe_search_cache
+    -- Factorio's lowercase helper leaves lowercase ASCII recipe names intact.
+    context.ascii_recipe_prefilter = true
   end
   local authored = authored_declarations()
   -- Keep the full authored rows for stage labels. Reuse the list's detached
