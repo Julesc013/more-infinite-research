@@ -4,6 +4,14 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.47] - 2026-12-06
+
+### Bugfixes
+
+- Support witnessed MIR 4.7 Space Age worker cargo upgrades on Factorio 2.1.23, including unchanged add-ons.
+- Automate preparation and protected upgrade of affected same-engine Space Age saves without discarding old research work.
+- Explain the safe preparation route when an unprepared legacy add-on history cannot be independently verified.
+
 ## [5.0.46] - 2026-12-06
 
 ### Bugfixes

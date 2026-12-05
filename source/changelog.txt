@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.47
+Date: 2026-12-06
+
+  Bugfixes:
+
+    - Support witnessed MIR 4.7 Space Age worker cargo upgrades on Factorio 2.1.23, including unchanged add-ons.
+    - Automate preparation and protected upgrade of affected same-engine Space Age saves without discarding old research work.
+    - Explain the safe preparation route when an unprepared legacy add-on history cannot be independently verified.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.46
 Date: 2026-12-06
 
