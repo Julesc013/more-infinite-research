@@ -8880,6 +8880,46 @@
       },
       "native_scope": "The earlier Settings, imported client and paired timing results retain their executed packages and profiles. This review covers the tagged fixture intent. Use the exact client and performance evidence for stable qualification."
     },
+    "tagged_library_host_intent_5039_through_5043": {
+      "reviewed_on": "2026-12-05",
+      "subject": "CONT-10",
+      "tagged_window": "v5.0.39 through v5.0.43",
+      "published_head": "34a372159812d0566b7d045b801f23aea1de367f",
+      "reviewed_against": "ecabd3e7f5956b710d26abd1bfebaa115711c792",
+      "scope": "Compared each consecutive release tag for Library host suites, fixture paths and Library profiles, then read every changed test body. Three host files changed. No Library fixture or profile changed in these tags, and no test declaration was removed from these suites.",
+      "groups": [
+        {
+          "path": "tests/test_library.py",
+          "introduced_in": "v5.0.42",
+          "previous_blob": "907ee661a43e79af8f89cee8b1f5e756c0dd4d0a",
+          "current_blob": "50470b52b4091f489c9bcb90022d23144b031281",
+          "tests": ["test_research_refresh_normalizes_the_query_once", "test_research_refresh_reuses_the_technology_for_an_untranslated_row", "test_research_search_skips_refolding_plain_lowercase_recipe_ids"],
+          "mapping": "Three new controls bound query normalization and per-row technology reads while preserving the field, selection and native or ID fallback captions. Plain lowercase recipe IDs bypass engine refolding, while uppercase queries and non-ASCII recipe IDs still use the native helper. Earlier methods retain their bodies."
+        },
+        {
+          "path": "tests/test_library_model.py",
+          "introduced_in": "v5.0.42",
+          "previous_blob": "d29aee5e2d363b7943bae791c33c585867585f0d",
+          "current_blob": "1296288c62640e38c6cb49129a2821e71309bb2a",
+          "tests": ["test_selected_productivity_details_refresh_live_recipes_without_eager_list_reads"],
+          "mapping": "The prior current-value, saturation, non-mutation and zero eager recipe-read expectations remain. The strengthened control adds zero eager effect reads and one native effect read on each selected detail refresh."
+        },
+        {
+          "path": "tests/test_library_linux_display.py",
+          "introduced_in": "v5.0.41",
+          "previous_blob": "a8f02a9e4f7e5c23a5d62b801ff048680cee54e7",
+          "current_blob": "a1a881162af6498a5950eb6e9b4ee01e0e6a48f1",
+          "tests": ["test_recovery_uses_retained_fixture_and_legacy_plans"],
+          "mapping": "The same retained-plan recovery and ordering check covers nonzero exit and requested TERM. Normal exit asserts no recovery calls. This is private display runner coverage."
+        }
+      ],
+      "host_controls": {
+        "source": "7ac445434efd5311040dfe09e8c6de4a326958cd",
+        "url": "https://github.com/Julesc013/more-infinite-research/actions/runs/47464409139/job/145497895590",
+        "native_execution": false
+      },
+      "native_scope": "Client, cold-load and elapsed performance verdicts keep their original package and execution identities. The test-body comparison adds no native verdict and leaves the broader historical gate open."
+    },
     "replacement_525_native_evidence": {
       "reviewed_on": "2026-11-26",
       "scope": "Apply named exact-package results to existing obligations. Remaining source, test intent and stable qualification stay open.",
