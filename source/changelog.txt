@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.45
+Date: 2026-12-05
+
+  Bugfixes:
+
+    - Verify the active research level when resuming parked worker robot cargo research on Factorio 2.0 and 2.1, including a
+      displaced research head when restoring a provider route.
+    - Require known uninvested research and complete queue information before retiring new competing productivity research on
+      Factorio 2.0; preserve existing restoration rights.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.44
 Date: 2026-12-05
 
