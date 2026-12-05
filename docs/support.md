@@ -5,7 +5,7 @@ applies_to: "MIR players and upgrades"
 audience: player
 doc_type: guide
 owner: mir-maintainers
-last_reviewed: 2026-11-24
+last_reviewed: 2026-12-05
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -71,6 +71,17 @@ source_of_truth_for:
 | 2.0 Base game | 2.1 Base game | Published-save upgrade with retained Base-game research and state. |
 
 - These routes do not automatically cover different expansion, provider, startup-setting or mod combinations. Older histories and best-effort editions retain their stated limits. A successful load is not proof that every earned effect or queued research state was preserved.
+
+### Updating MIR 5.0.21011 before changing other mods
+
+If the first load reports `MIR worker storage history: default transfer requires the unchanged mod selection`, keep the untouched original save. Do not remove research or reset its level to make the save load.
+
+1. On a separate copy, restore the original non-MIR mods, their versions and startup settings using **Sync mods with save** as described above.
+2. Install the [MIR 5.0.45 beta](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.45) package `more-infinite-research_5.0.21045.zip` and disable the older MIR version. Do not add, remove or update other mods on this first load.
+3. Load the copy, inspect cargo capacity and the research queue, including active and paused work, then save under a new name and exit.
+4. Make the intended add-on change on a copy of that accepted intermediate save. Inspect the state again, save and reload before adopting it.
+
+A controlled Factorio 2.1.23 to 2.1.24 test reproduced the simultaneous Far Reach 2.1.0 addition refusal in both MIR 5.0.21014 and 5.0.21045. The staged MIR-first update preserved the worker research, earned cargo capacity, ordered queue and unfinished work; ordinary research completed and two subsequent reloads passed. This establishes the staged route for the tested selection, not arbitrary add-ons or the [original reported installation](https://github.com/Julesc013/more-infinite-research/issues/1944). If the first stage still refuses, keep the original and its mod/settings selection; do not force a transfer.
 
 ### Moving a Factorio 1.1 save to 2.0
 
