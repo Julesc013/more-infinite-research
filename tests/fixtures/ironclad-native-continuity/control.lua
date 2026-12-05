@@ -140,6 +140,7 @@ local function feed(state)
 end
 
 local function payment(state, expected)
+  check(state.lab.disabled_by_script and not state.lab.active and state.lab.energy == 0, "ordinary lab did not freeze at settlement")
   local input = state.lab.get_inventory(defines.inventory.lab_input)
   local result = {}
   for name, unoffered in pairs(state.remaining) do
@@ -206,7 +207,8 @@ script.on_event(defines.events.on_research_finished, function(event)
   if not state or (state.phase ~= "prior" and state.phase ~= "payment") or event.research.force ~= game.forces.player then return end
   check(not state.finished and event.by_script == false and event.research.name == TARGET, "unexpected or scripted continuation completion")
   state.finished = true
-  state.lab.active = false
+  state.lab.disabled_by_script = true
+  state.lab.energy = 0
 end)
 
 script.on_load(function()
