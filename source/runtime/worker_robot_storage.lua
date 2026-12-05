@@ -1065,8 +1065,10 @@ local function older_default_origin(event, change, active, base_hop, state, curr
   if space_age then
     local admitted, reason = published473_space_age_selection(event, change, active)
     if not admitted then
+      local advice = reason:find("addon predecessor is unverified:", 1, true) == 1
+        and ". Prepare the untouched original under its original engine and mod selection using MIR's worker preparation guide" or nil
       default_origin_error("published473 Space Age worker origin or prototype history is unverified: " .. reason,
-        event, state, current)
+        event, state, current, nil, advice)
     end
   elseif empty_source or not published473_f200_productivity_selection(event, change, active) then
     for _, name in ipairs({"quality", "elevated-rails", "recycler"}) do

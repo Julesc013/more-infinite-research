@@ -4799,6 +4799,14 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
         cases = {
             "paid": ("", None),
             "uninvested": ("", None),
+            "minimum engine paid": ("", None),
+            "minimum engine uninvested": ("", None),
+            "minimum engine different patch": ('''
+                for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
+                  script.active_mods[name]="2.1.24"
+                  event.mod_changes[name]={old_version="2.1.23",new_version="2.1.24"}
+                end
+            ''', "mod selection changed"),
             "missing witness": ("script.active_mods[helper]=nil", "addon predecessor is unverified"),
             "changed add-on": ('event.mod_changes.EditorExtensions={old_version="2.7.0",new_version="2.7.1"}',
                                 "different mod-change event"),
@@ -4835,14 +4843,14 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
         for case, (mutation, message) in cases.items():
             with self.subTest(case=case):
                 lua = self.older_world("f210")
-                self.enable_space_age(lua, "2.1.24")
+                self.enable_space_age(lua, "2.1.23" if case.startswith("minimum engine") else "2.1.24")
                 lua.globals().checkpoint_case = case
                 lua.globals().expected_refusal = message
                 lua.execute(r'''
                   local checkpoint = require("research.worker_storage_checkpoint")
                   local helper,mir = checkpoint.preparation_mod,"more-infinite-research"
                   local successor = script.active_mods[mir]
-                  if checkpoint_case ~= "uninvested" then
+                  if checkpoint_case ~= "uninvested" and checkpoint_case ~= "minimum engine uninvested" then
                     seed_owner()
                     player.research_queue={CANONICAL,CANONICAL,OTHER}
                     player.research_progress=.36
@@ -6076,6 +6084,9 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   local ok,message=pcall(history.default_owner_preflight,event,nil,true)
                   assert(not ok and writes==0 and same(before,all_frames())and storage[OWNER_KEY]==nil)
                   assert(tostring(message):find(expected,1,true),tostring(message))
+                  if expected:find("addon predecessor is unverified:",1,true)==1 then
+                    assert(tostring(message):find("using MIR's worker preparation guide",1,true),tostring(message))
+                  end
                 ''')
 
     def test_473_f200_space_age_only_admits_unchanged_official_2077(self):
