@@ -14,7 +14,7 @@ source_of_truth_for:
 
 This beta fixes the Extended Angels startup crash on Factorio 2.1 and applies research productivity to its replacement tungsten carbide and copper-tungsten recipes.
 
-- Existing research keeps its prerequisites and costs. Adding and removing Extended Angels 0.7.0 was checked on a controlled Bob/Angel save on Factorio 2.1.23.
+- A controlled Bob/Angel save on Factorio 2.1.23 kept copper-tungsten research costs and paid work when Extended Angels 0.7.0 was added or removed.
 - If an earlier beta stopped while loading, retry from your original save with the intended mods and startup settings.
 
 [Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.44/docs/support.md)
