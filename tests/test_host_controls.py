@@ -372,6 +372,30 @@ Delivery evidence: exact delivered remedy and readback at evidence/delivery.json
 
 
 class HostControlsTests(unittest.TestCase):
+    def test_named_non_lua_batch_does_not_resolve_lupa(self):
+        with tempfile.TemporaryDirectory(prefix="mir-host-dependencies-") as directory:
+            root = Path(directory)
+            wrapper = root / "tests/Test-MIR5HostControls.ps1"
+            wrapper.parent.mkdir()
+            wrapper.write_bytes(WRAPPER.read_bytes())
+            (root / "tests/test_pack.py").write_text("print('non-lua selected')\n", encoding="utf-8")
+            (root / "tests/test_generator.py").write_text("print('lua selected')\n", encoding="utf-8")
+            env = dict(os.environ)
+            env.pop("MIR5_LUA_RUNTIME", None)
+            def run(control, *arguments):
+                return subprocess.run(["pwsh", "-NoProfile", "-File", str(wrapper),
+                    "-ControlPath", control, *arguments], cwd=root, env=env,
+                    text=True, capture_output=True, timeout=30)
+            for arguments in ((), ("-LuaRuntimeDir", str(root / "absent-runtime"))):
+                with self.subTest(arguments=arguments):
+                    result = run("tests/test_pack.py", *arguments)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("non-lua selected", result.stdout)
+            result = run("tests/test_generator.py")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("mir5-host-controls-lua-runtime-required", result.stderr)
+            self.assertNotIn("lua selected", result.stdout)
+
     def test_named_batch_uses_declared_order_and_rejects_unknown_or_duplicate_paths(self):
         prefix = "./tests/Test-MIR5HostControls.ps1 -Plan -ControlPath "
         result = run_powershell(["-Command", prefix +
