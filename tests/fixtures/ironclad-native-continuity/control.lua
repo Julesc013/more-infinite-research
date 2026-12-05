@@ -1,7 +1,9 @@
 -- Independent published q117/q118 contract; no data-stage changes.
 local CASE, SAVE = "ironclad-native-continuity", "mir5-native-complete"
-local OLD, NEW = "4.7.21003", "5.0.21046"
-local MIR, TARGET, TAIL = "more-infinite-research", "weapon-shooting-speed-7", "stone-wall"
+local OLD, NEW = "4.7.21003", "5.0.21047"
+local MIR, PREPARATION, TARGET, TAIL = "more-infinite-research", "mir-worker-storage-preparation", "weapon-shooting-speed-7", "stone-wall"
+local CANONICAL_WORKER, ORDINARY_WORKER = "worker-robots-storage-4", "mir-worker-storage-default-4"
+local WORKER_ROWS = {[CANONICAL_WORKER]=true, [ORDINARY_WORKER]=true}
 local FOREIGN = "ironclad-foreign"
 local BASELINE = {bullet=1.5, ["shotgun-shell"]=1.6, ["mortar-bomb"]=3.4, ["cannon-shell"]=2.3, rocket=3.4}
 local CHANGE = {bullet=.4, ["shotgun-shell"]=.4, ["mortar-bomb"]=1.3}
@@ -18,11 +20,12 @@ local function close(a, b)
   return type(a) == "number" and math.abs(a-b) < .00002
 end
 
-local function closure(version)
+local function closure(version, preparation)
   local active = script.active_mods
   local expected = {base="2.1.23", ["aai-vehicles-ironclad"]="0.8.0",
     [MIR]=version, ["mir-fixture-mir5-active-mods-observer"]="0.1.0",
     ["mir-fixture-mir5-ironclad-native-continuity"]="0.1.0"}
+  if preparation then expected[PREPARATION] = "0.1.0" end
   if active["space-age"] then
     for _, name in ipairs(OFFICIAL) do expected[name] = "2.1.23" end
   end
@@ -41,6 +44,59 @@ end
 
 local function tech(force, name)
   return check(force.technologies[name], "missing technology " .. name)
+end
+
+local function no_worker_queue(force, where)
+  local current = force.current_research
+  check(not current or not WORKER_ROWS[current.name], where .. " has active worker research")
+  for _, queued in ipairs(force.research_queue) do
+    check(not WORKER_ROWS[queued.name], where .. " has queued worker research")
+  end
+end
+
+local function source_worker_witness()
+  local out = {}
+  for _, force in pairs(game.forces) do
+    local worker = tech(force, CANONICAL_WORKER)
+    local saved = worker.saved_progress
+    check(worker.level == 4 and worker.researched == false, "source worker level or completion differs on " .. force.name)
+    check(saved == nil or close(saved, 0), "source worker has parked work on " .. force.name)
+    no_worker_queue(force, "source " .. force.name)
+    out[#out + 1] = {name=force.name, index=force.index, level=worker.level,
+      saved_progress=saved or 0, bonus=force.worker_robots_storage_bonus}
+  end
+  table.sort(out, function(a, b) return a.index < b.index end)
+  return out
+end
+
+local function same_source_workers(actual, expected, where)
+  check(#actual == #expected, where .. " changed worker force count")
+  for index, row in ipairs(actual) do
+    local prior = expected[index]
+    check(prior and row.name == prior.name and row.index == prior.index and row.level == prior.level,
+      where .. " changed worker identity")
+    check(close(row.saved_progress, prior.saved_progress) and close(row.bonus, prior.bonus),
+      where .. " changed source worker entitlement")
+  end
+end
+
+local function successor_worker_witness(expected, where)
+  local source = source_worker_witness()
+  same_source_workers(source, expected, where)
+  local out = {}
+  for _, row in ipairs(source) do
+    local force = game.forces[row.name]
+    local ordinary = tech(force, ORDINARY_WORKER)
+    local saved = ordinary.saved_progress
+    check(ordinary.level == 4 and ordinary.researched == false,
+      where .. " ordinary worker level or completion differs on " .. force.name)
+    check(saved == nil or close(saved, 0), where .. " ordinary worker has parked work on " .. force.name)
+    no_worker_queue(force, where .. " " .. force.name)
+    out[#out + 1] = {name=row.name, index=row.index, canonical_level=row.level,
+      canonical_saved_progress=row.saved_progress, ordinary_level=ordinary.level,
+      ordinary_saved_progress=saved or 0, bonus=row.bonus}
+  end
+  return out
 end
 
 local function packs()
@@ -165,6 +221,8 @@ local function report(stage, state)
       finite_baseline_fixture_seeded=true, partial_progress_fixture_seeded=true, partial_units=state.partial_units,
       prior_stock_lab_payment=state.prior_payment, successor_stock_lab_payment=state.next_payment,
       source_frame=state.source, entry_frame=state.entry, final_frame=state.final, foreign_frame=state.foreign,
+      worker_source=state.worker_source, worker_entry=state.worker_entry, worker_final=state.worker_final,
+      prepared_witness=state.prepared == true,
       startup_settings_changed=state.startup_settings_changed,
       native_mortar_binding=true,
       native_by_script_false_completions=role == "source" and 1 or 2, on_load_read_only=stage == "reload"}}))
@@ -189,13 +247,30 @@ end)
 script.on_configuration_changed(function(event)
   local state, force = storage.witness, game.forces.player
   check(state and state.phase == "source-ready", "unexpected configuration phase")
-  check(closure(NEW) == state.profile, "profile changed")
+  if script.active_mods[MIR] == OLD then
+    check(not state.prepared and closure(OLD, true) == state.profile, "unexpected preparation profile")
+    local change = event.mod_changes[PREPARATION]
+    check(change and change.old_version == nil and change.new_version == "0.1.0", "unexpected preparation transition")
+    for name, value in pairs(event.mod_changes) do check(name == PREPARATION or value.old_version == value.new_version, "unexpected changed mod " .. name) end
+    same(frame(force, 1), state.source, "preparation entry")
+    same(frame(game.forces[FOREIGN], 0), state.foreign, "preparation foreign")
+    local worker_source = source_worker_witness()
+    if state.worker_source then
+      same_source_workers(worker_source, state.worker_source, "preparation entry")
+    else
+      state.worker_source = worker_source
+    end
+    state.prepared = true
+    return
+  end
+  check(state.prepared and closure(NEW, true) == state.profile, "prepared successor profile changed")
   local change = event.mod_changes[MIR]
   check(change and change.old_version == OLD and change.new_version == NEW, "unexpected MIR transition")
   for name, value in pairs(event.mod_changes) do check(name == MIR or value.old_version == value.new_version, "unexpected changed mod " .. name) end
   state.entry = frame(force, 1)
   same(state.entry, state.source, "successor entry")
   same(frame(game.forces[FOREIGN], 0), state.foreign, "foreign entry")
+  state.worker_entry = successor_worker_witness(state.worker_source, "successor entry")
   -- MIR4 and MIR5 have different startup-setting schemas. The engine flag
   -- is a reported fact; the independently checked actual terms decide parity.
   state.startup_settings_changed = event.mod_startup_settings_changed
@@ -217,19 +292,34 @@ end)
 
 script.on_event(defines.events.on_tick, function()
   local state, force = storage.witness, game.forces.player
-  if state.phase == "source-ready" or state.phase == "complete" then
+  if state.phase == "source-ready" then
     if loaded and not reported then
-      local source = state.phase == "source-ready"
-      check(closure(source and OLD or NEW) == state.profile, "cold profile differs")
-      same(frame(force, source and 1 or 2), source and state.source or state.final, "cold player")
+      check(closure(OLD, state.prepared) == state.profile, "cold source profile differs")
+      same(frame(force, 1), state.source, "cold source player")
       same(frame(game.forces[FOREIGN], 0), state.foreign, "cold foreign")
+      if state.worker_source then same_source_workers(source_worker_witness(), state.worker_source, "cold source") end
+      report("reload", state)
+      reported = true
+    end
+    return
+  end
+  if state.phase == "complete" then
+    if loaded and not reported then
+      check(closure(NEW, true) == state.profile, "cold successor profile differs")
+      same(frame(force, 2), state.final, "cold successor player")
+      same(frame(game.forces[FOREIGN], 0), state.foreign, "cold foreign")
+      successor_worker_witness(state.worker_source, "cold successor")
       report("reload", state)
       reported = true
     end
     return
   end
   if state.phase == "entry" then
+    -- The preparation tool deliberately performs auto-paused successor cold
+    -- loads in this prepayment state.  They call on_load but cannot yield a
+    -- completed-fixture result; the ordinary runner alone starts payment.
     same(frame(force, 1), state.source, "successor first tick")
+    successor_worker_witness(state.worker_source, "successor first tick")
     prepare_lab(state, force, state.source.count-state.partial_units)
     state.phase = "payment"
     return
@@ -250,6 +340,7 @@ script.on_event(defines.events.on_tick, function()
     check(state.source.current == TARGET and #state.source.queue == 2 and state.source.queue[2].name == TAIL
       and close(state.source.progress, state.partial_units/count), "protected source queue or partial work differs")
     same(frame(game.forces[FOREIGN], 0), state.foreign, "source foreign")
+    state.worker_source = source_worker_witness()
     state.phase = "source-ready"
   else
     state.next_payment = payment(state, state.source.count-state.partial_units)
@@ -259,6 +350,7 @@ script.on_event(defines.events.on_tick, function()
       and state.final.queue[1].level == state.source.queue[2].level and close(state.final.progress, 0)
       and close(state.final.target_saved, 0), "completed level did not preserve unrelated follower")
     same(frame(game.forces[FOREIGN], 0), state.foreign, "successor foreign")
+    state.worker_final = successor_worker_witness(state.worker_source, "successor final")
     state.phase = "complete"
   end
   report("initial", state)
