@@ -12,9 +12,9 @@ source_of_truth_for:
   - mir-545-release-notes
 ---
 
-This beta strengthens research preservation when resuming parked worker robot cargo and switching competing productivity research.
+This beta strengthens research preservation when transferring worker robot cargo and prepared recipe work, resuming parked research, and switching competing productivity research.
 
-- Factorio 2.0 and 2.1: verify the active research level as well as progress when resuming worker cargo, including research displaced by a returning provider.
+- Factorio 2.0 and 2.1: verify every retained queue level as well as research progress when restoring worker cargo and prepared recipe work, including unrelated later or displaced research.
 - Factorio 2.0: only newly retire competing productivity research when its lack of paid work and queue investment is known; preserve existing restoration rights.
 - If an earlier beta stopped while loading, retry from your protected original save. Existing legacy preparation requirements still apply.
 

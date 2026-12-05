@@ -721,20 +721,32 @@ function M.configure(maximum, enabled)
   selected_cap, selected_enabled = maximum or 0, enabled ~= false
 end
 
-local function assign_queue(force, frame, queue, source_id, destination)
+local function planned_queue_levels(force, queue, resumed)
+  local levels, name = native_queue.capture_levels(force.technologies, queue)
+  if not levels then recover_error("cannot observe " .. (resumed and "resumed" or "queued") .. " research level: " .. name) end
+  return levels
+end
+
+local function assign_queue(force, frame, queue, source_id, destination, preserved_levels, level_failure)
   if queue == nil then
     queue = {}
     for index, name in ipairs(frame.queue) do queue[index] = name == source_id and destination or name end
   end
+  local levels = preserved_levels or planned_queue_levels(force, queue)
   local previous_owner = owned_queue_force
   owned_queue_force = force.index
   local ok, message = pcall(function()
-    force.research_queue = queue
-    local difference = native_queue.order_difference(observed_queue(force), queue)
-    if difference then
-      recover_error(difference == "length" and "native queue dropped a prepared entry; reload the original copy"
-        or "native queue changed prepared order; reload the original copy")
+    local function require_queue_readback(expected_levels)
+      local difference, name = native_queue.order_difference(observed_queue(force), queue, expected_levels)
+      if difference == "level" then
+        recover_error((level_failure or "native queue changed prepared research level") .. ": " .. name .. "; reload the original copy")
+      elseif difference then
+        recover_error(difference == "length" and "native queue dropped a prepared entry; reload the original copy"
+          or "native queue changed prepared order; reload the original copy")
+      end
     end
+    force.research_queue = queue
+    require_queue_readback()
     for name, saved in pairs(frame.queued_saved) do
       local id = name == source_id and destination or name
       if force.technologies[id].saved_progress ~= saved then
@@ -745,6 +757,13 @@ local function assign_queue(force, frame, queue, source_id, destination)
     if current then
       if not force.current_research or force.current_research.name ~= current then recover_error("native current research changed") end
       force.research_progress = frame.current_progress
+    end
+    -- All queue/progress setters have run. No retained or newly mapped row
+    -- may advance its level merely because its name and fraction survived.
+    require_queue_readback(levels)
+    local active = force.current_research
+    if current and (not active or active.name ~= current or active.level ~= levels[current]) then
+      recover_error((level_failure or "native current research changed") .. ": " .. current .. "; reload the original copy")
     end
   end)
   owned_queue_force = previous_owner
@@ -1367,16 +1386,6 @@ end
 local function same_queue_work(expected, observed)
   return expected.current == observed.current and expected.current_progress == observed.current_progress
     and equal_plain(expected.queue, observed.queue) and equal_plain(expected.queued_saved, observed.queued_saved)
-end
-
--- Resumption does not authorize advancing the planned active level, even
--- when queue order and the active fraction survive a native callback.
-local function resumed_head_level(force, expected)
-  if not expected.current then return nil end
-  local technology = force.technologies[expected.current]
-  local level = technology and technology.level
-  if not integer(level) then recover_error("cannot observe resumed research level: " .. expected.current) end
-  return level
 end
 
 local function frame_values(frame, queue_frame)
@@ -3743,15 +3752,13 @@ local function resume(force, route, before_apply)
     expected.saved_progress = 0
   end
   expected.queued_saved[recovery.id] = expected.saved_progress
-  local level = resumed_head_level(force, expected)
+  local levels = planned_queue_levels(force, expected.queue, true)
   local bonus = native_bonus(force)
   if before_apply then before_apply() end
-  assign_queue(force, expected, expected.queue)
+  assign_queue(force, expected, expected.queue, nil, nil, levels, "resumed worker queue changed native work")
   local settled = prepared_current(state, fact(route))[position]
-  local current = force.current_research
   if storage[KEY] ~= state or not settled or settled.force ~= force or settled.record ~= record
       or not same_queue_work(expected, settled.frame) or native_bonus(force) ~= bonus
-      or (current and current.level) ~= level
       or not equal_plain(technology_values(expected), technology_values(settled.frame)) then
     recover_error("resumed worker queue changed native work; reload the original copy")
   end
@@ -3952,23 +3959,16 @@ local function resume_provider_queue(force, route, before_apply)
   local plan, problem = provider_queue.plan_resume(force.technologies, live, pending, frames)
   if not plan then recover_error(problem) end
   if plan.waiting then return false, plan.waiting end
-  local level = resumed_head_level(force, plan.queue)
-  -- A zero-progress live head may be displaced by archived work. It still
-  -- retains its original level even when it is no longer the active row.
-  local displaced = live.current ~= plan.queue.current
-  local previous_level = displaced and resumed_head_level(force, live) or nil
+  local levels = planned_queue_levels(force, plan.queue.queue, true)
   local bonus = native_bonus(force)
   -- Queue setters can run callbacks. Keep the admitted archive separate from
   -- the live row we will retire after observing the complete native result.
   local admitted = clone(pending)
   before_apply()
   for name, frame in pairs(frames) do frame.technology.enabled = admitted.technologies[name].enabled end
-  assign_queue(force, plan.queue)
+  assign_queue(force, plan.queue, plan.queue.queue, nil, nil, levels, "resumed provider queue changed native work")
   local settled = snapshot(force, recovery.id)
-  local current = force.current_research
-  if not same_queue_work(plan.queue, settled) or native_bonus(force) ~= bonus
-      or (current and current.level) ~= level
-      or displaced and resumed_head_level(force, live) ~= previous_level then
+  if not same_queue_work(plan.queue, settled) or native_bonus(force) ~= bonus then
     recover_error("resumed provider queue changed native work; reload the original copy")
   end
   for name, previous in pairs(admitted.technologies) do

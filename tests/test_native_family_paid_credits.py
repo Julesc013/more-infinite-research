@@ -2155,7 +2155,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
     def test_prepared_changed_price_finishes_one_old_level_and_credits_the_old_mask(self):
         for case in ("active", "parked", "stale-quote", "repeated", "same-price-retirement", "unsupported-effect",
                      "native-retirement", "older-mixed-record", "changed-held-quantum", "retirement-drops-follower",
-                     "retirement-reorders-followers", "retirement-advances-current", "progress-switches-current"):
+                     "retirement-reorders-followers", "retirement-advances-current", "retirement-advances-follower",
+                     "progress-switches-current"):
             with self.subTest(case=case):
                 self.setUp()
                 raw = {"native-retirement": .3, "changed-held-quantum": .53}.get(case, .1)
@@ -2254,7 +2255,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   end
                   local plan=native_credits.preflight_family_transition(event,nil,nil,prepared,transfers)
                   local expected_failure
-                  if retirement_advances or case=="retirement-drops-follower" or case=="retirement-reorders-followers" then
+                  if retirement_advances or case=="retirement-drops-follower" or case=="retirement-reorders-followers"
+                      or case=="retirement-advances-follower" then
                     local metatable=getmetatable(main)
                     local write=metatable.__newindex
                     metatable.__newindex=function(self,key,value)
@@ -2267,10 +2269,14 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       end
                       assert(queue[1]==holder and queue[2]==foreign)
                       if case=="retirement-drops-follower" then table.remove(queue,2)
+                      elseif case=="retirement-advances-follower" then
+                        local fraction=foreign.saved_progress
+                        foreign.level=foreign.level+1;foreign.saved_progress=fraction
                       else queue[2],queue[3]=queue[3],queue[2] end
                     end
                     local expected=case=="retirement-drops-follower" and "dropped" or "reordered"
                     expected_failure=retirement_advances and "native current research changed during prepared recipe transfer"
+                      or case=="retirement-advances-follower" and "native queued research level changed during prepared recipe transfer"
                       or "native queue "..expected.." prepared recipe work"
                   elseif progress_switches then
                     expected_failure="native current research changed during prepared recipe transfer"

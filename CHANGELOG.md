@@ -8,7 +8,8 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 ### Bugfixes
 
-- Verify the active research level when resuming parked worker robot cargo research on Factorio 2.0 and 2.1, including a displaced research head when restoring a provider route.
+- Verify every retained research level across native worker cargo queue transfers and resumption on Factorio 2.0 and 2.1, including displaced and later research.
+- Verify every retained queue level when restoring prepared recipe research, not only the active research level.
 - Require known uninvested research and complete queue information before retiring new competing productivity research on Factorio 2.0; preserve existing restoration rights.
 
 ## [5.0.44] - 2026-12-05
