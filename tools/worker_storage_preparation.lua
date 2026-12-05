@@ -15,6 +15,7 @@ local legacy = (profile or q114) and version == original[MIR]
 local space_age = profile == "published473-space-age"
 if q114 and not legacy then return end
 if not legacy and (profile ~= "published472-space-exploration" or checkpoint.decode_worker_version(version) ~= "f200") then return end
+local native_queue = q114 and require("research.native_research_queue")
 local function watch_addon_preparation()
   local saved = storage[checkpoint.key]
   script.on_event(defines.events.on_tick, saved and saved.purpose == "addon-change" and function(event)
@@ -110,7 +111,6 @@ end
 -- Capture the actual old public q114 contract while it is still observable.
 -- The existing quote builder records the exact per-force paid/queued levels.
 local function capture_q114()
-  local native_queue = require("research.native_research_queue")
   local descriptor = credit_contracts.q114_old_terms()
   local id = descriptor.public
   local prototype = assert(prototypes.technology[id], "MIR cannot observe old BobTech science research")

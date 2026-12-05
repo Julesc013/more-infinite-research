@@ -261,7 +261,9 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
             remote={add_interface=function(name,entries)assert(name==helper);inspect=entries.checkpoint end}}, {__index=_G})
           local checkpoint=assert(loadfile(checkpoint_path,"t",env))()
           local contracts=assert(loadfile(contracts_path,"t",env))()
+          local runtime_started=false
           env.require=function(name)
+            assert(not runtime_started,"Factorio require is restricted to control-stage loading")
             if name=="profile" then return original end
             if name=="research.worker_storage_checkpoint" then return checkpoint end
             if name=="research.native_credit_contracts" then return contracts end
@@ -278,6 +280,7 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
             for _, name in ipairs(conflict) do original[name], active[name] = nil, nil end
           end
           assert(loadfile(control_path,"t",env))()
+          runtime_started=true
           active.foreign="1.0.0";callback{parameter="prepare"}
           assert(not inspect() and not env.game.tick_paused and not exported);active.foreign=nil
           ingredients[12].name="bob-advanced-logistic-science-pack";callback{parameter="prepare"}
@@ -311,6 +314,7 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
           assert(b.queue[1]==foreign.name and b.queue[2]==id and b.queue[3]==id and b.current_progress==.125)
           assert(b.queued_saved[id]==.27 and b.q114.saved_progress==.27 and math.abs(b.q114.bonuses[packs[1]]-.3)<1e-12)
           assert(forces[1].research_progress==.42 and forces[2].technologies[id].saved_progress==.27)
+          runtime_started=false
           -- Feed the actual captured snapshot and quotes to the old-phase
           -- runtime reader, before any prepared queue or credit application.
           active[mir]="5.0.21046"
