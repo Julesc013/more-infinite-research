@@ -31,6 +31,18 @@ function Assert-MIR5PrototypeCapture {
   if (-not $Condition) { throw "[mir5-prototype-capture] $Message" }
 }
 
+function Assert-MIR5PrototypeCaptureExternalStagingAllowance {
+  param([Parameter(Mandatory)]$Observation, [Parameter(Mandatory)][long]$ArchiveBytes)
+  $control = @($Observation.roots | Where-Object role -CEQ 'control')
+  $library = @($Observation.roots | Where-Object role -CEQ 'library')
+  Assert-MIR5PrototypeCapture ($control.Count -eq 1 -and $library.Count -eq 1) 'external MIR staging requires one admitted control and library root'
+  Assert-MIR5PrototypeCapture ($control[0].mount_id -eq $library[0].mount_id -and $control[0].device -ceq $library[0].device) 'external MIR staging requires matching control and library mounts'
+  foreach ($allocation in @($control[0],$library[0])) {
+    $remaining = [long]$allocation.peak_new_bytes - [long]$allocation.used_new_bytes
+    Assert-MIR5PrototypeCapture ($ArchiveBytes -gt 0 -and $ArchiveBytes -le ($remaining - 1MB)) "external MIR archive exceeds remaining $($allocation.role) allocation"
+  }
+}
+
 function Get-MIR5PrototypeCaptureSha256 {
   param([Parameter(Mandatory)][string]$Path)
   (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToUpperInvariant()
@@ -271,16 +283,15 @@ try {
     $record.harness.native_archive_lease_sha256 = Get-MIR5PrototypeCaptureSha256 $archiveLeasePath
     $record.external_mir_archive = $mir
     $size = (Get-Item -LiteralPath $mir.path).Length
-    foreach ($role in @('control','library')) {
-      $allocation = @($resources.policy.linux_write_storage.roots | Where-Object role -CEQ $role)[0]
-      Assert-MIR5PrototypeCapture ($size -gt 0 -and $size -le ($allocation.peak_new_bytes - 1MB)) "external MIR archive exceeds $role allocation"
-    }
+    $record.external_archive_storage_before_copy = Get-MIRLinuxWriteStorageObservation -Storage $resources.policy.linux_write_storage
+    Assert-MIR5PrototypeCaptureExternalStagingAllowance -Observation $record.external_archive_storage_before_copy -ArchiveBytes $size
     $stage = Join-Path $output 'archive-lease'
     $null = [IO.Directory]::CreateDirectory($stage)
     $name = [IO.Path]::GetFileName($mir.path)
     $staged = Join-Path $stage $name
     [IO.File]::Copy($mir.path,$staged,$false)
     $archiveLease = Start-MIRNativeArchiveLease -LibraryDirectory $library -OutputRoot $stage -ArchiveSources @(@{file_name=$name;source_path=$staged;sha256=$mir.sha256}) -MoveStagedArchives
+    $record.external_archive_storage_after_lease = Get-MIRLinuxWriteStorageObservation -Storage $resources.policy.linux_write_storage
     $mir = Get-MIR5PrototypeCaptureMIRArchive -Archive (Join-Path $library $name) -Library $library -ExpectedSha256 $ExpectedMIRArchiveSha256 -EngineLine $engineLine
     $record.mir_archive = $mir
     $archiveHashes = Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData -BaseRows $baseRows -MirArchive $mir -ValidateDependencies
