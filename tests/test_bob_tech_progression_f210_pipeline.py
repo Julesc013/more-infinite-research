@@ -191,7 +191,7 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
         quote = {"force": 1, "id": public, "level": 2, "terms": [16000, 7200] +
                  [entry for pack in old for entry in (pack, 1)], "count": 2,
                  "formula": "8000*2^(L-1)", "ignore_price": False, "multiplier": 1}
-        for opponent in ("advanced", "duplicate", "amount", "count", "formula", "energy", "force", "phase", "empty", "foreign", "single", "overflow", "sparse"):
+        for opponent in ("advanced", "duplicate", "amount", "count", "formula", "energy", "force", "phase", "foreign", "single", "overflow", "sparse"):
             with self.subTest(opponent=opponent):
                 changed = deepcopy(quote);phase = "old";quotes = [changed]
                 if opponent == "advanced": changed["terms"][2] = "bob-advanced-logistic-science-pack"
@@ -202,7 +202,6 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
                 elif opponent == "energy": changed["terms"][1] = 60
                 elif opponent == "force": quotes.append(deepcopy(changed))
                 elif opponent == "phase": phase = "unrecognised"
-                elif opponent == "empty": quotes = []
                 elif opponent == "foreign": changed["id"] = "foreign-research-1"
                 elif opponent == "single": changed.pop("count")
                 elif opponent == "overflow": changed["terms"][0] = 2**32
@@ -210,6 +209,126 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
                 lua, error = self.q114_prepared(phase, quotes)
                 self.assertIsNotNone(error)
                 self.assertEqual(0, lua.globals().technology_writes)
+        for phase in ("old", "current"):
+            lua, error = self.q114_prepared(phase, [])
+            self.assertIsNone(error)
+            emitted = from_lua(lua, lua.globals().emitted)
+            self.assertFalse(any(name.startswith("mir-prepared-" + public) for name in emitted))
+            self.assertEqual([[name, 1] for name in old + (["bob-advanced-logistic-science-pack"] if phase == "current" else [])],
+                             emitted[public]["unit"]["ingredients"])
+
+    def test_q114_direct_transition_requires_observed_absence_or_preparation(self):
+        lua = LuaRuntime(unpack_returned_tuples=True)
+        lua.execute("package.path = ... .. '/?.lua;' .. package.path", (ROOT / "source").as_posix())
+        lua.execute(r"""
+          local checkpoint_path, reader_path, native_path = ...
+          local mir, helper = "more-infinite-research", "mir-worker-storage-preparation"
+          local id, advanced = "recipe-prod-research_science_pack_productivity-1", "bob-advanced-logistic-science-pack"
+          local active={base="2.1.25",["space-age"]="2.1.25",quality="2.1.25",["elevated-rails"]="2.1.25",
+            recycler="2.1.25",bobtech="2.1.0",[mir]="5.0.21046"}
+          local target={id="f210",distribution_version=active[mir]}
+          local packs={"automation-science-pack","logistic-science-pack","chemical-science-pack",
+            "production-science-pack","military-science-pack","utility-science-pack","space-science-pack",
+            "agricultural-science-pack","metallurgic-science-pack","electromagnetic-science-pack",
+            "cryogenic-science-pack","promethium-science-pack",advanced}
+          local ingredients={};for _,name in ipairs(packs)do ingredients[#ingredients+1]={name=name,amount=1}end
+          local prototype={name=id,level=1,max_level=4294967295,hidden=false,
+            research_unit_count_formula="8000*2^(L-1)",research_unit_energy=7200,ignore_tech_cost_multiplier=false,
+            research_unit_ingredients=ingredients,prerequisites={[advanced]={name=advanced}}}
+          local function force(index,name,enabled,level,gate)
+            local source={name=id,level=level,researched=false,saved_progress=0,enabled=true,prototype=prototype}
+            local foreign={name="foreign-7",level=7,saved_progress=.125}
+            return {index=index,name=name,research_enabled=enabled,technologies={[id]=source,[advanced]={researched=gate},
+              [foreign.name]=foreign},research_queue={},research_progress=0}
+          end
+          local player,enemy=force(1,"player",true,3,true),force(2,"enemy",false,1,true)
+          local messages={}
+          local env=setmetatable({script={active_mods=active},game={forces={player,enemy}},storage={},
+            log=function(message)messages[#messages+1]=message end,
+            prototypes={technology={[id]=prototype},get_history=function()return {created=mir}end}}, {__index=_G})
+          local checkpoint=assert(loadfile(checkpoint_path,"t",env))()
+          local reader
+          env.require=function(name)
+            if name=="research.worker_storage_checkpoint" then return checkpoint end
+            if name=="runtime.prepared_recipe_checkpoint" then return reader end
+            if name=="platform.target" then return target end
+            if name=="runtime.catalogue" then return {native_credit_groups=function()return {}end,
+              native_credit_scalars=function()return {}end}end
+            return require(name)
+          end
+          reader=assert(loadfile(reader_path,"t",env))()
+          local native=assert(loadfile(native_path,"t",env))()
+          local event={mod_startup_settings_changed=false,mod_changes={[mir]={old_version="5.0.21045",new_version=active[mir]}}}
+          local function plan()return native.preflight_family_transition(event)end
+          local function reject(set,undo,diagnostic)
+            set();local ok,message=pcall(plan);undo()
+            assert(not ok and tostring(message):find("MIR-Q114-PREPARE",1,true) and tostring(message):find(diagnostic,1,true),tostring(message))
+            assert(next(env.storage)==nil and player.technologies[id].level==3 and player.technologies[id].enabled)
+          end
+          local source,gate=player.technologies[id],player.technologies[advanced]
+          native.on_configuration_changed(event,plan());assert(next(env.storage)==nil)
+          reject(function()player.research_queue={source};player.current_research=source;player.research_progress=.42 end,
+            function()player.research_queue={};player.current_research=nil;player.research_progress=0 end,"old-price research is queued")
+          reject(function()source.saved_progress=.27 end,function()source.saved_progress=0 end,"old-price research is parked")
+          reject(function()gate.researched=false end,function()gate.researched=true end,"prior work is unproven")
+          reject(function()enemy.technologies[advanced].researched=false end,
+            function()enemy.technologies[advanced].researched=true end,"prior work is unproven")
+          reject(function()event.mod_startup_settings_changed=true end,function()event.mod_startup_settings_changed=false end,"startup settings changed")
+          reject(function()active.editor="1";event.mod_changes.editor={new_version="1"}end,
+            function()active.editor=nil;event.mod_changes.editor=nil end,"another mod or engine changed")
+          local prerequisite=prototype.prerequisites[advanced]
+          reject(function()prototype.prerequisites[advanced]=nil end,function()prototype.prerequisites[advanced]=prerequisite end,"prerequisite is unavailable")
+          reject(function()table.remove(ingredients)end,function()ingredients[13]={name=advanced,amount=1}end,"missing the advanced pack")
+          -- A fresh map or an already current predecessor does not own old12
+          -- paid terms; the guard must not become a blanket BobTech veto.
+          source.saved_progress=.25
+          assert(native.preflight_family_transition(nil,true))
+          event.mod_changes[mir].old_version="5.0.21046";assert(plan())
+          event.mod_changes[mir].old_version="5.0.21045"
+          event.mod_changes.bobtech={new_version=active.bobtech};assert(plan());event.mod_changes.bobtech=nil
+          assert(next(env.storage)==nil and source.saved_progress==.25)
+          -- An old save whose absence cannot be inferred can still witness
+          -- an empty quote set. Both phases must retain the full empty frame.
+          source.saved_progress=0;gate.researched=false
+          local current_ingredients=ingredients;local old_ingredients={}
+          for i=1,12 do old_ingredients[i]=ingredients[i]end
+          prototype.research_unit_ingredients=old_ingredients
+          prototype.effects={{type="change-recipe-productivity",recipe="science-item",change=.1}}
+          local contracts=require("research.native_credit_contracts")
+          local previous={};for name,version in pairs(active)do previous[name]=version end;previous[mir]="5.0.21045"
+          local saved={schema=1,purpose="q114-science-terms",mir=previous[mir],source_mods=previous,tick=100,
+            was_paused=false,forces={},q114={id=id,terms=contracts.paid_family_terms(prototype),
+              effects={["science-item"]=.1},completed={},detached={}}}
+          for _,f in ipairs({player,enemy})do
+            local main=f.technologies[id];main.visible_when_disabled=false;main.force=f
+            f.recipes={["science-item"]={productivity_bonus=(main.level-1)*.1}}
+            local frame=checkpoint.capture_queue_frame(f,function(_,technology)return technology.saved_progress end)
+            frame.name=f.name;frame.levels={};frame.q114={level=main.level,researched=false,enabled=true,visible=false,
+              saved_progress=0,bonuses={["science-item"]=f.recipes["science-item"].productivity_bonus}}
+            saved.forces[f.index]=frame;saved.q114.completed[f.index]=main.level-1
+          end
+          env.game.tick=100;env.game.tick_paused=true;active[helper]="0.1.0"
+          env.remote={interfaces={[helper]={checkpoint=true}},call=function()return saved end}
+          local marker={q114_phase="old",quotes={}}
+          env.prototypes.mod_data={["mir-prepared-recipe-work"]={data=marker}}
+          reader=assert(loadfile(reader_path,"t",env))();native=assert(loadfile(native_path,"t",env))()
+          native.on_configuration_changed(event)
+          local state=assert(env.storage.mir_native_credits)
+          assert(state.q114_handoff and not next(state.q114_handoff.transfers) and native.needs_research_events()
+            and not state.prepared and env.game.tick_paused and source.level==3)
+          assert(messages[#messages]=="[MIR BobTech preparation] Old-contract handoff verified and frozen.")
+          local ok,message=pcall(native.on_research_finished,{research=source,by_script=false})
+          assert(not ok and tostring(message):find("current-contract phase",1,true))
+          marker.q114_phase="current";active[helper]="0.1.1";prototype.research_unit_ingredients=current_ingredients
+          reader=assert(loadfile(reader_path,"t",env))();native=assert(loadfile(native_path,"t",env))();native.on_load()
+          native.on_configuration_changed({mod_startup_settings_changed=false,mod_changes={
+            [helper]={old_version="0.1.0",new_version="0.1.1"}}})
+          assert(not state.q114_handoff and not native.needs_research_events() and not env.game.tick_paused
+            and source.level==3 and source.enabled and math.abs(player.recipes["science-item"].productivity_bonus-.2)<1e-9)
+          assert(messages[#messages]=="[MIR BobTech preparation] Current-contract handoff verified.")
+        """, (ROOT / "source/research/worker_storage_checkpoint.lua").as_posix(),
+            (ROOT / "source/runtime/prepared_recipe_checkpoint.lua").as_posix(),
+            (ROOT / "source/runtime/native_credits.lua").as_posix())
 
     def test_q114_private_capture_observes_old_terms_and_all_owed_frames(self):
         lua = LuaRuntime(unpack_returned_tuples=True)

@@ -1123,6 +1123,10 @@ local function refresh_pending()
       pending_active = true
       return not was_pending
     end
+    if q114_handoff_active then
+      pending_active = true
+      return not was_pending
+    end
     for _, records in pairs(current.forces) do
       if type(records) == "table" then
         for key in pairs(COLLECTED_BY_KEY) do
@@ -1217,6 +1221,9 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
     if fresh and not selected_force or helper and helper.old_version ~= helper.new_version then
       family_failure("prepared BobTech current-contract phase requires its frozen handoff")
     end
+  end
+  if q114_reader and not fresh and not selected_force and not plans.q114_old and not plans.q114_current then
+    q114_reader.preflight_q114_direct(event, target, family_failure)
   end
   local prepared = prepared_families(prepared_source, context)
   plans.galore_baselines = preflight_galore(context, fresh, selected_force)
@@ -1522,10 +1529,12 @@ local function apply_family_plans(plans)
   if plans.q114_old then
     q114_reader.verify_q114_handoff(plans.q114_old, "old", family_failure)
     current.q114_handoff = plans.q114_old
+    log("[MIR BobTech preparation] Old-contract handoff verified and frozen.")
   elseif plans.q114_current then
     q114_reader.verify_q114_handoff(plans.q114_current, "current", family_failure)
     current.q114_handoff = nil
     game.tick_paused = plans.q114_current.source.was_paused
+    log("[MIR BobTech preparation] Current-contract handoff verified.")
   end
   if current then refresh_pending() end
 end

@@ -1,9 +1,12 @@
 -- Verify exact recipe quotes carried by the private preparation helper.
 local mod_data = prototypes and prototypes.mod_data
 local prepared_recipe_work = mod_data and mod_data["mir-prepared-recipe-work"]
-local credit_contracts = prepared_recipe_work and require("research.native_credit_contracts")
-local q114_source = prepared_recipe_work and prepared_recipe_work.data.q114_phase
-  and require("compatibility.bob_core_selection").q114_source
+local active_mods = script and script.active_mods
+local bob_scope = prepared_recipe_work and prepared_recipe_work.data.q114_phase
+  or type(active_mods) == "table" and active_mods.bobtech and active_mods["space-age"]
+local bob_selection = bob_scope and require("compatibility.bob_core_selection")
+local credit_contracts = (prepared_recipe_work or bob_selection) and require("research.native_credit_contracts")
+local q114_source = bob_selection and bob_selection.q114_source
 local checkpoint = require("research.worker_storage_checkpoint")
 local queue = require("research.native_research_queue")
 local work_terms = checkpoint.work_terms
@@ -116,6 +119,17 @@ function M.matches_q114_held(held, transfer)
     and (held.series == nil and transfer.series == nil or same_values(held.series, transfer.series))
 end
 
+local function require_q114_science(prototype, phase, require_frame)
+  local terms = credit_contracts.paid_family_terms(prototype)
+  if phase == "current" then
+    local advanced = credit_contracts.q114_old_terms().advanced
+    require_frame(terms.science[advanced] == 1, "prepared BobTech current science is missing the advanced pack")
+    terms.science[advanced] = nil
+  end
+  require_frame(credit_contracts.matches_q114_old_science(terms.science), "prepared BobTech " .. phase .. " public science changed")
+  return terms
+end
+
 local function require_q114_public(saved, phase, require_frame, fail)
   local descriptor = credit_contracts.q114_old_terms()
   local id = descriptor.public
@@ -127,13 +141,8 @@ local function require_q114_public(saved, phase, require_frame, fail)
     and prototype and origin and origin.created == "more-infinite-research" and prototype.level == 1
     and prototype.max_level == 4294967295 and not prototype.hidden,
     "prepared BobTech science is not the original native owner")
-  local terms = credit_contracts.paid_family_terms(prototype)
-  if phase == "current" then
-    require_frame(terms.science[descriptor.advanced] == 1, "prepared BobTech current science is missing the advanced pack")
-    terms.science[descriptor.advanced] = nil
-  end
-  require_frame(credit_contracts.matches_q114_old_science(terms.science)
-    and same_values(terms.science, history.terms.science) and terms.energy == history.terms.energy
+  local terms = require_q114_science(prototype, phase, require_frame)
+  require_frame(same_values(terms.science, history.terms.science) and terms.energy == history.terms.energy
     and terms.formula == history.terms.formula and terms.ignore_price == history.terms.ignore_price,
     "prepared BobTech " .. phase .. " public research terms changed")
   M.require_q114_effects(prototype, history.effects, fail)
@@ -322,6 +331,67 @@ function M.preflight_q114_current(event, target, handoff, fail)
   end
   M.verify_q114_handoff(handoff, "current", fail)
   return handoff
+end
+
+-- Factorio constructs the changed public terms before this callback.  A
+-- direct old12→current13 load is safe only where absence of old work is
+-- observable and the new prerequisite cannot explain a missing old queue.
+-- Otherwise the existing preparation path captures that evidence on the
+-- original save, including a witnessed empty quote set when appropriate.
+function M.preflight_q114_direct(event, target, fail)
+  if not bob_selection or not bob_selection.q114_profile(script.active_mods, target.id) then return end
+  local active, mir = script.active_mods, "more-infinite-research"
+  local changes = type(event) == "table" and event.mod_changes
+  local change = type(changes) == "table" and changes[mir]
+  if type(change) ~= "table" then return end
+  local old_edition, old_order = checkpoint.decode_worker_version(change.old_version)
+  local new_edition, new_order = checkpoint.decode_worker_version(change.new_version)
+  if old_edition ~= "f210" or old_order > 45 or new_edition ~= "f210" or new_order <= 45
+      or change.new_version ~= active[mir] or active[mir] ~= target.distribution_version then return end
+  local function require_frame(condition, reason)
+    if not condition then
+      fail("BobTech science research requires its original save preparation before upgrading: " .. reason
+        .. ". Restore the original save and inputs; see the MIR support guide [MIR-Q114-PREPARE]")
+    end
+  end
+  local previous = {}
+  for name, version in pairs(active) do previous[name] = version end
+  for name, row in pairs(changes) do
+    require_frame(type(row) == "table" and row.new_version == active[name], "the previous mod selection is unverified")
+    previous[name] = row.old_version
+  end
+  if not q114_source(previous, old_edition, old_order) then return end
+  require_frame(event.mod_startup_settings_changed == false, "startup settings changed")
+  for name, row in pairs(changes) do
+    require_frame(name == mir or row.old_version == row.new_version, "another mod or engine changed: " .. name)
+  end
+  local descriptor = credit_contracts.q114_old_terms()
+  local id, advanced = descriptor.public, descriptor.advanced
+  local prototype = prototypes.technology[id]
+  local origin = prototype and prototypes.get_history("technology", id)
+  local prerequisite = prototype and prototype.prerequisites and prototype.prerequisites[advanced]
+  require_frame(prototype and origin and origin.created == mir and prototype.level == 1
+    and prototype.max_level == 4294967295 and not prototype.hidden and prerequisite and prerequisite.name == advanced,
+    "the corrected public owner or prerequisite is unavailable")
+  require_q114_science(prototype, "current", require_frame)
+  for _, force in pairs(game.forces) do
+    local source, gate = force.technologies[id], force.technologies[advanced]
+    local native, reason = queue.validate(force.research_queue, 1000)
+    require_frame(native, reason or "the native queue is unavailable on " .. force.name)
+    local head = force.current_research
+    require_frame((not head and #native == 0 or head and native[1] and native[1].name == head.name)
+      and source and type(source.level) == "number" and source.level >= 1 and source.level % 1 == 0 and not source.researched
+      and checkpoint.valid_progress(source.saved_progress), "the native research observation is incomplete on " .. force.name)
+    for _, technology in ipairs(native) do
+      require_frame(type(technology.name) == "string" and technology.name ~= id,
+        "old-price research is queued on " .. force.name)
+    end
+    require_frame(source.saved_progress == 0, "old-price research is parked on " .. force.name)
+    -- A currently disabled force is not historical proof that its research
+    -- was always disabled. Do not exempt a force name from the old-work gate.
+    require_frame(gate and gate.researched == true,
+      "the new advanced prerequisite is not researched and prior work is unproven on " .. force.name)
+  end
 end
 
 return M

@@ -225,6 +225,13 @@ class SaveModChecksumControls(unittest.TestCase):
                     rows[phase] = body.replace(f'q114_phase="{phase}"', 'q114_phase="phase"')
                 verifier.assert_called_with(self.path, self.path, with_preparation=True)
             self.assertEqual(rows["old"], rows["current"])
+            quote_path.write_text("[]")
+            for phase, version in (("old", "0.1.0"), ("current", "0.1.1")):
+                built = build(self.path, None, self.path.with_name("bobtech-empty-" + phase),
+                              factorio_log=self.path, recipe_work=quote_path, q114_phase=phase)
+                with zipfile.ZipFile(built["archive"]) as package:
+                    body = package.read(f"mir-worker-storage-preparation_{version}/data.lua").decode()
+                    self.assertIn(f'q114_phase="{phase}",quotes={{}}', body)
             with self.assertRaisesRegex(ValueError, "explicit old/current"):
                 build(self.path, None, self.path.with_name("refused"), factorio_log=self.path, recipe_work=quote_path)
             with self.assertRaisesRegex(ValueError, "requires the verified old quote"):

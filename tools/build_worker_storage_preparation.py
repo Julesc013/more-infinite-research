@@ -187,6 +187,8 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
                 'end\n'
             )
         rows = recipe_work_lua(recipe_work) if recipe_work is not None else None
+        if q114 and q114_phase is not None and rows is None:
+            rows = "{}"  # Explicitly witnessed absence still needs the two-phase marker.
         if rows is not None:
             edition = "f210" if q114 else "f200"
             phase = f'q114_phase="{q114_phase}",' if q114 else ""

@@ -34,10 +34,8 @@ function M.tech_progression(active, edition)
   return active["space-age"] ~= nil and "space-age" or "base"
 end
 
--- A source witness is still required: this only admits the exact supported
--- authored profile and predecessor release family for capturing its terms.
-function M.q114_source(active, edition, order)
-  if M.tech_progression(active, edition) ~= "space-age" or type(order) ~= "number" or order > 45
+function M.q114_profile(active, edition)
+  if M.tech_progression(active, edition) ~= "space-age"
       or type(active.base) ~= "string" or not active.base:match("^2%.1%.%d+$")
       or type(active.bobtech) ~= "string" or active.bobtech == ""
       or M.status(active, {id="f210", factorio_version="2.1"}) ~= "unrelated" then return false end
@@ -45,6 +43,13 @@ function M.q114_source(active, edition, order)
     if active[name] ~= active.base then return false end
   end
   return true
+end
+
+-- A source witness is still required: this only admits the exact supported
+-- authored profile and predecessor release family for capturing its terms.
+function M.q114_source(active, edition, order)
+  return type(order) == "number" and order >= 0 and order <= 45 and order % 1 == 0
+    and M.q114_profile(active, edition)
 end
 
 return M

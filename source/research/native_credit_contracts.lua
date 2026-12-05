@@ -205,7 +205,7 @@ function M.append_prepared_work(technologies, quotes, q114)
   local quoted_forces = q114 and {}
   if q114 then
     local length, seen = #quotes, 0
-    assert(length > 0 and length <= 1000, "MIR invalid prepared BobTech science quote count")
+    assert(length <= 1000, "MIR invalid prepared BobTech science quote count")
     for index in pairs(quotes) do
       assert(positive_integer(index) and index <= length, "MIR incomplete prepared BobTech science quotes")
       seen = seen + 1
