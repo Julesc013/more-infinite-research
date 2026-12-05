@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1035,8 +1036,10 @@ def loaded_selection_launch_cases(*, remove_coverage: bool = False) -> dict:
 
 class CaptureControlTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux bound storage required")
-    def test_external_prototype_capture_refuses_before_staging_when_storage_is_unavailable(self):
-        with tempfile.TemporaryDirectory(prefix="mir-capture-external-") as directory:
+    def test_external_prototype_capture_admits_before_staging_and_restores_failed_selection(self):
+        import pwd
+
+        with tempfile.TemporaryDirectory(prefix="mir-capture-external-", dir=ROOT.parent) as directory:
             root = Path(directory)
             engine = root / "engine/bin/x64/factorio"
             engine.parent.mkdir(parents=True)
@@ -1049,24 +1052,55 @@ class CaptureControlTests(unittest.TestCase):
             name = "more-infinite-research_5.0.21047"
             candidate = root / (name + ".zip")
             with zipfile.ZipFile(candidate, "w") as archive:
-                archive.writestr(name + "/info.json", json.dumps({"name": "more-infinite-research", "version": "5.0.21047", "factorio_version": "2.1", "dependencies": ["base"]}))
+                archive.writestr(name + "/info.json", json.dumps({"name": "more-infinite-research", "version": "5.0.21047", "factorio_version": "2.1", "dependencies": ["base", "missing-provider"]}))
             original = candidate.read_bytes()
             profile = root / "profile.json"
             profile.write_text(json.dumps({"mods": [{"name": "base", "version": "2.1.23", "enabled": True}]}))
             output = ROOT / "build/tmp" / root.name
             missing_plan = root / "absent-storage.json"
-            result = subprocess.run([
+            command = [
                 "pwsh", "-NoProfile", "-NonInteractive", "-File", str(PROTOTYPE_CAPTURE),
                 "-ArchiveLibrary", str(library), "-FactorioBin", str(engine), "-ProfilePath", str(profile),
                 "-OutputRoot", str(output), "-MIRArchive", str(candidate), "-ExpectedMIRArchiveSha256",
                 hashlib.sha256(original).hexdigest().upper(), "-StageExternalMIRArchive",
-                "-LinuxStoragePlanPath", str(missing_plan), "-LinuxStoragePlanSha256", "0" * 64,
-            ], cwd=ROOT, capture_output=True, text=True, timeout=30)
+                "-ExpectedPeakMemoryMiB", "64",
+            ]
+            def invoke(plan, sha256):
+                return subprocess.run(command + ["-LinuxStoragePlanPath", str(plan), "-LinuxStoragePlanSha256", sha256],
+                                      cwd=ROOT, capture_output=True, text=True, timeout=60)
+            result = invoke(missing_plan, "0" * 64)
             self.assertNotEqual(0, result.returncode)
             self.assertIn("absent-storage.json", result.stdout + result.stderr)
             self.assertFalse(output.exists())
             self.assertEqual([], list(library.iterdir()))
             self.assertEqual(original, candidate.read_bytes())
+            mount = json.loads(subprocess.check_output(["findmnt", "--json", "--target", str(ROOT), "--output", "ID,MAJ:MIN,TARGET,FSTYPE"], text=True))["filesystems"][0]
+            if mount["fstype"] != "ext4":
+                self.skipTest("staged activation requires an ext4 control root")
+            data = root / "capture-data"
+            plan = root / "storage.json"
+            plan.write_text(json.dumps({"schema": 1, "execution_account": pwd.getpwuid(os.getuid()).pw_name,
+                "roots": [{"role": role, "path": str(path), "mount_id": int(mount["id"]), "device": mount["maj:min"],
+                           "mount_point": mount["target"], "filesystem_type": mount["fstype"],
+                           "peak_new_bytes": 8 * 1024**2, "reserve_bytes": 1024**2}
+                          for role, path in (("control", output), ("data", data), ("library", library))]}))
+            try:
+                result = invoke(plan, hashlib.sha256(plan.read_bytes()).hexdigest().upper())
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("[mir-library-dependency-missing]", result.stdout + result.stderr)
+                receipt = json.loads((data / "result.json").read_bytes())
+                self.assertEqual("failed", receipt["status"])
+                self.assertEqual([], receipt["process_runs"])
+                self.assertTrue(receipt["library_controls_restored"])
+                self.assertEqual("completed", receipt["external_archive_restoration"]["state"])
+                self.assertEqual(original, candidate.read_bytes())
+                self.assertEqual(original, (output / "archive-lease" / candidate.name).read_bytes())
+                self.assertFalse((library / candidate.name).exists())
+                self.assertFalse((library / ".mir-active-profile.json").exists())
+                self.assertFalse((library / ".mir-library-preview-archive.json").exists())
+            finally:
+                if output.exists():
+                    shutil.rmtree(output)
 
     def test_broad_native_receipts_preserve_failures_and_data_only_scope(self):
         payload = (ROOT / "spec/evidence/broad-ecosystem-f210-b2-native-receipts.json.gz").read_bytes()

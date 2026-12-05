@@ -258,6 +258,10 @@ try {
     $record.linux_write_storage_helper_sha256 = Get-MIR5PrototypeCaptureSha256 (Join-Path $repo 'tools/lib/validation/LinuxWriteStorage.ps1')
     $launchStorageArguments.WriteStoragePolicy = $resources.policy
   }
+  $run = $resources.root
+  # Also retain a failure receipt if staging or exact dependency validation
+  # refuses before the normal write-data tree is needed.
+  $null = [IO.Directory]::CreateDirectory($run)
   if ($StageExternalMIRArchive) {
     # The existing staged lease owns the direct-library rename and recovery.
     # Copy only the immutable candidate into admitted control scratch; never
@@ -282,7 +286,6 @@ try {
     $archiveHashes = Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData -BaseRows $baseRows -MirArchive $mir -ValidateDependencies
     Assert-MIRDirectLibraryStartupDeclaredInputs -ProfileDefinition $profileDefinition -EngineIdentity $engineIdentity -ArchiveHashes $archiveHashes -ErrorPrefix 'mir5-prototype-capture'
   }
-  $run = $resources.root
   $writeData = Join-Path $run 'write-data'
   $factorioLog = Join-Path $writeData 'factorio-current.log'
   $dumpRoot = Join-Path $writeData 'script-output'
