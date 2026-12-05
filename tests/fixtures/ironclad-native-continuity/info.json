@@ -1,0 +1,8 @@
+{
+  "name": "mir-fixture-mir5-ironclad-native-continuity",
+  "version": "0.1.0",
+  "title": "MIR private Ironclad native research continuity",
+  "author": "MIR maintainers",
+  "factorio_version": "2.1",
+  "dependencies": ["base = 2.1.23", "aai-vehicles-ironclad = 0.8.0", "more-infinite-research >= 4.7.21003"]
+}
