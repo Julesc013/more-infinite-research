@@ -2297,7 +2297,7 @@ local function update_help_content(content, player, view)
   end
 end
 
-local function show_export_profile(content, encoded)
+local function show_export_profile(content, page, encoded)
   if not valid(content) then return end
   local previous = content[PREFIX .. "export_profile"]
   if valid(previous) then previous.destroy() end
@@ -2315,8 +2315,9 @@ local function show_export_profile(content, encoded)
     if type(preview.focus) == "function" then preview.focus() end
     if type(preview.select_all) == "function" then preview.select_all() end
   else
-    add(content, {type = "label", name = PREFIX .. "export_profile", caption = {"mir-browser.export-profile-file-only"}})
+    preview = add(content, {type = "label", name = PREFIX .. "export_profile", caption = {"mir-browser.export-profile-file-only"}})
   end
+  if valid(page) and page.type == "scroll-pane" then page.scroll_to_element(preview) end
 end
 
 local function icon_button(parent, name, sprite, tooltip)
@@ -2896,8 +2897,9 @@ function M.on_gui_click(event)
     if not in_settings and not in_debug then return end
     local encoded = support_exports.export({player_index = player.index,
       parameter = element.name == PREFIX .. "export_compact" and "--compact" or nil})
-    local destination = in_settings and element.parent.parent or report_panel(element.parent.parent.parent)
-    show_export_profile(destination, encoded)
+    local page = in_settings and element.parent.parent or element.parent.parent.parent
+    local destination = in_settings and page or report_panel(page)
+    show_export_profile(destination, page, encoded)
     return
   end
   if diagnostics and element.name == PREFIX .. "export_diagnostics" then
@@ -2909,7 +2911,7 @@ function M.on_gui_click(event)
     if report and valid(element.parent[PREFIX .. "report_preview"]) then
       element.parent[PREFIX .. "report_preview"].text = report
     end
-    show_export_profile(element.parent, encoded)
+    show_export_profile(element.parent, element.parent.parent.parent, encoded)
     return
   end
   if diagnostics and (element.name == PREFIX .. "report_select" or element.name == PREFIX .. "report_refresh") then
