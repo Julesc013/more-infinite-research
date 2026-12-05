@@ -390,7 +390,7 @@ $q = $env:MIR_TEST_NESTED_PACKAGE | ConvertFrom-Json
                     script.write_text(original, encoding="utf-8")
                     blocked = self._package_cli(script, source, second)
                     self.assertNotEqual(blocked.returncode, 0, blocked.stdout + blocked.stderr)
-                    self.assertIn("no terminal writer receipt", blocked.stderr)
+                    self.assertIn("[mir-output-owner-unresolved]", blocked.stderr)
                     self.assertFalse(second.exists())
                     self.assertFalse(done.exists())
                     batch = json.loads(lease.read_text(encoding="utf-8"))
@@ -404,7 +404,7 @@ $q = $env:MIR_TEST_NESTED_PACKAGE | ConvertFrom-Json
                     if not overrun:
                         recovery = subprocess.run(recovery_command, capture_output=True, text=True, timeout=15)
                         self.assertNotEqual(recovery.returncode, 0)
-                        self.assertIn("may still be running", recovery.stderr)
+                        self.assertIn("[mir-output-owner-live]", recovery.stderr)
                         original_guard = guard.read_text(encoding="utf-8")
                         query = "try { $null = Get-Process -Id $writer.pid -ErrorAction Stop }"
                         self.assertEqual(original_guard.count(query), 1)
@@ -440,7 +440,7 @@ $q = $env:MIR_TEST_NESTED_PACKAGE | ConvertFrom-Json
                 retained += extra.stat().st_size
                 refused = self._package_cli(script, source, second)
                 self.assertNotEqual(refused.returncode, 0)
-                self.assertIn("exceeded its previous admission", refused.stderr)
+                self.assertIn("[mir-output-recovery-overrun]", refused.stderr)
                 adverse, = self._admission_rows(refused)
                 self.assertFalse(adverse["within_previous_allowance"])
                 self.assertFalse(adverse["reconciled"])
@@ -461,7 +461,7 @@ $q = $env:MIR_TEST_NESTED_PACKAGE | ConvertFrom-Json
                     "-PlannedBytes", "1", "-MaxEntriesPerRoot", "1", "-AsJson"],
                     capture_output=True, text=True, timeout=15)
                 self.assertNotEqual(incomplete.returncode, 0)
-                self.assertIn("cannot be completely accounted for", incomplete.stderr)
+                self.assertIn("[mir-output-recovery-accounting]", incomplete.stderr)
                 self.assertEqual(json.loads(lease.read_text(encoding="utf-8")), batch)
                 self.assertFalse(second.exists())
                 recovered = self._package_cli(script, source, second)
@@ -521,7 +521,8 @@ $q = $env:MIR_TEST_REQUEST | ConvertFrom-Json
                 lease.write_text(json.dumps(incomplete), encoding="utf-8")
                 invalid = subprocess.run(recovery_command, capture_output=True, text=True, timeout=15)
                 self.assertNotEqual(invalid.returncode, 0)
-                self.assertIn("invalid or missing minimum_free_bytes", invalid.stderr)
+                self.assertIn("[mir-output-lease-bounds]", invalid.stderr)
+                self.assertIn("minimum_free_bytes", invalid.stderr)
                 self.assertTrue(pending.is_file())
             finally:
                 lease.write_bytes(raw_lease)

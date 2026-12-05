@@ -322,7 +322,7 @@ if ($Mode -in @('AdmitOutput','RecoverOutput')) {
           $previous.allocation -cnotin @('build','dist')) { throw 'Interrupted output ownership record is invalid; preserve it for reviewed recovery.' }
       foreach ($field in @('current_bytes','planned_bytes','reserved_bytes','allocation_bytes','minimum_free_bytes','controller_pid')) {
         if (-not $previous.ContainsKey($field) -or $previous[$field] -isnot [long] -or $previous[$field] -lt 0) {
-          throw "Interrupted output ownership record has invalid or missing $field; preserve it for reviewed recovery."
+          throw "[mir-output-lease-bounds] Invalid or missing $field in interrupted output ownership record; preserve it for reviewed recovery."
         }
       }
       if ($previous.planned_bytes -le 0 -or $previous.allocation_bytes -le 0 -or $previous.minimum_free_bytes -le 0 -or
@@ -337,7 +337,7 @@ if ($Mode -in @('AdmitOutput','RecoverOutput')) {
       }
       if (-not $terminal) {
         if ($Mode -ne 'RecoverOutput') {
-          throw "Interrupted output batch $($previous.batch_id) has no terminal writer receipt; establish stopped-process-tree custody before recovery."
+          throw "[mir-output-owner-unresolved] Interrupted output batch $($previous.batch_id) has no terminal writer receipt; establish stopped-process-tree custody before recovery."
         }
         if (Confirm-MIROutputReceiptFile $pendingPath) {
           # The delayed package callback and recovery contend for this same
@@ -356,7 +356,7 @@ if ($Mode -in @('AdmitOutput','RecoverOutput')) {
             if ($_.FullyQualifiedErrorId -cne 'NoProcessFoundForGivenId,Microsoft.PowerShell.Commands.GetProcessCommand') { throw }
             $absent = $true
           }
-          if (-not $absent) { throw "Interrupted output writer $($writer.pid) may still be running." }
+          if (-not $absent) { throw "[mir-output-owner-live] Interrupted output writer $($writer.pid) may still be running." }
         }
       }
       $previousDirectory = Join-Path $repo $previous.allocation
@@ -368,7 +368,7 @@ if ($Mode -in @('AdmitOutput','RecoverOutput')) {
       if ($IsLinux -and (Get-MIROutputMount $previousMount) -cne $previous.mount_identity) { throw 'Interrupted output allocation mount changed.' }
       $recoveryClock = [Diagnostics.Stopwatch]::StartNew()
       $recovered = Get-MIRDevelopmentHealthBoundedDirectorySize -Root $previousDirectory -Stopwatch $recoveryClock -MaxMilliseconds ($MaxScanSeconds * 1000) -MaxEntries $MaxEntriesPerRoot
-      if (-not $recovered.complete -or $recovered.reparse_points_skipped) { throw 'Interrupted output allocation cannot be completely accounted for.' }
+      if (-not $recovered.complete -or $recovered.reparse_points_skipped) { throw '[mir-output-recovery-accounting] Interrupted output allocation cannot be completely accounted for.' }
       $priorGrowth = [Math]::Max(0L, $recovered.bytes - $previous.current_bytes)
       $priorDrive = if ($IsWindows) { [IO.Path]::GetPathRoot($previousDirectory) } else { $previousMount }
       $priorFree = [IO.DriveInfo]::new($priorDrive).AvailableFreeSpace
@@ -381,7 +381,7 @@ if ($Mode -in @('AdmitOutput','RecoverOutput')) {
         terminal_writer_receipt=$terminal; recovery_reference=$RecoveryReference}
       if (-not $withinPrior -and $Mode -ne 'RecoverOutput') {
         if ($AsJson) { $recovery | ConvertTo-Json -Compress } else { $recovery }
-        throw "Interrupted output batch $($previous.batch_id) exceeded its previous admission. Review the retained output before recovery."
+        throw "[mir-output-recovery-overrun] Interrupted output batch $($previous.batch_id) exceeded its previous admission. Review the retained output before recovery."
       }
       Clear-MIROutputBatch $previous.batch_id
       $recovery.reconciled = $true
