@@ -27,7 +27,7 @@ function Add-Check { param([Parameter(Mandatory)][string]$Name,[Parameter(Mandat
 function Assert-Refuses { param([Parameter(Mandatory)][scriptblock]$Action,[Parameter(Mandatory)][string]$Contains) $seen=$false;try{&$Action}catch{$seen=$true;if($_.Exception.Message-notmatch[regex]::Escape($Contains)){throw "refusal had unexpected text '$($_.Exception.Message)', expected '$Contains'"}};if(-not$seen){throw "expected refusal containing '$Contains'"} }
 function Copy-HashTable { param($Value) (($Value|ConvertTo-Json -Depth 100)|ConvertFrom-Json -AsHashtable -Depth 100) }
 function Write-Text { param([string]$Path,[string]$Text) [IO.File]::WriteAllText($Path,$Text,[Text.UTF8Encoding]::new($false)) }
-function New-SyntheticSave { param([string]$Path,[string]$Payload) $zip=$null;$writer=$null;try{$zip=[IO.Compression.ZipFile]::Open($Path,[IO.Compression.ZipArchiveMode]::Create);$entry=$zip.CreateEntry('level.dat');$writer=[IO.StreamWriter]::new($entry.Open(),[Text.UTF8Encoding]::new($false));$writer.Write($Payload)}finally{if($null-ne$writer){$writer.Dispose()};if($null-ne$zip){$zip.Dispose()}} }
+function New-SyntheticSave { param([string]$Path,[string]$Payload,[string]$EntryName='level.dat') $zip=$null;$writer=$null;try{$zip=[IO.Compression.ZipFile]::Open($Path,[IO.Compression.ZipArchiveMode]::Create);$entry=$zip.CreateEntry($EntryName);$writer=[IO.StreamWriter]::new($entry.Open(),[Text.UTF8Encoding]::new($false));$writer.Write($Payload)}finally{if($null-ne$writer){$writer.Dispose()};if($null-ne$zip){$zip.Dispose()}} }
 function New-CargoLogLine {
     param([string]$Phase,[int]$Tick,[string]$Worker,[string]$Level,[string]$Current,[string]$Progress,[string]$Queue,[string]$Ordinary,[double]$Bonus,[double]$Debit,[hashtable]$Extra=@{})
     $issued=@();$remaining=@();$debits=@()
@@ -205,7 +205,9 @@ Add-Check 'every source, successor, and cold stage requires its active-mod and c
 }
 Add-Check 'source and candidate completion predicates require a complete save ZIP, not a marker file alone' {
     $valid=Join-Path $OutputRoot 'predicate-valid.zip';New-SyntheticSave $valid 'completed';if(-not(Test-CargoCapTenCompleteSave $valid 'predicate valid')){throw 'valid completed save was not admitted'}
+    $chunk=Join-Path $OutputRoot 'predicate-level-chunk.zip';New-SyntheticSave $chunk 'completed' 'map/level.dat0';if(-not(Test-CargoCapTenCompleteSave $chunk 'predicate level chunk')){throw 'valid level chunk was not admitted'}
     $invalid=Join-Path $OutputRoot 'predicate-invalid.zip';Write-Text $invalid 'not-a-zip';if(Test-CargoCapTenCompleteSave $invalid 'predicate invalid'){throw 'invalid completed save was admitted'}
+    $misnamed=Join-Path $OutputRoot 'predicate-misnamed-level.zip';New-SyntheticSave $misnamed 'not a map chunk' 'map/notlevel.dat';if(Test-CargoCapTenCompleteSave $misnamed 'predicate misnamed level'){throw 'misnamed level member was admitted'}
     $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($ControllerPath,[ref]$tokens,[ref]$errors);if($errors.Count-ne0){throw 'controller parse failed'};$execution=@($ast.FindAll({param($node)$node-is[Management.Automation.Language.FunctionDefinitionAst]-and$node.Name-ceq'Invoke-CargoCapTenExecution'},$true));if($execution.Count-ne1 -or $execution[0].Extent.Text-notmatch'Test-CargoCapTenCompleteSave \$sourceSave' -or $execution[0].Extent.Text-notmatch'Test-CargoCapTenCompleteSave \$candidateSave'){throw 'execution predicate does not require completed ZIPs'}
 }
 Add-Check 'Execute refuses before context when frozen helpers or bindings are unavailable and preserves the output path' {
