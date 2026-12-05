@@ -76,6 +76,15 @@ function M.q114_old_terms()
   return {public=Q114_PUBLIC, advanced=Q114_ADVANCED, packs=packs}
 end
 
+function M.matches_q114_old_science(science)
+  if type(science) ~= "table" then return false end
+  local count = 0
+  for _ in pairs(science) do count = count + 1 end
+  if count ~= #Q114_OLD_PACKS then return false end
+  for _, name in ipairs(Q114_OLD_PACKS) do if science[name] ~= 1 then return false end end
+  return true
+end
+
 -- This mode belongs to the verified private preparation helper, not a new
 -- public infinite family. The old contract stays public during the first
 -- stage so the native engine can retain the original paid queue.
@@ -106,15 +115,15 @@ local function q114_quote(quote, source)
     and source.unit and terms[2] == source.unit.time * 60,
     "MIR invalid prepared BobTech science terms quote")
   local science = {}
-  for _, name in ipairs(Q114_OLD_PACKS) do science[name] = true end
   for index in pairs(terms) do
     assert(positive_integer(index) and index <= #terms, "MIR invalid prepared BobTech quote terms")
   end
   for index = 3, #terms, 2 do
-    assert(science[terms[index]] and terms[index+1] == 1, "MIR prepared BobTech science terms are not the old twelve packs")
-    science[terms[index]] = nil
+    local name, amount = terms[index], terms[index+1]
+    assert(type(name) == "string" and science[name] == nil and amount == 1, "MIR invalid prepared BobTech science terms")
+    science[name] = amount
   end
-  assert(next(science) == nil, "MIR incomplete prepared BobTech science terms")
+  assert(M.matches_q114_old_science(science), "MIR prepared BobTech science terms are not the old twelve packs")
   if quote.count ~= nil then
     assert(positive_integer(quote.count) and quote.count > 1 and quote.count <= 1000
       and quote.level + quote.count - 1 < 4294967295

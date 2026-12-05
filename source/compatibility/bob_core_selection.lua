@@ -1,4 +1,4 @@
--- Pure authored selection facts shared by the Bob Core gate and Library.
+-- Pure authored selection facts shared by Bob Core, BobTech and the Library.
 -- No prototype reads, construction, state mutation or target-package import.
 local M = {}
 
@@ -25,6 +25,26 @@ function M.status(active, target)
   if any_active(active, ANGEL) then return "unrelated" end
   if any_active(active, UNSUPPORTED) then return "unsupported-overhaul" end
   return "selected"
+end
+
+function M.tech_progression(active, edition)
+  if edition ~= "f210" or type(active) ~= "table" or active.bobtech == nil
+      or active.angelssmelting ~= nil or active.Krastorio2 ~= nil or active["space-exploration"] ~= nil
+      or active["Krastorio2-spaced-out"] ~= nil or active.pycoalprocessing ~= nil then return nil end
+  return active["space-age"] ~= nil and "space-age" or "base"
+end
+
+-- A source witness is still required: this only admits the exact supported
+-- authored profile and predecessor release family for capturing its terms.
+function M.q114_source(active, edition, order)
+  if M.tech_progression(active, edition) ~= "space-age" or type(order) ~= "number" or order > 45
+      or type(active.base) ~= "string" or not active.base:match("^2%.1%.%d+$")
+      or type(active.bobtech) ~= "string" or active.bobtech == ""
+      or M.status(active, {id="f210", factorio_version="2.1"}) ~= "unrelated" then return false end
+  for _, name in ipairs{"elevated-rails", "quality", "recycler", "space-age"} do
+    if active[name] ~= active.base then return false end
+  end
+  return true
 end
 
 return M

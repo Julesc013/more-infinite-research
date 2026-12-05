@@ -20,6 +20,12 @@ CHECKPOINT = "research/worker_storage_checkpoint.lua"
 NATIVE_QUEUE = "research/native_research_queue.lua"
 CREDIT_CONTRACTS = "research/native_credit_contracts.lua"
 WORKER_CONTRACT = "research/worker_storage_contract.lua"
+BOB_SELECTION = "compatibility/bob_core_selection.lua"
+# Early roster refusal mirrors the authoritative pure Lua BobTech/Core selector.
+BOB_TECH_EXCLUDED = {"angelssmelting", "Krastorio2", "space-exploration", "Krastorio2-spaced-out", "pycoalprocessing"}
+BOB_CORE_REQUIRED = {"boblibrary", "bobores", "bobplates", "bobelectronics"}
+BOB_CORE_ANGEL = {"angelsbioprocessing", "angelsbioprocessinggraphics", "angelsrefining", "angelsrefininggraphics",
+                  "angelspetrochem", "angelspetrochemgraphics", "angelssmelting", "angelssmeltinggraphics"}
 SPACE_AGE_MODS = ("base", "elevated-rails", "quality", "recycler", "space-age")
 PY_COAL_MODS = {"pycoalprocessing": "3.0.44", "pycoalprocessinggraphics": "3.0.9", "pypostprocessing": "3.0.42"}
 RECIPE_WORK = "mir-prepared-recipe-work"
@@ -77,9 +83,11 @@ def recipe_work_lua(path):
 
 
 def build(save, witness_path, output, previous_formula=None, *, factorio_log=None, verify_at_startup=False,
-          recipe_work=None):
+          recipe_work=None, q114_phase=None):
     if sum((witness_path is not None, factorio_log is not None, verify_at_startup)) != 1:
         raise ValueError("choose a witness JSON file, a Factorio startup log or live startup verification")
+    if q114_phase is not None and (q114_phase not in ("old", "current") or recipe_work is None):
+        raise ValueError("BobTech science preparation phase requires the verified old quote export")
     if recipe_work is not None and (factorio_log is None or previous_formula is not None):
         raise ValueError("recipe work requires a verified legacy preparation log and no add-on formula")
     if verify_at_startup:
@@ -97,6 +105,14 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
     selection = {name: row["version"] for name, row in proof["mods"].items()}
     engine = proof["engine"]
     mir = selection.get("more-infinite-research")
+    q114 = (isinstance(mir, str) and re.fullmatch(r"5\.0\.210[0-9]{2}", mir)
+            and int(mir[-2:]) <= 45 and isinstance(engine, str) and re.fullmatch(r"2\.1\.[0-9]+", engine)
+            and isinstance(selection.get("bobtech"), str) and bool(selection.get("bobtech"))
+            and all(selection.get(name) == engine for name in SPACE_AGE_MODS)
+            and not BOB_TECH_EXCLUDED.intersection(selection)
+            and (not BOB_CORE_REQUIRED.issubset(selection) or BOB_CORE_ANGEL.intersection(selection)))
+    if q114_phase is not None and not q114:
+        raise ValueError("BobTech science preparation requires its exact MIR5 F210 predecessor selection")
     if engine == "2.0.77" and mir == "4.7.20002" and selection.get("space-exploration") == "0.7.57":
         factorio_version = "2.0"
         dependencies = ["base = 2.0.77", "more-infinite-research >= 4.7.20002", "space-exploration = 0.7.57"]
@@ -121,9 +137,16 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         operator = ">=" if engine == "2.1.24" else "="
         dependencies = [f"{name} {operator} {engine}" for name in SPACE_AGE_MODS]
         dependencies.append("more-infinite-research >= 4.7.21003")
+    elif q114:
+        if previous_formula is not None or (recipe_work is not None and q114_phase is None):
+            raise ValueError("BobTech science preparation requires an explicit old/current quote phase")
+        factorio_version = "2.1"
+        dependencies = [f"{name} = {engine}" for name in SPACE_AGE_MODS]
+        dependencies.extend((f"more-infinite-research >= {mir}", f"bobtech = {selection['bobtech']}"))
     else:
         raise ValueError("expected the published MIR 4.7.20002 Space Exploration or exact Py Coal predecessor on Factorio 2.0.77 "
-                         "or MIR 4.7.21003 with synchronized official Space Age mods on Factorio 2.1.24 or 2.1.25")
+                         "or MIR 4.7.21003 with synchronized official Space Age mods on Factorio 2.1.24 or 2.1.25; "
+                         "or a witnessed pre-correction MIR5 BobTech Space Age predecessor")
     if NAME in selection:
         raise ValueError("start with the original save before worker preparation")
     if not all(name.isprintable() and version.isprintable() for name, version in selection.items()):
@@ -151,6 +174,8 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
             WORKER_CONTRACT: (ROOT / "source" / WORKER_CONTRACT).read_bytes(),
             "LICENSE": (ROOT / "source/LICENSE").read_bytes(),
         }
+        if q114:
+            members[BOB_SELECTION] = (ROOT / "source" / BOB_SELECTION).read_bytes()
         if previous_formula is not None:
             formula = json.dumps(previous_formula, ensure_ascii=False)
             members["data.lua"] = (
@@ -161,10 +186,12 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
             )
         rows = recipe_work_lua(recipe_work) if recipe_work is not None else None
         if rows is not None:
+            edition = "f210" if q114 else "f200"
+            phase = f'q114_phase="{q114_phase}",' if q114 else ""
             members["data.lua"] = (
                 'local checkpoint = require("research.worker_storage_checkpoint")\n'
-                'if checkpoint.decode_worker_version(mods["more-infinite-research"]) == "f200" then\n'
-                f'  data:extend{{{{type="mod-data", name="{RECIPE_WORK}", data={{quotes={rows}}}}}}}\n'
+                f'if checkpoint.decode_worker_version(mods["more-infinite-research"]) == "{edition}" then\n'
+                f'  data:extend{{{{type="mod-data", name="{RECIPE_WORK}", data={{{phase}quotes={rows}}}}}}}\n'
                 'end\n'
             )
         for name, value in members.items():
@@ -193,10 +220,12 @@ def main():
     parser.add_argument("--output-directory", type=Path, required=True, help="Private output outside the active mod library")
     parser.add_argument("--previous-formula", help="Exact worker price formula observed in the verified predecessor")
     parser.add_argument("--recipe-work", type=Path, help="Recipe quote export from the verified preparation run")
+    parser.add_argument("--q114-phase", choices=("old", "current"), help="Private witnessed BobTech old/current science phase")
     args = parser.parse_args()
     try:
         result = build(args.save, args.witness, args.output_directory, args.previous_formula,
-                       factorio_log=args.factorio_log, verify_at_startup=args.verify_at_startup, recipe_work=args.recipe_work)
+                       factorio_log=args.factorio_log, verify_at_startup=args.verify_at_startup, recipe_work=args.recipe_work,
+                       q114_phase=args.q114_phase)
     except (OSError, ValueError, zipfile.BadZipFile, zlib.error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, sort_keys=True))

@@ -210,6 +210,113 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
                 self.assertIsNotNone(error)
                 self.assertEqual(0, lua.globals().technology_writes)
 
+    def test_q114_private_capture_observes_old_terms_and_all_owed_frames(self):
+        lua = LuaRuntime(unpack_returned_tuples=True)
+        lua.execute("package.path = ... .. '/?.lua;' .. package.path", (ROOT / "source").as_posix())
+        lua.execute(r"""
+          local checkpoint_path, contracts_path, control_path = ...
+          local mir, helper = "more-infinite-research", "mir-worker-storage-preparation"
+          local id = "recipe-prod-research_science_pack_productivity-1"
+          local original = {base="2.1.25", ["elevated-rails"]="2.1.25", quality="2.1.25",
+            recycler="2.1.25", ["space-age"]="2.1.25", [mir]="5.0.21045", bobtech="2.1.0"}
+          local active = {[helper]="0.1.0"}
+          for name, version in pairs(original) do active[name] = version end
+          local packs = {"automation-science-pack","logistic-science-pack","chemical-science-pack",
+            "production-science-pack","military-science-pack","utility-science-pack","space-science-pack",
+            "agricultural-science-pack","metallurgic-science-pack","electromagnetic-science-pack",
+            "cryogenic-science-pack","promethium-science-pack"}
+          local ingredients, effects = {}, {}
+          for _, name in ipairs(packs) do
+            ingredients[#ingredients+1] = {name=name, amount=1}
+            effects[#effects+1] = {type="change-recipe-productivity",recipe=name,change=.1}
+          end
+          effects[#effects+1] = {type="change-recipe-productivity",recipe="bob-advanced-logistic-science-pack",change=.1}
+          local prototype = {level=1, max_level=4294967295, hidden=false,
+            research_unit_energy=7200, research_unit_count_formula="8000*2^(L-1)",
+            ignore_tech_cost_multiplier=false, research_unit_ingredients=ingredients, effects=effects}
+          local function force(index)
+            local research = {name=id,level=index==3 and 1 or 2,researched=false,enabled=true,
+              visible_when_disabled=false,saved_progress=index==2 and .27 or 0,
+              research_unit_count=index==3 and 8000 or 16000,research_unit_energy=7200,
+              research_unit_ingredients=ingredients,prototype=prototype}
+            local foreign = {name="foreign-research-7",level=7,saved_progress=index==1 and .125 or 0,
+              research_unit_count=500,research_unit_energy=3600,research_unit_ingredients={{name=packs[1],amount=1}}}
+            local queue = index==1 and {research,foreign,research} or index==2 and {foreign,research,research} or {}
+            local recipes={}
+            for _, effect in ipairs(effects) do recipes[effect.recipe]={productivity_bonus=index==3 and 0 or .1+index/10} end
+            return {index=index,name="force"..index,technologies={[id]=research,[foreign.name]=foreign},recipes=recipes,
+              research_queue=queue,current_research=queue[1],research_progress=index==1 and .42 or index==2 and .125 or 0}
+          end
+          local forces = {force(1),force(2),force(3)}
+          local callback, inspect, config_changed, exported
+          local creator=mir
+          local env=setmetatable({game={tick=100,tick_paused=false,forces=forces,
+            difficulty_settings={technology_price_multiplier=1}},storage={},log=function()end,
+            prototypes={technology={[id]=prototype},get_history=function()return {created=creator}end},
+            script={active_mods=active,on_configuration_changed=function(fn)config_changed=fn end},
+            helpers={table_to_json=function(rows)return rows end,
+              write_file=function(name,rows,append)assert(name=="mir-prepared-recipe-work.json" and not append);exported=rows end},
+            commands={add_command=function(name,help,fn)assert(name=="mir-prepare-legacy-worker");callback=fn end},
+            remote={add_interface=function(name,entries)assert(name==helper);inspect=entries.checkpoint end}}, {__index=_G})
+          local checkpoint=assert(loadfile(checkpoint_path,"t",env))()
+          local contracts=assert(loadfile(contracts_path,"t",env))()
+          env.require=function(name)
+            if name=="profile" then return original end
+            if name=="research.worker_storage_checkpoint" then return checkpoint end
+            if name=="research.native_credit_contracts" then return contracts end
+            if name=="research.native_research_queue" or name=="compatibility.bob_core_selection" then return require(name) end
+            error(name)
+          end
+          for _, conflict in ipairs{{"angelssmelting"}, {"Krastorio2"}, {"space-exploration"},
+              {"Krastorio2-spaced-out"}, {"pycoalprocessing"},
+              {"boblibrary","bobores","bobplates","bobelectronics"}} do
+            for _, name in ipairs(conflict) do original[name], active[name] = "1.0.0", "1.0.0" end
+            callback=nil
+            assert(loadfile(control_path,"t",env))()
+            assert(not callback and not inspect() and not env.game.tick_paused and not exported)
+            for _, name in ipairs(conflict) do original[name], active[name] = nil, nil end
+          end
+          assert(loadfile(control_path,"t",env))()
+          active.foreign="1.0.0";callback{parameter="prepare"}
+          assert(not inspect() and not env.game.tick_paused and not exported);active.foreign=nil
+          ingredients[12].name="bob-advanced-logistic-science-pack";callback{parameter="prepare"}
+          assert(not inspect() and not env.game.tick_paused and not exported);ingredients[12].name=packs[12]
+          creator="foreign";callback{parameter="prepare"}
+          assert(not inspect() and not env.game.tick_paused and not exported);creator=mir
+          local foreign=forces[1].technologies["foreign-research-7"]
+          foreign.level=nil;callback{parameter="prepare"}
+          assert(not inspect() and not env.game.tick_paused and not exported);foreign.level=7
+          forces[1].research_queue[2]={name=foreign.name,level=8,saved_progress=.125,
+            research_unit_count=500,research_unit_energy=3600,research_unit_ingredients=foreign.research_unit_ingredients}
+          callback{parameter="prepare"}
+          assert(not inspect() and not env.game.tick_paused and not exported)
+          forces[1].research_queue[2]=foreign
+          callback{parameter="prepare"}
+          local saved=assert(inspect())
+          assert(env.game.tick_paused and saved.purpose=="q114-science-terms" and saved.source_mods==original)
+          assert(saved.mir==original[mir] and saved.q114.id==id and saved.q114.terms.science[packs[12]]==1)
+          assert(saved.q114.completed[1]==1 and saved.q114.completed[2]==1 and saved.q114.completed[3]==0)
+          assert(#exported==2 and exported[1].force==1 and exported[2].force==2)
+          for _, quote in ipairs(exported) do
+            assert(quote.id==id and quote.level==2 and quote.count==2 and quote.terms[1]==16000
+              and quote.terms[2]==7200 and #quote.terms==26 and quote.formula=="8000*2^(L-1)")
+          end
+          local a,b=saved.forces[1],saved.forces[2]
+          assert(a.queue[1]==id and a.queue[2]==foreign.name and a.queue[3]==id and a.levels[foreign.name]==7)
+          assert(a.current_progress==.42 and a.queued_saved[foreign.name]==.125 and a.paid[id].terms[1]==16000)
+          assert(b.queue[1]==foreign.name and b.queue[2]==id and b.queue[3]==id and b.current_progress==.125)
+          assert(b.queued_saved[id]==.27 and b.q114.saved_progress==.27 and math.abs(b.q114.bonuses[packs[1]]-.3)<1e-12)
+          assert(forces[1].research_progress==.42 and forces[2].technologies[id].saved_progress==.27)
+          callback{parameter="cancel"};assert(not inspect() and not env.game.tick_paused)
+          config_changed{mod_startup_settings_changed=true,mod_changes={}}
+          callback{parameter="prepare"};assert(not inspect() and not env.game.tick_paused)
+          active[mir]="5.0.21046";callback=nil
+          assert(loadfile(control_path,"t",env))()
+          assert(callback==nil)
+        """, (ROOT / "source/research/worker_storage_checkpoint.lua").as_posix(),
+            (ROOT / "source/research/native_credit_contracts.lua").as_posix(),
+            (ROOT / "tools/worker_storage_preparation.lua").as_posix())
+
     def test_configured_time_cost_and_effect_preserve_the_native_science_choice(self):
         for case in ("q005", "q113", "q114"):
             with self.subTest(case=case):

@@ -176,6 +176,68 @@ class SaveModChecksumControls(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), original)
         self.assertFalse(output.exists())
 
+    def test_bobtech_preparation_helper_builds_explicit_old_and_current_quote_phases(self):
+        official = ("base", "elevated-rails", "quality", "space-age", "recycler")
+        engine = "2.1.25"
+        versions = dict.fromkeys(official, engine) | {
+            "more-infinite-research": "5.0.21045", "bobtech": "2.1.0", "editor": "0.1.0"}
+        original = b"protected-old-bobtech"
+        self.path.write_bytes(original)
+
+        def proof(selection):
+            return {"engine": engine, "mods": {name: {"version": version, "data_checksum": index}
+                    for index, (name, version) in enumerate(selection.items(), 1)},
+                    "save_sha256": sha256(original).hexdigest(), "factorio_log_sha256": "1" * 64}
+
+        root = "mir-worker-storage-preparation_0.1.0"
+        with patch("build_worker_storage_preparation.inspect_save", return_value=proof(versions)):
+            captured = build(self.path, None, self.path.with_name("bobtech-capture"), verify_at_startup=True)
+        with zipfile.ZipFile(captured["archive"]) as package:
+            self.assertNotIn(f"{root}/data.lua", package.namelist())
+            self.assertIn(f"{root}/compatibility/bob_core_selection.lua", package.namelist())
+            info = json.loads(package.read(f"{root}/info.json"))
+            self.assertEqual("2.1", info["factorio_version"])
+            self.assertIn("more-infinite-research >= 5.0.21045", info["dependencies"])
+            self.assertIn("bobtech = 2.1.0", info["dependencies"])
+        quote_path = self.path.with_name("q114-quotes.json")
+        old = ["automation-science-pack", "logistic-science-pack", "chemical-science-pack",
+               "production-science-pack", "military-science-pack", "utility-science-pack",
+               "space-science-pack", "agricultural-science-pack", "metallurgic-science-pack",
+               "electromagnetic-science-pack", "cryogenic-science-pack", "promethium-science-pack"]
+        quote_path.write_text(json.dumps([{
+            "force": 1, "id": "recipe-prod-research_science_pack_productivity-1", "level": 2,
+            "terms": [16000, 7200] + [entry for pack in old for entry in (pack, 1)],
+            "count": 2, "formula": "8000*2^(L-1)", "ignore_price": False, "multiplier": 1}]))
+        rows = {}
+        with patch("build_worker_storage_preparation.verify_save_log", return_value=proof(versions)) as verifier:
+            for phase in ("old", "current"):
+                built = build(self.path, None, self.path.with_name("bobtech-" + phase),
+                              factorio_log=self.path, recipe_work=quote_path, q114_phase=phase)
+                with zipfile.ZipFile(built["archive"]) as package:
+                    body = package.read(f"{root}/data.lua").decode()
+                    self.assertIn(f'q114_phase="{phase}",quotes=', body)
+                    self.assertIn('== "f210"', body)
+                    self.assertIn("count=2", body)
+                    rows[phase] = body.replace(f'q114_phase="{phase}"', 'q114_phase="phase"')
+                verifier.assert_called_with(self.path, self.path, with_preparation=True)
+            self.assertEqual(rows["old"], rows["current"])
+            with self.assertRaisesRegex(ValueError, "explicit old/current"):
+                build(self.path, None, self.path.with_name("refused"), factorio_log=self.path, recipe_work=quote_path)
+            with self.assertRaisesRegex(ValueError, "requires the verified old quote"):
+                build(self.path, None, self.path.with_name("refused"), factorio_log=self.path, q114_phase="old")
+        for change in ({"more-infinite-research": "5.0.21046"}, {"bobtech": ""}, {"quality": "2.1.24"},
+                       {"angelssmelting": "2.1.0"}, {"Krastorio2": "2.1.0"},
+                       {"space-exploration": "0.7.0"}, {"Krastorio2-spaced-out": "2.0.0"},
+                       {"pycoalprocessing": "3.0.0"}, dict.fromkeys(
+                           ("boblibrary", "bobores", "bobplates", "bobelectronics"), "2.1.0")):
+            with self.subTest(change=change), patch("build_worker_storage_preparation.verify_save_log",
+                    return_value=proof(versions | change)):
+                with self.assertRaisesRegex(ValueError, "exact MIR5 F210 predecessor"):
+                    build(self.path, None, self.path.with_name("refused"), factorio_log=self.path,
+                          recipe_work=quote_path, q114_phase="old")
+        self.assertEqual(original, self.path.read_bytes())
+        self.assertFalse(self.path.with_name("refused").exists())
+
     def test_factorio_21_preparation_builder_pins_the_official_space_age_predecessor(self):
         official = ("base", "elevated-rails", "quality", "space-age", "recycler")
         witness_path = self.path.with_name("witness.json")

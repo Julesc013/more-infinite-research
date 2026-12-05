@@ -1,6 +1,7 @@
 -- Named F210 BobTech continuation science. Settings/runtime need identities
 -- only; the data-stage caller supplies raw for the finite alien-lab variant.
 local target = require("platform.target")
+local selection = require("compatibility.bob_core_selection")
 local M = {}
 local ALIEN = {"bob-alien-science-pack", "bob-alien-science-pack-blue", "bob-alien-science-pack-green",
   "bob-alien-science-pack-orange", "bob-alien-science-pack-purple", "bob-alien-science-pack-red",
@@ -15,10 +16,7 @@ M.space_age_definition_delta = {
 }
 
 function M.select(active)
-  if target.id ~= "f210" or type(active) ~= "table" or active.bobtech == nil
-      or active.angelssmelting ~= nil or active.Krastorio2 ~= nil or active["space-exploration"] ~= nil
-      or active["Krastorio2-spaced-out"] ~= nil or active.pycoalprocessing ~= nil then return nil end
-  return active["space-age"] ~= nil and "space-age" or "base"
+  return selection.tech_progression(active, target.id)
 end
 
 local function alien_variant(raw)

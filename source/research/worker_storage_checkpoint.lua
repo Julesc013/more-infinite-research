@@ -68,35 +68,42 @@ local function worker_terms(technology)
   return terms
 end
 
+-- Capture the existing ordered research frame independently of any worker
+-- identity. The worker reader still serializes its established record shape.
+function M.capture_queue_frame(force, read_saved_progress, excluded)
+  local queue, parked, paid = {}, {}, {}
+  local current = force.current_research
+  local fraction = force.research_progress
+  local native, reason = M.native_queue(force)
+  require_frame(native, reason)
+  for index, technology in ipairs(native) do
+    local name = technology.name
+    local prior = read_saved_progress(force, technology) or 0
+    require_frame(M.valid_progress(prior), "invalid native queued progress")
+    queue[index], parked[name] = name, prior
+    if name ~= excluded and (prior > 0 or current and current.name == name and fraction > 0) then
+      paid[name] = {level=technology.level, terms=M.work_terms(technology)}
+    end
+  end
+  require_frame(queue[1] == (current and current.name) and M.valid_progress(fraction),
+    "current native research or progress differs from the queue")
+  return {queue=queue, queued_saved=parked, current_progress=fraction, paid=paid}, native
+end
+
 function M.capture(read_saved_progress, identity, preserve_flags)
   identity = identity or WORKER
   local saved = {schema=1, tick=game.tick, was_paused=game.tick_paused, mir=script.active_mods[MIR], forces={}}
   for _, force in pairs(game.forces) do
     local worker = force.technologies[identity]
     local terms = worker_terms(worker)
-    local queue, parked, paid = {}, {}, {}
-    local current = force.current_research
-    local fraction = force.research_progress
-    local native, reason = M.native_queue(force)
-    require_frame(native, reason)
-    for index, technology in ipairs(native) do
-      local name = technology.name
-      local prior = read_saved_progress(force, technology) or 0
-      require_frame(M.valid_progress(prior), "invalid native queued progress")
-      queue[index], parked[name] = name, prior
-      if name ~= identity and (prior > 0 or current and current.name == name and fraction > 0) then
-        paid[name] = {level=technology.level, terms=M.work_terms(technology)}
-      end
-    end
+    local frame = M.capture_queue_frame(force, read_saved_progress, identity)
     local worker_progress = read_saved_progress(force, worker) or 0
-    require_frame(queue[1] == (current and current.name) and M.valid_progress(fraction) and M.valid_progress(worker_progress),
-      "current native research or progress differs from the queue")
-    saved.forces[force.index] = {name=force.name, bonus=force.worker_robots_storage_bonus,
-      level=worker.level, terms=terms, saved_progress=worker_progress,
-      queue=queue, queued_saved=parked, current_progress=fraction, paid=paid}
+    require_frame(M.valid_progress(worker_progress), "current native research or progress differs from the queue")
+    frame.name, frame.bonus = force.name, force.worker_robots_storage_bonus
+    frame.level, frame.terms, frame.saved_progress = worker.level, terms, worker_progress
+    saved.forces[force.index] = frame
     if identity == ORDINARY or preserve_flags then
-      saved.forces[force.index].enabled = worker.enabled
-      saved.forces[force.index].visible = worker.visible_when_disabled
+      frame.enabled, frame.visible = worker.enabled, worker.visible_when_disabled
     end
   end
   require_frame(next(saved.forces) ~= nil, "no force research was observed")
@@ -199,8 +206,8 @@ local function advances_space_age_patch(active, original)
   return type(original) == "table" and original.base == "2.1.24" and active.base == "2.1.25"
 end
 
-local function matches_preparation_selection(active, original, patch_upgrade)
-  if M.legacy_preparation_profile(original) == nil then return false end
+function M.matches_source_selection(active, original, patch_upgrade)
+  if type(active) ~= "table" or type(original) ~= "table" then return false end
   for name, version in pairs(original) do
     local expected = patch_upgrade and SPACE_AGE_ENGINE_MODS[name] and active.base or version
     if name ~= MIR and active[name] ~= expected then return false end
@@ -209,6 +216,10 @@ local function matches_preparation_selection(active, original, patch_upgrade)
     if name ~= MIR and name ~= M.preparation_mod and original[name] == nil then return false end
   end
   return true
+end
+
+local function matches_preparation_selection(active, original, patch_upgrade)
+  return M.legacy_preparation_profile(original) ~= nil and M.matches_source_selection(active, original, patch_upgrade)
 end
 
 function M.matches_preparation_selection(active, original)
