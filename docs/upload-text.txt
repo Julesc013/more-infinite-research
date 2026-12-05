@@ -1,10 +1,9 @@
-MIR 5.0.46
+MIR 5.0.47
 Channel: GitHub prerelease (beta).
 
-This beta corrects Science productivity research for Bob's Technology with Space Age and preserves old paid research when upgrading affected saves.
+This beta extends the protected upgrade route for old Space Age worker robot cargo research to Factorio 2.1.23.
 
-- Factorio 2.1: restore the Advanced Logistic Science Pack in new Science productivity levels.
-- Previously invested twelve-pack work retains its old cost, earned effects and queue obligations, including cancelled and parked research.
-- Affected existing saves may require local preparation. If the upgrade reports MIR-Q114-PREPARE, restore your untouched earlier save and follow the [BobTech upgrade guide](https://github.com/Julesc013/more-infinite-research/blob/v5.0.46/docs/support.md#preparing-a-bobtech-space-age-save). Keep the generated helper while any old-price research remains outstanding on any force.
+- Factorio 2.1: prepare affected MIR 4.7 Space Age saves under their original mod selection, then upgrade a separate copy with the same engine. The process preserves authenticated earned and unfinished research.
+- If a direct upgrade reports an unverified add-on predecessor, restore the untouched original and follow the [Space Age worker upgrade guide](https://github.com/Julesc013/more-infinite-research/blob/v5.0.47/docs/support.md#preparing-a-mir-47-space-age-worker-save). Do not discard the helper while transferred research remains outstanding.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.46/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.47/docs/support.md)

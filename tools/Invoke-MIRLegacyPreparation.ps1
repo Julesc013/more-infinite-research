@@ -67,7 +67,7 @@ if($legacy200){
     throw 'Use an untouched MIR 4.7.20002 Space Exploration 0.7.57 or exact Py Coal predecessor save.'
   }
 }else{
-  if(-not $q114 -and ($mirVersion -cne '4.7.21003' -or $saved.engine -cnotin @('2.1.24','2.1.25') -or $saved.mods.Contains('space-exploration'))){
+  if(-not $q114 -and ($mirVersion -cne '4.7.21003' -or $saved.engine -cnotin @('2.1.23','2.1.24','2.1.25') -or $saved.mods.Contains('space-exploration'))){
     throw 'Use an untouched MIR 4.7.21003 Space Age predecessor save.'
   }
   foreach($name in @('base','elevated-rails','quality','recycler','space-age')){
@@ -77,14 +77,13 @@ if($legacy200){
   }
 }
 if($q114 -and -not $upgrade){throw 'BobTech preparation requires the corrected Factorio 2.1 MIR successor ZIP and SHA-256.'}
-if($upgrade -and -not ($legacy200 -or $q114)){throw 'The one-command upgrade requires a supported Factorio 2.0.77 or BobTech MIR5 predecessor.'}
 $budget=[Math]::Ceiling(((2 + 2 * [int]$upgrade + [int]$q114) * $original.Length)/1MB)+64
 if($budget -gt 8192){throw 'The protected save exceeds the preparation output bound.'}
 if($upgrade){
   $upgradeFile=Get-Item -LiteralPath $UpgradeArchive -ErrorAction Stop
-  $codec=if($q114){'210'}else{'200'}
-  $edition=if($q114){'2.1'}else{'2.0'}
-  $minimumPatch=if($q114){46}else{33}
+  $codec=if($legacy200){'200'}else{'210'}
+  $edition=if($legacy200){'2.0'}else{'2.1'}
+  $minimumPatch=if($q114){46}elseif($legacy200){33}else{47}
   if($upgradeFile -isnot [IO.FileInfo] -or $upgradeFile.Name -cnotmatch "^more-infinite-research_(?<version>5\.0\.$codec(?<patch>[0-9]{2}))\.zip$"){
     throw "The successor must be a MIR 5.0 Factorio $edition archive."
   }

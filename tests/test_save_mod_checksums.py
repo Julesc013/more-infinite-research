@@ -252,7 +252,7 @@ class SaveModChecksumControls(unittest.TestCase):
     def test_factorio_21_preparation_builder_pins_the_official_space_age_predecessor(self):
         official = ("base", "elevated-rails", "quality", "space-age", "recycler")
         witness_path = self.path.with_name("witness.json")
-        for patch, revision in ((24, 1), (25, 10)):
+        for patch, revision in ((23, 2), (24, 1), (25, 10)):
             with self.subTest(patch=patch):
                 engine = f"2.1.{patch}"
                 versions = dict.fromkeys(official, engine) | {
@@ -297,7 +297,7 @@ class SaveModChecksumControls(unittest.TestCase):
                 refused = self.path.with_name(f"refused-{patch}")
                 with self.assertRaisesRegex(ValueError, "previous-formula.*only for Space Exploration"):
                     build(self.path, witness_path, refused, "675*1.5^(L-4)")
-                for change in ({"quality": "2.1.23"}, {"space-exploration": "0.7.57"}):
+                for change in ({"quality": "2.1.24" if patch == 23 else "2.1.23"}, {"space-exploration": "0.7.57"}):
                     write_predecessor(versions | change)
                     with self.assertRaisesRegex(ValueError, "synchronized official Space Age mods"):
                         build(self.path, witness_path, refused)
