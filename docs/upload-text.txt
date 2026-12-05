@@ -1,8 +1,9 @@
-MIR 5.0.43
+MIR 5.0.44
 Channel: GitHub prerelease (beta).
 
-This beta fixes save upgrades that stopped when Factorio re-enabled retired worker robot cargo research before its first level was paid.
+This beta fixes the Extended Angels startup crash on Factorio 2.1 and applies research productivity to its replacement tungsten carbide and copper-tungsten recipes.
 
-- If this affected your save, retry from the original save with the same mods and startup settings.
+- A controlled Bob/Angel save on Factorio 2.1.23 kept copper-tungsten research costs and paid work when Extended Angels 0.7.0 was added or removed.
+- If an earlier beta stopped while loading, retry from your original save with the intended mods and startup settings.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.43/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.44/docs/support.md)

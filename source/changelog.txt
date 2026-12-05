@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.44
+Date: 2026-12-05
+
+  Bugfixes:
+
+    - Fix the Extended Angels startup crash on Factorio 2.1 and apply tungsten carbide and copper-tungsten productivity to its
+      replacement recipes.
+    - Retain the existing research prerequisites, costs and paid progress when switching these recipe providers.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.43
 Date: 2026-12-05
 

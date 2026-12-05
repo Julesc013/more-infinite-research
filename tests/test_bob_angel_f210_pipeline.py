@@ -749,6 +749,115 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 self.assertIn(expected, str(lua.globals().message))
                 self.assertEqual(0, lua.globals().technology_publications)
 
+    def extended_angels_inputs(self, case):
+        # Independent Extended Angels 0.7.0 source, e532acf7d3460410b4e90b150e27e42bbf2df5b8:
+        # prototypes/recipes/smelting.lua:207-289 and technology/smelting.lua:34-129.
+        # OV.disable_recipe retains the old prototypes, hides/disables them, and
+        # removes their unlocks when Angel's executes its deferred overrides.
+        raw = deepcopy(self.context["cases"][case]["raw"])
+        mods = deepcopy(self.context["cases"][case]["selection"])
+        mods["extendedangels"] = "0.7.0"
+        for old, recipe, owner, powder, amount, seconds in (
+            ("tungsten-carbide", "angels-plate-tungsten-carbide", "angels-tungsten-carbide-smelting-1",
+             "angels-powder-tungsten-carbide", 12, 4),
+            ("bob-copper-tungsten-alloy", "angels-molten-copper-tungsten-smelting-1",
+             "angels-copper-tungsten-smelting-1", "angels-powder-copper-tungsten", 4, 8),
+        ):
+            raw["recipe"][old].update(enabled=False, hidden=True, localised_name=["item-name.angels-void"])
+            for technology in raw["technology"].values():
+                if "effects" in technology:
+                    technology["effects"] = [effect for effect in technology["effects"]
+                                             if effect.get("type") != "unlock-recipe" or effect.get("recipe") != old]
+            raw["item"][powder] = {"type": "item", "name": powder, "stack_size": 200}
+            raw["recipe"][recipe] = {
+                "type": "recipe", "name": recipe, "categories": ["angels-sintering"],
+                "enabled": False, "allow_productivity": True, "auto_recycle": False, "energy_required": seconds,
+                "ingredients": [{"type": "item", "name": powder, "amount": amount}],
+                "results": [{"type": "item", "name": old, "amount": amount}],
+            }
+            raw["technology"][owner] = {
+                "type": "technology", "name": owner, "prerequisites": ["angels-tungsten-smelting-1"],
+                "effects": [{"type": "unlock-recipe", "recipe": owner}, {"type": "unlock-recipe", "recipe": recipe}],
+                "unit": {"count": 75, "time": 30, "ingredients": [
+                    ["automation-science-pack", 1], ["logistic-science-pack", 1],
+                    ["chemical-science-pack", 1], ["production-science-pack", 1]]},
+            }
+        raw["technology"]["angels-copper-tungsten-smelting-1"]["prerequisites"].extend(
+            ["angels-copper-casting-2", "angels-copper-smelting-2"])
+        return raw, mods
+
+    def test_extended_angels_replacement_routes_reach_research_and_runtime_material_rows(self):
+        for case in ("base", "space_age"):
+            with self.subTest(case=case):
+                raw, mods = self.extended_angels_inputs(case)
+                lua = self.stage(case, raw=raw, mods=mods)
+                rows, final = self._rows(lua), _plain(lua.globals().data.raw)
+                tungsten = deepcopy(self._expected(case)["recipe-prod-research_tungsten-1"])
+                tungsten["effects"][1]["recipe"] = "angels-plate-tungsten-carbide"
+                self.assertEqual(_contract(tungsten), _contract(rows[tungsten["name"]]))
+                for old in ("tungsten-carbide", "bob-copper-tungsten-alloy"):
+                    self.assertEqual(raw["recipe"][old], final["recipe"][old])
+                for owner in ("angels-tungsten-carbide-smelting-1", "angels-copper-tungsten-smelting-1"):
+                    self.assertEqual(raw["technology"][owner], final["technology"][owner])
+                if case == "base":
+                    declarations = {row["id"]: row for row in _plain(lua.globals().declared_runtime)}
+                    for level in (1, 4):
+                        name = f"recipe-prod-research_material_copper_tungsten-{level}"
+                        expected = deepcopy(self._expected(case)[name])
+                        expected["effects"][0]["recipe"] = "angels-molten-copper-tungsten-smelting-1"
+                        # The provider's new unlock owner can be unresearched
+                        # when an invested ordinary Bob/Angel save is upgraded.
+                        # Both research stages retain their authored access.
+                        self.assertEqual(_contract(expected), _contract(rows[name]))
+                        self.assertEqual(["angels-molten-copper-tungsten-smelting-1"],
+                                         declarations[name]["productivity_recipes"])
+                else:
+                    self.assertNotIn("recipe-prod-research_material_copper_tungsten-1", rows)
+
+    def test_extended_angels_requires_its_named_replacements_before_publication(self):
+        for name, owner in (("angels-plate-tungsten-carbide", "angels-tungsten-carbide-smelting-1"),
+                            ("angels-molten-copper-tungsten-smelting-1", "angels-copper-tungsten-smelting-1")):
+            for defect in ("missing_recipe", "missing_owner", "missing_unlock", "wrong_product", "wrong_input"):
+                with self.subTest(recipe=name, defect=defect):
+                    raw, mods = self.extended_angels_inputs("base")
+                    if defect == "missing_recipe":
+                        del raw["recipe"][name]
+                    elif defect == "missing_owner":
+                        del raw["technology"][owner]
+                    elif defect == "missing_unlock":
+                        raw["technology"][owner]["effects"].pop()
+                    elif defect == "wrong_product":
+                        raw["recipe"][name]["results"][0]["type"] = "fluid"
+                    else:
+                        raw["recipe"][name]["ingredients"][0]["name"] = "iron-ore"
+                    lua = self.stage("base", raw=raw, mods=mods, expect_failure=True)
+                    self.assertIn(owner if defect in ("missing_owner", "missing_unlock") else name,
+                                  str(lua.globals().message))
+                    self.assertEqual(0, lua.globals().technology_publications)
+
+    def test_extended_angels_binding_is_lazy_and_does_not_change_ordinary_profiles(self):
+        for case in ("base", "space_age"):
+            lua = self.stage(case)
+            self.assertIsNone(lua.eval('package.loaded["compatibility.modern_catalogue.extended_angels"]'))
+            self.assertEqual("tungsten-carbide",
+                             self._rows(lua)["recipe-prod-research_tungsten-1"]["effects"][1]["recipe"])
+            lua.execute('''
+              local adapter=require("compatibility.modern_catalogue.bob_angel_f210")
+              local active={extendedangels="0.7.0"}
+              local first=adapter.delta("base",active)
+              first.additions[3].effects[2].recipe="mutated-only-here"
+              first.tungsten_bindings["tungsten-carbide"].results[1].amount=999
+              local second=adapter.delta("base",active)
+              assert(second.additions[3].effects[2].recipe=="angels-plate-tungsten-carbide")
+              assert(second.tungsten_bindings["tungsten-carbide"].results[1].amount==12)
+              assert(adapter.delta("base").additions[3].effects[2].recipe=="tungsten-carbide")
+            ''')
+        raw, mods = self.extended_angels_inputs("base")
+        del mods["extendedangels"]
+        lua = self.stage("base", raw=raw, mods=mods, expect_failure=True)
+        self.assertIn("angels-tungsten-smelting-1 no longer owns tungsten-carbide", str(lua.globals().message))
+        self.assertEqual(0, lua.globals().technology_publications)
+
     def test_consumed_recipe_fields_accept_unconsumed_flags_and_reject_invalid_science_output(self):
         enabled = deepcopy(self.context["cases"]["base"]["raw"])
         enabled["recipe"]["angels-solid-sulfur"]["enabled"] = True
