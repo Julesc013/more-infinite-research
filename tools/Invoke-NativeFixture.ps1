@@ -47,6 +47,7 @@ param(
   [ValidateRange(16,128)][int]$MaxNewOutputMiB=128,
   [ValidateRange(0,60)][int]$AdmissionWaitSeconds=30,
   [switch]$Headless,
+  [AllowNull()][IO.FileStream]$LibraryLock=$null,
   [string]$RepoRoot=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 )
 $ErrorActionPreference='Stop'
@@ -984,7 +985,9 @@ try{
   }else{
     New-MIRDirectLibraryStartupConfig -Path $config -EngineDataDirectory $engineData -WriteDataDirectory $writeData
   }
-  $activationArguments=@{LibraryDirectory=$library;EngineDataDirectory=$engineData;ProfilePath=$profile;ArchiveHashes=$archiveHashes;SettingsMode='Defaults'}
+  # A same-process durable archive-lease owner can lend its existing lock.
+  # LibraryActivation validates it and restores controls without closing it.
+  $activationArguments=@{LibraryDirectory=$library;EngineDataDirectory=$engineData;ProfilePath=$profile;ArchiveHashes=$archiveHashes;SettingsMode='Defaults';LibraryLock=$LibraryLock}
   if($selectedSettings.SettingsMode -ceq 'File'){$activationArguments.SettingsMode='File';$activationArguments.SettingsPath=$selectedSettings.SettingsPath;$activationArguments.SettingsSha256=$selectedSettings.SettingsSha256}
   # F013--F016 inspect every owned archive name before applying mod-list.json.
   # Preserve single-version external libraries. Coexisting owned versions
