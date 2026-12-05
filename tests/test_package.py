@@ -2,6 +2,7 @@
 import importlib.util
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -35,6 +36,233 @@ F110_PLUS_MIGRATION_TARGETS = {"f110", "f200", "f210"}
 
 
 class PackageTests(unittest.TestCase):
+    def _managed_package_fixture(self, directory):
+        root = Path(directory).resolve()
+        self._git(root, "init", "-q")
+        script = root / "tools/package.py"
+        script.parent.mkdir()
+        shutil.copyfile(ROOT / "tools/package.py", script)
+        guard = root / "tools/commands/workspace/Test-MIRDevelopmentHealth.ps1"
+        guard.parent.mkdir(parents=True)
+        # A tiny isolated fixture must be independent of the host's free
+        # capacity. The production default remains covered by its own guard.
+        guard.write_text((ROOT / "tools/commands/workspace/Test-MIRDevelopmentHealth.ps1").read_text(
+            encoding="utf-8").replace("[int]$MinimumFreeMiB = 20480", "[int]$MinimumFreeMiB = 1"),
+            encoding="utf-8")
+        source = root / "source"
+        source.mkdir()
+        (source / "info.json").write_text(json.dumps({"name": "test-fixture", "version": "0.1.0"}))
+        (source / "data.lua").write_bytes(b"return 'tiny fixture'\n")
+        return root, script, source, guard
+
+    @staticmethod
+    def _package_cli(script, source, output, record=None, outstanding=None):
+        command = [sys.executable, "-B", str(script), "--source", str(source), "--output", str(output)]
+        if record is not None:
+            command.extend(["--record", str(record)])
+        if outstanding is not None:
+            command.extend(["--outstanding-bytes", str(outstanding)])
+        return subprocess.run(command, cwd=script.parent.parent, capture_output=True, text=True, timeout=30)
+
+    @staticmethod
+    def _admission_rows(result):
+        return [json.loads(line) for line in result.stderr.splitlines() if line.startswith('{"kind":"MIRDevelopmentOutput')]
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
+    def test_managed_package_cli_governs_zip_and_record(self):
+        with tempfile.TemporaryDirectory(prefix="mir package 'fixture'-") as directory:
+            root, script, source, _ = self._managed_package_fixture(directory)
+            output = root / "build/local/test-fixture_0.1.0.zip"
+            record = root / "build/records/package.json"
+            result = self._package_cli(script, source, output, record, outstanding=8192)
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            reported = json.loads(result.stdout)
+            self.assertEqual(reported, json.loads(record.read_text(encoding="utf-8")))
+            self.assertEqual(reported["sha256"], hashlib.sha256(output.read_bytes()).hexdigest())
+            admission, closed = self._admission_rows(result)
+            self.assertEqual(admission["kind"], "MIRDevelopmentOutputAdmissionV1")
+            self.assertEqual(admission["reserved_bytes"], 8192)
+            self.assertEqual({Path(value) for value in admission["outputs"]}, {output, record})
+            self.assertEqual(closed["kind"], "MIRDevelopmentOutputCloseoutV1")
+            self.assertTrue(closed["batch_succeeded"])
+            self.assertEqual(closed["growth_bytes"], output.stat().st_size + record.stat().st_size)
+            self.assertGreaterEqual(admission["planned_bytes"], closed["growth_bytes"])
+            external = self._package_cli(script, source, root / "external/test-fixture_0.1.0.zip")
+            self.assertEqual(external.returncode, 0, external.stderr)
+            self.assertEqual(json.loads(external.stdout)["sha256"], reported["sha256"])
+            self.assertEqual(self._admission_rows(external), [])
+            refused = self._package_cli(script, source, root / "other/test-fixture_0.1.0.zip", outstanding=1)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("requires a managed primary checkout output", refused.stderr)
+            self.assertFalse((root / "other").exists())
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
+    def test_managed_package_cli_refuses_unadmitted_destinations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, script, source, guard = self._managed_package_fixture(directory)
+            output = root / "build/local/test-fixture_0.1.0.zip"
+            # Mixed allocations cannot be charged to just one directory.
+            rejected = self._package_cli(script, source, output, root / "dist/record.json")
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("same primary build or dist allocation", rejected.stderr)
+            self.assertFalse((root / "build").exists())
+            self.assertFalse((root / "dist").exists())
+            rejected = self._package_cli(script, source, output, output.parent)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("distinct output paths", rejected.stderr)
+            self.assertFalse((root / "build").exists())
+            original = guard.read_text(encoding="utf-8")
+            guard.write_text(original.replace("[int]$BuildBudgetMiB = 16384", "[int]$BuildBudgetMiB = 0"),
+                             encoding="utf-8")
+            rejected = self._package_cli(script, source, output)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("exceeds the fixed build allocation", rejected.stderr)
+            self.assertFalse((root / "build").exists())
+            if sys.platform == "win32":
+                uppercase = root / "Build/local/test-fixture_0.1.0.zip"
+                rejected = self._package_cli(script, source, uppercase)
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn("exceeds the fixed build allocation", rejected.stderr.lower())
+                self.assertFalse((root / "Build").exists())
+            guard.write_text(original.replace("[int]$BuildBudgetMiB = 16384", "[int]$BuildBudgetMiB = 1"),
+                             encoding="utf-8")
+            rejected = self._package_cli(script, source, output, outstanding=1024**2)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("exceeds the fixed build allocation", rejected.stderr)
+            self.assertFalse((root / "build").exists())
+            rejected = self._package_cli(script, source, output, outstanding=-1)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("nonnegative byte count", rejected.stderr)
+            self.assertFalse((root / "build").exists())
+            guard.write_text(original, encoding="utf-8")
+            # The normal lock owner runs in another process. The real CLI must
+            # refuse while that owner holds the allocation, then recover.
+            holder = subprocess.Popen([
+                shutil.which("pwsh"), "-NoProfile", "-NonInteractive", "-Command",
+                "$lock=[IO.File]::Open((Join-Path (Get-Location) '.git/mir-development-output.lock'),"
+                "'OpenOrCreate','ReadWrite','None'); try { [Console]::WriteLine('held'); "
+                "[void][Console]::ReadLine() } finally { $lock.Dispose() }",
+            ], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            try:
+                self.assertEqual(holder.stdout.readline().strip(), "held")
+                rejected = self._package_cli(script, source, output)
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertFalse((root / "build").exists())
+            finally:
+                holder.communicate("\n", timeout=15)
+            self.assertEqual(holder.returncode, 0)
+            result = self._package_cli(script, source, output)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
+    def test_managed_package_closeout_preserves_outstanding_reserve(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, script, source, guard = self._managed_package_fixture(directory)
+            original = guard.read_text(encoding="utf-8")
+            sample = "$freeAfter = [IO.DriveInfo]::new($drivePath).AvailableFreeSpace"
+            self.assertEqual(original.count(sample), 1)
+            # Simulate concurrent external volume use after a real admitted write.
+            guard.write_text(original.replace(sample,
+                "$freeAfter = $MinimumFreeMiB * 1MB + $OutstandingBytes - 1"), encoding="utf-8")
+            output = root / "build/local/test-fixture_0.1.0.zip"
+            result = self._package_cli(script, source, output, outstanding=4096)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Output exceeded its admission", result.stderr)
+            self.assertTrue(output.is_file(), "adverse produced body must remain in custody")
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
+    def test_managed_package_cli_consumes_linked_worktree_primary_allocation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, _, _, _ = self._managed_package_fixture(directory)
+            self._git(root, "config", "user.name", "Package test")
+            self._git(root, "config", "user.email", "package-test@example.invalid")
+            self._git(root, "config", "core.autocrlf", "false")
+            self._git(root, "add", ".")
+            self._git(root, "commit", "-qm", "tiny governed package")
+            linked = root / "linked"
+            self._git(root, "worktree", "add", "-q", "--detach", str(linked))
+            script, source = linked / "tools/package.py", linked / "source"
+            refused = self._package_cli(script, source, linked / "build/test-fixture_0.1.0.zip")
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("primary checkout", refused.stderr)
+            self.assertFalse((linked / "build").exists())
+            output = root / "dist/test-fixture_0.1.0.zip"
+            result = self._package_cli(script, source, output)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(output.is_file())
+            self.assertTrue((root / ".git/mir-development-output.lock").is_file())
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
+    def test_managed_package_cli_rejects_linked_output_ancestors(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, script, source, _ = self._managed_package_fixture(directory)
+            external = root / "external"
+            external.mkdir()
+            build = root / "build"
+            build.mkdir()
+            alias = build / "alias"
+            try:
+                alias.symlink_to(external, target_is_directory=True)
+            except OSError as error:
+                if sys.platform != "win32":
+                    self.skipTest(f"Symbolic links unavailable: {error}")
+                subprocess.run([
+                    shutil.which("pwsh"), "-NoProfile", "-NonInteractive", "-Command",
+                    "New-Item -ItemType Junction -Path $env:MIR_TEST_LINK -Target $env:MIR_TEST_TARGET | Out-Null",
+                ], env=dict(os.environ, MIR_TEST_LINK=str(alias), MIR_TEST_TARGET=str(external)),
+                    check=True, capture_output=True, timeout=15)
+            rejected = self._package_cli(script, source, alias / "test-fixture_0.1.0.zip")
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("filesystem link", rejected.stderr)
+            self.assertEqual(list(external.iterdir()), [])
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
+    def test_managed_package_cli_rechecks_growing_input_before_mkdir(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, script, source, guard = self._managed_package_fixture(directory)
+            original = guard.read_text(encoding="utf-8")
+            needle = "        & $RunBatch"
+            self.assertEqual(original.count(needle), 1)
+            guard.write_text(original.replace(needle,
+                "        [IO.File]::WriteAllBytes((Join-Path $repo 'source/data.lua'), [byte[]]::new(200000))\n"
+                + needle), encoding="utf-8")
+            output = root / "build/local/test-fixture_0.1.0.zip"
+            result = self._package_cli(script, source, output)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("grew beyond the admitted output allowance", result.stderr)
+            self.assertFalse((root / "build").exists())
+            admission, closed = self._admission_rows(result)
+            self.assertFalse(closed["batch_succeeded"])
+            self.assertEqual(closed["growth_bytes"], 0)
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
+    def test_managed_package_cli_closes_failed_and_interrupted_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, script, source, _ = self._managed_package_fixture(directory)
+            original = script.read_text(encoding="utf-8")
+            needle = "    record = _write_build(args.output, prepared)"
+            self.assertEqual(original.count(needle), 1)
+            # Inject a normal writer failure and a cooperative writer
+            # KeyboardInterrupt. Killing the complete process group is a
+            # different custody boundary.
+            for name, error in (("failed", "RuntimeError('controlled writer failure')"),
+                                ("interrupted", "KeyboardInterrupt()")):
+                with self.subTest(name=name):
+                    script.write_text(original.replace(needle, needle + "\n    raise " + error),
+                                      encoding="utf-8")
+                    output = root / "build" / name / "test-fixture_0.1.0.zip"
+                    result = self._package_cli(script, source, output)
+                    self.assertNotEqual(result.returncode, 0)
+                    admission, closed = self._admission_rows(result)
+                    self.assertFalse(closed["batch_succeeded"])
+                    self.assertEqual(closed["growth_bytes"], output.stat().st_size)
+                    self.assertGreaterEqual(admission["planned_bytes"], closed["growth_bytes"])
+                    with zipfile.ZipFile(output) as archive:
+                        self.assertEqual(archive.read("test-fixture_0.1.0/data.lua"), b"return 'tiny fixture'\n")
+            script.write_text(original, encoding="utf-8")
+            result = self._package_cli(script, source, root / "build/recovered/test-fixture_0.1.0.zip")
+            self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_source_header_is_a_heading_not_an_entry_mention(self):
         source_distribution = current_alias("f210").distribution_version
         source_version = current_source_release()
