@@ -4085,6 +4085,40 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(player.technologies[tier6].enabled and player.technologies[tier6].research_unit_count==1518)
         ''')
 
+    def test_parked_provider_resume_refuses_foreign_disabled_research_in_archive(self):
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                self.parked_provider_world(target=target).execute(r'''
+                  local saved=storage[removal_key]
+                  local pending=saved.forces[player.index]
+                  local name="foreign-disabled-research"
+                  local prototype=copy(prototypes.technology[tier5])
+                  prototype.name,prototype.prerequisites=name,{}
+                  prototypes.technology[name]=prototype
+                  local previous=copy(pending.technologies[tier5])
+                  previous.saved_progress=.23
+                  local native={name=name,prototype=prototype,force=player,level=previous.next_level,
+                    researched=previous.researched,enabled=false,visible_when_disabled=previous.visible,
+                    saved_progress=previous.saved_progress,research_unit_count=previous.count,prerequisites={}}
+                  player.technologies[name]=native
+                  -- The archive can describe an otherwise matching native contract; it cannot
+                  -- confer provider authority over a distinct, disabled foreign technology.
+                  local terms=copy(saved.technologies[tier5]);terms.prerequisites={}
+                  saved.technologies[name]=terms
+                  previous.enabled=true
+                  pending.technologies[name]=previous
+                  pending.queue[#pending.queue+1]=name
+                  prerequisite.researched=true
+                  local before,live,foreign=copy(saved),all_frames(),tech_frame(native)
+                  writes=0
+                  local accepted=history.command({parameter="resume player"},provider_route(5))
+                  assert(not accepted,"foreign archive admitted: enabled="..tostring(native.enabled)
+                    ..", writes="..writes..", archive retired="..tostring(storage[removal_key]==nil))
+                  assert(messages[#messages]:find("unknown technology",1,true),messages[#messages])
+                  assert(writes==0 and storage[removal_key]==saved and saved.forces[player.index]==pending
+                    and same(before,saved) and same(live,all_frames()) and same(foreign,tech_frame(native)))
+                ''')
+
     def test_provider_force_reset_retires_only_work_actually_reset(self):
         self.parked_provider_world(park_detached=True).execute(self.NATIVE_FORCE_RESET + r'''
           local saved=storage[removal_key]
