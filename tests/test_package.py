@@ -236,32 +236,97 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(closed["growth_bytes"], 0)
 
     @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
+    def test_managed_package_cli_is_the_single_output_owner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, script, source, guard = self._managed_package_fixture(directory)
+            output = root / "build/local/test-fixture_0.1.0.zip"
+            request = json.dumps({"guard": str(guard), "python": sys.executable,
+                                  "package": str(script), "source": str(source), "output": str(output)})
+            # The pre-CLI-admission wrapper is retired, not a second way to
+            # authorize the same destination. Exercise its real composition.
+            nested = subprocess.run([
+                shutil.which("pwsh"), "-NoProfile", "-NonInteractive", "-Command", r"""
+$ErrorActionPreference = 'Stop'
+$q = $env:MIR_TEST_NESTED_PACKAGE | ConvertFrom-Json
+& $q.guard -RepoRoot (Get-Location).Path -Mode AdmitOutput -OutputPath $q.output -PlannedBytes 1048576 -AsJson -RunBatch {
+    & $q.python -B $q.package --source $q.source --output $q.output
+    if ($LASTEXITCODE -ne 0) { throw 'Nested package invocation refused' }
+}
+"""], cwd=root, env=dict(os.environ, MIR_TEST_NESTED_PACKAGE=request),
+                capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(nested.returncode, 0, nested.stdout + nested.stderr)
+            self.assertIn("Nested package invocation refused", nested.stderr)
+            admission, closed = [json.loads(line) for line in nested.stdout.splitlines()
+                                 if line.startswith('{"kind":"MIRDevelopmentOutput')]
+            self.assertEqual(admission["planned_bytes"], 1048576)
+            self.assertFalse(closed["batch_succeeded"])
+            self.assertEqual(closed["growth_bytes"], 0)
+            self.assertFalse((root / "build").exists())
+            direct = self._package_cli(script, source, output)
+            self.assertEqual(direct.returncode, 0, direct.stderr + direct.stdout)
+            admitted, completed = self._admission_rows(direct)
+            self.assertEqual(admitted["current_bytes"], 0)
+            self.assertTrue(completed["batch_succeeded"])
+            self.assertEqual(completed["growth_bytes"], output.stat().st_size)
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
     def test_managed_package_cli_closes_failed_and_interrupted_writes(self):
         with tempfile.TemporaryDirectory() as directory:
             root, script, source, _ = self._managed_package_fixture(directory)
             original = script.read_text(encoding="utf-8")
-            needle = "    record = _write_build(args.output, prepared)"
-            self.assertEqual(original.count(needle), 1)
-            # Inject a normal writer failure and a cooperative writer
-            # KeyboardInterrupt. Killing the complete process group is a
-            # different custody boundary.
-            for name, error in (("failed", "RuntimeError('controlled writer failure')"),
-                                ("interrupted", "KeyboardInterrupt()")):
-                with self.subTest(name=name):
-                    script.write_text(original.replace(needle, needle + "\n    raise " + error),
-                                      encoding="utf-8")
+            zip_write = "            archive.writestr(member, contents, compresslevel=9)"
+            zip_done = "    record = _write_build(args.output, prepared)"
+            record_write = "            json.dump(record, stream, indent=2)"
+            cases = (
+                ("failed", zip_done, zip_done + "\n    raise RuntimeError('controlled writer failure')"),
+                ("zip-interrupted", zip_write,
+                 '            with archive.open(member, "w") as stream:\n'
+                 '                stream.write(contents[:7])\n'
+                 '                raise KeyboardInterrupt()'),
+                ("record-interrupted", record_write,
+                 '            stream.write(\'{"kind":\')\n'
+                 '            stream.flush()\n'
+                 '            raise KeyboardInterrupt()'),
+            )
+            # Interrupt during real member/record writes, not only after the
+            # package is closed. Forced guard termination is a separate
+            # process-tree recovery boundary.
+            retained = 0
+            for name, needle, replacement in cases:
+                with self.subTest(phase=name):
+                    self.assertEqual(original.count(needle), 1)
+                    script.write_text(original.replace(needle, replacement), encoding="utf-8")
                     output = root / "build" / name / "test-fixture_0.1.0.zip"
-                    result = self._package_cli(script, source, output)
+                    record = output.parent / "record.json"
+                    result = self._package_cli(script, source, output, record)
                     self.assertNotEqual(result.returncode, 0)
                     admission, closed = self._admission_rows(result)
                     self.assertFalse(closed["batch_succeeded"])
-                    self.assertEqual(closed["growth_bytes"], output.stat().st_size)
+                    self.assertEqual(admission["current_bytes"], retained)
+                    growth = output.stat().st_size + (record.stat().st_size if record.exists() else 0)
+                    self.assertEqual(closed["growth_bytes"], growth)
+                    retained += growth
+                    self.assertEqual(closed["current_bytes"], retained)
                     self.assertGreaterEqual(admission["planned_bytes"], closed["growth_bytes"])
                     with zipfile.ZipFile(output) as archive:
-                        self.assertEqual(archive.read("test-fixture_0.1.0/data.lua"), b"return 'tiny fixture'\n")
+                        self.assertIsNone(archive.testzip())
+                        if name == "zip-interrupted":
+                            self.assertEqual(archive.namelist(), ["test-fixture_0.1.0/data.lua"])
+                            self.assertEqual(archive.read(archive.namelist()[0]), b"return ")
+                        else:
+                            self.assertEqual(archive.read("test-fixture_0.1.0/data.lua"), b"return 'tiny fixture'\n")
+                    if name == "record-interrupted":
+                        self.assertEqual(record.read_bytes(), b'{"kind":')
+                        with self.assertRaises(json.JSONDecodeError):
+                            json.loads(record.read_text(encoding="utf-8"))
+                    else:
+                        self.assertFalse(record.exists())
             script.write_text(original, encoding="utf-8")
             result = self._package_cli(script, source, root / "build/recovered/test-fixture_0.1.0.zip")
             self.assertEqual(result.returncode, 0, result.stderr)
+            admission, closed = self._admission_rows(result)
+            self.assertEqual(admission["current_bytes"], retained)
+            self.assertTrue(closed["batch_succeeded"])
 
     def test_source_header_is_a_heading_not_an_entry_mention(self):
         source_distribution = current_alias("f210").distribution_version
