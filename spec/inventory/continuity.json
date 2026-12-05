@@ -8920,6 +8920,42 @@
       },
       "native_scope": "Client, cold-load and elapsed performance verdicts keep their original package and execution identities. The test-body comparison adds no native verdict and leaves the broader historical gate open."
     },
+    "tagged_migration_host_intent_5034_through_5043": {
+      "reviewed_on": "2026-12-05",
+      "subjects": ["CONT-07", "CONT-11"],
+      "tagged_window": "v5.0.34 through v5.0.43",
+      "reviewed_against": "19542ee8f68c8c6dd01d516df5099316e0873774",
+      "scope": "Compared each consecutive tag for the worker history, native family paid-credit and Imersite migration host suites. Read the changed methods and helper changes. Eleven methods were added, six existing methods changed and no methods were removed. One newly added worker merge method was strengthened in the next tag and the credit method was strengthened twice.",
+      "groups": [
+        {
+          "path": "tests/test_worker_storage_history.py",
+          "blobs": {"v5.0.34": "ceadc2a590d6c856cd1ddf00b2a383cf2f4ff240", "v5.0.35": "ef0739f60e83059da4f401615e1b2c4feefda0ec", "v5.0.36": "7193ec06f10b18f69ca23849eb9a4d0758b5f028", "v5.0.37": "aa16a7a7a652b4eb9f980e31cab029ec43caba9c", "v5.0.43": "4f30e1532bfb37a214a82977864f0b15b1ce1233"},
+          "routes": [
+            {"tag": "v5.0.35", "methods": ["test_provider_force_merge_retires_the_source_and_keeps_the_destination", "test_provider_force_reset_retires_only_work_actually_reset", "test_provider_reset_requires_the_same_force_and_no_surviving_credit", "test_provider_return_after_explicit_force_reset_preserves_the_other_force", "test_provider_return_retains_work_waiting_for_a_provider_prerequisite", "test_provider_return_revalidates_archived_and_reset_forces_before_their_writes"], "mapping": "The reset helper covers the provider tiers, clearing queue and progress. Existing admission and revalidation remain, with a second parked force and checks that the surviving destination and untouched force retain research at the original price and fraction. Merge and reset retire only the affected records, and retained live work refuses retirement."},
+            {"tag": "v5.0.36", "methods": ["test_destroyed_parked_provider_record_can_be_replaced_by_a_new_removal_checkpoint", "test_destroyed_parked_provider_record_refuses_live_reused_or_malformed_identity", "test_provider_removal_after_an_earlier_merge_preserves_the_surviving_force", "test_published_5035_refuses_the_destroyed_parked_provider_record", "test_prepared_removal_refuses_changed_source_or_surviving_native_work", "test_provider_force_merge_retires_the_source_and_keeps_the_destination"], "mapping": "The exact published 5.0.35 module exposes the stale destroyed-source refusal. The replacement path preserves the live destination and rejects living, recycled, mixed, malformed and changed-setting records without writes. The extended removal fixture preserves the prior provider obligations through the merge and guards private flags on both modern targets. The merge test verifies the source owner record is retired as well."},
+            {"tag": "v5.0.37", "methods": ["test_configuration_preserves_jointly_disabled_uninvested_worker_and_unrelated_work", "test_disabled_successor_requires_matching_public_flag_and_configuration_context"], "mapping": "The jointly disabled owner and public alias retain their flags and related research while a configuration change establishes ownership. Destination-only disablement, paid debit, foreign ownership and ordinary events oppose that admission without writes."},
+            {"tag": "v5.0.43", "methods": ["test_mir_upgrade_resettles_an_unpaid_owned_public_alias", "test_unpaid_public_alias_refuses_a_paid_debit_or_foreign_retirement"], "mapping": "An existing MIR retirement right permits a re-enabled unpaid public alias to settle without queue, progress or ownership writes. A paid debit and foreign retirement right still refuse, and repeated configuration is idempotent."}
+          ],
+          "native_evidence": ["docs/progress.md#ferrum-provider-work-through-force-reset-and-merge", "docs/progress.md#corrected-preparation-of-the-earlier-merged-save", "docs/progress.md#discovery-tree-upgrade-and-foreign-research-on-factorio-2124", "docs/progress.md#mir-5043-hotfix-qualification"]
+        },
+        {
+          "path": "tests/test_native_family_paid_credits.py",
+          "blobs": {"v5.0.34": "ec2b46e434997b63a27df5b15d079769ef5f2413", "v5.0.39": "7c8d321316a0b0f80bbad12c867fa43775cee7d3", "v5.0.40": "4e6ea808a618ad1d247271240fcd7e7b6ef24598"},
+          "methods": ["test_prepared_changed_price_finishes_one_old_level_and_credits_the_old_mask"],
+          "mapping": "The existing nine cases remain. The 5.0.39 extension opposes dropping or reordering unrelated queue followers during source retirement. The 5.0.40 extension also opposes advancing the unrelated active level and switching the active identity after a progress write. The fixture verifies the adversarial write boundary is reached and the rejected transfer leaves no committed paid-credit or preparation record.",
+          "native_evidence": ["docs/progress.md#prepared-recipe-queue-qualification-for-5039"]
+        },
+        {
+          "path": "tests/test_k2_imersite_migration.py",
+          "blobs": {"v5.0.34": "7da05ee774d9a0dff37ded238c4bb900e3f903c1", "v5.0.41": "0661281c80ebd75e1c697d61e3707ea5e305d3c4"},
+          "methods": ["test_foreign_active_level_change_refuses_handoff"],
+          "mapping": "A same-name foreign queue head changes level after either the queue or progress setter. The attempted handoff refuses, restores the original force frame and leaves the record empty. Redo with the original active identity succeeds at the original entitlement and active fraction.",
+          "native_evidence": ["docs/progress.md#imersite-active-level-handoff-after-5040"]
+        }
+      ],
+      "host_controls": {"source": "121eacf5764ae57372fecc33f143431eb5ac696d", "url": "https://github.com/Julesc013/more-infinite-research/actions/runs/47466392056/job/145504454636", "native_execution": false},
+      "native_scope": "The linked native comparisons retain their executed identities and profiles. This review reconciles the tagged host-test changes, including opposing and older-failure controls. Further historical groups and exact stable-candidate verification remain open."
+    },
     "replacement_525_native_evidence": {
       "reviewed_on": "2026-11-26",
       "scope": "Apply named exact-package results to existing obligations. Remaining source, test intent and stable qualification stay open.",
