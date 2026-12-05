@@ -394,6 +394,24 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           assert(storage.mir_worker_storage_route == nil and #messages == 0)
         ''')
 
+    def test_preparation_rejects_a_native_setter_changing_a_retained_follower_level(self):
+        self.lua.execute(r'''
+          seed()
+          local follower=player.technologies[OTHER]
+          local level, parked=follower.level, follower.saved_progress
+          local mt=getmetatable(player);local write=mt.__newindex
+          mt.__newindex=function(force,key,value)
+            write(force,key,value)
+            if key=="research_queue" then follower.level=level+1;follower.saved_progress=parked end
+          end
+          local ok,failure=pcall(history.command,{parameter="prepare"},nil)
+          assert(not ok and tostring(failure):find("native queue changed prepared research level",1,true),tostring(failure))
+          assert(tostring(failure):find("reload the original",1,true))
+          assert(player.current_research.name==ID and player.research_queue[2]==follower
+            and follower.level==level+1 and follower.saved_progress==parked)
+          assert(storage.mir_worker_storage_route==nil and #messages==0)
+        ''')
+
     def test_prepare_refuses_unavailable_or_truncated_queues_before_any_force_writes(self):
         for incomplete in ("unavailable", "hole"):
             with self.subTest(incomplete=incomplete):
@@ -621,7 +639,8 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           suspended.technologies[CANONICAL].saved_progress=.27
           history.prepare(nil);local f=suspended
           assert(history.resume(f,nil))
-          assert(f.current_research.name==OTHER and f.research_progress==.42 and f.research_queue[2].name==ID)
+          assert(f.current_research.name==OTHER and f.current_research.level==1
+            and f.research_progress==.42 and f.research_queue[2].name==ID)
           assert(f.technologies[ID].saved_progress==.27)
         ''')
 
@@ -640,13 +659,20 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
         ''')
 
     def test_resume_refuses_when_native_readback_loses_parked_or_active_work(self):
-        for operator in ("parked", "active"):
+        for operator in ("parked", "active", "active-level", "follower-level"):
             with self.subTest(operator=operator):
                 self.setUp()
                 self.lua.globals().lost_work = operator
                 self.lua.execute(r'''
                   seed();local f=suspended
                   f.research_queue={OTHER};f.research_progress=.42
+                  local follower
+                  if lost_work=="follower-level" then
+                    follower={name="foreign-follower",level=17,researched=false,enabled=true,
+                      visible_when_disabled=false,saved_progress=.19,prerequisites={}}
+                    f.technologies[follower.name]=follower
+                    f.research_queue={OTHER,follower.name};f.research_progress=.42
+                  end
                   assert(history.prepare(nil))
                   local holder=f.technologies[ID]
                   local frame, tech=getmetatable(f),getmetatable(holder)
@@ -654,6 +680,10 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
                   frame.__newindex=function(o,k,v)
                     write_force(o,k,lost_work=="active" and k=="research_progress" and 0 or v)
                     if lost_work=="parked" and k=="research_queue" then write_holder(holder,"saved_progress",0) end
+                    if lost_work=="active-level" and k=="research_progress" then
+                      f.technologies[OTHER].level=2
+                    end
+                    if follower and k=="research_queue" then follower.level=18 end
                   end
                   tech.__newindex=function(o,k,v)
                     write_holder(o,k,lost_work=="parked" and k=="saved_progress" and 0 or v)
@@ -663,7 +693,14 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
                   assert(not ok and tostring(message):find("resumed worker queue changed native work",1,true),tostring(message))
                   assert(tostring(message):find("reload the original protected save COPY",1,true))
                   assert(storage.mir_worker_storage_route==record and record.forces[3].pending and #messages==0)
-                  assert(f.research_queue[1].name==OTHER and f.research_queue[2]==holder)
+                  assert(f.research_queue[1].name==OTHER and f.research_queue[#f.research_queue]==holder)
+                  if follower then
+                    assert(f.research_queue[2]==follower and follower.level==18 and follower.saved_progress==.19
+                      and f.current_research.level==1 and f.research_progress==.42)
+                  end
+                  if lost_work=="active-level" then
+                    assert(f.current_research.level==2 and f.research_progress==.42 and holder.saved_progress==.27)
+                  end
                 ''')
 
     def test_resume_command_requires_an_existing_explicit_force(self):
@@ -1056,10 +1093,16 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           assert(writes==0 and #suspended.research_queue==1 and suspended.research_progress==.42)
           assert(#messages==1 and messages[1]:find("prerequisite",1,true))
           holder.prerequisites.foundation.researched=true
+          suspended.technologies[OTHER].level=nil
           assert(pcall(history.command,{parameter="resume suspended"},nil))
-          assert(suspended.research_queue[1].name==OTHER and suspended.research_queue[2].name==ID)
+          assert(writes==0 and #suspended.research_queue==1 and suspended.research_progress==.42)
+          assert(#messages==2 and messages[2]:find("cannot observe resumed research level",1,true))
+          suspended.technologies[OTHER].level=1
+          assert(pcall(history.command,{parameter="resume suspended"},nil))
+          assert(suspended.research_queue[1].name==OTHER and suspended.research_queue[2].name==ID
+            and suspended.current_research.level==1)
           assert(suspended.research_progress==.42 and holder.saved_progress==.27)
-          assert(suspended.worker_robots_storage_bonus==6 and #messages==2)
+          assert(suspended.worker_robots_storage_bonus==6 and #messages==3)
         ''')
 
     def test_multiple_queue_occurrences_authorize_only_their_actual_count(self):
@@ -4290,8 +4333,57 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(player.current_research.name == OTHER and player.technologies[tier5].saved_progress == .1875)
         ''')
 
+    def test_parked_provider_resume_preserves_displaced_unrelated_head_level(self):
+        for mutation in ("none", "displaced", "follower"):
+            with self.subTest(mutation=mutation):
+                lua = self.returned_provider_world()
+                lua.globals().mutation = mutation
+                lua.execute(r'''
+                  local capture=archived_removal.forces[player.index]
+                  capture.current,capture.current_progress=tier5,.1875
+                  capture.queue,capture.queued_saved={tier5,OTHER},{[tier5]=0,[OTHER]=0}
+                  capture.technologies[tier5].saved_progress=0
+                  local follower={name="foreign-follower",level=17,researched=false,enabled=true,
+                    visible_when_disabled=false,saved_progress=.23,prerequisites={}}
+                  player.technologies[follower.name]=follower
+                  player.research_queue={OTHER,follower.name};player.research_progress=0
+                  local prerequisite={name="provider-unlock",researched=false}
+                  player.technologies[tier5].prerequisites={prerequisite}
+                  local plan,legacy=delegate(return_event,provider_route(5))
+                  assert(history.default_owner_apply(plan));history.apply(legacy)
+                  local archive=storage[removal_key]
+                  assert(archive and player.current_research.name==OTHER and player.research_progress==0)
+                  local foreign=player.current_research
+                  local level=foreign.level
+                  prerequisite.researched=true
+                  local mt=getmetatable(player);local write=mt.__newindex
+                  mt.__newindex=function(o,k,v)
+                    write(o,k,v)
+                    if k=="research_queue" then
+                      if mutation=="displaced" then foreign.level=level+1
+                      elseif mutation=="follower" then follower.level=18 end
+                    end
+                  end
+                  local before=#messages
+                  local ok,failure=pcall(history.command,{parameter="resume player"},provider_route(5))
+                  assert(player.current_research.name==tier5 and player.research_progress==.1875)
+                  assert(player.research_queue[2]==foreign and foreign.saved_progress==0)
+                  assert(player.research_queue[3]==follower and follower.saved_progress==.23)
+                  if mutation~="none" then
+                    assert(not ok and tostring(failure):find("resumed provider queue changed native work",1,true),tostring(failure))
+                    assert(foreign.level==(mutation=="displaced" and level+1 or level)
+                      and follower.level==(mutation=="follower" and 18 or 17)
+                      and storage[removal_key]==archive and #messages==before)
+                  else
+                    assert(ok and foreign.level==level and follower.level==17
+                      and storage[removal_key]==nil and #messages==before+1)
+                  end
+                ''')
+
     def test_resuming_parked_provider_work_checks_native_flags_and_archived_content(self):
         for change, reason in (
+            ('local technology=force.technologies[OTHER]; technology.level=technology.level+1',
+             'resumed provider queue changed native work'),
             ('local technology=force.technologies[tier5]; technology.visible_when_disabled=not technology.visible_when_disabled',
              'resumed provider technology changed'),
             ('pending.technologies[tier5].visible=not pending.technologies[tier5].visible',
