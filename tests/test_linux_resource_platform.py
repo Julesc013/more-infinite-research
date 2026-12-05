@@ -1046,14 +1046,10 @@ function Assert-MIR441ResourceAdmission {{
   $script:admissionBytes.Add($EstimatedPeakBytes)
   return ($snapshot | Select-Object *)
 }}
-function Write-MIR441Json {{
-  param($Value,[string]$Path,[switch]$Append)
-  # The real caller supplies the append-only writer. This host-only monitor
-  # control owns no receipt and only observes its admission calls.
-}}
 try {{
   $result=Invoke-MIR441MonitoredProcess -FilePath '{Path(pwsh).as_posix()}' -Arguments @('-NoProfile','-Command','Start-Sleep -Milliseconds 350; exit 0') -WorkRoot $runRoot -LedgerPath $ledger -Policy ([pscustomobject]@{{}}) -EstimatedPeakBytes 16MB -ExpectedPeakMemoryBytes 1GB -TimeoutSeconds 20
-  [pscustomobject]@{{status=$result.status;admissions=@($script:admissionBytes)}} | ConvertTo-Json -Compress
+  $records=@(Get-Content -LiteralPath $ledger | ForEach-Object {{$_ | ConvertFrom-Json}})
+  [pscustomobject]@{{status=$result.status;admissions=@($script:admissionBytes);ledger=$records}} | ConvertTo-Json -Depth 30 -Compress
 }} finally {{
   if(Test-Path -LiteralPath $runRoot) {{ Remove-Item -LiteralPath $runRoot -Recurse -Force }}
 }}
@@ -1072,6 +1068,9 @@ try {{
         self.assertEqual("passed", result["status"])
         self.assertGreaterEqual(len(result["admissions"]), 3)
         self.assertEqual([16 * 1024 * 1024] * 3, result["admissions"][:3])
+        self.assertTrue(any(row.get("process", {}).get("phase") == "running" for row in result["ledger"]))
+        self.assertEqual("completed", result["ledger"][-1]["phase"])
+        self.assertEqual(0, result["ledger"][-1]["exit_code"])
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'NativeProbeCommon.ps1')
 . (Join-Path $PSScriptRoot 'LinuxWriteStorage.ps1')
 
 function Test-MIR441UseLinuxHostMemory {
@@ -759,6 +760,32 @@ function Send-MIR441FactorioConsoleStartupLine {
   $send.output_boundaries_complete=$true
 }
 
+function Assert-MIR441CaptureLeaves {
+  param([Parameter(Mandatory)][string[]]$Paths)
+  if($IsLinux){
+    # A FIFO/socket can look like a FileInfo in PowerShell. Inspect all
+    # capture leaves without opening them or following a symbolic link.
+    $python=Get-Command python3 -ErrorAction SilentlyContinue
+    if($null-eq$python){throw '[mir441-resource-output-leaf]'}
+    $probe=@'
+import os, stat, sys
+for path in sys.argv[1:]:
+    try:
+        mode = os.lstat(path).st_mode
+    except FileNotFoundError:
+        continue
+    if not stat.S_ISREG(mode):
+        sys.exit(1)
+'@
+    try{& $python.Source -I -B -c $probe @Paths | Out-Null}catch{throw '[mir441-resource-output-leaf]'}
+    if($LASTEXITCODE-ne0){throw '[mir441-resource-output-leaf]'}
+  }else{
+    foreach($path in $Paths){
+      if((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path -Force) -isnot [IO.FileInfo]){throw '[mir441-resource-output-leaf]'}
+    }
+  }
+}
+
 function Invoke-MIR441MonitoredProcess {
   param(
     [Parameter(Mandatory)][string]$FilePath,[Parameter(Mandatory)][string[]]$Arguments,
@@ -791,10 +818,12 @@ function Invoke-MIR441MonitoredProcess {
   $useHostMemory=Test-MIR441UseLinuxHostMemory
   $memoryEnforcement=if($useHostMemory){'linux-host-managed'}else{'sampled-watchdog-not-hard-cap'}
   $pathComparison=if($IsWindows){[StringComparison]::OrdinalIgnoreCase}else{[StringComparison]::Ordinal}
-  foreach($path in @($ledger,$StdoutPath,$StderrPath)|Where-Object {$_}){
+  $outputPaths=@(foreach($path in @($ledger,$StdoutPath,$StderrPath)|Where-Object {$_}){
     $resolved=Resolve-MIR441ProcessOutputPath -Policy $Policy -Path $path
     if(-not $splitStorage -and -not$resolved.StartsWith($work.TrimEnd('\','/')+[IO.Path]::DirectorySeparatorChar,$pathComparison)){throw '[mir441-resource-output-work-root]'}
-  }
+    $resolved
+  })
+  Assert-MIR441CaptureLeaves -Paths $outputPaths
   if($EstimatedPeakBytes-le0-or$ExpectedPeakMemoryBytes-le0){throw '[mir441-resource-peak-budget-required]'}
   if($null -ne $PreStartAdmissionWait){Assert-MIR441PreStartAdmissionWaitState -State $PreStartAdmissionWait}
   if($null -ne $PreStartAdmissionWait){
@@ -808,7 +837,13 @@ function Invoke-MIR441MonitoredProcess {
   $null=Resolve-MIR441RecoveryScratchPath -Path $lockPath
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lockPath)|Out-Null
   try{$lock=[IO.File]::Open($lockPath,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}catch{throw '[mir441-resource-heavy-job-active]'}
-  $process=$null;$streams=@();$copies=@();$children=@();$temp=Join-Path $work ('temp-'+[guid]::NewGuid().ToString('N'));$launchReceipt='';$launchAck='';$preAckIdentity=$null;$peak=0L;$privatePeak=0L;$started=$null;$rootIdentity=$null;$timer=$null;$timedOut=$false;$completionObserved=$false;$naturalExitFailure=$null;$inputWriter=$null;$accountLock=$null;$linuxCgroupBaseline=$null;$primaryFailure=$null
+  $process=$null;$streams=@();$copies=@();$ledgerStream=$null;$children=@();$temp=Join-Path $work ('temp-'+[guid]::NewGuid().ToString('N'));$launchReceipt='';$launchAck='';$preAckIdentity=$null;$peak=0L;$privatePeak=0L;$started=$null;$rootIdentity=$null;$timer=$null;$timedOut=$false;$completionObserved=$false;$naturalExitFailure=$null;$inputWriter=$null;$accountLock=$null;$linuxCgroupBaseline=$null;$primaryFailure=$null
+  $writeLedger={
+    param($Value)
+    $bytes=[Text.UTF8Encoding]::new($false).GetBytes((ConvertTo-MIR441CanonicalJson -Value $Value -Compress))
+    $ledgerStream.Write($bytes,0,$bytes.Length)
+    $ledgerStream.Flush()
+  }
   $cleanupFacts=[Collections.Generic.List[object]]::new()
   # Cleanup must not replace the process failure it is trying to contain. Each
   # fact is deliberately small and serializable so callers can retain an
@@ -850,7 +885,20 @@ function Invoke-MIR441MonitoredProcess {
       if($IsLinux){$admission=Assert-MIR441ResourceAdmission -Policy $Policy -WorkRoot $work -EstimatedPeakBytes $EstimatedPeakBytes -ExpectedPeakMemoryBytes $ExpectedPeakMemoryBytes}else{$null=Assert-MIR441ResourceAdmission -Policy $Policy -WorkRoot $work -EstimatedPeakBytes $EstimatedPeakBytes -ExpectedPeakMemoryBytes $ExpectedPeakMemoryBytes}
     }
     if($IsLinux){$linuxCgroupBaseline=$admission.memory.cgroup_v2}
+    foreach($path in $outputPaths){$null=Resolve-MIR441ProcessOutputPath -Policy $Policy -Path $path}
+    Assert-MIR441CaptureLeaves -Paths $outputPaths
     New-Item -ItemType Directory -Force -Path $temp|Out-Null
+    $createdCaptureParent=$false
+    # All destinations were revalidated under the admitted lock. A split
+    # data root or contained capture subdirectory may not exist yet.
+    $captureParents=@($outputPaths|ForEach-Object {Split-Path -Parent $_}|Select-Object -Unique)
+    foreach($parent in $captureParents){
+      if(-not (Test-Path -LiteralPath $parent -PathType Container)){
+        [IO.Directory]::CreateDirectory($parent)|Out-Null
+        $createdCaptureParent=$true
+      }
+    }
+    foreach($path in $outputPaths){$null=Resolve-MIR441ProcessOutputPath -Policy $Policy -Path $path}
     if($IsLinux){
       $tempMount=Invoke-MIR441LinuxResourceObservation -Operation mount-identity -Path ([IO.Path]::GetFullPath($temp))
       if([string]$tempMount.filesystem_type-cne'ext4'-or[int64]$tempMount.mount_id-ne[int64]$admission.work_volume.mount_id){throw '[mir441-resource-linux-temp-filesystem]'}
@@ -874,17 +922,24 @@ function Invoke-MIR441MonitoredProcess {
     $start.RedirectStandardOutput=[bool]$StdoutPath;$start.RedirectStandardError=[bool]$StderrPath
     $start.RedirectStandardInput=($IsLinux-or$null-ne$consoleStartup)
     if($start.RedirectStandardInput){$start.StandardInputEncoding=[Text.UTF8Encoding]::new($false)}
-    $process=[Diagnostics.Process]::new();$process.StartInfo=$start
-    if(-not$process.Start()){throw '[mir441-process-start]'}
-    $started=$process.StartTime.ToUniversalTime();$timer=[Diagnostics.Stopwatch]::StartNew();if($IsLinux){$preAckIdentity=Invoke-MIR441LinuxResourceObservation -Operation process-identity -ProcessId $process.Id;$rootIdentity=Wait-MIR441LinuxLaunchReceipt -Process $process -Path $launchReceipt}
-    # Streaming capture avoids retaining the complete child output in RAM.
+    # Reserve streaming capture handles before the child can start. A missing
+    # or unwritable destination must not leave an unobserved native process.
+    # Keep one owned append handle, so later samples cannot reopen a special
+    # file or a replaced leaf. Prior ledger contents and JSON lines remain.
+    $ledgerStream=[IO.File]::Open($ledger,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::Read)
     foreach($pair in @(@($StdoutPath,'StandardOutput'),@($StderrPath,'StandardError'))){if($pair[0]){
       # A console marker must become visible before the child exits. Keep the
       # existing buffered capture for ordinary actors; the opt-in tail reader
       # uses a one-byte destination buffer so its shared read observes writes.
       $stream=if($null-ne$consoleStartup){[IO.FileStream]::new($pair[0],[IO.FileMode]::Create,[IO.FileAccess]::Write,[IO.FileShare]::Read,1,[IO.FileOptions]::Asynchronous)}else{[IO.File]::Create($pair[0])}
-      $streams+=$stream;$copies+=$process.($pair[1]).BaseStream.CopyToAsync($stream)
+      $streams+=@([pscustomobject]@{property=$pair[1];stream=$stream})
     }}
+    if($splitStorage-and$createdCaptureParent){$null=Get-MIRLinuxWriteStorageObservation -Storage $Policy.linux_write_storage}
+    $process=[Diagnostics.Process]::new();$process.StartInfo=$start
+    if(-not$process.Start()){throw '[mir441-process-start]'}
+    $started=$process.StartTime.ToUniversalTime();$timer=[Diagnostics.Stopwatch]::StartNew();if($IsLinux){$preAckIdentity=Invoke-MIR441LinuxResourceObservation -Operation process-identity -ProcessId $process.Id;$rootIdentity=Wait-MIR441LinuxLaunchReceipt -Process $process -Path $launchReceipt}
+    # Streaming capture avoids retaining the complete child output in RAM.
+    foreach($capture in $streams){$copies+=$process.($capture.property).BaseStream.CopyToAsync($capture.stream)}
     if($IsLinux){
       $inputWriter=$process.StandardInput;$inputWriter.NewLine="`n";$inputWriter.AutoFlush=$true
       Write-MIR441LinuxLaunchAck -Writer $inputWriter -RootIdentity $rootIdentity
@@ -911,7 +966,7 @@ function Invoke-MIR441MonitoredProcess {
       if($IsLinux){$processRecord.start_identity=$rootIdentity;$processRecord.root_exited=$tree.root_exited;$processRecord.private_measure=$tree.private_measure;$processRecord.private_resident_bytes=$tree.private_resident_bytes;$processRecord.private_swap_bytes=$tree.private_swap_bytes;$processRecord.released_address_space_members=@($tree.released_address_space_members);$processRecord.cgroup_events=$cgroupDelta;$processRecord.clock_scope='linux-launcher-session-inclusive'}
       $sample|Add-Member -NotePropertyName process -NotePropertyValue $processRecord
       $null=Resolve-MIR441ProcessOutputPath -Policy $Policy -Path $ledger
-      Write-MIR441Json -Value $sample -Path $ledger -Append
+      & $writeLedger $sample
       if($IsLinux-and$cgroupDelta.leaf_local_adverse){throw '[mir441-resource-linux-cgroup-local-event]'}
       if(-not $useHostMemory -and ($tree.working_set_bytes-gt$ExpectedPeakMemoryBytes-or$tree.private_bytes-gt$ExpectedPeakMemoryBytes)){throw '[mir441-resource-process-budget]'}
       if(-not $splitStorage){
@@ -951,7 +1006,7 @@ function Invoke-MIR441MonitoredProcess {
     $completedLedger=[ordered]@{observed_at=[DateTimeOffset]::UtcNow.ToString('o');phase='completed';exit_code=$process.ExitCode;peak_working_set_bytes=$peak;peak_sampled_private_bytes=$privatePeak;completion_predicate_observed=$completionObserved}
     if($IsLinux){$completedLedger.clock_scope='linux-launcher-session-inclusive'}
     $null=Resolve-MIR441ProcessOutputPath -Policy $Policy -Path $ledger
-    Write-MIR441Json -Value $completedLedger -Path $ledger -Append
+    & $writeLedger $completedLedger
     # Native process timestamps keep watchdog sampling overhead out of engine timing.
     $completed=[pscustomobject][ordered]@{status=$(if($passed){'passed'}else{'failed'});exit_code=$process.ExitCode;timed_out=$false;passed=$passed;completion_predicate_observed=$completionObserved;duration_seconds=[Math]::Round(($process.ExitTime-$process.StartTime).TotalSeconds,6);peak_working_set_bytes=$peak;peak_sampled_private_bytes=$privatePeak;admission=$admission}
     if($IsLinux){$completed|Add-Member -NotePropertyName clock_scope -NotePropertyValue 'linux-launcher-session-inclusive'}
@@ -981,7 +1036,10 @@ function Invoke-MIR441MonitoredProcess {
         $interrupted=[ordered]@{observed_at=[DateTimeOffset]::UtcNow.ToString('o');phase='interrupted';timed_out=$timedOut;error=$failure.Exception.Message;resource_admission=$failure.Exception.Data['mir441_resource_admission'];peak_working_set_bytes=$peak;peak_sampled_private_bytes=$privatePeak}
         $observation=$failure.Exception.Data['mir441_linux_observation']
         if($null-ne$observation){$interrupted.linux_observation=$observation}
-        Write-MIR441Json -Value $interrupted -Path $ledger -Append
+        if($null-ne$ledgerStream){& $writeLedger $interrupted}else{
+          Assert-MIR441CaptureLeaves -Paths @($ledger)
+          Write-MIR441Json -Value $interrupted -Path $ledger -Append
+        }
       }
     }
     throw $failure
@@ -994,9 +1052,10 @@ function Invoke-MIR441MonitoredProcess {
     foreach($copy in $copies){
       & $recordCleanup 'output-copy-wait' $true { $null=$copy.Wait(3000) }
     }
-    foreach($stream in $streams){
-      & $recordCleanup 'output-stream-dispose' $true { $stream.Dispose() }
+    foreach($capture in $streams){
+      & $recordCleanup 'output-stream-dispose' $true { $capture.stream.Dispose() }
     }
+    & $recordCleanup 'ledger-stream-dispose' ($null-ne$ledgerStream) { $ledgerStream.Dispose() }
     & $recordCleanup 'stdinwriter-dispose' ($null-ne$inputWriter) { $inputWriter.Dispose() }
     & $recordCleanup 'process-dispose' ($null-ne$process) { $process.Dispose() }
     & $recordCleanup 'temporary-root-remove' $true {
