@@ -592,6 +592,16 @@ try {
   Assert-Dispatcher ((Get-MIRGunmetalDispatcherSha256 $partialPendingPath) -ceq $partialPendingHash -and -not (Test-Path -LiteralPath $partialSignalPath)) 'held-approval-recovers-with-the-original-pointer-and-recovery-timer'
   $script:fakeState='gone';$script:nextLaunchState='active';$null=Invoke-MIRGunmetalDispatcherConsume -Policy $adverse.base
   Assert-Dispatcher ($script:launches-eq($beforeLaunches+1)) 'disposed-successor-starts-once'
+  if ($IsLinux) {
+    Write-DispatcherResult -Policy $replacement
+    $script:fakeState='gone'
+    $script:fakeJournal=[pscustomobject]@{observed=$true;exit_code=0}
+    $null=Invoke-MIRGunmetalDispatcherConsume -Policy $adverse.base
+    Remove-Item -LiteralPath @($replacement.approval.packet, $replacement.approval.launcher)
+    $replayed = & $dispatcher -Mode ReplaceHeldSuccessor -PolicyPath $adverse.base.path -SuccessorPolicyPath $replacement.path -DispositionReference 'https://example.invalid/disposition'
+    Assert-Dispatcher ($replayed.status -ceq 'released' -and $replayed.receipt_path -ceq $resolution.receipt_path -and
+      $replayed.side_effects -ceq 'none' -and $script:launches -eq ($beforeLaunches + 1)) 'retired-interrupted-replacement-keeps-its-recorded-disposition'
+  }
 
   # A reviewer may also release the exact snapshot already held. The command
   # carries the new disposition reference but cannot mutate packet, launcher,
@@ -643,10 +653,66 @@ try {
   $separateHoldHash = Get-MIRGunmetalDispatcherSha256 $holdPath
   $replayed = Replace-MIRGunmetalDispatcherHeldSuccessor -BasePolicy $release.base -SuccessorPolicyPath $releaseHeld.path -DispositionReference 'https://example.invalid/release-disposition'
   Assert-Dispatcher ($replayed.side_effects -ceq 'none' -and (Get-MIRGunmetalDispatcherSha256 $holdPath) -ceq $separateHoldHash) 'held-disposition-replay-preserves-a-later-hold'
+  if ($IsLinux) {
+    $releasedTerminalPath = Join-Path $release.spool ('terminal/'+$releaseHeld.approval.request_id+'.json')
+    $releasedTerminalHash = Get-MIRGunmetalDispatcherSha256 $releasedTerminalPath
+    Remove-Item -LiteralPath @($releaseHeld.approval.packet, $releaseHeld.approval.launcher)
+    $replayed = & $dispatcher -Mode ReplaceHeldSuccessor -PolicyPath $release.base.path -SuccessorPolicyPath $releaseHeld.path -DispositionReference 'https://example.invalid/release-disposition'
+    Assert-Dispatcher ($replayed.status -ceq 'released' -and $replayed.side_effects -ceq 'none' -and
+      $replayed.receipt_path -ceq $released.receipt_path -and (Get-MIRGunmetalDispatcherSha256 $holdPath) -ceq $separateHoldHash -and
+      (Get-MIRGunmetalDispatcherSha256 $releasePendingPath) -ceq $separatePendingHash -and
+      (Get-MIRGunmetalDispatcherSha256 $releasedTerminalPath) -ceq $releasedTerminalHash -and
+      $script:launches -eq ($beforeLaunches + 1)) 'retired-release-returns-disposition-and-preserves-later-hold'
+  }
   $freshReplacement = New-DispatcherPolicy -Control $release -RequestId 'native-control-release-replacement' -PacketText 'replacement-successor'
-  $replaced = Replace-MIRGunmetalDispatcherHeldSuccessor -BasePolicy $release.base -SuccessorPolicyPath $freshReplacement.path -DispositionReference 'https://example.invalid/replace-disposition'
-  $retriedReplacement = Replace-MIRGunmetalDispatcherHeldSuccessor -BasePolicy $release.base -SuccessorPolicyPath $freshReplacement.path -DispositionReference 'https://example.invalid/replace-disposition'
+  $replacementDisposition = 'https://example.invalid/replace-disposition'
+  $replaced = Replace-MIRGunmetalDispatcherHeldSuccessor -BasePolicy $release.base -SuccessorPolicyPath $freshReplacement.path -DispositionReference $replacementDisposition
+  $retriedReplacement = Replace-MIRGunmetalDispatcherHeldSuccessor -BasePolicy $release.base -SuccessorPolicyPath $freshReplacement.path -DispositionReference $replacementDisposition
   Assert-Dispatcher ($replaced.status -ceq 'replaced' -and $retriedReplacement.status -ceq 'replaced' -and $retriedReplacement.receipt_path -ceq $replaced.receipt_path -and $retriedReplacement.side_effects -ceq 'none' -and $script:launches -eq ($beforeLaunches + 1)) 'held-fresh-replacement-reconnect-preserves-disposition'
+
+  if ($IsLinux) {
+    $replaceRequest = @{Mode='ReplaceHeldSuccessor';PolicyPath=$release.base.path;SuccessorPolicyPath=$freshReplacement.path}
+    $replacementPendingHash = Get-MIRGunmetalDispatcherSha256 $releasePendingPath
+    $replacementReceiptHash = Get-MIRGunmetalDispatcherSha256 $replaced.receipt_path
+    $packetBytes = [IO.File]::ReadAllBytes($freshReplacement.approval.packet)
+    try {
+      Remove-Item -LiteralPath $freshReplacement.approval.packet
+      Refuses-Dispatcher { & $dispatcher @replaceRequest -DispositionReference $replacementDisposition } '[mir-gunmetal-dispatcher-path-missing]'
+      Assert-Dispatcher ((Get-MIRGunmetalDispatcherSha256 $releasePendingPath) -ceq $replacementPendingHash -and
+        (Get-MIRGunmetalDispatcherSha256 $replaced.receipt_path) -ceq $replacementReceiptHash -and
+        $script:launches -eq ($beforeLaunches + 1)) 'uncompleted-replacement-with-missing-input-does-not-change-state'
+    } finally { [IO.File]::WriteAllBytes($freshReplacement.approval.packet, $packetBytes) }
+
+    $script:nextLaunchState='active'
+    $null=Invoke-MIRGunmetalDispatcherConsume -Policy $release.base
+    Write-DispatcherResult -Policy $freshReplacement
+    $script:fakeState='gone'
+    $script:fakeJournal=[pscustomobject]@{observed=$true;exit_code=0}
+    $null=Invoke-MIRGunmetalDispatcherConsume -Policy $release.base
+    $terminalPath = Join-Path $release.spool ('terminal/'+$freshReplacement.approval.request_id+'.json')
+    $terminalFile = Read-MIRGunmetalDispatcherJson -Path $terminalPath -IncludeBytes
+    Assert-Dispatcher ($terminalFile.value.status -ceq 'succeeded' -and $script:launches -eq ($beforeLaunches + 2)) 'replacement-reaches-terminal-once'
+    Remove-Item -LiteralPath @($release.base.approval.packet, $release.base.approval.launcher, $freshReplacement.approval.packet, $freshReplacement.approval.launcher)
+    $replayed = & $dispatcher @replaceRequest -DispositionReference $replacementDisposition
+    Refuses-Dispatcher { & $dispatcher @replaceRequest -DispositionReference 'https://example.invalid/different-disposition' } '[mir-gunmetal-dispatcher-held-disposition-identity]'
+    try {
+      $terminalFile.value.packet_sha256 = '0'*64
+      Write-MIRGunmetalDispatcherJson -Path $terminalPath -Value $terminalFile.value
+      Refuses-Dispatcher { & $dispatcher @replaceRequest -DispositionReference $replacementDisposition } '[mir-gunmetal-dispatcher-submit-retry-identity]'
+    } finally { [IO.File]::WriteAllBytes($terminalPath, $terminalFile.bytes) }
+    $requestPath = Join-Path (Get-MIRGunmetalDispatcherRequestDirectory -Policy $release.base -RequestId $freshReplacement.approval.request_id) 'request.json'
+    $requestFile = Read-MIRGunmetalDispatcherJson -Path $requestPath -IncludeBytes
+    try {
+      $requestFile.value.predecessor_request_id = ''
+      $requestFile.value.disposition_reference = ''
+      Write-MIRGunmetalDispatcherJson -Path $requestPath -Value $requestFile.value
+      Refuses-Dispatcher { & $dispatcher @replaceRequest -DispositionReference $replacementDisposition } '[mir-gunmetal-dispatcher-submit-retry-identity]'
+    } finally { [IO.File]::WriteAllBytes($requestPath, $requestFile.bytes) }
+    Assert-Dispatcher ($replayed.status -ceq 'replaced' -and $replayed.side_effects -ceq 'none' -and
+      $replayed.receipt_path -ceq $replaced.receipt_path -and
+      (Get-MIRGunmetalDispatcherSha256 $replaced.receipt_path) -ceq $replacementReceiptHash -and
+      -not (Test-Path -LiteralPath $releasePendingPath) -and $script:launches -eq ($beforeLaunches + 2)) 'retired-replacement-returns-disposition-without-requeueing'
+  }
 
   # A terminal may have reached durable custody before cleanup of running,
   # pending, or last-terminal pointers. Both the running and fresh-start paths
