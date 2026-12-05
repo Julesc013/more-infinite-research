@@ -3953,6 +3953,10 @@ local function resume_provider_queue(force, route, before_apply)
   if not plan then recover_error(problem) end
   if plan.waiting then return false, plan.waiting end
   local level = resumed_head_level(force, plan.queue)
+  -- A zero-progress live head may be displaced by archived work. It still
+  -- retains its original level even when it is no longer the active row.
+  local displaced = live.current ~= plan.queue.current
+  local previous_level = displaced and resumed_head_level(force, live) or nil
   local bonus = native_bonus(force)
   -- Queue setters can run callbacks. Keep the admitted archive separate from
   -- the live row we will retire after observing the complete native result.
@@ -3963,7 +3967,8 @@ local function resume_provider_queue(force, route, before_apply)
   local settled = snapshot(force, recovery.id)
   local current = force.current_research
   if not same_queue_work(plan.queue, settled) or native_bonus(force) ~= bonus
-      or (current and current.level) ~= level then
+      or (current and current.level) ~= level
+      or displaced and resumed_head_level(force, live) ~= previous_level then
     recover_error("resumed provider queue changed native work; reload the original copy")
   end
   for name, previous in pairs(admitted.technologies) do

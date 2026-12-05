@@ -4303,6 +4303,43 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(player.current_research.name == OTHER and player.technologies[tier5].saved_progress == .1875)
         ''')
 
+    def test_parked_provider_resume_preserves_displaced_unrelated_head_level(self):
+        for mutate in (False, True):
+            with self.subTest(mutate=mutate):
+                lua = self.returned_provider_world()
+                lua.globals().mutate = mutate
+                lua.execute(r'''
+                  local capture=archived_removal.forces[player.index]
+                  capture.current,capture.current_progress=tier5,.1875
+                  capture.queue,capture.queued_saved={tier5,OTHER},{[tier5]=0,[OTHER]=0}
+                  capture.technologies[tier5].saved_progress=0
+                  player.research_queue={OTHER};player.research_progress=0
+                  local prerequisite={name="provider-unlock",researched=false}
+                  player.technologies[tier5].prerequisites={prerequisite}
+                  local plan,legacy=delegate(return_event,provider_route(5))
+                  assert(history.default_owner_apply(plan));history.apply(legacy)
+                  local archive=storage[removal_key]
+                  assert(archive and player.current_research.name==OTHER and player.research_progress==0)
+                  local foreign=player.current_research
+                  local level=foreign.level
+                  prerequisite.researched=true
+                  local mt=getmetatable(player);local write=mt.__newindex
+                  mt.__newindex=function(o,k,v)
+                    write(o,k,v)
+                    if mutate and k=="research_queue" then foreign.level=level+1 end
+                  end
+                  local before=#messages
+                  local ok,failure=pcall(history.command,{parameter="resume player"},provider_route(5))
+                  assert(player.current_research.name==tier5 and player.research_progress==.1875)
+                  assert(player.research_queue[2]==foreign and foreign.saved_progress==0)
+                  if mutate then
+                    assert(not ok and tostring(failure):find("resumed provider queue changed native work",1,true),tostring(failure))
+                    assert(foreign.level==level+1 and storage[removal_key]==archive and #messages==before)
+                  else
+                    assert(ok and foreign.level==level and storage[removal_key]==nil and #messages==before+1)
+                  end
+                ''')
+
     def test_resuming_parked_provider_work_checks_native_flags_and_archived_content(self):
         for change, reason in (
             ('local technology=force.technologies[OTHER]; technology.level=technology.level+1',
