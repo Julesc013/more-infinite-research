@@ -6,11 +6,12 @@ import sys
 import unittest
 
 from native_credit_oracle import verified_public_rows
-from worker_storage_recovery_fixture import expected_private_worker_row
-from test_generator import expected_worker_default_split_rows
+from generator_world import build_generator_world, plain_lua, read_generator_fixture_inputs
+from worker_storage_recovery_fixture import expected_private_worker_row, expected_worker_default_split_rows
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
 FIXTURE = ROOT / "tests/fixtures/foreign-research-preservation"
 SOURCE = FIXTURE / "published-4.7"
 DESTINATION = FIXTURE / "successor"
@@ -232,7 +233,6 @@ class ForeignResearchPreservationTests(unittest.TestCase):
         self.assertEqual(profile['consumer_markers'], ['MIR5_FOREIGN_UNRESOLVED'])
 
     def test_unresolved_data_preflight_rejects_drift_without_repairing_inputs(self):
-        from test_generator import plain_lua
         self.lua.execute(r'''
           function unresolved_data_context(rows, path, opponent)
             local raw = {tool={},recipe={},lab={lab={inputs={'automation-science-pack',
@@ -436,11 +436,10 @@ class ForeignResearchPreservationTests(unittest.TestCase):
         # Reuse the explicit authored-reference world fixture, while exercising
         # the actual data-final entrypoint and default values, not a stubbed
         # research publisher. Full output equality has its separate oracle.
-        import test_generator
-        host = test_generator.build_generator_world(
+        host = build_generator_world(
             LuaRuntime, source_root=ROOT / "source",
-            science_sources=test_generator.SCIENCE_SOURCE_ORACLE["profiles"],
-            material_native=test_generator.K2SO_MATERIAL_NATIVE,
+            science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+            material_native=K2SO_MATERIAL_NATIVE,
         )
         host.execute('''
           local environment = full_world({})
@@ -478,7 +477,7 @@ class ForeignResearchPreservationTests(unittest.TestCase):
           assert(foreign.max_level == 61 and foreign.prerequisites[1] == "foreign-unfamiliar-frontier")
         ''')
         actual = {
-            row["name"]: test_generator.plain_lua(row)
+            row["name"]: plain_lua(row)
             for row in host.globals().foreign_output.values()
         }
         self.assertEqual(actual.pop("mir-worker-storage-preservation-4"), expected_private_worker_row())

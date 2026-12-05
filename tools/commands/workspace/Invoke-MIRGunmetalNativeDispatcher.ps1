@@ -1192,16 +1192,23 @@ function Withdraw-MIRGunmetalDispatcherPending {
 function Replace-MIRGunmetalDispatcherHeldSuccessor {
   param([Parameter(Mandatory)]$BasePolicy,[Parameter(Mandatory)][string]$SuccessorPolicyPath,[Parameter(Mandatory)][string]$DispositionReference)
   if([string]::IsNullOrWhiteSpace($DispositionReference)-or$DispositionReference.Length-gt1024){throw '[mir-gunmetal-dispatcher-disposition-reference]'}
-  $successor = Get-MIRGunmetalDispatcherPolicy -Path $SuccessorPolicyPath
+  $successor = Get-MIRGunmetalDispatcherPolicy -Path $SuccessorPolicyPath -AllowRetiredLaunchInputs
   Assert-MIRGunmetalDispatcherSchedulingIdentity -Base $BasePolicy -Candidate $successor
   $id = $successor.approval.request_id
   $receiptPath = Join-Path (Get-MIRGunmetalDispatcherRequestDirectory -Policy $BasePolicy -RequestId $id) 'held-disposition.json'
   $holdPath = Join-Path $BasePolicy.spool 'state/hold.json'
-  New-MIRGunmetalDispatcherDirectories -Policy $BasePolicy
-  $lock=Enter-MIRGunmetalDispatcherLock -Policy $BasePolicy;if($null-eq$lock){return [pscustomobject]@{status='busy';side_effects='none'}}
+  $hasLaunchInputs = $BasePolicy.launch_inputs_present -and $successor.launch_inputs_present
+  if ($hasLaunchInputs) {
+    New-MIRGunmetalDispatcherDirectories -Policy $BasePolicy
+  } elseif (-not (Test-Path -LiteralPath (Join-Path $BasePolicy.spool "terminal/$id.json") -PathType Leaf)) {
+    throw '[mir-gunmetal-dispatcher-path-missing]'
+  }
+  $lock = Enter-MIRGunmetalDispatcherLock -Policy $BasePolicy -Existing:(-not $hasLaunchInputs)
+  if ($null -eq $lock) { return [pscustomobject]@{status='busy';side_effects='none'} }
   try {
-    $holdFile = if (Test-Path -LiteralPath $holdPath) { Read-MIRGunmetalDispatcherJson -Path $holdPath -IncludeBytes }
+    $holdFile = if ($hasLaunchInputs -and (Test-Path -LiteralPath $holdPath)) { Read-MIRGunmetalDispatcherJson -Path $holdPath -IncludeBytes }
     $receipt = if (Test-Path -LiteralPath $receiptPath) { Read-MIRGunmetalDispatcherJson -Path $receiptPath -MaximumBytes 16384 }
+    if (-not $hasLaunchInputs -and $null -eq $receipt) { throw '[mir-gunmetal-dispatcher-path-missing]' }
     if ($null -eq $receipt -and $null -eq $holdFile) { throw '[mir-gunmetal-dispatcher-held-successor-required]' }
     $predecessor = if ($null -ne $receipt) { $receipt.predecessor_request_id } else { $holdFile.value.predecessor_request_id }
     $null = Get-MIRGunmetalDispatcherRequestDirectory -Policy $BasePolicy -RequestId $predecessor
@@ -1211,17 +1218,29 @@ function Replace-MIRGunmetalDispatcherHeldSuccessor {
     $sideEffects = 'none'
 
     if ($null -ne $receipt) {
-      $snapshot = Get-MIRGunmetalDispatcherRequestSnapshot -BasePolicy $BasePolicy -RequestId $id
       if ($receipt.schema -ne 1 -or $receipt.kind -cne 'MIRGunmetalNativeDispatcherHeldDispositionV1' -or
           $receipt.status -cnotin @('released','replaced') -or $receipt.request_id -cne $id -or
-          $receipt.policy_sha256 -cne $successor.policy_sha256 -or $snapshot.request.policy_sha256 -cne $receipt.policy_sha256 -or
-          $receipt.disposition_reference -cne $DispositionReference) {
+          $receipt.policy_sha256 -cne $successor.policy_sha256 -or $receipt.disposition_reference -cne $DispositionReference) {
         throw '[mir-gunmetal-dispatcher-held-disposition-identity]'
       }
       $archived = Read-MIRGunmetalDispatcherJson -Path $archive -IncludeBytes
       if ($archived.value.kind -cne 'MIRGunmetalNativeDispatcherHoldV1' -or $archived.value.predecessor_request_id -cne $predecessor -or
           [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($archived.bytes)) -cne $receipt.hold_sha256) {
         throw '[mir-gunmetal-dispatcher-held-archive-conflict]'
+      }
+      if ($hasLaunchInputs) {
+        $snapshot = Get-MIRGunmetalDispatcherRequestSnapshot -BasePolicy $BasePolicy -RequestId $id
+        if ($snapshot.request.policy_sha256 -cne $receipt.policy_sha256) {
+          throw '[mir-gunmetal-dispatcher-held-disposition-identity]'
+        }
+      } else {
+        # The archived hold identifies whether the approval kept the original snapshot.
+        # An interrupted replacement can already have a receipt marked released.
+        $snapshotContext = if ($archived.value.request_id -ceq $id) { @{} } else {
+          @{PredecessorRequestId=$predecessor;DispositionReference=$DispositionReference}
+        }
+        $terminal = Get-MIRGunmetalDispatcherSubmissionReceipt -BasePolicy $BasePolicy -CandidatePolicy $successor @snapshotContext
+        if ($null -eq $terminal -or $terminal.status -cne 'already-terminal') { throw '[mir-gunmetal-dispatcher-path-missing]' }
       }
       $clearHold = $clearHold -and $holdFile.value.predecessor_request_id -ceq $predecessor -and $holdFile.value.request_id -ceq $archived.value.request_id
     }
@@ -1290,7 +1309,7 @@ if($MyInvocation.InvocationName -ne '.') {
     return
   }
   if(-not $IsLinux){throw '[mir-gunmetal-dispatcher-linux-required]'}
-  $policy=Get-MIRGunmetalDispatcherPolicy -Path $PolicyPath -AllowRetiredLaunchInputs:($Mode -in @('SubmitApproved','SubmitSuccessor'))
+  $policy=Get-MIRGunmetalDispatcherPolicy -Path $PolicyPath -AllowRetiredLaunchInputs:($Mode -in @('SubmitApproved','SubmitSuccessor','ReplaceHeldSuccessor'))
   switch($Mode) {
     'SubmitApproved' { Submit-MIRGunmetalDispatcherApproved -Policy $policy }
     'SubmitSuccessor' { if([string]::IsNullOrWhiteSpace($SuccessorPolicyPath)){throw '[mir-gunmetal-dispatcher-successor-policy-required]'};Submit-MIRGunmetalDispatcherSuccessor -BasePolicy $policy -SuccessorPolicyPath $SuccessorPolicyPath }

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import zipfile
 
 TARGET_RECORD = "targets/editions.json"
@@ -498,8 +499,8 @@ def members(source, version=None, committed_files=None, target=None, editions=No
     return info, rows
 
 
-def build(source, output, version=None, revision=None, target=None, target_record=TARGET_RECORD,
-          fixture_info=None):
+def _prepare_build(source, output, version=None, revision=None, target=None, target_record=TARGET_RECORD,
+                   fixture_info=None):
     if fixture_info is not None:
         if revision is None:
             raise ValueError("Fixture metadata selection requires --revision")
@@ -535,15 +536,7 @@ def build(source, output, version=None, revision=None, target=None, target_recor
         raise ValueError(f"Archive must be named {expected_name}")
     if output.exists():
         raise FileExistsError(f"Preserve existing package: {output}")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with output.open("xb") as stream, zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for relative, contents in rows:
-            member = zipfile.ZipInfo(root + "/" + relative, date_time=(1980, 1, 1, 0, 0, 0))
-            member.create_system = 3
-            member.external_attr = 0o100644 << 16
-            member.compress_type = zipfile.ZIP_DEFLATED
-            archive.writestr(member, contents, compresslevel=9)
-    return {
+    record = {
         "kind": ("early-data-only-package-members-not-gameplay-qualification"
                  if early else "native-package-members-not-gameplay-qualification"),
         "source_root": str(source), "archive": str(output.resolve()),
@@ -552,9 +545,183 @@ def build(source, output, version=None, revision=None, target=None, target_recor
         "target": target, "target_record": record_path, "edition_record_sha256": editions_sha,
         "name": info["name"], "version": info["version"],
         **({"delivery": editions[target]["delivery"]} if early else {}),
-        "sha256": digest(output.read_bytes()), "bytes": output.stat().st_size,
+        "sha256": None, "bytes": None,
         "members": [{"path": relative, "sha256": digest(contents), "bytes": len(contents)} for relative, contents in rows],
     }
+    return root, rows, record
+
+
+def _write_build(output, prepared):
+    root, rows, record = prepared
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("xb") as stream, zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for relative, contents in rows:
+            member = zipfile.ZipInfo(root + "/" + relative, date_time=(1980, 1, 1, 0, 0, 0))
+            member.create_system = 3
+            member.external_attr = 0o100644 << 16
+            member.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(member, contents, compresslevel=9)
+    record.update(sha256=digest(output.read_bytes()), bytes=output.stat().st_size)
+    return record
+
+
+def build(source, output, version=None, revision=None, target=None, target_record=TARGET_RECORD,
+          fixture_info=None):
+    return _write_build(output, _prepare_build(source, output, version, revision, target,
+                                               target_record, fixture_info))
+
+
+def _prepare_cli(args):
+    return _prepare_build(args.source, args.output, args.version, args.revision, args.target,
+                          args.target_record, args.fixture_info)
+
+
+def _write_cli(args, prepared):
+    record = _write_build(args.output, prepared)
+    if args.record:
+        args.record.parent.mkdir(parents=True, exist_ok=True)
+        with args.record.open("x", encoding="utf-8", newline="\n") as stream:
+            json.dump(record, stream, indent=2)
+            stream.write("\n")
+    print(json.dumps(record, indent=2))
+
+
+def _managed_cli_paths(args):
+    """Find the primary checkout from this checkout, including linked worktrees."""
+    checkout = Path(__file__).resolve().parents[1]
+    if not (checkout / ".git").exists() and not (checkout / ".git").is_symlink():
+        return None
+    common = subprocess.run(["git", "-C", str(checkout), "rev-parse", "--path-format=absolute",
+                             "--git-common-dir"], capture_output=True, text=True)
+    if common.returncode:
+        raise ValueError("Cannot identify the primary checkout for package output")
+    primary = Path(common.stdout.strip()).resolve().parent
+
+    def allocation(path, root):
+        if not path.is_relative_to(root):
+            return None
+        relative = path.relative_to(root)
+        if not relative.parts:
+            return None
+        kind = relative.parts[0].lower() if os.name == "nt" else relative.parts[0]
+        return kind if kind in ("build", "dist") else None
+
+    def classify(path):
+        lexical = Path(os.path.abspath(path))
+        resolved = path.resolve()
+        if checkout != primary and (allocation(lexical, checkout) or allocation(resolved, checkout)):
+            raise ValueError("Package worktree output must use the primary checkout's build or dist directory")
+        kind = allocation(lexical, primary)
+        if kind or allocation(resolved, primary):
+            if not kind or lexical != resolved:
+                raise ValueError("Managed package output path contains a filesystem link")
+            return lexical, kind
+        return lexical, None
+
+    output, output_kind = classify(args.output)
+    record, record_kind = classify(args.record) if args.record else (None, output_kind)
+    if not output_kind and not record_kind:
+        return None
+    if output_kind != record_kind:
+        raise ValueError("Package ZIP and record must use the same primary build or dist allocation")
+    if record and (record.is_relative_to(output) or output.is_relative_to(record)):
+        raise ValueError("Package ZIP and record must have distinct output paths")
+    args.output, args.record = output, record
+    return primary
+
+
+def _planned_package_bytes(prepared, record_path):
+    root, rows, record = prepared
+    # Raw deflate expansion is much less than twice the input size. The
+    # per-member margin also covers tiny inputs, local/central ZIP headers,
+    # ZIP64 metadata and the filename in both headers. Leave room for
+    # the final central directory and directory creation.
+    bound = sum(2 * len(contents) + 2 * len((root + "/" + name).encode("utf-8")) + 512
+                for name, contents in rows) + 64 * 1024
+    if record_path:
+        estimated = dict(record, sha256="0" * 64, bytes=bound)
+        bound += len(json.dumps(estimated, indent=2).encode("utf-8")) + 1
+    new_directories = set()
+    for destination in (Path(record["archive"]), record_path):
+        if destination is not None:
+            for parent in destination.parents:
+                if parent.exists():
+                    break
+                new_directories.add(parent)
+    return bound + len(new_directories) * 64 * 1024
+
+
+def _check_managed_record(args):
+    if args.record and (args.record.exists() or args.record.is_symlink()):
+        raise FileExistsError(f"Preserve existing package record: {args.record}")
+
+
+def _write_admitted_cli():
+    """Private callback launched synchronously by the output guard."""
+    request = json.loads(os.environ["MIR_PACKAGE_GUARD_REQUEST"])
+    args = argparse.Namespace(**request["arguments"])
+    for name in ("source", "output", "record"):
+        if getattr(args, name) is not None:
+            setattr(args, name, Path(getattr(args, name)))
+    if _managed_cli_paths(args) != Path(request["primary"]):
+        raise ValueError("Managed package output changed after admission")
+    _check_managed_record(args)
+    prepared = _prepare_cli(args)
+    if _planned_package_bytes(prepared, args.record) > request["planned_bytes"]:
+        raise ValueError("Package inputs grew beyond the admitted output allowance")
+    _write_cli(args, prepared)
+
+
+def _admit_cli(args, primary):
+    _check_managed_record(args)
+    prepared = _prepare_cli(args)
+    planned = _planned_package_bytes(prepared, args.record)
+    if args.revision is not None:
+        args.revision = prepared[2]["source_commit"]
+    del prepared
+    script = Path(__file__).resolve()
+    request = {
+        "primary": str(primary), "guard": str(script.parent / "commands/workspace/Test-MIRDevelopmentHealth.ps1"),
+        "python": sys.executable, "package": str(script), "planned_bytes": planned,
+        "arguments": {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()},
+    }
+    # Use a fixed callback and structured arguments; the child writes through
+    # the existing primitive instead of recursively entering CLI admission.
+    command = r"""
+$ErrorActionPreference = 'Stop'
+$request = $env:MIR_PACKAGE_GUARD_REQUEST | ConvertFrom-Json
+$paths = @()
+if ($null -ne $request.arguments.record) { $paths += [string]$request.arguments.record }
+$response = @{}
+& $request.guard -RepoRoot $request.primary -Mode AdmitOutput -OutputPath $request.arguments.output `
+  -AdditionalOutputPaths $paths -PlannedBytes $request.planned_bytes `
+  -OutstandingBytes $request.arguments.outstanding_bytes -AsJson -RunBatch {
+    $response.record = @(& $request.python -B -c 'import os,runpy,json; request=json.loads(os.environ["MIR_PACKAGE_GUARD_REQUEST"]); runpy.run_path(request["package"])["_write_admitted_cli"]()')
+    if ($LASTEXITCODE -ne 0) { throw "Package writer exited $LASTEXITCODE" }
+  } | ForEach-Object { [Console]::Error.WriteLine($_) }
+[Console]::Out.WriteLine(($response.record -join "`n"))
+"""
+    environment = dict(os.environ, MIR_PACKAGE_GUARD_REQUEST=json.dumps(request))
+    with subprocess.Popen(["pwsh", "-NoProfile", "-NonInteractive", "-Command", command], env=environment) as guard:
+        try:
+            status = guard.wait()
+        except KeyboardInterrupt:
+            # Let the guard finish its cooperative cancellation/closeout.
+            # Killing the lock owner could leave its writer running alone.
+            guard.wait()
+            raise
+    if status:
+        raise SystemExit(status)
+
+
+def _outstanding_bytes(value):
+    try:
+        parsed = int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("Expected a nonnegative byte count") from error
+    if not 0 <= parsed <= 2**63 - 1:
+        raise argparse.ArgumentTypeError("Expected a nonnegative byte count within signed 64-bit range")
+    return parsed
 
 
 def main():
@@ -562,6 +729,8 @@ def main():
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--record", type=Path)
+    parser.add_argument("--outstanding-bytes", type=_outstanding_bytes, default=0,
+                        help="Additional outstanding reservation charged to the managed output allocation")
     parser.add_argument("--version", help="Explicit target/fixture metadata version; never a product packaging retry counter")
     parser.add_argument("--revision", help="Read exact committed blobs, excluding dirty and untracked development work")
     parser.add_argument("--fixture-info", help="Use the committed F200 fixture metadata alternate as info.json; requires --revision")
@@ -569,14 +738,13 @@ def main():
     parser.add_argument("--target-record", default=TARGET_RECORD,
                         help="Tracked targets/*.json selection record, frozen with --revision")
     args = parser.parse_args()
-    record = build(args.source, args.output, args.version, args.revision, args.target, args.target_record,
-                   args.fixture_info)
-    if args.record:
-        args.record.parent.mkdir(parents=True, exist_ok=True)
-        with args.record.open("x", encoding="utf-8", newline="\n") as stream:
-            json.dump(record, stream, indent=2)
-            stream.write("\n")
-    print(json.dumps(record, indent=2))
+    primary = _managed_cli_paths(args)
+    if primary is None:
+        if args.outstanding_bytes:
+            parser.error("--outstanding-bytes requires a managed primary checkout output")
+        _write_cli(args, _prepare_cli(args))
+    else:
+        _admit_cli(args, primary)
 
 
 if __name__ == "__main__":

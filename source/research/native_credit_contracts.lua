@@ -60,6 +60,91 @@ function M.paid_family_ids()
   return out
 end
 
+-- The individual BobTech Space Age MIR5 releases through 5.0.44 paid these
+-- twelve packs for the public science family.  This historical identity is
+-- separate from the five collected recipe-credit masks above.
+local Q114_PUBLIC = "recipe-prod-research_science_pack_productivity-1"
+local Q114_ADVANCED = "bob-advanced-logistic-science-pack"
+local Q114_PREPARATION_VERSIONS = {old="0.1.0", current="0.1.1"}
+local Q114_OLD_PACKS = {"automation-science-pack", "logistic-science-pack", "chemical-science-pack",
+  "production-science-pack", "military-science-pack", "utility-science-pack", "space-science-pack",
+  "agricultural-science-pack", "metallurgic-science-pack", "electromagnetic-science-pack",
+  "cryogenic-science-pack", "promethium-science-pack"}
+
+function M.q114_old_terms()
+  local packs = {}
+  for index, name in ipairs(Q114_OLD_PACKS) do packs[index] = name end
+  return {public=Q114_PUBLIC, advanced=Q114_ADVANCED, packs=packs}
+end
+
+function M.q114_preparation_version(phase)
+  return Q114_PREPARATION_VERSIONS[phase]
+end
+
+function M.matches_q114_old_science(science)
+  if type(science) ~= "table" then return false end
+  local count = 0
+  for _ in pairs(science) do count = count + 1 end
+  if count ~= #Q114_OLD_PACKS then return false end
+  for _, name in ipairs(Q114_OLD_PACKS) do if science[name] ~= 1 then return false end end
+  return true
+end
+
+-- This mode belongs to the verified private preparation helper, not a new
+-- public infinite family. The old contract stays public during the first
+-- stage so the native engine can retain the original paid queue.
+function M.q114_preparation(active, raw)
+  local version = type(active) == "table" and active["mir-worker-storage-preparation"]
+  if not version then return end
+  local mods = type(raw) == "table" and raw["mod-data"]
+  if type(mods) ~= "table" then return end
+  local marker = mods["mir-prepared-recipe-work"]
+  if marker == nil then return end
+  assert(type(marker) == "table" and type(marker.data) == "table", "MIR invalid prepared BobTech science terms data")
+  local data = marker.data
+  if data.q114_phase == nil then return end
+  assert(Q114_PREPARATION_VERSIONS[data.q114_phase] == version and type(data.quotes) == "table",
+    "MIR invalid prepared BobTech science terms phase")
+  return data
+end
+
+local function positive_integer(value)
+  return type(value) == "number" and value >= 1 and value < math.huge and value % 1 == 0
+end
+
+local function q114_quote(quote, source)
+  local terms = quote.terms
+  assert(quote.id == Q114_PUBLIC and positive_integer(quote.force) and quote.force < 4294967296
+    and positive_integer(quote.level) and quote.level < 4294967295
+    and type(terms) == "table" and #terms == 2 + 2 * #Q114_OLD_PACKS
+    and positive_integer(terms[1]) and terms[1] < 4294967296
+    and source.unit and terms[2] == source.unit.time * 60,
+    "MIR invalid prepared BobTech science terms quote")
+  local science = {}
+  for index in pairs(terms) do
+    assert(positive_integer(index) and index <= #terms, "MIR invalid prepared BobTech quote terms")
+  end
+  for index = 3, #terms, 2 do
+    local name, amount = terms[index], terms[index+1]
+    assert(type(name) == "string" and science[name] == nil and amount == 1, "MIR invalid prepared BobTech science terms")
+    science[name] = amount
+  end
+  assert(M.matches_q114_old_science(science), "MIR prepared BobTech science terms are not the old twelve packs")
+  if quote.count ~= nil then
+    assert(positive_integer(quote.count) and quote.count > 1 and quote.count <= 1000
+      and quote.level + quote.count - 1 < 4294967295
+      and type(quote.formula) == "string" and quote.formula ~= "" and quote.formula == source.unit.count_formula
+      and type(quote.ignore_price) == "boolean"
+      and quote.ignore_price == (source.ignore_tech_cost_multiplier == true)
+      and type(quote.multiplier) == "number" and quote.multiplier > 0 and quote.multiplier < math.huge
+      and (not quote.ignore_price or quote.multiplier == 1),
+      "MIR invalid prepared BobTech science terms series")
+  else
+    assert(quote.formula == nil and quote.ignore_price == nil and quote.multiplier == nil,
+      "MIR invalid prepared BobTech single-level quote")
+  end
+end
+
 function M.paid_family_terms(prototype)
   local formula, energy = prototype.research_unit_count_formula, prototype.research_unit_energy
   local ingredients, ignore_price = prototype.research_unit_ingredients, prototype.ignore_tech_cost_multiplier
@@ -109,16 +194,33 @@ end
 -- original runtime. Single-level holders use that scalar directly. Repeated
 -- work uses the old formula over exactly the witnessed levels so Factorio
 -- keeps its original price progression and queue semantics.
-function M.append_prepared_work(technologies, quotes)
+function M.append_prepared_work(technologies, quotes, q114)
   assert(type(quotes) == "table", "MIR prepared recipe quotes are unavailable")
   local supported, ordinary = {}, {}
-  for _, id in pairs(M.paid_family_ids()) do supported[id] = true end
+  if q114 then supported[Q114_PUBLIC] = true
+  else for _, id in pairs(M.paid_family_ids()) do supported[id] = true end end
   for _, technology in ipairs(technologies) do
     if supported[technology.name] and not technology.hidden then ordinary[technology.name] = technology end
   end
+  local quoted_forces = q114 and {}
+  if q114 then
+    local length, seen = #quotes, 0
+    assert(length <= 1000, "MIR invalid prepared BobTech science quote count")
+    for index in pairs(quotes) do
+      assert(positive_integer(index) and index <= length, "MIR incomplete prepared BobTech science quotes")
+      seen = seen + 1
+    end
+    assert(seen == length, "MIR incomplete prepared BobTech science quotes")
+  end
   for _, quote in ipairs(quotes) do
+    if q114 then assert(type(quote) == "table", "MIR invalid prepared BobTech science quote") end
     local source = ordinary[quote.id]
     assert(source, "MIR prepared recipe research has no current public owner")
+    if q114 then
+      q114_quote(quote, source)
+      assert(not quoted_forces[quote.force], "MIR duplicate prepared BobTech force quote")
+      quoted_forces[quote.force] = true
+    end
     local terms, ingredients = quote.terms, {}
     for index = 3, #terms, 2 do ingredients[#ingredients + 1] = {terms[index], terms[index + 1]} end
     local first_level = quote.count and quote.level
