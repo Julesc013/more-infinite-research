@@ -332,6 +332,13 @@ $q = $env:MIR_TEST_NESTED_PACKAGE | ConvertFrom-Json
 
     @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
     def test_managed_package_guard_death_does_not_admit_overlapping_writer(self):
+        self._managed_package_guard_death_case(overrun=False)
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
+    def test_managed_package_guard_death_preserves_previous_admission_overrun(self):
+        self._managed_package_guard_death_case(overrun=True)
+
+    def _managed_package_guard_death_case(self, *, overrun):
         with tempfile.TemporaryDirectory(prefix="mir-package-owner-") as directory:
             root, script, source, guard = self._managed_package_fixture(directory)
             original = script.read_text(encoding="utf-8")
@@ -391,12 +398,23 @@ $q = $env:MIR_TEST_NESTED_PACKAGE | ConvertFrom-Json
                     claim = json.loads(writer_receipt.read_text(encoding="utf-8"))
                     self.assertEqual(claim["pid"], state["writer"])
                     self.assertFalse(claim["terminal"])
-                    recovery = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(guard),
+                    recovery_command = ["pwsh", "-NoProfile", "-NonInteractive", "-File", str(guard),
                         "-RepoRoot", str(root), "-Mode", "RecoverOutput", "-OutputPath", str(first),
-                        "-RecoveryBatchId", batch["batch_id"], "-RecoveryReference", "owned test, still live", "-AsJson"],
-                        capture_output=True, text=True, timeout=15)
-                    self.assertNotEqual(recovery.returncode, 0)
-                    self.assertIn("may still be running", recovery.stderr)
+                        "-RecoveryBatchId", batch["batch_id"], "-RecoveryReference", "owned test, still live", "-AsJson"]
+                    if not overrun:
+                        recovery = subprocess.run(recovery_command, capture_output=True, text=True, timeout=15)
+                        self.assertNotEqual(recovery.returncode, 0)
+                        self.assertIn("may still be running", recovery.stderr)
+                        original_guard = guard.read_text(encoding="utf-8")
+                        query = "try { $null = Get-Process -Id $writer.pid -ErrorAction Stop }"
+                        self.assertEqual(original_guard.count(query), 1)
+                        guard.write_text(original_guard.replace(query, "try { throw 'controlled process lookup failure' }"), encoding="utf-8")
+                        try:
+                            unreadable = subprocess.run(recovery_command, capture_output=True, text=True, timeout=15)
+                            self.assertNotEqual(unreadable.returncode, 0)
+                            self.assertIn("controlled process lookup failure", unreadable.stderr)
+                        finally:
+                            guard.write_text(original_guard, encoding="utf-8")
                     self.assertEqual(json.loads(lease.read_text(encoding="utf-8")), batch)
                 finally:
                     release.touch()
@@ -413,20 +431,46 @@ $q = $env:MIR_TEST_NESTED_PACKAGE | ConvertFrom-Json
             with zipfile.ZipFile(first) as archive:
                 self.assertIsNone(archive.testzip())
             self.assertTrue(record.is_file())
-            incomplete = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(guard),
-                "-RepoRoot", str(root), "-Mode", "AdmitOutput", "-OutputPath", str(second),
-                "-PlannedBytes", "1", "-MaxEntriesPerRoot", "1", "-AsJson"],
-                capture_output=True, text=True, timeout=15)
-            self.assertNotEqual(incomplete.returncode, 0)
-            self.assertIn("cannot be completely accounted for", incomplete.stderr)
-            self.assertEqual(json.loads(lease.read_text(encoding="utf-8")), batch)
-            self.assertFalse(second.exists())
-            recovered = self._package_cli(script, source, second)
-            self.assertEqual(recovered.returncode, 0, recovered.stderr)
-            restored, admission, closed = self._admission_rows(recovered)
             retained = first.stat().st_size + record.stat().st_size
+            if overrun:
+                # Actual growth during the interrupted allocation can exceed
+                # its original plan even after the writer is terminal.
+                extra = first.parent / "retained-external-growth.bin"
+                extra.write_bytes(b"x" * (batch["planned_bytes"] + 1))
+                retained += extra.stat().st_size
+                refused = self._package_cli(script, source, second)
+                self.assertNotEqual(refused.returncode, 0)
+                self.assertIn("exceeded its previous admission", refused.stderr)
+                adverse, = self._admission_rows(refused)
+                self.assertFalse(adverse["within_previous_allowance"])
+                self.assertFalse(adverse["reconciled"])
+                self.assertEqual(adverse["current_bytes"], retained)
+                self.assertFalse(second.exists())
+                self.assertEqual(json.loads(lease.read_text(encoding="utf-8")), batch)
+                recovery_command[-2] = "owned terminal writer and reviewed retained overrun"
+                explicit = subprocess.run(recovery_command, capture_output=True, text=True, timeout=15)
+                self.assertEqual(explicit.returncode, 0, explicit.stderr)
+                restored = json.loads(explicit.stdout)
+                self.assertFalse(restored["within_previous_allowance"])
+                recovered = self._package_cli(script, source, second)
+                self.assertEqual(recovered.returncode, 0, recovered.stderr)
+                admission, closed = self._admission_rows(recovered)
+            else:
+                incomplete = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(guard),
+                    "-RepoRoot", str(root), "-Mode", "AdmitOutput", "-OutputPath", str(second),
+                    "-PlannedBytes", "1", "-MaxEntriesPerRoot", "1", "-AsJson"],
+                    capture_output=True, text=True, timeout=15)
+                self.assertNotEqual(incomplete.returncode, 0)
+                self.assertIn("cannot be completely accounted for", incomplete.stderr)
+                self.assertEqual(json.loads(lease.read_text(encoding="utf-8")), batch)
+                self.assertFalse(second.exists())
+                recovered = self._package_cli(script, source, second)
+                self.assertEqual(recovered.returncode, 0, recovered.stderr)
+                restored, admission, closed = self._admission_rows(recovered)
+                self.assertTrue(restored["within_previous_allowance"])
             self.assertEqual(restored["kind"], "MIRDevelopmentOutputRecoveryV1")
             self.assertTrue(restored["terminal_writer_receipt"])
+            self.assertTrue(restored["reconciled"])
             self.assertEqual(restored["current_bytes"], retained)
             self.assertEqual(admission["current_bytes"], retained)
             self.assertTrue(closed["batch_succeeded"])
