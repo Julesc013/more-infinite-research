@@ -4475,6 +4475,15 @@
             "tests/test_bob_tech_progression_f210_pipeline.py"
           ],
           "scope": "The pinned upstream-only host pipelines on the 5.0.43 player source restore the full published mortar continuation in q117 and q118 and all four published native continuation contracts in q113 and q114. The q117 and q113 additional Base science-productivity rows are the explicit MIG-01 F210 Base identity correction, with the COMP-02 lab-input effect collection. The q114 science-productivity effect vector retains all thirteen historical recipes, but its configured prerequisite and cost vectors still omit Advanced Logistic Science Packs. Draft PR 3073 restores that tuple and requires protected paid-work qualification before integration. This resolves the Ironclad data-stage difference and the four BobTech continuation differences. The BobTech science cost, Ironclad useful native effect, other profiles and original reporter applicability remain open."
+        },
+        {
+          "id": "q114-published-and-q117-q118-native-continuity",
+          "source": "c63555d49958cd42b48364df1c0ac90ca0b52751",
+          "evidence": [
+            "docs/progress.md#published-5046-beta",
+            "docs/progress.md#protected-ironclad-space-age-upgrade-on-the-minimum-engine"
+          ],
+          "scope": "The q114 paid-work correction shipped in published 5.0.46 after its exact version-bound preparation. q117 Base published .46 passed actual ordinary mortar research and protected continuity on Factorio 2.1.23. q118 source passed, direct .46 refused before writes for unknown historical add-on, and the existing witnessed preparation corrected by #3108 admitted the exact protected source into private 5.0.21047. All four old worker forces were independently observed uninvested, preserved through preparation, ordinary lab payment and two completed-save cold loads. Native Ironclad effect and paid terms are qualified for these scoped inputs; appropriate final release/stable applicability, original reports, other profiles and unprepared direct refusal remain distinct."
         }
       ],
       "test_subjects": [
@@ -4482,11 +4491,11 @@
         "production"
       ],
       "remaining_implementation": [
-        "Reconcile the remaining named Angel and full-suite semantic differences from the exact EA41/C563 public audits. The individual BobTech q114 science-productivity cost correction is in draft PR 3073 pending paid-work continuity. The q117/q118 Ironclad data-stage difference is mapped in q113-q114-q117-q118-current-difference-review. The central Bob Plates31 Base/16 Space Age construction is accepted at PR1063; full-Bob Base31-row admission is accepted at PR1067 with all four required114-command checks green. Changed-package native qualification remains pending."
+        "Reconcile the remaining named Angel and full-suite semantic differences from the exact EA41/C563 public audits. The individual BobTech q114 science-productivity cost correction shipped in 5.0.46 with paid-work continuity. The q117/q118 Ironclad data-stage difference and scoped native continuity are mapped in q113-q114-q117-q118-current-difference-review and q114-published-and-q117-q118-native-continuity. The central Bob Plates31 Base/16 Space Age construction is accepted at PR1063; full-Bob Base31-row admission is accepted at PR1067 with all four required114-command checks green. Changed-package native qualification remains pending."
       ],
       "remaining_qualification": [
         "Finish affected mixed/dynamic earned MIR overlap boundaries; composed fixed true/false/true and the independent fixed-provider removal/readdition controls already pass.",
-        "Qualify the exact Ironclad q117/q118 useful native mortar effect and source-to-successor state under T02-I03, and the individual BobTech q114 protected historical and existing MIR5 paid-work terms before its cost correction is integrated.",
+        "Bind the scoped q117 published .46, q118 private .47 and q114 published .46 actual native results to the final freeze under T02-I03 and their corresponding BobTech obligation; retain the direct unknown-add-on refusal and original-report limitations.",
         "Observe remaining exact admitted integrations and setting interactions; Bob/Angel physical125%/400% recipe-cap output is already qualified at its recorded source.",
         "Complete the explicit named/popular individual and dependency-valid combined campaign above. Current F210 input profiles now pin AAI, six BZ components and combinations, full Py, K2/SE/K2SE, full Bob/Angel and IR4; input availability does not qualify native, gameplay or migration outcomes.",
         "Complete full-suite Py and broad Bob/Angel coverage separately from the existing narrow selections, with actual useful effects and migration/state outcomes.",
@@ -19672,15 +19681,17 @@
               "SCI-UNLOCK-01"
             ],
             "component_reconciliation": {
-              "available_component": "Source correction and independent captured-upstream host pipeline; not a new native verdict.",
+              "available_component": "Source correction, independent captured-upstream host pipeline, actual q117 published .46 and q118 prepared private .47 ordinary native continuity.",
               "implementation": [
-                "source/compatibility/ironclad.lua"
+                "source/compatibility/ironclad.lua",
+                "source/research/worker_storage_checkpoint.lua"
               ],
               "evidence": [
                 "tests/test_ironclad_f210_pipeline.py::test_rebalanced_native_mortar_bonus_keeps_mir_anchor",
-                "tests/fixtures/ironclad-f210-upstream-context.json.gz"
+                "tests/fixtures/ironclad-f210-upstream-context.json.gz",
+                "docs/progress.md#protected-ironclad-space-age-upgrade-on-the-minimum-engine"
               ],
-              "remaining_executable_check": "Review consumed-input applicability of any retained actual Ironclad component. If uncovered, use the existing small Base/Space Age Ironclad profiles with exact archives to observe accepted native mortar tuning, one MIR increment and unchanged foreign categories. Host output alone does not prove the earned native effect.",
+              "remaining_executable_check": "Bind actual scoped Base and prepared Space Age ordinary-payment and cold-load results to the final frozen package. Keep original player saves, direct unknown-predecessor refusal and physical vehicle combat outside the established result.",
               "final_candidate_native_verdict": "not-established-by-this-reconciliation"
             }
           },
