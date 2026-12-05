@@ -3,9 +3,11 @@ import importlib.util
 import hashlib
 import json
 import os
+import signal
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 import tempfile
 import unittest
@@ -327,6 +329,159 @@ $q = $env:MIR_TEST_NESTED_PACKAGE | ConvertFrom-Json
             admission, closed = self._admission_rows(result)
             self.assertEqual(admission["current_bytes"], retained)
             self.assertTrue(closed["batch_succeeded"])
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
+    def test_managed_package_guard_death_does_not_admit_overlapping_writer(self):
+        with tempfile.TemporaryDirectory(prefix="mir-package-owner-") as directory:
+            root, script, source, guard = self._managed_package_fixture(directory)
+            original = script.read_text(encoding="utf-8")
+            ready, release, done = (root / name for name in ("ready.json", "release", "done"))
+            needle = "            archive.writestr(member, contents, compresslevel=9)"
+            self.assertEqual(original.count(needle), 1)
+            patch = needle + "\n" + f'''
+            stream.flush()
+            ready = Path({str(ready)!r})
+            if not ready.exists():
+                import time
+                ready.write_text(json.dumps({{"writer": os.getpid(), "guard": os.getppid()}}), encoding="utf-8")
+                deadline = time.monotonic() + 60
+                while not Path({str(release)!r}).exists():
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("owned test writer release")
+                    time.sleep(0.05)
+'''
+            text = original.replace(needle, patch)
+            print_record = "    print(json.dumps(record, indent=2))"
+            self.assertEqual(text.count(print_record), 1)
+            text = text.replace(print_record, f"    Path({str(done)!r}).touch()\n" + print_record)
+            script.write_text(text, encoding="utf-8")
+            first = root / "build/first/test-fixture_0.1.0.zip"
+            record = first.parent / "record.json"
+            second = root / "build/second/test-fixture_0.1.0.zip"
+            lease = root / ".git/mir-development-output.lock"
+            writer_receipt = None
+            command = [sys.executable, "-B", str(script), "--source", str(source), "--output", str(first),
+                       "--record", str(record)]
+            def wait_for(path):
+                deadline = time.monotonic() + 15
+                while not path.exists() and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertTrue(path.exists(), f"Missing owned test signal: {path.name}")
+            with subprocess.Popen(command, cwd=root, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL) as parent:
+                try:
+                    wait_for(ready)
+                    state = json.loads(ready.read_text(encoding="utf-8"))
+                    self.assertIsNone(parent.poll())
+                    self.assertNotIn(state["guard"], (os.getpid(), parent.pid, state["writer"]))
+                    self.assertTrue(first.is_file())
+                    self.assertFalse(done.exists())
+                    # Only the controller of this freshly created isolated
+                    # package process is terminated; the owned writer remains.
+                    os.kill(state["guard"], signal.SIGTERM if os.name == "nt" else signal.SIGKILL)
+                    self.assertNotEqual(parent.wait(timeout=10), 0)
+                    script.write_text(original, encoding="utf-8")
+                    blocked = self._package_cli(script, source, second)
+                    self.assertNotEqual(blocked.returncode, 0, blocked.stdout + blocked.stderr)
+                    self.assertIn("no terminal writer receipt", blocked.stderr)
+                    self.assertFalse(second.exists())
+                    self.assertFalse(done.exists())
+                    batch = json.loads(lease.read_text(encoding="utf-8"))
+                    writer_receipt = lease.parent / f"mir-development-output-{batch['batch_id']}.writer.json"
+                    claim = json.loads(writer_receipt.read_text(encoding="utf-8"))
+                    self.assertEqual(claim["pid"], state["writer"])
+                    self.assertFalse(claim["terminal"])
+                    recovery = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(guard),
+                        "-RepoRoot", str(root), "-Mode", "RecoverOutput", "-OutputPath", str(first),
+                        "-RecoveryBatchId", batch["batch_id"], "-RecoveryReference", "owned test, still live", "-AsJson"],
+                        capture_output=True, text=True, timeout=15)
+                    self.assertNotEqual(recovery.returncode, 0)
+                    self.assertIn("may still be running", recovery.stderr)
+                    self.assertEqual(json.loads(lease.read_text(encoding="utf-8")), batch)
+                finally:
+                    release.touch()
+                    if ready.exists():
+                        wait_for(done)
+                    if parent.poll() is None:
+                        parent.wait(timeout=10)
+            # The orphan may still be reporting stdout after completing the
+            # writes. Wait for the actual terminal writer receipt, not a delay.
+            deadline = time.monotonic() + 15
+            while not json.loads(writer_receipt.read_text(encoding="utf-8"))["terminal"]:
+                self.assertLess(time.monotonic(), deadline, "Missing terminal writer receipt")
+                time.sleep(0.05)
+            with zipfile.ZipFile(first) as archive:
+                self.assertIsNone(archive.testzip())
+            self.assertTrue(record.is_file())
+            incomplete = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(guard),
+                "-RepoRoot", str(root), "-Mode", "AdmitOutput", "-OutputPath", str(second),
+                "-PlannedBytes", "1", "-MaxEntriesPerRoot", "1", "-AsJson"],
+                capture_output=True, text=True, timeout=15)
+            self.assertNotEqual(incomplete.returncode, 0)
+            self.assertIn("cannot be completely accounted for", incomplete.stderr)
+            self.assertEqual(json.loads(lease.read_text(encoding="utf-8")), batch)
+            self.assertFalse(second.exists())
+            recovered = self._package_cli(script, source, second)
+            self.assertEqual(recovered.returncode, 0, recovered.stderr)
+            restored, admission, closed = self._admission_rows(recovered)
+            retained = first.stat().st_size + record.stat().st_size
+            self.assertEqual(restored["kind"], "MIRDevelopmentOutputRecoveryV1")
+            self.assertTrue(restored["terminal_writer_receipt"])
+            self.assertEqual(restored["current_bytes"], retained)
+            self.assertEqual(admission["current_bytes"], retained)
+            self.assertTrue(closed["batch_succeeded"])
+            self.assertEqual(lease.stat().st_size, 0)
+            self.assertFalse(writer_receipt.exists())
+
+    @unittest.skipUnless(shutil.which("pwsh"), "PowerShell 7 is required")
+    def test_managed_package_recovery_revokes_unclaimed_writer(self):
+        with tempfile.TemporaryDirectory(prefix="mir-package-unclaimed-") as directory:
+            root, script, source, guard = self._managed_package_fixture(directory)
+            output = root / "build/late/test-fixture_0.1.0.zip"
+            ready = root / "controller-ready"
+            command = r'''
+$q = $env:MIR_TEST_REQUEST | ConvertFrom-Json
+& $q.guard -RepoRoot $q.root -Mode AdmitOutput -OutputPath $q.output -PlannedBytes 1048576 -ManagedPackageWriter -RunBatch {
+  [IO.File]::WriteAllText($q.ready, 'no writer started')
+  Start-Sleep -Seconds 60
+}
+'''
+            request = json.dumps({"guard": str(guard), "root": str(root), "output": str(output), "ready": str(ready)})
+            with subprocess.Popen(["pwsh", "-NoProfile", "-NonInteractive", "-Command", command],
+                                  env=dict(os.environ, MIR_TEST_REQUEST=request), stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL) as controller:
+                try:
+                    deadline = time.monotonic() + 15
+                    while not ready.exists():
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(0.05)
+                finally:
+                    if controller.poll() is None:
+                        controller.kill()
+                    controller.wait(timeout=10)
+            lease = root / ".git/mir-development-output.lock"
+            batch = json.loads(lease.read_text(encoding="utf-8"))
+            pending = lease.parent / f"mir-development-output-{batch['batch_id']}.pending.json"
+            self.assertTrue(pending.is_file())
+            self.assertFalse(output.exists())
+            refused = self._package_cli(script, source, output)
+            self.assertNotEqual(refused.returncode, 0)
+            recovered = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(guard),
+                "-RepoRoot", str(root), "-Mode", "RecoverOutput", "-OutputPath", str(output),
+                "-RecoveryBatchId", batch["batch_id"], "-RecoveryReference", "owned controller terminated before callback start",
+                "-AsJson"], capture_output=True, text=True, timeout=15)
+            self.assertEqual(recovered.returncode, 0, recovered.stderr)
+            self.assertFalse(pending.exists())
+            self.assertEqual(json.loads(recovered.stdout)["current_bytes"], 0)
+            late = subprocess.run([sys.executable, "-B", "-c",
+                'import runpy,sys;runpy.run_path(sys.argv[1])["_write_admitted_cli"]()', str(script)],
+                env=dict(os.environ, MIR_PACKAGE_GUARD_REQUEST=json.dumps({"primary": str(root)}),
+                         MIR_DEVELOPMENT_OUTPUT_BATCH_ID=batch["batch_id"]), capture_output=True, text=True, timeout=15)
+            self.assertNotEqual(late.returncode, 0)
+            self.assertIn("FileNotFoundError", late.stderr)
+            self.assertFalse(output.exists())
+            self.assertEqual(lease.stat().st_size, 0)
+            self.assertEqual(self._package_cli(script, source, output).returncode, 0)
 
     def test_source_header_is_a_heading_not_an_entry_mention(self):
         source_distribution = current_alias("f210").distribution_version
