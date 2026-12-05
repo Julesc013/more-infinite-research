@@ -1,7 +1,6 @@
 """Independent controls for historical F200 manufacturing research and its admission."""
 import argparse
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 from historical_sources import read_captured_settings, read_published_source
@@ -9,12 +8,13 @@ from repository_paths import reference_path
 import sys
 import unittest
 
+from generator_world import build_generator_world, read_generator_fixture_inputs
 from native_credit_oracle import verified_public_rows
-from worker_storage_recovery_fixture import expected_private_worker_row
-from test_generator import expected_worker_default_split_rows
+from worker_storage_recovery_fixture import expected_private_worker_row, expected_worker_default_split_rows
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
 FACTS_PATH = ROOT / "tests/fixtures/automatic-families-f200-captured-facts.json"
 
 
@@ -47,16 +47,10 @@ def _plain(value):
 
 def _load_generator_harness():
     """Use the existing complete data-final host world, not a name-only mock."""
-    path = ROOT / "tests/test_generator.py"
-    spec = importlib.util.spec_from_file_location("_automatic_family_generator_harness", path)
-    if spec is None or spec.loader is None:
-        raise AssertionError("cannot load the MIR5 Generator host harness")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.build_generator_world(
+    return build_generator_world(
         LuaRuntime, source_root=ROOT / "source",
-        science_sources=module.SCIENCE_SOURCE_ORACLE["profiles"],
-        material_native=module.K2SO_MATERIAL_NATIVE,
+        science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+        material_native=K2SO_MATERIAL_NATIVE,
     )
 
 

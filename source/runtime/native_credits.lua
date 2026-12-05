@@ -12,6 +12,8 @@ local credit_work = require("runtime.native_credit_work")
 local native_queue = require("research.native_research_queue")
 local CREDIT_CONTRACTS = require("research.native_credit_contracts")
 local checkpoint = require("research.worker_storage_checkpoint")
+local q114_reader = target.id == "f210" and require("runtime.prepared_recipe_checkpoint")
+local Q114_PUBLIC = q114_reader and CREDIT_CONTRACTS.q114_old_terms().public
 
 local M = {}
 
@@ -81,6 +83,8 @@ local SIF_RECIPES = next(COLLECTED_BY_MAIN) ~= nil
 local PUBLISHED_BASE_RECIPES = next(COLLECTED_BY_MAIN) ~= nil
   and CREDIT_CONTRACTS.published_beta_base_paid_recipe_sets() or nil
 local pending_active = false
+local q114_handoff_active = false
+local q114_pending_holders = {}
 
 local close = CREDIT_CONTRACTS.close_effect
 
@@ -154,6 +158,7 @@ local function existing_state()
     error("MIR unsupported native credit storage", 2)
   end
   if value.prepared ~= nil and type(value.prepared) ~= "table" then error("MIR unsupported prepared recipe work", 2) end
+  if value.q114_handoff ~= nil and type(value.q114_handoff) ~= "table" then error("MIR unsupported BobTech science handoff", 2) end
   return value
 end
 
@@ -802,23 +807,26 @@ local function unknown_paid_mask(event, force, observation, queued, current, can
   family_failure("unknown first paid mask. " .. recovery .. " [" .. table.concat(fields, " ") .. "]")
 end
 
-local function observe_family_work(force)
+local function observe_family_work(force, extra_id)
   local queue, reason = native_queue.validate(force.research_queue)
   if not queue then family_failure(reason .. "; reload the original save and inputs") end
   local queued = {}
   for _, technology in ipairs(queue) do
     local name = technology.name
-    if COLLECTED_BY_MAIN[name] ~= nil then queued[name] = (queued[name] or 0) + 1 end
+    if COLLECTED_BY_MAIN[name] ~= nil or name == extra_id then queued[name] = (queued[name] or 0) + 1 end
   end
   local current = force.current_research
-  if current and COLLECTED_BY_MAIN[current.name] ~= nil and queued[current.name] == nil then queued[current.name] = 1 end
+  if current and (COLLECTED_BY_MAIN[current.name] ~= nil or current.name == extra_id)
+      and queued[current.name] == nil then queued[current.name] = 1 end
   local work = {}
-  for name in pairs(COLLECTED_BY_MAIN) do
+  local function observe(name)
     local main = force.technologies[name]
     local saved = main and main.saved_progress or 0
     local active = current and current.name == name and force.research_progress or 0
     work[name] = {count=credit_work.invested_count(queued[name] or 0, saved), active=active, saved=saved}
   end
+  for name in pairs(COLLECTED_BY_MAIN) do observe(name) end
+  if extra_id and work[extra_id] == nil then observe(extra_id) end
   return queued, work
 end
 
@@ -1100,8 +1108,22 @@ end
 local function refresh_pending()
   local was_pending = pending_active
   local current = storage and storage[STORAGE_KEY]
+  q114_handoff_active = type(current) == "table" and current.schema == SCHEMA and current.q114_handoff ~= nil
+  q114_pending_holders = {}
   if type(current) == "table" and current.schema == SCHEMA and type(current.forces) == "table" then
     if type(current.prepared) == "table" and next(current.prepared) then
+      if Q114_PUBLIC then
+        for index, held in pairs(current.prepared) do
+          local pending = type(held) == "table" and held[Q114_PUBLIC]
+          if type(pending) == "table" and pending.mode == "q114-old-price" then
+            q114_pending_holders[index] = pending.holder
+          end
+        end
+      end
+      pending_active = true
+      return not was_pending
+    end
+    if q114_handoff_active then
       pending_active = true
       return not was_pending
     end
@@ -1159,6 +1181,13 @@ local function require_held_recipe(force, name, held, finished)
     if holder.level ~= expected or not CREDIT_CONTRACTS.matches_prepared_series(holder, series,
         difficulty and difficulty.technology_price_multiplier) then family_failure("prepared recipe sequence or pricing changed") end
   end
+  if held.mode == "q114-old-price" then
+    if not q114_reader or name ~= Q114_PUBLIC
+        or not series and (holder.level ~= 1 or holder.prototype.level ~= 1 or holder.prototype.max_level ~= 1) then
+      family_failure("prepared BobTech old-price holder is not finite")
+    end
+    q114_reader.require_q114_effects(main.prototype, held.native_effects, family_failure)
+  elseif held.mode ~= nil then family_failure("unsupported prepared recipe settlement mode") end
   local terms = checkpoint.work_terms(holder)
   if #terms ~= #held.terms then family_failure("prepared recipe science changed") end
   for index, value in ipairs(held.terms) do
@@ -1172,11 +1201,36 @@ end
 function M.preflight_family_transition(event, fresh, selected_force, prepared_source, recipe_transfers)
   local current = existing_state()
   local context, plans = legacy_family_context(event), {fixed_credits=M.preflight_fixed_credits(selected_force)}
+  local phase = q114_reader and q114_reader.q114_phase()
+  if current and current.q114_handoff then
+    if phase ~= "current" or fresh or selected_force or recipe_transfers or prepared_source then
+      family_failure("prepared BobTech science requires its current-contract phase before continuing")
+    end
+    plans.q114_current = q114_reader.preflight_q114_current(event, target, current.q114_handoff, family_failure)
+    plans.q114_event = event
+  elseif phase == "old" then
+    if fresh or selected_force or recipe_transfers or prepared_source then
+      family_failure("prepared BobTech old-contract phase requires its original protected upgrade")
+    end
+    plans.q114_old = q114_reader.preflight_q114_old(event, target, family_failure)
+    plans.q114_event = event
+    recipe_transfers = plans.q114_old.transfers
+  elseif phase == "current" then
+    local changes = type(event) == "table" and event.mod_changes
+    local helper = type(changes) == "table" and changes[checkpoint.preparation_mod]
+    if fresh and not selected_force or helper and helper.old_version ~= helper.new_version then
+      family_failure("prepared BobTech current-contract phase requires its frozen handoff")
+    end
+  end
+  if q114_reader and not fresh and not selected_force and not plans.q114_old and not plans.q114_current then
+    q114_reader.preflight_q114_direct(event, target, family_failure)
+  end
   local prepared = prepared_families(prepared_source, context)
   plans.galore_baselines = preflight_galore(context, fresh, selected_force)
   preflight_fixed_offsets(plans.fixed_credits, plans.galore_baselines, fresh == true)
   if next(COLLECTED_BY_MAIN) == nil and (groups == nil or next(groups) == nil)
-      and (not current or current.families == nil) then return plans end
+      and (not current or current.families == nil and current.prepared == nil)
+      and not plans.q114_old and not plans.q114_current then return plans end
   local forces = selected_force and {[selected_force.index]=selected_force} or game and game.forces or {}
   for _, force in pairs(forces) do
     if valid_force(force) then
@@ -1184,9 +1238,17 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
       -- Creation and full reset use the native fresh state, just like the credit ledger below.
       local held = not fresh and current and current.prepared and current.prepared[force.index]
       local transfers = recipe_transfers and recipe_transfers[force.index]
+      local q114_id = Q114_PUBLIC and held and held[Q114_PUBLIC] and Q114_PUBLIC
+      if plans.q114_current then
+        local expected = plans.q114_current.transfers[force.index]
+        local pending = held and held[Q114_PUBLIC]
+        if expected and not q114_reader.matches_q114_held(pending, expected[Q114_PUBLIC]) or not expected and pending then
+          family_failure("prepared BobTech held work differs from its frozen handoff")
+        end
+      end
       validate_records(records)
       local histories = family_histories(not fresh and current or nil, force.index)
-      local queued, work = observe_family_work(force)
+      local queued, work = observe_family_work(force, q114_id)
       if prepared then check_prepared_work(prepared, force, queued, transfers) end
       if transfers then credit_work.prepare_move(force, transfers, family_failure) end
       if held then
@@ -1194,11 +1256,13 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
         for name, pending in pairs(held) do
           require_held_recipe(force, name, pending, false)
           if work[name] == nil or work[name].count ~= 0 then family_failure("held recipe still has an ordinary queue entry") end
-          -- Earlier held records mixed native predecessor and authored successor values.
-          local matches = pending.native_effects and native_effect_change_matches or close
-          for recipe, amount in pairs(pending.native_effects or pending.effects) do
-            local descriptor = COLLECTED_BY_KEY[pending.family .. "\0" .. recipe]
-            if not descriptor or not matches(amount, descriptor.change) then family_failure("held recipe lost an earned effect carrier") end
+          if pending.mode ~= "q114-old-price" then
+            -- Earlier held records mixed native predecessor and authored successor values.
+            local matches = pending.native_effects and native_effect_change_matches or close
+            for recipe, amount in pairs(pending.native_effects or pending.effects) do
+              local descriptor = COLLECTED_BY_KEY[pending.family .. "\0" .. recipe]
+              if not descriptor or not matches(amount, descriptor.change) then family_failure("held recipe lost an earned effect carrier") end
+            end
           end
         end
       end
@@ -1218,7 +1282,7 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
           end
         end
       end
-      local plan = {force=force, work=work, rows={}, retire={}, histories={},
+      local plan = {force=force, work=work, q114_id=q114_id, rows={}, retire={}, histories={},
         prepared_recipe_work=prepared, transfers=transfers, held=held}
       for family in pairs(groups or {}) do plan.histories[family] = {schema=1, recipes={}} end
       for family, history in pairs(histories) do
@@ -1336,7 +1400,10 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
         plan.histories[family].recipes[descriptor.recipe] = true
       end
       for name, transfer in pairs(transfers or {}) do
-        if not transfer.family then family_failure("prepared recipe work has no family credit route for " .. name) end
+        if not transfer.family and not (plans.q114_old and transfer.mode == "q114-old-price"
+            and name == Q114_PUBLIC) then
+          family_failure("prepared recipe work has no family credit route for " .. name)
+        end
       end
       plans[#plans + 1] = plan
     end
@@ -1364,7 +1431,7 @@ local function require_current_family_plan(plan, carriers_applied)
   if next(plan.work) == nil then return end
   local force = plan.force
   if not valid_force(force) then family_failure("force disappeared before application; restore original save and inputs") end
-  local queued, work = observe_family_work(force)
+  local queued, work = observe_family_work(force, plan.q114_id)
   if plan.prepared_recipe_work then check_prepared_work(plan.prepared_recipe_work, force, queued, plan.transfers) end
   for name, expected in pairs(plan.work) do
     local observed = work[name]
@@ -1389,7 +1456,37 @@ local function require_current_family_plans(plans)
   for _, plan in ipairs(plans) do require_current_family_plan(plan) end
 end
 
+local function revalidate_q114_transition(plans)
+  if plans.q114_current then
+    local current = existing_state()
+    if not current or not current.q114_handoff then family_failure("prepared BobTech current-contract handoff disappeared") end
+    plans.q114_current = q114_reader.preflight_q114_current(plans.q114_event, target, current.q114_handoff, family_failure)
+    for _, plan in ipairs(plans) do
+      local expected = plans.q114_current.transfers[plan.force.index]
+      local actual = current.prepared and current.prepared[plan.force.index]
+      local pending = actual and actual[Q114_PUBLIC]
+      if expected and not q114_reader.matches_q114_held(pending, expected[Q114_PUBLIC]) or not expected and pending then
+        family_failure("prepared BobTech held work differs from its frozen handoff")
+      end
+      plan.held = actual
+    end
+    return
+  end
+  if not plans.q114_old then return end
+  local fresh = q114_reader.preflight_q114_old(plans.q114_event, target, family_failure)
+  if not fresh then family_failure("prepared BobTech old-contract phase disappeared") end
+  -- The same complete source observation must still authorize every force.
+  -- Replace the derived transfer with the fresh plan, not stale caller data.
+  for _, plan in ipairs(plans) do
+    local transfer = fresh.transfers[plan.force.index]
+    if transfer then credit_work.prepare_move(plan.force, transfer, family_failure) end
+    plan.transfers = transfer
+  end
+  plans.q114_old = fresh
+end
+
 local function apply_family_plans(plans)
+  revalidate_q114_transition(plans)
   local current
   for _, plan in ipairs(plans) do
     -- Fixed credits and earlier forces can write native carriers after preflight.
@@ -1419,7 +1516,8 @@ local function apply_family_plans(plans)
       for name, transfer in pairs(plan.transfers) do
         require_held_recipe(plan.force, name, transfer, false)
         plan.held[name] = {holder=transfer.holder, level=transfer.level,
-          terms=transfer.terms, family=transfer.family, native_effects=transfer.owed, series=transfer.series}
+          terms=transfer.terms, family=transfer.family, native_effects=transfer.owed or transfer.native_effects,
+          series=transfer.series, mode=transfer.mode}
       end
     end
     if plan.held then
@@ -1428,6 +1526,16 @@ local function apply_family_plans(plans)
     end
     current.forces[plan.force.index], current.families[plan.force.index] = records, plan.histories
   end
+  if plans.q114_old then
+    q114_reader.verify_q114_handoff(plans.q114_old, "old", family_failure)
+    current.q114_handoff = plans.q114_old
+    log("[MIR BobTech preparation] Old-contract handoff verified and frozen.")
+  elseif plans.q114_current then
+    q114_reader.verify_q114_handoff(plans.q114_current, "current", family_failure)
+    current.q114_handoff = nil
+    game.tick_paused = plans.q114_current.source.was_paused
+    log("[MIR BobTech preparation] Current-contract handoff verified.")
+  end
   if current then refresh_pending() end
 end
 
@@ -1435,37 +1543,53 @@ local settling_prepared
 local function finish_prepared_recipe(event, force, held, name, pending)
   if event.by_script ~= false then family_failure("prepared recipe level must finish through native research") end
   local main, holder, continuing = require_held_recipe(force, name, pending, true)
-  local selected = COLLECTED_BY_MAIN[name]
-  local records = records_for(force, false)
-  if not selected or not records then family_failure("prepared recipe completion is missing its credit ledger") end
+  local q114 = pending.mode == "q114-old-price"
+  local selected, records, frame, bonuses
   local offsets = {}
-  for _, observation in ipairs(family_observations(force, selected)) do
-    local descriptor = observation.descriptor
-    local record = records[descriptor.key]
-    if not record or observation.completed ~= pending.level - 1 or record.completed ~= observation.completed
-        or record.offset ~= observation.offset or record.included ~= observation.included
-        or not same_basis(previous_basis(record, observation), observation.basis) then
-      family_failure("ordinary recipe credit changed before prepared completion")
+  if q114 then
+    if q114_reader.q114_phase() ~= "current" then
+      family_failure("prepared BobTech science requires its current-contract phase before ordinary payment")
     end
-    local owed = (pending.native_effects or pending.effects)[descriptor.recipe] ~= nil and 1 or 0
-    local offset = record.offset + owed - (observation.included and 1 or 0)
-    if not integer(offset) or math.abs(offset) >= UINT32_MAX then family_failure("prepared recipe credit exceeds native levels") end
-    offsets[descriptor.key] = offset
+    frame = credit_work.observe_retained_frame(force, family_failure)
+    if frame.levels[name] or not continuing and frame.levels[holder.name] then
+      family_failure("prepared BobTech completed research retained an invalid ordinary or finished holder queue entry")
+    end
+    bonuses = q114_reader.observe_q114_earnings(force, pending.native_effects, family_failure)
+  else
+    selected, records = COLLECTED_BY_MAIN[name], records_for(force, false)
+    if not selected or not records then family_failure("prepared recipe completion is missing its credit ledger") end
+    for _, observation in ipairs(family_observations(force, selected)) do
+      local descriptor = observation.descriptor
+      local record = records[descriptor.key]
+      if not record or observation.completed ~= pending.level - 1 or record.completed ~= observation.completed
+          or record.offset ~= observation.offset or record.included ~= observation.included
+          or not same_basis(previous_basis(record, observation), observation.basis) then
+        family_failure("ordinary recipe credit changed before prepared completion")
+      end
+      local owed = (pending.native_effects or pending.effects)[descriptor.recipe] ~= nil and 1 or 0
+      local offset = record.offset + owed - (observation.included and 1 or 0)
+      if not integer(offset) or math.abs(offset) >= UINT32_MAX then family_failure("prepared recipe credit exceeds native levels") end
+      offsets[descriptor.key] = offset
+    end
   end
   settling_prepared = true
   local ok, message = pcall(function()
     main.level = pending.level + 1
-    local completed = family_observations(force, selected)
-    for _, observation in ipairs(completed) do
-      if observation.completed ~= pending.level then family_failure("prepared recipe level did not advance exactly once") end
-      local offset = offsets[observation.descriptor.key]
-      if offset ~= observation.offset then
-        observation.positive_written, observation.negative_written = write_family_offset(force, observation, offset)
+    if q114 then
+      if main.level ~= pending.level + 1 or main.researched then family_failure("prepared BobTech level did not advance exactly once") end
+    else
+      local completed = family_observations(force, selected)
+      for _, observation in ipairs(completed) do
+        if observation.completed ~= pending.level then family_failure("prepared recipe level did not advance exactly once") end
+        local offset = offsets[observation.descriptor.key]
+        if offset ~= observation.offset then
+          observation.positive_written, observation.negative_written = write_family_offset(force, observation, offset)
+        end
       end
-    end
-    for _, observation in ipairs(completed) do
-      local key = observation.descriptor.key
-      require_family_credit_state(force, observation, offsets[key], observation.positive_written, observation.negative_written)
+      for _, observation in ipairs(completed) do
+        local key = observation.descriptor.key
+        require_family_credit_state(force, observation, offsets[key], observation.positive_written, observation.negative_written)
+      end
     end
     if continuing then
       main.enabled = false
@@ -1473,8 +1597,23 @@ local function finish_prepared_recipe(event, force, held, name, pending)
     else
       holder.enabled = false
       if holder.enabled then family_failure("settled recipe holder did not retire") end
+      if q114 then
+        main.enabled = true
+        if not main.enabled then family_failure("settled BobTech ordinary research did not reopen") end
+      end
     end
-    for key, offset in pairs(offsets) do records[key].offset, records[key].completed = offset, pending.level end
+    if q114 then
+      credit_work.require_retained_frame(force, frame, family_failure)
+      q114_reader.require_q114_effects(main.prototype, pending.native_effects, family_failure)
+      local after = q114_reader.observe_q114_earnings(force, pending.native_effects, family_failure)
+      for recipe, effect in pairs(pending.native_effects) do
+        if not close(after[recipe], bonuses[recipe] + effect) then
+          family_failure("prepared BobTech ordinary payment did not award exactly one native effect: " .. recipe)
+        end
+      end
+    else
+      for key, offset in pairs(offsets) do records[key].offset, records[key].completed = offset, pending.level end
+    end
   end)
   settling_prepared = nil
   if not ok then error(message, 0) end
@@ -1483,7 +1622,7 @@ local function finish_prepared_recipe(event, force, held, name, pending)
     held[name] = nil
     if not next(held) then existing_state().prepared[force.index] = nil end
   end
-  return refresh_pending(), main
+  return refresh_pending(), (not q114 or not continuing) and main or nil
 end
 
 function M.on_research_finished(event)
@@ -1491,6 +1630,9 @@ function M.on_research_finished(event)
   local selected = research and COLLECTED_BY_MAIN[research.name]
   local force = research and research.force
   if pending_active and not settling_prepared and valid_force(force) then
+    if q114_handoff_active then
+      family_failure("prepared BobTech science requires its current-contract phase before ordinary payment")
+    end
     local current = existing_state()
     local held = current and current.prepared and current.prepared[force.index]
     for name, pending in pairs(held or {}) do
@@ -1543,9 +1685,52 @@ function M.on_research_finished(event)
   return refresh_pending()
 end
 
+local function plan_q114_cancellation(force, count)
+  local current = existing_state()
+  local held = current and current.prepared and current.prepared[force.index]
+  local pending = held and held[Q114_PUBLIC]
+  if not pending or pending.mode ~= "q114-old-price" or not integer(count) or count < 0 then
+    family_failure("invalid prepared BobTech cancellation")
+  end
+  local main, holder = require_held_recipe(force, Q114_PUBLIC, pending, false)
+  local remaining = pending.series and pending.series.last - pending.level + 1 or 1
+  if count > remaining then family_failure("prepared BobTech cancellation exceeds the finite quote") end
+  local frame = credit_work.observe_retained_frame(force, family_failure)
+  if frame.levels[Q114_PUBLIC] or not checkpoint.valid_progress(holder.saved_progress) then
+    family_failure("prepared BobTech cancellation has invalid outstanding work")
+  end
+  -- A cancelled entry with native paid progress remains payable. A player may
+  -- requeue the initially authorized finite levels, but never acquire more.
+  -- Only an explicit cancellation leaving no paid or queued work abandons the
+  -- remaining old-price obligation and reopens the public owner without credit.
+  if count == 0 or frame.levels[holder.name] or holder.saved_progress > 0 then return end
+  return {current=current, held=held, pending=pending, main=main, holder=holder, frame=frame,
+    bonuses=q114_reader.observe_q114_earnings(force, pending.native_effects, family_failure)}
+end
+
+local function apply_q114_cancellation(force, plan)
+  local main, holder = require_held_recipe(force, Q114_PUBLIC, plan.pending, false)
+  credit_work.require_retained_frame(force, plan.frame, family_failure)
+  if main ~= plan.main or holder ~= plan.holder or holder.saved_progress ~= 0 then
+    family_failure("prepared BobTech cancellation changed before retirement")
+  end
+  holder.enabled, main.enabled = false, true
+  if holder.enabled or not main.enabled or main.level ~= plan.pending.level or main.researched
+      or main.saved_progress ~= 0 then family_failure("prepared BobTech cancellation did not reopen the ordinary owner") end
+  credit_work.require_retained_frame(force, plan.frame, family_failure)
+  q114_reader.require_q114_earnings(force, plan.bonuses, family_failure)
+  plan.held[Q114_PUBLIC] = nil
+  if not next(plan.held) then plan.current.prepared[force.index] = nil end
+end
+
 function M.on_research_cancelled(event)
   local force, cancelled = event and event.force, event and event.research
   if not pending_active or not valid_force(force) or type(cancelled) ~= "table" then return false end
+  if q114_handoff_active then
+    family_failure("prepared BobTech science requires its current-contract phase before changing research queues")
+  end
+  local holder = q114_pending_holders[force.index]
+  local q114_plan = holder and cancelled[holder] ~= nil and plan_q114_cancellation(force, cancelled[holder])
   local records
   local plans = {}
   for name, count in pairs(cancelled) do
@@ -1564,12 +1749,13 @@ function M.on_research_cancelled(event)
       end
     end
   end
-  if #plans == 0 then return false end
+  if #plans == 0 and not q114_plan then return false end
+  if q114_plan then apply_q114_cancellation(force, q114_plan) end
   for _, plan in ipairs(plans) do
     plan.record.pending = plan.pending
     if plan.pending == 0 then plan.record.payable = plan.record.included end
   end
-  return refresh_pending()
+  return refresh_pending(), q114_plan and q114_plan.main
 end
 
 -- A technology-effects reset does not need to recalculate migration credit.
@@ -1654,6 +1840,7 @@ end
 function M.on_configuration_changed(event, plans)
   plans = plans or M.preflight_family_transition(event)
   require_current_family_plans(plans)
+  revalidate_q114_transition(plans)
   reconcile_all(plans.galore_baselines, plans.fixed_credits)
   apply_family_plans(plans)
 end

@@ -4463,6 +4463,18 @@
           "id": "historical-tin-route-physical-persistence-intents",
           "evidence": "spec/evidence/historical-tin-behavior-intents-aero-r01.json",
           "scope": "Retain Bob-only physical/cap/seeded-state purposes; consolidate combined no-emission diagnostics and separate Angel-only scope. Retire obsolete wrapper mechanics. No new Tin emission,physical result or native migration pass."
+        },
+        {
+          "id": "q113-q114-q117-q118-current-difference-review",
+          "source": "ef8ad4f56c26cda8f8a4159c7669ce93d981af63",
+          "evidence": [
+            "spec/evidence/broad-ecosystem-f210-ea41-public-audit-r01.json.gz",
+            "tests/fixtures/ironclad-f210-upstream-context.json.gz",
+            "tests/fixtures/bob-tech-progression-f210-upstream-context.json.gz",
+            "tests/test_ironclad_f210_pipeline.py",
+            "tests/test_bob_tech_progression_f210_pipeline.py"
+          ],
+          "scope": "The pinned upstream-only host pipelines on the 5.0.43 player source restore the full published mortar continuation in q117 and q118 and all four published native continuation contracts in q113 and q114. The q117 and q113 additional Base science-productivity rows are the explicit MIG-01 F210 Base identity correction, with the COMP-02 lab-input effect collection. The q114 science-productivity effect vector retains all thirteen historical recipes, but its configured prerequisite and cost vectors still omit Advanced Logistic Science Packs. Draft PR 3073 restores that tuple and requires protected paid-work qualification before integration. This resolves the Ironclad data-stage difference and the four BobTech continuation differences. The BobTech science cost, Ironclad useful native effect, other profiles and original reporter applicability remain open."
         }
       ],
       "test_subjects": [
@@ -4470,10 +4482,11 @@
         "production"
       ],
       "remaining_implementation": [
-        "Reconcile the remaining named Angel/BobTech/Ironclad and full-suite semantic differences from the exact EA41/C563 public audits. The central Bob Plates31 Base/16 Space Age construction is accepted at PR1063; full-Bob Base31-row admission is accepted at PR1067 with all four required114-command checks green. Changed-package native qualification remains pending."
+        "Reconcile the remaining named Angel and full-suite semantic differences from the exact EA41/C563 public audits. The individual BobTech q114 science-productivity cost correction is in draft PR 3073 pending paid-work continuity. The q117/q118 Ironclad data-stage difference is mapped in q113-q114-q117-q118-current-difference-review. The central Bob Plates31 Base/16 Space Age construction is accepted at PR1063; full-Bob Base31-row admission is accepted at PR1067 with all four required114-command checks green. Changed-package native qualification remains pending."
       ],
       "remaining_qualification": [
         "Finish affected mixed/dynamic earned MIR overlap boundaries; composed fixed true/false/true and the independent fixed-provider removal/readdition controls already pass.",
+        "Qualify the exact Ironclad q117/q118 useful native mortar effect and source-to-successor state under T02-I03, and the individual BobTech q114 protected historical and existing MIR5 paid-work terms before its cost correction is integrated.",
         "Observe remaining exact admitted integrations and setting interactions; Bob/Angel physical125%/400% recipe-cap output is already qualified at its recorded source.",
         "Complete the explicit named/popular individual and dependency-valid combined campaign above. Current F210 input profiles now pin AAI, six BZ components and combinations, full Py, K2/SE/K2SE, full Bob/Angel and IR4; input availability does not qualify native, gameplay or migration outcomes.",
         "Complete full-suite Py and broad Bob/Angel coverage separately from the existing narrow selections, with actual useful effects and migration/state outcomes.",
@@ -8879,6 +8892,82 @@
         "native_execution": false
       },
       "native_scope": "The earlier Settings, imported client and paired timing results retain their executed packages and profiles. This review covers the tagged fixture intent. Use the exact client and performance evidence for stable qualification."
+    },
+    "tagged_library_host_intent_5039_through_5043": {
+      "reviewed_on": "2026-12-05",
+      "subject": "CONT-10",
+      "tagged_window": "v5.0.39 through v5.0.43",
+      "published_head": "34a372159812d0566b7d045b801f23aea1de367f",
+      "reviewed_against": "ecabd3e7f5956b710d26abd1bfebaa115711c792",
+      "scope": "Compared each consecutive release tag for Library host suites, fixture paths and Library profiles, then read every changed test body. Three host files changed. No Library fixture or profile changed in these tags, and no test declaration was removed from these suites.",
+      "groups": [
+        {
+          "path": "tests/test_library.py",
+          "introduced_in": "v5.0.42",
+          "previous_blob": "907ee661a43e79af8f89cee8b1f5e756c0dd4d0a",
+          "current_blob": "50470b52b4091f489c9bcb90022d23144b031281",
+          "tests": ["test_research_refresh_normalizes_the_query_once", "test_research_refresh_reuses_the_technology_for_an_untranslated_row", "test_research_search_skips_refolding_plain_lowercase_recipe_ids"],
+          "mapping": "Three new controls bound query normalization and per-row technology reads while preserving the field, selection and native or ID fallback captions. Plain lowercase recipe IDs bypass engine refolding, while uppercase queries and non-ASCII recipe IDs still use the native helper. Earlier methods retain their bodies."
+        },
+        {
+          "path": "tests/test_library_model.py",
+          "introduced_in": "v5.0.42",
+          "previous_blob": "d29aee5e2d363b7943bae791c33c585867585f0d",
+          "current_blob": "1296288c62640e38c6cb49129a2821e71309bb2a",
+          "tests": ["test_selected_productivity_details_refresh_live_recipes_without_eager_list_reads"],
+          "mapping": "The prior current-value, saturation, non-mutation and zero eager recipe-read expectations remain. The strengthened control adds zero eager effect reads and one native effect read on each selected detail refresh."
+        },
+        {
+          "path": "tests/test_library_linux_display.py",
+          "introduced_in": "v5.0.41",
+          "previous_blob": "a8f02a9e4f7e5c23a5d62b801ff048680cee54e7",
+          "current_blob": "a1a881162af6498a5950eb6e9b4ee01e0e6a48f1",
+          "tests": ["test_recovery_uses_retained_fixture_and_legacy_plans"],
+          "mapping": "The same retained-plan recovery and ordering check covers nonzero exit and requested TERM. Normal exit asserts no recovery calls. This is private display runner coverage."
+        }
+      ],
+      "host_controls": {
+        "source": "7ac445434efd5311040dfe09e8c6de4a326958cd",
+        "url": "https://github.com/Julesc013/more-infinite-research/actions/runs/47464409139/job/145497895590",
+        "native_execution": false
+      },
+      "native_scope": "Client, cold-load and elapsed performance verdicts keep their original package and execution identities. The test-body comparison adds no native verdict and leaves the broader historical gate open."
+    },
+    "tagged_migration_host_intent_5034_through_5043": {
+      "reviewed_on": "2026-12-05",
+      "subjects": ["CONT-07", "CONT-11"],
+      "tagged_window": "v5.0.34 through v5.0.43",
+      "reviewed_against": "19542ee8f68c8c6dd01d516df5099316e0873774",
+      "scope": "Compared each consecutive tag for the worker history, native family paid-credit and Imersite migration host suites. Read the changed methods and helper changes. Eleven methods were added, six existing methods changed and no methods were removed. One newly added worker merge method was strengthened in the next tag and the credit method was strengthened twice.",
+      "groups": [
+        {
+          "path": "tests/test_worker_storage_history.py",
+          "blobs": {"v5.0.34": "ceadc2a590d6c856cd1ddf00b2a383cf2f4ff240", "v5.0.35": "ef0739f60e83059da4f401615e1b2c4feefda0ec", "v5.0.36": "7193ec06f10b18f69ca23849eb9a4d0758b5f028", "v5.0.37": "aa16a7a7a652b4eb9f980e31cab029ec43caba9c", "v5.0.43": "4f30e1532bfb37a214a82977864f0b15b1ce1233"},
+          "routes": [
+            {"tag": "v5.0.35", "methods": ["test_provider_force_merge_retires_the_source_and_keeps_the_destination", "test_provider_force_reset_retires_only_work_actually_reset", "test_provider_reset_requires_the_same_force_and_no_surviving_credit", "test_provider_return_after_explicit_force_reset_preserves_the_other_force", "test_provider_return_retains_work_waiting_for_a_provider_prerequisite", "test_provider_return_revalidates_archived_and_reset_forces_before_their_writes"], "mapping": "The reset helper covers the provider tiers, clearing queue and progress. Existing admission and revalidation remain, with a second parked force and checks that the surviving destination and untouched force retain research at the original price and fraction. Merge and reset retire only the affected records, and retained live work refuses retirement."},
+            {"tag": "v5.0.36", "methods": ["test_destroyed_parked_provider_record_can_be_replaced_by_a_new_removal_checkpoint", "test_destroyed_parked_provider_record_refuses_live_reused_or_malformed_identity", "test_provider_removal_after_an_earlier_merge_preserves_the_surviving_force", "test_published_5035_refuses_the_destroyed_parked_provider_record", "test_prepared_removal_refuses_changed_source_or_surviving_native_work", "test_provider_force_merge_retires_the_source_and_keeps_the_destination"], "mapping": "The exact published 5.0.35 module exposes the stale destroyed-source refusal. The replacement path preserves the live destination and rejects living, recycled, mixed, malformed and changed-setting records without writes. The extended removal fixture preserves the prior provider obligations through the merge and guards private flags on both modern targets. The merge test verifies the source owner record is retired as well."},
+            {"tag": "v5.0.37", "methods": ["test_configuration_preserves_jointly_disabled_uninvested_worker_and_unrelated_work", "test_disabled_successor_requires_matching_public_flag_and_configuration_context"], "mapping": "The jointly disabled owner and public alias retain their flags and related research while a configuration change establishes ownership. Destination-only disablement, paid debit, foreign ownership and ordinary events oppose that admission without writes."},
+            {"tag": "v5.0.43", "methods": ["test_mir_upgrade_resettles_an_unpaid_owned_public_alias", "test_unpaid_public_alias_refuses_a_paid_debit_or_foreign_retirement"], "mapping": "An existing MIR retirement right permits a re-enabled unpaid public alias to settle without queue, progress or ownership writes. A paid debit and foreign retirement right still refuse, and repeated configuration is idempotent."}
+          ],
+          "native_evidence": ["docs/progress.md#ferrum-provider-work-through-force-reset-and-merge", "docs/progress.md#corrected-preparation-of-the-earlier-merged-save", "docs/progress.md#discovery-tree-upgrade-and-foreign-research-on-factorio-2124", "docs/progress.md#mir-5043-hotfix-qualification"]
+        },
+        {
+          "path": "tests/test_native_family_paid_credits.py",
+          "blobs": {"v5.0.34": "ec2b46e434997b63a27df5b15d079769ef5f2413", "v5.0.39": "7c8d321316a0b0f80bbad12c867fa43775cee7d3", "v5.0.40": "4e6ea808a618ad1d247271240fcd7e7b6ef24598"},
+          "methods": ["test_prepared_changed_price_finishes_one_old_level_and_credits_the_old_mask"],
+          "mapping": "The existing nine cases remain. The 5.0.39 extension opposes dropping or reordering unrelated queue followers during source retirement. The 5.0.40 extension also opposes advancing the unrelated active level and switching the active identity after a progress write. The fixture verifies the adversarial write boundary is reached and the rejected transfer leaves no committed paid-credit or preparation record.",
+          "native_evidence": ["docs/progress.md#prepared-recipe-queue-qualification-for-5039"]
+        },
+        {
+          "path": "tests/test_k2_imersite_migration.py",
+          "blobs": {"v5.0.34": "7da05ee774d9a0dff37ded238c4bb900e3f903c1", "v5.0.41": "0661281c80ebd75e1c697d61e3707ea5e305d3c4"},
+          "methods": ["test_foreign_active_level_change_refuses_handoff"],
+          "mapping": "A same-name foreign queue head changes level after either the queue or progress setter. The attempted handoff refuses, restores the original force frame and leaves the record empty. Redo with the original active identity succeeds at the original entitlement and active fraction.",
+          "native_evidence": ["docs/progress.md#imersite-active-level-handoff-after-5040"]
+        }
+      ],
+      "host_controls": {"source": "121eacf5764ae57372fecc33f143431eb5ac696d", "url": "https://github.com/Julesc013/more-infinite-research/actions/runs/47466392056/job/145504454636", "native_execution": false},
+      "native_scope": "The linked native comparisons retain their executed identities and profiles. This review reconciles the tagged host-test changes, including opposing and older-failure controls. Further historical groups and exact stable-candidate verification remain open."
     },
     "replacement_525_native_evidence": {
       "reviewed_on": "2026-11-26",

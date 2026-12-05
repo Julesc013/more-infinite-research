@@ -5,6 +5,7 @@ param(
   [ValidateSet('Report','Hook','AdmitOutput')][string]$Mode = 'Report',
   [switch]$AsJson,
   [string]$OutputPath = '',
+  [string[]]$AdditionalOutputPaths = @(),
   [ValidateRange(0, [long]::MaxValue)][long]$PlannedBytes = 0,
   [ValidateRange(0, [long]::MaxValue)][long]$OutstandingBytes = 0,
   [scriptblock]$RunBatch,
@@ -223,12 +224,41 @@ if ($Mode -eq 'AdmitOutput') {
     throw 'Output admission covers paths under the primary checkout build or dist directory.'
   }
   $directory = Join-Path $repo $kind
-  if ($relative -eq $kind) { throw 'Name a specific output inside the allocated directory.' }
-  for ($path = $target; -not $path.Equals($repo, $comparison); $path = [IO.Path]::GetDirectoryName($path)) {
-    if (Test-Path -LiteralPath $path) {
-      $item = Get-Item -LiteralPath $path -Force
-      if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Output path contains a reparse point.' }
+  $targets = @($target) + @($AdditionalOutputPaths | ForEach-Object { [IO.Path]::GetFullPath($_, $repo) })
+  function Get-MIROutputExistingPath([string]$Output) {
+    $relative = [IO.Path]::GetRelativePath($repo, $Output)
+    $allocation = ($relative -split '[\\/]')[0]
+    if (-not $allocation.Equals($kind, $comparison)) { throw 'All outputs must use the same primary allocation.' }
+    if ($relative.Equals($allocation, $comparison)) { throw 'Name a specific output inside the allocated directory.' }
+    $nearest = $null
+    for ($path = $Output; -not $path.Equals($repo, $comparison); $path = [IO.Path]::GetDirectoryName($path)) {
+      $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+      if ($null -ne $item) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Output path contains a reparse point.' }
+        if (-not $path.Equals($Output, $comparison) -and -not $item.PSIsContainer) { throw "Output parent is not a directory: $path" }
+        if ($null -eq $nearest) { $nearest = $path }
+      }
     }
+    if ($null -eq $nearest) { $nearest = $repo }
+    return $nearest
+  }
+  function Get-MIROutputMount([string]$Path) {
+    $mount = @(& findmnt -T $Path -n -o ID,MAJ:MIN)
+    if ($LASTEXITCODE -ne 0 -or $mount.Count -ne 1 -or [string]::IsNullOrWhiteSpace([string]$mount[0])) {
+      throw "Cannot identify output mount for $Path"
+    }
+    return ([string]$mount[0]).Trim()
+  }
+  function Confirm-MIROutputLocations {
+    $allocationPath = if (Test-Path -LiteralPath $directory -PathType Container) { $directory } else { $repo }
+    $mountIdentity = if ($IsLinux) { Get-MIROutputMount $allocationPath } else { $null }
+    foreach ($output in $targets) {
+      $nearest = Get-MIROutputExistingPath $output
+      if ($IsLinux -and (Get-MIROutputMount $nearest) -cne $mountIdentity) {
+        throw "Output is on a different mount from its allocation: $output"
+      }
+    }
+    return $mountIdentity
   }
 
   $lock = $null
@@ -243,6 +273,7 @@ if ($Mode -eq 'AdmitOutput') {
       }
       $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
     }
+    $admittedMount = Confirm-MIROutputLocations
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $usage = Get-MIRDevelopmentHealthBoundedDirectorySize -Root $directory -Stopwatch $clock -MaxMilliseconds ($MaxScanSeconds * 1000) -MaxEntries $MaxEntriesPerRoot
     if (-not $usage.complete -or $usage.reparse_points_skipped) { throw "Cannot admit output with incomplete allocation accounting in $directory ($($usage.limit))." }
@@ -255,30 +286,39 @@ if ($Mode -eq 'AdmitOutput') {
     if (-not (Test-Path -LiteralPath $drivePath)) { $drivePath = $repo }
     $available = [IO.DriveInfo]::new($drivePath).AvailableFreeSpace
     if ($required + $MinimumFreeMiB * 1MB -gt $available) { throw 'Output would use the filesystem reserve.' }
-    $admission = [pscustomobject]@{ kind='MIRDevelopmentOutputAdmissionV1'; output=$target; planned_bytes=$PlannedBytes;
+    $admission = [pscustomobject]@{ kind='MIRDevelopmentOutputAdmissionV1'; output=$target; outputs=$targets; planned_bytes=$PlannedBytes;
       reserved_bytes=$OutstandingBytes; current_bytes=$usage.bytes; allocation_bytes=$allocation; free_bytes=$available }
     if ($AsJson) { $admission | ConvertTo-Json -Compress } else { $admission }
     if ($RunBatch) {
       $batchError = $null
-      try { & $RunBatch } catch { $batchError = $_ }
-      $clock.Restart()
-      $after = Get-MIRDevelopmentHealthBoundedDirectorySize -Root $directory -Stopwatch $clock -MaxMilliseconds ($MaxScanSeconds * 1000) -MaxEntries $MaxEntriesPerRoot
-      $closeoutError = $null
-      $growth = [Math]::Max(0L, $after.bytes - $usage.bytes)
-      $freeAfter = [IO.DriveInfo]::new($drivePath).AvailableFreeSpace
-      if (-not $after.complete -or $after.reparse_points_skipped) {
-        $closeoutError = "Output closeout could not account for the allocated directory ($($after.limit))."
-      } elseif ($growth -gt $PlannedBytes -or ([decimal]$after.bytes + $OutstandingBytes) -gt $allocation -or
-          $freeAfter -lt ($MinimumFreeMiB * 1MB)) {
-        $closeoutError = "Output exceeded its admission. Growth $growth bytes, allowance $PlannedBytes, used $($after.bytes), allocation $allocation, free $freeAfter."
+      $batchCompleted = $false
+      try {
+        & $RunBatch
+        $batchCompleted = $true
+      } catch { $batchError = $_ }
+      finally {
+        $clock.Restart()
+        $after = Get-MIRDevelopmentHealthBoundedDirectorySize -Root $directory -Stopwatch $clock -MaxMilliseconds ($MaxScanSeconds * 1000) -MaxEntries $MaxEntriesPerRoot
+        $closeoutError = $null
+        $growth = [Math]::Max(0L, $after.bytes - $usage.bytes)
+        $freeAfter = [IO.DriveInfo]::new($drivePath).AvailableFreeSpace
+        try {
+          if ((Confirm-MIROutputLocations) -cne $admittedMount) { throw 'Output mount changed after admission.' }
+        } catch { $closeoutError = $_.Exception.Message }
+        if (-not $after.complete -or $after.reparse_points_skipped) {
+          $closeoutError = "Output closeout could not account for the allocated directory ($($after.limit))."
+        } elseif ($growth -gt $PlannedBytes -or ([decimal]$after.bytes + $OutstandingBytes) -gt $allocation -or
+            $freeAfter -lt ([decimal]$OutstandingBytes + $MinimumFreeMiB * 1MB)) {
+          $closeoutError = "Output exceeded its admission. Growth $growth bytes, allowance $PlannedBytes, used $($after.bytes), allocation $allocation, reserved $OutstandingBytes, free $freeAfter."
+        }
+        if ($closeoutError) {
+          if ($batchError) { throw [InvalidOperationException]::new($closeoutError, $batchError.Exception) }
+          throw $closeoutError
+        }
+        $closed = [pscustomobject]@{ kind='MIRDevelopmentOutputCloseoutV1'; output=$target; outputs=$targets; growth_bytes=$growth;
+          allocation_bytes=$allocation; current_bytes=$after.bytes; reserved_bytes=$OutstandingBytes; free_bytes=$freeAfter; batch_succeeded=$batchCompleted }
+        if ($AsJson) { $closed | ConvertTo-Json -Compress } else { $closed }
       }
-      if ($closeoutError) {
-        if ($batchError) { throw [InvalidOperationException]::new($closeoutError, $batchError.Exception) }
-        throw $closeoutError
-      }
-      $closed = [pscustomobject]@{ kind='MIRDevelopmentOutputCloseoutV1'; output=$target; growth_bytes=$growth;
-        allocation_bytes=$allocation; current_bytes=$after.bytes; free_bytes=$freeAfter; batch_succeeded=($null -eq $batchError) }
-      if ($AsJson) { $closed | ConvertTo-Json -Compress } else { $closed }
       if ($batchError) { throw $batchError }
     }
   } finally {

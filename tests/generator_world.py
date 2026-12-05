@@ -1,5 +1,81 @@
 """Explicit data-stage Lua worlds; assertions and frozen expectations stay with tests."""
+import json
 from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def _current_k2so_material_facts(material_facts):
+    """Return only named raw rows independently captured for the three additions."""
+    current = material_facts["current_no_mir_native"]
+    recipe_rows = {}
+    for row in current["recipes"]:
+        name = row["recipe"]
+        if (row["enabled"] is not False or row["allow_productivity"] is not True
+                or row["ignored_by_productivity"] != {
+                    "present_on_recipe": False,
+                    "present_on_ingredients": [False] * len(row["ingredients"]),
+                    "present_on_products": [False] * len(row["products"]),
+                }
+                or row["probability"] != {
+                    "present_on_recipe": False,
+                    "present_on_ingredients": [False] * len(row["ingredients"]),
+                    "present_on_products": [False] * len(row["products"]),
+                }
+                or row["shared_probability"] != {
+                    "present_on_recipe": False,
+                    "present_on_ingredients": [False] * len(row["ingredients"]),
+                    "present_on_products": [False] * len(row["products"]),
+                }
+                or row["independent_probability"] != {
+                    "present_on_recipe": False,
+                    "present_on_ingredients": [False] * len(row["ingredients"]),
+                    "present_on_products": [False] * len(row["products"]),
+                }
+                or row["extra_count_fraction"] != {
+                    "present_on_recipe": False,
+                    "present_on_ingredients": [False] * len(row["ingredients"]),
+                    "present_on_products": [False] * len(row["products"]),
+                }):
+            raise AssertionError(f"invalid captured K2SO material recipe facts: {name}")
+        recipe_rows[name] = {
+            "enabled": row["enabled"],
+            "allow_productivity": row["allow_productivity"],
+            "ingredients": row["ingredients"],
+            "results": row["products"],
+        }
+    owner_rows = {}
+    for row in current["owners"]:
+        if len(row["relevant_effects"]) != 1:
+            raise AssertionError(f"invalid captured K2SO material owner facts: {row['technology']}")
+        owner_rows[row["technology"]] = {"effects": row["relevant_effects"]}
+    icons = {}
+    for row in current["items"]:
+        if row["icon_size"] != {"present": False, "value": None}:
+            raise AssertionError(f"unexpected native item icon_size: {row['item']}")
+        icons[row["item"]] = row["icon"]
+    return {"recipe": recipe_rows, "technology": owner_rows, "icons": icons}
+
+
+def read_generator_fixture_inputs():
+    """Read independent captured inputs without loading executable tests."""
+    science = json.loads(
+        (ROOT / "tests/fixtures/science-source-native-oracle.json").read_text(encoding="utf-8")
+    )
+    material = json.loads(
+        (ROOT / "spec/inventory/k2so-material-facts.json").read_text(encoding="utf-8")
+    )
+    return science, _current_k2so_material_facts(material)
+
+
+def plain_lua(value):
+    if not hasattr(value, "items"):
+        return value
+    items = dict(value.items())
+    numeric = sorted(key for key in items if isinstance(key, int))
+    if len(numeric) == len(items) and numeric == list(range(1, len(items) + 1)):
+        return [plain_lua(items[index]) for index in numeric]
+    return {key: plain_lua(item) for key, item in items.items()}
 
 
 def lua_table(lua, value):
