@@ -4,6 +4,13 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.44] - 2026-12-05
+
+### Bugfixes
+
+- Fix the Extended Angels startup crash on Factorio 2.1 and apply tungsten carbide and copper-tungsten productivity to its replacement recipes.
+- Retain the existing research prerequisites, costs and paid progress when switching these recipe providers.
+
 ## [5.0.43] - 2026-12-05
 
 ### Bugfixes
