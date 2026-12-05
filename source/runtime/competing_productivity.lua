@@ -7,6 +7,7 @@
 -- research entry.
 local caps = require("runtime.caps")
 local binding = require("compatibility.competing_productivity")
+local native_queue = require("research.native_research_queue")
 local target = require("platform.target")
 local retired = require("runtime.catalogue").competing_retirements()
 local effective = require("runtime.configuration")
@@ -118,22 +119,30 @@ local function runtime_replacements_admitted(force, item)
 end
 
 local function queued_names(force)
-  local names = {}
+  local queue = native_queue.validate(force.research_queue)
+  if not queue then return nil end
   local current = force.current_research
-  if current and type(current.name) == "string" then names[current.name] = true end
-  local queue = force.research_queue
-  if type(queue) == "table" then
-    for _, value in ipairs(queue) do
-      if value and type(value.name) == "string" then names[value.name] = true end
-    end
+  local current_name = current and current.name or nil
+  if (current and (type(current_name) ~= "string" or current_name == ""))
+      or (current and (not queue[1] or queue[1].name ~= current_name))
+      or (not current and #queue > 0) then
+    return nil
+  end
+  local names = {}
+  if current then names[current_name] = true end
+  for _, value in ipairs(queue) do
+    local name = value and value.name
+    if type(name) ~= "string" or name == "" then return nil end
+    names[name] = true
   end
   return names
 end
 
 local function can_retire_unearned(technology, item, queued)
-  return item.initial_retirement == true and technology.enabled == true
-    and technology.level == item.first_level and technology.researched ~= true
-    and (technology.saved_progress == nil or technology.saved_progress == 0)
+  local saved = technology.saved_progress
+  return type(queued) == "table" and item.initial_retirement == true and technology.enabled == true
+    and technology.level == item.first_level and technology.researched == false
+    and type(saved) == "number" and saved == 0
     and queued[item.id] ~= true
 end
 

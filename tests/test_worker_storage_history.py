@@ -621,7 +621,8 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           suspended.technologies[CANONICAL].saved_progress=.27
           history.prepare(nil);local f=suspended
           assert(history.resume(f,nil))
-          assert(f.current_research.name==OTHER and f.research_progress==.42 and f.research_queue[2].name==ID)
+          assert(f.current_research.name==OTHER and f.current_research.level==1
+            and f.research_progress==.42 and f.research_queue[2].name==ID)
           assert(f.technologies[ID].saved_progress==.27)
         ''')
 
@@ -640,7 +641,7 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
         ''')
 
     def test_resume_refuses_when_native_readback_loses_parked_or_active_work(self):
-        for operator in ("parked", "active"):
+        for operator in ("parked", "active", "active-level"):
             with self.subTest(operator=operator):
                 self.setUp()
                 self.lua.globals().lost_work = operator
@@ -654,6 +655,9 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
                   frame.__newindex=function(o,k,v)
                     write_force(o,k,lost_work=="active" and k=="research_progress" and 0 or v)
                     if lost_work=="parked" and k=="research_queue" then write_holder(holder,"saved_progress",0) end
+                    if lost_work=="active-level" and k=="research_progress" then
+                      f.technologies[OTHER].level=2
+                    end
                   end
                   tech.__newindex=function(o,k,v)
                     write_holder(o,k,lost_work=="parked" and k=="saved_progress" and 0 or v)
@@ -664,6 +668,9 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
                   assert(tostring(message):find("reload the original protected save COPY",1,true))
                   assert(storage.mir_worker_storage_route==record and record.forces[3].pending and #messages==0)
                   assert(f.research_queue[1].name==OTHER and f.research_queue[2]==holder)
+                  if lost_work=="active-level" then
+                    assert(f.current_research.level==2 and f.research_progress==.42 and holder.saved_progress==.27)
+                  end
                 ''')
 
     def test_resume_command_requires_an_existing_explicit_force(self):
@@ -1056,10 +1063,16 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           assert(writes==0 and #suspended.research_queue==1 and suspended.research_progress==.42)
           assert(#messages==1 and messages[1]:find("prerequisite",1,true))
           holder.prerequisites.foundation.researched=true
+          suspended.technologies[OTHER].level=nil
           assert(pcall(history.command,{parameter="resume suspended"},nil))
-          assert(suspended.research_queue[1].name==OTHER and suspended.research_queue[2].name==ID)
+          assert(writes==0 and #suspended.research_queue==1 and suspended.research_progress==.42)
+          assert(#messages==2 and messages[2]:find("cannot observe resumed research level",1,true))
+          suspended.technologies[OTHER].level=1
+          assert(pcall(history.command,{parameter="resume suspended"},nil))
+          assert(suspended.research_queue[1].name==OTHER and suspended.research_queue[2].name==ID
+            and suspended.current_research.level==1)
           assert(suspended.research_progress==.42 and holder.saved_progress==.27)
-          assert(suspended.worker_robots_storage_bonus==6 and #messages==2)
+          assert(suspended.worker_robots_storage_bonus==6 and #messages==3)
         ''')
 
     def test_multiple_queue_occurrences_authorize_only_their_actual_count(self):
@@ -4292,6 +4305,8 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
 
     def test_resuming_parked_provider_work_checks_native_flags_and_archived_content(self):
         for change, reason in (
+            ('local technology=force.technologies[OTHER]; technology.level=technology.level+1',
+             'resumed provider queue changed native work'),
             ('local technology=force.technologies[tier5]; technology.visible_when_disabled=not technology.visible_when_disabled',
              'resumed provider technology changed'),
             ('pending.technologies[tier5].visible=not pending.technologies[tier5].visible',

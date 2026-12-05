@@ -1369,6 +1369,16 @@ local function same_queue_work(expected, observed)
     and equal_plain(expected.queue, observed.queue) and equal_plain(expected.queued_saved, observed.queued_saved)
 end
 
+-- Resumption does not authorize advancing the planned active level, even
+-- when queue order and the active fraction survive a native callback.
+local function resumed_head_level(force, expected)
+  if not expected.current then return nil end
+  local technology = force.technologies[expected.current]
+  local level = technology and technology.level
+  if not integer(level) then recover_error("cannot observe resumed research level: " .. expected.current) end
+  return level
+end
+
 local function frame_values(frame, queue_frame)
   local values = technology_values(frame)
   queue_frame = queue_frame or frame
@@ -3733,12 +3743,15 @@ local function resume(force, route, before_apply)
     expected.saved_progress = 0
   end
   expected.queued_saved[recovery.id] = expected.saved_progress
+  local level = resumed_head_level(force, expected)
   local bonus = native_bonus(force)
   if before_apply then before_apply() end
   assign_queue(force, expected, expected.queue)
   local settled = prepared_current(state, fact(route))[position]
+  local current = force.current_research
   if storage[KEY] ~= state or not settled or settled.force ~= force or settled.record ~= record
       or not same_queue_work(expected, settled.frame) or native_bonus(force) ~= bonus
+      or (current and current.level) ~= level
       or not equal_plain(technology_values(expected), technology_values(settled.frame)) then
     recover_error("resumed worker queue changed native work; reload the original copy")
   end
@@ -3939,6 +3952,7 @@ local function resume_provider_queue(force, route, before_apply)
   local plan, problem = provider_queue.plan_resume(force.technologies, live, pending, frames)
   if not plan then recover_error(problem) end
   if plan.waiting then return false, plan.waiting end
+  local level = resumed_head_level(force, plan.queue)
   local bonus = native_bonus(force)
   -- Queue setters can run callbacks. Keep the admitted archive separate from
   -- the live row we will retire after observing the complete native result.
@@ -3947,7 +3961,9 @@ local function resume_provider_queue(force, route, before_apply)
   for name, frame in pairs(frames) do frame.technology.enabled = admitted.technologies[name].enabled end
   assign_queue(force, plan.queue)
   local settled = snapshot(force, recovery.id)
-  if not same_queue_work(plan.queue, settled) or native_bonus(force) ~= bonus then
+  local current = force.current_research
+  if not same_queue_work(plan.queue, settled) or native_bonus(force) ~= bonus
+      or (current and current.level) ~= level then
     recover_error("resumed provider queue changed native work; reload the original copy")
   end
   for name, previous in pairs(admitted.technologies) do
