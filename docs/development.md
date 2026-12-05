@@ -103,6 +103,8 @@ Run local batches that write under the primary checkout's `build` or `dist` thro
 
 Finish each job by verifying custody of its required inputs, results and failure evidence, then removing its disposable copies and temporary staging on every machine that wrote them. Keep a verified retained copy with a locator for any recorded path that moved. After reviewed merge and exact remote readback, remove completed clean disposable worktrees after preserving their unique ignored outputs and authored commits. Retain dirty work and active inputs. Give interrupted or unique work an explicit preservation disposition and preserve original receipts with their original paths.
 
+When a later replay consumes a generated save, read the saved ZIP back from its retained archive, check the ZIP integrity and compare its bytes with the recorded SHA-256 before retiring the execution copy. Use the retained member as the input to the later replay.
+
 On Linux, the storage optimizer previews eligible duplicates. Its hardlink conversion requires enforced file sharing to protect the retained source during replacement. Use the existing verified job cleanup for disposable Linux outputs. [Storage optimizer](../tools/commands/workspace/Optimize-MIRArtifactStorage.ps1)
 
 Preview `tools/commands/workspace/Remove-MIRStaleArtifacts.ps1` for stale typed output and apply it to the verified disposable scope. `-MaxPlanEntries` bounds the number of artifact candidates. `-MaxTrackedReferenceMatches` independently bounds the reference scan, and an incomplete scan protects the affected artifacts. Report what was removed, any retained locations and the actual free-space change on each affected volume.
