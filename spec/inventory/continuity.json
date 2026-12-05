@@ -4463,6 +4463,18 @@
           "id": "historical-tin-route-physical-persistence-intents",
           "evidence": "spec/evidence/historical-tin-behavior-intents-aero-r01.json",
           "scope": "Retain Bob-only physical/cap/seeded-state purposes; consolidate combined no-emission diagnostics and separate Angel-only scope. Retire obsolete wrapper mechanics. No new Tin emission,physical result or native migration pass."
+        },
+        {
+          "id": "q113-q114-q117-q118-current-difference-review",
+          "source": "ef8ad4f56c26cda8f8a4159c7669ce93d981af63",
+          "evidence": [
+            "spec/evidence/broad-ecosystem-f210-ea41-public-audit-r01.json.gz",
+            "tests/fixtures/ironclad-f210-upstream-context.json.gz",
+            "tests/fixtures/bob-tech-progression-f210-upstream-context.json.gz",
+            "tests/test_ironclad_f210_pipeline.py",
+            "tests/test_bob_tech_progression_f210_pipeline.py"
+          ],
+          "scope": "The pinned upstream-only host pipelines on the 5.0.43 player source restore the full published mortar continuation in q117 and q118 and all four published native continuation contracts in q113 and q114. The q117 and q113 additional Base science-productivity rows are the explicit MIG-01 F210 Base identity correction, with the COMP-02 lab-input effect collection. The q114 science-productivity effect vector retains all thirteen historical recipes, but its configured prerequisite and cost vectors still omit Advanced Logistic Science Packs. Draft PR 3073 restores that tuple and requires protected paid-work qualification before integration. This resolves the Ironclad data-stage difference and the four BobTech continuation differences. The BobTech science cost, Ironclad useful native effect, other profiles and original reporter applicability remain open."
         }
       ],
       "test_subjects": [
@@ -4470,10 +4482,11 @@
         "production"
       ],
       "remaining_implementation": [
-        "Reconcile the remaining named Angel/BobTech/Ironclad and full-suite semantic differences from the exact EA41/C563 public audits. The central Bob Plates31 Base/16 Space Age construction is accepted at PR1063; full-Bob Base31-row admission is accepted at PR1067 with all four required114-command checks green. Changed-package native qualification remains pending."
+        "Reconcile the remaining named Angel and full-suite semantic differences from the exact EA41/C563 public audits. The individual BobTech q114 science-productivity cost correction is in draft PR 3073 pending paid-work continuity. The q117/q118 Ironclad data-stage difference is mapped in q113-q114-q117-q118-current-difference-review. The central Bob Plates31 Base/16 Space Age construction is accepted at PR1063; full-Bob Base31-row admission is accepted at PR1067 with all four required114-command checks green. Changed-package native qualification remains pending."
       ],
       "remaining_qualification": [
         "Finish affected mixed/dynamic earned MIR overlap boundaries; composed fixed true/false/true and the independent fixed-provider removal/readdition controls already pass.",
+        "Qualify the exact Ironclad q117/q118 useful native mortar effect and source-to-successor state under T02-I03, and the individual BobTech q114 protected historical and existing MIR5 paid-work terms before its cost correction is integrated.",
         "Observe remaining exact admitted integrations and setting interactions; Bob/Angel physical125%/400% recipe-cap output is already qualified at its recorded source.",
         "Complete the explicit named/popular individual and dependency-valid combined campaign above. Current F210 input profiles now pin AAI, six BZ components and combinations, full Py, K2/SE/K2SE, full Bob/Angel and IR4; input availability does not qualify native, gameplay or migration outcomes.",
         "Complete full-suite Py and broad Bob/Angel coverage separately from the existing narrow selections, with actual useful effects and migration/state outcomes.",
