@@ -10,8 +10,7 @@ from historical_sources import MIR5_SETTINGS_CAPTURE, read_captured_source, read
 from repository_paths import reference_path
 import sys
 import unittest
-from worker_storage_recovery_fixture import expected_private_worker_row
-from test_generator import expected_worker_default_split_rows
+from worker_storage_recovery_fixture import expected_private_worker_row, expected_worker_default_split_rows
 
 from native_credit_oracle import (
     current_native_credit_rows as native_credit_carrier_rows,
