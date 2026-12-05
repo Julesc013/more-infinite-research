@@ -120,6 +120,8 @@ class PackTests(unittest.TestCase):
                 "compatibility/ironclad.lua",
                 "compatibility/bob_angel_f210_profile.lua",
                 "compatibility/modern_catalogue/bob_angel_f210.lua",
+                "compatibility/modern_catalogue/extended_angels.lua",
+                "compatibility/ordinary_rows.lua",
                 "research/bob_plates_materials.lua",
                 "research/bob_core_materials.lua",
                 "compatibility/bob_warfare_profile.lua",

@@ -668,7 +668,8 @@ function M.preflight_recipe_patches(selection, raw)
     require("compatibility.modern_catalogue.angel_f210").preflight(raw, selection.angel_f210_profile)
   end
   if selection.bob_angel_f210_profile ~= nil then
-    require("compatibility.modern_catalogue.bob_angel_f210").preflight(raw, selection.bob_angel_f210_profile)
+    require("compatibility.modern_catalogue.bob_angel_f210").preflight(raw, selection.bob_angel_f210_profile,
+      nil, selection.bob_angel_f210_delta)
   end
   if selection.bob_angel_f200_combined ~= nil then
     require("compatibility.modern_catalogue.bob_angel_f200_combined").preflight(raw)
