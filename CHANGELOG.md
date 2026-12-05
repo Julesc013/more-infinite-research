@@ -4,6 +4,14 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.46] - 2026-12-06
+
+### Bugfixes
+
+- Restore the Advanced Logistic Science Pack in Bob's Technology Space Age Science productivity research on Factorio 2.1.
+- Preserve already-invested twelve-pack levels at their original price during prepared upgrades, including cancelled or parked work; resume ordinary thirteen-pack research after settlement.
+- Automate local preparation for affected saves and verify the recovered configuration without requiring a save upload.
+
 ## [5.0.45] - 2026-12-05
 
 ### Bugfixes

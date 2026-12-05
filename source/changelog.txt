@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.46
+Date: 2026-12-06
+
+  Bugfixes:
+
+    - Restore the Advanced Logistic Science Pack in Bob's Technology Space Age Science productivity research on Factorio 2.1.
+    - Preserve already-invested twelve-pack levels at their original price during prepared upgrades, including cancelled or parked
+      work; resume ordinary thirteen-pack research after settlement.
+    - Automate local preparation for affected saves and verify the recovered configuration without requiring a save upload.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.45
 Date: 2026-12-05
 
