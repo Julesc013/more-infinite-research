@@ -439,6 +439,55 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
             and state.prepared[1][id]==held and forces[1].research_queue[3]==first and forces[1].research_progress==.42)
           ok,message=pcall(native_credits.preflight_family_transition,{})
           assert(not ok and tostring(message):find("current-contract phase",1,true) and state.q114_handoff)
+          -- A separately versioned helper changes only the public science
+          -- declaration. Reload the runtime with the persisted old handoff.
+          marker.q114_phase="current";active[helper]="0.1.1"
+          local current_event={mod_startup_settings_changed=false,mod_changes={
+            [helper]={old_version="0.1.0",new_version="0.1.1"}}}
+          runtime_started=false
+          reader=assert(loadfile(recipe_checkpoint_path,"t",env))()
+          native_credits=assert(loadfile(native_credits_path,"t",env))()
+          runtime_started=true;native_credits.on_load()
+          local function current_plan()return native_credits.preflight_family_transition(current_event)end
+          local function remains_frozen()
+            assert(state.q114_handoff and env.game.tick_paused and state.prepared[1][id]==held)
+            assert(forces[1].research_queue[1]==first and forces[1].research_queue[3]==first and forces[1].research_progress==.42)
+            assert(forces[2].research_queue[2]==second and second.saved_progress==.27 and single.saved_progress==.33)
+          end
+          local function current_opponent(set,undo,diagnostic)
+            set();local passed,reason=pcall(current_plan);undo()
+            assert(not passed and tostring(reason):find(diagnostic,1,true),tostring(reason));remains_frozen()
+          end
+          ok,message=pcall(current_plan)
+          assert(not ok and tostring(message):find("missing the advanced pack",1,true));remains_frozen()
+          local current_ingredients={}
+          for _,ingredient in ipairs(ingredients)do current_ingredients[#current_ingredients+1]=ingredient end
+          current_ingredients[#current_ingredients+1]={name="bob-advanced-logistic-science-pack",amount=1}
+          prototype.research_unit_ingredients=current_ingredients
+          for _,f in ipairs(forces)do f.technologies[id].research_unit_ingredients=current_ingredients end
+          current_opponent(function()current_event.mod_changes[helper].old_version="0.0.9"end,
+            function()current_event.mod_changes[helper].old_version="0.1.0"end,"does not match the frozen")
+          current_opponent(function()env.game.tick=102 end,function()env.game.tick=100 end,"does not match the frozen")
+          current_opponent(function()foreign.level=8 end,function()foreign.level=7 end,"queue or progress changed")
+          current_opponent(function()exported[1].count=3 end,function()exported[1].count=2 end,"phase quote changed")
+          current_opponent(function()held.level=3 end,function()held.level=2 end,"held work differs")
+          local current_admission=current_plan()
+          local prior_bonus=recipe.productivity_bonus;recipe.productivity_bonus=0
+          ok,message=pcall(native_credits.on_configuration_changed,current_event,current_admission)
+          assert(not ok and tostring(message):find("earned bonuses changed",1,true));recipe.productivity_bonus=prior_bonus
+          remains_frozen()
+          native_credits.on_configuration_changed(current_event,current_plan())
+          assert(not state.q114_handoff and not env.game.tick_paused and native_credits.needs_research_events())
+          assert(state.prepared[1][id]==held and first.research_unit_ingredients==ingredients and #ingredients==12
+            and #forces[1].technologies[id].research_unit_ingredients==13)
+          assert(forces[1].research_queue[1]==first and forces[1].research_queue[3]==first and forces[1].research_progress==.42
+            and foreign.level==7 and foreign.saved_progress==.125 and second.saved_progress==.27 and single.saved_progress==.33)
+          native_credits.on_configuration_changed({mod_changes={}})
+          assert(state.prepared[1][id]==held and not state.q114_handoff)
+          forces[1].technologies[first.name]=nil
+          ok,message=pcall(native_credits.preflight_family_transition,{mod_changes={}})
+          assert(not ok and tostring(message):find("Keep the preparation mod installed",1,true),tostring(message))
+          forces[1].technologies[first.name]=first
         """, (ROOT / "source/research/worker_storage_checkpoint.lua").as_posix(),
             (ROOT / "source/research/native_credit_contracts.lua").as_posix(),
             (ROOT / "tools/worker_storage_preparation.lua").as_posix(),
