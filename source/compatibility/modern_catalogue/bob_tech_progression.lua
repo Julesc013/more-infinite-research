@@ -6,6 +6,14 @@ local ALIEN = {"bob-alien-science-pack", "bob-alien-science-pack-blue", "bob-ali
   "bob-alien-science-pack-orange", "bob-alien-science-pack-purple", "bob-alien-science-pack-red",
   "bob-alien-science-pack-yellow", "bob-science-pack-gold"}
 
+-- Retain the published individual BobTech Space Age research cost while
+-- leaving science-pack producer effects with the normal lab-input collector.
+M.space_age_definition_delta = {
+  definition_overrides = {
+    research_science_pack_productivity = {science="science_bob_core_science_pack_productivity"},
+  },
+}
+
 function M.select(active)
   if target.id ~= "f210" or type(active) ~= "table" or active.bobtech == nil
       or active.angelssmelting ~= nil or active.Krastorio2 ~= nil or active["space-exploration"] ~= nil

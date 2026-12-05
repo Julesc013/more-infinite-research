@@ -844,6 +844,9 @@ function M.select(active_mods, raw, withheld)
     and active_mods.bobplates ~= nil and active_mods.bobrevamp ~= nil
     and require("compatibility.bob_productivity").select(active_mods) or nil
   local bob_angel_f210 = M.bob_angel_f210_profile(active_mods)
+  local bob_tech = not bob_angel_f210 and target.id == "f210" and type(active_mods) == "table" and active_mods.bobtech ~= nil
+    and require("compatibility.modern_catalogue.bob_tech_progression") or nil
+  local bob_tech_progression = bob_tech and bob_tech.select(active_mods) or nil
   if bob_angel_f210 then
     -- The combined capture has its own finite outputs.  It never composes a
     -- sparse Bob Plates, pure Angel, or BobTech material body by accident.
@@ -904,7 +907,12 @@ function M.select(active_mods, raw, withheld)
   local bob_angel = M.is_bob_angel(active_mods)
   if bob_angel then apply_bob_angel(definitions); profile = "bob-angel-f200" end
   local bob_core, bob_core_delta = M.is_bob_core(active_mods), nil
-  if bob_core then bob_core_delta = apply_bob_core(definitions); profile = "bob-core-f210" end
+  if bob_core then
+    bob_core_delta = apply_bob_core(definitions)
+    profile = "bob-core-f210"
+  elseif bob_tech_progression == "space-age" then
+    apply_authored_definitions(definitions, bob_tech.space_age_definition_delta)
+  end
   if py.coal then
     definitions, replacement_product_target_families, excluded_product_target_recipes = apply_py_coal(definitions)
     profile = "py-coal-f200"
@@ -1057,8 +1065,7 @@ function M.select(active_mods, raw, withheld)
   return {profile = profile, definitions = supported_definitions(definitions), continuations = continuations,
     external_continuations = external_continuations,
     worker_storage = next(worker_storage) ~= nil and worker_storage or nil,
-    bob_tech_progression = not bob_angel_f210 and target.id == "f210" and type(active_mods) == "table" and active_mods.bobtech ~= nil
-      and require("compatibility.modern_catalogue.bob_tech_progression").select(active_mods) or nil,
+    bob_tech_progression = bob_tech_progression,
     native_owners = M.native_owners(active_mods), recipe_patches = recipe_patches,
     k2_imersite = k2so and k2so.imersite or false, sif_retained = sif_retained, native_paid = native_paid,
     k2_imersite_carriers = target.id == "f210" and k2_base,

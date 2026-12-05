@@ -69,6 +69,42 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
                     self.assertEqual(pipeline._technology_contract(published),
                                      pipeline._technology_contract(emitted[name]), (case, name))
 
+    def test_science_productivity_retains_the_individual_bobtech_space_age_cost(self):
+        # The independent EA41 q114 published audit records the configured
+        # Space Age tuple. The Base q113 omission was replaced by the authored
+        # six-pack Base family, with eligible lab-input effects collected separately.
+        base_packs = ["automation-science-pack", "logistic-science-pack", "chemical-science-pack",
+                      "production-science-pack", "military-science-pack", "utility-science-pack"]
+        advanced = "bob-advanced-logistic-science-pack"
+        space_age_packs = base_packs + ["space-science-pack", "agricultural-science-pack",
+            "metallurgic-science-pack", "electromagnetic-science-pack", "cryogenic-science-pack",
+            "promethium-science-pack", advanced]
+        identity = "recipe-prod-research_science_pack_productivity-1"
+        for case, packs, producer_packs in (("q113", base_packs, base_packs + [advanced]),
+                                             ("q114", space_age_packs, space_age_packs)):
+            with self.subTest(case=case):
+                lua, error = self.stage(case)
+                self.assertIsNone(error)
+                row = from_lua(lua, lua.globals().emitted)[identity]
+                self.assertEqual({"count_formula": "8000*2^(L-1)", "time": 120,
+                                  "ingredients": [[name, 1] for name in packs]}, row["unit"])
+                self.assertEqual(packs, row["prerequisites"])
+                self.assertCountEqual([{"type": "change-recipe-productivity", "recipe": name, "change": .1}
+                                       for name in producer_packs], row["effects"])
+
+        # The historical cost tuple must not replace collection of other lab-input producers.
+        extra = "mir-fixture-extra-science-pack"
+        raw = deepcopy(self.context["cases"]["q114"]["raw"])
+        raw["item"][extra] = {"name": extra, "type": "item"}
+        raw["recipe"][extra] = deepcopy(raw["recipe"]["automation-science-pack"])
+        raw["recipe"][extra].update(name=extra, results=[{"type": "item", "name": extra, "amount": 1}])
+        raw["lab"]["lab"]["inputs"].append(extra)
+        lua, error = self.stage("q114", raw=raw)
+        self.assertIsNone(error)
+        row = from_lua(lua, lua.globals().emitted)[identity]
+        self.assertEqual([[name, 1] for name in space_age_packs], row["unit"]["ingredients"])
+        self.assertIn({"type": "change-recipe-productivity", "recipe": extra, "change": .1}, row["effects"])
+
     def test_configured_time_cost_and_effect_preserve_the_native_science_choice(self):
         for case in ("q005", "q113", "q114"):
             with self.subTest(case=case):
