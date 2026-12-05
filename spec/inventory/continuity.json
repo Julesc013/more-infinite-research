@@ -4484,6 +4484,24 @@
             "docs/progress.md#protected-ironclad-space-age-upgrade-on-the-minimum-engine"
           ],
           "scope": "The q114 paid-work correction shipped in published 5.0.46 after its exact version-bound preparation. q117 Base published .46 passed actual ordinary mortar research and protected continuity on Factorio 2.1.23. q118 source passed, direct .46 refused before writes for unknown historical add-on, and the existing witnessed preparation corrected by #3108 admitted the exact protected source into private 5.0.21047. All four old worker forces were independently observed uninvested, preserved through preparation, ordinary lab payment and two completed-save cold loads. Native Ironclad effect and paid terms are qualified for these scoped inputs; appropriate final release/stable applicability, original reports, other profiles and unprepared direct refusal remain distinct."
+        },
+        {
+          "id": "ea41-c563-missing-semantic-row-current-host-reconciliation",
+          "source": "54da69ea9b4ab0024717615f32c16321a59aad37",
+          "evidence": [
+            "spec/evidence/broad-ecosystem-f210-ea41-public-audit-r01.json.gz",
+            "spec/evidence/broad-ecosystem-f210-c563-public-audit-r01.json.gz",
+            "tests/test_py_f210_pipeline.py",
+            "tests/test_angel_f210_pipeline.py",
+            "tests/test_bob_plates_f210_pipeline.py",
+            "tests/test_bob_plates_full_base_f210_pipeline.py",
+            "tests/test_bob_warfare_f210_pipeline.py",
+            "tests/test_bob_productivity_f210_pipeline.py",
+            "tests/test_bob_angel_f210_pipeline.py",
+            "tests/test_bob_tech_progression_f210_pipeline.py",
+            "tests/test_ironclad_f210_pipeline.py"
+          ],
+          "scope": "The exact two historical audits contain 204 distinct profile/name pairs classified missing or semantic behavior/contract difference (exclude added-by-candidate and presentation/effect-order-only rows), across 16 cases. The current independent upstream-only host pipelines and separate published expectations cover all 193 pairs in q001/q003 (28/34), q005/q006 (37/4), q007/q008 (8/7), q009/q010 (13/11), q083/q084 (2/2), q097/q098 (31/16); q010 carbon has the dedicated exact two-effect test and Py batteries preserves the disabled saved identity. q113/q114 (4/5) and q117/q118 (1/1) are covered by the preceding continuation and scoped native records. Exact host job 145820294161 on checked 894525a3, player tree cc5608f7d662368e85a37d502c144e2a1d56ea0f identical to merged dev, passed the named full data-stage and opposing controls. This reconciles the observed named missing/semantic source differences, not all native or gameplay outcomes. Retain all original audit results, intentional additions and presentation/order differences; full-suite physical, paid migration, current integration/profile interactions and final candidate applicability remain open."
         }
       ],
       "test_subjects": [
@@ -4491,7 +4509,7 @@
         "production"
       ],
       "remaining_implementation": [
-        "Reconcile the remaining named Angel and full-suite semantic differences from the exact EA41/C563 public audits. The individual BobTech q114 science-productivity cost correction shipped in 5.0.46 with paid-work continuity. The q117/q118 Ironclad data-stage difference and scoped native continuity are mapped in q113-q114-q117-q118-current-difference-review and q114-published-and-q117-q118-native-continuity. The central Bob Plates31 Base/16 Space Age construction is accepted at PR1063; full-Bob Base31-row admission is accepted at PR1067 with all four required114-command checks green. Changed-package native qualification remains pending."
+        "The 204 distinct missing/semantic profile/name pairs from the exact EA41/C563 audits now have independent current host pipeline or scoped native coverage in ea41-c563-missing-semantic-row-current-host-reconciliation and the preceding q114/q117/q118 records. No residual unreviewed source identity or semantic row is identified in those two historical audit sets. Continue implementation for any demonstrated remaining exact native/profile divergence; do not treat host coverage as full-suite physical, paid-work or stable acceptance."
       ],
       "remaining_qualification": [
         "Finish affected mixed/dynamic earned MIR overlap boundaries; composed fixed true/false/true and the independent fixed-provider removal/readdition controls already pass.",
@@ -8613,7 +8631,7 @@
     ],
     "scope": "Reconcile this named science-binding delta explicitly. Older broad comparisons retain their exact predecessor/package/source scope; reuse requires a reviewed unaffected-input argument, not relabelling as4.7.3 execution."
   },
-  "current_delivery_progress": "docs/progress.md#published-5034-beta",
+  "current_delivery_progress": "docs/progress.md#published-5046-beta",
   "current_candidate": {
     "status": "retained-historical-checkpoint",
     "source": "0b20bc472562ee22cb32393afab29f2a43c0c8ec",
