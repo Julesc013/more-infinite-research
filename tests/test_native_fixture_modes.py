@@ -187,7 +187,7 @@ foreach($mode in @('valid','no-explicit-inputs','missing-path','missing-hash','d
  if($accepted-and($selected.SettingsMode-cne'File'-or$selected.SettingsSha256-cne$hash-or$selected.SettingsPath-cne$file)){throw 'selected settings changed'}
 }
 $source=[IO.File]::ReadAllText($env:MIR_TEST_RUNNER)
-foreach($binding in @('$selectedSettings=Get-FixtureSettingsArguments', '$activationArguments.SettingsPath=$selectedSettings.SettingsPath', '$activationArguments.SettingsSha256=$selectedSettings.SettingsSha256')){
+foreach($binding in @('$selectedSettings=Get-FixtureSettingsArguments', '$activationArguments.SettingsPath=$selectedSettings.SettingsPath', '$activationArguments.SettingsSha256=$selectedSettings.SettingsSha256', '[AllowNull()][IO.FileStream]$LibraryLock=$null', 'SettingsMode=''Defaults'';LibraryLock=$LibraryLock}', '$activation=Start-MIRLibraryActivation @activationArguments')){
  if(-not$source.Contains($binding)){throw 'actual activation bypasses admitted settings'}
 }
 'PASS explicit settings guard and activation binding'
