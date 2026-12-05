@@ -105,6 +105,69 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
         self.assertEqual([[name, 1] for name in space_age_packs], row["unit"]["ingredients"])
         self.assertIn({"type": "change-recipe-productivity", "recipe": extra, "change": .1}, row["effects"])
 
+    def test_q114_predecessor_terms_holder_is_effectless_and_scoped(self):
+        public = "recipe-prod-research_science_pack_productivity-1"
+        holder = "mir-bobtech-science-productivity-old-terms-1"
+        # Historical twelve-pack input is an independent literal, not sliced
+        # from the successor's output or read from the holder declaration.
+        packs = ["automation-science-pack", "logistic-science-pack", "chemical-science-pack",
+                 "production-science-pack", "military-science-pack", "utility-science-pack",
+                 "space-science-pack", "agricultural-science-pack", "metallurgic-science-pack",
+                 "electromagnetic-science-pack", "cryogenic-science-pack", "promethium-science-pack"]
+        for case in ("q005", "q113", "q114"):
+            with self.subTest(case=case):
+                lua, error = self.stage(case)
+                self.assertIsNone(error)
+                rows = from_lua(lua, lua.globals().emitted)
+                if case != "q114":
+                    self.assertNotIn(holder, rows)
+                    continue
+                old = rows[holder]
+                self.assertEqual({"count_formula": "8000*2^(L-1)", "time": 120,
+                                  "ingredients": [[name, 1] for name in packs]}, old["unit"])
+                self.assertEqual(packs, old["prerequisites"])
+                self.assertFalse(old["enabled"])
+                self.assertFalse(old["visible_when_disabled"])
+                self.assertTrue(old["upgrade"])
+                self.assertEqual(rows[public]["max_level"], old["max_level"])
+                self.assertFalse(old.get("effects"))
+                self.assertEqual(13, len(rows[public]["effects"]))
+
+        lua, error = self.stage("q114", startup={
+            "ips-cost-base-research_science_pack_productivity": 9000,
+            "ips-cost-growth-research_science_pack_productivity": 3,
+            "ips-research-time-research_science_pack_productivity": 45})
+        self.assertIsNone(error)
+        rows = from_lua(lua, lua.globals().emitted)
+        self.assertEqual("9000*3^(L-1)", rows[holder]["unit"]["count_formula"])
+        self.assertEqual(45, rows[holder]["unit"]["time"])
+        self.assertEqual([[name, 1] for name in packs], rows[holder]["unit"]["ingredients"])
+        self.assertEqual(rows[public]["unit"]["count_formula"], rows[holder]["unit"]["count_formula"])
+
+    def test_q114_holder_does_not_authorize_unrecognised_terms(self):
+        lua, error = self.stage("q114")
+        self.assertIsNone(error)
+        lua.execute('''
+          local contracts = require("research.native_credit_contracts")
+          local public = emitted["recipe-prod-research_science_pack_productivity-1"]
+          for _, change in ipairs({
+            function(row) row.unit.ingredients[1][2] = 2 end,
+            function(row) row.unit.ingredients[2][1] = row.unit.ingredients[1][1] end,
+            function(row) row.prerequisites[#row.prerequisites + 1] = "foreign-research" end,
+          }) do
+            local row = {name=public.name, unit={count_formula=public.unit.count_formula,
+              time=public.unit.time, ingredients={}}, prerequisites={}}
+            for index, ingredient in ipairs(public.unit.ingredients) do
+              row.unit.ingredients[index] = {ingredient[1], ingredient[2]}
+            end
+            for index, prerequisite in ipairs(public.prerequisites) do row.prerequisites[index] = prerequisite end
+            change(row)
+            local rows = {row}
+            contracts.append_q114_old_terms(rows)
+            assert(#rows == 1, "unrecognised current price authorized a historical holder")
+          end
+        ''')
+
     def test_configured_time_cost_and_effect_preserve_the_native_science_choice(self):
         for case in ("q005", "q113", "q114"):
             with self.subTest(case=case):

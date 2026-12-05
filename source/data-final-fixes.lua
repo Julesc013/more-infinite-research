@@ -458,6 +458,9 @@ end
 
 local recipe_preparation = mods["mir-worker-storage-preparation"] == "0.1.0"
   and data.raw["mod-data"] and data.raw["mod-data"]["mir-prepared-recipe-work"]
+if modern_selection and modern_selection.bob_tech_progression == "space-age" and not modern_selection.bob_core then
+  require("research.native_credit_contracts").append_q114_old_terms(technologies)
+end
 if recipe_preparation and require("platform.target").id == "f200"
     and require("research.worker_storage_checkpoint").legacy_recipe_profile(mods) then
   require("research.native_credit_contracts").append_prepared_work(technologies, recipe_preparation.data.quotes)

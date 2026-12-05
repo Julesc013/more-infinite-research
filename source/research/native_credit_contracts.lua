@@ -60,6 +60,56 @@ function M.paid_family_ids()
   return out
 end
 
+-- The individual BobTech Space Age MIR5 releases through 5.0.44 paid these
+-- twelve packs for the public science family.  This historical identity is
+-- separate from the five collected recipe-credit masks above.
+local Q114_PUBLIC = "recipe-prod-research_science_pack_productivity-1"
+local Q114_HOLDER = "mir-bobtech-science-productivity-old-terms-1"
+local Q114_ADVANCED = "bob-advanced-logistic-science-pack"
+local Q114_OLD_PACKS = {"automation-science-pack", "logistic-science-pack", "chemical-science-pack",
+  "production-science-pack", "military-science-pack", "utility-science-pack", "space-science-pack",
+  "agricultural-science-pack", "metallurgic-science-pack", "electromagnetic-science-pack",
+  "cryogenic-science-pack", "promethium-science-pack"}
+
+function M.q114_old_terms()
+  local packs = {}
+  for index, name in ipairs(Q114_OLD_PACKS) do packs[index] = name end
+  return {public=Q114_PUBLIC, holder=Q114_HOLDER, advanced=Q114_ADVANCED, packs=packs}
+end
+
+-- Construct one effectless, disabled native holder from the admitted current
+-- price configuration.  An unrecognised prototype is not historical authority.
+-- Runtime still has to admit and bound each force's actual outstanding work.
+function M.append_q114_old_terms(technologies)
+  local source
+  for _, technology in ipairs(technologies) do
+    if technology.name == Q114_PUBLIC then source = technology; break end
+  end
+  if not source or not source.unit or type(source.unit.count_formula) ~= "string" then return end
+  local ingredients, prerequisites = {}, {}
+  for _, name in ipairs(Q114_OLD_PACKS) do ingredients[name], prerequisites[name] = true, true end
+  ingredients[Q114_ADVANCED], prerequisites[Q114_ADVANCED] = true, true
+  for _, row in ipairs(source.unit.ingredients or {}) do
+    if row[2] ~= 1 or not ingredients[row[1]] then return end
+    ingredients[row[1]] = nil
+  end
+  for _, name in ipairs(source.prerequisites or {}) do
+    if not prerequisites[name] then return end
+    prerequisites[name] = nil
+  end
+  if next(ingredients) or next(prerequisites) then return end
+  local old_ingredients, old_prerequisites = {}, {}
+  for index, name in ipairs(Q114_OLD_PACKS) do
+    old_ingredients[index], old_prerequisites[index] = {name, 1}, name
+  end
+  technologies[#technologies + 1] = {type="technology", name=Q114_HOLDER,
+    enabled=false, visible_when_disabled=false, upgrade=true, max_level=source.max_level,
+    ignore_tech_cost_multiplier=source.ignore_tech_cost_multiplier, prerequisites=old_prerequisites,
+    icon=source.icon, icons=source.icons, icon_size=source.icon_size,
+    localised_name=source.localised_name, localised_description=source.localised_description,
+    unit={count_formula=source.unit.count_formula, time=source.unit.time, ingredients=old_ingredients}}
+end
+
 function M.paid_family_terms(prototype)
   local formula, energy = prototype.research_unit_count_formula, prototype.research_unit_energy
   local ingredients, ignore_price = prototype.research_unit_ingredients, prototype.ignore_tech_cost_multiplier
