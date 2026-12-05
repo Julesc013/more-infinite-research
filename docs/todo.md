@@ -42,6 +42,8 @@ The current [Library diagnostic and final scoring assignment](#stable-preparatio
 
 After the active q114 assignment closes, select the smallest decisive native gap for the next candidate. The q117/q118 Ironclad actual useful-effect/ordinary-payment replay has its exact provider input; keep it next among independent parity checks rather than duplicate an active native reservation. The actual-owner Discovery Tree preparation boundary, original-report applicability, and final edition/performance/determinism binding remain stable obligations; new API breadth and optional file reorganization are not automatic release vetoes.
 
+The maintainer also requests an English-only visual review of published 5.0.45, covering all Library tabs and subviews (Research, Queue, Availability, Settings and Help), selected/detail/search/empty states, profile/export controls, resized views and the scrolled native startup, map and player settings. Retain dozens of distinct actual PNGs with engine, package, locale, resolution and hashes, rather than duplicate whole graphical-run archives. Use existing English captures for immediate review and the next available isolated graphical session for uncovered views; do not interrupt the active preservation job or treat this design review as a replacement for a stable UI gate.
+
 ### Black Glass preparation custody
 
 The 5.0.33 upgrade tests use Gunmetal. Retain the [Windows Foundry preparation inputs](progress.md#local-preparation-of-the-protected-foundry-save), including the protected save, original mod archives and admission receipt, as compatibility evidence.
