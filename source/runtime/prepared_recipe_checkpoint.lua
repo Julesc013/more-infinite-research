@@ -93,12 +93,19 @@ function M.require_q114_effects(prototype, expected, fail)
   if not next(effects) or not same_values(effects, expected) then fail("prepared BobTech recipe effects changed") end
 end
 
-function M.require_q114_earnings(force, expected, fail)
+function M.observe_q114_earnings(force, recipes, fail)
   local bonuses = {}
-  for recipe in pairs(expected) do
+  for recipe in pairs(recipes) do
     bonuses[recipe] = force.recipes[recipe] and force.recipes[recipe].productivity_bonus
-    if type(bonuses[recipe]) ~= "number" then fail("prepared BobTech recipe bonus is unavailable") end
+    if type(bonuses[recipe]) ~= "number" or not (bonuses[recipe] > -math.huge and bonuses[recipe] < math.huge) then
+      fail("prepared BobTech recipe bonus is unavailable")
+    end
   end
+  return bonuses
+end
+
+function M.require_q114_earnings(force, expected, fail)
+  local bonuses = M.observe_q114_earnings(force, expected, fail)
   if not same_values(bonuses, expected) then fail("prepared BobTech earned bonuses changed on " .. force.name) end
 end
 

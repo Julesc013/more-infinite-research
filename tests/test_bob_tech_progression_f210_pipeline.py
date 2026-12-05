@@ -488,6 +488,88 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
           ok,message=pcall(native_credits.preflight_family_transition,{mod_changes={}})
           assert(not ok and tostring(message):find("Keep the preparation mod installed",1,true),tostring(message))
           forces[1].technologies[first.name]=first
+          -- The independent native double applies the authored .1 recipe
+          -- effects when an infinite public level is advanced by the engine.
+          local fault=false
+          local function native_public(f)
+            local main=f.technologies[id];local level=main.level;main.level=nil
+            setmetatable(main,{__index=function(_,key)if key=="level" then return level end end,
+              __newindex=function(self,key,value)
+                if key=="level" then
+                  local delta=value-level;level=value
+                  self.research_unit_count=8000*2^(level-1)
+                  for _,effect in ipairs(effects)do
+                    local r=f.recipes[effect.recipe];r.productivity_bonus=r.productivity_bonus+delta*.1
+                  end
+                  if fault then foreign.level=8 end
+                else rawset(self,key,value)end
+              end})
+            return main
+          end
+          local main1,main2,main4=native_public(forces[1]),native_public(forces[2]),native_public(forces[4])
+          local function award_amount(f,initial,amount)
+            for _,effect in ipairs(effects)do
+              assert(math.abs(f.recipes[effect.recipe].productivity_bonus-initial[effect.recipe]-amount)<1e-9)
+            end
+          end
+          local function native_complete(f,h,continuing,next_queue,progress)
+            if continuing then h.level=h.level+1;h.research_unit_count=h.research_unit_count*2 else h.researched=true end
+            h.saved_progress=0;f.research_queue=next_queue;f.research_progress=progress or 0
+          end
+          ok,message=pcall(native_credits.on_research_finished,{research=first,by_script=true})
+          assert(not ok and tostring(message):find("must finish through native research",1,true) and main1.level==2)
+          native_complete(forces[1],first,true,{foreign.name,first.name},.125);foreign.saved_progress=0
+          fault=true;ok,message=pcall(native_credits.on_research_finished,{research=first,by_script=false})
+          assert(not ok and tostring(message):find("native current research changed",1,true)
+            and state.prepared[1][id].level==2 and main1.level==3)
+          -- A post-write mismatch requires reloading the protected input. The
+          -- host double restores that original frame to exercise the successor.
+          fault=false;main1.level=2;foreign.level=7;main1.enabled=false
+          local _,restored=native_credits.on_research_finished{research=first,by_script=false}
+          assert(restored==nil and main1.level==3 and not main1.enabled and first.enabled
+            and state.prepared[1][id].level==3 and forces[1].research_queue[1]==foreign
+            and forces[1].research_queue[2]==first and forces[1].research_progress==.125)
+          award_amount(forces[1],a.q114.bonuses,.1)
+          native_complete(forces[1],first,false,{})
+          _,restored=native_credits.on_research_finished{research=first,by_script=false}
+          assert(restored==main1 and main1.level==4 and main1.enabled and not first.enabled and not state.prepared[1])
+          award_amount(forces[1],a.q114.bonuses,.2)
+          assert(not native_credits.on_research_finished{research=first,by_script=false} and main1.level==4)
+          -- Native cancellation retains a parked partial. After ordinary
+          -- payment, abandoning the remaining zero-progress entry gives no
+          -- second effect and reopens the thirteen-pack public level.
+          local foreign2=forces[2].technologies[foreign.name]
+          forces[2].research_queue={foreign2.name};forces[2].research_progress=.125
+          assert(not native_credits.on_research_cancelled{force=forces[2],research={[second.name]=2}})
+          assert(state.prepared[2][id] and second.saved_progress==.27 and not main2.enabled)
+          forces[2].research_queue={second.name};forces[2].research_progress=.27
+          native_complete(forces[2],second,true,{})
+          native_credits.on_research_finished{research=second,by_script=false}
+          assert(main2.level==3 and not main2.enabled and state.prepared[2][id].level==3)
+          forces[2].research_queue={second.name};forces[2].research_queue={}
+          _,restored=native_credits.on_research_cancelled{force=forces[2],research={[second.name]=1}}
+          assert(restored==main2 and main2.level==3 and main2.enabled and not second.enabled and not state.prepared[2])
+          award_amount(forces[2],b.q114.bonuses,.1)
+          forces[4].research_queue={single.name};forces[4].research_progress=.33
+          native_complete(forces[4],single,false,{})
+          _,restored=native_credits.on_research_finished{research=single,by_script=false}
+          assert(restored==main4 and main4.level==3 and main4.enabled and not single.enabled and not state.prepared[4])
+          award_amount(forces[4],saved.forces[4].q114.bonuses,.1)
+          assert(not next(state.prepared) and not native_credits.needs_research_events())
+          -- The helper is now removable; ordinary current terms and earned
+          -- effects survive the subsequent configuration and cold binding.
+          for _,quote in ipairs(exported)do
+            forces[quote.force].technologies[contracts.prepared_work_id(id,quote.force,quote.count and 2)]=nil
+          end
+          env.prototypes.mod_data={};active[helper]=nil
+          runtime_started=false;reader=assert(loadfile(recipe_checkpoint_path,"t",env))()
+          native_credits=assert(loadfile(native_credits_path,"t",env))();runtime_started=true
+          native_credits.on_load()
+          native_credits.on_configuration_changed({mod_startup_settings_changed=false,mod_changes={[helper]={old_version="0.1.1"}}})
+          assert(not native_credits.needs_research_events() and main1.level==4 and main2.level==3 and main4.level==3)
+          award_amount(forces[1],a.q114.bonuses,.2)
+          award_amount(forces[2],b.q114.bonuses,.1)
+          award_amount(forces[4],saved.forces[4].q114.bonuses,.1)
         """, (ROOT / "source/research/worker_storage_checkpoint.lua").as_posix(),
             (ROOT / "source/research/native_credit_contracts.lua").as_posix(),
             (ROOT / "tools/worker_storage_preparation.lua").as_posix(),
