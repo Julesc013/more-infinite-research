@@ -20,7 +20,7 @@ Use Linux for required qualification and publication. Ubuntu runs the routine CI
 
 ## Build a local ZIP
 
-Install Git and Python 3 and make both available in your terminal. The packager uses Python's standard library; building a ZIP does not need Factorio, a private worker or release credentials. The following example uses a PowerShell terminal; the packager itself is portable. The commands use `python3` on Linux. If your installation exposes that interpreter as `python`, use that command name. From a new checkout:
+Install Git and Python 3 and make both available in your terminal. The package writer uses Python's standard library; building a ZIP does not need Factorio, a private worker or release credentials. Install PowerShell 7 (`pwsh`) for governed output under the primary checkout's `build` or `dist`. The commands use `python3` on Linux. If your installation exposes that interpreter as `python`, use that command name. From a new checkout:
 
 ```powershell
 git clone --branch dev https://github.com/Julesc013/more-infinite-research.git
@@ -28,10 +28,7 @@ cd more-infinite-research
 git switch -c fix/my-change
 $mirLocalVersion = (Get-Content -LiteralPath source/info.json -Raw | ConvertFrom-Json).version
 $mirLocalOutput = "build/packages/local/more-infinite-research_$mirLocalVersion.zip"
-./tools/commands/workspace/Test-MIRDevelopmentHealth.ps1 -Mode AdmitOutput -OutputPath $mirLocalOutput -PlannedBytes 4MB -RunBatch {
-    python3 -B tools/package.py --source source --target f210 --output $mirLocalOutput
-    if ($LASTEXITCODE -ne 0) { throw "MIR package build failed." }
-}
+python3 -B tools/package.py --source source --target f210 --output $mirLocalOutput
 ```
 
 After cloning and selecting your task branch in a POSIX shell, the equivalent build commands are:
@@ -101,7 +98,7 @@ Keep task worktrees together under the existing `.task-builds` directory beside 
 
 Before writing output, budget the peak new bytes for the selected inputs, concurrent outputs and staging on each destination. Reuse existing exact archives and idle clean checkouts when ownership permits. Prepare only the files this job needs and clear completed staging before accumulating another batch.
 
-Run local batches that write under the primary checkout's `build` or `dist` through `Test-MIRDevelopmentHealth.ps1 -Mode AdmitOutput` with the output path, planned peak new bytes and the batch script. Account for other outstanding writes with `-OutstandingBytes`. The guard holds one lock for governed writers, checks the fixed directory allocation and filesystem reserve, and refuses incomplete accounting before starting the batch. It remeasures the directory at closeout and reports any overrun. Direct worktree output to the approved primary destination. Use the native runner's existing write plan for its separately governed external roots. Direct filesystem writes require a machine-level quota for hard enforcement.
+Run local batches that write under the primary checkout's `build` or `dist` through `Test-MIRDevelopmentHealth.ps1 -Mode AdmitOutput` with the output path, planned peak new bytes and the batch script. Account for other outstanding writes with `-OutstandingBytes`. The guard holds one lock for governed writers, checks the fixed directory allocation and filesystem reserve, and refuses incomplete accounting before starting the batch. It remeasures the directory at closeout and reports any overrun. The `tools/package.py` command already performs this admission for managed ZIP outputs; invoke it directly so it owns the lock once. Name an optional package record in the same primary allocation and specify additional outstanding reservations with `--outstanding-bytes`. The command reports admission and closeout on stderr and returns its package JSON on stdout. Failed writes and cooperative interruptions can retain partial output for inspection. After a forced termination, confirm that the previous writer and its children have stopped before accounting for retained output in a complete scan. External package outputs and imported package construction retain their existing caller-owned admission. Direct worktree output to the approved primary destination. Use the native runner's existing write plan for its separately governed external roots. Direct filesystem writes require a machine-level quota for hard enforcement.
 
 Finish each job by verifying custody of its required inputs, results and failure evidence, then removing its disposable copies and temporary staging on every machine that wrote them. Keep a verified retained copy with a locator for any recorded path that moved. After reviewed merge and exact remote readback, remove completed clean disposable worktrees after preserving their unique ignored outputs and authored commits. Retain dirty work and active inputs. Give interrupted or unique work an explicit preservation disposition and preserve original receipts with their original paths.
 

@@ -1032,6 +1032,72 @@ class CompetingProductivityTests(unittest.TestCase):
           assert(owned("advanced-circuit-productivity").disabled == true)
         ''')
 
+    def test_initial_retirement_requires_complete_work_observation(self):
+        self.lua.execute(r'''
+          local binding = require("compatibility.competing_productivity")
+          local active = fixed_active()
+          local contract = binding.select(active, f200_target())
+          local initial
+          for _, item in ipairs(contract.bindings) do
+            if item.id == "electric-circuit-productivity" then initial = item; break end
+          end
+          assert(initial and initial.initial_retirement == true)
+
+          local function owned(force)
+            local state = storage.mir_competing_productivity
+            local rows = state and state.owned_disabled[force.index]
+            return rows and rows[initial.id] or nil
+          end
+
+          local function unobserved(label, prepare)
+            local force = force_from_contract(contract)
+            local technology = force.technologies[initial.id]
+            prepare(force, technology)
+            storage = {}
+            install_competing(true, force, active).on_research_started({research=technology})
+            assert(technology.enabled == true and technology.visible_when_disabled == false,
+              label .. " granted a fresh MIR retirement right")
+            assert(owned(force) == nil and storage.mir_competing_productivity == nil,
+              label .. " retained a fresh MIR retirement record")
+          end
+
+          -- Optional first-level retirement needs a settled queue and an
+          -- observed zero parked fraction; unavailable state is not absence.
+          unobserved("unavailable queue", function(force)
+            force.research_queue = nil
+          end)
+          unobserved("sparse queue", function(force, technology)
+            force.research_queue = {[1]=force.technologies["basic-plate-productivity"], [3]=technology}
+          end)
+          unobserved("unsettled current/head", function(force)
+            force.current_research = force.technologies["basic-plate-productivity"]
+            force.research_queue = {}
+          end)
+          unobserved("unavailable parked fraction", function(force, technology)
+            force.research_queue, technology.saved_progress = {}, nil
+          end)
+          unobserved("unavailable researched state", function(force, technology)
+            force.research_queue, technology.researched = {}, nil
+          end)
+
+          -- The opposing complete observation still grants a new right, and
+          -- a later preference release may use that already authenticated
+          -- record even when the queue is unavailable: limit zero never
+          -- rewrites a queue in caps.reconcile.
+          local force = force_from_contract(contract)
+          local technology = force.technologies[initial.id]
+          force.research_queue, technology.saved_progress = {}, 0
+          storage = {}
+          install_competing(true, force, active).on_configuration_changed()
+          assert(technology.enabled == false and technology.visible_when_disabled == true
+            and owned(force).disabled == true, "known empty work did not retire the initial overlap")
+          force.research_queue = nil
+          install_competing(false, force, active).on_configuration_changed()
+          assert(technology.enabled == true and technology.visible_when_disabled == false
+            and storage.mir_competing_productivity == nil,
+            "authenticated release depended on a new queue observation")
+        ''')
+
     def test_data_preference_preserves_ids_and_matches_captured_remaining_recipe_effects(self):
         facts = json.loads(FIXED_FACTS_PATH.read_text(encoding="utf-8"))
         def lua(value):
