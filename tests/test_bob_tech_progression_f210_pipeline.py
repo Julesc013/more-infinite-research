@@ -214,7 +214,7 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
         lua = LuaRuntime(unpack_returned_tuples=True)
         lua.execute("package.path = ... .. '/?.lua;' .. package.path", (ROOT / "source").as_posix())
         lua.execute(r"""
-          local checkpoint_path, contracts_path, control_path = ...
+          local checkpoint_path, contracts_path, control_path, recipe_checkpoint_path = ...
           local mir, helper = "more-infinite-research", "mir-worker-storage-preparation"
           local id = "recipe-prod-research_science_pack_productivity-1"
           local original = {base="2.1.25", ["elevated-rails"]="2.1.25", quality="2.1.25",
@@ -236,9 +236,10 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
             ignore_tech_cost_multiplier=false, research_unit_ingredients=ingredients, effects=effects}
           local function force(index)
             local research = {name=id,level=index==3 and 1 or 2,researched=false,enabled=true,
-              visible_when_disabled=false,saved_progress=index==2 and .27 or 0,
+              visible_when_disabled=false,saved_progress=index==2 and .27 or index==4 and .33 or 0,
               research_unit_count=index==3 and 8000 or 16000,research_unit_energy=7200,
-              research_unit_ingredients=ingredients,prototype=prototype}
+              research_unit_ingredients=ingredients,research_unit_count_formula=prototype.research_unit_count_formula,
+              prototype=prototype}
             local foreign = {name="foreign-research-7",level=7,saved_progress=index==1 and .125 or 0,
               research_unit_count=500,research_unit_energy=3600,research_unit_ingredients={{name=packs[1],amount=1}}}
             local queue = index==1 and {research,foreign,research} or index==2 and {foreign,research,research} or {}
@@ -247,7 +248,7 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
             return {index=index,name="force"..index,technologies={[id]=research,[foreign.name]=foreign},recipes=recipes,
               research_queue=queue,current_research=queue[1],research_progress=index==1 and .42 or index==2 and .125 or 0}
           end
-          local forces = {force(1),force(2),force(3)}
+          local forces = {force(1),force(2),force(3),force(4)}
           local callback, inspect, config_changed, exported
           local creator=mir
           local env=setmetatable({game={tick=100,tick_paused=false,forces=forces,
@@ -295,11 +296,14 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
           local saved=assert(inspect())
           assert(env.game.tick_paused and saved.purpose=="q114-science-terms" and saved.source_mods==original)
           assert(saved.mir==original[mir] and saved.q114.id==id and saved.q114.terms.science[packs[12]]==1)
-          assert(saved.q114.completed[1]==1 and saved.q114.completed[2]==1 and saved.q114.completed[3]==0)
-          assert(#exported==2 and exported[1].force==1 and exported[2].force==2)
+          assert(saved.q114.completed[1]==1 and saved.q114.completed[2]==1 and saved.q114.completed[3]==0
+            and saved.q114.completed[4]==1 and saved.q114.detached[4].progress==.33)
+          assert(#exported==3 and exported[1].force==1 and exported[2].force==2 and exported[3].force==4)
           for _, quote in ipairs(exported) do
-            assert(quote.id==id and quote.level==2 and quote.count==2 and quote.terms[1]==16000
-              and quote.terms[2]==7200 and #quote.terms==26 and quote.formula=="8000*2^(L-1)")
+            assert(quote.id==id and quote.level==2 and quote.terms[1]==16000
+              and quote.terms[2]==7200 and #quote.terms==26)
+            assert(quote.force==4 and quote.count==nil and quote.formula==nil
+              or quote.force~=4 and quote.count==2 and quote.formula=="8000*2^(L-1)")
           end
           local a,b=saved.forces[1],saved.forces[2]
           assert(a.queue[1]==id and a.queue[2]==foreign.name and a.queue[3]==id and a.levels[foreign.name]==7)
@@ -307,6 +311,57 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
           assert(b.queue[1]==foreign.name and b.queue[2]==id and b.queue[3]==id and b.current_progress==.125)
           assert(b.queued_saved[id]==.27 and b.q114.saved_progress==.27 and math.abs(b.q114.bonuses[packs[1]]-.3)<1e-12)
           assert(forces[1].research_progress==.42 and forces[2].technologies[id].saved_progress==.27)
+          -- Feed the actual captured snapshot and quotes to the old-phase
+          -- runtime reader, before any prepared queue or credit application.
+          active[mir]="5.0.21046"
+          env.remote.interfaces={[helper]={checkpoint=true}}
+          env.remote.call=function(name,operation)assert(name==helper and operation=="checkpoint");return inspect()end
+          local marker={q114_phase="old",quotes=exported}
+          env.prototypes.mod_data={["mir-prepared-recipe-work"]={data=marker}}
+          for _, quote in ipairs(exported) do
+            local holder=contracts.prepared_work_id(id,quote.force,quote.count and quote.level)
+            forces[quote.force].technologies[holder]={name=holder,level=quote.count and 2 or 1,enabled=false,researched=false,saved_progress=0,
+              research_unit_count=16000,research_unit_energy=7200,research_unit_ingredients=ingredients,
+              research_unit_count_formula=quote.formula,
+              prototype={level=quote.count and 2 or 1,max_level=quote.count and 3 or 1,
+                ignore_tech_cost_multiplier=not quote.count,effects={}}}
+          end
+          local reader=assert(loadfile(recipe_checkpoint_path,"t",env))()
+          local event={mod_startup_settings_changed=false,mod_changes={[mir]={old_version=original[mir],new_version=active[mir]}}}
+          local target={id="f210",distribution_version=active[mir]}
+          local function plan() return reader.preflight_q114_old(event,target,function(reason)error(reason,0)end) end
+          local function unchanged()
+            assert(forces[1].research_progress==.42 and forces[2].technologies[id].saved_progress==.27
+              and forces[4].technologies[id].saved_progress==.33)
+            assert(forces[1].technologies[id].enabled and forces[2].technologies[id].enabled)
+            for _,quote in ipairs(exported) do assert(not forces[quote.force].technologies[contracts.prepared_work_id(id,quote.force,quote.count and 2)].enabled)end
+          end
+          local result=plan()
+          assert(result.source==saved and result.transfers[1][id].active==.42
+            and result.transfers[2][id].parked==.27 and result.transfers[1][id].queued==2
+            and result.transfers[2][id].series.last==3 and not result.transfers[3]
+            and result.transfers[4][id].parked==.33 and result.transfers[4][id].queued==0 and not result.transfers[4][id].series)
+          unchanged()
+          local function opponent(set,undo,diagnostic)
+            set();local ok,message=pcall(plan);undo()
+            assert(not ok and tostring(message):find(diagnostic,1,true),tostring(message));unchanged()
+          end
+          opponent(function()event.mod_startup_settings_changed=true end,function()event.mod_startup_settings_changed=false end,"startup selection changed")
+          opponent(function()active.foreign="1"end,function()active.foreign=nil end,"startup selection changed")
+          opponent(function()env.game.tick=102 end,function()env.game.tick=100 end,"preparation expired")
+          opponent(function()foreign.level=8 end,function()foreign.level=7 end,"queue or progress changed")
+          local head=forces[2].current_research
+          opponent(function()forces[2].current_research={name=head.name,level=8}end,function()forces[2].current_research=head end,"queue or progress changed")
+          opponent(function()forces[2].technologies[id].saved_progress=.37 end,function()forces[2].technologies[id].saved_progress=.27 end,"queue or progress changed")
+          local recipe=forces[2].recipes[packs[1]];local bonus=recipe.productivity_bonus
+          opponent(function()recipe.productivity_bonus=0 end,function()recipe.productivity_bonus=bonus end,"earned bonuses changed")
+          local holder=forces[1].technologies[contracts.prepared_work_id(id,1,2)]
+          opponent(function()holder.prototype.max_level=4294967295 end,function()holder.prototype.max_level=3 end,"sequence differs")
+          local single=forces[4].technologies[contracts.prepared_work_id(id,4)]
+          opponent(function()single.prototype.max_level=2 end,function()single.prototype.max_level=1 end,"single-level holder is not finite")
+          opponent(function()marker.quotes={exported[1]}end,function()marker.quotes=exported end,"does not cover")
+          marker.q114_phase="current"; assert(plan()==nil);marker.q114_phase="old"
+          active[mir]=original[mir]
           callback{parameter="cancel"};assert(not inspect() and not env.game.tick_paused)
           config_changed{mod_startup_settings_changed=true,mod_changes={}}
           callback{parameter="prepare"};assert(not inspect() and not env.game.tick_paused)
@@ -315,7 +370,8 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
           assert(callback==nil)
         """, (ROOT / "source/research/worker_storage_checkpoint.lua").as_posix(),
             (ROOT / "source/research/native_credit_contracts.lua").as_posix(),
-            (ROOT / "tools/worker_storage_preparation.lua").as_posix())
+            (ROOT / "tools/worker_storage_preparation.lua").as_posix(),
+            (ROOT / "source/runtime/prepared_recipe_checkpoint.lua").as_posix())
 
     def test_configured_time_cost_and_effect_preserve_the_native_science_choice(self):
         for case in ("q005", "q113", "q114"):

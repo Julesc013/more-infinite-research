@@ -255,6 +255,32 @@ local function require_fresh(saved)
     and type(saved.forces) == "table", "the preparation expired")
 end
 
+-- The first BobTech phase must still be the witnessed old selection, with
+-- the only product version transition being the prepared MIR replacement.
+function M.read_q114_preparation(event, target)
+  local active = script.active_mods
+  local changes = type(event) == "table" and event.mod_changes
+  local change = type(changes) == "table" and changes[MIR]
+  local saved = preparation_snapshot(active)
+  local edition, order = M.decode_worker_version(type(change) == "table" and change.old_version)
+  local new_edition, new_order = M.decode_worker_version(active[MIR])
+  require_frame(target.id == "f210" and edition == "f210" and order <= 45
+    and new_edition == "f210" and new_order > 45 and change.new_version == active[MIR]
+    and active[MIR] == target.distribution_version and event.mod_startup_settings_changed == false
+    and type(saved) == "table" and saved.purpose == "q114-science-terms" and saved.mir == change.old_version
+    and type(saved.source_mods) == "table" and saved.source_mods[MIR] == saved.mir
+    and saved.source_mods[M.preparation_mod] == nil
+    and require("compatibility.bob_core_selection").q114_source(saved.source_mods, edition, order)
+    and M.matches_source_selection(active, saved.source_mods),
+    "the prepared BobTech science source or startup selection changed")
+  for name, row in pairs(changes) do
+    require_frame(name == MIR or name == M.preparation_mod or row.old_version == row.new_version,
+      "the prepared BobTech science source changed another mod: " .. name)
+  end
+  require_fresh(saved)
+  return saved
+end
+
 function M.read_addon_change_preparation(event, target)
   local active = script.active_mods
   if target.id ~= "f200" or active[M.preparation_mod] == nil or active.base ~= LEGACY_BASE
