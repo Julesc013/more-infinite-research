@@ -791,7 +791,8 @@ function Invoke-MIR441MonitoredProcess {
   $useHostMemory=Test-MIR441UseLinuxHostMemory
   $memoryEnforcement=if($useHostMemory){'linux-host-managed'}else{'sampled-watchdog-not-hard-cap'}
   $pathComparison=if($IsWindows){[StringComparison]::OrdinalIgnoreCase}else{[StringComparison]::Ordinal}
-  foreach($path in @($ledger,$StdoutPath,$StderrPath)|Where-Object {$_}){
+  $outputPaths=@(@($ledger,$StdoutPath,$StderrPath)|Where-Object {$_})
+  foreach($path in $outputPaths){
     $resolved=Resolve-MIR441ProcessOutputPath -Policy $Policy -Path $path
     if(-not $splitStorage -and -not$resolved.StartsWith($work.TrimEnd('\','/')+[IO.Path]::DirectorySeparatorChar,$pathComparison)){throw '[mir441-resource-output-work-root]'}
   }
@@ -850,6 +851,21 @@ function Invoke-MIR441MonitoredProcess {
       if($IsLinux){$admission=Assert-MIR441ResourceAdmission -Policy $Policy -WorkRoot $work -EstimatedPeakBytes $EstimatedPeakBytes -ExpectedPeakMemoryBytes $ExpectedPeakMemoryBytes}else{$null=Assert-MIR441ResourceAdmission -Policy $Policy -WorkRoot $work -EstimatedPeakBytes $EstimatedPeakBytes -ExpectedPeakMemoryBytes $ExpectedPeakMemoryBytes}
     }
     if($IsLinux){$linuxCgroupBaseline=$admission.memory.cgroup_v2}
+    $createdCaptureParent=$false
+    if($splitStorage){
+      # Revalidate every destination under the admitted lock before creating
+      # any capture parent. The data root itself may not exist yet.
+      $captureParents=@(foreach($path in $outputPaths){
+        Split-Path -Parent (Resolve-MIR441ProcessOutputPath -Policy $Policy -Path $path)
+      }) | Select-Object -Unique
+      foreach($parent in $captureParents){
+        if(-not (Test-Path -LiteralPath $parent -PathType Container)){
+          [IO.Directory]::CreateDirectory($parent)|Out-Null
+          $createdCaptureParent=$true
+        }
+      }
+      foreach($path in $outputPaths){$null=Resolve-MIR441ProcessOutputPath -Policy $Policy -Path $path}
+    }
     New-Item -ItemType Directory -Force -Path $temp|Out-Null
     if($IsLinux){
       $tempMount=Invoke-MIR441LinuxResourceObservation -Operation mount-identity -Path ([IO.Path]::GetFullPath($temp))
@@ -874,17 +890,22 @@ function Invoke-MIR441MonitoredProcess {
     $start.RedirectStandardOutput=[bool]$StdoutPath;$start.RedirectStandardError=[bool]$StderrPath
     $start.RedirectStandardInput=($IsLinux-or$null-ne$consoleStartup)
     if($start.RedirectStandardInput){$start.StandardInputEncoding=[Text.UTF8Encoding]::new($false)}
-    $process=[Diagnostics.Process]::new();$process.StartInfo=$start
-    if(-not$process.Start()){throw '[mir441-process-start]'}
-    $started=$process.StartTime.ToUniversalTime();$timer=[Diagnostics.Stopwatch]::StartNew();if($IsLinux){$preAckIdentity=Invoke-MIR441LinuxResourceObservation -Operation process-identity -ProcessId $process.Id;$rootIdentity=Wait-MIR441LinuxLaunchReceipt -Process $process -Path $launchReceipt}
-    # Streaming capture avoids retaining the complete child output in RAM.
+    # Reserve streaming capture handles before the child can start. A missing
+    # or unwritable destination must not leave an unobserved native process.
+    $captureStreams=@()
     foreach($pair in @(@($StdoutPath,'StandardOutput'),@($StderrPath,'StandardError'))){if($pair[0]){
       # A console marker must become visible before the child exits. Keep the
       # existing buffered capture for ordinary actors; the opt-in tail reader
       # uses a one-byte destination buffer so its shared read observes writes.
       $stream=if($null-ne$consoleStartup){[IO.FileStream]::new($pair[0],[IO.FileMode]::Create,[IO.FileAccess]::Write,[IO.FileShare]::Read,1,[IO.FileOptions]::Asynchronous)}else{[IO.File]::Create($pair[0])}
-      $streams+=$stream;$copies+=$process.($pair[1]).BaseStream.CopyToAsync($stream)
+      $streams+=$stream;$captureStreams+=@([pscustomobject]@{property=$pair[1];stream=$stream})
     }}
+    if($createdCaptureParent){$null=Get-MIRLinuxWriteStorageObservation -Storage $Policy.linux_write_storage}
+    $process=[Diagnostics.Process]::new();$process.StartInfo=$start
+    if(-not$process.Start()){throw '[mir441-process-start]'}
+    $started=$process.StartTime.ToUniversalTime();$timer=[Diagnostics.Stopwatch]::StartNew();if($IsLinux){$preAckIdentity=Invoke-MIR441LinuxResourceObservation -Operation process-identity -ProcessId $process.Id;$rootIdentity=Wait-MIR441LinuxLaunchReceipt -Process $process -Path $launchReceipt}
+    # Streaming capture avoids retaining the complete child output in RAM.
+    foreach($capture in $captureStreams){$copies+=$process.($capture.property).BaseStream.CopyToAsync($capture.stream)}
     if($IsLinux){
       $inputWriter=$process.StandardInput;$inputWriter.NewLine="`n";$inputWriter.AutoFlush=$true
       Write-MIR441LinuxLaunchAck -Writer $inputWriter -RootIdentity $rootIdentity

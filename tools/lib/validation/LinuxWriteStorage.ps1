@@ -163,6 +163,9 @@ function Resolve-MIR441ProcessOutputPath {
   $full=[IO.Path]::GetFullPath($Path)
   $data=@($property.Value.roots | Where-Object role -CEQ 'data')[0]
   if(-not (Test-MIR441PathContained -Root $data.path -Path $full)){throw '[mir-linux-storage-output-path]'}
+  # An absent admitted data root is valid, but creating its ancestors outside
+  # the declared allocation is not. The caller owns that existing parent.
+  if(-not (Test-Path -LiteralPath (Split-Path -Parent $data.path) -PathType Container)){throw '[mir-linux-storage-data-parent-missing]'}
   $mount=Invoke-MIR441LinuxResourceObservation -Operation mount-identity -Path $full
   if($mount.mount_id -ne $data.mount_id -or $mount.device -cne $data.device -or $mount.mount_point -cne $data.mount_point -or $mount.filesystem_type -cne $data.filesystem_type){throw '[mir-linux-storage-mount-changed]'}
   $null=Resolve-MIRLinuxWritePath -Path (Split-Path -Parent $full)
