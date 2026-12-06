@@ -1617,10 +1617,14 @@ local function default_frame(force, id, finished, queue_frame)
   return frame
 end
 
+local function public_work_empty(source)
+  return source.saved_progress == 0 and source.occurrences == 0 and source.current ~= recovery.canonical
+end
+
 local function full_pair(source, owner, gate, settle_source)
   local paid = owner.next_level >= 5
   return source.next_level == (paid and 5 or 4) and not source.researched
-    and source.saved_progress == 0 and source.occurrences == 0 and source.current ~= recovery.canonical and (not source.enabled or settle_source == true)
+    and public_work_empty(source) and (not source.enabled or settle_source == true)
     and gate_paid(gate) == paid
 end
 
@@ -2225,6 +2229,15 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
         and not default_owner_frame_has_unsettled_work(destination, id)
       if context.created_force == force.index and prior then recover_error("new default force already has history") end
       local action, next_force = "validate", prior and clone(prior) or nil
+      -- Stock research-all also grants the retired, prototype-enabled public
+      -- alias, even after our nested first-credit writes. Only a scripted
+      -- one-level surplus over the authenticated owner/debit pair is ours to
+      -- retire. This also tolerates the public alias being awarded first.
+      local paid = destination.next_level >= 5
+      local duplicate_public = context.scripted_public_grant == true and finished and prior
+        and prior.phase == "owned" and prior.retired_flags.disabled_by_mir
+        and source.next_level == (paid and 6 or 5) and public_work_empty(source)
+        and gate_paid(gate) == paid
       -- Configuration can re-enable a retired public row before or after the
       -- first level is paid. Require MIR's saved retirement right. The pair
       -- check below still verifies the debit and absence of public work.
@@ -2295,15 +2308,17 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
         local work = restored or source
         if work.occurrences > 0 then requeueable(force, work, true, true) end
         if work.occurrences > 0 and not public.enabled then recover_error("disabled prepared public owner cannot accept queued work") end
-        action = mirrored_first and "first-credit" or "transfer"
+        action = mirrored_first and "reconcile-public" or "transfer"
         moved = moved or action == "transfer"
         next_force = {phase="owned", retired_flags={enabled=public.enabled, visible=public.visible,
           disabled_by_mir=public.enabled, visibility_hidden_by_mir=false}}
       elseif not full_pair(source, destination, gate, settle_source) then
-        if finished and source.next_level == 4 and not source.researched and not source.enabled
-            and source.saved_progress == 0 and source.occurrences == 0 and source.current ~= recovery.canonical and not gate_paid(gate)
+        if duplicate_public then
+          action = "reconcile-public"
+        elseif finished and not context.scripted_public_grant and source.next_level == 4 and not source.researched and not source.enabled
+            and public_work_empty(source) and not gate_paid(gate)
             and destination.next_level >= 5 then
-          action = "first-credit"
+          action = "reconcile-public"
         else recover_error("full default native owner/first-level debit changed") end
       end
       if action == "validate" and (gate.enabled or settle_source) then action = "settle-flags" end
@@ -2311,9 +2326,13 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
       local initial_bonus = departure and departure.initial_bonus or native_bonus(force)
       local target_enabled, target_visible = public.enabled, public.visible
       if departure then target_enabled, target_visible = departure.enabled, departure.visible end
+      -- The saved retirement right describes the original public provider,
+      -- not the current presentation after cap/lifecycle policy. The live
+      -- ordinary owner is the current family's visibility authority.
+      if duplicate_public then target_visible = destination.visible end
       items[#items + 1] = {force=force, source=source, public=public, destination=destination, gate=gate, gate_paid=gate_paid(gate),
         gate_enabled=gate.enabled, settle_source=settle_source, initial_bonus=initial_bonus,
-        bonus=departure and departure.restored_bonus or initial_bonus - (mirrored_first and source_prototype.effects[1].modifier or 0),
+        bonus=departure and departure.restored_bonus or initial_bonus - ((mirrored_first or duplicate_public) and source_prototype.effects[1].modifier or 0),
         phase=next_force and next_force.phase or "owned", legacy=legacy, departure=departure, restored=restored,
         moved=action == "transfer", action=action, target_enabled=target_enabled, target_visible=target_visible}
     end
@@ -2418,7 +2437,7 @@ function M.apply_default_owner_transfer(plan)
   local id = recovery.ordinary_default_id
   local applied = false
   for _, item in ipairs(fresh.items) do
-    if item.action == "transfer" or item.action == "first-credit" or item.action == "settle-flags" then
+    if item.action == "transfer" or item.action == "reconcile-public" or item.action == "settle-flags" then
       if applied then
         if fresh.checkpoint then require_current_engine_checkpoint(fresh, item.force.index) end
         if fresh.prepared_default then require_current_prepared_quota(fresh, item.force.index) end
@@ -2461,12 +2480,15 @@ function M.apply_default_owner_transfer(plan)
           if fresh.prepared_default then frame.technology.saved_progress = 0 end
           if frame.current == (fresh.prepared_default and recovery.id or recovery.canonical) then item.force.research_progress = frame.current_progress end
           if not frame.researched and holder.research_unit_count ~= frame.count then recover_error("native full default work price differs") end
-        elseif item.action == "first-credit" then
-          -- The ordinary owner already holds the credit. Keep its queue and
-          -- progress, including an observed nil-current/queued remainder.
-          if canonical.level ~= 5 then canonical.level = 5 end
-          canonical.enabled, canonical.visible_when_disabled = false, frame.visible
-          set_gate_paid(gate, true)
+        elseif item.action == "reconcile-public" then
+          -- The ordinary owner alone earns this credit. Mirror its first
+          -- level (or retire an extra scripted alias award) without changing
+          -- its queue or progress, including a nil-current/queued remainder.
+          local paid = item.destination.next_level >= 5
+          local level = paid and 5 or 4
+          if canonical.level ~= level or canonical.researched then canonical.level = level end
+          canonical.enabled, canonical.visible_when_disabled = false, item.target_visible
+          set_gate_paid(gate, paid)
         elseif item.action == "settle-flags" then
           if item.settle_source then canonical.enabled = false end
           if item.gate_enabled then gate.enabled = false end
@@ -3448,24 +3470,29 @@ function M.default_owner_on_research_finished(event, record_completed_worker_cap
   local force, research = event and event.research and event.research.force, event and event.research
   if not default_head_pending or not force or M.default_owner_mutating(event) then return false, false end
   local name = research.name
-  if name ~= recovery.ordinary_default_id and name ~= recovery.published517_se_id and name ~= recovery.prepared_paid_id then
+  local scripted_public = name == recovery.canonical and event.by_script == true
+  if not scripted_public and name ~= recovery.ordinary_default_id and name ~= recovery.published517_se_id and name ~= recovery.prepared_paid_id then
     return false, false
   end
   local state = owner_record()
   if state and state.schema == 4 and name == state.legacy.owner then
     return settle_published517_se_paid_completion(state, force, event, record_completed_worker_cap)
   end
-  if name ~= recovery.ordinary_default_id then return false, false end
+  if name ~= recovery.ordinary_default_id and not scripted_public then return false, false end
   if not state or not state.forces[force.index] then recover_error("default completion has unknown force history") end
-  if event.by_script ~= false then recover_error("full default completion must be ordinary native research") end
+  -- The current owner holds the native award whether granted by a lab or a
+  -- script (including Sandbox). Unlike a historical paid holder, this first
+  -- credit does not prove payment; it only mirrors an actual earned level.
+  if type(event.by_script) ~= "boolean" then recover_error("full default completion provenance is unavailable") end
   local owner = force.technologies[recovery.ordinary_default_id]
   if not owner or not integer(owner.level) or type(owner.researched) ~= "boolean"
-      or owner.level + (owner.researched and 1 or 0) < 5 then
+      or not scripted_public and owner.level + (owner.researched and 1 or 0) < 5 then
     recover_error("full default completion has no native earned first level")
   end
-  local plan = M.plan_default_owner_transfer(nil, nil, false, {finished_force=force.index})
+  local plan = M.plan_default_owner_transfer(nil, nil, false,
+    {finished_force=force.index, scripted_public_grant=scripted_public})
   local changed = M.apply_default_owner_transfer(plan)
-  return changed, changed
+  return changed, changed and not scripted_public
 end
 
 function M.default_owner_on_force_created(event)
