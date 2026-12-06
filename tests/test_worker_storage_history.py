@@ -2777,8 +2777,32 @@ class WorkerDefaultNativeLifecycleTests(unittest.TestCase):
           assert(same(b.owner,frame(player).owner)and same(b.queue,frame(player).queue)and queue_writes[1]==nil and progress_writes[1]==nil)
         ''')
 
-    def test_scripted_no_earned_bad_native_and_foreign_force_drift_refuse_before_writes(self):
-        for change in ('event.by_script=true','event.by_script=nil',
+    def test_native_script_award_uses_same_current_owner_credit_without_touching_foreign_work(self):
+        for target in ("f200", "f210"):
+            for representation in ("completed", "advanced"):
+                lua=self.world(target);lua.globals().representation=representation
+                lua.execute(r'''
+                  init_default()
+                  suspended.technologies[ORDINARY].saved_progress=.27
+                  suspended.research_queue={OTHER,ORDINARY};suspended.research_progress=.42
+                  local other=frame(suspended)
+                  finish_frame(player,representation,{},false)
+                  local event=finish_event(player);event.by_script=true
+                  local before=frame(player)
+                  assert(history.default_owner_on_research_finished(event))
+                  local actual=frame(player)
+                  assert(actual.source.level==5 and not actual.source.researched and not actual.source.enabled)
+                  assert(actual.debit.level==5 and not actual.debit.researched and not actual.debit.enabled)
+                  assert(actual.bonus==21 and actual.bonus==before.bonus and same(before.owner,actual.owner))
+                  assert(same(before.queue,actual.queue)and same(other,frame(suspended)))
+                  assert(queue_writes[1]==nil and progress_writes[1]==nil)
+                  writes=0;local after=all_frames()
+                  assert(not history.default_owner_on_research_finished(event)and writes==0 and same(after,all_frames()))
+                ''')
+
+    def test_missing_provenance_no_earned_bad_native_and_foreign_force_drift_refuse_before_writes(self):
+        for change in ('event.by_script=nil','event.by_script="true"',
+                       'event.by_script=true;player.technologies[ORDINARY].level=4;player.technologies[ORDINARY].researched=false',
                        'player.technologies[ORDINARY].level=4;player.technologies[ORDINARY].researched=false',
                        'player.research_progress=1.01','player.technologies[CANONICAL].saved_progress=.1','uninvested.technologies[HEAD].enabled=true'):
             lua=self.world();lua.execute(r'''
