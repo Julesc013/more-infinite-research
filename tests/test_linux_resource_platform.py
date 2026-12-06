@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import errno
+import base64
+import hashlib
 import importlib.util
 import json
 import os
@@ -590,6 +592,75 @@ try {{
                     if process.poll() is None:
                         process.kill()
                         process.communicate(timeout=5)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux procfs, cgroup v2, and pwsh")
+    def test_native_probe_measured_child_keeps_exact_rss_and_samples_the_child(self) -> None:
+        pwsh, sleep = shutil.which("pwsh"), shutil.which("sleep")
+        if pwsh is None or sleep is None:
+            self.skipTest("PowerShell or a harmless native executable is unavailable")
+        run_root = ROOT / "build" / "tmp" / f"linux-probe-rss-{uuid.uuid4().hex}"
+        harness = run_root.with_suffix(".ps1")
+        target = Path(sleep).resolve()
+        validation = ROOT / "tools" / "lib" / "validation"
+        script = rf"""
+$ErrorActionPreference='Stop'
+Set-StrictMode -Version Latest
+. '{(validation / "NativeProbeResources.ps1").as_posix()}'
+. '{(validation / "OwnedProcessMemorySampler.ps1").as_posix()}'
+$ctx=New-MIRNativeProbeResourceContext -RepoRoot '{ROOT.as_posix()}' -OutputRoot '{run_root.as_posix()}' -ExpectedPeakMemoryMiB 64 -MaxNewOutputMiB 16 -UseExactOutputRoot
+$script:sampler=New-MIROwnedProcessMemorySampler -Context benchmark -ExpectedSlots @([pscustomobject]@{{phase='benchmark';role='factorio'}}) -LinuxPrivateMemory
+$script:registration=$null
+$sample={{param($event)
+  if($event.natural_exit){{throw 'sample exit'}}
+  if($null-eq$script:registration){{$script:registration=Register-MIROwnedProcessMemoryProcess -Sampler $script:sampler -Phase benchmark -Role factorio -Process $event.process}}
+  Add-MIROwnedProcessMemorySample -Sampler $script:sampler
+}}
+$exit={{param($event)
+  if(-not$event.natural_exit-or$null-eq$script:registration-or$event.pid-ne$script:registration.pid){{throw 'exit identity'}}
+  Complete-MIROwnedProcessMemoryProcess -Sampler $script:sampler -Registration $script:registration -NaturalExit
+}}
+$run=Invoke-MIRNativeProbeFactorioProcess -Context $ctx -FilePath '{target.as_posix()}' -Arguments @('2') -TimeoutSeconds 20 -SampleMilliseconds 250 -OwnedProcessSampleCallback $sample -OwnedProcessExitCallback $exit -LinuxMeasureChildRss
+$memory=Get-MIROwnedProcessMemoryObservationReceipt -Sampler $script:sampler
+$m=$run.result.measured_child_rss
+$identity=[pscustomobject]@{{pid=$m.child.record.root_pid;start_ticks=$m.child.record.root_start_ticks;session_id=$m.child.record.session_id}}
+$bad=$m.exit.record|ConvertTo-Json -Compress|ConvertFrom-Json
+$bad.maximum_rss_bytes=0
+$opponent=Join-Path $ctx.root 'opponent.json'
+[IO.File]::WriteAllText($opponent,($bad|ConvertTo-Json -Compress))
+$refused=$false;try{{Read-MIR441LinuxMeasuredChildReceipt -Path $opponent -RootIdentity $identity -ChildIdentity $m.child.record -ExitCode 0|Out-Null}}catch{{$refused=$_.Exception.Message-ceq'[mir441-resource-linux-measured-child-receipt]'}}
+[pscustomobject]@{{status=$run.status;measurement=$m;memory=$memory;malformed_refused=$refused}}|ConvertTo-Json -Depth 25 -Compress
+"""
+        harness.write_text(script, encoding="utf-8")
+        self.addCleanup(lambda: harness.unlink(missing_ok=True))
+        self.addCleanup(lambda: shutil.rmtree(run_root, ignore_errors=True))
+        completed = subprocess.run([pwsh, "-NoProfile", "-File", str(harness)], cwd=ROOT, check=False, capture_output=True, text=True, timeout=45)
+        self.assertEqual(0, completed.returncode, completed.stdout + completed.stderr)
+        result = json.loads(completed.stdout)
+        self.assertEqual("passed", result["status"])
+        self.assertTrue(result["malformed_refused"])
+        measured = result["measurement"]
+        self.assertEqual("linux-wait4-child-ru_maxrss", measured["measurement"])
+        self.assertEqual(target.as_posix(), measured["executable"])
+        for name in ("child", "exit"):
+            receipt = measured[name]
+            raw = base64.b64decode(receipt["raw_base64"], validate=True)
+            self.assertEqual(receipt["sha256"], hashlib.sha256(raw).hexdigest().upper())
+            self.assertEqual(receipt["record"], json.loads(raw))
+        child, terminal = measured["child"]["record"], measured["exit"]["record"]
+        self.assertNotEqual(child["root_pid"], child["child_pid"])
+        self.assertEqual(child["child_pid"], terminal["child_pid"])
+        self.assertEqual(child["child_start_ticks"], terminal["child_start_ticks"])
+        self.assertEqual(0, terminal["exit_status"])
+        self.assertGreater(terminal["maximum_rss_bytes"], 0)
+        memory = result["memory"]
+        self.assertEqual("complete-observation", memory["status"])
+        self.assertEqual("smaps_rollup_private_resident_plus_swap", memory["sampled_private_measure"])
+        self.assertGreaterEqual(len(memory["observations"]), 1)
+        self.assertGreaterEqual(measured["sample_callbacks"], len(memory["observations"]))
+        for row in memory["observations"]:
+            self.assertEqual(child["child_pid"], row["pid"])
+            self.assertEqual(row["private_bytes"], row["private_resident_bytes"] + row["private_swap_bytes"])
+        self.assertFalse(list(run_root.glob("temp-*")))
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux procfs, cgroup v2, and pwsh")
     def test_real_linux_production_monitor_stops_an_orphaned_session_child(self) -> None:

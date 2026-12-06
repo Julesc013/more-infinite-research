@@ -124,6 +124,39 @@ function Write-MIR441LinuxLaunchAck {
   try{$Writer.WriteLine(($ack|ConvertTo-Json -Compress));$Writer.Flush()}catch{throw '[mir441-resource-linux-launch-ack]'}
 }
 
+function Read-MIR441LinuxMeasuredChildReceipt {
+  param([Parameter(Mandatory)][string]$Path,[Parameter(Mandatory)]$RootIdentity,$ChildIdentity=$null,[int]$ExitCode=0)
+  try{
+    $item=Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    if($item-isnot[IO.FileInfo]-or($item.Attributes-band[IO.FileAttributes]::ReparsePoint)-or$item.Length-le0-or$item.Length-gt1024){throw 'leaf'}
+    $raw=[IO.File]::ReadAllBytes($item.FullName)
+    if($raw.Length-le0-or$raw.Length-gt1024){throw 'length'}
+    $value=[Text.UTF8Encoding]::new($false,$true).GetString($raw)|ConvertFrom-Json -Depth 4
+    $fields=@('root_pid','root_start_ticks','session_id','child_pid','child_start_ticks')
+    $kind='MIR441LinuxMeasuredChildV1'
+    if($null-ne$ChildIdentity){$fields+=@('exit_status','termination_signal','maximum_rss_bytes');$kind='MIR441LinuxMeasuredChildExitV1'}
+    if((@($value.PSObject.Properties.Name|Sort-Object)-join',')-cne(@($fields+@('kind')|Sort-Object)-join',')-or$value.kind-cne$kind){throw 'shape'}
+    foreach($name in $fields){if($value.$name-isnot[Int64]){throw 'integer'}}
+    if($value.root_pid-ne$RootIdentity.pid-or$value.root_start_ticks-ne$RootIdentity.start_ticks-or$value.session_id-ne$RootIdentity.session_id-or
+      $value.child_pid-le0-or$value.child_pid-gt[Int32]::MaxValue-or$value.child_pid-eq$RootIdentity.pid-or$value.child_start_ticks-lt$RootIdentity.start_ticks){throw 'identity'}
+    if($null-ne$ChildIdentity){
+      if($value.child_pid-ne$ChildIdentity.child_pid-or$value.child_start_ticks-ne$ChildIdentity.child_start_ticks-or
+        $value.exit_status-ne$ExitCode-or$value.exit_status-lt0-or$value.exit_status-gt255-or$value.termination_signal-lt0-or$value.termination_signal-gt64-or
+        ($value.termination_signal-gt0-and$value.exit_status-ne(128+$value.termination_signal))-or$value.maximum_rss_bytes-le0){throw 'exit'}
+    }
+    return [pscustomobject][ordered]@{record=$value;sha256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($raw));raw_base64=[Convert]::ToBase64String($raw)}
+  }catch{throw '[mir441-resource-linux-measured-child-receipt]'}
+}
+
+function Resolve-MIR441LinuxExecutableTarget {
+  param([Parameter(Mandatory)][string]$Path)
+  $item=Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+  if($item-isnot[IO.FileInfo]){throw '[mir441-resource-linux-measured-child-executable]'}
+  $target=[IO.File]::ResolveLinkTarget($item.FullName,$true)
+  if($null-ne$target){return $target.FullName}
+  return $item.FullName
+}
+
 function Stop-MIR441LinuxPreAckLauncher {
   param([Diagnostics.Process]$Process,$Identity=$null)
   if($null-eq$Process-or$Process.HasExited){return}
@@ -795,6 +828,7 @@ function Invoke-MIR441MonitoredProcess {
     [ValidateSet(0,250)][int]$SampleMilliseconds=0,
     [scriptblock]$OwnedProcessSampleCallback=$null,
     [scriptblock]$OwnedProcessExitCallback=$null,
+    [switch]$LinuxMeasureChildRss,
     [string]$StdoutPath='',[string]$StderrPath='',[switch]$AllowNonZeroExit,
     [switch]$FactorioSteamIdentity,
     $PreStartAdmissionWait=$null,
@@ -807,6 +841,9 @@ function Invoke-MIR441MonitoredProcess {
   # Benchmark observations close on natural exit; live marker endpoints keep
   # the existing completion-predicate path without observation callbacks.
   if ($null -ne $CompletionPredicate -and $null -ne $OwnedProcessSampleCallback) { throw '[mir441-resource-observation-completion-predicate]' }
+  if($LinuxMeasureChildRss-and(-not$IsLinux-or$SampleMilliseconds-ne250-or$null-ne$FactorioConsoleStartup-or$null-ne$CompletionPredicate)){
+    throw '[mir441-resource-linux-measured-child-mode]'
+  }
   $consoleStartup=$null
   if($null-ne$FactorioConsoleStartup){
     if(-not$FactorioSteamIdentity){throw '[mir441-factorio-console-identity-required]'}
@@ -838,6 +875,7 @@ function Invoke-MIR441MonitoredProcess {
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $lockPath)|Out-Null
   try{$lock=[IO.File]::Open($lockPath,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}catch{throw '[mir441-resource-heavy-job-active]'}
   $process=$null;$streams=@();$copies=@();$ledgerStream=$null;$children=@();$temp=Join-Path $work ('temp-'+[guid]::NewGuid().ToString('N'));$launchReceipt='';$launchAck='';$preAckIdentity=$null;$peak=0L;$privatePeak=0L;$started=$null;$rootIdentity=$null;$timer=$null;$timedOut=$false;$completionObserved=$false;$naturalExitFailure=$null;$inputWriter=$null;$accountLock=$null;$linuxCgroupBaseline=$null;$primaryFailure=$null
+  $measuredChild=$null;$measuredProcess=$null;$measuredStarted=$null;$measuredExecutable=$null;$measuredSamples=0;$measuredExit=$null
   $writeLedger={
     param($Value)
     $bytes=[Text.UTF8Encoding]::new($false).GetBytes((ConvertTo-MIR441CanonicalJson -Value $Value -Compress))
@@ -914,7 +952,13 @@ function Invoke-MIR441MonitoredProcess {
       if($null-eq$python-or-not(Test-Path -LiteralPath $launcher -PathType Leaf)-or-not[IO.Path]::IsPathRooted($FilePath)){throw '[mir441-resource-linux-launcher-unavailable]'}
       $launchReceipt=Join-Path $temp 'linux-native-launch.json'
       $start.FileName=$python.Source
-      foreach($argument in @('-I',$launcher,'--receipt',$launchReceipt,'--',$FilePath)+$Arguments){[void]$start.ArgumentList.Add($argument)}
+      $launchArguments=@('-I',$launcher,'--receipt',$launchReceipt)
+      if($LinuxMeasureChildRss){
+        $measuredExecutable=Resolve-MIR441LinuxExecutableTarget -Path $FilePath
+        if($measuredExecutable-ceq(Resolve-MIR441LinuxExecutableTarget -Path $python.Source)){throw '[mir441-resource-linux-measured-child-executable]'}
+        $launchArguments+='--measure-child'
+      }
+      foreach($argument in $launchArguments+@('--',$FilePath)+$Arguments){[void]$start.ArgumentList.Add($argument)}
     }else{
       $start.FileName=$FilePath
       foreach($argument in $Arguments){[void]$start.ArgumentList.Add($argument)}
@@ -974,7 +1018,14 @@ function Invoke-MIR441MonitoredProcess {
         if($usage.bytes-$before.bytes-gt$EstimatedPeakBytes){throw '[mir441-resource-output-budget]'}
       }
       if($process.HasExited){
-        Invoke-MIR441OwnedProcessObservation -Callback $OwnedProcessExitCallback -Process $process -StartedUtc $started -Timer $timer -NaturalExit
+        if($LinuxMeasureChildRss){
+          if($null-eq$measuredChild){$measuredChild=Read-MIR441LinuxMeasuredChildReceipt -Path (Join-Path $temp 'linux-native-launch.child.json') -RootIdentity $rootIdentity}
+          $measuredExit=Read-MIR441LinuxMeasuredChildReceipt -Path (Join-Path $temp 'linux-native-launch.exit.json') -RootIdentity $rootIdentity -ChildIdentity $measuredChild.record -ExitCode $process.ExitCode
+          if($null-eq$measuredProcess-or$measuredSamples-lt1){throw '[mir441-resource-linux-measured-child-unobserved]'}
+          Invoke-MIR441OwnedProcessObservation -Callback $OwnedProcessExitCallback -Process $measuredProcess -StartedUtc $measuredStarted -Timer $timer -NaturalExit
+        }else{
+          Invoke-MIR441OwnedProcessObservation -Callback $OwnedProcessExitCallback -Process $process -StartedUtc $started -Timer $timer -NaturalExit
+        }
         break
       }
       if($null-ne$consoleStartup-and(Update-MIR441FactorioConsoleStartupOutput -State $consoleStartup)){
@@ -995,7 +1046,37 @@ function Invoke-MIR441MonitoredProcess {
         if($decision.Count-ne1-or$decision[0]-isnot[bool]){throw '[mir441-process-completion-predicate-invalid]'}
         if($decision[0]){$completionObserved=$true;break}
       }
-      Invoke-MIR441OwnedProcessObservation -Callback $OwnedProcessSampleCallback -Process $process -StartedUtc $started -Timer $timer
+      if($LinuxMeasureChildRss){
+        $childPath=Join-Path $temp 'linux-native-launch.child.json'
+        if($null-eq$measuredChild-and(Test-Path -LiteralPath $childPath)){$measuredChild=Read-MIR441LinuxMeasuredChildReceipt -Path $childPath -RootIdentity $rootIdentity}
+        if($null-ne$measuredChild){
+          $record=$measuredChild.record
+          $matching=@($tree.children|Where-Object {$_.id-eq$record.child_pid})
+          if($matching.Count-gt1-or($matching.Count-eq1-and($matching[0].start_ticks-ne$record.child_start_ticks-or$matching[0].session_id-ne$record.session_id))){throw '[mir441-resource-linux-measured-child-identity]'}
+          if($matching.Count-eq1){
+            $observedExecutable=$null
+            try{$observedExecutable=Resolve-MIR441LinuxExecutableTarget -Path ('/proc/'+$record.child_pid+'/exe')}catch [IO.IOException]{}catch [System.Management.Automation.ItemNotFoundException]{}
+            if($observedExecutable-ceq$measuredExecutable){
+              if($null-eq$measuredProcess){
+                try{$measuredProcess=[Diagnostics.Process]::GetProcessById([int]$record.child_pid);$measuredStarted=$measuredProcess.StartTime.ToUniversalTime()}
+                catch [ArgumentException]{if($null-ne$measuredProcess){$measuredProcess.Dispose();$measuredProcess=$null}}
+                catch [InvalidOperationException]{if($null-ne$measuredProcess){$measuredProcess.Dispose();$measuredProcess=$null}}
+                if($null-ne$measuredProcess){
+                  $identity=Invoke-MIR441LinuxResourceObservation -Operation process-identity -ProcessId $record.child_pid
+                  if($null-ne$identity.PSObject.Properties['exited']){$measuredProcess.Dispose();$measuredProcess=$null}
+                  elseif($identity.start_ticks-ne$record.child_start_ticks-or$identity.session_id-ne$record.session_id){throw '[mir441-resource-linux-measured-child-identity]'}
+                }
+              }
+              if($null-ne$measuredProcess-and-not$measuredProcess.HasExited){
+                Invoke-MIR441OwnedProcessObservation -Callback $OwnedProcessSampleCallback -Process $measuredProcess -StartedUtc $measuredStarted -Timer $timer
+                $measuredSamples++
+              }
+            }elseif($null-ne$observedExecutable-and$measuredSamples-gt0){throw '[mir441-resource-linux-measured-child-executable]'}
+          }
+        }
+      }else{
+        Invoke-MIR441OwnedProcessObservation -Callback $OwnedProcessSampleCallback -Process $process -StartedUtc $started -Timer $timer
+      }
       $waitMilliseconds=if($SampleMilliseconds -eq 250){250}else{$SampleSeconds*1000}
       [void]$process.WaitForExit($waitMilliseconds)
     }
@@ -1010,6 +1091,11 @@ function Invoke-MIR441MonitoredProcess {
     # Native process timestamps keep watchdog sampling overhead out of engine timing.
     $completed=[pscustomobject][ordered]@{status=$(if($passed){'passed'}else{'failed'});exit_code=$process.ExitCode;timed_out=$false;passed=$passed;completion_predicate_observed=$completionObserved;duration_seconds=[Math]::Round(($process.ExitTime-$process.StartTime).TotalSeconds,6);peak_working_set_bytes=$peak;peak_sampled_private_bytes=$privatePeak;admission=$admission}
     if($IsLinux){$completed|Add-Member -NotePropertyName clock_scope -NotePropertyValue 'linux-launcher-session-inclusive'}
+    if($LinuxMeasureChildRss){
+      $completed|Add-Member -NotePropertyName measured_child_rss -NotePropertyValue ([ordered]@{
+        executable=$measuredExecutable;child=$measuredChild;exit=$measuredExit;sample_callbacks=$measuredSamples;measurement='linux-wait4-child-ru_maxrss'
+      })
+    }
     if($null-ne$consoleStartup){$completed|Add-Member -NotePropertyName console_startup -NotePropertyValue $consoleStartup.receipt}
     if($null -ne $PreStartAdmissionWait){$completed|Add-Member -NotePropertyName admission_wait -NotePropertyValue $PreStartAdmissionWait}
     if($process.ExitCode-ne0-and-not$AllowNonZeroExit-and-not$completionObserved){
@@ -1023,6 +1109,9 @@ function Invoke-MIR441MonitoredProcess {
   }catch{
     $failure=$_;$primaryFailure=$failure
     if($null-ne$consoleStartup){$failure.Exception.Data['mir441_factorio_console_startup']=$consoleStartup.receipt}
+    if($LinuxMeasureChildRss-and($null-ne$measuredChild-or$null-ne$measuredExit)){
+      $failure.Exception.Data['mir441_measured_child_rss']=[ordered]@{executable=$measuredExecutable;child=$measuredChild;exit=$measuredExit;sample_callbacks=$measuredSamples;measurement='linux-wait4-child-ru_maxrss'}
+    }
     $isNaturalExitFailure=[object]::ReferenceEquals($failure.Exception,$naturalExitFailure)
     # A callback or unrelated failure cannot supply this reserved terminal.
     if(-not$isNaturalExitFailure){$failure.Exception.Data.Remove('mir441_process_result')}
@@ -1036,6 +1125,8 @@ function Invoke-MIR441MonitoredProcess {
         $interrupted=[ordered]@{observed_at=[DateTimeOffset]::UtcNow.ToString('o');phase='interrupted';timed_out=$timedOut;error=$failure.Exception.Message;resource_admission=$failure.Exception.Data['mir441_resource_admission'];peak_working_set_bytes=$peak;peak_sampled_private_bytes=$privatePeak}
         $observation=$failure.Exception.Data['mir441_linux_observation']
         if($null-ne$observation){$interrupted.linux_observation=$observation}
+        $measuredReceipt=$failure.Exception.Data['mir441_measured_child_rss']
+        if($null-ne$measuredReceipt){$interrupted.measured_child_rss=$measuredReceipt}
         if($null-ne$ledgerStream){& $writeLedger $interrupted}else{
           Assert-MIR441CaptureLeaves -Paths @($ledger)
           Write-MIR441Json -Value $interrupted -Path $ledger -Append
@@ -1058,6 +1149,7 @@ function Invoke-MIR441MonitoredProcess {
     & $recordCleanup 'ledger-stream-dispose' ($null-ne$ledgerStream) { $ledgerStream.Dispose() }
     & $recordCleanup 'stdinwriter-dispose' ($null-ne$inputWriter) { $inputWriter.Dispose() }
     & $recordCleanup 'process-dispose' ($null-ne$process) { $process.Dispose() }
+    & $recordCleanup 'measured-child-dispose' ($null-ne$measuredProcess) { $measuredProcess.Dispose() }
     & $recordCleanup 'temporary-root-remove' $true {
       if(Test-Path -LiteralPath $temp){
         $null=Resolve-MIR441RecoveryScratchPath -Path $temp

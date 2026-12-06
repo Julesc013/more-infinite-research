@@ -67,9 +67,11 @@ function New-MIROwnedProcessMemorySampler {
   param(
     [Parameter(Mandatory)][object[]]$ExpectedSlots,
     [ValidateSet('multiplayer', 'benchmark')][string]$Context = 'multiplayer',
-    [switch]$IncludeLifetimePeaks
+    [switch]$IncludeLifetimePeaks,
+    [switch]$LinuxPrivateMemory
   )
   if ($IncludeLifetimePeaks -and $Context -cne 'multiplayer') { throw '[mir5-owned-process-memory-peak-context]' }
+  if ($LinuxPrivateMemory -and (-not $IsLinux -or $Context -cne 'benchmark')) { throw '[mir5-owned-process-memory-linux-private-context]' }
   $allowedSlots = @(Get-MIROwnedProcessMemoryAllowedSlots -Context $Context)
   $maximumSlots = $allowedSlots.Count
   if ($ExpectedSlots.Count -lt 1 -or $ExpectedSlots.Count -gt $maximumSlots) { throw '[mir5-owned-process-memory-slot-count]' }
@@ -102,7 +104,7 @@ function New-MIROwnedProcessMemorySampler {
     next_due_monotonic_milliseconds = 0.0
     cycle = 0
     include_lifetime_peaks = $IncludeLifetimePeaks.IsPresent
-    linux_private_memory = $IsLinux -and $IncludeLifetimePeaks.IsPresent
+    linux_private_memory = $IsLinux -and ($IncludeLifetimePeaks.IsPresent -or $LinuxPrivateMemory.IsPresent)
     peak_clock_reference_utc_before_start = $peakClockReference
   }
   if ($Context -ceq 'benchmark') {
@@ -307,6 +309,7 @@ function Get-MIROwnedProcessMemoryObservationReceipt {
   }
   if ($null -ne $Sampler.PSObject.Properties['context'] -and $Sampler.context -ceq 'benchmark') {
     $receipt.context = 'benchmark'
+    if ($Sampler.linux_private_memory) { $receipt.sampled_private_measure = $script:MIRLinuxOwnedPrivateMemoryMeasure }
   }
   $bytes = ConvertTo-MIROwnedProcessMemoryObservationBytes -Receipt $receipt
   if ($bytes.Length -gt [int64]$script:MIROwnedProcessMemoryMaximumOutputBytes) {

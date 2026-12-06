@@ -168,6 +168,7 @@ function Invoke-MIRNativeProbeProcess {
     [ValidateSet(0,250)][int]$SampleMilliseconds=0,
     [scriptblock]$OwnedProcessSampleCallback=$null,
     [scriptblock]$OwnedProcessExitCallback=$null,
+    [switch]$LinuxMeasureChildRss,
     [switch]$FactorioSteamIdentity,
     $PreStartAdmissionWait=$null,
     [scriptblock]$CompletionPredicate,
@@ -195,6 +196,7 @@ function Invoke-MIRNativeProbeProcess {
     if($SampleMilliseconds -ne 0){$governorArguments.SampleMilliseconds=$SampleMilliseconds}
     if($null -ne $OwnedProcessSampleCallback){$governorArguments.OwnedProcessSampleCallback=$OwnedProcessSampleCallback}
     if($null -ne $OwnedProcessExitCallback){$governorArguments.OwnedProcessExitCallback=$OwnedProcessExitCallback}
+    if($LinuxMeasureChildRss){$governorArguments.LinuxMeasureChildRss=$true}
     # Library validation builds temporary archive inventories. Release those
     # completed host allocations before admission measures the native child.
     # The active lease, inventories and process/machine reserves remain live.
@@ -209,6 +211,8 @@ function Invoke-MIRNativeProbeProcess {
     $entry=[ordered]@{index=$Context.process_index;status='interrupted';ledger=($prefix+'.resources.jsonl');stdout=($prefix+'.stdout.txt');stderr=($prefix+'.stderr.txt');error=$failure.Exception.Message}
     $consoleReceipt=$failure.Exception.Data['mir441_factorio_console_startup']
     if($consoleReceipt-is[Collections.IDictionary] -or $consoleReceipt-is[pscustomobject]){$entry.console_startup=$consoleReceipt}
+    $measuredReceipt=$failure.Exception.Data['mir441_measured_child_rss']
+    if($measuredReceipt-is[Collections.IDictionary] -or $measuredReceipt-is[pscustomobject]){$entry.measured_child_rss=$measuredReceipt}
     $cleanupFacts=$failure.Exception.Data['mir441_process_cleanup_facts']
     if($cleanupFacts-is[Collections.IEnumerable]-and$cleanupFacts-isnot[string]){$entry.cleanup_facts=@($cleanupFacts)}
     $terminal=$failure.Exception.Data['mir441_process_result']
@@ -255,6 +259,7 @@ function Invoke-MIRNativeProbeFactorioProcess {
     [ValidateSet(0,250)][int]$SampleMilliseconds=0,
     [scriptblock]$OwnedProcessSampleCallback=$null,
     [scriptblock]$OwnedProcessExitCallback=$null,
+    [switch]$LinuxMeasureChildRss,
     [ValidateRange(0,300)][int]$AdmissionWaitSeconds=0,
     [string]$AdmissionPhase='',
     [scriptblock]$CompletionPredicate,
@@ -283,6 +288,7 @@ function Invoke-MIRNativeProbeFactorioProcess {
   if($SampleMilliseconds -ne 0){$actorArguments.SampleMilliseconds=$SampleMilliseconds}
   if($null -ne $OwnedProcessSampleCallback){$actorArguments.OwnedProcessSampleCallback=$OwnedProcessSampleCallback}
   if($null -ne $OwnedProcessExitCallback){$actorArguments.OwnedProcessExitCallback=$OwnedProcessExitCallback}
+  if($LinuxMeasureChildRss){$actorArguments.LinuxMeasureChildRss=$true}
   if($null-ne$consoleStartupDefinition){$actorArguments.FactorioConsoleStartup=$consoleStartupDefinition}
   if($AdmissionWaitSeconds -gt 0){
     if([string]::IsNullOrWhiteSpace($AdmissionPhase)){throw '[mir-native-probe-admission-phase]'}
