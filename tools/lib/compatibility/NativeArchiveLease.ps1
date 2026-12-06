@@ -6,7 +6,7 @@ $script:MIRNativeArchiveLeaseNames = @(
   'mir-fixture-mir5-api-beta_0.1.0.zip',
   'mir-fixture-mir5-library-multiplayer_0.3.0.zip'
 )
-$script:MIRNativeStagedArchiveName = '^(more-infinite-research|mir-fixture-[A-Za-z0-9._-]+|mir-worker-storage-default-native)_[0-9]+[.][0-9]+[.][0-9]+[.]zip$'
+$script:MIRNativeStagedArchiveName = '^(more-infinite-research|mir-fixture-[A-Za-z0-9._-]+|mir-worker-storage-default-native|mir-worker-storage-preparation)_[0-9]+[.][0-9]+[.][0-9]+[.]zip$'
 
 function Move-MIRNativeStagedArchive {
   param([string]$Source,[string]$Destination,[switch]$Exchange)

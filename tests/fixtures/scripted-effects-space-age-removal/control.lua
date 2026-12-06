@@ -2,6 +2,9 @@
 -- not reconstruction of technology history that disappears with Space Age.
 local KEY, CASE = "mir5_space_age_spoilage_removal", "scripted-effects-space-age-removal"
 local SPOIL = "recipe-prod-research_spoilage_preservation-1"
+local PREPARATION = "mir-worker-storage-preparation"
+local BREEDING = "recipe-prod-research_breeding-1"
+local CREDIT_RECIPES = {"fish-breeding", "pentapod-egg"}
 local FOREIGN, PROBE = "spoilage-removal-foreign", "automation"
 local SCIENCE = {"automation-science-pack", "logistic-science-pack", "chemical-science-pack", "production-science-pack",
   "space-science-pack", "agricultural-science-pack", "cryogenic-science-pack"}
@@ -20,9 +23,10 @@ local function same(a,b,label)
 end
 local function has_space_age()
   local expected={base="2.0.77",["elevated-rails"]="2.0.77",quality="2.0.77",
-    ["more-infinite-research"]="5.0.20047",["mir-fixture-mir5-scripted-effects-space-age-removal"]="0.1.0"}
+    ["more-infinite-research"]="5.0.20047",["mir-fixture-mir5-scripted-effects-space-age-removal"]="0.1.1"}
   local active=script.active_mods
   if active["space-age"] then expected["space-age"]="2.0.77" end
+  if active[PREPARATION] then expected[PREPARATION]="0.1.2" end
   same(active,expected,"selected mod closure")
   if active["space-age"] then
     require_fact(settings.startup["ips-enable-research_spoilage_preservation"].value==true
@@ -43,9 +47,36 @@ local function foreign_frame()
     progress=f.research_progress,level=f.technologies[PROBE].level,researched=f.technologies[PROBE].researched,
     mining=f.mining_drill_productivity_bonus}
 end
+local function fixed_frame(active)
+  local names={BREEDING}
+  for _,recipe in ipairs(CREDIT_RECIPES) do
+    require_fact((prototypes.recipe[recipe]~=nil)==active,"named recipe availability")
+    for _,direction in ipairs({"positive","negative"}) do
+      names[#names+1]="mir-native-credit-research_breeding-"..recipe.."-"..direction
+    end
+  end
+  local result={}
+  for _,f in pairs(game.forces) do
+    local rows,queued={},{ }
+    for _,t in ipairs(f.research_queue) do queued[t.name]=true end
+    for _,name in ipairs(names) do
+      local t=f.technologies[name]
+      require_fact((t~=nil)==active,"named fixed identity availability: "..name)
+      if t then
+        require_fact(t.level==1 and not t.researched and (t.saved_progress or 0)==0
+          and not queued[name] and (not f.current_research or f.current_research.name~=name),
+          "fixed identity unexpectedly invested: "..name)
+        rows[name]={level=t.level,researched=t.researched,saved=t.saved_progress or 0}
+      else rows[name]=false end
+    end
+    result[f.name]=rows
+  end
+  return result
+end
 local function frame()
   local f=game.forces.player;local t=f.technologies[SPOIL]
-  return {space_age=has_space_age(),modifier=modifier(),foreign=foreign_frame(),technology=t and {
+  local active=has_space_age()
+  return {space_age=active,modifier=modifier(),foreign=foreign_frame(),fixed=fixed_frame(active),technology=t and {
     level=t.level,researched=t.researched,enabled=t.enabled,count=t.research_unit_count,energy=t.research_unit_energy} or false}
 end
 local function assert_modifier(actual,expected,label)
@@ -79,6 +110,12 @@ script.on_configuration_changed(function(event)
   cold=false;local s=storage[KEY];local active=has_space_age()
   require_fact(s and type(event.mod_changes)=="table","missing transition event")
   local change=event.mod_changes["space-age"]
+  if s.phase=="source-complete" and active and script.active_mods[PREPARATION]=="0.1.2"
+      and event.mod_changes[PREPARATION] and not change then
+    for name in pairs(event.mod_changes) do require_fact(name==PREPARATION,"unrelated preparation change") end
+    same(frame(),s.expected,"source before fixed-credit preparation")
+    return
+  end
   for name in pairs(event.mod_changes) do require_fact(name=="space-age","unrelated mod changed: "..name) end
   local actual=frame();same(actual.foreign,s.foreign,"unrelated force after change")
   if s.phase=="source-complete" and not active then

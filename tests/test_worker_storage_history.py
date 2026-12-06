@@ -52,6 +52,133 @@ WORKER_RUNTIME_CONFIGURATION = DEFAULT_WORKER_RUNTIME_CONFIGURATION
 RECOVERY_WORLD = WORKER_RUNTIME_CONFIGURATION + RECOVERY_WORLD_FIXTURE
 
 
+class FixedCreditRemovalPreparationSourceTests(unittest.TestCase):
+    """Host controls for the private, source-only F200 removal witness."""
+
+    def world(self):
+        lua = LuaRuntime(unpack_returned_tuples=True)
+        lua.globals().source_root = (ROOT / "source").as_posix()
+        lua.globals().preparation_control = (ROOT / "tools" / "worker_storage_preparation.lua").as_posix()
+        lua.execute(r'''
+          package.path=source_root.."/?.lua;"..source_root.."/?/init.lua";package.cpath=""
+          local mir,helper="more-infinite-research","mir-worker-storage-preparation"
+          original={base="2.0.77",["elevated-rails"]="2.0.77",quality="2.0.77",["space-age"]="2.0.77",
+            [mir]="5.0.20047",editor="0.1.0"}
+          package.preload.profile=function() return original end
+          storage,messages,events={},{},{}
+          remote={interfaces={},add_interface=function(name,body) remote.interfaces[name]=body end}
+          commands={add_command=function(name,help,callback) command_name,command_help,command=name,help,callback end}
+          defines={events={on_tick=1}}
+          script={active_mods={base="2.0.77",["elevated-rails"]="2.0.77",quality="2.0.77",["space-age"]="2.0.77",
+            [mir]="5.0.20047",editor="0.1.0",[helper]="0.1.2"},
+            on_configuration_changed=function(callback) configuration=callback end,
+            on_event=function(event,callback) events[event]=callback end,
+            on_load=function(callback) loaded=callback end}
+          game={tick=100,tick_paused=false,forces={},get_player=function() return nil end}
+          log=function(message) messages[#messages+1]=message end
+          prototypes={recipe={},technology={},mod_data={
+            ["more-infinite-research-native-adoptions"]={data={schema=1,fixed_credits={["fish-breeding"]=.3}}}},
+            get_history=function(kind,name) assert(kind=="technology");return {created=mir} end}
+          local function technology(name,hidden,effects)
+            return {valid=true,name=name,level=1,researched=false,saved_progress=0,
+              research_unit_count=100,research_unit_energy=60,research_unit_ingredients={{name="automation-science-pack",amount=1}},
+              prototype={name=name,level=1,max_level=4294967295,hidden=hidden,effects=effects}}
+          end
+          local definitions=require("research.native_credit_definitions")
+          for _,descriptor in ipairs(definitions.fixed_descriptors()) do
+            if descriptor.recipe=="fish-breeding" then fish_descriptor=descriptor end
+          end
+          assert(fish_descriptor)
+          local main=technology(fish_descriptor.main_id,false,{{type="change-recipe-productivity",recipe="fish-breeding",change=.25}})
+          local positive=technology(fish_descriptor.positive_id,true,{{type="change-recipe-productivity",recipe="fish-breeding",change=.25}})
+          local negative=technology(fish_descriptor.negative_id,true,{{type="change-recipe-productivity",recipe="fish-breeding",change=-.25}})
+          force={index=1,name="player",research_queue={},current_research=nil,research_progress=0,
+            technologies={[main.name]=main,[positive.name]=positive,[negative.name]=negative}}
+          game.forces={[force.index]=force}
+          prototypes.recipe["fish-breeding"]={name="fish-breeding"}
+          dofile(preparation_control)
+        ''')
+        return lua
+
+    def test_fixed_credit_removal_witness_records_only_exact_empty_named_rows(self):
+        cases = ("l1", "l2", "queued-zero", "active", "parked", "missing-carrier", "unavailable", "sibling")
+        for case in cases:
+            with self.subTest(case=case):
+                lua = self.world()
+                lua.globals().capture_case = case
+                lua.execute(r'''
+                  local descriptor=fish_descriptor
+                  if capture_case=="l2" then
+                    force.technologies[descriptor.main_id].level=2
+                    force.technologies[descriptor.positive_id].level=2
+                    force.technologies[descriptor.negative_id].level=2
+                  elseif capture_case=="queued-zero" then
+                    force.research_queue={force.technologies[descriptor.main_id]}
+                    force.current_research=force.technologies[descriptor.main_id]
+                  elseif capture_case=="active" then
+                    force.research_queue={force.technologies[descriptor.main_id]}
+                    force.current_research=force.technologies[descriptor.main_id]
+                    force.research_progress=.2
+                  elseif capture_case=="parked" then force.technologies[descriptor.main_id].saved_progress=.2
+                  elseif capture_case=="missing-carrier" then force.technologies[descriptor.negative_id]=nil
+                  elseif capture_case=="unavailable" then force.research_queue=nil
+                  elseif capture_case=="sibling" then
+                    local definitions=require("research.native_credit_definitions")
+                    local sibling
+                    for _,row in ipairs(definitions.fixed_descriptors()) do
+                      if row.recipe=="pentapod-egg" then sibling=row end
+                    end
+                    assert(sibling and sibling.main_id==descriptor.main_id)
+                    prototypes.mod_data["more-infinite-research-native-adoptions"].data.fixed_credits[sibling.recipe]=.3
+                    prototypes.recipe[sibling.recipe]={name=sibling.recipe}
+                    local main=force.technologies[descriptor.main_id]
+                    main.prototype.effects[#main.prototype.effects+1]={type="change-recipe-productivity",recipe=sibling.recipe,change=.25}
+                    local function carrier(name,change)
+                      return {valid=true,name=name,level=1,researched=false,saved_progress=0,
+                        research_unit_count=100,research_unit_energy=60,research_unit_ingredients={{name="automation-science-pack",amount=1}},
+                        prototype={name=name,level=1,max_level=4294967295,hidden=true,
+                          effects={{type="change-recipe-productivity",recipe=sibling.recipe,change=change}}}}
+                    end
+                    force.technologies[sibling.positive_id]=carrier(sibling.positive_id,.25)
+                    force.technologies[sibling.negative_id]=carrier(sibling.negative_id,-.25)
+                    force.technologies[sibling.positive_id].level=2
+                  end
+                  command({parameter="prepare-fixed-removal"})
+                  local checkpoint=require("research.worker_storage_checkpoint")
+                  if capture_case=="missing-carrier" or capture_case=="unavailable" then
+                    assert(storage[checkpoint.key]==nil and not game.tick_paused)
+                    assert(messages[#messages]:find("Fixed credit removal preparation refused:",1,true))
+                  else
+                    local saved=assert(storage[checkpoint.key])
+                    assert(saved.schema==1 and saved.purpose=="fixed-credit-empty-removal" and saved.tick==100
+                      and saved.was_paused==false and saved.mir=="5.0.20047" and saved.source_mods==original)
+                    assert(game.tick_paused and events[defines.events.on_tick]==nil)
+                    if capture_case=="l1" or capture_case=="sibling" then
+                      assert(saved.forces[force.index][descriptor.recipe]==true)
+                    else
+                      assert(saved.forces[force.index][descriptor.recipe]==nil)
+                    end
+                    if capture_case=="sibling" then assert(saved.forces[force.index]["pentapod-egg"]==nil) end
+                  end
+                ''')
+
+    def test_fixed_credit_removal_witness_cancels_or_invalidates_without_replaying_pause_state(self):
+        lua = self.world()
+        lua.execute(r'''
+          local checkpoint=require("research.worker_storage_checkpoint")
+          command({parameter="prepare-fixed-removal"})
+          assert(game.tick_paused and storage[checkpoint.key])
+          command({parameter="cancel"})
+          assert(not game.tick_paused and storage[checkpoint.key]==nil and events[defines.events.on_tick]==nil)
+          command({parameter="prepare-fixed-removal"})
+          assert(game.tick_paused and storage[checkpoint.key])
+          configuration({mod_startup_settings_changed=false,mod_changes={editor={old_version="0.1.0",new_version="0.1.1"}}})
+          assert(game.tick_paused and storage[checkpoint.key]==nil and storage.mir_fixed_credit_removal_preparation_changed)
+          command({parameter="prepare-fixed-removal"})
+          assert(storage[checkpoint.key]==nil and messages[#messages]:find("Fixed credit removal preparation refused:",1,true))
+        ''')
+
+
 class WorkerStorageHistoryTests(unittest.TestCase):
     def setUp(self):
         self.lua = LuaRuntime(unpack_returned_tuples=True)

@@ -15,6 +15,8 @@ param(
   ),
   [string]$UpgradeArchive='',
   [string]$UpgradeArchiveSha256='',
+  [switch]$FixedCreditRemoval,
+  [AllowNull()][IO.FileStream]$LibraryLock=$null,
   [string]$LinuxStoragePlanPath='',
   [string]$LinuxStoragePlanSha256=''
 )
@@ -35,6 +37,7 @@ if($engineIdentity.base_version -cne '2.0.77' -and $engineIdentity.base_version 
 }
 $library=(Resolve-Path -LiteralPath $ArchiveLibrary).Path
 $upgrade= -not [string]::IsNullOrWhiteSpace($UpgradeArchive) -or -not [string]::IsNullOrWhiteSpace($UpgradeArchiveSha256)
+if($FixedCreditRemoval -and $upgrade){throw 'Prepare the protected source first; the fixed-credit removal mode does not perform an automatic successor load.'}
 if($upgrade -and ([string]::IsNullOrWhiteSpace($UpgradeArchive) -or $UpgradeArchiveSha256 -cnotmatch '^[0-9A-Fa-f]{64}$')){
   throw 'Supply both the successor ZIP and its SHA-256.'
 }
@@ -57,7 +60,17 @@ $q114=$false
 if(-not $legacy200 -and $mirVersion -cmatch '^5\.0\.210(?<patch>[0-9]{2})$'){
   $q114=[int]$Matches['patch'] -le 45 -and $saved.mods.Contains('bobtech')
 }
-if($legacy200){
+if($FixedCreditRemoval){
+  $modernFixed=$mirVersion -cmatch '^5\.(?<minor>0|[1-9][0-9]{0,4})\.200[0-9]{2}$' -and [int]$Matches['minor'] -le 65535
+  if(-not $legacy200 -or -not $modernFixed -or $saved.mods.Contains('space-exploration')){
+    throw 'Fixed-credit removal requires an untouched MIR5 Factorio 2.0.77 Space Age predecessor.'
+  }
+  foreach($name in @('base','elevated-rails','quality','space-age')){
+    if(-not $saved.mods.Contains($name) -or $saved.mods[$name].version -cne '2.0.77'){
+      throw "The predecessor must include $name at Factorio 2.0.77."
+    }
+  }
+}elseif($legacy200){
   $spaceExploration=$saved.mods.Contains('space-exploration') -and $saved.mods['space-exploration'].version -ceq '0.7.57'
   $pyCoal= -not $saved.mods.Contains('space-exploration')
   foreach($pair in @(@('base','2.0.77'),@('pycoalprocessing','3.0.44'),@('pycoalprocessinggraphics','3.0.9'),@('pypostprocessing','3.0.42'))){
@@ -150,7 +163,8 @@ function Invoke-PreparationServer([string]$Directory,[object[]]$Mods,[Collection
   $saveStart='Saving game as '+$saveTarget.Replace('\','/')
   $saveEvent='(?m)^[ \t]*[0-9]+\.[0-9]+ Info AppManager(?:States)?\.cpp:[0-9]+: (Saving game as [^\r\n]+|Saving finished)\r?$'
   $pathComparison=if($IsWindows){[StringComparison]::OrdinalIgnoreCase}else{[StringComparison]::Ordinal}
-  $captureMarker=if($q114){'BobTech science terms recorded.'}else{'Worker research recorded.'}
+  $captureMarker=if($FixedCreditRemoval){'Fixed credit removal recorded.'}elseif($q114){'BobTech science terms recorded.'}else{'Worker research recorded.'}
+  $operation=if($FixedCreditRemoval){'prepare-fixed-removal'}else{'prepare'}
   $state=@{sent=$false;saving=$false;saveOffset=0}
   $done={
     Set-StrictMode -Version Latest
@@ -159,7 +173,7 @@ function Invoke-PreparationServer([string]$Directory,[object[]]$Mods,[Collection
     $text=[string](Get-Content -LiteralPath $log -Raw -Encoding utf8)
     if($text.Contains('Recipe productivity preparation unavailable')){throw 'MIR could not verify the old recipe history.'}
     if($text.Contains('The old mod selection or startup settings changed') -or
-       $text.Contains('Worker preparation refused:') -or $text.Contains('Error while running event')){
+       $text.Contains('Worker preparation refused:') -or $text.Contains('Fixed credit removal preparation refused:') -or $text.Contains('Error while running event')){
       throw 'The predecessor rejected preparation. See the local Factorio log.'
     }
     if(-not $state.sent -and $text.Contains('Starting RCON interface')){
@@ -168,7 +182,7 @@ function Invoke-PreparationServer([string]$Directory,[object[]]$Mods,[Collection
       $proof=($result -join "`n") | ConvertFrom-Json -AsHashtable
       if($proof.save_sha256.ToUpperInvariant() -cne $verification.save_hash){throw 'The protected original changed before preparation.'}
       . $verification.rcon
-      $null=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $password -Commands @('/mir-prepare-legacy-worker prepare')
+      $null=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $password -Commands @("/mir-prepare-legacy-worker $operation")
       $state.sent=$true
       return $false
     }
@@ -296,7 +310,10 @@ function Read-VerifiedSuccessor([string]$Save,[string]$Log,[string]$HelperVersio
   return $roster
 }
 
-$lease=[IO.File]::Open((Join-Path $library '.mir-library.lock'),'OpenOrCreate','ReadWrite','None')
+$ownsLibraryLock=$null-eq$LibraryLock
+$lockPath=Join-Path $library '.mir-library.lock'
+if($ownsLibraryLock){$lease=[IO.File]::Open($lockPath,'OpenOrCreate','ReadWrite','None')}
+else{$lease=$LibraryLock;Assert-MIRBorrowedLibraryLock -Lock $lease -LockPath $lockPath}
 $installed=$null
 $helperHash=''
 $upgradeInstalled=$null
@@ -343,7 +360,9 @@ try{
   $serverSettings.autosave_interval=0
   $serverSettings.max_players=1
   [IO.File]::WriteAllText($server,($serverSettings | ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))
-  $package=Invoke-PreparationPython $builder @($original.FullName,'--verify-at-startup','--output-directory',$ctx.root)
+  $buildArguments=@($original.FullName,'--verify-at-startup','--output-directory',$ctx.root)
+  if($FixedCreditRemoval){$buildArguments+=@('--fixed-credit-removal')}
+  $package=Invoke-PreparationPython $builder $buildArguments
   $helperHash=$package.archive_sha256.ToUpperInvariant()
   if($package.original_save_sha256.ToUpperInvariant() -cne $saveHash){throw 'The protected save changed during preparation.'}
   $leaf=Split-Path -Leaf $package.archive
@@ -354,13 +373,14 @@ try{
   $helperPath=Join-Path $library $leaf
   $installed=Install-UpgradeArchive $package.archive $leaf $helperHash
   $hashes[$leaf]=$helperHash
-  $rows+=,[pscustomobject]@{name='mir-worker-storage-preparation';version='0.1.0';enabled=$true}
+  $sourceHelperVersion=if($FixedCreditRemoval){'0.1.2'}else{'0.1.0'}
+  $rows+=,[pscustomobject]@{name='mir-worker-storage-preparation';version=$sourceHelperVersion;enabled=$true}
   $null=Invoke-PreparationServer $prepareDir $rows $hashes $prepared
   if((Get-MIRImmutableInputSha256 -Path $original.FullName) -cne $saveHash){throw 'The protected original changed.'}
   $preparedRoster=Invoke-PreparationPython $reader @($prepared,'--verify-prepared-save')
   if($preparedRoster.engine -cne $saved.engine -or $preparedRoster.mods.Count -ne $saved.mods.Count+1 `
       -or -not $preparedRoster.mods.Contains('mir-worker-storage-preparation') `
-      -or $preparedRoster.mods['mir-worker-storage-preparation'].version -cne '0.1.0'){
+      -or $preparedRoster.mods['mir-worker-storage-preparation'].version -cne $sourceHelperVersion){
     throw 'The new save does not record the preparation helper.'
   }
   foreach($name in $saved.mods.Keys){
@@ -373,7 +393,7 @@ try{
     throw 'The prepared save changed the predecessor startup settings. Keep using the original save.'
   }
   $deliveryPackage=$package
-  if($legacy200 -or $q114){
+  if(-not $FixedCreditRemoval -and ($legacy200 -or $q114)){
     $quotes=Join-Path $prepareDir 'script-output/mir-prepared-recipe-work.json'
     if(-not (Test-Path -LiteralPath $quotes -PathType Leaf)){
       throw 'The preparation run did not export recipe work. Keep the original save and retry preparation.'
@@ -477,7 +497,7 @@ try{
     if($cleanupErrors.Count){throw ($cleanupErrors -join [Environment]::NewLine)}
     $libraryCleanupVerified=$true
   }finally{
-    try{$lease.Dispose()}catch{$libraryCleanupVerified=$false;throw}finally{
+    try{if($ownsLibraryLock){$lease.Dispose()}}catch{$libraryCleanupVerified=$false;throw}finally{
       try{
         if($workingCreated){Remove-Item -LiteralPath $working -ErrorAction Stop}
       }finally{
@@ -513,5 +533,6 @@ $receipt=[ordered]@{kind='MIRLegacyPreparationResultV1';status='prepared';origin
   prepared_sha256=$preparedRoster.save_sha256.ToUpperInvariant();startup_settings=$settings;startup_sha256=$settingsHash}
 if($upgrade){$receipt.status='upgraded';$receipt['successor_save']=$successor;$receipt['successor_sha256']=$successorHash;$receipt['candidate_sha256']=$upgradeHash;$receipt['cold_loads']=2}
 if($q114){$receipt['q114_phases']=@('old','current');$receipt['old_phase_sha256']=$oldPhaseHash}
+if($FixedCreditRemoval){$receipt['purpose']='fixed-credit-empty-removal'}
 Write-MIRNativeProbeResult -Context $ctx -Record $receipt
 $receipt | ConvertTo-Json -Compress
