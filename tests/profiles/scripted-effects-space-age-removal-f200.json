@@ -11,8 +11,8 @@
     {"name": "quality", "version": "2.0.77", "enabled": true},
     {"name": "space-age", "version": "2.0.77", "enabled": true},
     {"name": "more-infinite-research", "version": "5.0.20047", "enabled": true},
-    {"name": "mir-fixture-mir5-scripted-effects-space-age-removal", "version": "0.1.2", "enabled": true}
+    {"name": "mir-fixture-mir5-scripted-effects-space-age-removal", "version": "0.1.3", "enabled": true}
   ],
   "archive_sha256": {},
-  "scope": "0.1.2 continuation selection. Bind exact 0.1.1 protected source or return save, current fixture hash, unchanged MIR and engine. Only the named fixture update and helper removal or paid-opposition preparation are admitted. No native result or arbitrary removal claim."
+  "scope": "0.1.3 paid-opposition continuation selection. Bind exact 0.1.1 protected source, current fixture hash, unchanged MIR and engine. The 0.1.2 helper-removal result retains its original identity. No native result or arbitrary removal claim."
 }
