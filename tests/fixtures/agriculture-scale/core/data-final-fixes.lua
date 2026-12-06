@@ -26,12 +26,14 @@ local function descriptor()
   local active = mods and mods[ACTIVE]
   assert(active == nil or active == "0.1.0", "agriculture active fixture selector version differs")
   local candidate = mods and mods[CANDIDATE] == "0.1.0"
-  local defaults = mods and (mods[DEFAULTS] == "0.1.0" or mods[DEFAULTS] == "0.1.1" or mods[DEFAULTS] == "0.1.2")
+  local defaults = mods and (mods[DEFAULTS] == "0.1.0" or mods[DEFAULTS] == "0.1.1" or mods[DEFAULTS] == "0.1.2" or mods[DEFAULTS] == "0.1.3")
   local published = mods and mods[PUBLISHED] == "0.1.0"
-  if mods and (mods[DEFAULTS] == "0.1.2" or mods["mir-fixture-mir5-agriculture-scale"] == "0.1.2" or mods["mir-fixture-mir5-agriculture-scale"] == "0.1.3") then
-    assert(mods["mir-fixture-mir5-agriculture-scale"] == "0.1.3" and paired and active == "0.1.0" and
-      ((mods["more-infinite-research"] == "5.0.21047" and mods[DEFAULTS] == "0.1.2") or
-       (mods["more-infinite-research"] == "4.7.21002" and published and mods[DEFAULTS] == nil)),
+  local core, mir, defaults_version = mods and mods["mir-fixture-mir5-agriculture-scale"], mods and mods["more-infinite-research"], mods and mods[DEFAULTS]
+  if mods and (core == "0.1.2" or core == "0.1.3" or core == "0.1.4" or defaults_version == "0.1.2" or defaults_version == "0.1.3") then
+    local matched_candidate = (core == "0.1.3" and mir == "5.0.21047" and defaults_version == "0.1.2") or
+      (core == "0.1.4" and mir == "5.0.21048" and defaults_version == "0.1.3")
+    local matched_published = (core == "0.1.3" or core == "0.1.4") and mir == "4.7.21002" and published and defaults_version == nil
+    assert(paired and active == "0.1.0" and (matched_candidate or matched_published),
       "final matched agriculture fixture requires exact active identity")
   end
   if mods and (mods[DEFAULTS] == "0.1.1" or mods["mir-fixture-mir5-agriculture-scale"] == "0.1.1") then
