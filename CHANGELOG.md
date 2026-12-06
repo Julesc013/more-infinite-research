@@ -9,6 +9,7 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 ### Bugfixes
 
 - Support witnessed MIR 4.7 Space Age worker cargo upgrades on Factorio 2.1.23, including unchanged add-ons.
+- Fix the current worker cargo research crash when Sandbox grants research by script on Factorio 2.0/2.1.
 - Automate preparation and protected upgrade of affected same-engine Space Age saves without discarding old research work.
 - Explain the safe preparation route when an unprepared legacy add-on history cannot be independently verified.
 
