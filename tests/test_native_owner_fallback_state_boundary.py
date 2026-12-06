@@ -10,25 +10,30 @@ from pathlib import Path
 import sys
 import unittest
 
-import test_native_owner_fallback as fallback
+import native_family_product_world as fixture
 import test_sif_retained_manufacturing as sif
 from generator_world import lua_table
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class FallbackStateBoundaryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        fallback.LuaRuntime = LuaRuntime
-        fallback.NativeOwnerFallbackTests.setUpClass()
+        cls.product_producer = fixture.read_product_producer(ROOT)
 
     def test_clearing_cost_override_retains_the_previously_public_identity(self):
-        for family in fallback.fixture.OWNERS:
+        for family in fixture.OWNERS:
             with self.subTest(family=family):
-                source = fallback.NativeOwnerFallbackTests().boot(family, uncovered=True, combined=True)
+                source = fixture.boot_native_owner_fallback(
+                    LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+                    family=family, uncovered=True, combined=True)
                 source.pipeline()
                 name = "recipe-prod-" + family + "-1"
                 self.assertIsNotNone(source.lua.globals().data.raw.technology[name])
-                destination = fallback.NativeOwnerFallbackTests().boot(family, uncovered=True, combined=True)
+                destination = fixture.boot_native_owner_fallback(
+                    LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+                    family=family, uncovered=True, combined=True)
                 destination.lua.globals().family = family
                 destination.lua.execute('''
                   for _,row in ipairs(require("research.settings").prototypes()) do
@@ -45,7 +50,9 @@ class FallbackStateBoundaryTests(unittest.TestCase):
 
     def test_sif_paid_identities_and_uncovered_fallback_can_compose(self):
         family = "research_processing_unit"
-        case = fallback.NativeOwnerFallbackTests().boot(family, uncovered=True, combined=True)
+        case = fixture.boot_native_owner_fallback(
+            LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+            family=family, uncovered=True, combined=True)
         sif.LuaRuntime = LuaRuntime
         paid = sif.SIFRetainedManufacturingTests()
         paid.setUp()

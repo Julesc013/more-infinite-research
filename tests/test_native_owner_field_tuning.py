@@ -6,7 +6,7 @@ import sys
 import unittest
 
 from historical_sources import read_published_source
-import test_native_family_product_targets as data_fixture
+import native_family_product_world as data_fixture
 from generator_world import lua_table
 import test_native_owner_cap_adoption as cap_fixture
 
@@ -21,9 +21,8 @@ MUTATORS = {
 class NativeOwnerFieldTuningTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        data_fixture.LuaRuntime, data_fixture.LuaError = LuaRuntime, LuaError
         cap_fixture.LuaRuntime, cap_fixture.LuaError = LuaRuntime, LuaError
-        data_fixture.NativeFamilyProductTargetTests.setUpClass()
+        cls.product_producer = data_fixture.read_product_producer(ROOT)
         cls.mutators = {kind: read_published_source(ROOT,
             "fixtures/native-owner-" + kind + "/data-updates.lua", digest).decode()
             for kind, digest in MUTATORS.items()}
@@ -32,8 +31,8 @@ class NativeOwnerFieldTuningTests(unittest.TestCase):
             "0E09998994F6A65740A2EAF83D1C86381C4197E7219C6D5B3D33344034CE208D").decode()
 
     def case(self, cost="native", inherited_time=60, foreign=True):
-        case = data_fixture.NativeFamilyProductTargetTests()
-        case.setUp()
+        case = data_fixture.NativeFamilyProductWorld(
+            LuaRuntime, source_root=ROOT / "source", producer=self.product_producer)
         if cost != "native":
             case.lua.execute(self.mutators[cost])
         # Apply the exact published cost mutation to every named owner, while
