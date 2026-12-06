@@ -707,6 +707,16 @@
           ],
           "evidence": "docs/progress.md#prepared-fixed-credit-removal-and-native-space-age-return",
           "scope": "Exact private F2002.0.77 source and prepared Space Age removal/readdition passed11 actual processes including six distinct cold loads. Baseline2→2.02→2, independent3 while absent, actual returned L1/3 and ordinary L2/3.03. Five breeding identities observed empty/absent/fresh on every force; foreign42% unchanged. No unprepared paid or arbitrary DLC removal, helper removal or final-package verdict."
+        },
+        {
+          "id": "prepared-f200-fixed-credit-helper-paid-opposition",
+          "source": [
+            "source/runtime/native_credits.lua",
+            "source/research/worker_storage_checkpoint.lua",
+            "tests/fixtures/scripted-effects-space-age-removal/control.lua"
+          ],
+          "evidence": "docs/progress.md#prepared-fixed-credit-removal-and-native-space-age-return",
+          "scope": "Exact B760 F2002.0.77 fixture0.1.2 helper-free returned save preserved L2/3.03, all five empty identities and foreign42% through two cold loads; separate fixture0.1.3 paid-source actual ordinary lab paid 0.2527777777777777/8000 units with all six science debits, two cold loads, actual preparation and exact paid-row MIR refusal. Original and prepared copies unchanged; retain fixture0.1.2 adverse before opposition. No paid retirement or arbitrary DLC promise, final-package applicability remains."
         }
       ],
       "test_subjects": [
@@ -715,7 +725,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Bind the named prepared F200 removal/readdition result to the final package; qualify applicable helper removal, paid opposing and other supported profiles, large scheduled-entity stress and final-package scenarios. Combined effects/external-writer loopback multiplayer passes at its recorded source."
+        "Bind the named prepared F200 removal/readdition, helper-free continuation and physically paid opposing refusal to the final package; qualify other supported profiles, large scheduled-entity stress and final-package scenarios. Combined effects/external-writer loopback multiplayer passes at its recorded source."
       ]
     },
     {
