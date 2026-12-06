@@ -7,6 +7,7 @@ import unittest
 
 from historical_sources import read_published_source
 import test_native_family_product_targets as data_fixture
+from generator_world import lua_table
 import test_native_owner_cap_adoption as cap_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,9 +43,9 @@ class NativeOwnerFieldTuningTests(unittest.TestCase):
             owner = case.owner(family)
             owner.unit.count, owner.unit.count_formula = unit.get("count"), unit.get("count_formula")
             owner.unit.time = inherited_time
-            owner.unit.ingredients = data_fixture.generator_fixture.lua_table(case.lua, [["foreign-science", 3]])
-            owner.unit.foreign_field = data_fixture.generator_fixture.lua_table(case.lua, {"keep": [3, 4]})
-            owner.prerequisites = data_fixture.generator_fixture.lua_table(case.lua, ["foreign-prerequisite"])
+            owner.unit.ingredients = lua_table(case.lua, [["foreign-science", 3]])
+            owner.unit.foreign_field = lua_table(case.lua, {"keep": [3, 4]})
+            owner.prerequisites = lua_table(case.lua, ["foreign-prerequisite"])
             owner.foreign_flag = "preserve"
         if foreign:
             case.lua.execute(self.foreign_effect)
@@ -183,8 +184,8 @@ class NativeOwnerFieldTuningTests(unittest.TestCase):
                 retained = data_fixture.plain(lua.globals().storage)
                 for name, _ in data_fixture.OWNERS.values():
                     self.assertFalse(lua.globals().world.technologies[name].enabled)
-                harness.boot(lua, 0, storage=data_fixture.generator_fixture.lua_table(lua, retained))
-                lua.globals().handlers.configuration(data_fixture.generator_fixture.lua_table(lua, {
+                harness.boot(lua, 0, storage=lua_table(lua, retained))
+                lua.globals().handlers.configuration(lua_table(lua, {
                     "mod_startup_settings_changed": True, "mod_changes": {}}))
                 for name, _ in data_fixture.OWNERS.values():
                     self.assertTrue(lua.globals().world.technologies[name].enabled)

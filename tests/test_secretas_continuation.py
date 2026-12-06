@@ -8,11 +8,12 @@ import unittest
 
 from historical_sources import read_published_source
 from mir_test_versions import current_alias
-import test_generator as scaffold
+from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
 import test_lifecycle as lifecycle_fixture
 from worker_storage_recovery_fixture import MINIMAL_NATIVE_FACTS
 
 ROOT = Path(__file__).resolve().parents[1]
+SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
 EDITIONS = json.loads((ROOT / "targets/editions.json").read_text())["targets"]
 NINE = "worker-robots-storage-9"
 PACKS = [name + "-science-pack" for name in (
@@ -47,16 +48,16 @@ class SecretasContinuationTests(unittest.TestCase):
         cls.original_oracle = original.split("local function queue(", 1)[0] + "\nreturn technologies"
 
     def stage(self, target_id="f210", inputs=None, changes=None, provider=True):
-        lua = scaffold.build_generator_world(
+        lua = build_generator_world(
             LuaRuntime, source_root=ROOT / "source",
-            science_sources=scaffold.SCIENCE_SOURCE_ORACLE["profiles"],
-            material_native=scaffold.K2SO_MATERIAL_NATIVE,
+            science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+            material_native=K2SO_MATERIAL_NATIVE,
         )
         version = current_alias(target_id).distribution_version
-        lua.globals().selected_target = scaffold.lua_table(lua, {
+        lua.globals().selected_target = lua_table(lua, {
             **EDITIONS[target_id], "id": target_id, "distribution_version": version})
-        lua.globals().finite_rows = scaffold.lua_table(lua, inputs if inputs is not None else finite_inputs())
-        lua.globals().selected_changes = scaffold.lua_table(lua, changes or {})
+        lua.globals().finite_rows = lua_table(lua, inputs if inputs is not None else finite_inputs())
+        lua.globals().selected_changes = lua_table(lua, changes or {})
         lua.globals().selected_provider = provider
         lua.execute('''
           local target=require("platform.target")
@@ -122,8 +123,8 @@ class SecretasContinuationTests(unittest.TestCase):
                 self.pipeline(lua)
                 self.assertEqual(1, lua.globals().data.writes)
                 for name, expected in finite_inputs().items():
-                    self.assertEqual(expected, scaffold.plain_lua(lua.globals().data.raw.technology[name]))
-                row = scaffold.plain_lua(lua.globals().data.raw.technology[NINE])
+                    self.assertEqual(expected, plain_lua(lua.globals().data.raw.technology[name]))
+                row = plain_lua(lua.globals().data.raw.technology[NINE])
                 self.assertEqual(["worker-robots-storage-8"], row["prerequisites"])
                 self.assertEqual([[name, 1] for name in PACKS], row["unit"]["ingredients"])
                 self.assertEqual([{"type": "worker-robot-storage", "modifier": 1}], row["effects"])
@@ -154,14 +155,14 @@ class SecretasContinuationTests(unittest.TestCase):
                 self.assertAlmostEqual(28800, evaluate(row.unit.count_formula, 9), delta=.1)
                 self.assertAlmostEqual(57600, evaluate(row.unit.count_formula, 10), delta=.2)
                 for name, expected in inputs.items():
-                    self.assertEqual(expected, scaffold.plain_lua(lua.globals().data.raw.technology[name]))
+                    self.assertEqual(expected, plain_lua(lua.globals().data.raw.technology[name]))
 
     def test_disabled_continuation_keeps_identity_and_finite_chain(self):
         lua = self.stage(changes={"mir-enable-worker-robots-storage": False})
         self.pipeline(lua)
         self.assertFalse(lua.globals().data.raw.technology[NINE].enabled)
         for name, expected in finite_inputs().items():
-            self.assertEqual(expected, scaffold.plain_lua(lua.globals().data.raw.technology[name]))
+            self.assertEqual(expected, plain_lua(lua.globals().data.raw.technology[name]))
 
     def test_each_qualified_existing_infinite_stage_keeps_ownership_and_full_definition(self):
         for target_id in ("f200", "f210"):
@@ -173,7 +174,7 @@ class SecretasContinuationTests(unittest.TestCase):
                                     prerequisites=["worker-robots-storage-" + str(level - 1)])
                 lua = self.stage(target_id, inputs)
                 self.pipeline(lua)
-                self.assertEqual(inputs[name], scaffold.plain_lua(lua.globals().data.raw.technology[name]))
+                self.assertEqual(inputs[name], plain_lua(lua.globals().data.raw.technology[name]))
                 if level != 9:
                     self.assertIsNone(lua.globals().data.raw.technology[NINE])
 
@@ -201,7 +202,7 @@ class SecretasContinuationTests(unittest.TestCase):
                 self.pipeline(lua)
             self.assertEqual(0, lua.globals().data.writes)
             for name, expected in inputs.items():
-                self.assertEqual(expected, scaffold.plain_lua(lua.globals().data.raw.technology[name]))
+                self.assertEqual(expected, plain_lua(lua.globals().data.raw.technology[name]))
 
     def test_valid_unnamed_provider_continues_and_internal_duplicates_still_refuse(self):
         lua = self.stage(provider=False)
@@ -211,7 +212,7 @@ class SecretasContinuationTests(unittest.TestCase):
         self.pipeline(lua)
         self.assertEqual(1, lua.globals().data.writes)
         for name, expected in finite_inputs().items():
-            self.assertEqual(expected, scaffold.plain_lua(lua.globals().data.raw.technology[name]))
+            self.assertEqual(expected, plain_lua(lua.globals().data.raw.technology[name]))
         self.oracle(lua)
         lua = self.stage()
         lua.execute('''

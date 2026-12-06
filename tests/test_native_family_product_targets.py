@@ -6,9 +6,10 @@ import sys
 import unittest
 
 from historical_sources import read_published_source
-import test_generator as generator_fixture
+from generator_world import build_generator_world, lua_table, read_generator_fixture_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
+SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
 OWNERS = {
     "research_low_density_structure": ("low-density-structure-productivity", ["low-density-structure", "casting-low-density-structure"]),
     "research_plastic": ("plastic-bar-productivity", ["plastic-bar", "bioplastic"]),
@@ -54,10 +55,10 @@ class NativeFamilyProductTargetTests(unittest.TestCase):
         self.boot()
 
     def boot(self):
-        self.lua = generator_fixture.build_generator_world(
+        self.lua = build_generator_world(
             LuaRuntime, source_root=ROOT / "source",
-            science_sources=generator_fixture.SCIENCE_SOURCE_ORACLE["profiles"],
-            material_native=generator_fixture.K2SO_MATERIAL_NATIVE,
+            science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+            material_native=K2SO_MATERIAL_NATIVE,
         )
         self.lua.execute('''
           mods={base="2.1.23",["space-age"]="2.1.23"}
@@ -77,7 +78,7 @@ class NativeFamilyProductTargetTests(unittest.TestCase):
         # Canonical native scaffold, independent of the candidate selector.
         # This supports host preflight; it is not an engine observation.
         for owner, recipes in OWNERS.values():
-            self.lua.globals().data.raw.technology[owner] = generator_fixture.lua_table(self.lua, {
+            self.lua.globals().data.raw.technology[owner] = lua_table(self.lua, {
                 "name": owner, "type": "technology", "max_level": "infinite",
                 "effects": [{"type": "change-recipe-productivity", "recipe": recipe, "change": .1}
                             for recipe in recipes],
@@ -245,9 +246,9 @@ class NativeFamilyProductTargetTests(unittest.TestCase):
                 if case == "productive-return": recipe.ingredients[1].name = "steel-plate"
                 if case == "bad-variant":
                     payload = plain(recipe)
-                    recipe.normal = generator_fixture.lua_table(self.lua, deepcopy(payload))
+                    recipe.normal = lua_table(self.lua, deepcopy(payload))
                     payload["allow_productivity"] = False
-                    recipe.expensive = generator_fixture.lua_table(self.lua, payload)
+                    recipe.expensive = lua_table(self.lua, payload)
                 self.pipeline()
                 self.assertEqual([], self.changes("research_steel"))
 

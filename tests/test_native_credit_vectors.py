@@ -4,12 +4,12 @@ from pathlib import Path
 import sys
 import unittest
 
-import test_generator as generator_fixture
-from generator_world import build_generator_world
+from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
 from native_credit_world import build_native_credit_runtime_world, install_native_family_paid_world
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
 
 
 class NativeCreditVectorTests(unittest.TestCase):
@@ -142,8 +142,8 @@ class NativeCreditVectorTests(unittest.TestCase):
         # reproduction of their composition, not either reporter's modpack.
         stage = build_generator_world(
             LuaRuntime, source_root=ROOT / "source",
-            science_sources=generator_fixture.SCIENCE_SOURCE_ORACLE["profiles"],
-            material_native=generator_fixture.K2SO_MATERIAL_NATIVE,
+            science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+            material_native=K2SO_MATERIAL_NATIVE,
         )
         stage.execute(r'''
           mods={base="2.1.23",["space-age"]="2.1.23"}
@@ -181,15 +181,15 @@ class NativeCreditVectorTests(unittest.TestCase):
           assert(#data.raw.technology[prefix.."mir-vector-independent-processing-positive"].effects==1)
           assert(#data.raw.technology["processing-unit-productivity"].effects==3)
         ''')
-        groups = generator_fixture.plain_lua(stage.globals().emitted_groups)
-        emitted = generator_fixture.plain_lua(stage.globals().data.raw.technology)
+        groups = plain_lua(stage.globals().emitted_groups)
+        emitted = plain_lua(stage.globals().data.raw.technology)
         for target in ("f200", "f210"):
             with self.subTest(target=target):
                 self.setUp()
                 self.lua.globals().case_target = target
-                self.lua.globals().emitted_groups = generator_fixture.lua_table(
+                self.lua.globals().emitted_groups = lua_table(
                     self.lua, {"research_processing_unit": groups["research_processing_unit"]})
-                self.lua.globals().emitted = generator_fixture.lua_table(self.lua, emitted)
+                self.lua.globals().emitted = lua_table(self.lua, emitted)
                 self.lua.execute(r'''
                   GROUPS=emitted_groups;reload_credits(nil,case_target);storage={};game.forces={}
                   local f=make_collected_force(1,1,{},true)
