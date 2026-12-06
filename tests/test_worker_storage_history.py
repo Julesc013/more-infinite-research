@@ -2949,6 +2949,12 @@ class WorkerDefaultNativeLifecycleTests(unittest.TestCase):
                       set_reward(scalar);init_default()
                       local public=player.technologies[CANONICAL]
                       local event={research=public,by_script=true,tick=100}
+                      -- Current retirement visibility may differ from the
+                      -- saved right that must be returned to a future provider.
+                      local rights=storage[OWNER_KEY].forces[player.index].retired_flags
+                      local original_right=rights.visible
+                      public.visible_when_disabled=not original_right
+                      player.technologies[ORDINARY].visible_when_disabled=not original_right
                       local original=frame(player)
                       suspended.technologies[ORDINARY].saved_progress=.27
                       suspended.research_queue={OTHER,ORDINARY};suspended.research_progress=.42
@@ -2978,6 +2984,7 @@ class WorkerDefaultNativeLifecycleTests(unittest.TestCase):
                       assert(player.worker_robots_storage_bonus==original.bonus+scalar)
                       assert(public.level==5 and not public.enabled and not public.researched)
                       assert(player.technologies[HEAD].level==5 and same(foreign,frame(suspended)))
+                      assert(storage[OWNER_KEY].forces[player.index].retired_flags.visible==original_right)
                     ''')
 
     def test_script_alias_refuses_multiple_unowned_or_invested_levels_before_writes(self):
