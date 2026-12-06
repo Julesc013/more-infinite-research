@@ -42,6 +42,8 @@ For each behavioral repair, name the violated invariant and every current consum
 
 Preserve previously useful qualified profiles and known incident configurations. Implement modern Base/Space Age plus a difficult K2 and Bob/Angel case early; historical targets follow their own actual capabilities before stable replacement acceptance. Other ecosystems use dependency-valid closures, not all overhauls combined. Broad ecosystem claims require actual useful effects, progression and saves, not only boot success.
 
+Prefer Linux and headless execution for native checks whose required observations are independent of platform and display mode. An available governed alternative is equally admissible when it supplies the exact required scenario and observations; test actual platform-specific or graphical behavior on a suitable platform or real client. Preserve matched performance controls, all required CI checks, and record the actual engine, platform, distribution and input identities. Do not make the machine name a qualification gate.
+
 Settings coverage combines defaults, per-setting boundaries and targeted interactions. No claim of exhaustive arbitrary-mod combinations. Stress varies definitions, products, prerequisites, research levels, players/forces and scheduled entities independently so the source of growth is visible.
 
 `VER-03` — Production-save tests require a complete relevant catalogue. Partial development slices use disposable worlds. Test first loaded state, upgrade, save, two cold reloads and distinct clients after host restart as applicable.
