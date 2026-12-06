@@ -19292,9 +19292,10 @@
             "observed": "Exact .49 F200 and F210 Bob/Angel whole native prototype/settings outputs are byte-identical to actual prior .34/.47 raw on their respective exact engines and profiles. Candidate changed only data-stage artwork plus version metadata.",
             "evidence": [
               "docs/progress.md#exact-5049-f200-pre-save-bobangel-output",
-              "docs/progress.md#exact-5049-f210-pre-save-bobangel-output"
+              "docs/progress.md#exact-5049-f210-pre-save-bobangel-output",
+              "docs/progress.md#exact-5049-f200-responsive-menu-timing"
             ],
-            "remaining": "Both pre-save semantic outputs now match. Complete the affected pre-save responsive-menu timing under the original matched controls; unaffected runtime/Library evidence remains at its execution identity."
+            "remaining": "Both pre-save semantic outputs now match. The exact .49 F200 original 38-launch responsive-menu timing passed (92.839889458% MIR-added reduction and all controls); F210 counterpart remains assigned. Unaffected runtime/Library evidence remains at its execution identity."
           },
           {
             "rows": [
