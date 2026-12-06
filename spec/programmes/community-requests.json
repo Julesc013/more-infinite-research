@@ -5219,7 +5219,7 @@
       "feature_group": "startup-asset-availability",
       "status": "requested-not-qualified",
       "mir5_route_disposition": {
-        "state": "native-controlled-artwork-and-graphical-resource-availability-qualified-on-private-5048",
+        "state": "delivered-5049-native-controlled-artwork-graphical-availability-and-current-f200-saved-opt-in-qualified",
         "current_source": [
           "source/data.lua",
           "source/presentation/shortcut.lua",
@@ -5230,10 +5230,12 @@
           "tests/test_library.py",
           "tests/test_bootstrap.py",
           "tests/test_generator.py",
-          "docs/progress.md#dlc-artwork-independence-and-actual-graphical-resource-availability"
+          "docs/progress.md#dlc-artwork-independence-and-actual-graphical-resource-availability",
+          "docs/progress.md#saved-dlc-opt-in-continuity-on-the-exact-5049-package",
+          "docs/progress.md#published-5049-beta"
         ],
         "limitations": [
-          "Both minimum modern engines passed actual independent Elevated Rails artwork capture; both modern graphical clients passed installed-disabled raw true and controlled absent-resource imported true with zero unavailable references. The exact original reporter installation, historical upgrade acceptance and final public/stable package binding remain separate. The correction is private/merged development, not yet delivered."
+          "Both minimum modern engines passed actual independent Elevated Rails artwork capture; both modern graphical clients passed installed-disabled raw true and controlled absent-resource imported true with zero unavailable references. The exact public 5.0.49 implementation matches the tested artwork bodies except version metadata, and the contemporary F200 protected .48-to-.49 raw/imported saved setting and research route passed. The exact original reporter installation and historical 4.2.0-to-4.2.1 upgrade acceptance remain distinct; no universal legacy or stable verdict."
         ]
       },
       "qualification": []
