@@ -5050,12 +5050,12 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             "uninvested": ("", None),
             "minimum engine paid": ("", None),
             "minimum engine uninvested": ("", None),
-            "minimum engine different patch": ('''
+            "minimum engine witnessed forward patch": ('''
                 for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
                   script.active_mods[name]="2.1.24"
                   event.mod_changes[name]={old_version="2.1.23",new_version="2.1.24"}
                 end
-            ''', "mod selection changed"),
+            ''', None),
             "missing witness": ("script.active_mods[helper]=nil", "addon predecessor is unverified"),
             "changed add-on": ('event.mod_changes.EditorExtensions={old_version="2.7.0",new_version="2.7.1"}',
                                 "different mod-change event"),
@@ -5067,7 +5067,54 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                                                         "mod selection changed"),
             "next engine patch changed add-on": ('script.active_mods.EditorExtensions="2.7.2"',
                                                  "mod selection changed"),
-            "next engine patch unknown destination": ('script.active_mods.base="2.1.26"', "mod selection changed"),
+            "next engine patch mixed destination": ('script.active_mods.base="2.1.26"', "mod selection changed"),
+            "next engine patch 2126": ('''
+                for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
+                  script.active_mods[name]="2.1.26"
+                  event.mod_changes[name]={old_version="2.1.24",new_version="2.1.26"}
+                end
+            ''', None),
+            # A future forward patch may attempt a witnessed transfer. This
+            # host corroboration does not qualify any future native engine.
+            "next engine patch future witnessed destination": ('''
+                for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
+                  script.active_mods[name]="2.1.27"
+                  event.mod_changes[name]={old_version="2.1.24",new_version="2.1.27"}
+                end
+            ''', None),
+            "next engine patch noncanonical destination": ('''
+                for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
+                  script.active_mods[name]="2.1.026"
+                  event.mod_changes[name]={old_version="2.1.24",new_version="2.1.026"}
+                end
+            ''', "mod selection changed"),
+            "next engine patch downgrade": ('''
+                for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
+                  script.active_mods[name]="2.1.23"
+                  event.mod_changes[name]={old_version="2.1.24",new_version="2.1.23"}
+                end
+            ''', "mod selection changed"),
+            "next engine patch unverified historical source": ('''
+                for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
+                  saved.source_mods[name]="2.1.26"
+                  script.active_mods[name]="2.1.27"
+                  event.mod_changes[name]={old_version="2.1.26",new_version="2.1.27"}
+                end
+            ''', "mod selection changed"),
+            "next engine patch 2126 missing event row": ('''
+                for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
+                  script.active_mods[name]="2.1.26"
+                  event.mod_changes[name]={old_version="2.1.24",new_version="2.1.26"}
+                end
+                event.mod_changes.quality=nil
+            ''', "different mod-change event"),
+            "next engine patch 2126 below package minimum": ('''
+                for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
+                  script.active_mods[name]="2.1.26"
+                  event.mod_changes[name]={old_version="2.1.24",new_version="2.1.26"}
+                end
+                require("platform.target").minimum_base="2.1.27"
+            ''', "matching engine and mod selection"),
             "next engine patch changed price": ("saved.settings.base_cost=saved.settings.base_cost+1",
                                                 "Space Age worker terms or startup settings changed"),
             "changed worker prerequisite": ('''
@@ -6087,6 +6134,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             ("f210", "4.7.21003", "space-age-engine-patch-with-addons", "2.1.25"),
             ("f210", "4.7.21003", "space-age-engine-patch-with-reported-addons", "2.1.25"),
             ("f210", "4.7.21003", "space-age-engine-patch-with-graphics", "2.1.25"),
+            ("f210", "4.7.21003", "space-age-engine-patch", "2.1.26"),
+            ("f210", "4.7.21003", "space-age-engine-patch-with-reported-addons", "2.1.26"),
         )
         for target, old, selection, engine_version in cases:
             with self.subTest(target=target, old=old, selection=selection, engine_version=engine_version):
@@ -6221,6 +6270,30 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             "removed DLC": 'script.active_mods.quality=nil; event.mod_changes.quality={old_version="2.1.23"}',
             "inactive DLC": 'script.active_mods.recycler=nil',
             "unqualified official patch": 'for name,version in pairs(script.active_mods)do if version=="2.1.23"then script.active_mods[name]="2.1.26" end end',
+            "unqualified source patch edge": '''
+              for name,version in pairs(script.active_mods)do
+                if version=="2.1.23"then
+                  script.active_mods[name]="2.1.26"
+                  event.mod_changes[name]={old_version="2.1.23",new_version="2.1.26"}
+                end
+              end
+            ''',
+            "unqualified later source patch edge": '''
+              for name,version in pairs(script.active_mods)do
+                if version=="2.1.23"then
+                  script.active_mods[name]="2.1.26"
+                  event.mod_changes[name]={old_version="2.1.25",new_version="2.1.26"}
+                end
+              end
+            ''',
+            "unqualified destination patch edge": '''
+              for name,version in pairs(script.active_mods)do
+                if version=="2.1.23"then
+                  script.active_mods[name]="2.1.27"
+                  event.mod_changes[name]={old_version="2.1.24",new_version="2.1.27"}
+                end
+              end
+            ''',
             "missing official patch row": '''
               for name,version in pairs(script.active_mods)do
                 if version=="2.1.23"then
@@ -6295,6 +6368,12 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
 
     def test_473_space_age_refusal_names_the_failed_observation_without_writes(self):
         cases = (
+            ('''for name,version in pairs(script.active_mods) do
+                  if version=="2.1.24" then
+                    script.active_mods[name]="2.1.27"
+                    event.mod_changes[name]={old_version="2.1.24",new_version="2.1.27"}
+                  end
+                end''', "predecessor and engine are outside the qualified Space Age route"),
             ('script.active_mods["unreviewed-addon"]="1.0.0"',
              "addon predecessor is unverified: unreviewed-addon=1.0.0"),
             ('script.active_mods["Return-Inserter"]="1.0.1"',
@@ -6335,6 +6414,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   assert(tostring(message):find(expected,1,true),tostring(message))
                   if expected:find("addon predecessor is unverified:",1,true)==1 then
                     assert(tostring(message):find("using MIR's worker preparation guide",1,true),tostring(message))
+                  elseif expected:find("predecessor and engine",1,true)==1 then
+                    assert(tostring(message):find("upgrade MIR on a copy there first",1,true),tostring(message))
                   end
                 ''')
 

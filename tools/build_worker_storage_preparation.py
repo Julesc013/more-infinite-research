@@ -150,10 +150,10 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         if recipe_work is not None:
             raise ValueError("recipe work preparation is available only for supported Factorio 2.0.77 predecessors")
         factorio_version = "2.1"
-        # Let the original 2.1.24 helper load on 2.1.25. The saved profile and
-        # MIR's checkpoint reader still require the exact synchronized patch.
-        operator = ">=" if engine == "2.1.24" else "="
-        dependencies = [f"{name} {operator} {engine}" for name in SPACE_AGE_MODS]
+        # Allow a witnessed forward destination. Capture still requires the
+        # exact original selection, and MIR checks every saved frame and the
+        # complete synchronized engine change before a transfer.
+        dependencies = [f"{name} >= {engine}" for name in SPACE_AGE_MODS]
         dependencies.append("more-infinite-research >= 4.7.21003")
     elif q114:
         if previous_formula is not None or (recipe_work is not None and q114_phase is None):
