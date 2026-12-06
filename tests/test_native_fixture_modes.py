@@ -29,6 +29,9 @@ foreach($case in @(
  @{mir='5.0.21001'; fixture='0.2.0'; selector='0.1.0'; accepted=$true},
  @{mir='5.0.21005'; fixture='0.2.0'; selector='0.1.0'; accepted=$true},
  @{mir='5.0.21010'; fixture='0.2.1'; selector='0.1.0'; accepted=$true},
+ @{mir='5.0.21047'; fixture='0.2.2'; selector='0.1.0'; accepted=$true},
+ @{mir='5.0.21047'; fixture='0.2.1'; selector='0.1.0'; accepted=$false},
+ @{mir='5.0.21048'; fixture='0.2.2'; selector='0.1.0'; accepted=$false},
  @{mir='5.0.21010'; fixture='0.2.0'; selector='0.1.0'; accepted=$false},
  @{mir='5.0.21005'; fixture='0.2.1'; selector='0.1.0'; accepted=$false},
  @{mir='5.0.21009'; fixture='0.2.1'; selector='0.1.0'; accepted=$false},
@@ -71,6 +74,10 @@ foreach($case in @(
  @{mir='5.0.21005'; core='0.1.0'; selector='0.1.0'; accepted=$true},
  @{mir='4.7.21002'; core='0.1.0'; selector='0.1.0'; accepted=$true},
  @{mir='5.0.21010'; core='0.1.1'; selector='0.1.0'; accepted=$true},
+ @{mir='5.0.21047'; core='0.1.0'; selector='0.1.0'; arm='0.1.2'; accepted=$true},
+ @{mir='5.0.21047'; core='0.1.0'; selector='0.1.0'; arm='0.1.0'; accepted=$false},
+ @{mir='5.0.21047'; core='0.1.0'; selector='0.1.0'; accepted=$false},
+ @{mir='5.0.21047'; core='0.1.1'; selector='0.1.0'; arm='0.1.2'; accepted=$false},
  @{mir='5.0.21010'; core='0.1.0'; selector='0.1.0'; accepted=$false},
  @{mir='5.0.21005'; core='0.1.1'; selector='0.1.0'; accepted=$false},
  @{mir='5.0.21009'; core='0.1.1'; selector='0.1.0'; accepted=$false},
@@ -79,6 +86,7 @@ foreach($case in @(
 )){
  $rows=@(@{name='mir-fixture-mir5-agriculture-scale';version=$case.core;enabled=$true})
  if($case.selector){$rows+=@{name='mir-fixture-mir5-agriculture-scale-active';version=$case.selector;enabled=$true}}
+ if($case.ContainsKey('arm')){$rows+=@{name='mir-fixture-mir5-agriculture-scale-arm-candidate-defaults';version=$case.arm;enabled=$true}}
  $ok=$true;try{Assert-ActiveFixtureSelection 'agriculture-scale' $rows @(@{version=$case.mir})}catch{$ok=$false}
  if($ok-ne$case.accepted){throw ('agriculture tuple admission differs: '+($case|ConvertTo-Json -Compress))}
 }
