@@ -108,7 +108,10 @@ class FixedCreditRemovalPreparationSourceTests(unittest.TestCase):
                 lua.globals().capture_case = case
                 lua.execute(r'''
                   local descriptor=fish_descriptor
-                  if capture_case=="l2" then force.technologies[descriptor.main_id].level=2
+                  if capture_case=="l2" then
+                    force.technologies[descriptor.main_id].level=2
+                    force.technologies[descriptor.positive_id].level=2
+                    force.technologies[descriptor.negative_id].level=2
                   elseif capture_case=="queued-zero" then
                     force.research_queue={force.technologies[descriptor.main_id]}
                     force.current_research=force.technologies[descriptor.main_id]

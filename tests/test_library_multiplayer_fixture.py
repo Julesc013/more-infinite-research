@@ -2453,6 +2453,7 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           $root=$env:MIR_TEST_WORK
           $name='more-infinite-research_5.0.21033.zip'
           $fixture='mir-worker-storage-default-native_0.1.0.zip'
+          $preparation='mir-worker-storage-preparation_0.1.2.zip'
           $library=Join-Path $root 'library'
           $staged=Join-Path $root 'staged'
           $next=Join-Path $root 'next'
@@ -2474,7 +2475,7 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
             Invoke-Expression $node[0].Extent.Text
           }
           if ($env:MIR_ARCHIVE_LEASE_TEST_CHILD) {
-            $sources=@(foreach($row in @($name,$fixture)) {
+            $sources=@(foreach($row in @($name,$fixture,$preparation)) {
               $path=Join-Path $staged $row
               @{file_name=$row;source_path=$path;sha256=(Get-MIRImmutableInputSha256 $path)}
             })
@@ -2494,6 +2495,10 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           [IO.File]::WriteAllText($source,'candidate')
           [IO.File]::WriteAllText($borrowed,'borrowed')
           [IO.File]::WriteAllText((Join-Path $staged $fixture),'borrowed')
+          $preparationSource=Join-Path $staged $preparation
+          $preparationTarget=Join-Path $library $preparation
+          [IO.File]::WriteAllText($preparationSource,'prepared empty history')
+          $preparationIdentity=Get-MIRImmutableInputFileIdentity $preparationSource
           [IO.File]::WriteAllText($control,'original-controls')
           [IO.File]::WriteAllText($published,'published')
           [IO.File]::WriteAllText($replay,'replay')
@@ -2507,6 +2512,10 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           if (!(Test-Path -LiteralPath $journal) -or (Test-Path -LiteralPath $source) -or
               (Get-MIRImmutableInputFileIdentity $target) -cne $identity -or [IO.File]::ReadAllText($control) -cne 'live-controls') {
             throw 'child did not leave installed archives and controls'
+          }
+          if ((Test-Path -LiteralPath $preparationSource) -or
+              (Get-MIRImmutableInputFileIdentity $preparationTarget) -cne $preparationIdentity) {
+            throw 'preparation helper was not staged under the durable lease'
           }
           if ((Get-MIRImmutableInputFileIdentity $published) -cne $replayIdentity -or
               (Get-MIRImmutableInputFileIdentity $replay) -cne $publishedIdentity -or
@@ -2541,6 +2550,10 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
               !(Test-Path -LiteralPath (Join-Path $staged 'direct-library-archive-lease-receipt.json'))) {
             throw 'next lease did not restore stale archives and controls'
           }
+          if ((Test-Path -LiteralPath $preparationTarget) -or
+              (Get-MIRImmutableInputFileIdentity $preparationSource) -cne $preparationIdentity) {
+            throw 'stale lease did not return the preparation helper inode'
+          }
           $nextReplay=Join-Path $next $publishedName
           [IO.File]::WriteAllText($nextReplay,'replay')
           $nextReplayIdentity=Get-MIRImmutableInputFileIdentity $nextReplay
@@ -2573,6 +2586,17 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           # remove its selected archive when activation restoration refuses.
           $guardStage=Join-Path $root 'guard-stage'
           $null=[IO.Directory]::CreateDirectory($guardStage)
+          $foreignName='third-party-preparation_0.1.2.zip'
+          $foreign=Join-Path $guardStage $foreignName
+          [IO.File]::WriteAllText($foreign,'foreign archive')
+          $foreignIdentity=Get-MIRImmutableInputFileIdentity $foreign
+          $foreignRefused=$false
+          try { $null=Start-MIRNativeArchiveLease -LibraryDirectory $library -OutputRoot $guardStage -ArchiveSources @(@{file_name=$foreignName;source_path=$foreign;sha256=(Get-MIRImmutableInputSha256 $foreign)}) -MoveStagedArchives }
+          catch { $foreignRefused=$_.Exception.Message -match '\[mir-native-archive-lease-staged-members\]' }
+          if (!$foreignRefused -or (Test-Path -LiteralPath (Join-Path $library $foreignName)) -or
+              (Get-MIRImmutableInputFileIdentity $foreign) -cne $foreignIdentity -or (Test-Path -LiteralPath $journal)) {
+            throw 'foreign staged archive was not refused without changes'
+          }
           $guardSource=Join-Path $guardStage $name
           [IO.File]::WriteAllText($guardSource,'guard-candidate')
           $guardLease=Start-MIRNativeArchiveLease -LibraryDirectory $library -OutputRoot $guardStage -ArchiveSources @(@{file_name=$name;source_path=$guardSource;sha256=(Get-MIRImmutableInputSha256 $guardSource)}) -MoveStagedArchives
