@@ -18,6 +18,123 @@ class NativeCreditRuntimeTests(unittest.TestCase):
             LuaRuntime, target="f210", source_root=PLAYER
         )
 
+    def test_prepared_complete_fixed_absence_retires_only_witnessed_empty_rows(self):
+        self.lua = build_native_credit_runtime_world(LuaRuntime, target="f200", source_root=PLAYER)
+        self.lua.execute(r'''
+          local target=require("platform.target")
+          target.distribution_version="5.0.20048"
+          local fish,egg,copper="fish-breeding","pentapod-egg","copper-plate"
+          local helper="mir-worker-storage-preparation"
+          local kept={}
+          for _,d in ipairs(descriptors) do
+            if d.recipe==fish or d.recipe==egg or d.recipe==copper then kept[#kept+1]=d end
+          end
+          descriptors=kept
+          local function start()
+            storage,game={}, {forces={},tick=100,tick_paused=true}
+            fixed_credit_scalars={[fish]=.25,[egg]=.25,[copper]=.25}
+            prototypes={recipe={[fish]={},[egg]={},[copper]={}}}
+            local original={base="2.0.77",quality="2.0.77",["elevated-rails"]="2.0.77",
+              ["space-age"]="2.0.77",["more-infinite-research"]="5.0.20047"}
+            script={active_mods={base="2.0.77",quality="2.0.77",["elevated-rails"]="2.0.77",
+              ["more-infinite-research"]="5.0.20048",[helper]="0.1.2"}}
+            local event={mod_startup_settings_changed=false,mod_changes={
+              ["space-age"]={old_version="2.0.77"},["more-infinite-research"]={old_version="5.0.20047",new_version="5.0.20048"}}}
+            local witness={schema=1,purpose="fixed-credit-empty-removal",tick=100,was_paused=false,
+              mir="5.0.20047",source_mods=original,forces={}}
+            remote={interfaces={[helper]={checkpoint=true}},call=function(name,method)
+              assert(name==helper and method=="checkpoint");return witness end}
+            for index=1,2 do
+              game.forces[index]=make_force(index,nil,nil,nil,{[fish]=.25,[egg]=.25,[copper]=.25})
+              witness.forces[index]={[fish]=true,[egg]=true}
+            end
+            native_credits.on_init()
+            local prior={}
+            for index,f in pairs(game.forces) do
+              prior[index]={}
+              for _,recipe in ipairs({fish,egg}) do
+                local d=descriptor_for(recipe)
+                local t=f.technologies
+                prior[index][recipe]={main=t[d.main_id],positive=t[d.positive_id],negative=t[d.negative_id]}
+                t[d.positive_id],t[d.negative_id]=nil,nil
+              end
+              f.technologies[descriptor_for(fish).main_id]=nil
+            end
+            fixed_credit_scalars[fish],fixed_credit_scalars[egg]=nil,nil
+            prototypes.recipe[fish],prototypes.recipe[egg]=nil,nil
+            return event,witness,prior
+          end
+          local function before_writes()
+            local counts={}
+            for index,f in pairs(game.forces) do
+              counts[index]={}
+              for name,s in pairs(f._states) do counts[index][name]=s.writes.level+s.writes.enabled end
+            end
+            return counts
+          end
+          local function unchanged(counts)
+            for index,f in pairs(game.forces) do
+              assert(ledger(f,fish) and ledger(f,egg) and ledger(f,copper))
+              for name,s in pairs(f._states) do assert(counts[index][name]==s.writes.level+s.writes.enabled) end
+            end
+          end
+          for _,opponent in ipairs({"unprepared","stale","unpaused","settings","extra-mod","wrong-event",
+              "missing-force","extra-force","missing-row","invalid-row","paid-offset","recipe-present",
+              "holder-present","main-present","scalar-present","replaced-record"}) do
+            local event,witness,prior=start()
+            local plan
+            if opponent=="unprepared" then script.active_mods[helper]=nil
+            elseif opponent=="stale" then game.tick=102
+            elseif opponent=="unpaused" then game.tick_paused=false
+            elseif opponent=="settings" then event.mod_startup_settings_changed=true
+            elseif opponent=="extra-mod" then script.active_mods.extra="1.0.0"
+            elseif opponent=="wrong-event" then event.mod_changes["space-age"].old_version="2.0.76"
+            elseif opponent=="missing-force" then witness.forces[2]=nil
+            elseif opponent=="extra-force" then witness.forces[3]={}
+            elseif opponent=="missing-row" then witness.forces[2][egg]=nil
+            elseif opponent=="invalid-row" then witness.forces[2].unknown=true
+            elseif opponent=="paid-offset" then ledger(game.forces[2],fish).offset=1
+            elseif opponent=="recipe-present" then prototypes.recipe[fish]={}
+            elseif opponent=="holder-present" then game.forces[2].technologies[descriptor_for(fish).positive_id]=prior[2][fish].positive
+            elseif opponent=="main-present" then game.forces[2].technologies[descriptor_for(fish).main_id]=prior[2][fish].main
+            elseif opponent=="scalar-present" then fixed_credit_scalars[fish]=.25
+            elseif opponent=="replaced-record" then
+              plan=native_credits.preflight_family_transition(event)
+              storage.mir_native_credits.forces[2][fish]={included=true,offset=0}
+            end
+            local counts=before_writes()
+            local ok,message=pcall(native_credits.on_configuration_changed,event,plan)
+            assert(not ok and tostring(message):find("MIR",1,true),opponent..": "..tostring(message))
+            unchanged(counts)
+          end
+          local event=start()
+          local counts=before_writes()
+          local plan=native_credits.preflight_family_transition(event)
+          unchanged(counts)
+          for _,p in pairs(plan.fixed_credits) do assert(#p.retire==2 and #p.observations==1) end
+          native_credits.on_configuration_changed(event,plan)
+          for _,f in pairs(game.forces) do
+            assert(not ledger(f,fish) and not ledger(f,egg) and ledger(f,copper).offset==0)
+            for _,recipe in ipairs({fish,egg}) do
+              local d=descriptor_for(recipe)
+              assert(not f.technologies[d.main_id] and not f.technologies[d.positive_id] and not f.technologies[d.negative_id])
+            end
+          end
+          -- A re-added empty identity has no stale fixed credit to restore.
+          script.active_mods["space-age"]="2.0.77";game.tick_paused=false
+          fixed_credit_scalars[fish],fixed_credit_scalars[egg]=.25,.25
+          prototypes.recipe[fish],prototypes.recipe[egg]={},{}
+          for i=1,2 do game.forces[i]=make_force(i,nil,nil,nil,{[fish]=.25,[egg]=.25,[copper]=.25}) end
+          native_credits.on_configuration_changed({mod_startup_settings_changed=false,
+            mod_changes={["space-age"]={new_version="2.0.77"}}})
+          for _,f in pairs(game.forces) do
+            for _,recipe in ipairs({fish,egg}) do
+              assert(ledger(f,recipe).included and ledger(f,recipe).offset==0)
+              assert(holder(f,recipe,"positive").level==1 and holder(f,recipe,"negative").level==1)
+            end
+          end
+        ''')
+
     def test_explicit_credit_world_consumes_source_root_and_isolates_world_state(self):
         calls = []
 

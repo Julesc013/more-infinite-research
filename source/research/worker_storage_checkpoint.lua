@@ -6,6 +6,7 @@ local M = {key="mir_worker_storage_engine_checkpoint", source_base="1.1.110",
   legacy_mir="4.7.20002", canonical_worker="worker-robots-storage-4", ordinary_worker="mir-worker-storage-default-4"}
 local MIR, WORKER, ORDINARY = "more-infinite-research", M.canonical_worker, M.ordinary_worker
 M.preparation_mod, M.preparation_version = "mir-worker-storage-preparation", "0.1.0"
+M.fixed_removal_version, M.fixed_removal_purpose = "0.1.2", "fixed-credit-empty-removal"
 local LEGACY_BASE, LEGACY_SE = "2.0.77", "0.7.57"
 local SPACE_AGE_ENGINE_MODS = {base=true, ["elevated-rails"]=true, quality=true, recycler=true, ["space-age"]=true}
 M.published_space_age = "published473-space-age"
@@ -253,6 +254,60 @@ local function require_fresh(saved)
   require_frame(saved.schema == 1 and type(saved.tick) == "number" and game.tick >= saved.tick
     and game.tick - saved.tick <= 1 and type(saved.was_paused) == "boolean"
     and type(saved.forces) == "table", "the preparation expired")
+end
+
+-- A fixed-credit record alone cannot distinguish zero investment from paid
+-- levels whose native identity has disappeared. This preparation is read only
+-- on the exact reported DLC removal, while its source checkpoint is still fresh.
+function M.matches_fixed_removal_selection(active, original, removed)
+  if type(active) ~= "table" or type(original) ~= "table" or getmetatable(original) ~= nil
+      or active[M.preparation_mod] ~= M.fixed_removal_version or original[M.preparation_mod] ~= nil
+      or original.base ~= LEGACY_BASE or original["space-age"] ~= LEGACY_BASE
+      or original["elevated-rails"] ~= LEGACY_BASE or original.quality ~= LEGACY_BASE
+      or original["space-exploration"] ~= nil then return false end
+  local old_edition, old_order = M.decode_worker_version(original[MIR])
+  local new_edition, new_order = M.decode_worker_version(active[MIR])
+  if old_edition ~= "f200" or new_edition ~= "f200" or new_order < old_order
+      or removed and active["space-age"] ~= nil or not removed and active[MIR] ~= original[MIR] then return false end
+  for name, version in pairs(original) do
+    if type(name) ~= "string" or type(version) ~= "string"
+        or (not removed or name ~= MIR and name ~= "space-age") and active[name] ~= version then return false end
+  end
+  for name in pairs(active) do
+    if name ~= M.preparation_mod and original[name] == nil then return false end
+  end
+  return true
+end
+
+function M.read_fixed_credit_removal(event, target)
+  local changes = type(event) == "table" and event.mod_changes
+  local removal = type(changes) == "table" and changes["space-age"]
+  if type(removal) ~= "table" or removal.old_version == nil or removal.new_version ~= nil then return nil end
+  local active = script and script.active_mods
+  if not active or active[M.preparation_mod] ~= M.fixed_removal_version then return nil end
+  local function check(ok)
+    if not ok then error("MIR fixed-credit removal preparation is stale or incompatible. Keep the original save and prepare it under the original selection.", 0) end
+  end
+  check(target.id == "f200"
+    and event.mod_startup_settings_changed == false and remote and remote.interfaces and remote.interfaces[M.preparation_mod]
+    and remote.interfaces[M.preparation_mod].checkpoint)
+  local saved = remote.call(M.preparation_mod, "checkpoint")
+  check(type(saved) == "table" and getmetatable(saved) == nil and saved.schema == 1
+    and saved.purpose == M.fixed_removal_purpose and type(saved.tick) == "number"
+    and game.tick >= saved.tick and game.tick - saved.tick <= 1 and game.tick_paused == true
+    and type(saved.was_paused) == "boolean" and type(saved.forces) == "table" and getmetatable(saved.forces) == nil
+    and type(saved.source_mods) == "table" and getmetatable(saved.source_mods) == nil)
+  local original = saved.source_mods
+  check(M.matches_fixed_removal_selection(active, original, true)
+    and active[MIR] == target.distribution_version and original[MIR] == saved.mir
+    and removal.old_version == original["space-age"])
+  for name, row in pairs(changes) do
+    local previous = name == M.preparation_mod and M.fixed_removal_version or original[name]
+    check(previous ~= nil and type(row) == "table" and row.old_version == previous
+      and row.new_version == active[name])
+  end
+  check(saved.mir == active[MIR] or changes[MIR] ~= nil)
+  return saved
 end
 
 -- The first BobTech phase must still be the witnessed old selection, with
