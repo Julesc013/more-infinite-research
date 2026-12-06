@@ -63,10 +63,16 @@ class SpoilageTests(unittest.TestCase):
           end
           mods={["space-age"]="2.0.77"}
           local row=original("50000*1.5^(L-1)")
-          data={raw={technology={[name]=row}}}
+          local breeding="recipe-prod-research_breeding-1"
+          local paid={name=breeding,unit={count_formula="8000*2^(L-1)",time=60,ingredients={
+            {"automation-science-pack",1},{"logistic-science-pack",1},{"chemical-science-pack",1},
+            {"production-science-pack",1},{"agricultural-science-pack",1},{"cryogenic-science-pack",1}}}}
+          data={raw={technology={[name]=row,[breeding]=paid}}}
           assert(load(fixture_data))()
           assert(row.unit.count==1 and row.unit.count_formula==nil and row.unit.time==1)
           assert(#row.unit.ingredients==7 and row.effects[1].effect_description=="independent sentinel")
+          assert(data.raw.technology[breeding]==paid and paid.unit.count_formula=="8000*2^(L-1)"
+            and paid.unit.count==nil and paid.unit.time==60 and #paid.unit.ingredients==6)
           data.raw.technology[name]=original("50001*1.5^(L-1)")
           assert(not pcall(assert(load(fixture_data))))
           mods={};data.raw.technology={};assert(load(fixture_data))();assert(next(data.raw.technology)==nil)
