@@ -3457,7 +3457,10 @@ function M.default_owner_on_research_finished(event, record_completed_worker_cap
   end
   if name ~= recovery.ordinary_default_id then return false, false end
   if not state or not state.forces[force.index] then recover_error("default completion has unknown force history") end
-  if event.by_script ~= false then recover_error("full default completion must be ordinary native research") end
+  -- The current owner holds the native award whether granted by a lab or a
+  -- script (including Sandbox). Unlike a historical paid holder, this first
+  -- credit does not prove payment; it only mirrors an actual earned level.
+  if type(event.by_script) ~= "boolean" then recover_error("full default completion provenance is unavailable") end
   local owner = force.technologies[recovery.ordinary_default_id]
   if not owner or not integer(owner.level) or type(owner.researched) ~= "boolean"
       or owner.level + (owner.researched and 1 or 0) < 5 then
