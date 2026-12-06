@@ -6,7 +6,7 @@ $script:MIRNativeArchiveLeaseNames = @(
   'mir-fixture-mir5-api-beta_0.1.0.zip',
   'mir-fixture-mir5-library-multiplayer_0.3.0.zip'
 )
-$script:MIRNativeStagedArchiveName = '^(more-infinite-research|mir-fixture-[A-Za-z0-9._-]+|mir-worker-storage-default-native)_[0-9]+[.][0-9]+[.][0-9]+[.]zip$'
+$script:MIRNativeStagedArchiveName = '^(more-infinite-research|mir-fixture-[A-Za-z0-9._-]+|mir-worker-storage-default-native|mir-worker-storage-preparation)_[0-9]+[.][0-9]+[.][0-9]+[.]zip$'
 
 function Move-MIRNativeStagedArchive {
   param([string]$Source,[string]$Destination,[switch]$Exchange)
@@ -471,6 +471,9 @@ function Complete-MIRNativeArchiveLease {
       if ($journal.owner_pid -ne $PID -or $journal.owner_started_utc -cne $Lease.record.owner_started_utc -or
           $journal.output_root -cne $Lease.record.output_root) { throw '[mir-native-archive-lease-owner]' }
       $Lease.record = $journal
+      # A staged activation borrows this lock. Its controls must be restored
+      # before the selected archive is moved back out of the direct library.
+      if (Test-Path -LiteralPath (Join-Path $Lease.library '.mir-active-profile.json')) { throw '[mir-native-archive-lease-activation-unrestored]' }
     }
     Restore-MIRNativeArchiveLeaseRecord -Record $Lease.record -JournalPath $Lease.journal_path -LibraryDirectory $Lease.library
     return [pscustomobject]$Lease.record

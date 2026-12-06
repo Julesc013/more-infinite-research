@@ -6,7 +6,9 @@ import sys
 import unittest
 
 from historical_sources import read_published_source
-import test_native_family_product_targets as fixture
+import native_family_product_world as fixture
+
+ROOT = Path(__file__).resolve().parents[1]
 
 BASE_SCIENCE = {"automation-science-pack", "logistic-science-pack", "chemical-science-pack", "production-science-pack"}
 # Published4.7.3 science_selector's default branch and STREAM_EXTRA_PACKS,
@@ -19,40 +21,24 @@ EXTRA_SCIENCE = {
     "research_rocket_fuel": {"agricultural-science-pack"},
     "research_steel": set(),
 }
-POLYNOMIAL = "1000 + 100 * L^2"
 
 
 class NativeOwnerFallbackTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        fixture.LuaRuntime = LuaRuntime
-        fixture.NativeFamilyProductTargetTests.setUpClass()
+        cls.product_producer = fixture.read_product_producer(ROOT)
         cls.science_original = read_published_source(Path(__file__).resolve().parents[1],
             "source/prototypes/mir/capabilities/science_integration/science_selector.lua",
             "8425E1E6FA44EFB99084BFB951558647F6D4736FFB44E877C5A6C58ED6B264E4")
-
-    def boot(self, family, *, uncovered=False, combined=False):
-        case = fixture.NativeFamilyProductTargetTests()
-        case.setUp()
-        lua = case.lua
-        for key, recipe in fixture.RECIPES.items():
-            if key != family or not uncovered:
-                lua.globals().data.raw.recipe[recipe] = None
-        owner = case.owner(family)
-        owner.unit.count_formula = POLYNOMIAL
-        for key, value in [("ips-cost-base-", 200), ("ips-cost-linear-increment-", 3), ("ips-cost-growth-", 1.25)]:
-            lua.globals().settings.startup[key + family].value = value
-        if combined:
-            for key, value in [("ips-effect-per-level-", 17), ("ips-research-time-", 31), ("ips-max-level-", 50)]:
-                lua.globals().settings.startup[key + family].value = value
-        return case
 
     def test_covered_only_preserves_native_and_a_private_empty_paid_identity(self):
         # Original raw-absence assertion remains preserved in historical
         # source. MIG-01 also requires the prior paid identity to survive.
         for family in fixture.OWNERS:
             with self.subTest(family=family):
-                case = self.boot(family, combined=True)
+                case = fixture.boot_native_owner_fallback(
+                    LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+                    family=family, combined=True)
                 before = case.owner_rows()
                 case.pipeline()
                 self.assertEqual(before, case.owner_rows())
@@ -63,7 +49,9 @@ class NativeOwnerFallbackTests(unittest.TestCase):
     def test_uncovered_producer_uses_existing_mir_identity_and_original_science(self):
         for family in fixture.OWNERS:
             with self.subTest(family=family):
-                case = self.boot(family, uncovered=True, combined=True)
+                case = fixture.boot_native_owner_fallback(
+                    LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+                    family=family, uncovered=True, combined=True)
                 before = case.owner_rows()
                 case.pipeline()
                 self.assertEqual(before, case.owner_rows())
@@ -75,12 +63,37 @@ class NativeOwnerFallbackTests(unittest.TestCase):
                 packs = {ingredient[0] if isinstance(ingredient, list) else ingredient["name"] for ingredient in row["unit"]["ingredients"]}
                 self.assertEqual(BASE_SCIENCE | EXTRA_SCIENCE[family], packs)
 
+    def test_named_steel_paid_transition_endpoint_terms(self):
+        # Independent literal terms for the same-archive native transition.
+        # This tests construction only, not Factorio's paid-unit conversion.
+        family = "research_steel"
+        for base, formula in ((4, "(4+4*(L-1))*1.25^(L-1)"), (8, "(8+4*(L-1))*1.25^(L-1)")):
+            with self.subTest(base=base):
+                case = fixture.boot_native_owner_fallback(
+                    LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+                    family=family, uncovered=True)
+                for prefix, value in (("ips-cost-base-", base), ("ips-cost-linear-increment-", 4),
+                                      ("ips-research-time-", 1), ("ips-effect-per-level-", 17)):
+                    case.lua.globals().settings.startup[prefix + family].value = value
+                before = case.owner_rows()
+                case.pipeline()
+                self.assertEqual(before, case.owner_rows())
+                row = fixture.plain(case.lua.globals().data.raw.technology["recipe-prod-research_steel-1"])
+                self.assertEqual(formula, row["unit"]["count_formula"])
+                self.assertNotIn("count", row["unit"])
+                self.assertEqual(1, row["unit"]["time"])
+                self.assertEqual("infinite", row["max_level"])
+                self.assertEqual([{"type": "change-recipe-productivity", "recipe": "mir-fixture-adopt-steel-plate",
+                                   "change": .17}], row["effects"])
+        actor = Path(__file__).resolve().parent / "fixtures/native-owner-fallback/transition-control.lua"
+        case.lua.execute("assert(load(...))", actor.read_text(encoding="utf-8"))
+
     def test_recovered_eligible_steel_fixture_asserts_current_pipeline_and_rejects_ineligible_recipe(self):
         helper = Path(__file__).resolve().parent / "fixtures/native-owner-fallback/helper"
         for eligible in (True, False):
             with self.subTest(eligible=eligible):
-                case = fixture.NativeFamilyProductTargetTests()
-                case.setUp()
+                case = fixture.NativeFamilyProductWorld(
+                    LuaRuntime, source_root=ROOT / "source", producer=self.product_producer)
                 # Deterministic host serialization checks the complete foreign
                 # prototype; the native fixture uses the engine's serpent.
                 case.lua.globals().fixture_serialize = lambda row: json.dumps(fixture.plain(row), sort_keys=True)
@@ -127,7 +140,9 @@ class NativeOwnerFallbackTests(unittest.TestCase):
         for family in fixture.OWNERS:
             for uncovered in (False, True):
                 with self.subTest(family=family, uncovered=uncovered):
-                    case = self.boot(family, uncovered=uncovered, combined=True)
+                    case = fixture.boot_native_owner_fallback(
+                        LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+                        family=family, uncovered=uncovered, combined=True)
                     case.owner(family).unit.time = 45.5
                     case.lua.globals().settings.startup["ips-research-time-" + family].value = 0
                     before = case.owner_rows()
@@ -142,7 +157,9 @@ class NativeOwnerFallbackTests(unittest.TestCase):
         family = "research_processing_unit"
         for uncovered in (False, True):
             with self.subTest(uncovered=uncovered):
-                case = self.boot(family, uncovered=uncovered, combined=True)
+                case = fixture.boot_native_owner_fallback(
+                    LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+                    family=family, uncovered=uncovered, combined=True)
                 case.pipeline()
                 case.lua.execute('''
                   script={active_mods=mods}
@@ -172,7 +189,9 @@ class NativeOwnerFallbackTests(unittest.TestCase):
 
     def test_internal_duplicate_still_rejects_before_all_native_writes(self):
         family = "research_processing_unit"
-        case = self.boot(family, uncovered=True, combined=True)
+        case = fixture.boot_native_owner_fallback(
+            LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+            family=family, uncovered=True, combined=True)
         case.lua.execute('''
           data.raw.technology["recipe-prod-research_processing_unit-1"]={
             type="technology",name="recipe-prod-research_processing_unit-1",foreign_sentinel=42}
@@ -186,7 +205,9 @@ class NativeOwnerFallbackTests(unittest.TestCase):
 
     def test_mixed_count_and_formula_remains_a_real_refusal(self):
         family = "research_processing_unit"
-        case = self.boot(family)
+        case = fixture.boot_native_owner_fallback(
+            LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+            family=family)
         case.owner(family).unit.count = 1000
         before = case.owner_rows()
         with self.assertRaisesRegex(LuaError, "native-owner preflight"):
@@ -195,7 +216,9 @@ class NativeOwnerFallbackTests(unittest.TestCase):
         self.assertEqual(0, case.lua.globals().data.writes)
 
     def test_withheld_transport_is_detached_and_old_empty_data_remains_readable(self):
-        case = self.boot("research_processing_unit")
+        case = fixture.boot_native_owner_fallback(
+            LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+            family="research_processing_unit")
         case.lua.execute('''
           local transport=require("research.native_adoption")
           local definitions=require("compatibility.modern_catalogue").native_owners(mods)
@@ -213,7 +236,9 @@ class NativeOwnerFallbackTests(unittest.TestCase):
         ''')
 
     def test_withheld_transport_refuses_unknown_mismatched_and_untyped_owners(self):
-        case = self.boot("research_processing_unit")
+        case = fixture.boot_native_owner_fallback(
+            LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+            family="research_processing_unit")
         case.lua.execute('''
           local transport=require("research.native_adoption")
           local definitions=require("compatibility.modern_catalogue").native_owners(mods)
@@ -230,7 +255,9 @@ class NativeOwnerFallbackTests(unittest.TestCase):
         ''')
 
     def test_one_native_owner_cannot_be_both_adopted_and_withheld(self):
-        case = self.boot("research_processing_unit")
+        case = fixture.boot_native_owner_fallback(
+            LuaRuntime, source_root=ROOT / "source", producer=self.product_producer,
+            family="research_processing_unit")
         case.lua.execute('''
           local transport=require("research.native_adoption")
           local definitions=require("compatibility.modern_catalogue").native_owners(mods)

@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import unittest
 import test_worker_storage_continuation as worker_pipeline
+from generator_world import plain_lua
 from worker_storage_recovery_fixture import expected_private_worker_row
 
 
@@ -434,7 +435,7 @@ class WorkerNativeOwnerDataTests(unittest.TestCase):
         for target in ("f200", "f210"):
             with self.subTest(target=target):
                 _, lua = self.pipeline(target)
-                plain = worker_pipeline.scaffold.plain_lua
+                plain = plain_lua
                 rows = lua.globals().data.raw.technology
                 self.assertEqual(expected_private_worker_row(), plain(rows["mir-worker-storage-preservation-4"]))
                 lua.execute('''
@@ -471,7 +472,7 @@ class WorkerNativeOwnerDataTests(unittest.TestCase):
             with self.subTest(target=target):
                 originals = worker_pipeline.finite_chain(5)
                 _, lua = self.pipeline(target, rows=originals)
-                plain = worker_pipeline.scaffold.plain_lua
+                plain = plain_lua
                 for name, row in originals.items():
                     self.assertEqual(row, plain(lua.globals().data.raw.technology[name]))
                 self.assertEqual(expected_private_worker_row(), plain(
@@ -512,7 +513,7 @@ class WorkerNativeOwnerDataTests(unittest.TestCase):
             before='data.raw.technology["worker-robots-storage-2"]=nil')
         expected = expected_private_worker_row("automation-science-pack")
         expected["prerequisites"] = []  # This scaffold serializes empty Lua arrays as lists.
-        self.assertEqual(expected, worker_pipeline.scaffold.plain_lua(
+        self.assertEqual(expected, plain_lua(
             lua.globals().data.raw.technology["mir-worker-storage-preservation-4"]))
         lua.execute('''
           assert(data.raw["mod-data"]["more-infinite-research-native-adoptions"].data.worker_default_split==nil)

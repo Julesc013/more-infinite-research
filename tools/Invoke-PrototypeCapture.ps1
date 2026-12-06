@@ -8,6 +8,7 @@ param(
   [Parameter(Mandatory)][string]$OutputRoot,
   [string]$MIRArchive = '',
   [string]$ExpectedMIRArchiveSha256 = '',
+  [switch]$StageExternalMIRArchive,
   [string]$SettingsPath = '',
   [string]$ExpectedSettingsSha256 = '',
   [string]$ActiveModsObserver = '',
@@ -28,6 +29,18 @@ Set-StrictMode -Version Latest
 function Assert-MIR5PrototypeCapture {
   param([bool]$Condition, [Parameter(Mandatory)][string]$Message)
   if (-not $Condition) { throw "[mir5-prototype-capture] $Message" }
+}
+
+function Assert-MIR5PrototypeCaptureExternalStagingAllowance {
+  param([Parameter(Mandatory)]$Observation, [Parameter(Mandatory)][long]$ArchiveBytes)
+  $control = @($Observation.roots | Where-Object role -CEQ 'control')
+  $library = @($Observation.roots | Where-Object role -CEQ 'library')
+  Assert-MIR5PrototypeCapture ($control.Count -eq 1 -and $library.Count -eq 1) 'external MIR staging requires one admitted control and library root'
+  Assert-MIR5PrototypeCapture ($control[0].mount_id -eq $library[0].mount_id -and $control[0].device -ceq $library[0].device) 'external MIR staging requires matching control and library mounts'
+  foreach ($allocation in @($control[0],$library[0])) {
+    $remaining = [long]$allocation.peak_new_bytes - [long]$allocation.used_new_bytes
+    Assert-MIR5PrototypeCapture ($ArchiveBytes -gt 0 -and $ArchiveBytes -le ($remaining - 1MB)) "external MIR archive exceeds remaining $($allocation.role) allocation"
+  }
 }
 
 function Get-MIR5PrototypeCaptureSha256 {
@@ -58,11 +71,17 @@ function Get-MIR5PrototypeCaptureMIRArchive {
     [Parameter(Mandatory)][string]$Archive,
     [Parameter(Mandatory)][string]$Library,
     [Parameter(Mandatory)][string]$ExpectedSha256,
-    [Parameter(Mandatory)][string]$EngineLine
+    [Parameter(Mandatory)][string]$EngineLine,
+    [switch]$External
   )
   Assert-MIR5PrototypeCapture ($ExpectedSha256 -match '^[A-Fa-f0-9]{64}$') 'MIR archive requires a 64-character expected SHA-256'
   $path = (Resolve-Path -LiteralPath $Archive).Path
-  Assert-MIR5PrototypeCapture ([IO.Path]::GetDirectoryName($path) -ceq $Library) 'MIR archive must already be installed in the selected direct library'
+  if ($External) {
+    Assert-MIRLibraryPath $path
+    Assert-MIR5PrototypeCapture ([IO.Path]::GetDirectoryName($path) -cne $Library) 'external MIR archive must be outside the selected direct library'
+  } else {
+    Assert-MIR5PrototypeCapture ([IO.Path]::GetDirectoryName($path) -ceq $Library) 'MIR archive must already be installed in the selected direct library'
+  }
   Assert-MIR5PrototypeCapture ((Get-MIR5PrototypeCaptureSha256 $path) -ceq $ExpectedSha256.ToUpperInvariant()) 'MIR archive SHA-256 differs from expected input'
 
   Add-Type -AssemblyName System.IO.Compression
@@ -179,6 +198,7 @@ Assert-MIR5PrototypeCapture (@($profileDefinition.mods | Where-Object { [string]
 $hasMIRArchive = -not [string]::IsNullOrWhiteSpace($MIRArchive)
 $activeModsObserver = $ActiveModsObserver.Trim()
 Assert-MIR5PrototypeCapture ($hasMIRArchive -eq (-not [string]::IsNullOrWhiteSpace($ExpectedMIRArchiveSha256))) 'MIRArchive and ExpectedMIRArchiveSha256 must be supplied together'
+Assert-MIR5PrototypeCapture (-not $StageExternalMIRArchive -or ($IsLinux -and $hasMIRArchive -and $LinuxStoragePlanPath -and $LinuxStoragePlanSha256)) 'external MIR staging requires Linux, an exact archive and a bound storage plan'
 
 # LibraryActivation receives only generic immutable-input primitives. The
 # existing direct-library and governed-resource modules remain the host.
@@ -192,9 +212,10 @@ Import-Module $identityModule -Force
 
 $captureSettings = Get-MIR5PrototypeCaptureSettingsArguments -ProfileDefinition $profileDefinition -Path $SettingsPath -ExpectedSha256 $ExpectedSettingsSha256
 $baseRows = @(Read-MIRDirectLibraryStartupProfile -Path $profileInput)
-$mir = if ($hasMIRArchive) { Get-MIR5PrototypeCaptureMIRArchive -Archive $MIRArchive -Library $library -ExpectedSha256 $ExpectedMIRArchiveSha256 -EngineLine $engineLine } else { $null }
+$mir = if ($hasMIRArchive) { Get-MIR5PrototypeCaptureMIRArchive -Archive $MIRArchive -Library $library -ExpectedSha256 $ExpectedMIRArchiveSha256 -EngineLine $engineLine -External:$StageExternalMIRArchive } else { $null }
 $engineIdentity = Get-MIRDirectLibraryStartupEngineIdentity -FactorioBin $engine -EngineDataDirectory $engineData
-$archiveHashes = Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData -BaseRows $baseRows -MirArchive $mir -ValidateDependencies
+$preflightMir = if (-not $StageExternalMIRArchive) { $mir }
+$archiveHashes = Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData -BaseRows $baseRows -MirArchive $preflightMir -ValidateDependencies:(-not $StageExternalMIRArchive)
 Assert-MIRDirectLibraryStartupDeclaredInputs -ProfileDefinition $profileDefinition -EngineIdentity $engineIdentity -ArchiveHashes $archiveHashes -ErrorPrefix 'mir5-prototype-capture'
 
 $buildTmp = Join-Path $repo 'build/tmp'
@@ -206,6 +227,7 @@ Assert-MIR5PrototypeCapture (Test-MIR5PrototypeCaptureContainedPath -Root $build
 
 $resources = $null
 $activation = $null
+$archiveLease = $null
 $factorioLog = $null
 $pendingFailure = $null
 $record = [ordered]@{
@@ -249,6 +271,32 @@ try {
     $launchStorageArguments.WriteStoragePolicy = $resources.policy
   }
   $run = $resources.root
+  # Also retain a failure receipt if staging or exact dependency validation
+  # refuses before the normal write-data tree is needed.
+  $null = [IO.Directory]::CreateDirectory($run)
+  if ($StageExternalMIRArchive) {
+    # The existing staged lease owns the direct-library rename and recovery.
+    # Copy only the immutable candidate into admitted control scratch; never
+    # use a hardlink or move the frozen original across the checkout boundary.
+    $archiveLeasePath = Join-Path $repo 'tools/lib/compatibility/NativeArchiveLease.ps1'
+    . $archiveLeasePath
+    $record.harness.native_archive_lease_sha256 = Get-MIR5PrototypeCaptureSha256 $archiveLeasePath
+    $record.external_mir_archive = $mir
+    $size = (Get-Item -LiteralPath $mir.path).Length
+    $record.external_archive_storage_before_copy = Get-MIRLinuxWriteStorageObservation -Storage $resources.policy.linux_write_storage
+    Assert-MIR5PrototypeCaptureExternalStagingAllowance -Observation $record.external_archive_storage_before_copy -ArchiveBytes $size
+    $stage = Join-Path $output 'archive-lease'
+    $null = [IO.Directory]::CreateDirectory($stage)
+    $name = [IO.Path]::GetFileName($mir.path)
+    $staged = Join-Path $stage $name
+    [IO.File]::Copy($mir.path,$staged,$false)
+    $archiveLease = Start-MIRNativeArchiveLease -LibraryDirectory $library -OutputRoot $stage -ArchiveSources @(@{file_name=$name;source_path=$staged;sha256=$mir.sha256}) -MoveStagedArchives
+    $record.external_archive_storage_after_lease = Get-MIRLinuxWriteStorageObservation -Storage $resources.policy.linux_write_storage
+    $mir = Get-MIR5PrototypeCaptureMIRArchive -Archive (Join-Path $library $name) -Library $library -ExpectedSha256 $ExpectedMIRArchiveSha256 -EngineLine $engineLine
+    $record.mir_archive = $mir
+    $archiveHashes = Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData -BaseRows $baseRows -MirArchive $mir -ValidateDependencies
+    Assert-MIRDirectLibraryStartupDeclaredInputs -ProfileDefinition $profileDefinition -EngineIdentity $engineIdentity -ArchiveHashes $archiveHashes -ErrorPrefix 'mir5-prototype-capture'
+  }
   $writeData = Join-Path $run 'write-data'
   $factorioLog = Join-Path $writeData 'factorio-current.log'
   $dumpRoot = Join-Path $writeData 'script-output'
@@ -259,6 +307,7 @@ try {
   $config = Join-Path $run 'config.ini'
   New-MIRDirectLibraryStartupConfig -Path $config -EngineDataDirectory $engineData -WriteDataDirectory $writeData
   $activationArguments = @{LibraryDirectory=$library;EngineDataDirectory=$engineData;ProfilePath=$selection;ArchiveHashes=$archiveHashes;SettingsMode=$captureSettings.SettingsMode}
+  if ($null -ne $archiveLease) { $activationArguments.LibraryLock = $archiveLease.library_lock }
   if ($captureSettings.SettingsMode -ceq 'File') {
     $activationArguments.SettingsPath = $captureSettings.SettingsPath
     $activationArguments.SettingsSha256 = $captureSettings.SettingsSha256
@@ -335,6 +384,13 @@ try {
     }
   }
   $record.library_controls_restored = -not (Test-Path -LiteralPath (Join-Path $library '.mir-active-profile.json'))
+  if ($null -ne $archiveLease -and -not $archiveLease.closed) {
+    try { $record.external_archive_restoration = Complete-MIRNativeArchiveLease -Lease $archiveLease }
+    catch {
+      $record.external_archive_restoration_failure = $_.Exception.Message
+      if ($null -eq $pendingFailure) {$record.status='failed';$record.failure=$_.Exception.Message;$pendingFailure=$_}
+    }
+  }
   if ($null -ne $resources) {
     $record.process_runs = @($resources.runs.ToArray())
     try {Write-MIRNativeProbeResult -Context $resources -Record $record}

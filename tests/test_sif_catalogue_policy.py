@@ -11,10 +11,11 @@ from pathlib import Path
 import sys
 import unittest
 
-import test_generator as fixture
+from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
 PLAYER = ROOT / "source"
 WHITE = "space-science-pack"
 POLICIES = (
@@ -39,10 +40,10 @@ def target_fields(lua, target):
 
 class SIFCataloguePolicyTests(unittest.TestCase):
     def inputs(self, target="f210", variant="ordinary", source="retired", sif=True):
-        lua = fixture.build_generator_world(
+        lua = build_generator_world(
             LuaRuntime, source_root=ROOT / "source",
-            science_sources=fixture.SCIENCE_SOURCE_ORACLE["profiles"],
-            material_native=fixture.K2SO_MATERIAL_NATIVE,
+            science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+            material_native=K2SO_MATERIAL_NATIVE,
         )
         target_fields(lua, target)
         engine = "2.0.77" if target == "f200" else "2.1.23"
@@ -54,7 +55,7 @@ class SIFCataloguePolicyTests(unittest.TestCase):
         # Reuse the existing complete Generator world for unrelated authored
         # references. Each execution below starts a fresh Lua runtime and uses
         # only the selected player source, including for released-baseline runs.
-        raw = fixture.plain_lua(lua.globals().full_world(fixture.lua_table(lua, mods), True)["raw"])
+        raw = plain_lua(lua.globals().full_world(lua_table(lua, mods), True)["raw"])
         if target == "f200" and sif:
             for paid in PAID:
                 raw["item"][paid["product"]] = {"type": "item", "name": paid["product"]}
@@ -123,9 +124,9 @@ class SIFCataloguePolicyTests(unittest.TestCase):
     def stage(self, raw, mods, target, policy="configured", force_gate=False):
         lua = LuaRuntime(unpack_returned_tuples=True)
         lua.globals().player_root = PLAYER.as_posix()
-        lua.globals().raw_input = fixture.lua_table(lua, deepcopy(raw))
-        lua.globals().mods = fixture.lua_table(lua, mods)
-        lua.globals().startup = fixture.lua_table(lua, {
+        lua.globals().raw_input = lua_table(lua, deepcopy(raw))
+        lua.globals().mods = lua_table(lua, mods)
+        lua.globals().startup = lua_table(lua, {
             "mir-science-pack-ingredient-policy": {"value": policy},
             "ips-require-space-gate": {"value": force_gate},
         })
@@ -155,7 +156,7 @@ class SIFCataloguePolicyTests(unittest.TestCase):
     def emitted(self, lua):
         self.assertTrue(lua.globals().stage_ok, lua.globals().stage_error)
         self.assertEqual(1, lua.globals().technology_publications)
-        rows = fixture.plain_lua(lua.globals().emitted)
+        rows = plain_lua(lua.globals().emitted)
         self.assertIn("recipe-prod-research_gears-1", rows)
         self.assertIn("recipe-prod-research_science_pack_productivity-1", rows)
         return rows
@@ -182,7 +183,7 @@ class SIFCataloguePolicyTests(unittest.TestCase):
                                 self.assertNotIn(WHITE, [ingredient[0] for ingredient in row["unit"]["ingredients"]], name)
                                 self.assertNotIn(WHITE, row.get("prerequisites", []), name)
                         self.assertEqual(retired_raw["technology"][WHITE],
-                                         fixture.plain_lua(retired_lua.globals().data.raw.technology[WHITE]))
+                                         plain_lua(retired_lua.globals().data.raw.technology[WHITE]))
 
     def test_relocated_and_retained_native_owners_use_the_same_final_policy(self):
         for target, variant, continuation in (
@@ -204,7 +205,7 @@ class SIFCataloguePolicyTests(unittest.TestCase):
                             self.assertNotIn(WHITE, row.get("prerequisites", []), name)
                     for name in ("research-speed-6", "research-speed-7", "weapon-shooting-speed-7", "weapon-shooting-speed-8"):
                         if name in raw["technology"]:
-                            self.assertEqual(raw["technology"][name], fixture.plain_lua(lua.globals().data.raw.technology[name]), name)
+                            self.assertEqual(raw["technology"][name], plain_lua(lua.globals().data.raw.technology[name]), name)
                     if variant == "external-weapon":
                         self.assertNotIn("weapon-shooting-speed-7", rows)
 
@@ -266,9 +267,9 @@ class SIFCataloguePolicyTests(unittest.TestCase):
                     retired, available = self.emitted(retired_lua), self.emitted(available_lua)
                     continuation = f"worker-robots-storage-{maximum + 1}"
                     for name, expected in retired_provider.items():
-                        self.assertEqual(expected, fixture.plain_lua(retired_lua.globals().data.raw.technology[name]), name)
+                        self.assertEqual(expected, plain_lua(retired_lua.globals().data.raw.technology[name]), name)
                     for name, expected in available_provider.items():
-                        self.assertEqual(expected, fixture.plain_lua(available_lua.globals().data.raw.technology[name]), name)
+                        self.assertEqual(expected, plain_lua(available_lua.globals().data.raw.technology[name]), name)
                     # The public continuation is only one of MIR's worker
                     # rows: retained work and its default owner/debit must
                     # also use the final retired-science policy.

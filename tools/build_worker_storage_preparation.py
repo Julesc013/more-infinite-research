@@ -17,9 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 NAME = PREPARATION_MOD
 VERSION = "0.1.0"
 Q114_CURRENT_VERSION = "0.1.1"
+FIXED_REMOVAL_VERSION = "0.1.2"
 CHECKPOINT = "research/worker_storage_checkpoint.lua"
 NATIVE_QUEUE = "research/native_research_queue.lua"
 CREDIT_CONTRACTS = "research/native_credit_contracts.lua"
+NATIVE_CREDIT_DEFINITIONS = "research/native_credit_definitions.lua"
 WORKER_CONTRACT = "research/worker_storage_contract.lua"
 BOB_SELECTION = "compatibility/bob_core_selection.lua"
 # Early roster refusal mirrors the authoritative pure Lua BobTech/Core selector.
@@ -84,11 +86,13 @@ def recipe_work_lua(path):
 
 
 def build(save, witness_path, output, previous_formula=None, *, factorio_log=None, verify_at_startup=False,
-          recipe_work=None, q114_phase=None):
+          recipe_work=None, q114_phase=None, fixed_credit_removal=False):
     if sum((witness_path is not None, factorio_log is not None, verify_at_startup)) != 1:
         raise ValueError("choose a witness JSON file, a Factorio startup log or live startup verification")
     if q114_phase is not None and (q114_phase not in ("old", "current") or recipe_work is None):
         raise ValueError("BobTech science preparation phase requires the verified old quote export")
+    if fixed_credit_removal and (previous_formula is not None or recipe_work is not None or q114_phase is not None):
+        raise ValueError("fixed-credit removal preparation cannot combine worker or BobTech preparation")
     if recipe_work is not None and (factorio_log is None or previous_formula is not None):
         raise ValueError("recipe work requires a verified legacy preparation log and no add-on formula")
     if verify_at_startup:
@@ -114,7 +118,20 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
             and (not BOB_CORE_REQUIRED.issubset(selection) or BOB_CORE_ANGEL.intersection(selection)))
     if q114_phase is not None and not q114:
         raise ValueError("BobTech science preparation requires its exact MIR5 F210 predecessor selection")
-    if engine == "2.0.77" and mir == "4.7.20002" and selection.get("space-exploration") == "0.7.57":
+    fixed_removal_match = (re.fullmatch(r"5\.(0|[1-9][0-9]{0,4})\.200\d\d", mir)
+                           if isinstance(mir, str) else None)
+    fixed_removal_source = (engine == "2.0.77" and fixed_removal_match is not None
+                            and int(fixed_removal_match.group(1)) <= 65535
+                            and "space-exploration" not in selection
+                            and all(selection.get(name) == engine
+                                    for name in ("base", "elevated-rails", "quality", "space-age")))
+    if fixed_credit_removal and not fixed_removal_source:
+        raise ValueError("fixed-credit removal preparation requires an exact MIR5 F200 Factorio 2.0.77 Space Age predecessor")
+    if fixed_credit_removal:
+        factorio_version = "2.0"
+        dependencies = ["base = 2.0.77", "elevated-rails = 2.0.77", "quality = 2.0.77",
+                        f"more-infinite-research >= {mir}", "? space-age = 2.0.77"]
+    elif engine == "2.0.77" and mir == "4.7.20002" and selection.get("space-exploration") == "0.7.57":
         factorio_version = "2.0"
         dependencies = ["base = 2.0.77", "more-infinite-research >= 4.7.20002", "space-exploration = 0.7.57"]
     elif (engine == "2.0.77" and mir == "4.7.20002" and selection.get("base") == engine
@@ -158,7 +175,7 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         f"  [{json.dumps(name, ensure_ascii=False)}] = {json.dumps(version)},\n"
         for name, version in sorted(selection.items())
     ) + "}\n"
-    version = Q114_CURRENT_VERSION if q114_phase == "current" else VERSION
+    version = FIXED_REMOVAL_VERSION if fixed_credit_removal else Q114_CURRENT_VERSION if q114_phase == "current" else VERSION
     info = {
         "name": NAME, "version": version, "title": "MIR Worker Storage Preparation",
         "author": "Julesc013", "factorio_version": factorio_version, "dependencies": dependencies,
@@ -178,6 +195,12 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         }
         if q114:
             members[BOB_SELECTION] = (ROOT / "source" / BOB_SELECTION).read_bytes()
+        if fixed_credit_removal:
+            members[NATIVE_CREDIT_DEFINITIONS] = (ROOT / "source" / NATIVE_CREDIT_DEFINITIONS).read_bytes()
+            # A control-only helper is not identified by Factorio's native
+            # data-stage selection log. Give this private archive a read-only
+            # loading entry; do not create or change any prototypes.
+            members["data.lua"] = 'log("[MIR fixed credit preparation] selected")\n'
         if previous_formula is not None:
             formula = json.dumps(previous_formula, ensure_ascii=False)
             members["data.lua"] = (
@@ -225,11 +248,13 @@ def main():
     parser.add_argument("--previous-formula", help="Exact worker price formula observed in the verified predecessor")
     parser.add_argument("--recipe-work", type=Path, help="Recipe quote export from the verified preparation run")
     parser.add_argument("--q114-phase", choices=("old", "current"), help="Private witnessed BobTech old/current science phase")
+    parser.add_argument("--fixed-credit-removal", action="store_true",
+                        help="Build the exact F200 Space Age empty fixed-credit removal witness")
     args = parser.parse_args()
     try:
         result = build(args.save, args.witness, args.output_directory, args.previous_formula,
                        factorio_log=args.factorio_log, verify_at_startup=args.verify_at_startup, recipe_work=args.recipe_work,
-                       q114_phase=args.q114_phase)
+                       q114_phase=args.q114_phase, fixed_credit_removal=args.fixed_credit_removal)
     except (OSError, ValueError, zipfile.BadZipFile, zlib.error) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, sort_keys=True))

@@ -50,6 +50,73 @@ class SpoilageTests(unittest.TestCase):
           end
         ''')
 
+    def test_space_age_removal_fixture_shortens_only_the_named_active_price(self):
+        fixture = ROOT / "tests/fixtures/scripted-effects-space-age-removal"
+        self.lua.globals().fixture_data = (fixture / "data-final-fixes.lua").read_text(encoding="utf-8")
+        self.lua.execute(r'''
+          local name=spoilage.technology_name
+          local function original(formula)
+            return {name=name,level=1,max_level="infinite",upgrade=true,unit={count_formula=formula,time=120,
+              ingredients={{"automation-science-pack",1},{"logistic-science-pack",1},{"chemical-science-pack",1},
+                {"production-science-pack",1},{"space-science-pack",1},{"agricultural-science-pack",1},{"cryogenic-science-pack",1}}},
+                effects={{type="nothing",effect_description="independent sentinel"}}}
+          end
+          mods={["space-age"]="2.0.77"}
+          local row=original("50000*1.5^(L-1)")
+          local breeding="recipe-prod-research_breeding-1"
+          local paid={name=breeding,unit={count_formula="8000*2^(L-1)",time=60,ingredients={
+            {"automation-science-pack",1},{"logistic-science-pack",1},{"chemical-science-pack",1},
+            {"production-science-pack",1},{"agricultural-science-pack",1},{"cryogenic-science-pack",1}}}}
+          data={raw={technology={[name]=row,[breeding]=paid}}}
+          assert(load(fixture_data))()
+          assert(row.unit.count==1 and row.unit.count_formula==nil and row.unit.time==1)
+          assert(#row.unit.ingredients==7 and row.effects[1].effect_description=="independent sentinel")
+          assert(data.raw.technology[breeding]==paid and paid.unit.count_formula=="8000*2^(L-1)"
+            and paid.unit.count==nil and paid.unit.time==60 and #paid.unit.ingredients==6)
+          data.raw.technology[name]=original("50001*1.5^(L-1)")
+          assert(not pcall(assert(load(fixture_data))))
+          mods={};data.raw.technology={};assert(load(fixture_data))();assert(next(data.raw.technology)==nil)
+          data.raw.technology[name]=original("50000*1.5^(L-1)")
+          assert(not pcall(assert(load(fixture_data))))
+        ''')
+        self.lua.execute("assert(load(...))", (fixture / "control.lua").read_text(encoding="utf-8"))
+
+    def test_paid_breeding_fixture_requires_native_debit_not_progress_or_pack_count_alone(self):
+        fixture = ROOT / "tests/fixtures/scripted-effects-space-age-removal/control.lua"
+        self.lua.globals().fixture_control = fixture.read_text(encoding="utf-8")
+        self.lua.execute(r'''
+          local packs={"automation-science-pack","logistic-science-pack","chemical-science-pack",
+            "production-science-pack","agricultural-science-pack","cryogenic-science-pack"}
+          local input,before,items={},{},{}
+          for i,name in ipairs(packs) do
+            input[i]={valid_for_read=true,name=name,is_tool=true,quality={name="normal"},count=2,durability=1}
+            before[name]=2;items[name]={type="tool",get_durability=function() return 1 end}
+          end
+          prototypes={item=items};defines={events={on_research_finished=1,on_tick=2},inventory={lab_input=1}}
+          local tick,observation
+          script={on_init=function()end,on_load=function()end,on_configuration_changed=function()end,
+            on_event=function(id,fn) if id==2 then tick=fn end end}
+          helpers={table_to_json=function(value) observation=value;return "observation" end};log=function()end
+          assert(load(fixture_control))()
+          local f={current_research={name="recipe-prod-research_breeding-1"},research_progress=0,
+            laboratory_speed_modifier=64,laboratory_productivity_bonus=0}
+          local lab={get_inventory=function()return input end,energy=0,status=3,disabled_by_script=false}
+          local s={phase="paid-opponent-lab",started=0,deadline=600,paid_before=before,speed_before=0,lab=lab}
+          storage={mir5_space_age_spoilage_removal=s};game={tick=1,forces={player=f}}
+          tick();assert(lab.energy==100000000 and s.paid_payment==nil)
+          f.research_progress=.5/8000;game.tick=2
+          local ok,reason=pcall(tick)
+          assert(not ok and reason:find("native science payment differs",1,true) and s.paid_payment==nil)
+          for i=1,5 do input[i].durability=.5 end
+          ok,reason=pcall(tick)
+          assert(not ok and reason:find("cryogenic-science-pack",1,true) and s.paid_payment==nil)
+          f.research_progress=0;game.tick=601
+          ok,reason=pcall(tick)
+          assert(not ok and reason:find("payment timeout",1,true) and observation.lab_status==3
+            and observation.progress==0 and observation.science["automation-science-pack"]==1.5
+            and s.paid_payment==nil)
+        ''')
+
     def test_highest_eligible_level_is_global_not_per_force_or_enemy(self):
         self.lua.execute('''
           local game, difficulty = mock_game(2, {
