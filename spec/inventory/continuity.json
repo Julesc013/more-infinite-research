@@ -9145,6 +9145,270 @@
       "host_controls": {"source": "121eacf5764ae57372fecc33f143431eb5ac696d", "url": "https://github.com/Julesc013/more-infinite-research/actions/runs/47466392056/job/145504454636", "native_execution": false},
       "native_scope": "The linked native comparisons retain their executed identities and profiles. This review reconciles the tagged host-test changes, including opposing and older-failure controls. Further historical groups and exact stable-candidate verification remain open."
     },
+    "tagged_test_intent_prior_review_through_5049": {
+      "reviewed_on": "2026-12-07",
+      "from_prior_review": "6b059d73d3098f3c0866a3191a1132c817f6793a",
+      "reviewed_against": "9462bc6b35ce8d171f62e47deb6627121dc1c74c",
+      "scope": "All 37 changed test/fixture paths from prior bounded cap/worker/credit/Library review to public 5.0.49, matched to six exact checked dev changes. AST and source comparison, not a complete historical inventory or new native execution.",
+      "groups": [
+        {
+          "commit": "c4889a36eca4a4b8ffacdc83ed84501362141825",
+          "paths": [
+            "tests/lifecycle_world.py",
+            "tests/test_continuation_ownership.py",
+            "tests/test_discovery_tree_compatibility.py",
+            "tests/test_lifecycle.py",
+            "tests/test_native_owner_cap_adoption.py",
+            "tests/test_native_owner_withheld_runtime.py",
+            "tests/test_secretas_continuation.py"
+          ],
+          "declaration_comparison": [
+            {
+              "path": "tests/test_continuation_ownership.py",
+              "before": 25,
+              "after": 25,
+              "changed_existing": 2,
+              "added": []
+            },
+            {
+              "path": "tests/test_discovery_tree_compatibility.py",
+              "before": 9,
+              "after": 9,
+              "changed_existing": 1,
+              "added": []
+            },
+            {
+              "path": "tests/test_lifecycle.py",
+              "before": 50,
+              "after": 50,
+              "changed_existing": 0,
+              "added": []
+            },
+            {
+              "path": "tests/test_native_owner_cap_adoption.py",
+              "before": 13,
+              "after": 13,
+              "changed_existing": 0,
+              "added": []
+            },
+            {
+              "path": "tests/test_native_owner_withheld_runtime.py",
+              "before": 9,
+              "after": 9,
+              "changed_existing": 0,
+              "added": []
+            },
+            {
+              "path": "tests/test_secretas_continuation.py",
+              "before": 10,
+              "after": 10,
+              "changed_existing": 1,
+              "added": []
+            }
+          ],
+          "disposition": "Lifecycle test-world extraction. All 116 test declarations retained; four changed receiver/bootstrap call sites retain full assertions and Lua literals. Extracted 7,255-character Lua setup is byte-identical to old setUp literal (SHA-256 6ED09842C065434C3493A099B0140A3A6E2CB05E73BBBE19E4DF65B723DDF082); same MINIMAL_NATIVE_FACTS and source root supplied."
+        },
+        {
+          "commit": "e1a0a3ee95373a4a1ec605a7fee0ab6c8dddb752",
+          "paths": [
+            "tests/native_family_product_world.py",
+            "tests/test_native_family_product_targets.py",
+            "tests/test_native_owner_cap_adoption.py",
+            "tests/test_native_owner_costs.py",
+            "tests/test_native_owner_fallback.py",
+            "tests/test_native_owner_fallback_state_boundary.py",
+            "tests/test_native_owner_field_tuning.py",
+            "tests/test_native_owner_withheld_runtime.py"
+          ],
+          "declaration_comparison": [
+            {
+              "path": "tests/test_native_family_product_targets.py",
+              "before": 15,
+              "after": 15,
+              "changed_existing": 15,
+              "added": []
+            },
+            {
+              "path": "tests/test_native_owner_cap_adoption.py",
+              "before": 13,
+              "after": 13,
+              "changed_existing": 1,
+              "added": []
+            },
+            {
+              "path": "tests/test_native_owner_costs.py",
+              "before": 8,
+              "after": 8,
+              "changed_existing": 0,
+              "added": []
+            },
+            {
+              "path": "tests/test_native_owner_fallback.py",
+              "before": 11,
+              "after": 11,
+              "changed_existing": 11,
+              "added": []
+            },
+            {
+              "path": "tests/test_native_owner_fallback_state_boundary.py",
+              "before": 2,
+              "after": 2,
+              "changed_existing": 2,
+              "added": []
+            },
+            {
+              "path": "tests/test_native_owner_field_tuning.py",
+              "before": 8,
+              "after": 8,
+              "changed_existing": 0,
+              "added": []
+            },
+            {
+              "path": "tests/test_native_owner_withheld_runtime.py",
+              "before": 9,
+              "after": 9,
+              "changed_existing": 1,
+              "added": []
+            }
+          ],
+          "disposition": "Native-family data-world extraction. All 66 declarations retained. Normalizing only self.world receiver paths makes all 15 product method ASTs identical; other changed consumer methods retain assertions and Lua bodies. OWNERS/RECIPES literals, plain/pipeline/owner/owner_rows/changes ASTs, boot Lua, original producer pin and fallback costs/settings remain equivalent."
+        },
+        {
+          "commit": "d73b99fc4b1f5754df5c87189df461c5e560889c",
+          "paths": [
+            "tests/test_library_paired_browser_fixture.py"
+          ],
+          "declaration_comparison": [
+            {
+              "path": "tests/test_library_paired_browser_fixture.py",
+              "before": 23,
+              "after": 24,
+              "changed_existing": 0,
+              "added": [
+                "LibraryPairedBrowserFixtureTests.test_selection_only_controller_rejects_stale_paired_archive_before_native_work"
+              ]
+            }
+          ],
+          "disposition": "Paired Library selection-only preflight: 23 prior methods unchanged, one added stale archive refusal before native launch."
+        },
+        {
+          "commit": "75a083ae173a896194a31c377922439241fd4888",
+          "paths": [
+            "tests/fixtures/scripted-effects-space-age-removal/Invoke-VersionedTransition.ps1",
+            "tests/fixtures/scripted-effects-space-age-removal/README.md",
+            "tests/fixtures/scripted-effects-space-age-removal/control.lua",
+            "tests/fixtures/scripted-effects-space-age-removal/info-versioned-continuation.json",
+            "tests/fixtures/scripted-effects-space-age-removal/info.json",
+            "tests/profiles/scripted-effects-space-age-removal-f200.json",
+            "tests/test_spoilage.py"
+          ],
+          "declaration_comparison": [
+            {
+              "path": "tests/test_spoilage.py",
+              "before": 10,
+              "after": 12,
+              "changed_existing": 0,
+              "added": [
+                "SpoilageTests.test_versioned_controller_projects_one_exact_profile_per_named_leg",
+                "SpoilageTests.test_versioned_removal_fixture_requires_exact_public_source_and_successor"
+              ]
+            }
+          ],
+          "disposition": "Constrained .47-to-.48 fixed-credit removal/return witness and positive/paid opposing fixtures; two new named methods and exact transition identity guards, no earlier spoilage methods changed."
+        },
+        {
+          "commit": "62d428164033a4b8c4a27dd463a0dfac38e39da3",
+          "paths": [
+            "tests/fixtures/agriculture-scale/arm-candidate-defaults/info-active-frozen-548-f210.json",
+            "tests/fixtures/agriculture-scale/core/control.lua",
+            "tests/fixtures/agriculture-scale/core/data-final-fixes.lua",
+            "tests/fixtures/agriculture-scale/core/info-active-frozen-548-f210.json",
+            "tests/fixtures/repair-stress/control.lua",
+            "tests/fixtures/repair-stress/info-active-frozen-548-f210.json",
+            "tests/test_agriculture_scale_fixture.py",
+            "tests/test_native_fixture_modes.py",
+            "tests/test_repair_stress_fixture.py"
+          ],
+          "declaration_comparison": [
+            {
+              "path": "tests/test_agriculture_scale_fixture.py",
+              "before": 16,
+              "after": 17,
+              "changed_existing": 0,
+              "added": [
+                "AgricultureScaleFixtureTests.test_548_matched_core_binds_both_exact_arms_and_physical_oracles"
+              ]
+            },
+            {
+              "path": "tests/test_native_fixture_modes.py",
+              "before": 7,
+              "after": 7,
+              "changed_existing": 2,
+              "added": []
+            },
+            {
+              "path": "tests/test_repair_stress_fixture.py",
+              "before": 12,
+              "after": 13,
+              "changed_existing": 0,
+              "added": [
+                "RepairStressFixtureTests.test_548_active_exact_identity_and_physical_start"
+              ]
+            }
+          ],
+          "disposition": "Retains .47 agriculture/repair identities and physical assertions; adds exact .48 matched and stale opposing identities, including two existing methods extended only with selection cases. Native active-runtime R11 retains its exact scope."
+        },
+        {
+          "commit": "10705a985ad1f9f4be832b1773dd51041e40b37d",
+          "paths": [
+            "tests/fixtures/dlc-artwork/README.md",
+            "tests/fixtures/dlc-artwork/data-final-fixes.lua",
+            "tests/fixtures/dlc-artwork/info-f200.json",
+            "tests/fixtures/dlc-artwork/info.json",
+            "tests/test_capture_controls.py",
+            "tests/test_generator.py",
+            "tests/test_menu_comparison.py"
+          ],
+          "declaration_comparison": [
+            {
+              "path": "tests/test_capture_controls.py",
+              "before": 30,
+              "after": 31,
+              "changed_existing": 0,
+              "added": [
+                "CaptureControlTests.test_actual_prototype_capture_validate_only_uses_owner_selection_without_writes"
+              ]
+            },
+            {
+              "path": "tests/test_generator.py",
+              "before": 58,
+              "after": 59,
+              "changed_existing": 2,
+              "added": [
+                "GeneratorTests.test_optional_provider_artwork_is_independent_of_the_space_age_catalogue"
+              ]
+            },
+            {
+              "path": "tests/test_menu_comparison.py",
+              "before": 22,
+              "after": 22,
+              "changed_existing": 1,
+              "added": []
+            }
+          ],
+          "disposition": "New independent Elevated Rails/Space Age icon and unavailable-resource controls; original Generator expected rows unchanged while input roster now follows official dependencies. Adds capture selection-only case. Menu File settings admission/conflict/drift and restoration extend existing default-mode failure cases; functional not scored."
+        }
+      ],
+      "all_changed_paths_accounted": 37,
+      "removed_test_declarations": 0,
+      "required_host_checks": "Public 5.0.49 exact post-main jobs 146187374965/146187375174/146187375495/146187767317 passed; earlier per-group identities retained.",
+      "native_applicability": [
+        "docs/progress.md#frozen-5048-exact-modern-package-qualification",
+        "docs/progress.md#published-5049-beta",
+        "docs/progress.md#dlc-artwork-independence-and-actual-graphical-resource-availability"
+      ],
+      "limitations": "No conclusion outside this tag window; historical source and test-intent reconciliation remain open. Actual native results remain at their exact execution identities."
+    },
     "tagged_cap_worker_credit_library_intent_5043_through_current": {
       "reviewed_on": "2026-12-06",
       "subjects": ["CONT-07", "CONT-10", "CONT-11", "CONT-12", "CONT-17"],
@@ -18887,11 +19151,12 @@
             "rows": [
               7
             ],
-            "observed": "Exact .49 F200 Bob/Angel full native prototype/settings output byte-identical to actual prior .34/.47 raw. Candidate changed only data-stage artwork plus version metadata.",
+            "observed": "Exact .49 F200 and F210 Bob/Angel whole native prototype/settings outputs are byte-identical to actual prior .34/.47 raw on their respective exact engines and profiles. Candidate changed only data-stage artwork plus version metadata.",
             "evidence": [
-              "docs/progress.md#exact-5049-f200-pre-save-bobangel-output"
+              "docs/progress.md#exact-5049-f200-pre-save-bobangel-output",
+              "docs/progress.md#exact-5049-f210-pre-save-bobangel-output"
             ],
-            "remaining": "Resolve F210 matching semantic input and affected pre-save responsive-menu timing under the original matched controls; unaffected runtime/Library evidence remains at its execution identity."
+            "remaining": "Both pre-save semantic outputs now match. Complete the affected pre-save responsive-menu timing under the original matched controls; unaffected runtime/Library evidence remains at its execution identity."
           },
           {
             "rows": [
