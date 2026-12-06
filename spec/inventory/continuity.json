@@ -275,6 +275,16 @@
           "evidence": "docs/compatibility/README.md",
           "scope": "Automatic preview has no compiler-created identities and reports withheld structural fallbacks; inactive DLC artwork falls back safely while mir-use-installed-space-age-icons remains registered.",
           "evidence_revision": "64dc47502206e9055c7f9012d7937fe89d404b84"
+        },
+        {
+          "id": "named-residual-paid-cost-transition",
+          "source": [
+            "source/compatibility/native_owner_cost.lua",
+            "source/research/modern.lua",
+            "tests/fixtures/native-owner-fallback/transition-control.lua"
+          ],
+          "evidence": "docs/progress.md",
+          "scope": "Exact frozen 5.0.47 F210 on Factorio 2.1.23 with the unchanged unknown-polynomial native owner: same residual identity, original/changed base 4/8, actual source four-unit lab and target thirteen-unit lab, two active and one parked seeded units preserved at prices 10/15 and 4/8, earned +17%/+34%, unrelated 42% progress and queues, four cold processes and verified save/lease custody. This does not qualify changed-owner or unknown historical-price migration."
         }
       ],
       "test_subjects": [
@@ -292,7 +302,7 @@
       ],
       "native_owner_source_host_disposition_r02": {
         "evidence": "spec/evidence/historical-native-owner-current-disposition-aero-r01.json",
-        "scope": "Accepted1634 matching-route/cap custody,1637 independent-field tuning and1645 recognized-cost projection close those source/host gaps; original1636/b743/8d/e7-parent observations remain immutable, unsupported/unknown outcomes remain unresolved and all affected native paid-work/save qualification stays open.",
+        "scope": "Accepted1634 matching-route/cap custody,1637 independent-field tuning and1645 recognized-cost projection close those source/host gaps; original1636/b743/8d/e7-parent observations remain immutable, unsupported/unknown outcomes remain unresolved and other affected native paid-work/save qualification stays open; the named residual same-identity case has its separate current native record.",
         "status": "source-host-accepted-native-unverified"
       },
       "remaining_qualification": [
