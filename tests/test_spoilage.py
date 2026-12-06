@@ -50,6 +50,31 @@ class SpoilageTests(unittest.TestCase):
           end
         ''')
 
+    def test_space_age_removal_fixture_shortens_only_the_named_active_price(self):
+        fixture = ROOT / "tests/fixtures/scripted-effects-space-age-removal"
+        self.lua.globals().fixture_data = (fixture / "data-final-fixes.lua").read_text(encoding="utf-8")
+        self.lua.execute(r'''
+          local name=spoilage.technology_name
+          local function original(formula)
+            return {name=name,level=1,max_level="infinite",upgrade=true,unit={count_formula=formula,time=120,
+              ingredients={{"automation-science-pack",1},{"logistic-science-pack",1},{"chemical-science-pack",1},
+                {"production-science-pack",1},{"space-science-pack",1},{"agricultural-science-pack",1},{"cryogenic-science-pack",1}}},
+                effects={{type="nothing",effect_description="independent sentinel"}}}
+          end
+          mods={["space-age"]="2.0.77"}
+          local row=original("50000*1.5^(L-1)")
+          data={raw={technology={[name]=row}}}
+          assert(load(fixture_data))()
+          assert(row.unit.count==1 and row.unit.count_formula==nil and row.unit.time==1)
+          assert(#row.unit.ingredients==7 and row.effects[1].effect_description=="independent sentinel")
+          data.raw.technology[name]=original("50001*1.5^(L-1)")
+          assert(not pcall(assert(load(fixture_data))))
+          mods={};data.raw.technology={};assert(load(fixture_data))();assert(next(data.raw.technology)==nil)
+          data.raw.technology[name]=original("50000*1.5^(L-1)")
+          assert(not pcall(assert(load(fixture_data))))
+        ''')
+        self.lua.execute("assert(load(...))", (fixture / "control.lua").read_text(encoding="utf-8"))
+
     def test_highest_eligible_level_is_global_not_per_force_or_enemy(self):
         self.lua.execute('''
           local game, difficulty = mock_game(2, {
