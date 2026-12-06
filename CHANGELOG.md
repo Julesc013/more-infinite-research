@@ -4,6 +4,13 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.50] - 2026-12-07
+
+### Bugfixes
+
+- Factorio 2.1: correct the MIR 4.7 Space Age worker cargo upgrade from Factorio 2.1.24 to 2.1.26 while preserving the admitted historical research contract.
+- Permit witnessed Space Age worker upgrades on forward Factorio 2.1 patches only when the original worker terms, earned effects, paid progress and queue are corroborated; continue refusing unknown direct histories and inconsistent preparation.
+
 ## [5.0.49] - 2026-12-07
 
 ### Bugfixes
