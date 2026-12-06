@@ -11,7 +11,7 @@ import unittest
 
 from lifecycle_world import build_lifecycle_world
 from generator_world import lua_table
-import test_native_owner_fallback as fallback_fixture
+import native_family_product_world as fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -230,23 +230,23 @@ class WithheldRuntimeTests(unittest.TestCase):
         ''')
 
     def test_actual_data_stage_metadata_controls_only_the_emitted_fallback(self):
-        fallback_fixture.LuaRuntime = LuaRuntime
-        fallback_fixture.NativeOwnerFallbackTests.setUpClass()
+        producer = fixture.read_product_producer(ROOT)
         for uncovered in (False, True):
             with self.subTest(uncovered=uncovered):
                 self.setUp()
-                data_case = fallback_fixture.NativeOwnerFallbackTests().boot(
-                    "research_processing_unit", uncovered=uncovered, combined=True)
+                data_case = fixture.boot_native_owner_fallback(
+                    LuaRuntime, source_root=ROOT / "source", producer=producer,
+                    family="research_processing_unit", uncovered=uncovered, combined=True)
                 before = data_case.owner_rows()
                 data_case.pipeline()
                 self.assertEqual(before, data_case.owner_rows())
-                private = fallback_fixture.fixture.plain(data_case.lua.globals().data.raw[
+                private = fixture.plain(data_case.lua.globals().data.raw[
                     "mod-data"]["more-infinite-research-native-adoptions"].data)
                 self.lua.globals().actual_data = lua_table(self.lua, {
                     "more-infinite-research-native-adoptions": {"data": private}})
                 self.lua.globals().actual_generated = uncovered
                 self.lua.globals().actual_technologies = lua_table(self.lua,
-                    fallback_fixture.fixture.plain(data_case.lua.globals().data.raw.technology))
+                    fixture.plain(data_case.lua.globals().data.raw.technology))
                 self.lua.execute(r'''
                   local world=world_for(true)
                   local native=world.technologies["processing-unit-productivity"]

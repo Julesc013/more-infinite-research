@@ -9,7 +9,7 @@ import unittest
 
 from lifecycle_world import build_lifecycle_world
 from generator_world import lua_table
-import test_native_family_product_targets as data_fixture
+import native_family_product_world as data_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 MOD_DATA = "more-infinite-research-native-adoptions"
@@ -24,12 +24,11 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        data_fixture.LuaRuntime, data_fixture.LuaError = LuaRuntime, LuaError
-        data_fixture.NativeFamilyProductTargetTests.setUpClass()
+        cls.product_producer = data_fixture.read_product_producer(ROOT)
 
     def stage(self, *, configured_effect=None, inherited_effect=None, existing_alternate=None):
-        case = data_fixture.NativeFamilyProductTargetTests()
-        case.setUp()
+        case = data_fixture.NativeFamilyProductWorld(
+            LuaRuntime, source_root=ROOT / "source", producer=self.product_producer)
         before = case.owner_rows()
         for family in data_fixture.OWNERS:
             if existing_alternate is not None:
@@ -260,8 +259,8 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
                 self.assertTrue(owned is None or owned[name] is None)
 
     def test_private_metadata_preflight_fails_before_any_final_publication_or_owner_write(self):
-        case = data_fixture.NativeFamilyProductTargetTests()
-        case.setUp()
+        case = data_fixture.NativeFamilyProductWorld(
+            LuaRuntime, source_root=ROOT / "source", producer=self.product_producer)
         before = case.owner_rows()
         case.lua.globals().data.raw["mod-data"][MOD_DATA].data.owners.foreign = case.lua.table()
         with self.assertRaisesRegex(LuaError, "changed private prototype"):

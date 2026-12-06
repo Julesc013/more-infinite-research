@@ -7,7 +7,7 @@ import unittest
 
 from historical_sources import read_published_source
 from generator_world import lua_table
-import test_native_family_product_targets as fixture
+import native_family_product_world as fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY = {
@@ -35,8 +35,7 @@ UNKNOWN = [
 class NativeOwnerCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        fixture.LuaRuntime = LuaRuntime
-        fixture.NativeFamilyProductTargetTests.setUpClass()
+        cls.product_producer = fixture.read_product_producer(ROOT)
         # Exact complete modules from the published4.7.2 Git object; all seven
         # bodies are also identical at4.7.3. No live-source fallback or retired
         # compiler/controller is executed. These pure modules are host oracles.
@@ -44,8 +43,8 @@ class NativeOwnerCostTests(unittest.TestCase):
                          for name, sha in LEGACY.items()}
 
     def setUp(self):
-        self.case = fixture.NativeFamilyProductTargetTests()
-        self.case.setUp()
+        self.case = fixture.NativeFamilyProductWorld(
+            LuaRuntime, source_root=ROOT / "source", producer=self.product_producer)
         self.lua = self.case.lua
         self.lua.globals().legacy_sources = lua_table(self.lua, self.originals)
         self.lua.execute('''
