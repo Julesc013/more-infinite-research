@@ -622,7 +622,7 @@ $exit={{param($event)
 $run=Invoke-MIRNativeProbeFactorioProcess -Context $ctx -FilePath '{target.as_posix()}' -Arguments @('2') -TimeoutSeconds 20 -SampleMilliseconds 250 -OwnedProcessSampleCallback $sample -OwnedProcessExitCallback $exit -LinuxMeasureChildRss
 $memory=Get-MIROwnedProcessMemoryObservationReceipt -Sampler $script:sampler
 $m=$run.result.measured_child_rss
-$ledger=@(Get-Content -LiteralPath $run.ledger|ForEach-Object{{$_|ConvertFrom-Json}}|Where-Object phase -CEQ 'completed')
+$ledger=@(Get-Content -LiteralPath $run.ledger|ForEach-Object{{$_|ConvertFrom-Json -AsHashtable}}|Where-Object{{$_.Contains('phase')-and$_['phase']-ceq'completed'}})
 if($ledger.Count-ne1){{throw 'completed ledger cardinality'}}
 $lines=@('Private_Clean: 3 kB','Private_Dirty: 5 kB','Swap: 7 kB','Rss: 10 kB')
 $parsed=ConvertFrom-MIRLinuxOwnedPrivateMemory -Lines $lines -IncludeRss
