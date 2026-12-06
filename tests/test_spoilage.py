@@ -117,6 +117,62 @@ class SpoilageTests(unittest.TestCase):
             and s.paid_payment==nil)
         ''')
 
+    def test_versioned_removal_fixture_requires_exact_public_source_and_successor(self):
+        fixture = ROOT / "tests/fixtures/scripted-effects-space-age-removal"
+        self.lua.globals().fixture_control = (fixture / "control.lua").read_text(encoding="utf-8")
+        self.lua.execute(r'''
+          local MIR,FIXTURE,SA="more-infinite-research","mir-fixture-mir5-scripted-effects-space-age-removal","space-age"
+          local SOURCE,TARGET,FIRST,NEXT="5.0.20047","5.0.20048","0.1.4","0.1.5"
+          local callbacks={};defines={events={on_research_finished=1,on_tick=2}}
+          script={on_init=function(f)callbacks.init=f end,on_load=function()end,
+            on_configuration_changed=function(f)callbacks.config=f end,on_event=function()end}
+          settings={startup={["ips-enable-research_spoilage_preservation"]={value=true},
+            ["ips-effect-per-level-research_spoilage_preservation"]={value=1}}}
+          local function active(mir,fixture,sa)
+            script.active_mods={base="2.0.77",["elevated-rails"]="2.0.77",quality="2.0.77",[MIR]=mir,[FIXTURE]=fixture}
+            if sa then script.active_mods[SA]="2.0.77" end
+          end
+          assert(load(fixture_control))()
+          local advance
+          for i=1,50 do local name,value=debug.getupvalue(callbacks.config,i)
+            if name=="advance_versions" then advance=value;break end
+          end
+          assert(type(advance)=="function")
+          storage={};active(SOURCE,FIRST,true);callbacks.init()
+          local s=storage.mir5_space_age_spoilage_removal
+          assert(s and s.mir_version==SOURCE and s.fixture_version==FIRST)
+          storage={};active(TARGET,FIRST,true);assert(not pcall(callbacks.init));assert(next(storage)==nil)
+          storage={};active(SOURCE,NEXT,true);assert(not pcall(callbacks.init));assert(next(storage)==nil)
+          s.phase="source-complete";active(SOURCE,FIRST,true)
+          advance(s,{["mir-worker-storage-preparation"]={new_version="0.1.2"}})
+          local remove={[SA]={old_version="2.0.77"},[MIR]={old_version=SOURCE,new_version=TARGET}}
+          active(TARGET,FIRST,false);advance(s,remove);assert(s.mir_version==TARGET and s.fixture_version==FIRST)
+          s.phase="absent-complete";active(TARGET,FIRST,true);advance(s,{[SA]={new_version="2.0.77"}})
+          s.phase="return-complete";active(TARGET,NEXT,true)
+          advance(s,{[FIXTURE]={old_version=FIRST,new_version=NEXT},["mir-worker-storage-preparation"]={old_version="0.1.2"}})
+          assert(s.mir_version==TARGET and s.fixture_version==NEXT)
+          local function state(phase) return {phase=phase or "source-complete",mir_version=SOURCE,fixture_version=FIRST} end
+          local function refuses(changes,mir,fixture,phase)
+            local before=state(phase);active(mir or TARGET,fixture or FIRST,false)
+            assert(not pcall(advance,before,changes));assert(before.mir_version==SOURCE and before.fixture_version==FIRST)
+          end
+          refuses({[SA]={old_version="2.0.77"}})
+          refuses({[MIR]={old_version=SOURCE,new_version=TARGET}})
+          refuses({[SA]={old_version="2.0.77"},[MIR]={old_version="5.0.20046",new_version=TARGET}})
+          refuses({[SA]={old_version="2.0.77"},[MIR]={old_version=SOURCE,new_version="5.0.20049"}})
+          refuses({[SA]={old_version="2.0.77"},[MIR]={old_version=SOURCE,new_version=TARGET},foreign={new_version="1.0.0"}})
+          refuses(remove,SOURCE,FIRST)
+          refuses(remove,TARGET,NEXT)
+          refuses(remove,TARGET,FIRST,"return-complete")
+          refuses({[FIXTURE]={old_version=FIRST,new_version=NEXT}},SOURCE,NEXT,"pending")
+          local paid=state();active(SOURCE,NEXT,true);advance(paid,{[FIXTURE]={old_version=FIRST,new_version=NEXT}})
+          assert(paid.mir_version==SOURCE and paid.fixture_version==NEXT)
+          -- This checks only the fixture's version binding. Actual invested-row
+          -- removal must still be refused by MIR before the actor can run.
+          paid.phase="paid-opponent-complete";active(TARGET,NEXT,false);advance(paid,remove)
+          assert(paid.mir_version==TARGET and paid.fixture_version==NEXT)
+        ''')
+
     def test_highest_eligible_level_is_global_not_per_force_or_enemy(self):
         self.lua.execute('''
           local game, difficulty = mock_game(2, {
