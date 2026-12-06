@@ -2938,6 +2938,63 @@ class WorkerDefaultNativeLifecycleTests(unittest.TestCase):
               assert(not pcall(history.default_owner_on_research_finished,event)and writes==0 and same(before,all_frames()))
             ''')
 
+    def test_script_research_all_retires_only_one_public_alias_award_in_either_event_order(self):
+        for target in ("f200", "f210"):
+            for scalar in (0, 1, 2):
+                for public_first in (False, True):
+                    lua=self.world(target)
+                    lua.globals().scalar=scalar
+                    lua.globals().public_first=public_first
+                    lua.execute(r'''
+                      set_reward(scalar);init_default()
+                      local public=player.technologies[CANONICAL]
+                      local event={research=public,by_script=true,tick=100}
+                      local original=frame(player)
+                      suspended.technologies[ORDINARY].saved_progress=.27
+                      suspended.research_queue={OTHER,ORDINARY};suspended.research_progress=.42
+                      local foreign=frame(suspended)
+                      local function award_public()
+                        player.research_queue={OTHER};player.research_progress=.42
+                        player.technologies[ORDINARY].saved_progress=.27
+                        local before=frame(player)
+                        public.level=public.level+1;public.enabled=true;public.visible_when_disabled=true
+                        assert(player.worker_robots_storage_bonus==before.bonus+scalar)
+                        queue_writes={};progress_writes={}
+                        local changed,settled=history.default_owner_on_research_finished(event)
+                        assert(changed and not settled)
+                        local after=frame(player)
+                        assert(same(before.source,after.source)and same(before.owner,after.owner))
+                        assert(same(before.debit,after.debit)and same(before.queue,after.queue))
+                        assert(before.current==after.current and before.progress==after.progress)
+                        assert(after.bonus==before.bonus and same(foreign,frame(suspended)))
+                        assert(queue_writes[1]==nil and progress_writes[1]==nil)
+                      end
+                      if public_first then award_public()end
+                      finish_frame(player,"advanced",{},false)
+                      local owner_event=finish_event(player);owner_event.by_script=true
+                      assert(history.default_owner_on_research_finished(owner_event))
+                      award_public()
+                      award_public() -- Repeating the native grant cannot accumulate an alias award.
+                      assert(player.worker_robots_storage_bonus==original.bonus+scalar)
+                      assert(public.level==5 and not public.enabled and not public.researched)
+                      assert(player.technologies[HEAD].level==5 and same(foreign,frame(suspended)))
+                    ''')
+
+    def test_script_alias_refuses_multiple_unowned_or_invested_levels_before_writes(self):
+        for change in ('public.level=7', 'public.saved_progress=.1',
+                       'player.research_queue={CANONICAL};player.research_progress=.42',
+                       'player.technologies[HEAD].level=4;player.technologies[HEAD].enabled=false',
+                       'storage[OWNER_KEY].forces[player.index].retired_flags={enabled=false,visible=false,disabled_by_mir=false,visibility_hidden_by_mir=false}'):
+            lua=self.world();lua.execute(r'''
+              init_default();finish_frame(player,"advanced",{},false)
+              assert(history.default_owner_on_research_finished(finish_event(player)))
+              local public=player.technologies[CANONICAL]
+              public.level=6;public.enabled=true;public.visible_when_disabled=true
+            '''+change+r''';local before=all_frames();writes=0
+              assert(not pcall(history.default_owner_on_research_finished,{research=public,by_script=true,tick=100}))
+              assert(writes==0 and same(before,all_frames()))
+            ''')
+
     def test_later_owner_completions_do_not_duplicate_public_reward(self):
         lua=self.world();lua.execute(r'''
           init_default();finish_frame(player,"advanced",{},false);assert(history.default_owner_on_research_finished(finish_event(player)))
