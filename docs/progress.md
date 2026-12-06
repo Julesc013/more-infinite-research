@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-06
+last_reviewed: 2026-12-07
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -15,6 +15,16 @@ source_of_truth_for:
 # MIR 5 release progress
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
+
+## DLC artwork independence and actual graphical resource availability
+
+[PR #3175](https://github.com/Julesc013/more-infinite-research/pull/3175) merged at dev `10705a985ad1f9f4be832b1773dd51041e40b37d`; reviewed exact implementation and tooling head `5d3d275861a4578e4126c32bd0ddbcfa0595cb5c`. The previous public 5.0.48 Base+Elevated Rails profile selected the Base rail icon even with the Elevated Rails provider active and Space Age absent. The correction uses the existing provider selection and removes the duplicate unconditional Space Age override. Only two player Lua members change; no research identity, cost, effect, lifecycle or saved-state logic changes. The captured full official Space Age fixture expectations remain unchanged; the independent provider regression fails on the published implementation and passes on the correction with opposing inactive-provider and repeated-selection controls.
+
+The exact four serial headless captures on minimum Factorio 2.0.77 and 2.1.23 used actual Base+Elevated Rails, no Space Age, and published versus private-corrected .48 ZIPs. The entire raw prototype comparison per engine changes exactly one prototype, `recipe-prod-research_rails-1`: first icon from `__base__/graphics/icons/rail.png` 64 to `__elevated-rails__/graphics/technology/elevated-rail.png` 256. All other fields, the overlay, every other prototype, and both shortcut sizes are equal. Both minimum engines exited normally and restored controls; comparison `5C2387397B04BCE1AB0B45A97BDE0FCCC62F39D13CBDE79343C2091E2D080096`. Private F200 ZIP `21A4D5AE2C04924529C4B84AB4B4189023B3CD307E53393D8B9E3BCD0578F2F8`, F210 `A167938A2A71A4B2F5A6040FB45172EB709C6F5763A6C6ED5D7737FD85DCC0F8`.
+
+Four actual graphical menu observations (2.0.77 and 2.1.24) independently verify installed-but-disabled DLC with raw opt-in true and a controlled genuinely absent-resource read-data view with raw false/imported native opt-in true. Each real client reached the ordinary menu and responded to the actual Settings click. The loaded selection was Base, two read-only fixtures and MIR. All technology/shortcut reference counts to the two inactive DLC roots were zero; both shortcut icons were Base lab/64 and the rail icon Base rail/64. In each engine the research terms were identical across both arms; no timing claim. The private read-only FUSE installation view presents the exact canonical binary and Base/core resource trees without DLC resources, confirmed by the actual engine read-data log; no engine/dependency copy or Steam mutation. Earlier prelaunch ownership/engine-pair/path refusals remain adverse controller evidence, not native failures. Factorio 2.0 installed arm passed R02, the remaining three passed R04 with natural exit 0. Aggregate `8232814F32FB7A1F9872F12E9A07AB104F077643E28E49D3AB889F5E48C4FFA0`. This is controlled resource absence, not an assertion about the original reporter's installation.
+
+[Exact result and custody](https://github.com/Julesc013/more-infinite-research/pull/3175#issuecomment-7461324374): `/mnt/files/mir5-native/mir548-dlc-artwork-jules-r01/verified-native.zip`, SHA-256 `DEB04EC26C6D1D145E90302D1BE46629D406A3CFEBA76FADD685E33240F4A616`, 22,565,105 bytes, 246 logical paths/187 distinct bodies, complete CRC and hash readback. All owned output/control roots and private mounts retired, both archive leases restored, reused runner checkout restored. Home reclaimed 107,012,096 bytes; evidence volume retained 22,806,528 allocated bytes. 59 Generator, 22 menu and 31 capture controls and all four required Linux CI checks passed. [Native lane returned](https://github.com/Julesc013/more-infinite-research/issues/446#issuecomment-7461328624) for the two retained F110 prepared saves to public F200 .48 reader. Original historical setting/upgrade scope and exact final freeze binding remain distinct; no new public release or stable verdict is implied.
 
 ## Published 5.0.48 beta
 
