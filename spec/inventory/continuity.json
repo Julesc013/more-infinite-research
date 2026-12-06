@@ -18635,6 +18635,144 @@
           "native_owner_if_affected": "Black Glass"
         },
         "followup": "Additive BA/N/O reconciliation in the same evidence record preserves the initial unresolved mapping: BA05 uses current reduction, BA06-07 do not affect the authored vector, BA08 has a scoped changed-input guard for review; synthetic generic owner traversal remains retired while exact SCI-RESEARCH-01 provider/save qualification stays open. Later19host controls are explicitly separate from the original no-execution body review. No native or stable verdict."
+      },
+      {
+        "reviewed_on": "2026-12-07",
+        "reviewed_current_commit": "a7f73c05b4e829285b693da6e8097dacf7da5d0a",
+        "subjects": [
+          "CONT-04",
+          "CONT-05",
+          "CONT-06",
+          "VER-07"
+        ],
+        "scope": "Six complete published 4.7.3 test, fixture and runner bodies. Source-only reconciliation against existing current independent controls; not a new host or native execution.",
+        "source": {
+          "tag": "v4.7.3",
+          "commit": "8643cc91bc915e008556a5315dbb0a743247e7ab",
+          "bodies": [
+            {
+              "path": "tests/compiler/Test-MIRApprovedLabBindings.ps1",
+              "git_blob": "86aa666ff37fc1fc830863e9f8d6ca39702e84a1",
+              "sha256": "C06AF1D25EFEAC1095C14A122F2556F92723B52A78D58B298A611FDCAB01360F",
+              "bytes": 941,
+              "lines": 16
+            },
+            {
+              "path": "tests/compiler/run_lab_bindings_controls.py",
+              "git_blob": "a27a8249f176013675229170aeb346ef341e5eb6",
+              "sha256": "D00008FFD95F7B96D2F49DBDD644A26DAD0B1922E1385A6EBB8015D716335B5A",
+              "bytes": 2289,
+              "lines": 61
+            },
+            {
+              "path": "tests/compiler/lab_bindings.lua",
+              "git_blob": "97c2f2ab4810da5e0f6c3e6be19a39f429179de6",
+              "sha256": "72F641F80475E76934F255469A5623859032A17AE90F1ED6287B909CA1318A5C",
+              "bytes": 8394,
+              "lines": 151
+            },
+            {
+              "path": "tests/compiler/Test-MIRRecipeProductivityPermissions.ps1",
+              "git_blob": "e8459d6f4d10f7f4896dfae9b9eef414025484e9",
+              "sha256": "45CDEF8D105707793D291F7327869AA66DC6FC2C74634845167865E48E17F285",
+              "bytes": 2155,
+              "lines": 41
+            },
+            {
+              "path": "tests/compiler/run_recipe_productivity_permissions_controls.py",
+              "git_blob": "a502c05016d2d56b9961c46b4441f1cf455aec78",
+              "sha256": "0B7F9989CBB28A7C3A6C00DC8D9835D7BFD1FAB0369B51BD53C133624FCEA375",
+              "bytes": 19306,
+              "lines": 354
+            },
+            {
+              "path": "tests/compiler/recipe_productivity_permissions.lua",
+              "git_blob": "3d65d3c366ceb0677b043d6dd240350ed1e8aadc",
+              "sha256": "477A6925BED2A7B52A270352B45582620CDEAE5349526591AA636BD589EF5770",
+              "bytes": 2615,
+              "lines": 66
+            }
+          ]
+        },
+        "current_control_blobs": {
+          "tests/test_science.py": "cdaa3ddf357c4a20933821596285d0833b3e18c0",
+          "tests/test_generator.py": "1b2cefd0ca54cf1a2a9dd8c1aae6ad7b7e09885c"
+        },
+        "dispositions": [
+          {
+            "id": "actual-lab-vector-and-isolation",
+            "disposition": "retain",
+            "independent_expectation": "An ordinary lab accepts automation and chemical packs; a different specialist accepts only special packs. Do not union them. Canonical ordering and private snapshots must not leak caller mutation.",
+            "implementation": [
+              "source/research/science.lua:collector",
+              "source/research/science.lua:accepts",
+              "source/research/science.lua:lab_decision"
+            ],
+            "controls": [
+              "tests/test_science.py::test_lab_policies_never_union_labs_and_disable_established_identity",
+              "tests/test_science.py::test_external_owner_inputs_require_authored_sources_and_one_accepting_lab_without_mutation",
+              "tests/test_science.py::test_prepared_context_reuses_lab_decisions_without_aliasing_current_rows",
+              "tests/test_science.py::test_family_reuses_one_bounded_collector"
+            ],
+            "limit": "Current controls exercise actual chosen lab rows, visits and caller-owned unit isolation, not the retired API snapshot shape."
+          },
+          {
+            "id": "lab-placement-source-graph",
+            "disposition": "superseded",
+            "independent_expectation": "Old fixture retains every direct placement recipe including 0/32/64 alternatives, explicit initial or gated origin and cross-lab/self science dependencies, but refuses wrong item/place_result, fluid or zero outputs, disabled/no unlocks, zero probability, shared-probability and mixed difficulty invalidity. It admits the stated positive fixed/range/extra-count shapes. It only supplies graph observations, not actual lab acquisition.",
+            "implementation": [
+              "spec/compatibility.md#science-and-graph-constraints",
+              "source/research/science.lua"
+            ],
+            "controls": [
+              "tests/test_science.py::test_finite_alternatives_and_declared_resources_do_not_search_or_seed_cycles",
+              "tests/test_science.py::test_named_source_contracts_validate_base_space_age_and_required_or_gated_science",
+              "tests/test_science.py::test_fresh_all_policy_rejects_unseeded_forms_and_skips_raw_enumeration_without_unknown_inputs"
+            ],
+            "limit": "Do not restore enumeration of arbitrary lab-placement recipes or a full acquisition solver. Named current science sources retain typed, positive, enabled and independently seeded validation; these are analogous bounded contracts, not a claim that each old lab-graph field or quantity is implemented. An actual selected profile that cannot acquire an accepting lab still needs named compatibility and native ordinary-payment evidence."
+          },
+          {
+            "id": "mining-manufacturing-effect-and-upstream-permission",
+            "disposition": "retain",
+            "independent_expectation": "Published 4.2.2/4.3.0 weights +20% burner, +10% electric, +5% big and SE core miner drill; emit the manufacturing effects even for explicit upstream denial/zero maximum, never grant new drill eligibility, never target ore yield.",
+            "implementation": [
+              "source/compatibility/product_bindings.lua",
+              "source/research/product_target_extension.lua"
+            ],
+            "controls": [
+              "tests/test_generator.py::test_mining_effects_preserve_published_denial_policy_without_granting_recipe_permissions"
+            ],
+            "limit": "The current regression pins the original four literal weights and opposing ore yield and foreign fields; useful production on a denied recipe is not promised. Gamer433 original report remains distinct."
+          },
+          {
+            "id": "three-published-space-age-permissions",
+            "disposition": "retain",
+            "independent_expectation": "Only the three existing Space Age permissions for capture-robot-rocket, ice-platform and space-platform-foundation are granted; ordinary drill and foreign fields remain upstream-owned.",
+            "implementation": [
+              "source/research/modern.lua:preflight_recipe_patches",
+              "source/research/modern.lua:apply_recipe_patches"
+            ],
+            "controls": [
+              "tests/test_generator.py::test_space_age_recipe_permissions_have_exact_scope_and_preflight_before_writes"
+            ],
+            "limit": "The historical normal/expensive patch shapes are obsolete for modern engine recipe definitions; current native fields, positive Space Age and opposing Base admission are tested."
+          },
+          {
+            "id": "retired-runner-wrappers",
+            "disposition": "consolidate",
+            "independent_expectation": "Both runners executed their respective controlled Lua fixture, never Factorio; wrapper assertions checked receipt counters/status rather than gameplay.",
+            "controls": [
+              "tests/Test-MIR5HostControls.ps1"
+            ],
+            "limit": "Do not restore old compiler runtime or dedicated wrappers; current required host suite includes both mapped modules. No new run performed by this review."
+          }
+        ],
+        "disposition": "consolidate",
+        "native_execution": false,
+        "player_source_changed": false,
+        "original_requests_changed": false,
+        "inventory_complete": false,
+        "remaining": "The specific retired lab graph machinery is not an obligation to recreate. Actual profile acquisition and paid output must be established by existing/native selected routes. Other historical bodies, inter-release sources and unresolved original reports remain open."
       }
     ],
     "stable_coverage_review": {
