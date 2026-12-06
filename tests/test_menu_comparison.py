@@ -330,16 +330,18 @@ try {
         with tempfile.TemporaryDirectory() as temporary:
             command = r'''
 . ./tools/lib/validation/DirectLibraryStartupMeasurement.ps1
-$root=__ROOT__; $script:scenario=''; $script:restored=0; $script:selectionChecks=0
+$root=__ROOT__; $script:scenario=''; $script:restored=0; $script:selectionChecks=0; $script:activations=@()
 $engine=Join-Path $root 'factorio.exe'; [IO.File]::WriteAllText($engine,'fixture')
 $write=Join-Path $root 'write'; [IO.Directory]::CreateDirectory($write)|Out-Null
 [IO.File]::WriteAllText((Join-Path $write 'player-data.json'),'{}')
-function Get-MIRImmutableInputSha256 { param($Path) return ('A'*64) }
+$script:settingsFile=Join-Path $root 'mod-settings.dat'; [IO.File]::WriteAllText($script:settingsFile,'fixture-settings')
+$settingsPin=(Get-FileHash -LiteralPath $script:settingsFile).Hash
+function Get-MIRImmutableInputSha256 { param($Path) if($Path -ceq $script:settingsFile){return (Get-FileHash -LiteralPath $Path).Hash}; return ('A'*64) }
 function Write-MIRDirectLibraryStartupProfile { param($Path,$BaseRows,$MirArchive) [IO.File]::WriteAllText($Path,'{}') }
-function New-MIRDirectLibraryOrdinaryPlayerConfig { param($PlayerConfigInput,$Path,$EngineDataDirectory,$WriteDataDirectory) [IO.File]::WriteAllText($Path,'fixture'); return @{} }
+function New-MIRDirectLibraryOrdinaryPlayerConfig { param($PlayerConfigInput,$Path,$EngineDataDirectory,$WriteDataDirectory) [IO.File]::WriteAllText($Path,'fixture'); return @{source=@{};private_config=@{path=$Path;sha256=('A'*64);bytes=7};preserved_settings_sha256=('A'*64);overrides=@{}} }
 function Get-MIRDirectLibraryStartupArchiveHashes { return @{} }
 function Get-MIRDirectLibraryResponsiveMenuActor { return [pscustomobject]@{host='fixture';path='actor';sha256=('A'*64);observation_sha256=('A'*64);window_sha256=('A'*64)} }
-function Start-MIRLibraryActivation { return [pscustomobject]@{library='fixture';closed=$false;selected=@()} }
+function Start-MIRLibraryActivation { param($LibraryDirectory,$EngineDataDirectory,$ProfilePath,$ArchiveHashes,$SettingsMode,$SettingsPath,$SettingsSha256,$LibraryLock); $script:activations+=,@{mode=$SettingsMode;path=$SettingsPath;sha256=$SettingsSha256}; return [pscustomobject]@{library='fixture';closed=$false;selected=@()} }
 function Add-MIRNativeProbeLibraryActivation { param($Context,$Activation) }
 function Complete-MIRLibraryActivation { param($Activation) $script:restored++; $Activation.closed=$true }
 function Assert-MIRLibraryLaunch { param($Activation,$FactorioBin,$Arguments) }
@@ -351,22 +353,28 @@ function Invoke-MIRNativeProbeProcess {
   $actorRoot=$Arguments[-1]; [IO.Directory]::CreateDirectory($actorRoot)|Out-Null
   [IO.File]::WriteAllText((Join-Path $write 'factorio-current.log'),"1.0 Factorio initialised`n")
   if($script:scenario-ne'missing') {
-    $receipt=[ordered]@{kind='MIRDirectLibraryOwnedMenuObservationV1';status='observed-response-awaiting-parent-selection-validation';launch_spec_sha256=('A'*64);factorio_sha256=('A'*64);claims_library_selection_validation=$false;claims_final_acceptance=$false;observation=@{claims_factorio_acceptance=$false};process_id=123;process_start_utc='2026-01-01T00:00:00Z';launch_before_qpc=1;launch_after_qpc=2;clock_frequency=1}
+    $receipt=[ordered]@{kind='MIRDirectLibraryOwnedMenuObservationV1';status='observed-response-awaiting-parent-selection-validation';launch_spec_sha256=('A'*64);factorio_sha256=('A'*64);claims_library_selection_validation=$false;claims_final_acceptance=$false;observation=@{claims_factorio_acceptance=$false};process_id=123;process_start_utc='2026-01-01T00:00:00Z';launch_before_qpc=1;launch_after_qpc=2;clock_frequency=1;shutdown_cleanup_seconds=1;full_engine_cycle_seconds=2}
     if($script:scenario-eq'mismatch'){$receipt.launch_spec_sha256=('B'*64)}
     [IO.File]::WriteAllText((Join-Path $actorRoot 'actor-result.json'),($receipt|ConvertTo-Json -Depth 8))
   }
-  return [pscustomobject]@{result=[pscustomobject]@{passed=($script:scenario-ne'process');timed_out=$false;exit_code=0};ledger='fixture'}
+  if($script:scenario -ceq 'file-drift'){[IO.File]::WriteAllText($script:settingsFile,'changed')}
+  return [pscustomobject]@{result=[pscustomobject]@{passed=($script:scenario-ne'process');timed_out=$false;exit_code=0;duration_seconds=2;peak_working_set_bytes=10;peak_sampled_private_bytes=5};ledger='fixture'}
 }
 $rows=@()
-foreach($scenario in @('process','missing','mismatch','selection','valid')) {
+foreach($scenario in @('process','missing','mismatch','selection','valid','file-valid','file-bad-hash','file-missing','defaults-conflict','file-drift')) {
   $script:scenario=$scenario
   $run=Join-Path $root $scenario
+  $argsForSettings=@{}
+  if($scenario.StartsWith('file-')){$argsForSettings=@{SettingsMode='File';SettingsPath=$script:settingsFile;SettingsSha256=$settingsPin}}
+  if($scenario -ceq 'file-bad-hash'){$argsForSettings.SettingsSha256='B'*64}
+  if($scenario -ceq 'file-missing'){$argsForSettings.SettingsPath=Join-Path $root 'absent.dat'}
+  if($scenario -ceq 'defaults-conflict'){$argsForSettings=@{SettingsPath=$script:settingsFile;SettingsSha256=$settingsPin}}
   try {
-    Invoke-MIRDirectLibraryResponsiveMenuSample -RepoRoot $root -FactorioBin $engine -LibraryDirectory $root -EngineDataDirectory $root -BaseRows @('fixture') -RunRoot $run -WriteDataRoot $write -Label $scenario -Resources ([pscustomobject]@{root=$root}) -OrdinaryPlayerConfig @{} -OrdinaryMenuPreparation @{source=@{sha256="fixture"}} -ForegroundContextDiagnostic
-    throw 'sample unexpectedly emitted'
-  } catch { $rows+=,[ordered]@{scenario=$scenario;failure=$_.Exception.Message} }
+    $sample=Invoke-MIRDirectLibraryResponsiveMenuSample -RepoRoot $root -FactorioBin $engine -LibraryDirectory $root -EngineDataDirectory $root -BaseRows @('fixture') -RunRoot $run -WriteDataRoot $write -Label $scenario -Resources ([pscustomobject]@{root=$root}) -OrdinaryPlayerConfig @{} -OrdinaryMenuPreparation @{source=@{sha256="fixture"};destination=@{}} -ForegroundContextDiagnostic:($scenario -cne 'file-valid') @argsForSettings
+    $rows+=,[ordered]@{scenario=$scenario;failure=$null;startup_settings=$sample.execution_controls.startup_settings;root_exists=(Test-Path $run)}
+  } catch { $rows+=,[ordered]@{scenario=$scenario;failure=$_.Exception.Message;root_exists=(Test-Path $run)} }
 }
-[ordered]@{rows=$rows;restored=$script:restored;selection_checks=$script:selectionChecks}|ConvertTo-Json -Depth 8 -Compress
+[ordered]@{rows=$rows;restored=$script:restored;selection_checks=$script:selectionChecks;activations=$script:activations;settings_pin=$settingsPin}|ConvertTo-Json -Depth 8 -Compress
 '''.replace('__ROOT__', powershell_literal(temporary))
             completed = subprocess.run(['pwsh', '-NoProfile', '-Command', command], cwd=ROOT,
                                        text=True, capture_output=True, check=True)
@@ -377,9 +385,19 @@ foreach($scenario in @('process','missing','mismatch','selection','valid')) {
             '[mir-direct-startup-ordinary-menu-actor-inputs]',
             '[fixture-bad-selection]',
             '[mir-direct-startup-foreground-context-diagnostic-not-scored]',
+            None,
+            '[mir-direct-startup-ordinary-menu-settings-input]',
+            '[mir-direct-startup-ordinary-menu-settings-input]',
+            '[mir-direct-startup-ordinary-menu-default-settings-conflict]',
+            '[mir-direct-startup-ordinary-menu-settings-input-drift]',
         ])
-        self.assertEqual(result['selection_checks'], 2)
-        self.assertEqual(result['restored'], 5)
+        self.assertEqual(result['selection_checks'], 4)
+        self.assertEqual(result['restored'], 7)
+        self.assertEqual([r['mode'] for r in result['activations']], ['Defaults'] * 5 + ['File'] * 2)
+        self.assertTrue(all(r['sha256'] == result['settings_pin'] for r in result['activations'][-2:]))
+        self.assertEqual(result['rows'][5]['startup_settings'], {
+            'mode': 'File', 'sha256': result['settings_pin'], 'scope': 'functional-settings-input-not-scored'})
+        self.assertFalse(any(r['root_exists'] for r in result['rows'][6:9]))
 
     def test_attempt_diagnostics_preserve_retry_phases_and_the_response_endpoint(self):
         states = ['unrecognized', 'main-menu', 'main-menu', 'settings-menu']

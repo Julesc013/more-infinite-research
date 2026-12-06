@@ -1051,7 +1051,16 @@ function M.select(active_mods, raw, withheld)
   -- adoption owns all new earning. Empty private vectors are accounted for
   -- by per-force recipe credits; they must not guess a previous paid mask.
   local native_paid, present, all_native = {}, {}, {}
-  for _, definition in ipairs(definitions) do present[definition.family] = true end
+  local rail_artwork = type(active_mods) == "table" and active_mods["elevated-rails"] ~= nil
+  for _, definition in ipairs(definitions) do
+    present[definition.family] = true
+    -- The rail icon follows its own active provider, not the Space Age
+    -- research profile or the retained raw/imported cosmetic setting.
+    if rail_artwork and definition.key == "research_rails" then
+      definition.icon = "__elevated-rails__/graphics/technology/elevated-rail.png"
+      definition.icon_size = 256
+    end
+  end
   for _, definition in ipairs(sif_retained or {}) do present[definition.family] = true end
   if active_space_age(active_mods) then
     for _, owner in ipairs(require("compatibility.modern_catalogue.space_age").native_owners) do
