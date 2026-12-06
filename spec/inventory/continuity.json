@@ -8572,7 +8572,7 @@
             },
             {
               "request_id": "DLC-01",
-              "disposition": "native-controlled-artwork-and-graphical-resource-availability-qualified-on-private-5048; historical-upgrade-and-final-freeze-applicability-open"
+              "disposition": "delivered-5049-native-controlled-artwork-graphical-availability-and-current-f200-saved-opt-in-qualified; original-historical-and-stable-scope-limits-retained"
             },
             {
               "request_id": "SCI-UNLOCK-01",
@@ -8780,7 +8780,7 @@
     ],
     "scope": "Reconcile this named science-binding delta explicitly. Older broad comparisons retain their exact predecessor/package/source scope; reuse requires a reviewed unaffected-input argument, not relabelling as4.7.3 execution."
   },
-  "current_delivery_progress": "docs/progress.md#published-5048-beta",
+  "current_delivery_progress": "docs/progress.md#published-5049-beta",
   "current_candidate": {
     "status": "retained-historical-checkpoint",
     "source": "0b20bc472562ee22cb32393afab29f2a43c0c8ec",
@@ -9892,7 +9892,7 @@
         "remaining": "Representative fixtures do not supply reporter mod/settings/save identity. Keep the original unresolved scope and actual missing-input reason; do not invent a substitute reproduction."
       }
     ],
-    "next_bounded_work": "Use docs/todo.md for the coordinator's current work and stable_coverage_review.current_readback_5048 for the current status of selected coverage rows. Gunmetal owns required native execution. Aero 15X reconciles historical groups and exact candidate applicability. Black Glass owns the synchronized primary delivery. Preserve the completed Library and startup results, the known failing predecessors and each unresolved report. Select the next changed or unverified path under its existing contract.",
+    "next_bounded_work": "Use docs/todo.md for the coordinator's current work and stable_coverage_review.current_readback_5049 for the current status of selected coverage rows. Gunmetal owns required native execution. Aero 15X reconciles historical groups and exact candidate applicability. Black Glass owns the synchronized primary delivery. Preserve the completed Library and startup results, the known failing predecessors and each unresolved report. Select the next changed or unverified path under its existing contract.",
     "bounded_intent_reviews": [
       {
         "subjects": [
@@ -18863,6 +18863,49 @@
         "native_execution": false
       },
       "prior_public_candidate": "MIR5.0.8 GitHub prerelease437224420 is delivered: main492bbda6249e9b42b1e28ea1db113ac347bcd66b, player27bf06293a4b2723e0b853551c63ecc5b21bf7d6, annotated tage37d7ff814fcae08041c36badfdba0559695fa85. PackageEE9ABA74, support correspondence446FF4D8, anonymous/local delivery324EE5C7 and final publisher1B91D9C5 accept their exact scopes. All469 packaged Lua members, metadata and migrations remain unchanged from the reviewed B package set. Actual native observations retain c7d/EEF and their tested Factorio2.1.23 scope; locale/changelog applicability is explicit, not a new native execution or an all-edition native verdict. Stable remains NOT READY.",
+      "current_readback_5049": {
+        "reviewed_on": "2026-12-07",
+        "published_candidate": "v5.0.49",
+        "base_readback": "current_readback_5048",
+        "stable_verdict": "open; exact 5.0.49 beta delivered; retain earlier qualified runtime/client/edition scopes and resolve applicable pre-save timing and remaining parity/verification decisions",
+        "updated_rows": [
+          {
+            "rows": [
+              4,
+              5,
+              6
+            ],
+            "observed": "Both exact .49 protected rolling matrices (25 native stages/16 cold loads) passed. F200 raw and imported saved opt-in continuity independently verified all 875 startup values, paid work and queues through actual .48->.49 and cold loads. Exact graphical DLC and actual independent ER selection evidence matches .49 product except version metadata.",
+            "evidence": [
+              "docs/progress.md#published-5049-beta",
+              "docs/progress.md#saved-dlc-opt-in-continuity-on-the-exact-5049-package",
+              "docs/progress.md#dlc-artwork-independence-and-actual-graphical-resource-availability"
+            ],
+            "remaining": "Retain original 4.2.0/4.2.1 reporter and unknown historical settings/owner limits; no claim of unprepared arbitrary legacy preservation. Review remaining named applicable scope once, not all old versions."
+          },
+          {
+            "rows": [
+              7
+            ],
+            "observed": "Exact .49 F200 Bob/Angel full native prototype/settings output byte-identical to actual prior .34/.47 raw. Candidate changed only data-stage artwork plus version metadata.",
+            "evidence": [
+              "docs/progress.md#exact-5049-f200-pre-save-bobangel-output"
+            ],
+            "remaining": "Resolve F210 matching semantic input and affected pre-save responsive-menu timing under the original matched controls; unaffected runtime/Library evidence remains at its execution identity."
+          },
+          {
+            "rows": [
+              9,
+              11
+            ],
+            "observed": "Exact public .49 17 ZIPs+2 checksum assets, all pre/post-main checks, admin/mutability, 19 anonymous downloads and 21-file primary delivery verified; original .48 remains ancestor.",
+            "evidence": [
+              "docs/progress.md#published-5049-beta"
+            ],
+            "remaining": "No new version as a substitute for stable qualification. Final coherent edition, parity, determinism/performance and delivery verdict on exact applicable bytes."
+          }
+        ]
+      },
       "current_readback_5048": {
         "reviewed_on": "2026-12-07",
         "published_candidate": "v5.0.48",

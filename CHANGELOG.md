@@ -4,6 +4,12 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.49] - 2026-12-07
+
+### Bugfixes
+
+- Factorio 2.0 and 2.1: use Elevated Rails technology artwork when the DLC is enabled, even without Space Age; retain the Base artwork fallback when Elevated Rails is inactive.
+
 ## [5.0.48] - 2026-12-06
 
 ### Bugfixes
