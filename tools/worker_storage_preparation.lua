@@ -8,13 +8,19 @@ remote.add_interface(checkpoint.preparation_mod, {checkpoint=function() return s
 local version = script.active_mods[MIR]
 local profile = checkpoint.legacy_preparation_profile(original)
 local source_edition, source_order = checkpoint.decode_worker_version(original[MIR])
+local helper_version = script.active_mods[checkpoint.preparation_mod]
+local fixed_removal = helper_version == checkpoint.fixed_removal_version
+local fixed_definitions = fixed_removal and require("research.native_credit_definitions")
+
+local fixed_source = fixed_removal and checkpoint.matches_fixed_removal_selection(script.active_mods, original, false)
+local fixed_destination = fixed_removal and checkpoint.matches_fixed_removal_selection(script.active_mods, original, true)
 local q114 = source_edition == "f210" and source_order <= 45
   and original[checkpoint.preparation_mod] == nil
   and require("compatibility.bob_core_selection").q114_source(original, source_edition, source_order)
 local legacy = (profile or q114) and version == original[MIR]
 local space_age = profile == "published473-space-age"
 if q114 and not legacy then return end
-if not legacy and (profile ~= "published472-space-exploration" or checkpoint.decode_worker_version(version) ~= "f200") then return end
+if not fixed_removal and not legacy and (profile ~= "published472-space-exploration" or checkpoint.decode_worker_version(version) ~= "f200") then return end
 local native_queue = q114 and require("research.native_research_queue")
 local function watch_addon_preparation()
   local saved = storage[checkpoint.key]
@@ -24,7 +30,30 @@ local function watch_addon_preparation()
     script.on_event(defines.events.on_tick, nil)
   end or nil)
 end
-if legacy then
+if fixed_removal then
+  script.on_configuration_changed(function(event)
+    local saved = storage[checkpoint.key]
+    -- The destination reads the witness during this same configuration event.
+    -- It is the only selection that may retain a fixed-removal witness.
+    if fixed_destination then return end
+    if saved and saved.purpose == checkpoint.fixed_removal_purpose then
+      storage[checkpoint.key] = nil
+    end
+    -- The initial installation of this exact private helper changes only the
+    -- helper row. Any other source-side configuration change invalidates the
+    -- protected original before it can be captured.
+    local changed = event.mod_startup_settings_changed == true
+    for name, change in pairs(event.mod_changes) do
+      if name ~= checkpoint.preparation_mod or change.old_version ~= nil
+          or change.new_version ~= checkpoint.fixed_removal_version then
+        changed = true
+      end
+    end
+    if changed or not fixed_source then storage.mir_fixed_credit_removal_preparation_changed = true end
+  end)
+  if fixed_destination then return end
+  if not fixed_source then return end
+elseif legacy then
   script.on_configuration_changed(function(event)
     if event.mod_startup_settings_changed then storage.mir_preparation_configuration_changed = true end
     for name, change in pairs(event.mod_changes) do
@@ -37,7 +66,8 @@ else
   script.on_load(watch_addon_preparation)
   script.on_configuration_changed(watch_addon_preparation)
 end
-local operation, identity = legacy and "prepare" or "prepare-addon-change", legacy and checkpoint.canonical_worker or checkpoint.ordinary_worker
+local operation, identity = fixed_removal and "prepare-fixed-removal"
+  or legacy and "prepare" or "prepare-addon-change", legacy and checkpoint.canonical_worker or checkpoint.ordinary_worker
 
 local function capture_recipe_work(forces, prototype, id, quotes)
   local invested, completed, detached = false, {}, {}
@@ -149,6 +179,119 @@ local function capture_q114()
   return state, quotes
 end
 
+local function finite_positive(value)
+  return type(value) == "number" and value == value and value > 0 and value < math.huge
+end
+
+local function fixed_data_scalars()
+  local adoption = prototypes.mod_data and prototypes.mod_data["more-infinite-research-native-adoptions"]
+  local data = adoption and adoption.data
+  assert(type(data) == "table" and data.schema == 1 and type(data.fixed_credits) == "table",
+    "MIR cannot read the exact fixed-credit construction declaration")
+  return data.fixed_credits
+end
+
+local function fixed_history(name)
+  local history = prototypes.get_history("technology", name)
+  assert(type(history) == "table" and history.created == MIR,
+    "MIR cannot verify fixed-credit creation custody for " .. name)
+end
+
+local function fixed_carrier(technology, descriptor, sign)
+  local prototype = technology and technology.prototype
+  local expected = descriptor.positive_id
+  if sign < 0 then expected = descriptor.negative_id end
+  assert(technology and technology.valid ~= false and technology.name == expected and prototype
+      and prototype.name == expected and prototype.level == 1 and prototype.max_level == 4294967295
+      and prototype.hidden == true and type(technology.level) == "number" and technology.level >= 1
+      and technology.level % 1 == 0 and type(technology.researched) == "boolean",
+    "MIR cannot observe fixed-credit carrier " .. expected)
+  fixed_history(expected)
+  local effects = prototype.effects
+  assert(type(effects) == "table" and #effects == 1 and effects[1].type == "change-recipe-productivity"
+      and effects[1].recipe == descriptor.recipe and type(effects[1].change) == "number"
+      and effects[1].change == effects[1].change and effects[1].change > -math.huge
+      and effects[1].change < math.huge and (sign > 0 and effects[1].change >= 0
+        or sign < 0 and effects[1].change <= 0),
+    "MIR fixed-credit carrier declaration differs for " .. descriptor.recipe)
+  local parked = technology.saved_progress or 0
+  assert(checkpoint.valid_progress(parked), "MIR cannot observe fixed-credit parked work for " .. expected)
+  return technology.level == 1 and not technology.researched and parked == 0, effects[1].change
+end
+
+local function fixed_main(technology, descriptor, positive_scalar)
+  local prototype = technology and technology.prototype
+  assert(technology and technology.valid ~= false and technology.name == descriptor.main_id and prototype
+      and prototype.name == descriptor.main_id and prototype.level == 1 and prototype.max_level == 4294967295
+      and type(technology.level) == "number" and technology.level >= 1 and technology.level % 1 == 0
+      and type(technology.researched) == "boolean", "MIR cannot observe fixed-credit main " .. descriptor.main_id)
+  fixed_history(descriptor.main_id)
+  local matches = 0
+  for _, effect in ipairs(prototype.effects or {}) do
+    if effect.recipe == descriptor.recipe then
+      matches = matches + 1
+      assert(effect.type == "change-recipe-productivity" and effect.change == positive_scalar,
+        "MIR fixed-credit main declaration differs for " .. descriptor.recipe)
+    end
+  end
+  assert(matches == 1, "MIR fixed-credit main has an absent or repeated recipe effect for " .. descriptor.recipe)
+  local parked = technology.saved_progress or 0
+  assert(checkpoint.valid_progress(parked), "MIR cannot observe fixed-credit parked work for " .. descriptor.main_id)
+  return technology.level == 1 and not technology.researched and parked == 0
+end
+
+local function queued(frame, name)
+  for _, queued_name in ipairs(frame.queue) do
+    if queued_name == name then return true end
+  end
+  return false
+end
+
+-- This does not preserve paid fixed-credit work. It proves only that the
+-- exact current named row was present and wholly empty while Space Age still
+-- defined it. The successor can then retire an otherwise ambiguous record.
+local function capture_fixed_credit_removal()
+  local scalars = fixed_data_scalars()
+  local state = {schema=1, purpose=checkpoint.fixed_removal_purpose, tick=game.tick,
+    was_paused=game.tick_paused, mir=version, forces={}}
+  for _, force in pairs(game.forces) do
+    assert(type(force.index) == "number" and force.index >= 1 and force.index % 1 == 0,
+      "MIR cannot identify a fixed-credit force")
+    local frame = checkpoint.capture_queue_frame(force, function(_, technology) return technology.saved_progress end)
+    local rows = {}
+    for _, descriptor in ipairs(fixed_definitions.fixed_descriptors()) do
+      local scalar = scalars[descriptor.recipe]
+      if scalar ~= nil then
+        assert(finite_positive(scalar), "MIR fixed-credit declaration is invalid for " .. descriptor.recipe)
+        local recipe = prototypes.recipe and prototypes.recipe[descriptor.recipe]
+        local main = force.technologies[descriptor.main_id]
+        local positive = force.technologies[descriptor.positive_id]
+        local negative = force.technologies[descriptor.negative_id]
+        if recipe == nil and main == nil and positive == nil and negative == nil then
+          -- The current declaration cannot be applied when the exact source
+          -- recipe family is unavailable; it grants no retirement authority.
+        else
+          assert(recipe and recipe.name == descriptor.recipe,
+            "MIR cannot observe fixed-credit recipe " .. descriptor.recipe)
+          local positive_empty, positive_scalar = fixed_carrier(positive, descriptor, 1)
+          local negative_empty, negative_scalar = fixed_carrier(negative, descriptor, -1)
+          assert(positive_scalar == -negative_scalar,
+            "MIR fixed-credit carriers disagree for " .. descriptor.recipe)
+          local empty = fixed_main(main, descriptor, positive_scalar)
+            and positive_empty and negative_empty
+            and not queued(frame, descriptor.main_id)
+            and not queued(frame, descriptor.positive_id)
+            and not queued(frame, descriptor.negative_id)
+          if empty then rows[descriptor.recipe] = true end
+        end
+      end
+    end
+    state.forces[force.index] = rows
+  end
+  assert(next(state.forces) ~= nil, "MIR cannot observe any fixed-credit force")
+  return state
+end
+
 local help = "Administrator or server. Usage: /mir-prepare-legacy-worker <" .. operation .. "|cancel>."
 commands.add_command("mir-prepare-legacy-worker", help, function(command)
   local player = command.player_index and game.get_player(command.player_index)
@@ -159,9 +302,28 @@ commands.add_command("mir-prepare-legacy-worker", help, function(command)
   local saved = storage[checkpoint.key]
   if command.parameter == "cancel" and saved and saved.mir == version then
     game.tick_paused, storage[checkpoint.key] = saved.was_paused, nil
-    if not legacy then watch_addon_preparation() end
+    if not legacy and not fixed_removal then watch_addon_preparation() end
     say("Cancelled the worker preparation.")
   elseif command.parameter == operation then
+    if fixed_removal then
+      if storage.mir_fixed_credit_removal_preparation_changed or not fixed_source then
+        say("Fixed credit removal preparation refused: The old mod selection or startup settings changed. Return to the verified original copy.")
+        return
+      end
+      if saved ~= nil then
+        say("Fixed credit removal preparation refused: cancel the existing witness before recording another one.")
+        return
+      end
+      local ok, state = pcall(capture_fixed_credit_removal)
+      if not ok then
+        say("Fixed credit removal preparation refused: " .. tostring(state))
+        return
+      end
+      state.source_mods = original
+      game.tick_paused, storage[checkpoint.key] = true, state
+      say("Fixed credit removal recorded. Save this paused copy under a new name and exit.")
+      return
+    end
     local matches = q114 and checkpoint.matches_source_selection(script.active_mods, original)
       or not q114 and checkpoint.matches_preparation_selection(script.active_mods, original)
     if storage.mir_preparation_configuration_changed or not matches then
