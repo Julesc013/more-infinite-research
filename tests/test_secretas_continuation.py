@@ -9,7 +9,7 @@ import unittest
 from historical_sources import read_published_source
 from mir_test_versions import current_alias
 from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
-import test_lifecycle as lifecycle_fixture
+from lifecycle_world import build_lifecycle_world
 from worker_storage_recovery_fixture import MINIMAL_NATIVE_FACTS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -266,12 +266,10 @@ class SecretasContinuationTests(unittest.TestCase):
                     ''')
 
     def test_provider_changes_refuse_before_writes_but_existing_provider_upgrade_is_admitted(self):
-        lifecycle_fixture.LuaRuntime = LuaRuntime
         for target_id in ("f200", "f210"):
-            harness = lifecycle_fixture.LifecycleTests()
-            harness.setUp()
-            harness.lua.globals().target_id = target_id
-            harness.lua.execute('''
+            lua = build_lifecycle_world(LuaRuntime, source_root=ROOT / "source")
+            lua.globals().target_id = target_id
+            lua.execute('''
               local target=require("platform.target");target.id=target_id
               local world=force(1,{}, {},nil,nil)
               for _,change in ipairs({{new_version="1.0.37"},{old_version="1.0.37"}}) do

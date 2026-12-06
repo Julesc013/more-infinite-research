@@ -4,6 +4,8 @@ from pathlib import Path
 import sys
 import unittest
 
+from lifecycle_world import build_lifecycle_world
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -102,11 +104,8 @@ class DiscoveryTreeCompatibilityTests(unittest.TestCase):
 
     def test_research_event_reapplies_all_owned_caps_after_discovery_changes_the_force(self):
         # Reuse the existing native-object/event fixture, never its expectations.
-        import test_lifecycle as fixture
-        fixture.LuaRuntime = LuaRuntime
-        harness = fixture.LifecycleTests()
-        harness.setUp()
-        harness.lua.execute('''
+        lua = build_lifecycle_world(LuaRuntime, source_root=ROOT / "source")
+        lua.execute('''
           local native=technology("research-speed-7",11,true)
           local other=technology("foreign-finished",1,true)
           local world=force(1,{[native.name]=native,[other.name]=other},{},nil,nil)
