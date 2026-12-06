@@ -2326,7 +2326,10 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
       local initial_bonus = departure and departure.initial_bonus or native_bonus(force)
       local target_enabled, target_visible = public.enabled, public.visible
       if departure then target_enabled, target_visible = departure.enabled, departure.visible end
-      if duplicate_public then target_visible = prior.retired_flags.visible end
+      -- The saved retirement right describes the original public provider,
+      -- not the current presentation after cap/lifecycle policy. The live
+      -- ordinary owner is the current family's visibility authority.
+      if duplicate_public then target_visible = destination.visible end
       items[#items + 1] = {force=force, source=source, public=public, destination=destination, gate=gate, gate_paid=gate_paid(gate),
         gate_enabled=gate.enabled, settle_source=settle_source, initial_bonus=initial_bonus,
         bonus=departure and departure.restored_bonus or initial_bonus - ((mirrored_first or duplicate_public) and source_prototype.effects[1].modifier or 0),
