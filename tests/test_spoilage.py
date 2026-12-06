@@ -1,7 +1,10 @@
 """Pure Lua 5.2 controls for MIR5 spoilage contribution ownership, not native evidence."""
 import argparse
+import os
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -172,6 +175,60 @@ class SpoilageTests(unittest.TestCase):
           paid.phase="paid-opponent-complete";active(TARGET,NEXT,false);advance(paid,remove)
           assert(paid.mir_version==TARGET and paid.fixture_version==NEXT)
         ''')
+
+    def test_versioned_controller_projects_one_exact_profile_per_named_leg(self):
+        controller = ROOT / "tests/fixtures/scripted-effects-space-age-removal/Invoke-VersionedTransition.ps1"
+        script = r'''
+          $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
+          $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_CONTROLLER,[ref]$tokens,[ref]$errors)
+          if($errors.Count){throw $errors[0].Message}
+          foreach($name in @('Write-Profile','Leg-Args')){
+            $node=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.FunctionDefinitionAst]-and$n.Name-ceq$name},$true))
+            if($node.Count-ne1){throw 'controller function missing'};Invoke-Expression $node[0].Extent.Text
+          }
+          function Require([bool]$v,[string]$m){if(-not$v){throw $m}}
+          function Sha([string]$path){(Get-FileHash -LiteralPath $path).Hash}
+          $MIR_MOD='more-infinite-research';$FIXTURE_MOD='mir-fixture-mir5-scripted-effects-space-age-removal';$HELPER_MOD='mir-worker-storage-preparation'
+          $root=$env:MIR_TEST_ROOT;$sourcePath=Join-Path $root 'source-template.json'
+          $source=@{path='more-infinite-research_5.0.20047.zip';version='5.0.20047';sha256=('A'*64)}
+          $target=@{path='more-infinite-research_5.0.20048.zip';version='5.0.20048';sha256=('B'*64)}
+          $first=@{source='fixture-014';archive=@{path=($FIXTURE_MOD+'_0.1.4.zip');version='0.1.4';sha256=('C'*64)}}
+          $next=@{source='fixture-015';archive=@{path=($FIXTURE_MOD+'_0.1.5.zip');version='0.1.5';sha256=('D'*64)}}
+          $helper=@{path=($HELPER_MOD+'_0.1.2.zip');sha256=('E'*64)}
+          $profile=@{schema=1;kind='scripted-effects-space-age-removal-unbound';target='f200';factorio_line='2.0';settings_mode='Defaults';engine=@{version='2.0.77';sha256=('F'*64)};
+            mods=@(@{name='base';version='2.0.77';enabled=$true},@{name='space-age';version='2.0.77';enabled=$true},@{name=$MIR_MOD;version='5.0.20047';enabled=$true},@{name=$FIXTURE_MOD;version='0.1.4';enabled=$true});
+            archive_sha256=@{($source.path)=$source.sha256;($first.archive.path)=$first.archive.sha256}}
+          [IO.File]::WriteAllText($sourcePath,($profile|ConvertTo-Json -Depth 12));$original=Sha $sourcePath
+          $p=@{source_profile=@{path=$sourcePath};repo='repo';library='library';engine=@{path='engine'};legs=@{}}
+          $save=Join-Path $root 'protected.zip';[IO.File]::WriteAllBytes($save,[byte[]]@(1,2,3));$protected=@{path=$save;sha256=Sha $save}
+          $matrix=@(
+            @('source',$source,$first,$null,$true,'5.0.20047','0.1.4','A','C'),
+            @('absence',$target,$first,$helper,$false,'5.0.20048','0.1.4','B','C'),
+            @('return',$target,$first,$helper,$true,'5.0.20048','0.1.4','B','C'),
+            @('helper-free',$target,$next,$null,$true,'5.0.20048','0.1.5','B','D'),
+            @('paid-source',$source,$next,$null,$true,'5.0.20047','0.1.5','A','D'),
+            @('opposition',$target,$next,$helper,$false,'5.0.20048','0.1.5','B','D'))
+          foreach($case in $matrix){
+            $role,$archive,$fixture,$h,$sa,$mirVersion,$fixtureVersion,$mirHash,$fixtureHash=$case
+            $path=Write-Profile $role $archive $fixture $h $sa $root
+            $actual=Get-Content -LiteralPath $path -Raw|ConvertFrom-Json -AsHashtable
+            $mods=@{};foreach($row in $actual.mods){$mods[$row.name]=$row}
+            Require ($mods[$MIR_MOD].version-ceq$mirVersion-and$mods[$FIXTURE_MOD].version-ceq$fixtureVersion-and$mods['space-age'].enabled-eq$sa) "wrong role selection $role"
+            Require ($actual.archive_sha256[($MIR_MOD+'_'+$mirVersion+'.zip')]-ceq($mirHash*64)-and$actual.archive_sha256[($FIXTURE_MOD+'_'+$fixtureVersion+'.zip')]-ceq($fixtureHash*64)) "wrong role archive authority $role"
+            Require ($actual.archive_sha256.Count-eq$(if($h){3}else{2})-and$mods.ContainsKey($HELPER_MOD)-eq($null-ne$h)) "extra or absent helper $role"
+            if($h){Require ($actual.archive_sha256[($HELPER_MOD+'_0.1.2.zip')]-ceq('E'*64)) 'wrong helper hash'}
+            $p.legs[$role]=@{control=('control-'+$role);storage=@{path=('storage-'+$role);sha256=('F'*64)}}
+            $argsForLeg=Leg-Args $role $archive $fixture $path @{library_lock='mock-owned-lock'} $(if($role-ceq'source'){$null}else{$protected})
+            Require ($argsForLeg.ExpectedMIRArchiveSha256-ceq($mirHash*64)-and$argsForLeg.ProfilePath-ceq$path-and$argsForLeg.FixtureSources[0]-ceq$fixture.source-and$argsForLeg.Headless) "wrong native arguments $role"
+            Require ($argsForLeg.ContainsKey('InputSavePath')-eq($role-cne'source')) "wrong protected input binding $role"
+          }
+          Require ((Sha $sourcePath)-ceq$original) 'source profile mutated'
+        '''
+        with tempfile.TemporaryDirectory() as root:
+            result = subprocess.run(["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
+                text=True, capture_output=True, check=False, env=dict(os.environ,
+                    MIR_TEST_CONTROLLER=str(controller), MIR_TEST_ROOT=root))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_highest_eligible_level_is_global_not_per_force_or_enemy(self):
         self.lua.execute('''
