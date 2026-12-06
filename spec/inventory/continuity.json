@@ -8321,6 +8321,12 @@
           "scope": "The original 85 records remain unchanged in ID, title, requester, decision, acceptance, provenance, status and history; SCI-UNLOCK-01 receives only additive public-source follow-ups. Two additive public bug intakes bring the sole ledger to87 records. MIR5 source-route mappings and these intakes do not close unresolved reporter configurations."
         },
         {
+          "id": "mp-join-original-image-and-representative-client-route-20261206",
+          "source": ["spec/programmes/community-requests.json", "source/runtime/bootstrap.lua", "source/runtime/library.lua", "source/runtime/passive_repair.lua"],
+          "evidence": ["spec/evidence/mp-join-original-error-handler-control-r01.json", "docs/progress.md#published-5033-imported-library-lifecycle", "docs/progress.md#published-5033-two-client-saved-view-restart"],
+          "scope": "Direct anonymous re-read of the retained original screenshot matched 66,210 PNG bytes SHA 51C49563DEA52E9B1CC1B0B51984DD4FB05FDA5E8F05E96940291439DC063C2D. The recovered mismatch class, historical handler defect and actual .33 distinct-client/rejoin/restart cases are mapped without altering earlier inaccessible-web observations. Exact original save/profile/engine/client and final-current qualification remain open. The separate original True Nukes report still lacks its actual technology, error and dependency closure; link the existing independent trigger-shape control, not a reporter fix."
+        },
+        {
           "id": "distinct-open-science-reports",
           "source": [
             "spec/programmes/community-requests.json"
@@ -8536,7 +8542,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Close only records with named exact source/package/engine/profile evidence. Current source mapping and historical native evidence do not by themselves qualify the final package; both unknown reporter closures remain unreconciled. COMP-TRUE-NUKES-01 and MP-JOIN-01 also retain incomplete original reporter inputs and no current qualified route."
+        "Close only records with named exact source/package/engine/profile evidence. Current source mapping and historical native evidence do not by themselves qualify the final package; both unknown reporter closures remain unreconciled. COMP-TRUE-NUKES-01 and MP-JOIN-01 retain incomplete exact original reporter inputs. The MP-JOIN error class and published .33 representative client lifecycle are now mapped; the final-current route remains unbound. True Nukes still lacks a reported-closure reproduction."
       ]
     },
     {

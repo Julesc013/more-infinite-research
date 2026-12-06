@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import unittest
 
-import test_lifecycle as lifecycle_fixture
+from lifecycle_world import build_lifecycle_world
 from generator_world import lua_table
 import test_native_family_product_targets as data_fixture
 
@@ -51,10 +51,7 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
         return before, case.owner_rows(), metadata
 
     def runtime(self, owners, metadata, *, enabled=True, emitted_mir_rows=None):
-        lifecycle_fixture.LuaRuntime = LuaRuntime
-        harness = lifecycle_fixture.LifecycleTests()
-        harness.setUp()
-        lua = harness.lua
+        lua = build_lifecycle_world(LuaRuntime, source_root=ROOT / "source")
         technologies = lua.table()
         for family, row in owners.items():
             name = data_fixture.OWNERS[family][0]

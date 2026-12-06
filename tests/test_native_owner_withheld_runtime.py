@@ -9,17 +9,16 @@ from pathlib import Path
 import sys
 import unittest
 
-import test_lifecycle as fixture
+from lifecycle_world import build_lifecycle_world
 from generator_world import lua_table
 import test_native_owner_fallback as fallback_fixture
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class WithheldRuntimeTests(unittest.TestCase):
     def setUp(self):
-        fixture.LuaRuntime = LuaRuntime
-        harness = fixture.LifecycleTests()
-        harness.setUp()
-        self.lua = harness.lua
+        self.lua = build_lifecycle_world(LuaRuntime, source_root=ROOT / "source")
         self.lua.execute(r'''
           owner_rows={
             {"low-density-structure-productivity","research_low_density_structure",
