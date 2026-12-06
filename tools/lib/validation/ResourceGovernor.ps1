@@ -1086,15 +1086,18 @@ function Invoke-MIR441MonitoredProcess {
     $passed=$completionObserved-or$process.ExitCode-eq0
     $completedLedger=[ordered]@{observed_at=[DateTimeOffset]::UtcNow.ToString('o');phase='completed';exit_code=$process.ExitCode;peak_working_set_bytes=$peak;peak_sampled_private_bytes=$privatePeak;completion_predicate_observed=$completionObserved}
     if($IsLinux){$completedLedger.clock_scope='linux-launcher-session-inclusive'}
+    if($LinuxMeasureChildRss){
+      $completedLedger.measured_child_rss=[ordered]@{
+        executable=$measuredExecutable;child=$measuredChild;exit=$measuredExit;sample_callbacks=$measuredSamples;measurement='linux-wait4-child-ru_maxrss'
+      }
+    }
     $null=Resolve-MIR441ProcessOutputPath -Policy $Policy -Path $ledger
     & $writeLedger $completedLedger
     # Native process timestamps keep watchdog sampling overhead out of engine timing.
     $completed=[pscustomobject][ordered]@{status=$(if($passed){'passed'}else{'failed'});exit_code=$process.ExitCode;timed_out=$false;passed=$passed;completion_predicate_observed=$completionObserved;duration_seconds=[Math]::Round(($process.ExitTime-$process.StartTime).TotalSeconds,6);peak_working_set_bytes=$peak;peak_sampled_private_bytes=$privatePeak;admission=$admission}
     if($IsLinux){$completed|Add-Member -NotePropertyName clock_scope -NotePropertyValue 'linux-launcher-session-inclusive'}
     if($LinuxMeasureChildRss){
-      $completed|Add-Member -NotePropertyName measured_child_rss -NotePropertyValue ([ordered]@{
-        executable=$measuredExecutable;child=$measuredChild;exit=$measuredExit;sample_callbacks=$measuredSamples;measurement='linux-wait4-child-ru_maxrss'
-      })
+      $completed|Add-Member -NotePropertyName measured_child_rss -NotePropertyValue $completedLedger.measured_child_rss
     }
     if($null-ne$consoleStartup){$completed|Add-Member -NotePropertyName console_startup -NotePropertyValue $consoleStartup.receipt}
     if($null -ne $PreStartAdmissionWait){$completed|Add-Member -NotePropertyName admission_wait -NotePropertyValue $PreStartAdmissionWait}
