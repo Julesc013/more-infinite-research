@@ -8,6 +8,7 @@ import sys
 import unittest
 
 import test_lifecycle as lifecycle_fixture
+from generator_world import lua_table
 import test_native_family_product_targets as data_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,7 +34,7 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
         for family in data_fixture.OWNERS:
             if existing_alternate is not None:
                 effects = case.owner(family).effects
-                effects[len(effects) + 1] = data_fixture.generator_fixture.lua_table(case.lua, {
+                effects[len(effects) + 1] = lua_table(case.lua, {
                     "type": "change-recipe-productivity", "recipe": data_fixture.RECIPES[family],
                     "change": existing_alternate})
             if inherited_effect is not None:
@@ -58,7 +59,7 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
         for family, row in owners.items():
             name = data_fixture.OWNERS[family][0]
             technology = lua.globals().technology(name, 3, enabled)
-            technology.prototype = data_fixture.generator_fixture.lua_table(lua, {
+            technology.prototype = lua_table(lua, {
                 "effects": row["effects"], "max_level": 4294967295, "enabled": True})
             technologies[name] = technology
         emitted = self.emitted_mir_rows if emitted_mir_rows is None else emitted_mir_rows
@@ -74,7 +75,7 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
             prototype.setdefault("visible_when_disabled", False)
             if prototype.get("max_level") == "infinite": prototype["max_level"] = 4294967295
             technology = lua.globals().technology(name, prototype["level"], prototype.get("enabled", True))
-            technology.prototype = data_fixture.generator_fixture.lua_table(lua, prototype)
+            technology.prototype = lua_table(lua, prototype)
             # Transport the actual runtime API shape. A data-stage omitted
             # enabled default is exposed as true, unit.time is in ticks, and
             # native research ingredients use named fields rather than pairs.
@@ -89,7 +90,7 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
                 self.assertEqual("675*1.5^(L-4)", unit.get("count_formula"))
                 technology.research_unit_count = 675
             technology.research_unit_energy = unit["time"] * 60
-            technology.research_unit_ingredients = data_fixture.generator_fixture.lua_table(lua, [
+            technology.research_unit_ingredients = lua_table(lua, [
                 {"name": ingredient[0], "amount": ingredient[1]}
                 for ingredient in unit["ingredients"]])
             prototype["research_unit_count_formula"] = unit.get("count_formula")
@@ -102,9 +103,9 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
                                            for prerequisite in prototype.get("prerequisites", [])}
             for effect in prototype["effects"]:
                 effect.setdefault("hidden", False)
-            technology.prototype = data_fixture.generator_fixture.lua_table(lua, prototype)
+            technology.prototype = lua_table(lua, prototype)
             technologies[name] = technology
-        lua.globals().mir_created = data_fixture.generator_fixture.lua_table(lua, {
+        lua.globals().mir_created = lua_table(lua, {
             name: True for name in emitted})
         lua.execute('''
           function native_history(kind,name)
@@ -117,20 +118,20 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
         # This host force has no paid worker levels (Base rows are absent).
         # The empty native transfer must retain its literal zero contribution.
         lua.globals().world.worker_robots_storage_bonus = 0
-        lua.globals().active_mods = data_fixture.generator_fixture.lua_table(lua, MODS)
+        lua.globals().active_mods = lua_table(lua, MODS)
         lua.execute('active_mods["more-infinite-research"]=require("platform.target").distribution_version')
         native_prototypes = lua.table()
         for name, technology in technologies.items():
             native_prototypes[name] = technology.prototype
         lua.globals().emitted_native_prototypes = native_prototypes
-        lua.globals().native_data = data_fixture.generator_fixture.lua_table(lua, {MOD_DATA: {"data": metadata}})
+        lua.globals().native_data = lua_table(lua, {MOD_DATA: {"data": metadata}})
         return lua
 
     def boot(self, lua, cap, *, configured_effect=None, storage=None):
         extra = {"ips-max-level-" + family: cap for family in data_fixture.OWNERS}
         if configured_effect is not None:
             extra.update({"ips-effect-per-level-" + family: configured_effect for family in data_fixture.OWNERS})
-        lua.globals().extra_settings = data_fixture.generator_fixture.lua_table(lua, extra)
+        lua.globals().extra_settings = lua_table(lua, extra)
         lua.globals().retained_storage = storage
         lua.execute('''
           boot({[41]=world},0,"",retained_storage,nil,0,active_mods,nil,extra_settings,{},native_data,native_history,
@@ -196,10 +197,10 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
         retained = data_fixture.plain(lua.globals().storage)
         for family, row in after.items():
             lua.globals().world.technologies[data_fixture.OWNERS[family][0]].prototype.effects = (
-                data_fixture.generator_fixture.lua_table(lua, row["effects"]))
-        lua.globals().native_data = data_fixture.generator_fixture.lua_table(lua, {MOD_DATA: {"data": metadata}})
-        self.boot(lua, 0, storage=data_fixture.generator_fixture.lua_table(lua, retained))
-        lua.globals().handlers.configuration(data_fixture.generator_fixture.lua_table(lua, {
+                lua_table(lua, row["effects"]))
+        lua.globals().native_data = lua_table(lua, {MOD_DATA: {"data": metadata}})
+        self.boot(lua, 0, storage=lua_table(lua, retained))
+        lua.globals().handlers.configuration(lua_table(lua, {
             "mod_startup_settings_changed": True, "mod_changes": {}}))
         for name, _ in data_fixture.OWNERS.values():
             self.assertTrue(lua.globals().world.technologies[name].enabled)
@@ -213,8 +214,8 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
         self.boot(lua, 2)
         lua.globals().handlers.init()
         retained = data_fixture.plain(lua.globals().storage)
-        self.boot(lua, 0, storage=data_fixture.generator_fixture.lua_table(lua, retained))
-        lua.globals().handlers.configuration(data_fixture.generator_fixture.lua_table(lua, {
+        self.boot(lua, 0, storage=lua_table(lua, retained))
+        lua.globals().handlers.configuration(lua_table(lua, {
             "mod_startup_settings_changed": True, "mod_changes": {}}))
         for name, _ in data_fixture.OWNERS.values():
             self.assertFalse(lua.globals().world.technologies[name].enabled)
@@ -335,7 +336,7 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
         self.boot(lua, 2)
         lua.globals().handlers.init()
         retained = data_fixture.plain(lua.globals().storage)
-        self.boot(lua, 2, storage=data_fixture.generator_fixture.lua_table(lua, retained))
+        self.boot(lua, 2, storage=lua_table(lua, retained))
         lua.globals().handlers.load()
         self.assertEqual(retained, data_fixture.plain(lua.globals().storage))
         for name, _ in data_fixture.OWNERS.values():
@@ -345,7 +346,7 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
         lua = LuaRuntime(unpack_returned_tuples=True)
         lua.globals().player_root = (ROOT / "source").as_posix()
         target = json.loads((ROOT / "targets/editions.json").read_text())["targets"]["f110"]
-        lua.globals().selected_target = data_fixture.generator_fixture.lua_table(lua, {**target, "id": "f110"})
+        lua.globals().selected_target = lua_table(lua, {**target, "id": "f110"})
         lua.execute('''
           package.path=player_root.."/?.lua;"..player_root.."/?/init.lua";package.cpath=""
           package.loaded["platform.target"]=selected_target
