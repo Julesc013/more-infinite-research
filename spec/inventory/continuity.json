@@ -3811,6 +3811,20 @@
           "id": "public533-bilingual-availability-input",
           "evidence": "docs/progress.md#published-5033-bilingual-availability-input",
           "scope": "The published Factorio 2.1 package passed the 30-step bilingual Availability replay at 75 percent scale. Wheel movement, return to the prior offset, filtering, preserved force state and shared-library restoration were independently checked on the 19-archive Bob profile. Keep the separate family selection and remaining interaction verdicts."
+        },
+        {
+          "id": "exact-current-f200-library-r03",
+          "source_commit": "fcb76da7660a5e714b1680e9400c54f9e80dd6d7",
+          "player_tree": "ea2e2fde0e5ed6734b7e034f785dc8d620a657df",
+          "package_sha256": "257A94824652356A4CFD3AE19664BB4FA80E701285BFBE10D3455E8ACF80BB91",
+          "engine": "Factorio 2.0.77",
+          "evidence": "docs/progress.md#exact-current-f200-library-symmetric-qualification",
+          "native_invocation": "09a89ffd3a664580bda652d8dd77e14f",
+          "seal_sha256": "35AF90BBB34B17EE07AEEA655F88681E1C3043F5A0A6B9A4BC56FC3F77E8934E",
+          "score_sha256": "1AEF6BF40CBB3D237A597D0894F6DB955A8FFE1542BCDAD4B1F0B9C3EC0F82D9",
+          "control_gate_sha256": "338C4047CB637DF7D7E0ACEAD9AA7587EA9828F0B953D1F5E018115D64FBCA7F",
+          "scope": "All 12 actual two-client sessions, 32 identical-package controls, 32 scored endpoints and six retained-memory checks passed under original stock schedule, topology and limits. R01/R02 preparation adverses, exact source/controller and original score remain retained. The .42 F210 model and current #3102 export-reveal bodies were compared read-only; retain their named actual native receipts and original identities.",
+          "limitations": "Private .46-labelled current body, not the public .46 or an exact .48 package. Bind consumed members and actual inputs at final freeze; current ambient owner/client state and final-current multiplayer join/earned/private queue/Discovery Tree routes retain their remaining scope."
         }
       ],
       "test_subjects": [
@@ -3822,7 +3836,7 @@
         "The delivered live recipe productivity/current-maximum/saturation detail is restored in this bounded correction, with authored locale values and read-only selected native facts. Independent integration review and affected native/package/performance acceptance remain open."
       ],
       "remaining_qualification": [
-        "The published 5.0.33 Factorio 2.0 ZIP passed the governed Linux comparison of 32 calibration controls, 32 scored endpoints and six retained-memory comparisons. Finish remaining save-load and churn paths. Keep Windows performance separately scoped. Preserve the earlier R02 timing diagnostics and five adverse same-published memory controls in their original scope. See docs/progress.md#published-5033-library-timing-and-retained-memory.",
+        "The published 5.0.33 Factorio 2.0 ZIP passed the governed Linux comparison of 32 calibration controls, 32 scored endpoints and six retained-memory comparisons. The exact current private F200 R03 also passed the complete original 12-session symmetric comparison; bind that result to the final freeze by its actual consumed inputs. Finish remaining applicable save-load and churn paths. Keep Windows performance separately scoped. Preserve the earlier R02 timing diagnostics and five adverse same-published memory controls in their original scope. See docs/progress.md#published-5033-library-timing-and-retained-memory.",
         "Preserve documented locale fallback/visual limits;the named Space Age native-laboratory explanation and Base absence rows are now observed in the exact corrected7b0 client cases above. This does not establish arbitrary third-party translation quality.",
         "Qualify the accepted1026/1027 Library corrections on the final coherent F200/F210 player packages: actual Esc/E close and dragging/location retention, foreign GUI focus during asynchronous refresh, vanished-root subscription retirement and removed-player translation resumption. Preserve earlier client receipts at their original inputs.",
         "Earned or persisted private selections/queue state and foreign hidden-row inspection still require affected native cases. Fresh F2001D45 and F2102DDD zero-credit private visibility/action/native-state checks now pass;do not relabel them as positive imported credit or paired timing evidence.",
