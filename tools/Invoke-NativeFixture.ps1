@@ -437,14 +437,14 @@ function Assert-ActiveFixtureSelection([string]$Kind,[object[]]$ProfileRows,[obj
   $baseFixture=if($Kind -ceq 'repair-stress'){'mir-fixture-mir5-repair-stress'}else{'mir-fixture-mir5-agriculture-scale'}
   $expectedBaseVersion=if($Kind -ceq 'repair-stress'){
     if([string]$MirRows[0].version -ceq '4.7.21002'){'0.1.0'}elseif([string]$MirRows[0].version -cin @('5.0.21000','5.0.21001','5.0.21005')){'0.2.0'}elseif([string]$MirRows[0].version -ceq '5.0.21010'){'0.2.1'}elseif([string]$MirRows[0].version -ceq '5.0.21047'){'0.2.2'}else{''}
-  }elseif([string]$MirRows[0].version -ceq '5.0.21010'){'0.1.1'}elseif([string]$MirRows[0].version-ceq'5.0.21047'){'0.1.2'}elseif([string]$MirRows[0].version-ceq'4.7.21002'-and@($ProfileRows|Where-Object {[string]$_.name-ceq$baseFixture-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.2'}).Count-eq1){'0.1.2'}else{'0.1.0'}
+  }elseif([string]$MirRows[0].version -ceq '5.0.21010'){'0.1.1'}elseif([string]$MirRows[0].version-ceq'5.0.21047'){'0.1.3'}elseif([string]$MirRows[0].version-ceq'4.7.21002'-and@($ProfileRows|Where-Object {[string]$_.name-ceq$baseFixture-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.3'}).Count-eq1){'0.1.3'}else{'0.1.0'}
   Assert-Fixture (-not [string]::IsNullOrWhiteSpace($expectedBaseVersion)) 'active repair MIR role is unsupported'
   Assert-Fixture (@($ProfileRows | Where-Object {[string]$_.name -ceq $baseFixture -and [bool]$_.enabled -and [string]$_.version -ceq $expectedBaseVersion}).Count -eq 1) 'active seed base fixture differs'
   # The final private R06 comparison uses one matched fixture core for both arms.
   if($Kind-ceq'agriculture-scale'-and[string]$MirRows[0].version-ceq'5.0.21047'){
     Assert-Fixture (@($ProfileRows|Where-Object {[string]$_.name-ceq'mir-fixture-mir5-agriculture-scale-arm-candidate-defaults'-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.2'}).Count-eq1) 'active final agriculture arm differs'
   }
-  if($Kind-ceq'agriculture-scale'-and[string]$MirRows[0].version-ceq'4.7.21002'-and$expectedBaseVersion-ceq'0.1.2'){
+  if($Kind-ceq'agriculture-scale'-and[string]$MirRows[0].version-ceq'4.7.21002'-and$expectedBaseVersion-ceq'0.1.3'){
     Assert-Fixture (@($ProfileRows|Where-Object {[string]$_.name-ceq'mir-fixture-mir5-agriculture-scale-arm-published'-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.0'}).Count-eq1) 'active final published agriculture arm differs'
   }
 }
