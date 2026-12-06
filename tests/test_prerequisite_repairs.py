@@ -259,11 +259,12 @@ class PrerequisiteRepairTests(unittest.TestCase):
         ''')
 
     def test_data_final_imports_the_repair_only_for_an_active_supported_named_input(self):
-        import test_generator
-        host = test_generator.build_generator_world(
+        from generator_world import build_generator_world, read_generator_fixture_inputs
+        SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
+        host = build_generator_world(
             LuaRuntime, source_root=ROOT / "source",
-            science_sources=test_generator.SCIENCE_SOURCE_ORACLE["profiles"],
-            material_native=test_generator.K2SO_MATERIAL_NATIVE,
+            science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+            material_native=K2SO_MATERIAL_NATIVE,
         )
         host.execute('''
           local environment = full_world({})
@@ -288,10 +289,10 @@ class PrerequisiteRepairTests(unittest.TestCase):
             .. "muluna-astroponics-space-science-cycle: removed astroponics -> space-science-pack.")
         ''')
 
-        inactive = test_generator.build_generator_world(
+        inactive = build_generator_world(
             LuaRuntime, source_root=ROOT / "source",
-            science_sources=test_generator.SCIENCE_SOURCE_ORACLE["profiles"],
-            material_native=test_generator.K2SO_MATERIAL_NATIVE,
+            science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+            material_native=K2SO_MATERIAL_NATIVE,
         )
         inactive.execute('''
           settings, mods, data, helpers, log = {startup=defaults()}, {base="2.1.23"}, full_world({}), nil, function() end

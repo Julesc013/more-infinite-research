@@ -5,11 +5,11 @@ from pathlib import Path
 import sys
 import unittest
 
-import test_generator as generator
-from generator_world import build_generator_world
+from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
 from native_credit_world import build_native_credit_runtime_world, install_native_family_paid_world
 
 ROOT = Path(__file__).resolve().parents[1]
+SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
 FIXTURE = ROOT / "tests/fixtures/known-base-addition"
 
 
@@ -161,8 +161,8 @@ class KnownBaseAdditionFixtureTests(unittest.TestCase):
     def pipeline(self, retire=True):
         lua = build_generator_world(
             LuaRuntime, source_root=ROOT / "source",
-            science_sources=generator.SCIENCE_SOURCE_ORACLE["profiles"],
-            material_native=generator.K2SO_MATERIAL_NATIVE,
+            science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+            material_native=K2SO_MATERIAL_NATIVE,
         )
         lua.globals().addition_fixture = FIXTURE.as_posix()
         lua.execute('''
@@ -292,15 +292,15 @@ class KnownBaseAdditionFixtureTests(unittest.TestCase):
 
     def test_emitted_vectors_cross_the_actual_credit_runtime_without_old_rights_for_new_recipes(self):
         pipeline = self.pipeline()
-        groups = generator.plain_lua(pipeline.globals().data.raw["mod-data"]
+        groups = plain_lua(pipeline.globals().data.raw["mod-data"]
                                      ["more-infinite-research-native-adoptions"].data.credits)
-        prototypes = generator.plain_lua(pipeline.globals().data.raw.technology)
+        prototypes = plain_lua(pipeline.globals().data.raw.technology)
         lua = build_native_credit_runtime_world(
             LuaRuntime, target="f210", source_root=ROOT / "source"
         )
         install_native_family_paid_world(lua, target="f210")
-        lua.globals().GROUPS = generator.lua_table(lua, groups)
-        lua.globals().emitted = generator.lua_table(lua, prototypes)
+        lua.globals().GROUPS = lua_table(lua, groups)
+        lua.globals().emitted = lua_table(lua, prototypes)
         lua.execute('''
           local active={base="2.0.77",["more-infinite-research"]="5.0.20012",
             ["mir-fixture-mir5-known-base-addition"]="0.1.0"}

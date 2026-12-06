@@ -6,9 +6,10 @@ import sys
 import unittest
 
 from historical_sources import read_published_source
-import test_generator as scaffold
+from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
+SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
 FAMILY = "research_material_ric_coke"
 NAME = "recipe-prod-" + FAMILY + "-1"
 RECIPE = "ric-carbonise-marine-biomass"
@@ -40,19 +41,19 @@ class RicMarineTests(unittest.TestCase):
             "90AD546D217DF361376BA28E96225A6B8B6AF9AEFB7CF00DB8B0A71DDADD248F").decode()
 
     def stage(self, mode="marine", provider=True, target="f210", changes=None):
-        lua = scaffold.build_generator_world(
+        lua = build_generator_world(
             LuaRuntime, source_root=ROOT / "source",
-            science_sources=scaffold.SCIENCE_SOURCE_ORACLE["profiles"],
-            material_native=scaffold.K2SO_MATERIAL_NATIVE,
+            science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+            material_native=K2SO_MATERIAL_NATIVE,
         )
         lua.globals().selected_mode = mode
         lua.globals().selected_provider = provider
         major, minor, encoded = SOURCE_VERSION.split(".")
-        lua.globals().selected_target = scaffold.lua_table(lua, {
+        lua.globals().selected_target = lua_table(lua, {
             **EDITIONS[target], "id": target,
             "distribution_version": f"{major}.{minor}.{int(target[1:])*100+int(encoded)%100:05d}"})
-        lua.globals().selected_changes = scaffold.lua_table(lua, changes or {})
-        lua.globals().ric_recipe = scaffold.lua_table(lua, recipe_input())
+        lua.globals().selected_changes = lua_table(lua, changes or {})
+        lua.globals().ric_recipe = lua_table(lua, recipe_input())
         lua.execute('''
           local target=require("platform.target")
           for key,value in pairs(selected_target) do target[key]=value end
@@ -97,17 +98,17 @@ class RicMarineTests(unittest.TestCase):
 
     def test_original_marine_oracle_and_literal_defaults(self):
         lua = self.stage()
-        before = scaffold.plain_lua(lua.globals().data.raw.recipe[RECIPE])
+        before = plain_lua(lua.globals().data.raw.recipe[RECIPE])
         self.pipeline(lua)
         lua.execute(self.original_oracle)
-        row = scaffold.plain_lua(lua.globals().data.raw.technology[NAME])
+        row = plain_lua(lua.globals().data.raw.technology[NAME])
         self.assertEqual("infinite", row["max_level"])
         self.assertEqual(["ric-coking"], row["prerequisites"])
         self.assertEqual([["automation-science-pack", 1]], row["unit"]["ingredients"])
         self.assertEqual({"count_formula": "200*2^(L-1)", "time": 30,
                           "ingredients": [["automation-science-pack", 1]]}, row["unit"])
         self.assertEqual([{"type": "change-recipe-productivity", "recipe": RECIPE, "change": .02}], row["effects"])
-        self.assertEqual(before, scaffold.plain_lua(lua.globals().data.raw.recipe[RECIPE]))
+        self.assertEqual(before, plain_lua(lua.globals().data.raw.recipe[RECIPE]))
         self.assertEqual(1, lua.globals().data.writes)
         lua.execute('''data.raw.technology["recipe-prod-research_material_ric_coke-1"].unit.ingredients[1][1]="caller-mutated"
           assert(data.raw.technology["ric-coking"].unit.ingredients[1][1]=="automation-science-pack")
@@ -185,9 +186,9 @@ class RicMarineTests(unittest.TestCase):
           recipe.ingredients[1].amount=12
           recipe.results[1].amount,recipe.results[2].amount=6,2
         ''')
-        expected = scaffold.plain_lua(lua.globals().data.raw.recipe[RECIPE])
+        expected = plain_lua(lua.globals().data.raw.recipe[RECIPE])
         self.pipeline(lua)
-        self.assertEqual(expected, scaffold.plain_lua(lua.globals().data.raw.recipe[RECIPE]))
+        self.assertEqual(expected, plain_lua(lua.globals().data.raw.recipe[RECIPE]))
         self.assertAlmostEqual(.02, lua.globals().data.raw.technology[NAME].effects[1].change)
 
     def test_upstream_icon_representation_is_not_a_gameplay_gate(self):
@@ -195,13 +196,13 @@ class RicMarineTests(unittest.TestCase):
         lua.execute('''local item=data.raw.item["ric-coke"]
           item.icons={{icon=item.icon,icon_size=128}};item.icon=nil
         ''')
-        before = scaffold.plain_lua(lua.globals().data.raw.item["ric-coke"])
+        before = plain_lua(lua.globals().data.raw.item["ric-coke"])
         self.pipeline(lua)
         lua.execute(self.original_oracle)
         row = lua.globals().data.raw.technology[NAME]
         self.assertEqual(1, len(row.icons))
         self.assertEqual("__core__/graphics/icons/technology/constants/constant-recipe-productivity.png", row.icons[1].icon)
-        self.assertEqual(before, scaffold.plain_lua(lua.globals().data.raw.item["ric-coke"]))
+        self.assertEqual(before, plain_lua(lua.globals().data.raw.item["ric-coke"]))
 
     def test_unsupported_inputs_and_foreign_productivity_refuse_before_publication(self):
         changes = [
@@ -221,11 +222,11 @@ class RicMarineTests(unittest.TestCase):
             with self.subTest(change=change):
                 lua = self.stage()
                 lua.execute(change)
-                before = scaffold.plain_lua(lua.globals().data.raw.recipe[RECIPE])
+                before = plain_lua(lua.globals().data.raw.recipe[RECIPE])
                 with self.assertRaisesRegex(LuaError, "MIR RIC Marine"):
                     self.pipeline(lua)
                 self.assertEqual(0, lua.globals().data.writes)
-                self.assertEqual(before, scaffold.plain_lua(lua.globals().data.raw.recipe[RECIPE]))
+                self.assertEqual(before, plain_lua(lua.globals().data.raw.recipe[RECIPE]))
 
     def test_existing_identity_keeps_generator_duplicate_protection(self):
         lua = self.stage()
@@ -348,9 +349,9 @@ class RicMarineTests(unittest.TestCase):
         for result in dead:
             with self.subTest(result=result):
                 lua = self.stage()
-                lua.globals().selected_result = scaffold.lua_table(lua, result)
+                lua.globals().selected_result = lua_table(lua, result)
                 old = lua.execute(self.original_result_semantics)
-                profile = scaffold.lua_table(lua, {"prototype_shapes": {"product_probability_fields": [
+                profile = lua_table(lua, {"prototype_shapes": {"product_probability_fields": [
                     "independent_probability", "shared_probability", "extra_count_fraction"]}})
                 self.assertTrue(old.result_is_definitely_zero(lua.globals().selected_result, profile))
                 lua.execute('''data.raw.recipe["dead-return"]={ingredients={{"ric-coke",1}},results={selected_result}}''')

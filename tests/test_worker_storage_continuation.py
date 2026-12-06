@@ -6,10 +6,11 @@ from pathlib import Path
 import sys
 import unittest
 
-import test_generator as scaffold
+from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
 from worker_storage_recovery_fixture import expected_private_worker_row
 
 ROOT = Path(__file__).resolve().parents[1]
+SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
 EDITIONS = json.loads((ROOT / "targets/editions.json").read_text())["targets"]
 TRANSPORT = "more-infinite-research-native-adoptions"
 SCIENCE = [["automation-science-pack", 2], ["logistic-science-pack", 3], ["utility-science-pack", 4]]
@@ -41,15 +42,15 @@ def finite_chain(last=4):
 
 class WorkerStorageContinuationTests(unittest.TestCase):
     def stage(self, rows=None, target_id="f210", changes=None, extra_mods=None):
-        lua = scaffold.build_generator_world(
+        lua = build_generator_world(
             LuaRuntime, source_root=ROOT / "source",
-            science_sources=scaffold.SCIENCE_SOURCE_ORACLE["profiles"],
-            material_native=scaffold.K2SO_MATERIAL_NATIVE,
+            science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+            material_native=K2SO_MATERIAL_NATIVE,
         )
-        lua.globals().selected_target = scaffold.lua_table(lua, {**EDITIONS[target_id], "id": target_id})
-        lua.globals().foreign_rows = scaffold.lua_table(lua, rows or {})
-        lua.globals().selected_changes = scaffold.lua_table(lua, changes or {})
-        lua.globals().extra_mods = scaffold.lua_table(lua, extra_mods or {})
+        lua.globals().selected_target = lua_table(lua, {**EDITIONS[target_id], "id": target_id})
+        lua.globals().foreign_rows = lua_table(lua, rows or {})
+        lua.globals().selected_changes = lua_table(lua, changes or {})
+        lua.globals().extra_mods = lua_table(lua, extra_mods or {})
         lua.execute('''
           local target=require("platform.target")
           for key,value in pairs(selected_target)do target[key]=value end
@@ -142,9 +143,9 @@ class WorkerStorageContinuationTests(unittest.TestCase):
                 lua = self.stage(inputs, target)
                 self.pipeline(lua)
                 self.assertEqual(1, lua.globals().data.writes)
-                self.assertEqual(inputs["worker-robots-storage-4"], scaffold.plain_lua(
+                self.assertEqual(inputs["worker-robots-storage-4"], plain_lua(
                     lua.globals().data.raw.technology["worker-robots-storage-4"]))
-                row = scaffold.plain_lua(lua.globals().data.raw.technology["worker-robots-storage-5"])
+                row = plain_lua(lua.globals().data.raw.technology["worker-robots-storage-5"])
                 self.assertEqual("infinite", row["max_level"])
                 self.assertEqual(5, row["level"])
                 self.assertEqual(["worker-robots-storage-3", "worker-robots-storage-4"] + SCIENCE_GATES,
@@ -159,7 +160,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         lua = self.stage(finite_chain())
         self.pipeline(lua)
         observed = PUBLISHED_WORKER["observation"]["prototype"]
-        row = scaffold.plain_lua(lua.globals().data.raw.technology["worker-robots-storage-5"])
+        row = plain_lua(lua.globals().data.raw.technology["worker-robots-storage-5"])
         self.assertEqual([[item["name"], item["amount"]] for item in observed["ingredients"]],
             row["unit"]["ingredients"])
         self.assertEqual(observed["count_formula"], row["unit"]["count_formula"])
@@ -183,15 +184,15 @@ class WorkerStorageContinuationTests(unittest.TestCase):
             "mir-worker-storage-default-4",
         ):
             with self.subTest(holder=name):
-                self.assert_f200_se_worker_contract(scaffold.plain_lua(technologies[name]))
+                self.assert_f200_se_worker_contract(plain_lua(technologies[name]))
 
     def test_f200_se_historical_holder_preserves_native_direct_prerequisites_without_mutating_the_predecessor(self):
         lua = self.f200_se_stage()
-        predecessor = scaffold.plain_lua(lua.globals().data.raw.technology["worker-robots-storage-2"])
+        predecessor = plain_lua(lua.globals().data.raw.technology["worker-robots-storage-2"])
         self.assertEqual({"type": "technology", "name": "worker-robots-storage-2"}, predecessor)
         self.pipeline(lua)
-        self.assertEqual(predecessor, scaffold.plain_lua(lua.globals().data.raw.technology["worker-robots-storage-2"]))
-        holder = scaffold.plain_lua(lua.globals().data.raw.technology["mir-worker-storage-published517-4"])
+        self.assertEqual(predecessor, plain_lua(lua.globals().data.raw.technology["worker-robots-storage-2"]))
+        holder = plain_lua(lua.globals().data.raw.technology["mir-worker-storage-published517-4"])
         self.assertEqual(["utility-science-pack", "worker-robots-storage-3"], holder["prerequisites"])
 
     def test_f200_se_final_emission_resolves_worker_science_without_loading_the_f210_catalogue(self):
@@ -207,7 +208,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         for name in ("worker-robots-storage-4", "mir-worker-storage-default-4",
                      "mir-worker-storage-preservation-4"):
             self.assert_f200_se_worker_contract(
-                scaffold.plain_lua(lua.globals().data.raw.technology[name])
+                plain_lua(lua.globals().data.raw.technology[name])
             )
 
     def test_f200_non_k2_space_exploration_old_base_selection_fails_the_captured_contract(self):
@@ -220,7 +221,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
           data.raw.technology["worker-robots-storage-2"]={type="technology",name="worker-robots-storage-2"}
         ''')
         self.pipeline(lua)
-        row = scaffold.plain_lua(lua.globals().data.raw.technology["worker-robots-storage-4"])
+        row = plain_lua(lua.globals().data.raw.technology["worker-robots-storage-4"])
         self.assertNotEqual(F200_SE_WORKER_SCIENCE, row["unit"]["ingredients"])
         self.assertEqual(
             [["automation-science-pack", 1], ["logistic-science-pack", 1],
@@ -233,7 +234,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
     def test_f200_non_k2_space_exploration_keeps_base_k2_and_external_worker_contracts_distinct(self):
         base = self.stage(target_id="f200")
         self.pipeline(base)
-        base_row = scaffold.plain_lua(base.globals().data.raw.technology["worker-robots-storage-4"])
+        base_row = plain_lua(base.globals().data.raw.technology["worker-robots-storage-4"])
         self.assertEqual(
             [["automation-science-pack", 1], ["logistic-science-pack", 1],
              ["chemical-science-pack", 1], ["production-science-pack", 1],
@@ -245,7 +246,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         asset_only = self.f200_se_stage(extra_mods={"Krastorio2Assets": "1.0"})
         self.pipeline(asset_only)
         self.assert_f200_se_worker_contract(
-            scaffold.plain_lua(asset_only.globals().data.raw.technology["worker-robots-storage-4"])
+            plain_lua(asset_only.globals().data.raw.technology["worker-robots-storage-4"])
         )
 
         lua = self.f200_se_stage(extra_mods={"Krastorio2": "1.0", "Krastorio2Assets": "1.0"})
@@ -266,14 +267,14 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         self.pipeline(foreign)
         self.assertEqual(
             provider["worker-robots-storage-4"],
-            scaffold.plain_lua(foreign.globals().data.raw.technology["worker-robots-storage-4"]),
+            plain_lua(foreign.globals().data.raw.technology["worker-robots-storage-4"]),
         )
         self.assertIsNone(foreign.globals().data.raw.technology["worker-robots-storage-5"])
 
     def test_f200_non_k2_space_exploration_settings_change_only_the_existing_worker_controls(self):
         disabled = self.f200_se_stage(changes={"mir-enable-worker-robots-storage": False})
         self.pipeline(disabled)
-        disabled_row = scaffold.plain_lua(disabled.globals().data.raw.technology["worker-robots-storage-4"])
+        disabled_row = plain_lua(disabled.globals().data.raw.technology["worker-robots-storage-4"])
         self.assert_f200_se_worker_contract(disabled_row)
         self.assertFalse(disabled_row["enabled"])
 
@@ -284,7 +285,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
             "mir-effect-per-level-worker-robots-storage": 3,
         })
         self.pipeline(tuned)
-        tuned_row = scaffold.plain_lua(tuned.globals().data.raw.technology["worker-robots-storage-4"])
+        tuned_row = plain_lua(tuned.globals().data.raw.technology["worker-robots-storage-4"])
         self.assertEqual(F200_SE_WORKER_SCIENCE, tuned_row["unit"]["ingredients"])
         self.assertEqual(F200_SE_WORKER_PREREQUISITES, tuned_row["prerequisites"])
         self.assertEqual("7200*2^(L-4)", tuned_row["unit"]["count_formula"])
@@ -298,13 +299,13 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         lua = self.stage(inputs)
         lua.execute('data.raw.technology["worker-robots-storage-2"]=nil')
         self.pipeline(lua)
-        holder = scaffold.plain_lua(lua.globals().data.raw.technology["mir-worker-storage-preservation-4"])
+        holder = plain_lua(lua.globals().data.raw.technology["mir-worker-storage-preservation-4"])
         wanted = expected_private_worker_row("automation-science-pack")
         wanted["prerequisites"] = []  # This scaffold represents empty Lua arrays as lists.
         self.assertEqual(holder, wanted)
         self.assertEqual(1, lua.globals().data.writes)
         for name, row in inputs.items():
-            self.assertEqual(row, scaffold.plain_lua(lua.globals().data.raw.technology[name]))
+            self.assertEqual(row, plain_lua(lua.globals().data.raw.technology[name]))
 
     def test_finite_recovery_keeps_default_contract_with_each_engine_science_item_kind(self):
         # Installed Core2.0.77 item.lua declares these packs as tools;
@@ -328,12 +329,12 @@ class WorkerStorageContinuationTests(unittest.TestCase):
                               data.raw.tool=nil
                             ''')
                         self.pipeline(lua)
-                        holder = scaffold.plain_lua(
+                        holder = plain_lua(
                             lua.globals().data.raw.technology["mir-worker-storage-preservation-4"])
                         self.assertEqual(expected_private_worker_row(space_age=space_age), holder)
                         self.assertEqual(1, lua.globals().data.writes)
                         for name, original in inputs.items():
-                            self.assertEqual(original, scaffold.plain_lua(
+                            self.assertEqual(original, plain_lua(
                                 lua.globals().data.raw.technology[name]))
 
     def test_item_science_missing_required_pack_refuses_before_publication(self):
@@ -352,7 +353,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
             self.pipeline(lua)
         self.assertEqual(0, lua.globals().data.writes)
         for name, original in inputs.items():
-            self.assertEqual(original, scaffold.plain_lua(lua.globals().data.raw.technology[name]))
+            self.assertEqual(original, plain_lua(lua.globals().data.raw.technology[name]))
 
     def test_only_explicit_electromagnetic_addition_and_requested_policy_expand_science(self):
         cases = [({}, {}, False, SCIENCE),
@@ -369,13 +370,13 @@ class WorkerStorageContinuationTests(unittest.TestCase):
                 lua = self.stage(inputs, changes=changes, extra_mods=mods)
                 self.pipeline(lua)
                 row = lua.globals().data.raw.technology["worker-robots-storage-5"]
-                self.assertEqual(expected, scaffold.plain_lua(row.unit.ingredients))
+                self.assertEqual(expected, plain_lua(row.unit.ingredients))
                 expected_gates = SCIENCE_GATES + (["electromagnetic-science-pack"] if mods else [])
                 if changes:
                     expected_gates += ["chemical-science-pack", "production-science-pack"]
                 self.assertEqual(set(["worker-robots-storage-3", "worker-robots-storage-4"] + expected_gates),
-                    set(scaffold.plain_lua(row.prerequisites)))
-                self.assertEqual(inputs["worker-robots-storage-4"], scaffold.plain_lua(
+                    set(plain_lua(row.prerequisites)))
+                self.assertEqual(inputs["worker-robots-storage-4"], plain_lua(
                     lua.globals().data.raw.technology["worker-robots-storage-4"]))
 
     def test_inherited_science_gates_follow_final_lab_selection_and_direct_replacement(self):
@@ -389,9 +390,9 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         ''')
         self.pipeline(lua)
         row = lua.globals().data.raw.technology["worker-robots-storage-5"]
-        self.assertEqual(SCIENCE, scaffold.plain_lua(row.unit.ingredients))
+        self.assertEqual(SCIENCE, plain_lua(row.unit.ingredients))
         self.assertEqual(["worker-robots-storage-3", "worker-robots-storage-4"] + SCIENCE_GATES,
-            scaffold.plain_lua(row.prerequisites))
+            plain_lua(row.prerequisites))
 
         lua = self.stage(finite_chain(), changes={"mir-debug-generation-report": True})
         lua.execute('''
@@ -408,11 +409,11 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         ''')
         self.pipeline(lua)
         row = lua.globals().data.raw.technology["worker-robots-storage-5"]
-        self.assertEqual(SCIENCE, scaffold.plain_lua(row.unit.ingredients))
+        self.assertEqual(SCIENCE, plain_lua(row.unit.ingredients))
         self.assertEqual(["worker-robots-storage-3", "worker-robots-storage-4",
             "automation-science-pack", "logistic-science-pack", "fixture-utility-owner"],
-            scaffold.plain_lua(row.prerequisites))
-        diagnostic = next(line for line in scaffold.plain_lua(lua.globals().lines)
+            plain_lua(row.prerequisites))
+        diagnostic = next(line for line in plain_lua(lua.globals().lines)
             if "worker-robots-storage-5:" in line)
         self.assertIn("fixture-utility-owner", diagnostic)
         self.assertFalse(lua.globals().data.raw.technology["utility-science-pack"].enabled)
@@ -456,10 +457,10 @@ class WorkerStorageContinuationTests(unittest.TestCase):
                 self.pipeline(lua)
                 if not after_ferrum:
                     lua.execute("ferrum_final_lab_patch()")
-                row = scaffold.plain_lua(lua.globals().data.raw.technology["worker-robots-storage-6"])
+                row = plain_lua(lua.globals().data.raw.technology["worker-robots-storage-6"])
                 self.assertEqual(expected, row["unit"]["ingredients"])
                 for name, original in inputs.items():
-                    self.assertEqual(original, scaffold.plain_lua(lua.globals().data.raw.technology[name]))
+                    self.assertEqual(original, plain_lua(lua.globals().data.raw.technology[name]))
 
     def test_ranged_finite_tail_continues_after_its_real_last_level(self):
         inputs = finite_chain(5)
@@ -471,11 +472,11 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         self.assertIsNone(lua.globals().data.raw.technology["worker-robots-storage-6"])
         self.assertEqual(10, row.level)
         self.assertEqual(["worker-robots-storage-4", "worker-robots-storage-5"] + SCIENCE_GATES,
-            scaffold.plain_lua(row.prerequisites))
+            plain_lua(row.prerequisites))
         self.assertEqual("2000", row.unit.count_formula)
         self.assertEqual(37, row.unit.time)
         for name, expected in inputs.items():
-            self.assertEqual(expected, scaffold.plain_lua(lua.globals().data.raw.technology[name]))
+            self.assertEqual(expected, plain_lua(lua.globals().data.raw.technology[name]))
 
     def test_foreign_infinite_after_finite_stages_is_retained_without_duplicate_bonus(self):
         inputs = finite_chain(6)
@@ -483,10 +484,10 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         lua = self.stage(inputs)
         self.pipeline(lua)
         for name, expected in inputs.items():
-            self.assertEqual(expected, scaffold.plain_lua(lua.globals().data.raw.technology[name]))
+            self.assertEqual(expected, plain_lua(lua.globals().data.raw.technology[name]))
         self.assertIsNone(lua.globals().data.raw.technology["worker-robots-storage-7"])
         self.assertFalse(any(row["name"].startswith("worker-robots-storage-")
-            for row in scaffold.plain_lua(lua.globals().data.emitted)))
+            for row in plain_lua(lua.globals().data.emitted)))
 
     def test_normal_default_four_and_direct_foreign_infinite_keep_existing_behavior(self):
         lua = self.stage()
@@ -497,7 +498,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         inputs["worker-robots-storage-4"]["max_level"] = "infinite"
         lua = self.stage(inputs)
         self.pipeline(lua)
-        self.assertEqual(inputs["worker-robots-storage-4"], scaffold.plain_lua(
+        self.assertEqual(inputs["worker-robots-storage-4"], plain_lua(
             lua.globals().data.raw.technology["worker-robots-storage-4"]))
 
     def test_malformed_finite_inputs_refuse_before_publication_or_foreign_mutation(self):
@@ -522,7 +523,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
                 self.pipeline(lua)
             self.assertEqual(0, lua.globals().data.writes)
             for name, expected in inputs.items():
-                self.assertEqual(expected, scaffold.plain_lua(lua.globals().data.raw.technology[name]))
+                self.assertEqual(expected, plain_lua(lua.globals().data.raw.technology[name]))
 
     def test_science_effect_and_cost_settings_inherit_without_aliasing(self):
         inputs = finite_chain(5)
@@ -544,7 +545,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
             row.effects[1].modifier = 99
             row.unit.ingredients[1][2] = 99
             for name, expected in inputs.items():
-                self.assertEqual(expected, scaffold.plain_lua(lua.globals().data.raw.technology[name]))
+                self.assertEqual(expected, plain_lua(lua.globals().data.raw.technology[name]))
 
     def test_native_unit_effect_vector_scales_like_published_worker_setting(self):
         inputs = finite_chain()
@@ -554,7 +555,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
             self.pipeline(lua)
             row = lua.globals().data.raw.technology["worker-robots-storage-5"]
             self.assertEqual([{"type": "worker-robot-storage", "modifier": 2 * value},
-                {"type": "character-inventory-slots-bonus", "modifier": 3 * value}], scaffold.plain_lua(row.effects))
+                {"type": "character-inventory-slots-bonus", "modifier": 3 * value}], plain_lua(row.effects))
             self.assertFalse(lua.globals().data.raw["mod-data"][TRANSPORT].data.worker_storage.legacy_compatible)
 
     def test_finite_formula_range_uses_engine_evaluator_at_last_two_levels(self):
@@ -578,8 +579,8 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         self.pipeline(lua)
         row = lua.globals().data.raw.technology["worker-robots-storage-7"]
         self.assertEqual("8000*2^(L-7)", row.unit.count_formula)
-        self.assertEqual([6, 5], scaffold.plain_lua(lua.globals().evaluator_levels))
-        self.assertEqual(inputs["worker-robots-storage-4"], scaffold.plain_lua(
+        self.assertEqual([6, 5], plain_lua(lua.globals().evaluator_levels))
+        self.assertEqual(inputs["worker-robots-storage-4"], plain_lua(
             lua.globals().data.raw.technology["worker-robots-storage-4"]))
 
     def test_runtime_identity_caps_partial_work_queue_and_two_reparses_agree(self):

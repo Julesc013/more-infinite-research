@@ -6,7 +6,7 @@ import sys
 import unittest
 
 from historical_sources import read_published_source
-import test_generator as generator_fixture
+from generator_world import lua_table
 import test_native_family_product_targets as fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,7 +47,7 @@ class NativeOwnerCostTests(unittest.TestCase):
         self.case = fixture.NativeFamilyProductTargetTests()
         self.case.setUp()
         self.lua = self.case.lua
-        self.lua.globals().legacy_sources = generator_fixture.lua_table(self.lua, self.originals)
+        self.lua.globals().legacy_sources = lua_table(self.lua, self.originals)
         self.lua.execute('''
           for name,source in pairs(legacy_sources) do
             package.preload[name]=assert(load(source,"@published472/"..name,"t",_G))
@@ -81,7 +81,7 @@ class NativeOwnerCostTests(unittest.TestCase):
         classifier = self.lua.eval('require("compatibility.native_owner_cost")')
         for cost in [1000, *FORMULAS]:
             with self.subTest(cost=cost):
-                unit = generator_fixture.lua_table(self.lua, self.unit(cost))
+                unit = lua_table(self.lua, self.unit(cost))
                 original = self.lua.globals().original_style(unit)
                 self.assertIsNotNone(original)
                 self.assertEqual(classifier.classify(unit), original)
@@ -90,7 +90,7 @@ class NativeOwnerCostTests(unittest.TestCase):
         classifier = self.lua.eval('require("compatibility.native_owner_cost")')
         for text in [*UNKNOWN, "(" * 40 + "1000" + ")" * 40, "1+" * 80 + "1000", " " * 513 + "1000"]:
             with self.subTest(text=text[:70]):
-                unit = generator_fixture.lua_table(self.lua, self.unit(text))
+                unit = lua_table(self.lua, self.unit(text))
                 self.assertIsNone(self.lua.globals().original_style(unit))
                 self.assertIsNone(classifier.classify(unit))
 
@@ -98,7 +98,7 @@ class NativeOwnerCostTests(unittest.TestCase):
         classifier = self.lua.eval('require("compatibility.native_owner_cost")')
         for unit in ({}, {"count": 0}, {"count": -1}, {"count": 1.5}, {"count": float("inf")},
                      {"count": 1000, "count_formula": "1000"}, {"count_formula": False}):
-            self.assertIsNone(classifier.classify(generator_fixture.lua_table(self.lua, unit)))
+            self.assertIsNone(classifier.classify(lua_table(self.lua, unit)))
 
     def test_pipeline_configured_cost_accepts_each_recognized_model(self):
         for cost in (1000, "1000", "1000+250*(L-1)", "1.5^L*1000", "(1000+250*(L-1))*1.25^(L-1)"):
@@ -106,7 +106,7 @@ class NativeOwnerCostTests(unittest.TestCase):
                 self.setUp()
                 self.configure(cost)
                 before = self.case.owner_rows()
-                expected = self.lua.globals().original_configured(generator_fixture.lua_table(self.lua, self.unit(cost)), 200, 3, 1.25)
+                expected = self.lua.globals().original_configured(lua_table(self.lua, self.unit(cost)), 200, 3, 1.25)
                 self.case.pipeline()
                 for family, owner in self.case.owner_rows().items():
                     self.assertEqual(owner["unit"].get("count"), expected.count)
@@ -121,7 +121,7 @@ class NativeOwnerCostTests(unittest.TestCase):
             with self.subTest(cost=cost):
                 self.setUp()
                 self.configure(cost, (200, 0, 1))
-                expected = self.lua.globals().original_configured(generator_fixture.lua_table(self.lua, self.unit(cost)), 200, 0, 1)
+                expected = self.lua.globals().original_configured(lua_table(self.lua, self.unit(cost)), 200, 0, 1)
                 self.case.pipeline()
                 for owner in self.case.owner_rows().values():
                     self.assertEqual(owner["unit"].get("count"), expected.count)
@@ -132,7 +132,7 @@ class NativeOwnerCostTests(unittest.TestCase):
             with self.subTest(values=values):
                 self.setUp()
                 self.configure("1000+250*(L-1)", values)
-                expected = self.lua.globals().original_configured(generator_fixture.lua_table(self.lua, {"count_formula": "1000+250*(L-1)"}), *values)
+                expected = self.lua.globals().original_configured(lua_table(self.lua, {"count_formula": "1000+250*(L-1)"}), *values)
                 self.case.pipeline()
                 for owner in self.case.owner_rows().values():
                     self.assertEqual(owner["unit"].get("count_formula"), expected.count_formula)

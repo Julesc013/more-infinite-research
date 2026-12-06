@@ -10,7 +10,7 @@ import sys
 import unittest
 
 import test_lifecycle as fixture
-import test_generator as generator_fixture
+from generator_world import lua_table
 import test_native_owner_fallback as fallback_fixture
 
 
@@ -243,10 +243,10 @@ class WithheldRuntimeTests(unittest.TestCase):
                 self.assertEqual(before, data_case.owner_rows())
                 private = fallback_fixture.fixture.plain(data_case.lua.globals().data.raw[
                     "mod-data"]["more-infinite-research-native-adoptions"].data)
-                self.lua.globals().actual_data = generator_fixture.lua_table(self.lua, {
+                self.lua.globals().actual_data = lua_table(self.lua, {
                     "more-infinite-research-native-adoptions": {"data": private}})
                 self.lua.globals().actual_generated = uncovered
-                self.lua.globals().actual_technologies = generator_fixture.lua_table(self.lua,
+                self.lua.globals().actual_technologies = lua_table(self.lua,
                     fallback_fixture.fixture.plain(data_case.lua.globals().data.raw.technology))
                 self.lua.execute(r'''
                   local world=world_for(true)

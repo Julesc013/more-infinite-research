@@ -12,7 +12,7 @@ import unittest
 
 import test_native_owner_fallback as fallback
 import test_sif_retained_manufacturing as sif
-import test_generator as generator
+from generator_world import lua_table
 
 
 class FallbackStateBoundaryTests(unittest.TestCase):
@@ -49,7 +49,7 @@ class FallbackStateBoundaryTests(unittest.TestCase):
         sif.LuaRuntime = LuaRuntime
         paid = sif.SIFRetainedManufacturingTests()
         paid.setUp()
-        case.lua.globals().paid_raw = generator.lua_table(case.lua, paid.raw)
+        case.lua.globals().paid_raw = lua_table(case.lua, paid.raw)
         case.lua.execute('''
           local target=require("platform.target")
           target.id,target.factorio_version,target.minimum_base="f200","2.0","2.0.77"

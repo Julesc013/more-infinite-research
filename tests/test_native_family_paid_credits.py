@@ -11,13 +11,13 @@ from pathlib import Path
 import sys
 import unittest
 
-import test_generator as generator_fixture
+from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
 from bootstrap_control_world import install_bootstrap_control_world
-from generator_world import build_generator_world
 from native_credit_world import build_native_credit_runtime_world, install_native_family_paid_world
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SCIENCE_SOURCE_ORACLE, K2SO_MATERIAL_NATIVE = read_generator_fixture_inputs()
 
 
 class NativeFamilyPaidCreditsTests(unittest.TestCase):
@@ -34,8 +34,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
         """Run real settings/data stages; only the native scalar is an oracle."""
         stage = build_generator_world(
             LuaRuntime, source_root=ROOT / "source",
-            science_sources=generator_fixture.SCIENCE_SOURCE_ORACLE["profiles"],
-            material_native=generator_fixture.K2SO_MATERIAL_NATIVE,
+            science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
+            material_native=K2SO_MATERIAL_NATIVE,
         )
         stage.globals().case_target = target
         stage.execute(r'''
@@ -69,8 +69,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
           end
         ''')
         g = stage.globals()
-        return (generator_fixture.plain_lua(g.emitted_groups),
-                generator_fixture.plain_lua(g.emitted_prototypes))
+        return (plain_lua(g.emitted_groups),
+                plain_lua(g.emitted_prototypes))
 
     def minimum_runtime(self, target, family, pipeline):
         self.setUp()
@@ -80,8 +80,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
         self.assertEqual(0 if target == "f200" else 1, row["native_units"])
         g = self.lua.globals()
         g.case_family, g.case_target = family, target
-        g.emitted_groups = generator_fixture.lua_table(self.lua, {family: groups[family]})
-        g.emitted_prototypes = generator_fixture.lua_table(self.lua, prototypes)
+        g.emitted_groups = lua_table(self.lua, {family: groups[family]})
+        g.emitted_prototypes = lua_table(self.lua, prototypes)
         g.native_units = row["native_units"]
         self.lua.execute(r'''
           GROUPS=emitted_groups
