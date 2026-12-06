@@ -1234,8 +1234,6 @@ return {
           scale = 0.2,
         },
       },
-      icon = "__elevated-rails__/graphics/technology/elevated-rail.png",
-      icon_size = 256,
     },
     research_robot_battery = {
       science = "science_automation_logistic_chemical_production_space",
