@@ -697,6 +697,16 @@
           "id": "scripted-effects-startup-toggle",
           "evidence": "spec/evidence/scripted-effects-toggle-native-chain.json",
           "scope": "Exact F2002.0.77 Space Age three-stage enable/disable/re-enable chain preserves actual earned levels2, foreign42% queue and external baseline2 then3. Native growth17821/18000/17821 and spoil1212/1200/1818 are witnessed; all87 members verified, protected source saves unchanged, save/two cold reloads each. Actual mod removal/readdition, scaling and final source remain unqualified."
+        },
+        {
+          "id": "prepared-f200-space-age-removal-return",
+          "source": [
+            "source/runtime/native_credits.lua",
+            "source/runtime/spoilage_contribution.lua",
+            "tests/fixtures/scripted-effects-space-age-removal/control.lua"
+          ],
+          "evidence": "docs/progress.md#prepared-fixed-credit-removal-and-native-space-age-return",
+          "scope": "Exact private F2002.0.77 source and prepared Space Age removal/readdition passed11 actual processes including six distinct cold loads. Baseline2→2.02→2, independent3 while absent, actual returned L1/3 and ordinary L2/3.03. Five breeding identities observed empty/absent/fresh on every force; foreign42% unchanged. No unprepared paid or arbitrary DLC removal, helper removal or final-package verdict."
         }
       ],
       "test_subjects": [
@@ -705,7 +715,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Run feature/mod removal-readdition, large scheduled-entity stress and final-package scenarios; combined effects/external-writer loopback multiplayer passes at its recorded source."
+        "Bind the named prepared F200 removal/readdition result to the final package; qualify applicable helper removal, paid opposing and other supported profiles, large scheduled-entity stress and final-package scenarios. Combined effects/external-writer loopback multiplayer passes at its recorded source."
       ]
     },
     {

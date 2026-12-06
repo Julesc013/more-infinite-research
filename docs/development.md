@@ -351,6 +351,16 @@ If the direct upgrade reports an unverified add-on predecessor, the worker histo
 
 Run the [local preparation command](#run-preparation-locally) with the original save and add `-UpgradeArchive path/to/more-infinite-research_5.0.21047.zip` and `-UpgradeArchiveSha256 <sha256 from SHA256SUMS.txt>`, using a fresh output directory. The existing command witnesses every force's worker state under the original archives, opens a separate prepared copy with the corrected MIR, verifies its saved roster/startup settings and checks two cold starts. This does not qualify changing the engine patch or mod selection during that first transfer. The returned helper stays with the upgraded save until outstanding worker work has been settled; check the actual paid research and queue before adopting the copy. Do not force a transfer if the historical and current work contracts differ.
 
+### Prepare an empty fixed-credit Space Age removal
+
+The fixed-credit removal route from #3135 is native-qualified on the private Factorio 2.0.77 candidate, not yet published. A missing signed-credit row and a zero recorded offset do not establish that its old research was uninvested. Keep the untouched save, exact source engine, saved archives and startup settings. Run the existing local preparation command with the additional `-FixedCreditRemoval` switch and no `-UpgradeArchive` arguments. Use a fresh bounded output directory.
+
+```powershell
+pwsh -NoProfile -File tools/Invoke-MIRLegacyPreparation.ps1 -OriginalSave path/to/original.zip -FactorioBin path/to/factorio -ArchiveLibrary path/to/original-mods -OutputRoot path/to/prepared-removal -FixedCreditRemoval
+```
+
+The command returns `prepared_save`, `startup_settings` and the matching private helper `archive` (0.1.2). It verifies the original version/checksum roster and the separately saved paused copy; it does not automatically remove Space Age or claim a successor pass. Use only a successor package containing the fixed-credit correction, leave every other mod and setting unchanged, and keep the helper for the qualified removal/re-addition sequence. The native guard admits only fully uninvested disappearing named identities on every affected force. An invested, partial or unobservable row remains refused; never use a different helper, edit the witness or delete the original. The [exact Linux result](progress.md#prepared-fixed-credit-removal-and-native-space-age-return) covers the controlled prepared route; other profiles, Windows preparation and helper removal after return remain separate.
+
 ### Upgrade a BobTech Space Age save in one command
 
 For the MIR 5 BobTech Space Age route, use the tools from the source tag of the release supplying the corrected science-productivity contract, alongside that release's Factorio 2.1 ZIP and matching checksum. If using the sparse checkout procedure above, include the compatibility declarations: `git -C mir-recovery sparse-checkout set tools source/research source/compatibility`. Do not use the 5.0.33 tools for this correction.
