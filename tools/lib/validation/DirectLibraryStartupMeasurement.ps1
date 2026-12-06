@@ -285,8 +285,18 @@ function Invoke-MIRDirectLibraryResponsiveMenuSample {
     [Parameter(Mandatory)][string]$RepoRoot,[Parameter(Mandatory)][string]$FactorioBin,[Parameter(Mandatory)][string]$LibraryDirectory,[Parameter(Mandatory)][string]$EngineDataDirectory,
     [Parameter(Mandatory)][object[]]$BaseRows,[Parameter(Mandatory)][string]$RunRoot,[Parameter(Mandatory)][string]$WriteDataRoot,[Parameter(Mandatory)][string]$Label,
     [Parameter(Mandatory)]$Resources,[AllowNull()]$MirArchive,[ValidateRange(1,300)][int]$TimeoutSeconds=300,[Parameter(Mandatory)]$OrdinaryPlayerConfig,[Parameter(Mandatory)]$OrdinaryMenuPreparation,[string]$ActiveModsObserver='',[switch]$ForegroundContextDiagnostic,
-    $MenuActor=$null,[AllowNull()][IO.FileStream]$LibraryLock=$null
+    $MenuActor=$null,[AllowNull()][IO.FileStream]$LibraryLock=$null,
+    [ValidateSet('Defaults','File')][string]$SettingsMode='Defaults',[string]$SettingsPath='',[string]$SettingsSha256=''
   )
+  # The ordinary timing caller still selects Defaults. An explicitly selected
+  # functional settings case must use the same pinned binary-file activation.
+  if($SettingsMode -ceq 'File'){
+    Assert-MIRDirectLibraryStartupMeasurement (-not [string]::IsNullOrWhiteSpace($SettingsPath) -and $SettingsSha256 -cmatch '^[A-F0-9]{64}$') 'ordinary-menu-settings-input'
+    $settingsInput=Read-MIRLibraryControl $SettingsPath
+    Assert-MIRDirectLibraryStartupMeasurement ($settingsInput.exists -and $settingsInput.sha256 -ceq $SettingsSha256) 'ordinary-menu-settings-input'
+  }else{
+    Assert-MIRDirectLibraryStartupMeasurement (-not($SettingsPath -or $SettingsSha256)) 'ordinary-menu-default-settings-conflict'
+  }
   [IO.Directory]::CreateDirectory($RunRoot)|Out-Null
   Assert-MIRDirectLibraryStartupMeasurement (Test-Path -LiteralPath $WriteDataRoot -PathType Container) 'ordinary-menu-shared-write-data-missing'
   $profile=Join-Path $RunRoot 'selection.json';$config=Join-Path $RunRoot 'config.ini';$log=Join-Path $RunRoot 'factorio.log';$engineLog=Join-Path $WriteDataRoot 'factorio-current.log';$actorRoot=Join-Path $RunRoot 'responsive-menu-actor';$specPath=Join-Path $RunRoot 'responsive-menu-launch.json'
@@ -301,7 +311,7 @@ function Invoke-MIRDirectLibraryResponsiveMenuSample {
   Assert-MIRDirectLibraryStartupMeasurement ((Get-MIRImmutableInputSha256 -Path $actor.path)-ceq$actor.sha256) 'ordinary-menu-actor-drift'
   $activation=$null
   try {
-    $activation=Start-MIRLibraryActivation -LibraryDirectory $LibraryDirectory -EngineDataDirectory $EngineDataDirectory -ProfilePath $profile -ArchiveHashes $hashes -SettingsMode Defaults -LibraryLock $LibraryLock
+    $activation=Start-MIRLibraryActivation -LibraryDirectory $LibraryDirectory -EngineDataDirectory $EngineDataDirectory -ProfilePath $profile -ArchiveHashes $hashes -SettingsMode $SettingsMode -SettingsPath $SettingsPath -SettingsSha256 $SettingsSha256 -LibraryLock $LibraryLock
     Add-MIRNativeProbeLibraryActivation -Context $Resources -Activation $activation
     if(Test-Path -LiteralPath $engineLog){Remove-Item -LiteralPath $engineLog -Force}
     Assert-MIRDirectLibraryStartupMeasurement (-not(Test-Path -LiteralPath $actorRoot)) 'ordinary-menu-actor-root-preexisting'
@@ -328,6 +338,9 @@ function Invoke-MIRDirectLibraryResponsiveMenuSample {
       selection=[ordered]@{path=[IO.Path]::GetRelativePath($RunRoot,$profile).Replace('\','/');sha256=Get-MIRImmutableInputSha256 -Path $profile}
       player_data=[ordered]@{path=[IO.Path]::GetRelativePath($Resources.root,$playerData).Replace('\','/');sha256_before=$playerDataBefore;preparation_sha256=[string]$OrdinaryMenuPreparation.source.sha256}
       library_directory=[string]$activation.library
+    }
+    if($SettingsMode -ceq 'File'){
+      $executionControls['startup_settings']=[ordered]@{mode='File';sha256=$settingsInput.sha256;scope='functional-settings-input-not-scored'}
     }
     $spec=[ordered]@{kind='MIRDirectLibraryOwnedMenuLaunchV1';factorio_path=(Resolve-Path -LiteralPath $FactorioBin).Path;factorio_sha256=$executionControls.engine_sha256;arguments=$arguments;engine_current_log=$engineLog;timeout_seconds=$TimeoutSeconds}
     if($ForegroundContextDiagnostic){$spec['foreground_context_diagnostic']=$true}
@@ -375,6 +388,9 @@ function Invoke-MIRDirectLibraryResponsiveMenuSample {
     Assert-MIRDirectLibraryStartupMeasurement ($logText -match '(?m)^\s*\d+[.]\d+ Factorio initialised\s*$') 'ordinary-menu-initialised'
     $loaded=@(Assert-MIRLibraryLoadedSelection -Activation $activation -LogPath $log -LatestInvocation -ActiveModsObserver $ActiveModsObserver -ActiveModsObserverScript data-final-fixes.lua)
     Assert-MIRDirectLibraryStartupMeasurement ((Get-MIRImmutableInputSha256 -Path $FactorioBin)-ceq$executionControls.engine_sha256-and(Get-MIRImmutableInputSha256 -Path $config)-ceq$executionControls.config.sha256-and(Get-MIRImmutableInputSha256 -Path $profile)-ceq$executionControls.selection.sha256) 'ordinary-menu-execution-controls-drift'
+    if($SettingsMode -ceq 'File'){
+      Assert-MIRDirectLibraryStartupMeasurement ((Get-MIRImmutableInputSha256 -Path $SettingsPath) -ceq $SettingsSha256) 'ordinary-menu-settings-input-drift'
+    }
     $playerDataAfter=Get-MIRImmutableInputSha256 -Path $playerData
     # Validate the complete ordinary sample first, but emit no scored diagnostic sample.
     if($ForegroundContextDiagnostic){throw '[mir-direct-startup-foreground-context-diagnostic-not-scored]'}

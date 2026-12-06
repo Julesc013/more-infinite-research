@@ -4,6 +4,8 @@ local KEY, CASE = "mir5_space_age_spoilage_removal", "scripted-effects-space-age
 local SPOIL = "recipe-prod-research_spoilage_preservation-1"
 local PREPARATION = "mir-worker-storage-preparation"
 local FIXTURE = "mir-fixture-mir5-scripted-effects-space-age-removal"
+local MIR, SOURCE_MIR, TARGET_MIR = "more-infinite-research", "5.0.20047", "5.0.20048"
+local SOURCE_FIXTURE, CONTINUATION_FIXTURE = "0.1.4", "0.1.5"
 local BREEDING = "recipe-prod-research_breeding-1"
 local CREDIT_RECIPES = {"fish-breeding", "pentapod-egg"}
 local FOREIGN, PROBE = "spoilage-removal-foreign", "automation"
@@ -25,8 +27,11 @@ local function same(a,b,label)
   else require_fact(a==b,label.." value") end
 end
 local function has_space_age()
+  local s=storage[KEY]
+  require_fact(not s or ((s.mir_version==SOURCE_MIR or s.mir_version==TARGET_MIR)
+    and (s.fixture_version==SOURCE_FIXTURE or s.fixture_version==CONTINUATION_FIXTURE)),"missing versioned fixture history")
   local expected={base="2.0.77",["elevated-rails"]="2.0.77",quality="2.0.77",
-    ["more-infinite-research"]="5.0.20047",[FIXTURE]="0.1.3"}
+    [MIR]=s and s.mir_version or SOURCE_MIR,[FIXTURE]=s and s.fixture_version or SOURCE_FIXTURE}
   local active=script.active_mods
   if active["space-age"] then expected["space-age"]="2.0.77" end
   if active[PREPARATION] then expected[PREPARATION]="0.1.2" end
@@ -37,6 +42,36 @@ local function has_space_age()
   end
   return active["space-age"]~=nil
 end
+-- Reuse the same independent native expectations across exactly one named
+-- public source/candidate version transition. Only the disposable actor's own
+-- version observations change; no product or paid-state authority is supplied.
+local function advance_versions(s, changes)
+  local mir, fixture, space=changes[MIR],changes[FIXTURE],changes["space-age"]
+  local next_mir,next_fixture=s.mir_version,s.fixture_version
+  require_fact((next_mir==SOURCE_MIR or next_mir==TARGET_MIR)
+    and (next_fixture==SOURCE_FIXTURE or next_fixture==CONTINUATION_FIXTURE),"missing versioned fixture history")
+  if mir then
+    require_fact(not fixture and space and space.old_version=="2.0.77" and space.new_version==nil
+      and (s.phase=="source-complete" or s.phase=="paid-opponent-complete") and next_mir==SOURCE_MIR
+      and mir.old_version==SOURCE_MIR and mir.new_version==TARGET_MIR,"unexpected versioned MIR transition")
+    for name in pairs(changes) do require_fact(name==MIR or name=="space-age","unrelated versioned removal change") end
+    next_mir=TARGET_MIR
+  elseif space and space.old_version=="2.0.77" and space.new_version==nil then
+    require_fact(false,"versioned removal requires the exact MIR change")
+  end
+  if fixture then
+    require_fact(not mir and not space and next_fixture==SOURCE_FIXTURE
+      and fixture.old_version==SOURCE_FIXTURE and fixture.new_version==CONTINUATION_FIXTURE
+      and ((s.phase=="source-complete" and next_mir==SOURCE_MIR)
+        or (s.phase=="return-complete" and next_mir==TARGET_MIR)),
+      "unexpected versioned continuation fixture transition")
+    next_fixture=CONTINUATION_FIXTURE
+  end
+  require_fact(script.active_mods[MIR]==next_mir and script.active_mods[FIXTURE]==next_fixture,
+    "active versioned fixture selection differs")
+  s.mir_version,s.fixture_version=next_mir,next_fixture
+end
+
 local function modifier()
   local ok,value=pcall(function()return game.difficulty_settings.spoil_time_modifier end)
   if not ok or type(value)~="number" then return {available=false} end
@@ -149,26 +184,28 @@ local function require_paid_fraction(s,f)
 end
 script.on_init(function()
   require_fact(has_space_age(),"source must include Space Age")
-  storage[KEY]={phase="pending",completions=0,baseline=2,external_absence_write=false}
+  storage[KEY]={phase="pending",completions=0,baseline=2,external_absence_write=false,
+    mir_version=SOURCE_MIR,fixture_version=SOURCE_FIXTURE}
 end)
 script.on_load(function()cold=true end)
 script.on_configuration_changed(function(event)
-  cold=false;local s=storage[KEY];local active=has_space_age()
+  cold=false;local s=storage[KEY]
   require_fact(s and type(event.mod_changes)=="table","missing transition event")
+  advance_versions(s,event.mod_changes)
+  local active=has_space_age()
   local change=event.mod_changes["space-age"]
   local fixture_change=event.mod_changes[FIXTURE]
   if fixture_change then
-    require_fact(active and not change and fixture_change.old_version=="0.1.1" and fixture_change.new_version=="0.1.3",
-      "unexpected continuation fixture transition")
+    require_fact(active and not change,"unexpected continuation fixture transition")
     local helper_change=event.mod_changes[PREPARATION]
     if s.phase=="return-complete" then
-      require_fact(helper_change and helper_change.old_version=="0.1.2" and helper_change.new_version==nil
+      require_fact(s.mir_version==TARGET_MIR and helper_change and helper_change.old_version=="0.1.2" and helper_change.new_version==nil
         and not script.active_mods[PREPARATION],"expected helper removal")
       for name in pairs(event.mod_changes) do require_fact(name==FIXTURE or name==PREPARATION,"unrelated helper removal change") end
       same(frame(),s.expected,"returned save after helper removal")
       s.phase="helper-removal-pending"
     else
-      require_fact(s.phase=="source-complete" and not helper_change and not script.active_mods[PREPARATION],"expected original paid opponent source")
+      require_fact(s.phase=="source-complete" and s.mir_version==SOURCE_MIR and not helper_change and not script.active_mods[PREPARATION],"expected original paid opponent source")
       for name in pairs(event.mod_changes) do require_fact(name==FIXTURE,"unrelated paid-opponent change") end
       same(frame(),s.expected,"protected source before paid opponent")
       s.phase="paid-opponent-pending"
@@ -176,14 +213,14 @@ script.on_configuration_changed(function(event)
     return
   end
   if (s.phase=="source-complete" or s.phase=="paid-opponent-complete") and active and script.active_mods[PREPARATION]=="0.1.2"
-      and event.mod_changes[PREPARATION] and not change then
+      and event.mod_changes[PREPARATION] and not change and s.mir_version==SOURCE_MIR then
     for name in pairs(event.mod_changes) do require_fact(name==PREPARATION,"unrelated preparation change") end
     same(frame(s.phase=="paid-opponent-complete"),s.expected,"source before fixed-credit preparation")
     if s.phase=="paid-opponent-complete" then require_paid_fraction(s,game.forces.player) end
     return
   end
   require_fact(s.phase~="paid-opponent-complete" or active,"MIR unexpectedly admitted removal of paid fixed research")
-  for name in pairs(event.mod_changes) do require_fact(name=="space-age","unrelated mod changed: "..name) end
+  for name in pairs(event.mod_changes) do require_fact(name=="space-age" or (name==MIR and event.mod_changes[MIR]),"unrelated mod changed: "..name) end
   local actual=frame();same(actual.foreign,s.foreign,"unrelated force after change")
   if s.phase=="source-complete" and not active then
     require_fact(change and change.old_version=="2.0.77" and change.new_version==nil,"expected Space Age removal")

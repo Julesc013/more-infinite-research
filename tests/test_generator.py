@@ -134,8 +134,10 @@ K2SO_INTENDED_MATERIAL_ROWS.update({
 
 
 
+# Official active DLC closure from the independent F210 capture receipts.
+SPACE_AGE_F210_MODS = {name: "2.1.23" for name in ("space-age", "elevated-rails", "quality", "recycler")}
 K2SO_MODS = {
-    "space-age": "2.1.23", "Krastorio2": "2.1.4", "Krastorio2-spaced-out": "2.0.19",
+    **SPACE_AGE_F210_MODS, "Krastorio2": "2.1.4", "Krastorio2-spaced-out": "2.0.19",
     "Krastorio2Assets": "2.1.0", "k2so-assets": "1.0.7",
 }
 
@@ -144,7 +146,7 @@ def profile_mods(identifier):
     if identifier == "base-f210":
         return {}
     if identifier == "space-age-f210":
-        return {"space-age": "2.1.23"}
+        return SPACE_AGE_F210_MODS
     if identifier == "k2so-f210":
         return K2SO_MODS
     raise AssertionError(f"unknown published profile: {identifier}")
@@ -376,6 +378,59 @@ class GeneratorTests(unittest.TestCase):
                     observation["case"] = case
                     observation["imported"] = imported
                     self.artwork_observations.append(observation)
+
+    def test_optional_provider_artwork_is_independent_of_the_space_age_catalogue(self):
+        # v4.7.3 tests/compiler/community_hotfix.lua treats Elevated Rails
+        # independently of Space Age, including both shortcut sizes. These
+        # are literal historical presentation expectations, not current data.
+        for target_id, engine in (("f210", "2.1.23"), ("f200", "2.0.77")):
+            with self.subTest(target=target_id):
+                self.setUp()
+                self.lua.globals().art_target = target_id
+                self.lua.globals().art_engine = engine
+                rows = plain_lua(self.lua.execute(r'''
+                  local target=require("platform.target")
+                  target.id,target.factorio_version,target.minimum_base=art_target,art_engine:match("^(%d+%.%d+)"),art_engine
+                  local major,minor,encoded=target.distribution_version:match("^(%d+)%.(%d+)%.(%d+)$")
+                  target.distribution_version=string.format("%s.%s.%05d",major,minor,tonumber(art_target:sub(2))*100+tonumber(encoded)%100)
+                  target.cargo_research,target.receiver_limits=art_target=="f210",art_target=="f210"
+                  target.recipe_probability=art_target=="f210" and "independent_probability" or "probability"
+                  local function observe(rails,space)
+                    mods={base=art_engine}
+                    if rails then mods["elevated-rails"]=art_engine end
+                    if space then mods["space-age"]=art_engine end
+                    package.loaded["research.settings"]=nil
+                    config=require("research.settings")
+                    local selection=modern_catalogue.select(mods)
+                    local generated=modern.technologies(selection,config.resolve(defaults()))
+                    local selected
+                    for _,row in ipairs(generated) do
+                      if row.name=="recipe-prod-research_rails-1" then selected=row end
+                    end
+                    assert(selected,"rail research missing")
+                    local shortcut=require("presentation.shortcut").research_library_shortcut(space)
+                    return {rail=selected,shortcut=shortcut}
+                  end
+                  return {base=observe(false,false),rails=observe(true,false),
+                    space_rails=observe(true,true),space_only=observe(false,true),
+                    base_again=observe(false,false)}
+                '''))
+                base, rails = rows["base"], rows["rails"]
+                rail_path = "__elevated-rails__/graphics/technology/elevated-rail.png"
+                base_path = "__base__/graphics/icons/rail.png"
+                self.assertEqual(base["rail"]["icons"][0], {"icon": base_path, "icon_size": 64})
+                self.assertEqual(rails["rail"]["icons"][0], {"icon": rail_path, "icon_size": 256})
+                self.assertEqual(rows["space_rails"]["rail"]["icons"][0], {"icon": rail_path, "icon_size": 256})
+                self.assertEqual(rows["space_only"]["rail"]["icons"][0], {"icon": base_path, "icon_size": 64})
+                self.assertEqual(base, rows["base_again"])
+                self.assertEqual({k: v for k, v in base["rail"].items() if k != "icons"},
+                                 {k: v for k, v in rails["rail"].items() if k != "icons"})
+                self.assertEqual(base["rail"]["icons"][1:], rails["rail"]["icons"][1:])
+                for case, expected in ((base, "__base__/graphics/icons/lab.png"),
+                                       (rails, "__base__/graphics/icons/lab.png"),
+                                       (rows["space_rails"], "__space-age__/graphics/technology/research-productivity.png")):
+                    self.assertEqual(case["shortcut"]["icon"], expected)
+                    self.assertEqual(case["shortcut"]["small_icon"], expected)
 
     def test_approved_profile_bindings_match_frozen_full_native_rows(self):
         profiles = {
@@ -2195,7 +2250,7 @@ class GeneratorTests(unittest.TestCase):
         }
         cases = (
             ("base-f210", {}),
-            ("space-age-f210", {"space-age": "2.1.23"}),
+            ("space-age-f210", SPACE_AGE_F210_MODS),
             ("k2so-f210", K2SO_MODS),
         )
         for profile, active_mods in cases:
@@ -2284,7 +2339,7 @@ class GeneratorTests(unittest.TestCase):
         for profile in F200_MODERN_ORACLE["profiles"]:
             active_mods = {"base": "2.0.77"}
             if profile["id"] == "space-age-f200":
-                active_mods["space-age"] = "2.0.77"
+                active_mods.update({name: "2.0.77" for name in ("space-age", "elevated-rails", "quality")})
             self.lua.globals().published_mods = lua_table(self.lua, active_mods)
             self.lua.execute('''
               mods = published_mods

@@ -357,7 +357,7 @@ Run the [local preparation command](#run-preparation-locally) with the original 
 
 ### Prepare an empty fixed-credit Space Age removal
 
-MIR 5.0.48 contains the fixed-credit removal route from #3135. The earlier private Factorio 2.0.77 native qualification retains its original package identity. A missing signed-credit row and a zero recorded offset do not establish that its old research was uninvested. Keep the untouched save, exact source engine, saved archives and startup settings. Run the existing local preparation command with the additional `-FixedCreditRemoval` switch and no `-UpgradeArchive` arguments. Use a fresh bounded output directory.
+MIR 5.0.48 contains the fixed-credit removal route from #3135. The exact published 5.0.20047 to frozen 5.0.20048 positive and paid-opposing native route passed; the earlier private qualification retains its original package identity. [Exact evidence](progress.md#frozen-5048-exact-modern-package-qualification) A missing signed-credit row and a zero recorded offset do not establish that its old research was uninvested. Keep the untouched save, exact source engine, saved archives and startup settings. Run the existing local preparation command with the additional `-FixedCreditRemoval` switch and no `-UpgradeArchive` arguments. Use a fresh bounded output directory.
 
 ```powershell
 pwsh -NoProfile -File tools/Invoke-MIRLegacyPreparation.ps1 -OriginalSave path/to/original.zip -FactorioBin path/to/factorio -ArchiveLibrary path/to/original-mods -OutputRoot path/to/prepared-removal -FixedCreditRemoval

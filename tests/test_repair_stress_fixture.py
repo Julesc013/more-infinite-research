@@ -461,6 +461,26 @@ end
         expected["dependencies"][-1] = "more-infinite-research = 5.0.21047"
         self.assertEqual(expected, json.loads((FIXTURE / "info-active-final-f210.json").read_text()))
 
+    def test_548_active_exact_identity_and_physical_start(self):
+        guard = self.lua.eval("repair_stress_mode_guard")
+        closure = ("2.1.23",) * 5
+        admitted = guard(str(CONTROL), *closure, "5.0.21048", "0.2.3", "0.1.0")
+        self.assertIn("runtime setting is not enabled", admitted["message"])
+        for mir, fixture, selector in (("5.0.21047", "0.2.3", "0.1.0"), ("5.0.21049", "0.2.3", "0.1.0"),
+                                      ("5.0.21048", "0.2.2", "0.1.0"), ("5.0.21048", "0.2.3", None)):
+            rejected = guard(str(CONTROL), *closure, mir, fixture, selector)
+            self.assertFalse(rejected["ok"])
+            self.assertNotIn("runtime setting is not enabled", rejected["message"])
+        run = self.lua.eval("repair_stress_observer_opponent")
+        result = run(str(CONTROL), "active-start", True, "5.0.21048", "0.2.3")
+        self.assertTrue(result["ok"], result["message"])
+        self.assertEqual((1000, 128, 128, 744, 0, 1003),
+                         (result["total"], result["player"], result["friendly"], result["overflow"], result["damage_before_load"], result["damage_after_start"]))
+        expected = json.loads((FIXTURE / "info-active-current-f210.json").read_text())
+        expected["version"] = "0.2.3"
+        expected["dependencies"][-1] = "more-infinite-research = 5.0.21048"
+        self.assertEqual(expected, json.loads((FIXTURE / "info-active-frozen-548-f210.json").read_text()))
+
     def test_510_active_identity_profile_and_pending_physical_work(self):
         guard = self.lua.eval("repair_stress_mode_guard")
         f210 = ("2.1.23",) * 5

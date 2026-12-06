@@ -20,6 +20,7 @@ param(
   [ValidateRange(0,60)][int]$AdmissionWaitSeconds = 30,
   # Explicit CLI selection: headless distributions omit the GUI audio option.
   [switch]$Headless,
+  [switch]$ValidateOnly,
   [string]$RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 )
 
@@ -221,6 +222,21 @@ Assert-MIRDirectLibraryStartupDeclaredInputs -ProfileDefinition $profileDefiniti
 $buildTmp = Join-Path $repo 'build/tmp'
 $output = [IO.Path]::GetFullPath($OutputRoot)
 Assert-MIR5PrototypeCapture (Test-MIR5PrototypeCaptureContainedPath -Root $buildTmp -Path $output) 'OutputRoot must be a new directory beneath build/tmp'
+if($ValidateOnly){
+  # Use the actual capture selection, not a separately reconstructed caller
+  # preflight. For external staging the full dependency/lease validation still
+  # belongs to execution, and no native process or output is created here.
+  Assert-MIR5PrototypeCapture (-not(Test-Path -LiteralPath $output) -or
+    ((Test-Path -LiteralPath $output -PathType Container) -and @(Get-ChildItem -LiteralPath $output -Force).Count-eq0)) 'OutputRoot must be empty'
+  $storageObservation=$null
+  if($LinuxStoragePlanPath -or $LinuxStoragePlanSha256){
+    $storage=Read-MIRLinuxWriteStorage -Path $LinuxStoragePlanPath -Sha256 $LinuxStoragePlanSha256 -ControlRoot $output -LibraryRoot $library -MaxNewOutputBytes ([int64]$MaxNewOutputMiB*1MB)
+    $storageObservation=Get-MIRLinuxWriteStorageObservation -Storage $storage
+  }
+  return [pscustomobject][ordered]@{kind='MIR5PrototypeCapturePreflightV1';status='validated-selection-only';engine=$engineIdentity;
+    profile_sha256=Get-MIR5PrototypeCaptureSha256 $profileInput;settings=$captureSettings;mir_archive=$mir;archive_sha256=$archiveHashes;
+    external_staging=[bool]$StageExternalMIRArchive;storage=$storageObservation;native_processes=0;release_qualification=$false}
+}
 # Startup needs the current checkpoint and a small advisory sample. A full
 # branch custody audit is separate from this already-pinned native execution.
 & (Join-Path $repo 'tools/commands/workspace/Test-MIRDevelopmentHealth.ps1') -Mode Hook -MaxWorktrees 2 -MaxBranches 4 -MaxScanSeconds 2 -MaxEntriesPerRoot 500 | Out-Host

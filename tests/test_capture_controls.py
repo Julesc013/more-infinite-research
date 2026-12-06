@@ -1439,6 +1439,46 @@ ConvertTo-Json -InputObject $results -Depth 4 -Compress
         self.assertFalse(cases["call_removed"]["output_exists"])
         self.assertFalse(cases["call_removed"]["controls_exist"])
 
+    def test_actual_prototype_capture_validate_only_uses_owner_selection_without_writes(self):
+        with tempfile.TemporaryDirectory(prefix="mir5-capture-actual-preflight-") as temporary:
+            root = Path(temporary)
+            engine = root / "engine/bin/x64/factorio.exe"
+            engine.parent.mkdir(parents=True)
+            engine.write_bytes(b"host-only engine identity")
+            base = root / "engine/data/base"
+            base.mkdir(parents=True)
+            (base / "info.json").write_text(json.dumps({
+                "name": "base", "version": "2.1.23", "dependencies": []}), encoding="utf-8")
+            library = root / "library"
+            library.mkdir()
+            profile = root / "profile.json"
+            output = ROOT / "build/tmp" / root.name
+            selected = [{"name": "base", "version": "2.1.23", "enabled": True}]
+            def literal(path):
+                return "'" + str(path).replace("'", "''") + "'"
+            command = (f"& {literal(PROTOTYPE_CAPTURE)} -ArchiveLibrary {literal(library)} "
+                       f"-FactorioBin {literal(engine)} -ProfilePath {literal(profile)} "
+                       f"-OutputRoot {literal(output)} -RepoRoot {literal(ROOT)} -ValidateOnly "
+                       "| ConvertTo-Json -Depth 12 -Compress")
+            for invalid in (False, True):
+                rows = selected + ([{"name": "more-infinite-research", "version": "5.0.21048", "enabled": True}]
+                                   if invalid else [])
+                profile.write_text(json.dumps({"mods": rows}), encoding="utf-8")
+                result = subprocess.run(["pwsh", "-NoProfile", "-Command", command], cwd=ROOT,
+                                        text=True, capture_output=True)
+                if invalid:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("profile must omit MIR", result.stderr)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    receipt = json.loads(result.stdout)
+                    self.assertEqual(receipt["kind"], "MIR5PrototypeCapturePreflightV1")
+                    self.assertEqual(receipt["status"], "validated-selection-only")
+                    self.assertEqual(receipt["native_processes"], 0)
+                    self.assertFalse(receipt["release_qualification"])
+                self.assertFalse(output.exists())
+                self.assertEqual(list(library.iterdir()), [])
+
     def test_prototype_capture_binds_only_hash_declared_file_settings_before_admission(self):
         cases = prototype_capture_file_settings_guard_cases()
 
