@@ -2937,6 +2937,7 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           $session=Join-Path $env:MIR_TEST_WORK 'data/session'
           $data=Join-Path $env:MIR_TEST_WORK 'data/preparation'
           $script:planData=$data;$script:createCount=0
+          $borrowed=[IO.File]::Open((Join-Path $env:MIR_TEST_WORK 'borrowed.lock'),[IO.FileMode]::CreateNew,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
           function Read-MIRLinuxWriteStorage {
             param($Path,$Sha256,$ControlRoot,$LibraryRoot,$MaxNewOutputBytes)
             if($Path-cne'preparation.json'-or$Sha256-cne('9'*64)-or$ControlRoot-cne$control-or$LibraryRoot-cne'library'-or$MaxNewOutputBytes-ne128MB){
@@ -2948,11 +2949,13 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
             ArchiveLibrary='library';FactorioBin='engine';ProfilePath='profile';FixtureSources=@('fixture')
             ExpectedMIRArchiveSha256=('A'*64);FixtureCase='library-multiplayer';PreparationRoot=$control;RepoRoot=$env:MIR_TEST_REPO
             LinuxStoragePlanPath='preparation.json';LinuxStoragePlanSha256=('9'*64);LinuxSessionDataRoot=$session
+            LibraryLock=$borrowed
             CreateOnlyInvoker={
               param($arguments)
               $script:createCount++
               if($arguments.OutputRoot-cne$control-or-not$arguments.CreateOnly-or$arguments.LinuxStoragePlanPath-cne'preparation.json'-or
-                 $arguments.LinuxStoragePlanSha256-cne('9'*64)-or$arguments.MaxNewOutputMiB-ne128){throw 'CreateOnly plan was not forwarded'}
+                 $arguments.LinuxStoragePlanSha256-cne('9'*64)-or$arguments.MaxNewOutputMiB-ne128-or
+                 -not[object]::ReferenceEquals($arguments.LibraryLock,$borrowed)){throw 'CreateOnly plan or caller-owned lock was not forwarded'}
               $seed=Join-Path $data 'write-data/saves/seed.zip'
               $null=[IO.Directory]::CreateDirectory((Split-Path -Parent $seed))
               [IO.File]::WriteAllText($seed,'seed bytes')
@@ -2969,6 +2972,8 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           try {Invoke-MultiplayerFixturePreparation @argsForPreparation|Out-Null}
           catch {$rejected=$_.Exception.Message-eq'preparation and session data roots must be disjoint'}
           if(-not$rejected-or$script:createCount-ne1){throw 'overlapping roots reached CreateOnly'}
+          if($borrowed.SafeFileHandle.IsClosed){throw 'preparation disposed its caller-owned lock'}
+          $borrowed.Dispose()
         '''
         with tempfile.TemporaryDirectory() as work:
             result = subprocess.run(
@@ -5604,7 +5609,7 @@ while($true){$line=[Console]::In.ReadLine();if($null-eq$line){exit 0};if($line-c
         self.assertEqual(old_source.returncode, 0, old_source.stderr.decode("utf-8", "replace"))
         script = r'''
           $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
-          function Invoke-RestorationFailure([string]$Path,[string]$Name){
+          function Invoke-RestorationFailure([string]$Path,[string]$Name,[switch]$Borrow){
             $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($Path,[ref]$tokens,[ref]$errors)
             if($errors.Count){throw $errors[0].Message}
             $node=@($ast.FindAll({param($candidate)$candidate-is[Management.Automation.Language.IfStatementAst]-and$candidate.Extent.Text.Contains('if($ComposeOnly)')},$true))
@@ -5612,6 +5617,8 @@ while($true){$line=[Console]::In.ReadLine();if($null-eq$line){exit 0};if($line-c
             $body=$node[0].Extent.Text.Replace('exit 0','$script:composeExited=$true')
             $root=Join-Path ([IO.Path]::GetFullPath($env:MIR_TEST_WORK)) $Name;$null=New-Item -ItemType Directory -Path $root
             $library=Join-Path $root 'library';$null=New-Item -ItemType Directory -Path $library
+            $LibraryLock=$null
+            if($Borrow){$LibraryLock=[IO.File]::Open((Join-Path $library '.mir-library.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}
             $profile=Join-Path $root 'profile.json';[IO.File]::WriteAllText($profile,'{}',[Text.UTF8Encoding]::new($false))
             $engine=Join-Path $root 'factorio';[IO.File]::WriteAllText($engine,'engine',[Text.UTF8Encoding]::new($false));$engineData=Join-Path $root 'data';$null=New-Item -ItemType Directory -Path $engineData
             $resources=[pscustomobject]@{root=(Join-Path $root 'session');runs=[Collections.Generic.List[object]]::new()};$null=New-Item -ItemType Directory -Path $resources.root
@@ -5641,8 +5648,10 @@ while($true){$line=[Console]::In.ReadLine();if($null-eq$line){exit 0};if($line-c
             function Write-MIRNativeProbeResult {param($Context,$Record)throw 'result write must not run'}
             $failure=$null;try{Invoke-Expression $body}catch{$failure=$_.Exception.Message}
             $leaseVariable=Get-Variable -Name lease -ErrorAction SilentlyContinue
-            if($null-eq$leaseVariable){throw ('ComposeOnly did not create a borrowed lease: '+[string]$failure)}
-            $stream=$leaseVariable.Value
+            if($Borrow){$stream=$LibraryLock}else{
+              if($null-eq$leaseVariable){throw ('ComposeOnly did not create a borrowed lease: '+[string]$failure)}
+              $stream=$leaseVariable.Value
+            }
             $disposed=$stream.SafeFileHandle.IsClosed;$reopened=$false;$probe=$null
             try{$probe=[IO.File]::Open((Join-Path $library '.mir-library.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None);$reopened=$true}catch{}
             if($null-ne$probe){$probe.Dispose()}
@@ -5653,6 +5662,10 @@ while($true){$line=[Console]::In.ReadLine();if($null-eq$line){exit 0};if($line-c
           $old=Invoke-RestorationFailure $env:MIR_TEST_OLD_WRAPPER 'old'
           if($current.failure-notmatch'expected restoration failure'-or-not$current.disposed-or-not$current.reopened){throw 'current ComposeOnly did not release the borrowed lease after restoration failure'}
           if($old.failure-notmatch'expected restoration failure'-or$old.disposed-or$old.reopened){throw '57b8 counterfactual no longer exposes the borrowed-lease leak'}
+          $borrowed=Invoke-RestorationFailure $env:MIR_TEST_WRAPPER 'borrowed' -Borrow
+          $oldBorrowed=Invoke-RestorationFailure $env:MIR_TEST_OLD_WRAPPER 'old-borrowed' -Borrow
+          if($borrowed.failure-notmatch'expected restoration failure'-or$borrowed.disposed-or$borrowed.reopened){throw 'ComposeOnly did not retain the external lease after restoration failure'}
+          if($oldBorrowed.failure-match'expected restoration failure'-or$oldBorrowed.disposed-or$oldBorrowed.reopened){throw 'historical ComposeOnly no longer conflicts with the external lease'}
         '''
         with tempfile.TemporaryDirectory(prefix="mir5-compose-lease-", dir=ROOT / "build/tmp") as work:
             old_wrapper = Path(work) / "Invoke-MultiplayerFixture-57b8.ps1"
@@ -5678,7 +5691,7 @@ while($true){$line=[Console]::In.ReadLine();if($null-eq$line){exit 0};if($line-c
           $profile=Join-Path $root 'profile.json';[IO.File]::WriteAllText($profile,'{}',[Text.UTF8Encoding]::new($false))
           $engine=Join-Path $root 'factorio';[IO.File]::WriteAllText($engine,'engine',[Text.UTF8Encoding]::new($false));$engineData=Join-Path $root 'data';$null=New-Item -ItemType Directory -Path $engineData
           $resources=[pscustomobject]@{root=(Join-Path $root 'session');runs=[Collections.Generic.List[object]]::new()};$null=New-Item -ItemType Directory -Path $resources.root
-          $ComposeOnly=$true;$usesLinuxPrivateDisplays=$true;$StandaloneIdentityDiscovery=$false;$FixtureCase='library-multiplayer';$selection=[ordered]@{archive_sha256=[ordered]@{'more-infinite-research_5.0.21017.zip'=('A'*64)};mods=@([ordered]@{name='more-infinite-research';version='5.0.21017';enabled=$true})};$target=[pscustomobject]@{fixture_archive_sha256=('B'*64);fixture_archive_name='mir-fixture-mir5-library-multiplayer_0.1.2.zip'};$standaloneLibraryFixture=[pscustomobject]@{source=(Join-Path $root 'fixture-source')};$null=New-Item -ItemType Directory -Path $standaloneLibraryFixture.source
+          $ComposeOnly=$true;$LibraryLock=$null;$usesLinuxPrivateDisplays=$true;$StandaloneIdentityDiscovery=$false;$FixtureCase='library-multiplayer';$selection=[ordered]@{archive_sha256=[ordered]@{'more-infinite-research_5.0.21017.zip'=('A'*64)};mods=@([ordered]@{name='more-infinite-research';version='5.0.21017';enabled=$true})};$target=[pscustomobject]@{fixture_archive_sha256=('B'*64);fixture_archive_name='mir-fixture-mir5-library-multiplayer_0.1.2.zip'};$standaloneLibraryFixture=[pscustomobject]@{source=(Join-Path $root 'fixture-source')};$null=New-Item -ItemType Directory -Path $standaloneLibraryFixture.source
           $linuxDisplayRuntime=[ordered]@{roles=@()};$script:preparationCalls=0;$script:nativeCalls=0;$script:activationCalls=0;$script:launchCalls=0;$script:writeCalls=0;$script:composeExited=$false
           function Invoke-MultiplayerFixturePreparation {$script:preparationCalls++;throw 'CreateOnly must not run'}
           function Invoke-MIRNativeProbeProcess {$script:nativeCalls++;throw 'native process must not run'}
@@ -5731,7 +5744,7 @@ while($true){$line=[Console]::In.ReadLine();if($null-eq$line){exit 0};if($line-c
             $profile=Join-Path $root 'profile.json';[IO.File]::WriteAllText($profile,'{}',[Text.UTF8Encoding]::new($false))
             $engine=Join-Path $root 'factorio';[IO.File]::WriteAllText($engine,'engine',[Text.UTF8Encoding]::new($false));$engineData=Join-Path $root 'data';$null=New-Item -ItemType Directory -Path $engineData
             $resources=[pscustomobject]@{root=(Join-Path $root 'session');runs=[Collections.Generic.List[object]]::new()};$null=New-Item -ItemType Directory -Path $resources.root
-            $ComposeOnly=$true;$usesLinuxPrivateDisplays=$true;$StandaloneIdentityDiscovery=$false;$FixtureCase='library-multiplayer'
+            $ComposeOnly=$true;$LibraryLock=$null;$usesLinuxPrivateDisplays=$true;$StandaloneIdentityDiscovery=$false;$FixtureCase='library-multiplayer'
             $selection=[ordered]@{archive_sha256=[ordered]@{'more-infinite-research_5.0.21017.zip'=('A'*64)};mods=@([ordered]@{name='more-infinite-research';version='5.0.21017';enabled=$true})}
             $target=[pscustomobject]@{fixture_archive_sha256=('B'*64);fixture_archive_name='mir-fixture-mir5-library-multiplayer_0.1.3.zip'};$standaloneLibraryFixture=[pscustomobject]@{source=(Join-Path $root 'fixture-source')};$null=New-Item -ItemType Directory -Path $standaloneLibraryFixture.source
             $linuxDisplayRuntime=[ordered]@{roles=@()};$script:composeExited=$false;$script:archiveName=$null
