@@ -9036,6 +9036,117 @@
       "host_controls": {"source": "121eacf5764ae57372fecc33f143431eb5ac696d", "url": "https://github.com/Julesc013/more-infinite-research/actions/runs/47466392056/job/145504454636", "native_execution": false},
       "native_scope": "The linked native comparisons retain their executed identities and profiles. This review reconciles the tagged host-test changes, including opposing and older-failure controls. Further historical groups and exact stable-candidate verification remain open."
     },
+    "tagged_cap_worker_credit_library_intent_5043_through_current": {
+      "reviewed_on": "2026-12-06",
+      "subjects": ["CONT-07", "CONT-10", "CONT-11", "CONT-12", "CONT-17"],
+      "tagged_window": "v5.0.43 through v5.0.46 and exact current development",
+      "reviewed_against": "6b059d73d3098f3c0866a3191a1132c817f6793a",
+      "tag_commits": {"v5.0.43": "34a372159812d0566b7d045b801f23aea1de367f", "v5.0.44": "b49d100a56892fb3c2cc0642cdb198d7bd5a45b6", "v5.0.45": "eadb436d4d89ed0196d68569946ef6372a36224f", "v5.0.46": "a2f3a57ad4e03b892c7272d232dad2a243fdee07"},
+      "scope": "Bounded changed-body review of the twelve named cap, competing-productivity, foreign preservation, Imersite, Library, native-credit and worker Python suites. Each consecutive tag and current source compared via Python AST and actual diffs, including helper changes. The unchanged Imersite body is retained. No Library fixture or profile changed. Other test files, new native fixtures/profiles, pre-window histories and full historical source/intent reconciliation remain separate.",
+      "groups": [
+        {
+          "path": "tests/test_caps.py",
+          "blobs": {"v5.0.43": "09f02a2dc846de3292153b64fc69a75cfe413061", "v5.0.44": "09f02a2dc846de3292153b64fc69a75cfe413061", "v5.0.45": "d28e60c66a3c6bcec4f1e09f59bc1c9f9a70227f", "v5.0.46": "d28e60c66a3c6bcec4f1e09f59bc1c9f9a70227f", "6b059d73d3098f3c0866a3191a1132c817f6793a": "d28e60c66a3c6bcec4f1e09f59bc1c9f9a70227f"},
+          "intervals": [
+            {"from": "v5.0.44", "to": "v5.0.45", "added": [], "removed": [], "changed": ["CapsTests.test_shared_native_readback_checks_exact_order_with_both_setter_forms"]}
+          ],
+          "mapping": "The existing dense ordered-queue control now also captures repeated identity levels and detects a level-only follower change; preserves names-only comparison for callers without levels and rejects missing, fractional, nonnumeric and out-of-uint32 levels. No previous assertion removed."
+        },
+        {
+          "path": "tests/test_competing_productivity.py",
+          "blobs": {"v5.0.43": "cf009e58bce113180b93a2c4a6387570bc557dc7", "v5.0.44": "cf009e58bce113180b93a2c4a6387570bc557dc7", "v5.0.45": "bb7348946dd35193cbf01d744e8cdeaf930a7611", "v5.0.46": "bb7348946dd35193cbf01d744e8cdeaf930a7611", "6b059d73d3098f3c0866a3191a1132c817f6793a": "bb7348946dd35193cbf01d744e8cdeaf930a7611"},
+          "intervals": [
+            {"from": "v5.0.44", "to": "v5.0.45", "added": ["CompetingProductivityTests.test_initial_retirement_requires_complete_work_observation"], "removed": [], "changed": []}
+          ],
+          "mapping": "Adds complete-observation refusal (unavailable or sparse queue, unsettled head, missing parked/researched state), plus the known-empty opposing retirement and authenticated restoration despite unavailable current queue. Existing controls unchanged."
+        },
+        {
+          "path": "tests/test_foreign_research_preservation.py",
+          "blobs": {"v5.0.43": "25f7479129759d04cbc4e6c19de4b70b2f882fe8", "v5.0.44": "25f7479129759d04cbc4e6c19de4b70b2f882fe8", "v5.0.45": "25f7479129759d04cbc4e6c19de4b70b2f882fe8", "v5.0.46": "3b2b9c25ce54c127ef3e3b2fc4182b52f963d68b", "6b059d73d3098f3c0866a3191a1132c817f6793a": "3b2b9c25ce54c127ef3e3b2fc4182b52f963d68b"},
+          "intervals": [
+            {"from": "v5.0.45", "to": "v5.0.46", "added": [], "removed": [], "changed": ["ForeignResearchPreservationTests.test_real_mir5_publication_never_certifies_or_changes_unrelated_foreign_research", "ForeignResearchPreservationTests.test_unresolved_data_preflight_rejects_drift_without_repairing_inputs"]}
+          ],
+          "mapping": "Both affected controls still use the same emitted foreign rows and refusal assertions. Removes executable test_generator imports. The worker split expected-row oracle moved to worker_storage_recovery_fixture.py with identical AST and independent historical input; no candidate-generated expectation."
+        },
+        {
+          "path": "tests/test_k2_imersite_migration.py",
+          "blobs": {"v5.0.43": "0661281c80ebd75e1c697d61e3707ea5e305d3c4", "v5.0.44": "0661281c80ebd75e1c697d61e3707ea5e305d3c4", "v5.0.45": "0661281c80ebd75e1c697d61e3707ea5e305d3c4", "v5.0.46": "0661281c80ebd75e1c697d61e3707ea5e305d3c4", "6b059d73d3098f3c0866a3191a1132c817f6793a": "0661281c80ebd75e1c697d61e3707ea5e305d3c4"},
+          "intervals": [
+          ],
+          "mapping": "Exact unchanged blob throughout the audited window; retain the earlier Imersite refusal and retry mapping."
+        },
+        {
+          "path": "tests/test_library.py",
+          "blobs": {"v5.0.43": "50470b52b4091f489c9bcb90022d23144b031281", "v5.0.44": "50470b52b4091f489c9bcb90022d23144b031281", "v5.0.45": "50470b52b4091f489c9bcb90022d23144b031281", "v5.0.46": "50470b52b4091f489c9bcb90022d23144b031281", "6b059d73d3098f3c0866a3191a1132c817f6793a": "bb2507370d46426c25db226d9b4a1d19852b6015"},
+          "intervals": [
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": [], "removed": [], "changed": ["LibraryTests.test_support_exports_are_owned_local_and_inactive_on_research_views"], "helper_changes": {"added": [], "removed": [], "changed": ["LibraryTests.setUp"]}}
+          ],
+          "mapping": "Preserves owner/player/closed-view export guards, file contents, failure and non-mutation checks. Adds displayed result scroll checks for full, compact, diagnostics and file-only output, correct ancestor validation, and explicit no scroll on failure/foreign player."
+        },
+        {
+          "path": "tests/test_library_multiplayer_fixture.py",
+          "blobs": {"v5.0.43": "477a88bba0893229df310f962a09babc69e5bbd1", "v5.0.44": "477a88bba0893229df310f962a09babc69e5bbd1", "v5.0.45": "477a88bba0893229df310f962a09babc69e5bbd1", "v5.0.46": "477a88bba0893229df310f962a09babc69e5bbd1", "6b059d73d3098f3c0866a3191a1132c817f6793a": "dc7849d4c4f9484b3a14b1502e9a3bc717ad78ac"},
+          "intervals": [
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": [], "removed": [], "changed": ["LibraryMultiplayerFixtureTests.test_compose_only_binds_the_responsive_fixture_archive_instead_of_the_retained_archive", "LibraryMultiplayerFixtureTests.test_compose_only_disposes_the_borrowed_library_lease_when_restoration_throws", "LibraryMultiplayerFixtureTests.test_compose_only_uses_activation_and_launch_validation_without_preparation_or_native_processes", "LibraryMultiplayerFixtureTests.test_linux_preparation_uses_its_pinned_data_root_and_rejects_session_overlap", "LibraryMultiplayerFixtureTests.test_staged_archive_lease_recovers_after_its_owner_is_killed"]}
+          ],
+          "mapping": "Five changed controller controls retain existing no-native compose, profile disjointness, responsive archive selection and lease restoration oppositions; extend the caller-owned lock path, exact preparation-helper archive identity, foreign archive refusal and durable ownership when restoration fails. These are tooling controls, not player-client observations."
+        },
+        {
+          "path": "tests/test_native_credit_vectors.py",
+          "blobs": {"v5.0.43": "ac59c234a0304e8e13256be844f040f6c452360c", "v5.0.44": "ac59c234a0304e8e13256be844f040f6c452360c", "v5.0.45": "ac59c234a0304e8e13256be844f040f6c452360c", "v5.0.46": "ac59c234a0304e8e13256be844f040f6c452360c", "6b059d73d3098f3c0866a3191a1132c817f6793a": "3a3107495addc1693e6eaa1b2ae680122de90928"},
+          "intervals": [
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": [], "removed": [], "changed": ["NativeCreditVectorTests.test_real_collection_then_cerys_loop_admits_complete_carriers_with_broader_public_owner"]}
+          ],
+          "mapping": "Construction and two-engine emitted-group/vector assertions unchanged; direct generator_world data and conversion calls replace executable sibling-test imports under #3158."
+        },
+        {
+          "path": "tests/test_native_credits.py",
+          "blobs": {"v5.0.43": "3d82ed0a603ab0aacca43256e4b96c8ad80bd098", "v5.0.44": "3d82ed0a603ab0aacca43256e4b96c8ad80bd098", "v5.0.45": "3d82ed0a603ab0aacca43256e4b96c8ad80bd098", "v5.0.46": "3d82ed0a603ab0aacca43256e4b96c8ad80bd098", "6b059d73d3098f3c0866a3191a1132c817f6793a": "0b240e935642268003f4ca6763b2066fd8e840e5"},
+          "intervals": [
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": ["NativeCreditRuntimeTests.test_prepared_complete_fixed_absence_retires_only_witnessed_empty_rows"], "removed": [], "changed": []}
+          ],
+          "mapping": "Adds exact two-force uninvested fixed-credit removal witness, stale/extra/missing force or row, wrong selection/event, paid offset, surviving recipe/holder/main/scalar and replaced-record adverses with no writes, plus empty identity re-admission. Does not authorize retirement of invested rows."
+        },
+        {
+          "path": "tests/test_native_family_paid_credits.py",
+          "blobs": {"v5.0.43": "4e6ea808a618ad1d247271240fcd7e7b6ef24598", "v5.0.44": "4e6ea808a618ad1d247271240fcd7e7b6ef24598", "v5.0.45": "7afcdf32d09c5e8a942cd0230208952912ff2e09", "v5.0.46": "7afcdf32d09c5e8a942cd0230208952912ff2e09", "6b059d73d3098f3c0866a3191a1132c817f6793a": "c6141c2d4114868b5ffd67842f4f795b7a08ca1a"},
+          "intervals": [
+            {"from": "v5.0.44", "to": "v5.0.45", "added": [], "removed": [], "changed": ["NativeFamilyPaidCreditsTests.test_prepared_changed_price_finishes_one_old_level_and_credits_the_old_mask"]},
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": [], "removed": [], "changed": [], "helper_changes": {"added": [], "removed": [], "changed": ["NativeFamilyPaidCreditsTests.minimum_pipeline", "NativeFamilyPaidCreditsTests.minimum_runtime"]}}
+          ],
+          "mapping": "Prepared old-price/mask method retains existing adverse retirement and progress mutations and adds a same-name follower level advance with retained fraction. Later minimum_pipeline/minimum_runtime helpers use the direct existing Generator fixture data/conversions; old-price expected values remain independent."
+        },
+        {
+          "path": "tests/test_native_family_product_targets.py",
+          "blobs": {"v5.0.43": "7e14cb5f6f282e11c694abd840b86781a9c68156", "v5.0.44": "7e14cb5f6f282e11c694abd840b86781a9c68156", "v5.0.45": "7e14cb5f6f282e11c694abd840b86781a9c68156", "v5.0.46": "7e14cb5f6f282e11c694abd840b86781a9c68156", "6b059d73d3098f3c0866a3191a1132c817f6793a": "366587f3cbc0b6527ab5af0f1af3d78d8ae623dd"},
+          "intervals": [
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": [], "removed": [], "changed": ["NativeFamilyProductTargetTests.test_missing_permission_and_bad_variants_do_not_gain_native_effects"], "helper_changes": {"added": [], "removed": [], "changed": ["NativeFamilyProductTargetTests.boot"]}}
+          ],
+          "mapping": "The missing-permission and bad-variant assertions remain; fixture construction and plain data conversion are imported directly rather than through test_generator; no changed expected product identity or permission."
+        },
+        {
+          "path": "tests/test_worker_storage_continuation.py",
+          "blobs": {"v5.0.43": "5a26248caa407d36d114bacba85a1c726f79561c", "v5.0.44": "5a26248caa407d36d114bacba85a1c726f79561c", "v5.0.45": "5a26248caa407d36d114bacba85a1c726f79561c", "v5.0.46": "5a26248caa407d36d114bacba85a1c726f79561c", "6b059d73d3098f3c0866a3191a1132c817f6793a": "8cb1e05c9dc1449a2e88a889bf8697cb60e76f4b"},
+          "intervals": [
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": [], "removed": [], "changed": ["WorkerStorageContinuationTests.test_configured_science_matches_genuine_473_native_capture", "WorkerStorageContinuationTests.test_f200_non_k2_space_exploration_constructs_the_captured_worker_contract_for_all_owned_holders", "WorkerStorageContinuationTests.test_f200_non_k2_space_exploration_keeps_base_k2_and_external_worker_contracts_distinct", "WorkerStorageContinuationTests.test_f200_non_k2_space_exploration_old_base_selection_fails_the_captured_contract", "WorkerStorageContinuationTests.test_f200_non_k2_space_exploration_settings_change_only_the_existing_worker_controls", "WorkerStorageContinuationTests.test_f200_se_final_emission_resolves_worker_science_without_loading_the_f210_catalogue", "WorkerStorageContinuationTests.test_f200_se_historical_holder_preserves_native_direct_prerequisites_without_mutating_the_predecessor", "WorkerStorageContinuationTests.test_ferrum_final_lab_inputs_precede_default_worker_science_selection", "WorkerStorageContinuationTests.test_finite_foreign_four_preserved_and_useful_five_emitted", "WorkerStorageContinuationTests.test_finite_formula_range_uses_engine_evaluator_at_last_two_levels", "WorkerStorageContinuationTests.test_finite_recovery_keeps_default_contract_with_each_engine_science_item_kind", "WorkerStorageContinuationTests.test_finite_route_missing_default_input_keeps_only_an_uninvested_holder", "WorkerStorageContinuationTests.test_foreign_infinite_after_finite_stages_is_retained_without_duplicate_bonus", "WorkerStorageContinuationTests.test_inherited_science_gates_follow_final_lab_selection_and_direct_replacement", "WorkerStorageContinuationTests.test_item_science_missing_required_pack_refuses_before_publication", "WorkerStorageContinuationTests.test_malformed_finite_inputs_refuse_before_publication_or_foreign_mutation", "WorkerStorageContinuationTests.test_native_unit_effect_vector_scales_like_published_worker_setting", "WorkerStorageContinuationTests.test_normal_default_four_and_direct_foreign_infinite_keep_existing_behavior", "WorkerStorageContinuationTests.test_only_explicit_electromagnetic_addition_and_requested_policy_expand_science", "WorkerStorageContinuationTests.test_ranged_finite_tail_continues_after_its_real_last_level", "WorkerStorageContinuationTests.test_science_effect_and_cost_settings_inherit_without_aliasing"], "helper_changes": {"added": [], "removed": [], "changed": ["WorkerStorageContinuationTests.stage"]}}
+          ],
+          "mapping": "Twenty-one affected methods and stage helper only replace the test_generator alias with existing generator_world inputs and plain conversions; the #3158 reviewed normalized AST equivalence applies, including published native captures, finite ranges, science and malformed-input refusal."
+        },
+        {
+          "path": "tests/test_worker_storage_history.py",
+          "blobs": {"v5.0.43": "4f30e1532bfb37a214a82977864f0b15b1ce1233", "v5.0.44": "4f30e1532bfb37a214a82977864f0b15b1ce1233", "v5.0.45": "c91ec84327d289d95eade5b2c6a305b4bd26b88d", "v5.0.46": "c91ec84327d289d95eade5b2c6a305b4bd26b88d", "6b059d73d3098f3c0866a3191a1132c817f6793a": "1ea8778157e69cf1db1975ea9130a194f6697ccf"},
+          "intervals": [
+            {"from": "v5.0.44", "to": "v5.0.45", "added": ["WorkerFullDefaultProviderHandoverTests.test_parked_provider_resume_preserves_displaced_unrelated_head_level", "WorkerStorageRecoveryTests.test_preparation_rejects_a_native_setter_changing_a_retained_follower_level"], "removed": [], "changed": ["WorkerFullDefaultProviderHandoverTests.test_resuming_parked_provider_work_checks_native_flags_and_archived_content", "WorkerStorageRecoveryTests.test_detached_partial_resume_is_explicit_and_preserves_foreign_current", "WorkerStorageRecoveryTests.test_public_resume_preflight_refusal_and_ordinary_success_preserve_work", "WorkerStorageRecoveryTests.test_resume_refuses_when_native_readback_loses_parked_or_active_work"]},
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": ["FixedCreditRemovalPreparationSourceTests.test_fixed_credit_removal_witness_cancels_or_invalidates_without_replaying_pause_state", "FixedCreditRemovalPreparationSourceTests.test_fixed_credit_removal_witness_records_only_exact_empty_named_rows", "WorkerDefaultNativeLifecycleTests.test_missing_provenance_no_earned_bad_native_and_foreign_force_drift_refuse_before_writes", "WorkerDefaultNativeLifecycleTests.test_native_script_award_uses_same_current_owner_credit_without_touching_foreign_work", "WorkerDefaultNativeLifecycleTests.test_script_alias_refuses_multiple_unowned_or_invested_levels_before_writes", "WorkerDefaultNativeLifecycleTests.test_script_research_all_retires_only_one_public_alias_award_in_either_event_order", "WorkerFullDefaultProviderHandoverTests.test_parked_provider_resume_refuses_foreign_disabled_research_in_archive"], "removed": ["WorkerDefaultNativeLifecycleTests.test_scripted_no_earned_bad_native_and_foreign_force_drift_refuse_before_writes"], "changed": ["WorkerOlderDefaultAdmissionTests.test_473_space_age_checkpoint_guards_paid_work_without_an_addon_allowlist", "WorkerOlderDefaultAdmissionTests.test_473_space_age_refusal_names_the_failed_observation_without_writes"], "helper_changes": {"added": ["FixedCreditRemovalPreparationSourceTests.world"], "removed": [], "changed": []}}
+          ],
+          "mapping": "The .45 controls add native follower-level mutation and preserve unrelated active/head level and parked work in preparation and resumed public/provider handoffs; the prior malformed observation, flag, cost and no-write checks remain. Current dev adds exact empty fixed-credit removal capture/cancel invalidation, foreign disabled archive refusal, minimum engine paid/uninvested and differing patch cases, actionable diagnostics, and script completion coverage. The one removed method test_scripted_no_earned_bad_native_and_foreign_force_drift_refuse_before_writes is intentionally replaced by test_missing_provenance_no_earned_bad_native_and_foreign_force_drift_refuse_before_writes (missing/nonboolean provenance, scripted no-earned, bad native and foreign drift) and separate test_native_script_award_uses_same_current_owner_credit_without_touching_foreign_work, test_script_research_all_retires_only_one_public_alias_award_in_either_event_order and test_script_alias_refuses_multiple_unowned_or_invested_levels_before_writes. The obsolete blanket current-owner script refusal caused the reported Sandbox crash; the revised valid native award is reconciled and separately qualified. Historical paid holders are not authorized by this test disposition."
+        }
+      ],
+      "moved_worker_oracle": {"old_path": "tests/test_generator.py", "new_path": "tests/worker_storage_recovery_fixture.py", "function": "expected_worker_default_split_rows", "current_blob": "66c62566957edc3e62a9fe77f07fea41aa6f13af", "normalized_ast_equal": true, "current_fixture_import_review": "docs/progress.md#direct-generator-fixture-consumers-without-executable-test-imports"},
+      "host_controls": {"source": "440c2b0cf8ed8db1e1fac32bbe93aa766bb638f5", "url": "https://github.com/Julesc013/more-infinite-research/actions/runs/47632941272/job/146029758163", "native_execution": false},
+      "native_references": ["docs/progress.md#native-sandbox-correction-and-exact-two-engine-qualification", "docs/progress.md#exact-current-f210-staged-worker-and-processing-unit-replays", "docs/progress.md#exact-current-base-cap-round-trip"],
+      "native_scope": "Existing exact native results retain their original source, package, engine, protected inputs and execution identity. This review executes no native tests, qualifies no unobserved reporter save or foreign provider, and does not mark the full historical audit or stable gates complete."
+    },
     "replacement_525_native_evidence": {
       "reviewed_on": "2026-11-26",
       "scope": "Apply named exact-package results to existing obligations. Remaining source, test intent and stable qualification stay open.",
