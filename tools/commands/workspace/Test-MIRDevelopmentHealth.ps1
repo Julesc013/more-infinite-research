@@ -2,13 +2,16 @@
 [CmdletBinding()]
 param(
   [string]$RepoRoot = '',
-  [ValidateSet('Report','Hook','AdmitOutput')][string]$Mode = 'Report',
+  [ValidateSet('Report','Hook','AdmitOutput','RecoverOutput')][string]$Mode = 'Report',
   [switch]$AsJson,
   [string]$OutputPath = '',
   [string[]]$AdditionalOutputPaths = @(),
   [ValidateRange(0, [long]::MaxValue)][long]$PlannedBytes = 0,
   [ValidateRange(0, [long]::MaxValue)][long]$OutstandingBytes = 0,
   [scriptblock]$RunBatch,
+  [switch]$ManagedPackageWriter,
+  [string]$RecoveryBatchId = '',
+  [string]$RecoveryReference = '',
   [ValidateRange(1, 60)][int]$MaxScanSeconds = 15,
   [ValidateRange(1, 100000)][int]$MaxEntriesPerRoot = 10000,
   [ValidateRange(1, 128)][int]$MaxWorktrees = 16,
@@ -210,8 +213,16 @@ if($Mode-eq'Hook'){
   $MaxScanSeconds=[Math]::Min($MaxScanSeconds,4);$MaxEntriesPerRoot=[Math]::Min($MaxEntriesPerRoot,512);$MaxWorktrees=[Math]::Min($MaxWorktrees,8);$MaxBranches=[Math]::Min($MaxBranches,64)
 }
 $repo=Resolve-MIRDevelopmentHealthRepoRoot -Candidate $RepoRoot
-if ($Mode -eq 'AdmitOutput') {
-  if ([string]::IsNullOrWhiteSpace($OutputPath) -or $PlannedBytes -le 0) { throw 'Output admission requires an output path and a positive byte allowance.' }
+if ($Mode -in @('AdmitOutput','RecoverOutput')) {
+  if ([string]::IsNullOrWhiteSpace($OutputPath)) { throw 'Output admission or recovery requires a specific output path.' }
+  if ($Mode -eq 'RecoverOutput') {
+    if ($RunBatch -or $ManagedPackageWriter -or $PlannedBytes -or $OutstandingBytes -or $AdditionalOutputPaths.Count -or
+        $RecoveryBatchId -cnotmatch '^[0-9a-f]{32}$' -or [string]::IsNullOrWhiteSpace($RecoveryReference)) {
+      throw 'Output recovery requires an exact interrupted batch ID and a reviewed stopped-process-tree reference; it admits no writer.'
+    }
+  } elseif ($PlannedBytes -le 0 -or $RecoveryBatchId -or $RecoveryReference -or ($ManagedPackageWriter -and -not $RunBatch)) {
+    throw 'Output admission requires a positive byte allowance; recovery is a separate operation.'
+  }
   $ownership = Get-Item -LiteralPath (Join-Path $repo '.git') -Force
   if (-not $ownership.PSIsContainer -or ($ownership.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
     throw 'Admit output against the primary checkout so worktrees share one allocation.'
@@ -232,7 +243,7 @@ if ($Mode -eq 'AdmitOutput') {
     if ($relative.Equals($allocation, $comparison)) { throw 'Name a specific output inside the allocated directory.' }
     $nearest = $null
     for ($path = $Output; -not $path.Equals($repo, $comparison); $path = [IO.Path]::GetDirectoryName($path)) {
-      $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+      $item = Get-MIROutputItem $path
       if ($null -ne $item) {
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Output path contains a reparse point.' }
         if (-not $path.Equals($Output, $comparison) -and -not $item.PSIsContainer) { throw "Output parent is not a directory: $path" }
@@ -262,16 +273,122 @@ if ($Mode -eq 'AdmitOutput') {
   }
 
   $lock = $null
+  $finishedBatch = $false
+  $batchId = $null
+  function Get-MIROutputLeasePath([string]$Id, [string]$Suffix) {
+    return Join-Path $ownership.FullName "mir-development-output-$Id.$Suffix"
+  }
+  function Get-MIROutputItem([string]$Path) {
+    try { return Get-Item -LiteralPath $Path -Force -ErrorAction Stop }
+    catch [System.Management.Automation.ItemNotFoundException] { return $null }
+  }
+  function Confirm-MIROutputReceiptFile([string]$Path) {
+    $item = Get-MIROutputItem $Path
+    if ($null -ne $item -and ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+      throw "Output ownership receipt is unavailable: $Path"
+    }
+    return $item
+  }
+  function Read-MIROutputWriter([string]$Id) {
+    $path = Get-MIROutputLeasePath $Id 'writer.json'
+    $entry = Confirm-MIROutputReceiptFile $path
+    if (-not $entry) { return $null }
+    if ($entry.Length -gt 4096) { throw 'Interrupted writer receipt is unreadable.' }
+    $writer = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable
+    if ($writer.batch_id -cne $Id -or $writer.kind -cne 'MIRDevelopmentOutputWriterV1' -or
+        $writer.pid -isnot [long] -or $writer.pid -le 0 -or $writer.pid -gt [int]::MaxValue -or $writer.terminal -isnot [bool]) {
+      throw 'Interrupted writer receipt does not identify the previous output batch.'
+    }
+    return $writer
+  }
+  function Clear-MIROutputBatch([string]$Id) {
+    # The caller holds the same exclusive lock and has established that this
+    # synchronous writer cannot write again. Clear only its ownership metadata.
+    foreach ($suffix in @('pending.json','writer.json','writer.tmp','revoked.json')) {
+      $path = Get-MIROutputLeasePath $Id $suffix
+      if (Confirm-MIROutputReceiptFile $path) { [IO.File]::Delete($path) }
+    }
+    $lock.SetLength(0); $lock.Flush($true)
+  }
   try {
-    if ($RunBatch) {
-      $lockPath = Join-Path $ownership.FullName 'mir-development-output.lock'
-      if (Test-Path -LiteralPath $lockPath) {
-        $item = Get-Item -LiteralPath $lockPath -Force
-        if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-          throw 'Output admission lock is unavailable.'
+    $lockPath = Join-Path $ownership.FullName 'mir-development-output.lock'
+    $null = Confirm-MIROutputReceiptFile $lockPath
+    $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
+    if ($lock.Length) {
+      if ($lock.Length -gt 4096) { throw 'Interrupted output ownership record is unreadable; preserve it for reviewed recovery.' }
+      $reader = [IO.StreamReader]::new($lock, [Text.Encoding]::UTF8, $false, 1024, $true)
+      try { $previous = $reader.ReadToEnd() | ConvertFrom-Json -AsHashtable } finally { $reader.Dispose() }
+      if ($previous.kind -cne 'MIRDevelopmentOutputBatchV1' -or $previous.batch_id -cnotmatch '^[0-9a-f]{32}$' -or
+          $previous.allocation -cnotin @('build','dist')) { throw 'Interrupted output ownership record is invalid; preserve it for reviewed recovery.' }
+      foreach ($field in @('current_bytes','planned_bytes','reserved_bytes','allocation_bytes','minimum_free_bytes','controller_pid')) {
+        if (-not $previous.ContainsKey($field) -or $previous[$field] -isnot [long] -or $previous[$field] -lt 0) {
+          throw "[mir-output-lease-bounds] Invalid or missing $field in interrupted output ownership record; preserve it for reviewed recovery."
         }
       }
-      $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
+      if ($previous.planned_bytes -le 0 -or $previous.allocation_bytes -le 0 -or $previous.minimum_free_bytes -le 0 -or
+          $previous.controller_pid -le 0 -or ($IsLinux -and [string]::IsNullOrWhiteSpace($previous.mount_identity))) {
+        throw 'Interrupted output ownership record lacks its original admission bounds.'
+      }
+      $pendingPath = Get-MIROutputLeasePath $previous.batch_id 'pending.json'
+      $writer = Read-MIROutputWriter $previous.batch_id
+      $terminal = $null -ne $writer -and $writer.terminal
+      if ($Mode -eq 'RecoverOutput' -and ($RecoveryBatchId -cne $previous.batch_id -or $kind -cne $previous.allocation)) {
+        throw 'Output recovery does not identify the interrupted allocation and batch.'
+      }
+      if (-not $terminal) {
+        if ($Mode -ne 'RecoverOutput') {
+          throw "[mir-output-owner-unresolved] Interrupted output batch $($previous.batch_id) has no terminal writer receipt; establish stopped-process-tree custody before recovery."
+        }
+        if (Confirm-MIROutputReceiptFile $pendingPath) {
+          # The delayed package callback and recovery contend for this same
+          # pending body. If the writer wins, do not clear its claim.
+          try { [IO.File]::Move($pendingPath, (Get-MIROutputLeasePath $previous.batch_id 'revoked.json')) }
+          catch { if (Confirm-MIROutputReceiptFile $pendingPath) { throw } }
+        }
+        # The writer may have claimed just before our pending-path check.
+        # Its PID is registered before the atomic claim, never afterwards.
+        $writer = Read-MIROutputWriter $previous.batch_id
+        $terminal = $null -ne $writer -and $writer.terminal
+        if ($writer -and -not $terminal) {
+          $absent = $false
+          try { $null = Get-Process -Id $writer.pid -ErrorAction Stop }
+          catch {
+            if ($_.FullyQualifiedErrorId -cne 'NoProcessFoundForGivenId,Microsoft.PowerShell.Commands.GetProcessCommand') { throw }
+            $absent = $true
+          }
+          if (-not $absent) { throw "[mir-output-owner-live] Interrupted output writer $($writer.pid) may still be running." }
+        }
+      }
+      $previousDirectory = Join-Path $repo $previous.allocation
+      $previousItem = Get-MIROutputItem $previousDirectory
+      if ($previousItem -and (-not $previousItem.PSIsContainer -or ($previousItem.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+        throw 'Interrupted output allocation is no longer a direct directory.'
+      }
+      $previousMount = if (Test-Path -LiteralPath $previousDirectory -PathType Container) { $previousDirectory } else { $repo }
+      if ($IsLinux -and (Get-MIROutputMount $previousMount) -cne $previous.mount_identity) { throw 'Interrupted output allocation mount changed.' }
+      $recoveryClock = [Diagnostics.Stopwatch]::StartNew()
+      $recovered = Get-MIRDevelopmentHealthBoundedDirectorySize -Root $previousDirectory -Stopwatch $recoveryClock -MaxMilliseconds ($MaxScanSeconds * 1000) -MaxEntries $MaxEntriesPerRoot
+      if (-not $recovered.complete -or $recovered.reparse_points_skipped) { throw '[mir-output-recovery-accounting] Interrupted output allocation cannot be completely accounted for.' }
+      $priorGrowth = [Math]::Max(0L, $recovered.bytes - $previous.current_bytes)
+      $priorDrive = if ($IsWindows) { [IO.Path]::GetPathRoot($previousDirectory) } else { $previousMount }
+      $priorFree = [IO.DriveInfo]::new($priorDrive).AvailableFreeSpace
+      $withinPrior = $priorGrowth -le $previous.planned_bytes -and
+        ([decimal]$recovered.bytes + $previous.reserved_bytes) -le $previous.allocation_bytes -and
+        $priorFree -ge ([decimal]$previous.reserved_bytes + $previous.minimum_free_bytes)
+      $recovery = [pscustomobject]@{kind='MIRDevelopmentOutputRecoveryV1'; batch_id=$previous.batch_id; allocation=$previous.allocation;
+        current_bytes=$recovered.bytes; growth_bytes=$priorGrowth; free_bytes=$priorFree; within_previous_allowance=$withinPrior; reconciled=$false;
+        planned_bytes=$previous.planned_bytes; reserved_bytes=$previous.reserved_bytes; allocation_bytes=$previous.allocation_bytes;
+        terminal_writer_receipt=$terminal; recovery_reference=$RecoveryReference}
+      if (-not $withinPrior -and $Mode -ne 'RecoverOutput') {
+        if ($AsJson) { $recovery | ConvertTo-Json -Compress } else { $recovery }
+        throw "[mir-output-recovery-overrun] Interrupted output batch $($previous.batch_id) exceeded its previous admission. Review the retained output before recovery."
+      }
+      Clear-MIROutputBatch $previous.batch_id
+      $recovery.reconciled = $true
+      if ($AsJson) { $recovery | ConvertTo-Json -Compress } else { $recovery }
+      if ($Mode -eq 'RecoverOutput') { return }
+    } elseif ($Mode -eq 'RecoverOutput') {
+      throw 'No interrupted output batch to recover.'
     }
     $admittedMount = Confirm-MIROutputLocations
     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -290,6 +407,21 @@ if ($Mode -eq 'AdmitOutput') {
       reserved_bytes=$OutstandingBytes; current_bytes=$usage.bytes; allocation_bytes=$allocation; free_bytes=$available }
     if ($AsJson) { $admission | ConvertTo-Json -Compress } else { $admission }
     if ($RunBatch) {
+      if ($ManagedPackageWriter) {
+        $batchId = [guid]::NewGuid().ToString('N')
+        $batch = @{kind='MIRDevelopmentOutputBatchV1'; batch_id=$batchId; allocation=$kind; mount_identity=$admittedMount;
+          controller_pid=[long]$PID; current_bytes=[long]$usage.bytes; planned_bytes=$PlannedBytes; reserved_bytes=$OutstandingBytes;
+          allocation_bytes=[long]$allocation; minimum_free_bytes=[long]($MinimumFreeMiB * 1MB)}
+        $bytes = [Text.Encoding]::UTF8.GetBytes(($batch | ConvertTo-Json -Compress))
+        $lock.Position = 0; $lock.Write($bytes, 0, $bytes.Length); $lock.Flush($true)
+        $pending = [IO.File]::Open((Get-MIROutputLeasePath $batchId 'pending.json'), 'CreateNew', 'Write', 'None')
+        try {
+          $body = [Text.Encoding]::UTF8.GetBytes((@{kind='MIRDevelopmentOutputPendingV1'; batch_id=$batchId} | ConvertTo-Json -Compress))
+          $pending.Write($body, 0, $body.Length); $pending.Flush($true)
+        } finally { $pending.Dispose() }
+        $previousBatchEnvironment = [Environment]::GetEnvironmentVariable('MIR_DEVELOPMENT_OUTPUT_BATCH_ID')
+        [Environment]::SetEnvironmentVariable('MIR_DEVELOPMENT_OUTPUT_BATCH_ID', $batchId)
+      }
       $batchError = $null
       $batchCompleted = $false
       try {
@@ -297,14 +429,24 @@ if ($Mode -eq 'AdmitOutput') {
         $batchCompleted = $true
       } catch { $batchError = $_ }
       finally {
+        if ($ManagedPackageWriter) {
+          [Environment]::SetEnvironmentVariable('MIR_DEVELOPMENT_OUTPUT_BATCH_ID', $previousBatchEnvironment)
+          $writer = Read-MIROutputWriter $batchId
+          if (-not $writer -or -not $writer.terminal) { throw 'Managed package writer did not establish terminal ownership; retain the interrupted batch for recovery.' }
+        }
         $clock.Restart()
         $after = Get-MIRDevelopmentHealthBoundedDirectorySize -Root $directory -Stopwatch $clock -MaxMilliseconds ($MaxScanSeconds * 1000) -MaxEntries $MaxEntriesPerRoot
         $closeoutError = $null
         $growth = [Math]::Max(0L, $after.bytes - $usage.bytes)
         $freeAfter = [IO.DriveInfo]::new($drivePath).AvailableFreeSpace
+        $locationsStable = $false
         try {
           if ((Confirm-MIROutputLocations) -cne $admittedMount) { throw 'Output mount changed after admission.' }
+          $locationsStable = $true
         } catch { $closeoutError = $_.Exception.Message }
+        if ($ManagedPackageWriter -and $locationsStable -and $after.complete -and -not $after.reparse_points_skipped) {
+          $finishedBatch = $true
+        }
         if (-not $after.complete -or $after.reparse_points_skipped) {
           $closeoutError = "Output closeout could not account for the allocated directory ($($after.limit))."
         } elseif ($growth -gt $PlannedBytes -or ([decimal]$after.bytes + $OutstandingBytes) -gt $allocation -or
@@ -322,7 +464,9 @@ if ($Mode -eq 'AdmitOutput') {
       if ($batchError) { throw $batchError }
     }
   } finally {
-    if ($null -ne $lock) { $lock.Dispose() }
+    if ($null -ne $lock) {
+      try { if ($finishedBatch) { Clear-MIROutputBatch $batchId } } finally { $lock.Dispose() }
+    }
   }
   return
 }

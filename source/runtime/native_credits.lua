@@ -383,12 +383,20 @@ end
 -- A missing declaration is optional only when both signed holders are absent,
 -- the generic main carries no effect for this recipe, and no saved record can
 -- represent paid work.
-local function inspect_fixed_credit(force, descriptor, expected, record)
+local function inspect_fixed_credit(force, descriptor, expected, record, witnessed_empty)
   local technologies = force and force.technologies
   local main = technologies and technologies[descriptor.main_id]
   local positive = technologies and technologies[descriptor.positive_id]
   local negative = technologies and technologies[descriptor.negative_id]
   if expected == nil then
+    -- An authenticated predecessor can establish complete empty ownership
+    -- before the engine drops the optional recipe and all three identities.
+    -- Neither an offset of zero nor a missing scalar alone establishes that.
+    if witnessed_empty and record and record.offset == 0 and technologies ~= nil
+        and positive == nil and negative == nil and main == nil
+        and prototypes and prototypes.recipe and prototypes.recipe[descriptor.recipe] == nil then
+      return nil, nil, true
+    end
     -- A fixed row can be optional because its recipe was not present when
     -- this package was constructed.  The unrelated authored main may still
     -- exist, but it must not carry this recipe's effect and neither signed
@@ -456,21 +464,23 @@ local function fixed_failure_detail(force, descriptor, expected, rejection)
     .. " observed_main=" .. scalar(rejection and rejection.main) .. "]"
 end
 
-local function fixed_observations(force)
+local function fixed_observations(force, witnessed_empty)
   local scalars = fixed_credit_scalars()
   local records = records_for(force, false)
   validate_records(records)
-  local out = {}
+  local out, retire = {}, {}
   for _, descriptor in ipairs(DESCRIPTORS) do
     if not descriptor.collected then
       local expected = scalars[descriptor.recipe]
-      local observation, rejection = inspect_fixed_credit(force, descriptor, expected,
-        records and records[descriptor.recipe])
+      local record = records and records[descriptor.recipe]
+      local observation, rejection, retirement = inspect_fixed_credit(force, descriptor, expected, record,
+        witnessed_empty and witnessed_empty[descriptor.recipe] == true)
       if rejection then error(fixed_failure_detail(force, descriptor, expected, rejection), 3) end
       if observation then out[#out + 1] = observation end
+      if retirement then retire[#retire + 1] = {recipe=descriptor.recipe, record=record, included=record.included} end
     end
   end
-  return out
+  return out, retire
 end
 
 -- A native infinite carrier has a uint32 level and represents zero at level
@@ -1149,11 +1159,24 @@ function M.needs_research_events() return pending_active end
 -- Observe every fixed carrier before a lifecycle caller changes a force, its
 -- storage or a carrier flag.  The returned observations are passed unchanged
 -- to the later bounded reconciliation; this is a preflight, not a rollback.
-function M.preflight_fixed_credits(selected_force)
+function M.preflight_fixed_credits(selected_force, removal)
   local plans, forces = {}, selected_force and {[selected_force.index]=selected_force} or game and game.forces or {}
   for _, force in pairs(forces) do
     if valid_force(force) then
-      plans[force.index] = {force=force, observations=fixed_observations(force)}
+      local empty = removal and removal.forces[force.index]
+      if removal then
+        if type(empty) ~= "table" or getmetatable(empty) ~= nil then family_failure("fixed-credit preparation force set differs") end
+        for recipe, value in pairs(empty) do
+          if FIXED_BY_RECIPE[recipe] == nil or value ~= true then family_failure("invalid fixed-credit preparation row") end
+        end
+      end
+      local observations, retire = fixed_observations(force, empty)
+      plans[force.index] = {force=force, observations=observations, retire=retire}
+    end
+  end
+  if removal then
+    for index in pairs(removal.forces) do
+      if plans[index] == nil then family_failure("fixed-credit preparation force set differs") end
     end
   end
   return plans
@@ -1200,7 +1223,9 @@ end
 
 function M.preflight_family_transition(event, fresh, selected_force, prepared_source, recipe_transfers)
   local current = existing_state()
-  local context, plans = legacy_family_context(event), {fixed_credits=M.preflight_fixed_credits(selected_force)}
+  local removal = not fresh and not selected_force and checkpoint.read_fixed_credit_removal(event, target) or nil
+  local context, plans = legacy_family_context(event), {
+    fixed_credits=M.preflight_fixed_credits(selected_force, removal), fixed_removal=removal}
   local phase = q114_reader and q114_reader.q114_phase()
   if current and current.q114_handoff then
     if phase ~= "current" or fresh or selected_force or recipe_transfers or prepared_source then
@@ -1837,12 +1862,45 @@ function M.on_init(plans)
   apply_family_plans(plans)
 end
 
+-- Re-observe the exact absence and ledger identity after other lifecycle
+-- operations. Validate every retirement before deleting any record.
+local function verify_fixed_removals(plans, event)
+  if not plans.fixed_removal then return end
+  local saved = checkpoint.read_fixed_credit_removal(event, target)
+  if not saved or saved.tick ~= plans.fixed_removal.tick or saved.mir ~= plans.fixed_removal.mir
+      or saved.was_paused ~= plans.fixed_removal.was_paused then family_failure("stale fixed-credit removal preparation") end
+  local current = M.preflight_fixed_credits(nil, saved)
+  for index, plan in pairs(plans.fixed_credits) do
+    local observed = current[index]
+    if not observed or observed.force ~= plan.force or #observed.retire ~= #plan.retire then
+      family_failure("fixed-credit retirement changed during configuration")
+    end
+    for i, row in ipairs(plan.retire) do
+      local actual = observed.retire[i]
+      if actual.recipe ~= row.recipe or actual.record ~= row.record or actual.included ~= row.included then
+        family_failure("fixed-credit retirement record changed during configuration")
+      end
+    end
+  end
+  for index in pairs(current) do
+    if not plans.fixed_credits[index] then family_failure("fixed-credit retirement force set changed") end
+  end
+end
+
 function M.on_configuration_changed(event, plans)
   plans = plans or M.preflight_family_transition(event)
   require_current_family_plans(plans)
   revalidate_q114_transition(plans)
+  verify_fixed_removals(plans, event)
   reconcile_all(plans.galore_baselines, plans.fixed_credits)
   apply_family_plans(plans)
+  if plans.fixed_removal then
+    verify_fixed_removals(plans, event)
+    for _, plan in pairs(plans.fixed_credits) do
+      local records = records_for(plan.force, false)
+      for _, row in ipairs(plan.retire) do records[row.recipe] = nil end
+    end
+  end
 end
 
 function M.preflight_force_created(event)

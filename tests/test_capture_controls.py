@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -227,7 +228,7 @@ def prototype_capture_declared_input_guard_cases() -> dict:
         "$profileDefinition -EngineIdentity $engineIdentity -ArchiveHashes "
         "$archiveHashes -ErrorPrefix 'mir5-prototype-capture'"
     )
-    if source.count(guard) != 1:
+    if source[:offset].count(guard) != 1:
         raise AssertionError("prototype capture declared-input assertion is missing or ambiguous")
 
     with tempfile.TemporaryDirectory(prefix="mir5-prototype-capture-preflight-") as temp:
@@ -1034,6 +1035,117 @@ def loaded_selection_launch_cases(*, remove_coverage: bool = False) -> dict:
 
 
 class CaptureControlTests(unittest.TestCase):
+    def test_external_prototype_capture_charges_remaining_growth_and_shared_mount(self):
+        source = str(PROTOTYPE_CAPTURE).replace("'", "''")
+        script = r"""
+$tokens=$null;$errors=$null
+$ast=[Management.Automation.Language.Parser]::ParseFile('__SOURCE__',[ref]$tokens,[ref]$errors)
+if($errors.Count){throw 'Capture source does not parse'}
+foreach($name in @('Assert-MIR5PrototypeCapture','Assert-MIR5PrototypeCaptureExternalStagingAllowance')){
+  $definitions=@($ast.FindAll({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name},$true))
+  if($definitions.Count -ne 1){throw "One real staging admission helper required: $name"}
+  Invoke-Expression $definitions[0].Extent.Text
+}
+$cases=@(
+  @{name='exact remaining';control=6MB;library=6MB;archive=1MB;mount=55;device='8:3'},
+  @{name='control used growth';control=(6MB+1);library=6MB;archive=1MB;mount=55;device='8:3'},
+  @{name='library used growth';control=6MB;library=(6MB+1);archive=1MB;mount=55;device='8:3'},
+  @{name='different mount';control=0;library=0;archive=1MB;mount=56;device='8:3'},
+  @{name='different device';control=0;library=0;archive=1MB;mount=55;device='8:4'},
+  @{name='empty archive';control=0;library=0;archive=0;mount=55;device='8:3'}
+)
+$results=@(foreach($case in $cases){
+  $observation=[pscustomobject]@{roots=@(
+    [pscustomobject]@{role='control';mount_id=55;device='8:3';peak_new_bytes=8MB;used_new_bytes=$case.control},
+    [pscustomobject]@{role='library';mount_id=$case.mount;device=$case.device;peak_new_bytes=8MB;used_new_bytes=$case.library}
+  )}
+  $errorText=$null
+  try { Assert-MIR5PrototypeCaptureExternalStagingAllowance -Observation $observation -ArchiveBytes $case.archive }
+  catch {$errorText=$_.Exception.Message}
+  [ordered]@{name=$case.name;error=$errorText}
+})
+ConvertTo-Json -InputObject $results -Depth 4 -Compress
+""".replace("__SOURCE__", source)
+        result = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", script],
+                                cwd=ROOT, capture_output=True, text=True, check=True)
+        rows = {row["name"]: row["error"] for row in json.loads(result.stdout)}
+        self.assertIsNone(rows["exact remaining"])
+        self.assertIn("remaining control allocation", rows["control used growth"])
+        self.assertIn("remaining library allocation", rows["library used growth"])
+        self.assertIn("matching control and library mounts", rows["different mount"])
+        self.assertIn("matching control and library mounts", rows["different device"])
+        self.assertIn("remaining control allocation", rows["empty archive"])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux bound storage required")
+    def test_external_prototype_capture_admits_before_staging_and_restores_failed_selection(self):
+        import pwd
+
+        with tempfile.TemporaryDirectory(prefix="mir-capture-external-", dir=ROOT.parent) as directory:
+            root = Path(directory)
+            engine = root / "engine/bin/x64/factorio"
+            engine.parent.mkdir(parents=True)
+            engine.write_bytes(b"host-only engine identity; never executed")
+            base = root / "engine/data/base"
+            base.mkdir(parents=True)
+            (base / "info.json").write_text(json.dumps({"name": "base", "version": "2.1.23", "dependencies": []}))
+            library = root / "library"
+            library.mkdir()
+            name = "more-infinite-research_5.0.21047"
+            candidate = root / (name + ".zip")
+            with zipfile.ZipFile(candidate, "w") as archive:
+                archive.writestr(name + "/info.json", json.dumps({"name": "more-infinite-research", "version": "5.0.21047", "factorio_version": "2.1", "dependencies": ["base", "missing-provider"]}))
+            original = candidate.read_bytes()
+            profile = root / "profile.json"
+            profile.write_text(json.dumps({"mods": [{"name": "base", "version": "2.1.23", "enabled": True}]}))
+            output = ROOT / "build/tmp" / root.name
+            missing_plan = root / "absent-storage.json"
+            command = [
+                "pwsh", "-NoProfile", "-NonInteractive", "-File", str(PROTOTYPE_CAPTURE),
+                "-ArchiveLibrary", str(library), "-FactorioBin", str(engine), "-ProfilePath", str(profile),
+                "-OutputRoot", str(output), "-MIRArchive", str(candidate), "-ExpectedMIRArchiveSha256",
+                hashlib.sha256(original).hexdigest().upper(), "-StageExternalMIRArchive",
+                "-ExpectedPeakMemoryMiB", "64",
+            ]
+            def invoke(plan, sha256):
+                return subprocess.run(command + ["-LinuxStoragePlanPath", str(plan), "-LinuxStoragePlanSha256", sha256],
+                                      cwd=ROOT, capture_output=True, text=True, timeout=60)
+            result = invoke(missing_plan, "0" * 64)
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn("absent-storage.json", result.stdout + result.stderr)
+            self.assertFalse(output.exists())
+            self.assertEqual([], list(library.iterdir()))
+            self.assertEqual(original, candidate.read_bytes())
+            mount = json.loads(subprocess.check_output(["findmnt", "--json", "--target", str(ROOT), "--output", "ID,MAJ:MIN,TARGET,FSTYPE"], text=True))["filesystems"][0]
+            if mount["fstype"] != "ext4":
+                self.skipTest("staged activation requires an ext4 control root")
+            data = root / "capture-data"
+            plan = root / "storage.json"
+            plan.write_text(json.dumps({"schema": 1, "execution_account": pwd.getpwuid(os.getuid()).pw_name,
+                "roots": [{"role": role, "path": str(path), "mount_id": int(mount["id"]), "device": mount["maj:min"],
+                           "mount_point": mount["target"], "filesystem_type": mount["fstype"],
+                           "peak_new_bytes": 8 * 1024**2, "reserve_bytes": 1024**2}
+                          for role, path in (("control", output), ("data", data), ("library", library))]}))
+            try:
+                result = invoke(plan, hashlib.sha256(plan.read_bytes()).hexdigest().upper())
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("[mir-library-dependency-missing]", result.stdout + result.stderr)
+                receipt = json.loads((data / "result.json").read_bytes())
+                self.assertEqual("failed", receipt["status"])
+                self.assertEqual([], receipt["process_runs"])
+                self.assertTrue(receipt["library_controls_restored"])
+                self.assertEqual("completed", receipt["external_archive_restoration"]["state"])
+                for field in ("external_archive_storage_before_copy", "external_archive_storage_after_lease"):
+                    self.assertEqual({"control", "data", "library"}, {row["role"] for row in receipt[field]["roots"]})
+                    self.assertTrue(all(row["used_new_bytes"] <= row["peak_new_bytes"] for row in receipt[field]["roots"]))
+                self.assertEqual(original, candidate.read_bytes())
+                self.assertEqual(original, (output / "archive-lease" / candidate.name).read_bytes())
+                self.assertFalse((library / candidate.name).exists())
+                self.assertFalse((library / ".mir-active-profile.json").exists())
+                self.assertFalse((library / ".mir-library-preview-archive.json").exists())
+            finally:
+                if output.exists():
+                    shutil.rmtree(output)
+
     def test_broad_native_receipts_preserve_failures_and_data_only_scope(self):
         payload = (ROOT / "spec/evidence/broad-ecosystem-f210-b2-native-receipts.json.gz").read_bytes()
         self.assertEqual(hashlib.sha256(payload).hexdigest().upper(),

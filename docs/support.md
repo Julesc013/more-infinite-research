@@ -115,6 +115,12 @@ Keep the original save. After a successful upgrade, use the new save, generated 
 
 An upgrade from MIR 4.7.21003 may refuse an unverified add-on predecessor because a changed technology definition can conceal old paid work. Do not remove the add-on to force the upgrade. Use the untouched original, exact saved mod archives, synchronized official Space Age mods and its original Factorio 2.1 patch. The [local one-command preparation](development.md#upgrade-a-mir-47-space-age-save-in-one-command) uses the release's tools, corrected ZIP and checksum to prepare and upgrade a separate copy. Keep the original and generated helper; check the worker price, earned cargo, active/parked work and queue before adopting the successor. Keep the helper through outstanding work. This is a witnessed route, not assurance of an unprepared direct load or an arbitrary changed-selection transition.
 
+### Removing Space Age from a MIR5 save
+
+If removing Space Age fails with `MIR-FIXED-CREDIT` and `required-fixed-credit-absent`, restore the original save with Space Age and the old mod versions enabled. The mod cannot tell from the replaced research alone whether the vanished identity was empty or had earned or unfinished work. Do not remove more mods or discard research to force a load.
+
+MIR 5.0.48 supplies a [local preparation procedure](development.md#prepare-an-empty-fixed-credit-space-age-removal) for the named Factorio 2.0.77 route. It successfully preserved unrelated research and handled removal and re-addition when the disappearing fixed-credit identities were entirely uninvested. The matching development test also passed removing the helper after re-addition, and refused a separate save with actual paid research. Use 5.0.48 or a later release that includes the correction and its matching helper; keep the original save. After a successful return, save a separate copy and check its retained research after disabling only the helper. Invested or unknown histories remain refused, and arbitrary DLC combinations are not qualified. [Tested scope](progress.md#prepared-fixed-credit-removal-and-native-space-age-return)
+
 ### Preparing a BobTech Space Age save
 
 If an upgrade stops with `MIR-Q114-PREPARE`, restore the untouched earlier MIR 5 save. The corrected Science productivity continuation adds the Advanced Logistic Science Pack to the new research price. Previously queued or parked levels must retain their original twelve-pack price and already-earned bonuses; do not discard them or change the original settings to force a direct load.

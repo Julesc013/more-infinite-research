@@ -221,11 +221,32 @@ try{
       if($GovernedSplitChild){
         # Exercise the existing actor, not its later mock: real POSIX session,
         # control working directory/TEMP, external data captures and cleanup.
+        # The admitted data root is absent, as in a fresh dispatcher packet.
+        Assert-Storage (@(Get-ChildItem -LiteralPath $external -Force).Count -eq 0) 'fresh-data-root-empty'
+        [IO.Directory]::Delete($external)
         $plan | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $planPath
         $context=New-MIRNativeProbeResourceContext -RepoRoot $RepoRoot -OutputRoot $controlRoot -ExpectedPeakMemoryMiB 128 -MaxNewOutputMiB 4 -UseExactOutputRoot -LinuxStoragePlanPath $planPath -LinuxStoragePlanSha256 (Get-FileHash -LiteralPath $planPath).Hash -LibraryRoot $LinuxLibraryRoot
         $payload=Join-Path $context.root 'split-child.bin'
+        Assert-Storage (-not (Test-Path -LiteralPath $external)) 'admission-does-not-create-data-root'
+        Refuses-Storage {Invoke-MIR441MonitoredProcess -FilePath $python -Arguments @('-I','-B','-c','import sys; open(sys.argv[1], "xb").close()',$payload) -WorkRoot $controlRoot -Policy $context.policy -LedgerPath (Join-Path $external 'refused.jsonl') -StdoutPath (Join-Path $controlRoot 'outside.log') -EstimatedPeakBytes 1MB -ExpectedPeakMemoryBytes 128MB -TimeoutSeconds 30} '[mir-linux-storage-output-path]'
+        Assert-Storage (-not (Test-Path -LiteralPath $external) -and -not (Test-Path -LiteralPath (Join-Path $controlRoot 'outside.log'))) 'refused-capture-creates-no-data-or-child-output'
+        [IO.Directory]::CreateDirectory($external)|Out-Null
+        $opposingCapture=Join-Path $external 'must-not-open.stdout'
+        foreach($kind in @('directory','fifo')){
+          $badLedger=Join-Path $external ('bad-ledger-'+$kind)
+          if($kind -ceq 'directory'){[IO.Directory]::CreateDirectory($badLedger)|Out-Null}
+          else{& $python -I -B -c 'import os, sys; os.mkfifo(sys.argv[1])' $badLedger;Assert-Storage ($LASTEXITCODE -eq 0) 'create-bad-ledger-fifo'}
+          try{
+            Refuses-Storage {Invoke-MIR441MonitoredProcess -FilePath $python -Arguments @('-I','-B','-c','import sys; open(sys.argv[1], "xb").close()',$payload) -WorkRoot $controlRoot -Policy $context.policy -LedgerPath $badLedger -StdoutPath $opposingCapture -EstimatedPeakBytes 1MB -ExpectedPeakMemoryBytes 128MB -TimeoutSeconds 30} '[mir441-resource-output-leaf]'
+            Assert-Storage (-not (Test-Path -LiteralPath $payload) -and -not (Test-Path -LiteralPath $opposingCapture)) "bad-ledger-$kind-before-child-and-capture"
+          }finally{
+            if($kind -ceq 'directory'){[IO.Directory]::Delete($badLedger)}else{[IO.File]::Delete($badLedger)}
+          }
+        }
+        [IO.Directory]::Delete($external)
         $actor=@'
 import json, os, socket, stat, sys, time
+assert all(os.path.isfile(path) for path in sys.argv[2:]), "capture handles not reserved before child"
 with open(sys.argv[1], "xb") as output:
     output.write(b"Z" * 65536)
 cwd, temp = os.getcwd(), os.environ["TMPDIR"]
@@ -240,7 +261,7 @@ with socket.socket(socket.AF_UNIX) as listener:
 print(json.dumps({"cwd": cwd, "temp": temp, "pid": os.getpid(), "session": os.getsid(0),
                   "has_socket": has_socket, "has_pipe": has_pipe}))
 '@
-        $run=Invoke-MIRNativeProbeProcess -Context $context -FilePath (Get-Command python3 -ErrorAction Stop).Source -Arguments @('-I','-B','-c',$actor,$payload) -TimeoutSeconds 30
+        $run=Invoke-MIRNativeProbeProcess -Context $context -FilePath $python -Arguments @('-I','-B','-c',$actor,$payload,(Join-Path $external 'process-1.stdout.txt'),(Join-Path $external 'process-1.stderr.txt'),(Join-Path $external 'process-1.resources.jsonl')) -TimeoutSeconds 30
         $witness=Get-Content -LiteralPath $run.stdout -Raw | ConvertFrom-Json
         Assert-Storage ($run.result.passed -and $run.result.exit_code -eq 0 -and $witness.cwd -ceq $controlRoot) 'governed-child-control-cwd'
         Assert-Storage ((Test-MIR441PathContained -Root $controlRoot -Path $witness.temp) -and -not (Test-Path -LiteralPath $witness.temp)) 'governed-child-owned-temp-cleanup'
@@ -281,6 +302,18 @@ print(json.dumps({"cwd": cwd, "temp": temp, "pid": os.getpid(), "session": os.ge
   $log=Join-Path $dataRoot 'process.stdout.txt'
   Assert-Storage ((Resolve-MIR441ProcessOutputPath -Policy $policy -Path $log) -ceq $log) 'data-output-composition'
   Refuses-Storage {Resolve-MIR441ProcessOutputPath -Policy $policy -Path (Join-Path $controlRoot 'escape.log')} '[mir-linux-storage-output-path]'
+  $missingParent=Join-Path $scratch 'missing-parent'
+  $pin.path=Join-Path $missingParent 'data'
+  try{
+    Refuses-Storage {Resolve-MIR441ProcessOutputPath -Policy $policy -Path (Join-Path $pin.path 'process.stdout.txt')} '[mir-linux-storage-data-parent-missing]'
+    Assert-Storage (-not (Test-Path -LiteralPath $missingParent)) 'missing-outside-data-parent-not-created'
+  }finally{$pin.path=$dataRoot}
+  $captureLink=Join-Path $dataRoot 'linked-capture'
+  New-Item -ItemType $(if($IsWindows){'Junction'}else{'SymbolicLink'}) -Path $captureLink -Target $controlRoot | Out-Null
+  try{
+    Refuses-Storage {Resolve-MIR441ProcessOutputPath -Policy $policy -Path (Join-Path $captureLink 'escape.log')} '[mir-linux-storage-reparse]'
+    Assert-Storage (-not (Test-Path -LiteralPath (Join-Path $controlRoot 'escape.log'))) 'linked-capture-no-write'
+  }finally{[IO.Directory]::Delete($captureLink)}
   $script:storageTestMount.mount_id=99L
   Refuses-Storage {Resolve-MIR441ProcessOutputPath -Policy $policy -Path $log} '[mir-linux-storage-mount-changed]'
   $script:storageTestMount.mount_id=42L;$script:storageTestMount.device='8:1'

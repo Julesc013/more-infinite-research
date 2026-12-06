@@ -5,6 +5,8 @@ from pathlib import Path
 import sys
 import unittest
 
+from lifecycle_world import build_lifecycle_world
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # Independent names of the six optional extensions of shared Base research.
@@ -488,11 +490,8 @@ class ContinuationOwnershipTests(unittest.TestCase):
         ''')
 
     def test_finite_research_speed_native_callback_order_preflights_before_writes(self):
-        import test_lifecycle as fixture
-        fixture.LuaRuntime = LuaRuntime
-        harness = fixture.LifecycleTests()
-        harness.setUp()
-        harness.lua.execute('''
+        lua = build_lifecycle_world(LuaRuntime, source_root=ROOT / "source")
+        lua.execute('''
           for _,legacy in ipairs({true,false})do
             local seven=technology("research-speed-7",7,false);seven.researched=true
             local eight=technology("research-speed-8",10,true);eight.saved_progress=.27
@@ -734,11 +733,8 @@ class ContinuationOwnershipTests(unittest.TestCase):
         ''')
 
     def test_unqualified_finite_provider_changes_refuse_before_mir_state_writes(self):
-        import test_lifecycle as fixture
-        fixture.LuaRuntime = LuaRuntime
-        harness = fixture.LifecycleTests()
-        harness.setUp()
-        harness.lua.execute('''
+        lua = build_lifecycle_world(LuaRuntime, source_root=ROOT / "source")
+        lua.execute('''
           local world=force(1,{}, {},nil,nil)
           for _, provider in ipairs({{"Muria","1.8.5"},{"Electronic_Locomotives","4.0.2"}}) do
             local name, version = provider[1], provider[2]

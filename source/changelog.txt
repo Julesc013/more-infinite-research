@@ -1,4 +1,16 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.48
+Date: 2026-12-06
+
+  Bugfixes:
+
+    - Factorio 2.0 and 2.1: reveal Research Library settings and diagnostics export results without manual scrolling.
+    - Factorio 2.0: support witnessed removal and re-addition of Space Age when disappearing fixed-credit research is entirely
+      uninvested; preserve unrelated research.
+    - Factorio 2.0 and 2.1: validate the complete parked worker-storage provider archive before restoring research.
+    - Explain the local preparation route for affected fixed-credit saves; invested or unknown missing research remains refused.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.47
 Date: 2026-12-06
 

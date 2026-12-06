@@ -1,37 +1,41 @@
 # One governed process tree owns a loopback host and two graphical clients.
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='Run')]
 param(
-  [Parameter(Mandatory)][string]$ArchiveLibrary,
+  [Parameter(Mandatory,ParameterSetName='Run')][string]$ArchiveLibrary,
   [Parameter(Mandatory)][string]$FactorioBin,
   [Parameter(Mandatory)][string]$ProfilePath,
-  [Parameter(Mandatory)][string[]]$FixtureSources,
+  [Parameter(Mandatory,ParameterSetName='Run')][string[]]$FixtureSources,
   [Parameter(Mandatory)][ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedMIRArchiveSha256,
-  [Parameter(Mandatory)][string]$OutputRoot,
+  [Parameter(Mandatory,ParameterSetName='Run')][string]$OutputRoot,
+  # Evaluate the existing paired Browser admission against exact profile and
+  # engine inputs before any output, library activation or native launch.
+  [Parameter(Mandatory,ParameterSetName='ValidateSelection')][switch]$ValidateSelectionOnly,
   [ValidateSet('library-multiplayer','library-paired-browser','scripted-effects-multiplayer')][string]$FixtureCase='library-multiplayer',
   # The lower value admits only the bounded functional F200/F210 Library
   # sessions.  Its F210 use is conservative admission, not a measured peak.
   # Other multiplayer fixtures retain the existing 8 GiB process-tree ceiling.
   [ValidateSet(7168,8192)][int]$SessionExpectedPeakMemoryMiB=8192,
-  [switch]$CollectProcessMemoryObservations,
-  [switch]$CollectProcessLifetimePeaks,
-  [string]$CalibrationRestartSave,
-  [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$CalibrationRestartSha256,
+  [Parameter(ParameterSetName='Run')][switch]$CollectProcessMemoryObservations,
+  [Parameter(ParameterSetName='Run')][switch]$CollectProcessLifetimePeaks,
+  [Parameter(ParameterSetName='Run')][string]$CalibrationRestartSave,
+  [Parameter(ParameterSetName='Run')][ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$CalibrationRestartSha256,
   # This is an environment-only stop after the fixture's real 120-tick
   # two-client predicate.  It is deliberately opt-in so the qualified Library
   # session continues to use its original profile, identities and GUI path.
-  [switch]$StandaloneIdentityDiscovery,
+  [Parameter(ParameterSetName='Run')][switch]$StandaloneIdentityDiscovery,
   # The current Linux route receives two already-composed, hash-bound display
   # plans.  This wrapper does not own global host-idle/campaign admission or
   # create a second governor; the governed session owns their lifetime.
-  [System.Collections.IDictionary]$LinuxPrivateDisplays,
+  [Parameter(ParameterSetName='Run')][System.Collections.IDictionary]$LinuxPrivateDisplays,
   # Bind the two sequential stages to separate write roots and budgets.
-  [string]$LinuxSessionStoragePlanPath,
-  [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$LinuxSessionStoragePlanSha256,
-  [string]$LinuxPreparationStoragePlanPath,
-  [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$LinuxPreparationStoragePlanSha256,
+  [Parameter(ParameterSetName='Run')][string]$LinuxSessionStoragePlanPath,
+  [Parameter(ParameterSetName='Run')][ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$LinuxSessionStoragePlanSha256,
+  [Parameter(ParameterSetName='Run')][string]$LinuxPreparationStoragePlanPath,
+  [Parameter(ParameterSetName='Run')][ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$LinuxPreparationStoragePlanSha256,
   # Validate the complete current Linux composition without creating a world,
   # starting a display, activating a client, or claiming a seed result.
-  [switch]$ComposeOnly,
+  [Parameter(ParameterSetName='Run')][switch]$ComposeOnly,
+  [Parameter(ParameterSetName='Run')][AllowNull()][IO.FileStream]$LibraryLock=$null,
   [string]$RepoRoot=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 )
 $ErrorActionPreference='Stop'
@@ -422,14 +426,17 @@ function Assert-MultiplayerFixtureSelection {
   $archives=$Selection['archive_sha256'];$observer='mir-fixture-mir5-active-mods-observer_0.1.0.zip'
   $allowedArchives=@($observer)+@($target.optional_archives)
   Assert-Session ($archives.Contains($observer) -and $archives[$observer] -ceq $target.observer_sha256) 'multiplayer fixture observer archive differs'
-  if($target.Contains('mir_archive_sha256')){
+  $registryBoundMIR=$target.Contains('mir_archive_sha256')
+  # Paired Browser's older unregistered profiles still bind their declared
+  # archive to the caller's expected hash. Apply the same rule on both paths.
+  if($registryBoundMIR -or ($FixtureCase -ceq 'library-paired-browser' -and $PSBoundParameters.ContainsKey('ExpectedMIRArchiveSha256'))){
     $mirArchive='more-infinite-research_'+$target.mir+'.zip'
     $selectedHash=$archives[$mirArchive]
-    Assert-Session ($selectedHash -is [string] -and $selectedHash -cmatch '^[A-F0-9]{64}$' -and @($target.mir_archive_sha256) -ccontains $selectedHash) 'multiplayer fixture MIR archive differs'
+    Assert-Session ($selectedHash -is [string] -and $selectedHash -cmatch '^[A-F0-9]{64}$' -and (-not $registryBoundMIR -or @($target.mir_archive_sha256) -ccontains $selectedHash)) 'multiplayer fixture MIR archive differs'
     if($PSBoundParameters.ContainsKey('ExpectedMIRArchiveSha256')){
       Assert-Session ($ExpectedMIRArchiveSha256 -cmatch '^[A-Fa-f0-9]{64}$' -and $ExpectedMIRArchiveSha256.ToUpperInvariant() -ceq $selectedHash) 'multiplayer fixture expected MIR archive differs'
     }
-    $target.mir_archive_sha256=$selectedHash
+    if($registryBoundMIR){$target.mir_archive_sha256=$selectedHash}
   }
   if($target.Contains('session_expected_peak_memory_mib')){
     Assert-Session ($Selection.Contains('session_expected_peak_memory_mib') -and ($Selection['session_expected_peak_memory_mib'] -is [int] -or $Selection['session_expected_peak_memory_mib'] -is [long]) -and [int64]$Selection['session_expected_peak_memory_mib'] -eq [int64]$target.session_expected_peak_memory_mib) 'multiplayer fixture session admission differs'
@@ -899,6 +906,7 @@ function Invoke-MultiplayerFixturePreparation {
     [string]$LinuxStoragePlanPath,
     [string]$LinuxStoragePlanSha256,
     [string]$LinuxSessionDataRoot,
+    [AllowNull()][IO.FileStream]$LibraryLock=$null,
     [switch]$StandaloneIdentityDiscovery,
     $DiscoveryFixture,
     [scriptblock]$CreateOnlyInvoker
@@ -913,6 +921,7 @@ function Invoke-MultiplayerFixturePreparation {
       ExpectedMIRArchiveSha256=$ExpectedMIRArchiveSha256;ActiveModsObserver='mir-fixture-mir5-active-mods-observer'
       CaseName=$FixtureCase;OutputRoot=$PreparationRoot;CreateOnly=$true;ExpectedPeakMemoryMiB=4096;TimeoutSeconds=180;RepoRoot=$RepoRoot
     }
+    if($null-ne$LibraryLock){$nativeArguments.LibraryLock=$LibraryLock}
     $preparationDataRoot=$PreparationRoot
     if($LinuxStoragePlanPath){
       $nativeArguments.MaxNewOutputMiB=128
@@ -1070,10 +1079,35 @@ function New-MultiplayerSessionLayout {
   }
   return [pscustomobject]@{server_write=$serverWrite;server_config=$serverConfig;server_settings=$serverSettings;udp_ports=$udpPorts;server_port=$udpPorts[0];rcon_port=$rconPort;rcon_password=[guid]::NewGuid().ToString('D');clients=$clients}
 }
+if($ValidateSelectionOnly){
+  Assert-Session ($FixtureCase -ceq 'library-paired-browser') 'selection-only admission is limited to the paired Browser fixture'
+  $engine=(Resolve-Path -LiteralPath $FactorioBin).Path
+  $profile=(Resolve-Path -LiteralPath $ProfilePath).Path
+  $engineHash=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash.ToUpperInvariant()
+  $profileHash=(Get-FileHash -LiteralPath $profile -Algorithm SHA256).Hash.ToUpperInvariant()
+  $register=Join-Path $repo 'tests/fixtures/library-paired-browser/candidate-archives.lua'
+  $registerHash=(Get-FileHash -LiteralPath $register -Algorithm SHA256).Hash.ToUpperInvariant()
+  $selection=Get-Content -LiteralPath $profile -Raw|ConvertFrom-Json -AsHashtable
+  $target=Assert-MultiplayerFixtureSelection -Selection $selection -EngineSha256 $engineHash -FixtureCase $FixtureCase -ExpectedMIRArchiveSha256 $ExpectedMIRArchiveSha256 -SessionExpectedPeakMemoryMiB $SessionExpectedPeakMemoryMiB -RepoRoot $repo
+  Assert-Session ((Get-FileHash -LiteralPath $profile -Algorithm SHA256).Hash.ToUpperInvariant() -ceq $profileHash) 'selection profile changed during admission'
+  Assert-Session ((Get-FileHash -LiteralPath $register -Algorithm SHA256).Hash.ToUpperInvariant() -ceq $registerHash) 'candidate archive register changed during admission'
+  [pscustomobject][ordered]@{
+    kind='MIR5PairedBrowserSelectionValidationV1';status='validated-selection-only';case=$FixtureCase
+    controller_sha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToUpperInvariant();candidate_register_sha256=$registerHash
+    engine_sha256=$engineHash;profile_sha256=$profileHash;mir_version=$target.mir;mir_archive_sha256=$ExpectedMIRArchiveSha256.ToUpperInvariant()
+    paired_arm=$target.paired_arm;declared_archive_sha256=$selection.archive_sha256
+    native_processes=0;archive_bodies_verified=$false;release_qualification=$false
+  }
+  return
+}
 $output=Resolve-MIR441RecoveryScratchPath -Path $OutputRoot
 Assert-Session (-not(Test-Path -LiteralPath $output) -or @(Get-ChildItem -LiteralPath $output -Force).Count -eq 0) 'output is not empty'
 $engine=(Resolve-Path -LiteralPath $FactorioBin).Path
 $library=(Resolve-Path -LiteralPath $ArchiveLibrary).Path
+if($null-ne$LibraryLock){
+  Assert-Session (-not $StandaloneIdentityDiscovery) 'standalone identity discovery owns its archive separately'
+  Assert-MIRBorrowedLibraryLock -Lock $LibraryLock -LockPath (Join-Path $library '.mir-library.lock')
+}
 $templateProfile=(Resolve-Path -LiteralPath $ProfilePath).Path
 $profile=$templateProfile
 $selection=Get-Content -LiteralPath $profile -Raw|ConvertFrom-Json -AsHashtable
@@ -1203,7 +1237,8 @@ if($ComposeOnly){
   Assert-MIRDirectLibraryStartupDeclaredInputs -ProfileDefinition $selection -EngineIdentity $engineIdentity -ArchiveHashes $actualHashes -ErrorPrefix 'mir5-multiplayer-compose'
   $layout=New-MultiplayerSessionLayout -Context $resources -EngineData $engineData -Target $target -StandaloneClientNames:$false
   $writeStoragePolicy=if($resources.PSObject.Properties['policy']){$resources.policy}else{$null}
-  $leasePath=Join-Path $library '.mir-library.lock';$lease=[IO.File]::Open($leasePath,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+  $ownsLease=$null-eq$LibraryLock
+  $lease=if($ownsLease){[IO.File]::Open((Join-Path $library '.mir-library.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}else{$LibraryLock}
   $record=$null;$activation=$null
   try{
     try{
@@ -1230,12 +1265,12 @@ if($ComposeOnly){
         if($null-ne$record){$record.library_control_restoration=$restoration}
       }
     }
-  }finally{$lease.Dispose()}
+  }finally{if($ownsLease){$lease.Dispose()}}
   Assert-Session ($null-ne$record) 'ComposeOnly did not reach a zero-native composition record'
   $record.process_runs=@($resources.runs.ToArray());Write-MIRNativeProbeResult -Context $resources -Record $record
   exit 0
 }
-$preparationResult=Invoke-MultiplayerFixturePreparation -ArchiveLibrary $library -FactorioBin $engine -ProfilePath $profile -FixtureSources $fixtureSourcesForRun -ExpectedMIRArchiveSha256 $ExpectedMIRArchiveSha256 -FixtureCase $FixtureCase -PreparationRoot $preparation -RepoRoot $repo -StandaloneIdentityDiscovery:$StandaloneIdentityDiscovery -DiscoveryFixture $discoveryFixture @preparationStorageArguments
+$preparationResult=Invoke-MultiplayerFixturePreparation -ArchiveLibrary $library -FactorioBin $engine -ProfilePath $profile -FixtureSources $fixtureSourcesForRun -ExpectedMIRArchiveSha256 $ExpectedMIRArchiveSha256 -FixtureCase $FixtureCase -PreparationRoot $preparation -RepoRoot $repo -StandaloneIdentityDiscovery:$StandaloneIdentityDiscovery -DiscoveryFixture $discoveryFixture -LibraryLock $LibraryLock @preparationStorageArguments
 $prepared=$preparationResult.prepared;$seed=[string]$preparationResult.seed;$discoveryInstall=$preparationResult.install
 $record=[ordered]@{
   kind=$(if($StandaloneIdentityDiscovery){'MIR5StandaloneIdentityDiscoveryNativeResultV1'}else{switch($FixtureCase){'library-multiplayer'{'MIR5LibraryMultiplayerNativeResultV1'};'library-paired-browser'{'MIR5LibraryPairedBrowserNativeResultV1'};default{'MIR5ScriptedEffectsMultiplayerNativeResultV1'}}});case=$FixtureCase;status='started';source_head=$prepared.source_head
@@ -1255,7 +1290,7 @@ try {
   $hashes=@{};foreach($entry in $selection.archive_sha256.GetEnumerator()){$hashes[$entry.Key]=$entry.Value}
   $hashes[[IO.Path]::GetFileName([string]$prepared.mir_archive.path)]=$ExpectedMIRArchiveSha256.ToUpperInvariant()
   foreach($fixture in $prepared.fixtures){$hashes[[IO.Path]::GetFileName([string]$fixture.archive)]=$fixture.sha256}
-  $activation=Start-MIRLibraryActivation -LibraryDirectory $library -EngineDataDirectory $engineData -ProfilePath $profile -ArchiveHashes $hashes -SettingsMode Defaults
+  $activation=Start-MIRLibraryActivation -LibraryDirectory $library -EngineDataDirectory $engineData -ProfilePath $profile -ArchiveHashes $hashes -SettingsMode Defaults -LibraryLock $LibraryLock
   Add-MIRNativeProbeLibraryActivation -Context $resources -Activation $activation
   # Validate the entire fixed launch set before starting the governed tree.
   Assert-MIRLibraryLaunch -Activation $activation -FactorioBin $engine -WriteStoragePolicy $resources.policy -Arguments @('--config',$serverConfig,'--mod-directory',$library,'--disable-audio','--no-log-rotation','--start-server',$seed,'--server-settings',$serverSettings,'--bind','127.0.0.1','--port',[string]$serverPort,'--rcon-bind',('127.0.0.1:'+ $rconPort),'--rcon-password',$rconPassword)

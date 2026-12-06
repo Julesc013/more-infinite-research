@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import errno
+import base64
+import hashlib
 import importlib.util
 import json
 import os
@@ -428,6 +430,131 @@ try {{
             process.stdin.close()
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux setsid and procfs")
+    def test_measured_child_receipts_bind_real_exit_rss_and_preserve_exit_status(self) -> None:
+        target = (
+            "import json, os, resource, sys\n"
+            "from pathlib import Path\n"
+            "buffer = bytearray(16 * 1024 * 1024)\n"
+            "for offset in range(0, len(buffer), 4096): buffer[offset] = 1\n"
+            "fields = Path('/proc/self/stat').read_text().rsplit(')', 1)[1].split()\n"
+            "print(json.dumps({'pid': os.getpid(), 'session_id': os.getsid(0), "
+            "'start_ticks': int(fields[19]), 'max_rss_bytes': "
+            "resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024}), flush=True)\n"
+            "if sys.argv[1] == 'signal': os.kill(os.getpid(), 15)\n"
+            "sys.exit(int(sys.argv[1]))\n"
+        )
+        for exit_status, termination_signal in ((0, 0), (7, 0), (143, 15)):
+            with self.subTest(exit_status=exit_status), tempfile.TemporaryDirectory(prefix="mir-linux-rss-", dir=ROOT / "build" / "tmp") as directory:
+                root = Path(directory)
+                receipt, child_path, exit_path = (root / name for name in ("launch.json", "launch.child.json", "launch.exit.json"))
+                process = subprocess.Popen(
+                    [sys.executable, "-I", str(LAUNCHER), "--receipt", str(receipt), "--measure-child", "--",
+                     sys.executable, "-I", "-c", target, "signal" if termination_signal else str(exit_status)],
+                    cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                )
+                try:
+                    deadline = time.monotonic() + 5
+                    while not receipt.exists() and time.monotonic() < deadline:
+                        time.sleep(0.01)
+                    self.assertTrue(receipt.exists())
+                    launch = json.loads(receipt.read_text())
+                    self.assertEqual(process.pid, launch["pid"])
+                    self.assertFalse(child_path.exists())
+                    self.assertFalse(exit_path.exists())
+                    process.stdin.write((json.dumps(dict(launch, kind="MIR441LinuxNativeAckV1")) + "\n").encode())
+                    process.stdin.flush()
+                    stdout, stderr = process.communicate(timeout=10)
+                    self.assertEqual(exit_status, process.returncode, stderr)
+                    actual = json.loads(stdout)
+                    child, result = (json.loads(path.read_text()) for path in (child_path, exit_path))
+                    self.assertEqual("MIR441LinuxMeasuredChildV1", child["kind"])
+                    self.assertEqual("MIR441LinuxMeasuredChildExitV1", result["kind"])
+                    self.assertEqual(launch["pid"], child["root_pid"])
+                    self.assertEqual(launch["start_ticks"], child["root_start_ticks"])
+                    self.assertEqual(launch["session_id"], child["session_id"])
+                    self.assertNotEqual(child["root_pid"], child["child_pid"])
+                    self.assertEqual(actual["pid"], child["child_pid"])
+                    self.assertEqual(actual["start_ticks"], child["child_start_ticks"])
+                    self.assertEqual(actual["session_id"], child["session_id"])
+                    for field in child.keys() - {"kind"}:
+                        self.assertEqual(child[field], result[field])
+                    self.assertEqual(exit_status, result["exit_status"])
+                    self.assertEqual(termination_signal, result["termination_signal"])
+                    self.assertGreaterEqual(result["maximum_rss_bytes"], actual["max_rss_bytes"])
+                    self.assertGreaterEqual(actual["max_rss_bytes"], 16 * 1024 * 1024)
+                finally:
+                    if process.poll() is None:
+                        try:
+                            os.killpg(process.pid, 9)
+                        except ProcessLookupError:
+                            process.kill()
+                        process.communicate(timeout=5)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux setsid and procfs")
+    def test_measured_child_exec_failure_does_not_publish_rss(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="mir-linux-rss-exec-failure-", dir=ROOT / "build" / "tmp") as directory:
+            root = Path(directory)
+            receipt = root / "launch.json"
+            process = subprocess.Popen(
+                [sys.executable, "-I", str(LAUNCHER), "--receipt", str(receipt), "--measure-child", "--", str(root / "absent-executable")],
+                cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            try:
+                deadline = time.monotonic() + 5
+                while not receipt.exists() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(receipt.exists())
+                launch = json.loads(receipt.read_text())
+                stdout, stderr = process.communicate((json.dumps(dict(launch, kind="MIR441LinuxNativeAckV1")) + "\n").encode(), timeout=5)
+                self.assertEqual(125, process.returncode, (stdout, stderr))
+                self.assertTrue((root / "launch.child.json").exists())
+                self.assertFalse((root / "launch.exit.json").exists())
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.communicate(timeout=5)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux O_NOFOLLOW and atomic receipt publication")
+    def test_failed_receipt_fsync_retires_only_owned_temporary(self) -> None:
+        launcher = load_observation_module("mir_linux_native_launch_receipt_test", LAUNCHER)
+        with tempfile.TemporaryDirectory(prefix="mir-linux-receipt-fsync-", dir=ROOT / "build" / "tmp") as directory:
+            root = Path(directory)
+            protected = root / "protected"
+            protected.write_bytes(b"unchanged")
+            with mock.patch.object(launcher.os, "fsync", side_effect=OSError("injected receipt failure")):
+                with self.assertRaises(OSError):
+                    launcher.write_exclusive_json(root / "receipt.json", {"kind": "test"})
+            self.assertEqual([protected], list(root.iterdir()))
+            self.assertEqual(b"unchanged", protected.read_bytes())
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux setsid and procfs")
+    def test_measured_child_refuses_occupied_receipt_before_target_executes(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="mir-linux-rss-refusal-", dir=ROOT / "build" / "tmp") as directory:
+            root = Path(directory)
+            receipt, occupied, marker = (root / name for name in ("launch.json", "launch.exit.json", "executed"))
+            occupied.write_bytes(b"protected original")
+            process = subprocess.Popen(
+                [sys.executable, "-I", str(LAUNCHER), "--receipt", str(receipt), "--measure-child", "--",
+                 sys.executable, "-I", "-c", "from pathlib import Path; import sys; Path(sys.argv[1]).touch()", str(marker)],
+                cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            try:
+                deadline = time.monotonic() + 5
+                while not receipt.exists() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(receipt.exists())
+                launch = json.loads(receipt.read_text())
+                stdout, stderr = process.communicate((json.dumps(dict(launch, kind="MIR441LinuxNativeAckV1")) + "\n").encode(), timeout=5)
+                self.assertEqual(125, process.returncode, (stdout, stderr))
+                self.assertFalse(marker.exists())
+                self.assertFalse((root / "launch.child.json").exists())
+                self.assertEqual(b"protected original", occupied.read_bytes())
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.communicate(timeout=5)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux setsid and procfs")
     def test_real_linux_launcher_never_executes_without_a_matching_ack(self) -> None:
         for mode in ("absent", "wrong-identity", "malformed", "matching-file-only"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory(prefix="mir-linux-ack-", dir=ROOT / "build" / "tmp") as directory:
@@ -465,6 +592,91 @@ try {{
                     if process.poll() is None:
                         process.kill()
                         process.communicate(timeout=5)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux procfs, cgroup v2, and pwsh")
+    def test_native_probe_measured_child_keeps_exact_rss_and_samples_the_child(self) -> None:
+        pwsh, sleep = shutil.which("pwsh"), shutil.which("sleep")
+        if pwsh is None or sleep is None:
+            self.skipTest("PowerShell or a harmless native executable is unavailable")
+        run_root = ROOT / "build" / "tmp" / f"linux-probe-rss-{uuid.uuid4().hex}"
+        harness = run_root.with_suffix(".ps1")
+        target = Path(sleep).resolve()
+        validation = ROOT / "tools" / "lib" / "validation"
+        script = rf"""
+$ErrorActionPreference='Stop'
+Set-StrictMode -Version Latest
+. '{(validation / "NativeProbeResources.ps1").as_posix()}'
+. '{(validation / "OwnedProcessMemorySampler.ps1").as_posix()}'
+$ctx=New-MIRNativeProbeResourceContext -RepoRoot '{ROOT.as_posix()}' -OutputRoot '{run_root.as_posix()}' -ExpectedPeakMemoryMiB 64 -MaxNewOutputMiB 16 -UseExactOutputRoot
+$script:sampler=New-MIROwnedProcessMemorySampler -Context benchmark -ExpectedSlots @([pscustomobject]@{{phase='benchmark';role='factorio'}}) -LinuxPrivateMemory
+$script:registration=$null
+$sample={{param($event)
+  if($event.natural_exit){{throw 'sample exit'}}
+  if($null-eq$script:registration){{$script:registration=Register-MIROwnedProcessMemoryProcess -Sampler $script:sampler -Phase benchmark -Role factorio -Process $event.process}}
+  Add-MIROwnedProcessMemorySample -Sampler $script:sampler
+}}
+$exit={{param($event)
+  if(-not$event.natural_exit-or$null-eq$script:registration-or$event.pid-ne$script:registration.pid){{throw 'exit identity'}}
+  Complete-MIROwnedProcessMemoryProcess -Sampler $script:sampler -Registration $script:registration -NaturalExit
+}}
+$run=Invoke-MIRNativeProbeFactorioProcess -Context $ctx -FilePath '{target.as_posix()}' -Arguments @('2') -TimeoutSeconds 20 -SampleMilliseconds 250 -OwnedProcessSampleCallback $sample -OwnedProcessExitCallback $exit -LinuxMeasureChildRss
+$memory=Get-MIROwnedProcessMemoryObservationReceipt -Sampler $script:sampler
+$m=$run.result.measured_child_rss
+$ledger=@(Get-Content -LiteralPath $run.ledger|ForEach-Object{{$_|ConvertFrom-Json -AsHashtable}}|Where-Object{{$_.Contains('phase')-and$_['phase']-ceq'completed'}})
+if($ledger.Count-ne1){{throw 'completed ledger cardinality'}}
+$lines=@('Private_Clean: 3 kB','Private_Dirty: 5 kB','Swap: 7 kB','Rss: 10 kB')
+$parsed=ConvertFrom-MIRLinuxOwnedPrivateMemory -Lines $lines -IncludeRss
+$legacy=ConvertFrom-MIRLinuxOwnedPrivateMemory -Lines $lines
+$opposing=0
+foreach($badLines in @(@{{lines=$lines[0..2]}},@{{lines=$lines+@('Rss: 9 kB')}},@{{lines=$lines[0..2]+@('Rss: unknown kB')}})){{
+  try{{ConvertFrom-MIRLinuxOwnedPrivateMemory -Lines $badLines.lines -IncludeRss|Out-Null}}catch{{$opposing++}}
+}}
+$identity=[pscustomobject]@{{pid=$m.child.record.root_pid;start_ticks=$m.child.record.root_start_ticks;session_id=$m.child.record.session_id}}
+$bad=$m.exit.record|ConvertTo-Json -Compress|ConvertFrom-Json
+$bad.maximum_rss_bytes=0
+$opponent=Join-Path $ctx.root 'opponent.json'
+[IO.File]::WriteAllText($opponent,($bad|ConvertTo-Json -Compress))
+$refused=$false;try{{Read-MIR441LinuxMeasuredChildReceipt -Path $opponent -RootIdentity $identity -ChildIdentity $m.child.record -ExitCode 0|Out-Null}}catch{{$refused=$_.Exception.Message-ceq'[mir441-resource-linux-measured-child-receipt]'}}
+[pscustomobject]@{{status=$run.status;measurement=$m;ledger=$ledger[0].measured_child_rss;memory=$memory;parsed=$parsed;legacy=$legacy;opposing=$opposing;malformed_refused=$refused}}|ConvertTo-Json -Depth 25 -Compress
+"""
+        harness.write_text(script, encoding="utf-8")
+        self.addCleanup(lambda: harness.unlink(missing_ok=True))
+        self.addCleanup(lambda: shutil.rmtree(run_root, ignore_errors=True))
+        completed = subprocess.run([pwsh, "-NoProfile", "-File", str(harness)], cwd=ROOT, check=False, capture_output=True, text=True, timeout=45)
+        self.assertEqual(0, completed.returncode, completed.stdout + completed.stderr)
+        result = json.loads(completed.stdout)
+        self.assertEqual("passed", result["status"])
+        self.assertTrue(result["malformed_refused"])
+        measured = result["measurement"]
+        self.assertEqual(measured, result["ledger"])
+        self.assertEqual({"resident": 8192, "swap": 7168, "rss": 10240}, result["parsed"])
+        self.assertEqual({"resident": 8192, "swap": 7168}, result["legacy"])
+        self.assertEqual(3, result["opposing"])
+        self.assertEqual("linux-wait4-child-ru_maxrss", measured["measurement"])
+        self.assertEqual(target.as_posix(), measured["executable"])
+        for name in ("child", "exit"):
+            receipt = measured[name]
+            raw = base64.b64decode(receipt["raw_base64"], validate=True)
+            self.assertEqual(receipt["sha256"], hashlib.sha256(raw).hexdigest().upper())
+            self.assertEqual(receipt["record"], json.loads(raw))
+        child, terminal = measured["child"]["record"], measured["exit"]["record"]
+        self.assertNotEqual(child["root_pid"], child["child_pid"])
+        self.assertEqual(child["child_pid"], terminal["child_pid"])
+        self.assertEqual(child["child_start_ticks"], terminal["child_start_ticks"])
+        self.assertEqual(0, terminal["exit_status"])
+        self.assertGreater(terminal["maximum_rss_bytes"], 0)
+        memory = result["memory"]
+        self.assertEqual("complete-observation", memory["status"])
+        self.assertEqual("smaps_rollup_private_resident_plus_swap", memory["sampled_private_measure"])
+        self.assertEqual("smaps_rollup_Rss", memory["sampled_rss_diagnostic_measure"])
+        self.assertGreaterEqual(len(memory["observations"]), 1)
+        self.assertGreaterEqual(measured["sample_callbacks"], len(memory["observations"]))
+        for row in memory["observations"]:
+            self.assertEqual(child["child_pid"], row["pid"])
+            self.assertEqual(row["private_bytes"], row["private_resident_bytes"] + row["private_swap_bytes"])
+            self.assertGreater(row["smaps_rss_bytes"], 0)
+            self.assertEqual(0, row["smaps_rss_bytes"] % 1024)
+        self.assertFalse(list(run_root.glob("temp-*")))
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux procfs, cgroup v2, and pwsh")
     def test_real_linux_production_monitor_stops_an_orphaned_session_child(self) -> None:
@@ -1046,14 +1258,10 @@ function Assert-MIR441ResourceAdmission {{
   $script:admissionBytes.Add($EstimatedPeakBytes)
   return ($snapshot | Select-Object *)
 }}
-function Write-MIR441Json {{
-  param($Value,[string]$Path,[switch]$Append)
-  # The real caller supplies the append-only writer. This host-only monitor
-  # control owns no receipt and only observes its admission calls.
-}}
 try {{
   $result=Invoke-MIR441MonitoredProcess -FilePath '{Path(pwsh).as_posix()}' -Arguments @('-NoProfile','-Command','Start-Sleep -Milliseconds 350; exit 0') -WorkRoot $runRoot -LedgerPath $ledger -Policy ([pscustomobject]@{{}}) -EstimatedPeakBytes 16MB -ExpectedPeakMemoryBytes 1GB -TimeoutSeconds 20
-  [pscustomobject]@{{status=$result.status;admissions=@($script:admissionBytes)}} | ConvertTo-Json -Compress
+  $records=@(Get-Content -LiteralPath $ledger | ForEach-Object {{$_ | ConvertFrom-Json}})
+  [pscustomobject]@{{status=$result.status;admissions=@($script:admissionBytes);ledger=$records}} | ConvertTo-Json -Depth 30 -Compress
 }} finally {{
   if(Test-Path -LiteralPath $runRoot) {{ Remove-Item -LiteralPath $runRoot -Recurse -Force }}
 }}
@@ -1072,6 +1280,9 @@ try {{
         self.assertEqual("passed", result["status"])
         self.assertGreaterEqual(len(result["admissions"]), 3)
         self.assertEqual([16 * 1024 * 1024] * 3, result["admissions"][:3])
+        self.assertTrue(any(row.get("process", {}).get("phase") == "running" for row in result["ledger"]))
+        self.assertEqual("completed", result["ledger"][-1]["phase"])
+        self.assertEqual(0, result["ledger"][-1]["exit_code"])
 
 
 if __name__ == "__main__":

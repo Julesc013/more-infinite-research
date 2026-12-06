@@ -5,7 +5,10 @@ profiler action tokens against synthetic reader examples. They do not launch
 Factorio, measure native durations, or establish a timing/memory/native result.
 """
 import argparse
+import hashlib
 import json
+import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -561,6 +564,92 @@ class LibraryPairedBrowserFixtureTests(unittest.TestCase):
                 self.assertTrue(selected["ok"], selected["message"])
                 self.assertTrue(selected["raw"]["bool-setting"]["mir5-library-paired-browser-retained-refresh"]["default_value"])
                 self.assertEqual(selected["raw"]["string-setting"]["mir5-library-paired-browser-arm"]["default_value"], arm)
+
+    def test_selection_only_controller_rejects_stale_paired_archive_before_native_work(self):
+        # Exact historical registry bindings, independent of the controller's
+        # parsed target table. The engine hash is the sole controlled double;
+        # the actual CLI, profile bytes and registry checks execute normally.
+        engine_sha = "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3"
+        candidate_version = "5.0.20025"
+        candidate_sha = "B941F2E9C084DE3A3C61BE9AC89DDBE25C210E0FBCAE2A9662392D9B6115ECC1"
+        script = r'''
+          $ErrorActionPreference='Stop'
+          function Get-FileHash {
+            param([string]$LiteralPath,[string]$Algorithm='SHA256')
+            if($LiteralPath -ceq $env:MIR_TEST_ENGINE){return [pscustomobject]@{Hash=$env:MIR_TEST_ENGINE_SHA}}
+            Microsoft.PowerShell.Utility\Get-FileHash -LiteralPath $LiteralPath -Algorithm $Algorithm
+          }
+          try {
+            & $env:MIR_TEST_WRAPPER -ValidateSelectionOnly -FixtureCase library-paired-browser -FactorioBin $env:MIR_TEST_ENGINE -ProfilePath $env:MIR_TEST_PROFILE -ExpectedMIRArchiveSha256 $env:MIR_TEST_EXPECTED -RepoRoot $env:MIR_TEST_ROOT | ConvertTo-Json -Depth 8 -Compress
+          } catch {
+            # The exception message is the invariant, not PowerShell's
+            # terminal-width-dependent coloured/line-wrapped error view.
+            [Console]::Error.WriteLine($_.Exception.Message)
+            exit 1
+          }
+        '''
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            engine = root / "not-an-engine"
+            engine.write_bytes(b"controlled engine hash double; never executable")
+            profile_path = root / "profile.json"
+
+            def run(profile, expected, observed_engine=engine_sha):
+                profile_path.write_text(json.dumps(profile), encoding="utf-8")
+                return subprocess.run(["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
+                    text=True, capture_output=True, check=False, env=dict(os.environ,
+                        MIR_TEST_ENGINE=str(engine), MIR_TEST_ENGINE_SHA=observed_engine,
+                        MIR_TEST_WRAPPER=str(ROOT / "tools/Invoke-MultiplayerFixture.ps1"),
+                        MIR_TEST_PROFILE=str(profile_path), MIR_TEST_EXPECTED=expected, MIR_TEST_ROOT=str(ROOT)))
+
+            for arm, version, digest in (("published", ARMS["published"]["mir_version"], ARMS["published"]["archive"]),
+                                          ("mir5", candidate_version, candidate_sha)):
+                with self.subTest(arm=arm):
+                    profile = json.loads(ARMS[arm]["profile"].read_text(encoding="utf-8"))
+                    profile["kind"] = "mir5-library-paired-browser-linux-f200-native-selection"
+                    profile["engine"]["sha256"] = engine_sha
+                    mir = next(row for row in profile["mods"] if row["name"] == "more-infinite-research")
+                    profile["archive_sha256"].pop(f"more-infinite-research_{mir['version']}.zip")
+                    mir["version"] = version
+                    archive_name = f"more-infinite-research_{version}.zip"
+                    profile["archive_sha256"][archive_name] = digest
+                    result = run(profile, digest)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    receipt = json.loads(result.stdout)
+                    self.assertEqual((receipt["status"], receipt["paired_arm"], receipt["mir_version"], receipt["mir_archive_sha256"]),
+                                     ("validated-selection-only", arm, version, digest))
+                    self.assertEqual(receipt["profile_sha256"], hashlib.sha256(profile_path.read_bytes()).hexdigest().upper())
+                    self.assertEqual(receipt["engine_sha256"], engine_sha)
+                    self.assertEqual(receipt["controller_sha256"], hashlib.sha256((ROOT / "tools/Invoke-MultiplayerFixture.ps1").read_bytes()).hexdigest().upper())
+                    self.assertEqual(receipt["candidate_register_sha256"], hashlib.sha256((FIXTURE / "candidate-archives.lua").read_bytes()).hexdigest().upper())
+                    self.assertEqual(receipt["declared_archive_sha256"], profile["archive_sha256"])
+                    self.assertEqual(receipt["native_processes"], 0)
+                    self.assertFalse(receipt["archive_bodies_verified"])
+                    self.assertFalse(receipt["release_qualification"])
+                    # A stale register cannot be bypassed by matching the
+                    # expected argument to the same unregistered profile hash.
+                    profile["archive_sha256"][archive_name] = "A" * 64
+                    stale = run(profile, "A" * 64)
+                    self.assertNotEqual(stale.returncode, 0)
+                    self.assertIn("multiplayer fixture MIR archive differs", stale.stderr)
+                    profile["archive_sha256"][archive_name] = digest
+                    wrong_expected = run(profile, "A" * 64)
+                    self.assertNotEqual(wrong_expected.returncode, 0)
+                    self.assertIn("multiplayer fixture expected MIR archive differs", wrong_expected.stderr)
+                    wrong_engine = run(profile, digest, "A" * 64)
+                    self.assertNotEqual(wrong_engine.returncode, 0)
+                    self.assertIn("multiplayer fixture engine differs", wrong_engine.stderr)
+            # Legacy 5.0.20000 has no versioned register row. Its exact
+            # declared hash must still match the caller on the shared path.
+            legacy = json.loads(ARMS["mir5"]["profile"].read_text(encoding="utf-8"))
+            legacy_sha = ARMS["mir5"]["archive"]
+            accepted = run(legacy, legacy_sha, ENGINE_SHA)
+            self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
+            self.assertEqual(json.loads(accepted.stdout)["mir_archive_sha256"], legacy_sha)
+            refused = run(legacy, "A" * 64, ENGINE_SHA)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("multiplayer fixture expected MIR archive differs", refused.stderr)
+            self.assertEqual({item.name for item in root.iterdir()}, {engine.name, profile_path.name})
 
     def test_retained_refresh_has_exact_windows_32_iterations_and_unchanged_native_state(self):
         for arm in ARMS:

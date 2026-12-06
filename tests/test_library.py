@@ -1694,6 +1694,14 @@ class LibraryTests(unittest.TestCase):
               element.scroll_to_item = function(index, mode)
                 element.scrolled_to = {index = index, mode = mode}
               end
+              element.scroll_to_element = function(target)
+                assert(element.type == "scroll-pane" and target.valid)
+                local ancestor = target.parent
+                while ancestor and ancestor ~= element do ancestor = ancestor.parent end
+                assert(ancestor == element, "scroll target must belong to this page")
+                element.scrolled_to_element = target
+                element.scroll_to_element_calls = (element.scroll_to_element_calls or 0) + 1
+              end
               element.add_tab = function(tab, content)
                 element._tabs = element._tabs or {}
                 element._tabs[#element._tabs + 1] = {tab = tab, content = content}
@@ -6077,21 +6085,25 @@ class LibraryTests(unittest.TestCase):
           local content=root.mir_library_tabs.mir_library_settings_content
           local toolbar=content.mir_library_settings_toolbar
           local full=toolbar.mir_library_export_settings
-          assert(full and toolbar.mir_library_export_compact and #writes==0)
+          assert(full and toolbar.mir_library_export_compact and #writes==0 and not content.scrolled_to_element)
           library.on_gui_click({player_index=2,element=full})
-          assert(#writes==0)
+          assert(#writes==0 and not content.scrolled_to_element)
           library.on_gui_click({player_index=1,element=full})
           assert(#writes==1 and writes[1].index==1 and writes[1].append==false)
           local preview=content.mir_library_export_profile
           assert(preview.read_only and preview.text .. "\\n"==writes[1].data)
+          assert(content.scrolled_to_element==preview and content.scroll_to_element_calls==1,
+            "successful export must reveal its copyable result in the settings page")
           library.on_gui_click({player_index=1,element=toolbar.mir_library_export_compact})
           assert(#writes==2 and not preview.valid)
           assert(content.mir_library_export_profile.text .. "\\n"==writes[2].data)
           local compact_preview=content.mir_library_export_profile
+          assert(content.scrolled_to_element==compact_preview and content.scroll_to_element_calls==2)
           local writer=helpers.write_file
           helpers.write_file=function() error("disk denied") end
           library.on_gui_click({player_index=1,element=full})
           assert(#writes==2 and not compact_preview.valid and content.mir_library_export_profile==nil)
+          assert(content.scroll_to_element_calls==2, "failed export must not scroll")
           assert(messages[#messages]:find("export failed",1,true))
           helpers.write_file=writer
           local foreign_screen=gui_container(nil)
@@ -6103,13 +6115,24 @@ class LibraryTests(unittest.TestCase):
           assert(#writes==2)
           library.open(player,{tab="help"})
           local help=root.mir_library_tabs.mir_library_help_content
+          library.on_gui_click({player_index=1,element=debug_tools(help).mir_library_export_settings})
+          assert(#writes==3 and help.scrolled_to_element==debug_report(help).mir_library_export_profile
+            and help.scroll_to_element_calls==1)
           library.on_gui_click({player_index=1,element=debug_report(help).mir_library_export_diagnostics})
-          assert(#writes==4 and writes[3].index==1 and writes[4].index==1)
-          assert(writes[4].path=="more-infinite-research/mir.log")
+          assert(#writes==5 and writes[4].index==1 and writes[5].index==1)
+          assert(writes[5].path=="more-infinite-research/mir.log")
+          assert(help.scrolled_to_element==debug_report(help).mir_library_export_profile
+            and help.scroll_to_element_calls==2)
+          library.open(player,{tab="settings"})
+          helpers.encode_string=function() return string.rep("x",1048577) end
+          library.on_gui_click({player_index=1,element=full})
+          local file_only=content.mir_library_export_profile
+          assert(#writes==6 and file_only.type=="label" and content.scrolled_to_element==file_only
+            and content.scroll_to_element_calls==3, "file-only result must also be visible")
           assert(gear.level==before_level and gear.enabled==before_enabled and player.force.research_progress==before_progress)
           library.close(player)
           library.on_gui_click({player_index=1,element=full})
-          assert(#writes==4)
+          assert(#writes==6)
         ''')
 
 

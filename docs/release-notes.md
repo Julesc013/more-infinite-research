@@ -1,7 +1,7 @@
 ---
-title: "MIR 5.0.47 beta release notes"
+title: "MIR 5.0.48 beta release notes"
 status: current
-applies_to: "MIR 5.0.47 GitHub prerelease"
+applies_to: "MIR 5.0.48 GitHub prerelease"
 audience: player
 doc_type: reference
 owner: mir-maintainers
@@ -9,13 +9,13 @@ last_reviewed: 2026-12-06
 supersedes: []
 superseded_by: []
 source_of_truth_for:
-  - mir-547-release-notes
+  - mir-548-release-notes
 ---
 
-This beta extends the protected Space Age worker cargo upgrade route to Factorio 2.1.23 and corrects scripted worker research completion.
+This beta makes Research Library exports easier to use and improves safe handling of affected Space Age and worker cargo research transitions.
 
-- Factorio 2.0/2.1: fix the crash when Sandbox grants current worker cargo research by script.
-- Factorio 2.1: prepare affected MIR 4.7 Space Age saves under their original mod selection, then upgrade a separate copy with the same engine. The process preserves authenticated earned and unfinished research.
-- If a direct upgrade reports an unverified add-on predecessor, restore the untouched original and follow the [Space Age worker upgrade guide](https://github.com/Julesc013/more-infinite-research/blob/v5.0.47/docs/support.md#preparing-a-mir-47-space-age-worker-save). Do not discard the helper while transferred research remains outstanding.
+- Factorio 2.0/2.1: automatically reveal the copyable result of settings and diagnostics exports. The exported data is unchanged.
+- Factorio 2.0.77: safely prepare affected saves for Space Age removal and re-addition when the disappearing fixed-credit research is entirely uninvested. If removal reports `MIR-FIXED-CREDIT`, restore the untouched original and follow the [Space Age removal guide](https://github.com/Julesc013/more-infinite-research/blob/v5.0.48/docs/support.md#removing-space-age-from-a-mir5-save). Invested or unknown histories remain refused.
+- Factorio 2.0/2.1: validate the complete saved worker cargo provider record before resuming research, protecting unrelated technologies from an invalid restoration record.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.47/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.48/docs/support.md)

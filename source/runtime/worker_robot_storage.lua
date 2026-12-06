@@ -3803,7 +3803,7 @@ local function parked_provider_route_settings(saved, route)
   end
 end
 
-local function stale_parked_provider_checkpoint(route)
+local function parked_provider_checkpoint(route)
   local saved = storage[REMOVAL_KEY]
   if type(saved) ~= "table" or saved.schema ~= 2 or getmetatable(saved) ~= nil then
     recover_error("invalid parked provider research")
@@ -3875,7 +3875,7 @@ end
 -- when every row still refers to a force that no longer exists by either
 -- saved identity. The same reader protects ordinary provider resumption.
 local function stale_parked_provider_removal(route)
-  local saved, max_levels = stale_parked_provider_checkpoint(route)
+  local saved, max_levels = parked_provider_checkpoint(route)
   local names, rows = {}, 0
   for index in pairs(saved.forces) do
     if not integer(index) then recover_error("parked provider research has an invalid force index") end
@@ -3963,15 +3963,11 @@ local function cancel_provider_removal(before_apply)
 end
 
 local function resume_provider_queue(force, route, before_apply)
-  local saved = storage[REMOVAL_KEY]
-  local pending = saved.forces[force.index]
   retired_provider_current(nil, route)
-  parked_provider_route_settings(saved, route)
+  local saved, max_levels = parked_provider_checkpoint(route)
+  local pending = parked_provider_force(saved, max_levels, force.index)
   if pending.name ~= force.name then
     recover_error("parked provider research no longer matches its force or settings")
-  end
-  for name, version in pairs(saved.providers) do
-    if script.active_mods[name] ~= version then recover_error("parked provider version changed: " .. name) end
   end
   local live = snapshot(force, recovery.id)
   local frames = {}
@@ -3979,8 +3975,7 @@ local function resume_provider_queue(force, route, before_apply)
     local frame = snapshot(force, name, live)
     local observed = technology_values(frame)
     observed.enabled = previous.enabled
-    if frame.occurrences ~= 0 or not equal_plain(observed, previous)
-        or not equal_plain(provider_research_contract(name), saved.technologies[name]) then
+    if frame.occurrences ~= 0 or not equal_plain(observed, previous) then
       recover_error("parked provider research changed: " .. name)
     end
     frames[name] = frame

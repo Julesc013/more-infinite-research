@@ -249,6 +249,52 @@ class SaveModChecksumControls(unittest.TestCase):
         self.assertEqual(original, self.path.read_bytes())
         self.assertFalse(self.path.with_name("refused").exists())
 
+    def test_fixed_credit_removal_preparation_builds_only_for_the_exact_f200_source(self):
+        original = b"protected-fixed-credit-removal"
+        self.path.write_bytes(original)
+        versions = {
+            "base": "2.0.77", "elevated-rails": "2.0.77", "quality": "2.0.77", "space-age": "2.0.77",
+            "more-infinite-research": "5.1.20047", "editor": "0.1.0",
+        }
+
+        def proof(selection):
+            return {"engine": "2.0.77", "save_sha256": sha256(original).hexdigest(),
+                    "mods": {name: {"version": value, "data_checksum": index}
+                             for index, (name, value) in enumerate(selection.items(), 1)}}
+
+        output = self.path.with_name("fixed-credit-removal-helper")
+        with patch("build_worker_storage_preparation.inspect_save", return_value=proof(versions)):
+            result = build(self.path, None, output, verify_at_startup=True, fixed_credit_removal=True)
+        root = "mir-worker-storage-preparation_0.1.2"
+        with zipfile.ZipFile(result["archive"]) as package:
+            info = json.loads(package.read(f"{root}/info.json"))
+            self.assertEqual("2.0", info["factorio_version"])
+            self.assertCountEqual(info["dependencies"], [
+                "base = 2.0.77", "elevated-rails = 2.0.77", "quality = 2.0.77",
+                "more-infinite-research >= 5.1.20047", "? space-age = 2.0.77",
+            ])
+            self.assertIn(f"{root}/research/native_credit_definitions.lua", package.namelist())
+            self.assertEqual(b'log("[MIR fixed credit preparation] selected")\n', package.read(f"{root}/data.lua"))
+            self.assertIn(b"prepare-fixed-removal", package.read(f"{root}/control.lua"))
+            self.assertIn(b'["editor"] = "0.1.0"', package.read(f"{root}/profile.lua"))
+        refused = self.path.with_name("fixed-credit-removal-refused")
+        invalid = (
+            versions | {"more-infinite-research": "5.0.21047"},
+            versions | {"base": "2.0.76"},
+            versions | {"space-exploration": "0.7.57"},
+            versions | {"more-infinite-research": "5.65536.20047"},
+            {name: value for name, value in versions.items() if name != "space-age"},
+        )
+        for selection in invalid:
+            with self.subTest(selection=selection), patch("build_worker_storage_preparation.inspect_save",
+                    return_value=proof(selection)):
+                with self.assertRaisesRegex(ValueError, "exact MIR5 F200"):
+                    build(self.path, None, refused, verify_at_startup=True, fixed_credit_removal=True)
+        with self.assertRaisesRegex(ValueError, "cannot combine"):
+            build(self.path, None, refused, "1.5^L", verify_at_startup=True, fixed_credit_removal=True)
+        self.assertEqual(original, self.path.read_bytes())
+        self.assertFalse(refused.exists())
+
     def test_factorio_21_preparation_builder_pins_the_official_space_age_predecessor(self):
         official = ("base", "elevated-rails", "quality", "space-age", "recycler")
         witness_path = self.path.with_name("witness.json")

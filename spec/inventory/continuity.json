@@ -275,6 +275,16 @@
           "evidence": "docs/compatibility/README.md",
           "scope": "Automatic preview has no compiler-created identities and reports withheld structural fallbacks; inactive DLC artwork falls back safely while mir-use-installed-space-age-icons remains registered.",
           "evidence_revision": "64dc47502206e9055c7f9012d7937fe89d404b84"
+        },
+        {
+          "id": "named-residual-paid-cost-transition",
+          "source": [
+            "source/compatibility/native_owner_cost.lua",
+            "source/research/modern.lua",
+            "tests/fixtures/native-owner-fallback/transition-control.lua"
+          ],
+          "evidence": "docs/progress.md",
+          "scope": "Exact frozen 5.0.47 F210 on Factorio 2.1.23 with the unchanged unknown-polynomial native owner: same residual identity, original/changed base 4/8, actual source four-unit lab and target thirteen-unit lab, two active and one parked seeded units preserved at prices 10/15 and 4/8, earned +17%/+34%, unrelated 42% progress and queues, four cold processes and verified save/lease custody. This does not qualify changed-owner or unknown historical-price migration."
         }
       ],
       "test_subjects": [
@@ -292,7 +302,7 @@
       ],
       "native_owner_source_host_disposition_r02": {
         "evidence": "spec/evidence/historical-native-owner-current-disposition-aero-r01.json",
-        "scope": "Accepted1634 matching-route/cap custody,1637 independent-field tuning and1645 recognized-cost projection close those source/host gaps; original1636/b743/8d/e7-parent observations remain immutable, unsupported/unknown outcomes remain unresolved and all affected native paid-work/save qualification stays open.",
+        "scope": "Accepted1634 matching-route/cap custody,1637 independent-field tuning and1645 recognized-cost projection close those source/host gaps; original1636/b743/8d/e7-parent observations remain immutable, unsupported/unknown outcomes remain unresolved and other affected native paid-work/save qualification stays open; the named residual same-identity case has its separate current native record.",
         "status": "source-host-accepted-native-unverified"
       },
       "remaining_qualification": [
@@ -482,6 +492,17 @@
       "subject": "Earned-above-cap, queue/progress and foreign disablement",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "current-modern-base-cap-round-trip-20261206",
+          "source": [
+            "source/runtime/caps.lua",
+            "source/runtime/worker_robot_storage.lua"
+          ],
+          "evidence": [
+            "docs/progress.md#exact-current-base-cap-round-trip"
+          ],
+          "scope": "Exact current private F200/F210 source fcb76da / player ea2e2fde, Factorio 2.0.77 and 2.1.25, original protected Base sources at cap 3→2→3, ordinary lab continuation, earned 20→30% gear productivity, Stone Wall .25, eight cold loads and restored custody. Other cap owners and final version binding remain separate."
+        },
         {
           "id": "earned-cap-queue-and-foreign-rights",
           "source": [
@@ -687,6 +708,26 @@
           "id": "scripted-effects-startup-toggle",
           "evidence": "spec/evidence/scripted-effects-toggle-native-chain.json",
           "scope": "Exact F2002.0.77 Space Age three-stage enable/disable/re-enable chain preserves actual earned levels2, foreign42% queue and external baseline2 then3. Native growth17821/18000/17821 and spoil1212/1200/1818 are witnessed; all87 members verified, protected source saves unchanged, save/two cold reloads each. Actual mod removal/readdition, scaling and final source remain unqualified."
+        },
+        {
+          "id": "prepared-f200-space-age-removal-return",
+          "source": [
+            "source/runtime/native_credits.lua",
+            "source/runtime/spoilage_contribution.lua",
+            "tests/fixtures/scripted-effects-space-age-removal/control.lua"
+          ],
+          "evidence": "docs/progress.md#prepared-fixed-credit-removal-and-native-space-age-return",
+          "scope": "Exact private F2002.0.77 source and prepared Space Age removal/readdition passed11 actual processes including six distinct cold loads. Baseline2→2.02→2, independent3 while absent, actual returned L1/3 and ordinary L2/3.03. Five breeding identities observed empty/absent/fresh on every force; foreign42% unchanged. No unprepared paid or arbitrary DLC removal, helper removal or final-package verdict."
+        },
+        {
+          "id": "prepared-f200-fixed-credit-helper-paid-opposition",
+          "source": [
+            "source/runtime/native_credits.lua",
+            "source/research/worker_storage_checkpoint.lua",
+            "tests/fixtures/scripted-effects-space-age-removal/control.lua"
+          ],
+          "evidence": "docs/progress.md#prepared-fixed-credit-removal-and-native-space-age-return",
+          "scope": "Exact B760 F2002.0.77 fixture0.1.2 helper-free returned save preserved L2/3.03, all five empty identities and foreign42% through two cold loads; separate fixture0.1.3 paid-source actual ordinary lab paid 0.2527777777777777/8000 units with all six science debits, two cold loads, actual preparation and exact paid-row MIR refusal. Original and prepared copies unchanged; retain fixture0.1.2 adverse before opposition. No paid retirement or arbitrary DLC promise, final-package applicability remains."
         }
       ],
       "test_subjects": [
@@ -695,7 +736,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Run feature/mod removal-readdition, large scheduled-entity stress and final-package scenarios; combined effects/external-writer loopback multiplayer passes at its recorded source."
+        "Bind the named prepared F200 removal/readdition, helper-free continuation and physically paid opposing refusal to the final package; qualify other supported profiles, large scheduled-entity stress and final-package scenarios. Combined effects/external-writer loopback multiplayer passes at its recorded source."
       ]
     },
     {
@@ -712,6 +753,16 @@
           ],
           "evidence": "spec/evidence/runtime-active-r06-observation-analysis-chain.json",
           "scope": "Exact F2102.1.23 on Black Glass compares published4.7.21002 A4BB8F47 with B2/4F5BEE02 at player tree25442a5b. All68 scheduled observations complete, including16 warmups and52 scored observations across active repair and agriculture1/32/128 tiers. All four groups meet the predeclared time and four memory-measure limits; strict start/complete physical witnesses and direct-library restoration pass. Independent standard-library recomputation and Aero hardened-reader replay retain byte-identical analysis8838D3D7. This resolves only that declared active time/memory campaign; mod removal/readdition, retained UI memory, graphical latency, final-candidate applicability and release acceptance remain open."
+        },
+        {
+          "id": "r10-current-private-f210-active-time-memory",
+          "source": [
+            "source/runtime/passive_repair.lua",
+            "source/runtime/agriculture.lua",
+            "tests/fixtures/agriculture-scale/core/control.lua"
+          ],
+          "evidence": "docs/progress.md#current-private-f210-r10-active-runtime-qualification",
+          "scope": "Exact F2102.1.23 private49519433…4F5D at player tree34da1592, current R10 Linux matched arms with eight verified preparations/pilots, corrected identical agriculture0.1.3 and all68 launches/16 warmups/52 scored,25000 updates each. All16 endpoints pass unchanged limits using independent raw wait4 and sampled RSS/private; independent score and seal18F94648…DCCA, controls restored, prior adverses retained. Bind exact final package; other rates, removal/readdition, graphical latency and stable acceptance remain distinct."
         },
         {
           "id": "matched-defaults-agriculture-native-scale",
@@ -762,7 +813,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Run removal/readdition and final-package rate/lifecycle cases; establish reviewed applicability of the accepted B2 R06 active time/memory result to final player inputs rather than relabelling its execution. The six named Defaults agriculture scale cases, repair queue capacity stress and combined physical multiplayer restart retain their separate recorded sources."
+        "Run applicable removal/readdition and final-package rate/lifecycle cases; bind the exact current private F210 R10 active time/memory pass to final player inputs rather than relabelling any execution. The six named Defaults agriculture scale cases, repair queue capacity stress and combined physical multiplayer restart retain their separate recorded sources."
       ]
     },
     {
@@ -4101,6 +4152,20 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "current-modern-protected-upgrade-representatives-20261206",
+          "source": [
+            "source/runtime/worker_robot_storage.lua",
+            "source/runtime/native_credits.lua",
+            "source/research/worker_storage_checkpoint.lua"
+          ],
+          "evidence": [
+            "docs/progress.md#exact-current-f210-historical-base-credit-and-k2se-science-output",
+            "docs/progress.md#exact-current-f210-staged-worker-and-processing-unit-replays",
+            "docs/progress.md#protected-space-exploration-paid-queue-on-exact-revised-5047"
+          ],
+          "scope": "Current controlled Base legacy credit and staged .21011 worker/Far Reach test retained original inputs, paid work, all-force observations and ordinary lab/cold continuation. Separate exact main .47 SE queue preserves its original execution and reviewed current scope. Exact original reporter configurations and unobserved transitions are still open."
+        },
+        {
           "id": "named-k2so-carrier-migration",
           "source": [
             "source/migrations/more-infinite-research_4.7.0.json",
@@ -4317,6 +4382,29 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "current-f200-foreign-trigger-startup-20261206",
+          "source": [
+            "source/research/science.lua",
+            "source/research/generator.lua"
+          ],
+          "evidence": [
+            "docs/progress.md#controlled-current-f200-foreign-trigger-startup"
+          ],
+          "scope": "Actual exact current F200 2.0.77 True Nukes Continued/Warheads dependency-valid startup, upstream and current own unchanged named foreign trigger definitions, no corresponding lab inputs, matching initialization observations. Original report and other closures remain open; no ordinary gameplay or broader integration verdict."
+        },
+        {
+          "id": "current-f210-k2se-and-processing-unit-20261206",
+          "source": [
+            "source/compatibility/modern_catalogue.lua",
+            "source/runtime/native_credits.lua"
+          ],
+          "evidence": [
+            "docs/progress.md#exact-current-f210-historical-base-credit-and-k2se-science-output",
+            "docs/progress.md#exact-current-f210-staged-worker-and-processing-unit-replays"
+          ],
+          "scope": "Exact current F210 K2+SE protected selection preserves ordered work and ordinary 8,000 units of each of 34 science packs, with independent permission and physical product controls. Separate broader-reference processing-unit startup completes six ordinary labs, matches 109 recipe bonuses and both cold loads. Neither establishes the missing exact reporter selection nor full-profile Py/Bob/all-integrations parity."
+        },
+        {
           "id": "named-modern-and-material-profiles",
           "source": [
             "source/compatibility/modern_catalogue.lua",
@@ -4475,6 +4563,33 @@
             "tests/test_bob_tech_progression_f210_pipeline.py"
           ],
           "scope": "The pinned upstream-only host pipelines on the 5.0.43 player source restore the full published mortar continuation in q117 and q118 and all four published native continuation contracts in q113 and q114. The q117 and q113 additional Base science-productivity rows are the explicit MIG-01 F210 Base identity correction, with the COMP-02 lab-input effect collection. The q114 science-productivity effect vector retains all thirteen historical recipes, but its configured prerequisite and cost vectors still omit Advanced Logistic Science Packs. Draft PR 3073 restores that tuple and requires protected paid-work qualification before integration. This resolves the Ironclad data-stage difference and the four BobTech continuation differences. The BobTech science cost, Ironclad useful native effect, other profiles and original reporter applicability remain open."
+        },
+        {
+          "id": "q114-published-and-q117-q118-native-continuity",
+          "source": "c63555d49958cd42b48364df1c0ac90ca0b52751",
+          "evidence": [
+            "docs/progress.md#published-5046-beta",
+            "docs/progress.md#protected-ironclad-space-age-upgrade-on-the-minimum-engine"
+          ],
+          "scope": "The q114 paid-work correction shipped in published 5.0.46 after its exact version-bound preparation. q117 Base published .46 passed actual ordinary mortar research and protected continuity on Factorio 2.1.23. q118 source passed, direct .46 refused before writes for unknown historical add-on, and the existing witnessed preparation corrected by #3108 admitted the exact protected source into private 5.0.21047. All four old worker forces were independently observed uninvested, preserved through preparation, ordinary lab payment and two completed-save cold loads. Native Ironclad effect and paid terms are qualified for these scoped inputs; appropriate final release/stable applicability, original reports, other profiles and unprepared direct refusal remain distinct."
+        },
+        {
+          "id": "ea41-c563-missing-semantic-row-current-host-reconciliation",
+          "source": "54da69ea9b4ab0024717615f32c16321a59aad37",
+          "evidence": [
+            "spec/evidence/broad-ecosystem-f210-ea41-public-audit-r01.json.gz",
+            "spec/evidence/broad-ecosystem-f210-c563-public-audit-r01.json.gz",
+            "tests/test_py_f210_pipeline.py",
+            "tests/test_angel_f210_pipeline.py",
+            "tests/test_bob_plates_f210_pipeline.py",
+            "tests/test_bob_plates_full_base_f210_pipeline.py",
+            "tests/test_bob_warfare_f210_pipeline.py",
+            "tests/test_bob_productivity_f210_pipeline.py",
+            "tests/test_bob_angel_f210_pipeline.py",
+            "tests/test_bob_tech_progression_f210_pipeline.py",
+            "tests/test_ironclad_f210_pipeline.py"
+          ],
+          "scope": "The exact two historical audits contain 204 distinct profile/name pairs classified missing or semantic behavior/contract difference (exclude added-by-candidate and presentation/effect-order-only rows), across 16 cases. The current independent upstream-only host pipelines and separate published expectations cover all 193 pairs in q001/q003 (28/34), q005/q006 (37/4), q007/q008 (8/7), q009/q010 (13/11), q083/q084 (2/2), q097/q098 (31/16); q010 carbon has the dedicated exact two-effect test and Py batteries preserves the disabled saved identity. q113/q114 (4/5) and q117/q118 (1/1) are covered by the preceding continuation and scoped native records. Exact host job 145820294161 on checked 894525a3, player tree cc5608f7d662368e85a37d502c144e2a1d56ea0f identical to merged dev, passed the named full data-stage and opposing controls. This reconciles the observed named missing/semantic source differences, not all native or gameplay outcomes. Retain all original audit results, intentional additions and presentation/order differences; full-suite physical, paid migration, current integration/profile interactions and final candidate applicability remain open."
         }
       ],
       "test_subjects": [
@@ -4482,11 +4597,11 @@
         "production"
       ],
       "remaining_implementation": [
-        "Reconcile the remaining named Angel and full-suite semantic differences from the exact EA41/C563 public audits. The individual BobTech q114 science-productivity cost correction is in draft PR 3073 pending paid-work continuity. The q117/q118 Ironclad data-stage difference is mapped in q113-q114-q117-q118-current-difference-review. The central Bob Plates31 Base/16 Space Age construction is accepted at PR1063; full-Bob Base31-row admission is accepted at PR1067 with all four required114-command checks green. Changed-package native qualification remains pending."
+        "The 204 distinct missing/semantic profile/name pairs from the exact EA41/C563 audits now have independent current host pipeline or scoped native coverage in ea41-c563-missing-semantic-row-current-host-reconciliation and the preceding q114/q117/q118 records. No residual unreviewed source identity or semantic row is identified in those two historical audit sets. Continue implementation for any demonstrated remaining exact native/profile divergence; do not treat host coverage as full-suite physical, paid-work or stable acceptance."
       ],
       "remaining_qualification": [
         "Finish affected mixed/dynamic earned MIR overlap boundaries; composed fixed true/false/true and the independent fixed-provider removal/readdition controls already pass.",
-        "Qualify the exact Ironclad q117/q118 useful native mortar effect and source-to-successor state under T02-I03, and the individual BobTech q114 protected historical and existing MIR5 paid-work terms before its cost correction is integrated.",
+        "Bind the scoped q117 published .46, q118 private .47 and q114 published .46 actual native results to the final freeze under T02-I03 and their corresponding BobTech obligation; retain the direct unknown-add-on refusal and original-report limitations.",
         "Observe remaining exact admitted integrations and setting interactions; Bob/Angel physical125%/400% recipe-cap output is already qualified at its recorded source.",
         "Complete the explicit named/popular individual and dependency-valid combined campaign above. Current F210 input profiles now pin AAI, six BZ components and combinations, full Py, K2/SE/K2SE, full Bob/Angel and IR4; input availability does not qualify native, gameplay or migration outcomes.",
         "Complete full-suite Py and broad Bob/Angel coverage separately from the existing narrow selections, with actual useful effects and migration/state outcomes.",
@@ -7719,6 +7834,17 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "current-modern-api-consumer-production-20261206",
+          "source": [
+            "source/api/v1/data.lua",
+            "source/runtime/bootstrap.lua"
+          ],
+          "evidence": [
+            "docs/progress.md#exact-current-dev-two-consumer-api-production"
+          ],
+          "scope": "Current private F200/F210 from fcb76da, real documented two-consumer native physical results 200→202 cable output, +1% recipe productivity and independent +5% crafting speed, two cold loads per engine. Native setter not ordinary lab payment; no new API breadth or arbitrary external caller qualification. Bind exact current methods to final package metadata."
+        },
+        {
           "id": "mir-api-v1-and-two-native-consumers",
           "source": [
             "source/api/v1/data.lua",
@@ -8254,6 +8380,12 @@
           "scope": "The original 85 records remain unchanged in ID, title, requester, decision, acceptance, provenance, status and history; SCI-UNLOCK-01 receives only additive public-source follow-ups. Two additive public bug intakes bring the sole ledger to87 records. MIR5 source-route mappings and these intakes do not close unresolved reporter configurations."
         },
         {
+          "id": "mp-join-original-image-and-representative-client-route-20261206",
+          "source": ["spec/programmes/community-requests.json", "source/runtime/bootstrap.lua", "source/runtime/library.lua", "source/runtime/passive_repair.lua"],
+          "evidence": ["spec/evidence/mp-join-original-error-handler-control-r01.json", "docs/progress.md#published-5033-imported-library-lifecycle", "docs/progress.md#published-5033-two-client-saved-view-restart"],
+          "scope": "Direct anonymous re-read of the retained original screenshot matched 66,210 PNG bytes SHA 51C49563DEA52E9B1CC1B0B51984DD4FB05FDA5E8F05E96940291439DC063C2D. The recovered mismatch class, historical handler defect and actual .33 distinct-client/rejoin/restart cases are mapped without altering earlier inaccessible-web observations. Exact original save/profile/engine/client and final-current qualification remain open. The separate original True Nukes report still lacks its actual technology, error and dependency closure; link the existing independent trigger-shape control, not a reporter fix."
+        },
+        {
           "id": "distinct-open-science-reports",
           "source": [
             "spec/programmes/community-requests.json"
@@ -8469,7 +8601,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Close only records with named exact source/package/engine/profile evidence. Current source mapping and historical native evidence do not by themselves qualify the final package; both unknown reporter closures remain unreconciled. COMP-TRUE-NUKES-01 and MP-JOIN-01 also retain incomplete original reporter inputs and no current qualified route."
+        "Close only records with named exact source/package/engine/profile evidence. Current source mapping and historical native evidence do not by themselves qualify the final package; both unknown reporter closures remain unreconciled. COMP-TRUE-NUKES-01 and MP-JOIN-01 retain incomplete exact original reporter inputs. The MP-JOIN error class and published .33 representative client lifecycle are now mapped; the final-current route remains unbound. True Nukes has a controlled current foreign-trigger startup pair, not the missing reported-closure reproduction."
       ]
     },
     {
@@ -8561,6 +8693,19 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "published-5047-delivery-and-current-foundation-custody-20261206",
+          "source": [
+            "docs/progress.md#published-5047-beta",
+            "docs/progress.md#exact-current-f200-foundation-iii-load-and-peak-rss"
+          ],
+          "evidence": [
+            "https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.47",
+            "https://github.com/Julesc013/more-infinite-research/issues/446#issuecomment-7456215758",
+            "https://github.com/Julesc013/more-infinite-research/issues/446#issuecomment-7456360706"
+          ],
+          "scope": "Exact published prerelease 471106113, annotated tag peeled checked main f52362d, 19 anonymous asset downloads and 21 matching primary files verified. Current private F200 separate exact load/RSS and update measurements passed, sealed and scratch retired. Prior source/public identities and separate current final-stable receipts preserved. No stable verdict."
+        },
+        {
           "id": "exact-evidence-chain-custody",
           "source": [
             "docs/progress.md",
@@ -8604,7 +8749,7 @@
     ],
     "scope": "Reconcile this named science-binding delta explicitly. Older broad comparisons retain their exact predecessor/package/source scope; reuse requires a reviewed unaffected-input argument, not relabelling as4.7.3 execution."
   },
-  "current_delivery_progress": "docs/progress.md#published-5034-beta",
+  "current_delivery_progress": "docs/progress.md#published-5047-beta",
   "current_candidate": {
     "status": "retained-historical-checkpoint",
     "source": "0b20bc472562ee22cb32393afab29f2a43c0c8ec",
@@ -8968,6 +9113,117 @@
       ],
       "host_controls": {"source": "121eacf5764ae57372fecc33f143431eb5ac696d", "url": "https://github.com/Julesc013/more-infinite-research/actions/runs/47466392056/job/145504454636", "native_execution": false},
       "native_scope": "The linked native comparisons retain their executed identities and profiles. This review reconciles the tagged host-test changes, including opposing and older-failure controls. Further historical groups and exact stable-candidate verification remain open."
+    },
+    "tagged_cap_worker_credit_library_intent_5043_through_current": {
+      "reviewed_on": "2026-12-06",
+      "subjects": ["CONT-07", "CONT-10", "CONT-11", "CONT-12", "CONT-17"],
+      "tagged_window": "v5.0.43 through v5.0.46 and exact current development",
+      "reviewed_against": "6b059d73d3098f3c0866a3191a1132c817f6793a",
+      "tag_commits": {"v5.0.43": "34a372159812d0566b7d045b801f23aea1de367f", "v5.0.44": "b49d100a56892fb3c2cc0642cdb198d7bd5a45b6", "v5.0.45": "eadb436d4d89ed0196d68569946ef6372a36224f", "v5.0.46": "a2f3a57ad4e03b892c7272d232dad2a243fdee07"},
+      "scope": "Bounded changed-body review of the twelve named cap, competing-productivity, foreign preservation, Imersite, Library, native-credit and worker Python suites. Each consecutive tag and current source compared via Python AST and actual diffs, including helper changes. The unchanged Imersite body is retained. No Library fixture or profile changed. Other test files, new native fixtures/profiles, pre-window histories and full historical source/intent reconciliation remain separate.",
+      "groups": [
+        {
+          "path": "tests/test_caps.py",
+          "blobs": {"v5.0.43": "09f02a2dc846de3292153b64fc69a75cfe413061", "v5.0.44": "09f02a2dc846de3292153b64fc69a75cfe413061", "v5.0.45": "d28e60c66a3c6bcec4f1e09f59bc1c9f9a70227f", "v5.0.46": "d28e60c66a3c6bcec4f1e09f59bc1c9f9a70227f", "6b059d73d3098f3c0866a3191a1132c817f6793a": "d28e60c66a3c6bcec4f1e09f59bc1c9f9a70227f"},
+          "intervals": [
+            {"from": "v5.0.44", "to": "v5.0.45", "added": [], "removed": [], "changed": ["CapsTests.test_shared_native_readback_checks_exact_order_with_both_setter_forms"]}
+          ],
+          "mapping": "The existing dense ordered-queue control now also captures repeated identity levels and detects a level-only follower change; preserves names-only comparison for callers without levels and rejects missing, fractional, nonnumeric and out-of-uint32 levels. No previous assertion removed."
+        },
+        {
+          "path": "tests/test_competing_productivity.py",
+          "blobs": {"v5.0.43": "cf009e58bce113180b93a2c4a6387570bc557dc7", "v5.0.44": "cf009e58bce113180b93a2c4a6387570bc557dc7", "v5.0.45": "bb7348946dd35193cbf01d744e8cdeaf930a7611", "v5.0.46": "bb7348946dd35193cbf01d744e8cdeaf930a7611", "6b059d73d3098f3c0866a3191a1132c817f6793a": "bb7348946dd35193cbf01d744e8cdeaf930a7611"},
+          "intervals": [
+            {"from": "v5.0.44", "to": "v5.0.45", "added": ["CompetingProductivityTests.test_initial_retirement_requires_complete_work_observation"], "removed": [], "changed": []}
+          ],
+          "mapping": "Adds complete-observation refusal (unavailable or sparse queue, unsettled head, missing parked/researched state), plus the known-empty opposing retirement and authenticated restoration despite unavailable current queue. Existing controls unchanged."
+        },
+        {
+          "path": "tests/test_foreign_research_preservation.py",
+          "blobs": {"v5.0.43": "25f7479129759d04cbc4e6c19de4b70b2f882fe8", "v5.0.44": "25f7479129759d04cbc4e6c19de4b70b2f882fe8", "v5.0.45": "25f7479129759d04cbc4e6c19de4b70b2f882fe8", "v5.0.46": "3b2b9c25ce54c127ef3e3b2fc4182b52f963d68b", "6b059d73d3098f3c0866a3191a1132c817f6793a": "3b2b9c25ce54c127ef3e3b2fc4182b52f963d68b"},
+          "intervals": [
+            {"from": "v5.0.45", "to": "v5.0.46", "added": [], "removed": [], "changed": ["ForeignResearchPreservationTests.test_real_mir5_publication_never_certifies_or_changes_unrelated_foreign_research", "ForeignResearchPreservationTests.test_unresolved_data_preflight_rejects_drift_without_repairing_inputs"]}
+          ],
+          "mapping": "Both affected controls still use the same emitted foreign rows and refusal assertions. Removes executable test_generator imports. The worker split expected-row oracle moved to worker_storage_recovery_fixture.py with identical AST and independent historical input; no candidate-generated expectation."
+        },
+        {
+          "path": "tests/test_k2_imersite_migration.py",
+          "blobs": {"v5.0.43": "0661281c80ebd75e1c697d61e3707ea5e305d3c4", "v5.0.44": "0661281c80ebd75e1c697d61e3707ea5e305d3c4", "v5.0.45": "0661281c80ebd75e1c697d61e3707ea5e305d3c4", "v5.0.46": "0661281c80ebd75e1c697d61e3707ea5e305d3c4", "6b059d73d3098f3c0866a3191a1132c817f6793a": "0661281c80ebd75e1c697d61e3707ea5e305d3c4"},
+          "intervals": [
+          ],
+          "mapping": "Exact unchanged blob throughout the audited window; retain the earlier Imersite refusal and retry mapping."
+        },
+        {
+          "path": "tests/test_library.py",
+          "blobs": {"v5.0.43": "50470b52b4091f489c9bcb90022d23144b031281", "v5.0.44": "50470b52b4091f489c9bcb90022d23144b031281", "v5.0.45": "50470b52b4091f489c9bcb90022d23144b031281", "v5.0.46": "50470b52b4091f489c9bcb90022d23144b031281", "6b059d73d3098f3c0866a3191a1132c817f6793a": "bb2507370d46426c25db226d9b4a1d19852b6015"},
+          "intervals": [
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": [], "removed": [], "changed": ["LibraryTests.test_support_exports_are_owned_local_and_inactive_on_research_views"], "helper_changes": {"added": [], "removed": [], "changed": ["LibraryTests.setUp"]}}
+          ],
+          "mapping": "Preserves owner/player/closed-view export guards, file contents, failure and non-mutation checks. Adds displayed result scroll checks for full, compact, diagnostics and file-only output, correct ancestor validation, and explicit no scroll on failure/foreign player."
+        },
+        {
+          "path": "tests/test_library_multiplayer_fixture.py",
+          "blobs": {"v5.0.43": "477a88bba0893229df310f962a09babc69e5bbd1", "v5.0.44": "477a88bba0893229df310f962a09babc69e5bbd1", "v5.0.45": "477a88bba0893229df310f962a09babc69e5bbd1", "v5.0.46": "477a88bba0893229df310f962a09babc69e5bbd1", "6b059d73d3098f3c0866a3191a1132c817f6793a": "dc7849d4c4f9484b3a14b1502e9a3bc717ad78ac"},
+          "intervals": [
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": [], "removed": [], "changed": ["LibraryMultiplayerFixtureTests.test_compose_only_binds_the_responsive_fixture_archive_instead_of_the_retained_archive", "LibraryMultiplayerFixtureTests.test_compose_only_disposes_the_borrowed_library_lease_when_restoration_throws", "LibraryMultiplayerFixtureTests.test_compose_only_uses_activation_and_launch_validation_without_preparation_or_native_processes", "LibraryMultiplayerFixtureTests.test_linux_preparation_uses_its_pinned_data_root_and_rejects_session_overlap", "LibraryMultiplayerFixtureTests.test_staged_archive_lease_recovers_after_its_owner_is_killed"]}
+          ],
+          "mapping": "Five changed controller controls retain existing no-native compose, profile disjointness, responsive archive selection and lease restoration oppositions; extend the caller-owned lock path, exact preparation-helper archive identity, foreign archive refusal and durable ownership when restoration fails. These are tooling controls, not player-client observations."
+        },
+        {
+          "path": "tests/test_native_credit_vectors.py",
+          "blobs": {"v5.0.43": "ac59c234a0304e8e13256be844f040f6c452360c", "v5.0.44": "ac59c234a0304e8e13256be844f040f6c452360c", "v5.0.45": "ac59c234a0304e8e13256be844f040f6c452360c", "v5.0.46": "ac59c234a0304e8e13256be844f040f6c452360c", "6b059d73d3098f3c0866a3191a1132c817f6793a": "3a3107495addc1693e6eaa1b2ae680122de90928"},
+          "intervals": [
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": [], "removed": [], "changed": ["NativeCreditVectorTests.test_real_collection_then_cerys_loop_admits_complete_carriers_with_broader_public_owner"]}
+          ],
+          "mapping": "Construction and two-engine emitted-group/vector assertions unchanged; direct generator_world data and conversion calls replace executable sibling-test imports under #3158."
+        },
+        {
+          "path": "tests/test_native_credits.py",
+          "blobs": {"v5.0.43": "3d82ed0a603ab0aacca43256e4b96c8ad80bd098", "v5.0.44": "3d82ed0a603ab0aacca43256e4b96c8ad80bd098", "v5.0.45": "3d82ed0a603ab0aacca43256e4b96c8ad80bd098", "v5.0.46": "3d82ed0a603ab0aacca43256e4b96c8ad80bd098", "6b059d73d3098f3c0866a3191a1132c817f6793a": "0b240e935642268003f4ca6763b2066fd8e840e5"},
+          "intervals": [
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": ["NativeCreditRuntimeTests.test_prepared_complete_fixed_absence_retires_only_witnessed_empty_rows"], "removed": [], "changed": []}
+          ],
+          "mapping": "Adds exact two-force uninvested fixed-credit removal witness, stale/extra/missing force or row, wrong selection/event, paid offset, surviving recipe/holder/main/scalar and replaced-record adverses with no writes, plus empty identity re-admission. Does not authorize retirement of invested rows."
+        },
+        {
+          "path": "tests/test_native_family_paid_credits.py",
+          "blobs": {"v5.0.43": "4e6ea808a618ad1d247271240fcd7e7b6ef24598", "v5.0.44": "4e6ea808a618ad1d247271240fcd7e7b6ef24598", "v5.0.45": "7afcdf32d09c5e8a942cd0230208952912ff2e09", "v5.0.46": "7afcdf32d09c5e8a942cd0230208952912ff2e09", "6b059d73d3098f3c0866a3191a1132c817f6793a": "c6141c2d4114868b5ffd67842f4f795b7a08ca1a"},
+          "intervals": [
+            {"from": "v5.0.44", "to": "v5.0.45", "added": [], "removed": [], "changed": ["NativeFamilyPaidCreditsTests.test_prepared_changed_price_finishes_one_old_level_and_credits_the_old_mask"]},
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": [], "removed": [], "changed": [], "helper_changes": {"added": [], "removed": [], "changed": ["NativeFamilyPaidCreditsTests.minimum_pipeline", "NativeFamilyPaidCreditsTests.minimum_runtime"]}}
+          ],
+          "mapping": "Prepared old-price/mask method retains existing adverse retirement and progress mutations and adds a same-name follower level advance with retained fraction. Later minimum_pipeline/minimum_runtime helpers use the direct existing Generator fixture data/conversions; old-price expected values remain independent."
+        },
+        {
+          "path": "tests/test_native_family_product_targets.py",
+          "blobs": {"v5.0.43": "7e14cb5f6f282e11c694abd840b86781a9c68156", "v5.0.44": "7e14cb5f6f282e11c694abd840b86781a9c68156", "v5.0.45": "7e14cb5f6f282e11c694abd840b86781a9c68156", "v5.0.46": "7e14cb5f6f282e11c694abd840b86781a9c68156", "6b059d73d3098f3c0866a3191a1132c817f6793a": "366587f3cbc0b6527ab5af0f1af3d78d8ae623dd"},
+          "intervals": [
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": [], "removed": [], "changed": ["NativeFamilyProductTargetTests.test_missing_permission_and_bad_variants_do_not_gain_native_effects"], "helper_changes": {"added": [], "removed": [], "changed": ["NativeFamilyProductTargetTests.boot"]}}
+          ],
+          "mapping": "The missing-permission and bad-variant assertions remain; fixture construction and plain data conversion are imported directly rather than through test_generator; no changed expected product identity or permission."
+        },
+        {
+          "path": "tests/test_worker_storage_continuation.py",
+          "blobs": {"v5.0.43": "5a26248caa407d36d114bacba85a1c726f79561c", "v5.0.44": "5a26248caa407d36d114bacba85a1c726f79561c", "v5.0.45": "5a26248caa407d36d114bacba85a1c726f79561c", "v5.0.46": "5a26248caa407d36d114bacba85a1c726f79561c", "6b059d73d3098f3c0866a3191a1132c817f6793a": "8cb1e05c9dc1449a2e88a889bf8697cb60e76f4b"},
+          "intervals": [
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": [], "removed": [], "changed": ["WorkerStorageContinuationTests.test_configured_science_matches_genuine_473_native_capture", "WorkerStorageContinuationTests.test_f200_non_k2_space_exploration_constructs_the_captured_worker_contract_for_all_owned_holders", "WorkerStorageContinuationTests.test_f200_non_k2_space_exploration_keeps_base_k2_and_external_worker_contracts_distinct", "WorkerStorageContinuationTests.test_f200_non_k2_space_exploration_old_base_selection_fails_the_captured_contract", "WorkerStorageContinuationTests.test_f200_non_k2_space_exploration_settings_change_only_the_existing_worker_controls", "WorkerStorageContinuationTests.test_f200_se_final_emission_resolves_worker_science_without_loading_the_f210_catalogue", "WorkerStorageContinuationTests.test_f200_se_historical_holder_preserves_native_direct_prerequisites_without_mutating_the_predecessor", "WorkerStorageContinuationTests.test_ferrum_final_lab_inputs_precede_default_worker_science_selection", "WorkerStorageContinuationTests.test_finite_foreign_four_preserved_and_useful_five_emitted", "WorkerStorageContinuationTests.test_finite_formula_range_uses_engine_evaluator_at_last_two_levels", "WorkerStorageContinuationTests.test_finite_recovery_keeps_default_contract_with_each_engine_science_item_kind", "WorkerStorageContinuationTests.test_finite_route_missing_default_input_keeps_only_an_uninvested_holder", "WorkerStorageContinuationTests.test_foreign_infinite_after_finite_stages_is_retained_without_duplicate_bonus", "WorkerStorageContinuationTests.test_inherited_science_gates_follow_final_lab_selection_and_direct_replacement", "WorkerStorageContinuationTests.test_item_science_missing_required_pack_refuses_before_publication", "WorkerStorageContinuationTests.test_malformed_finite_inputs_refuse_before_publication_or_foreign_mutation", "WorkerStorageContinuationTests.test_native_unit_effect_vector_scales_like_published_worker_setting", "WorkerStorageContinuationTests.test_normal_default_four_and_direct_foreign_infinite_keep_existing_behavior", "WorkerStorageContinuationTests.test_only_explicit_electromagnetic_addition_and_requested_policy_expand_science", "WorkerStorageContinuationTests.test_ranged_finite_tail_continues_after_its_real_last_level", "WorkerStorageContinuationTests.test_science_effect_and_cost_settings_inherit_without_aliasing"], "helper_changes": {"added": [], "removed": [], "changed": ["WorkerStorageContinuationTests.stage"]}}
+          ],
+          "mapping": "Twenty-one affected methods and stage helper only replace the test_generator alias with existing generator_world inputs and plain conversions; the #3158 reviewed normalized AST equivalence applies, including published native captures, finite ranges, science and malformed-input refusal."
+        },
+        {
+          "path": "tests/test_worker_storage_history.py",
+          "blobs": {"v5.0.43": "4f30e1532bfb37a214a82977864f0b15b1ce1233", "v5.0.44": "4f30e1532bfb37a214a82977864f0b15b1ce1233", "v5.0.45": "c91ec84327d289d95eade5b2c6a305b4bd26b88d", "v5.0.46": "c91ec84327d289d95eade5b2c6a305b4bd26b88d", "6b059d73d3098f3c0866a3191a1132c817f6793a": "1ea8778157e69cf1db1975ea9130a194f6697ccf"},
+          "intervals": [
+            {"from": "v5.0.44", "to": "v5.0.45", "added": ["WorkerFullDefaultProviderHandoverTests.test_parked_provider_resume_preserves_displaced_unrelated_head_level", "WorkerStorageRecoveryTests.test_preparation_rejects_a_native_setter_changing_a_retained_follower_level"], "removed": [], "changed": ["WorkerFullDefaultProviderHandoverTests.test_resuming_parked_provider_work_checks_native_flags_and_archived_content", "WorkerStorageRecoveryTests.test_detached_partial_resume_is_explicit_and_preserves_foreign_current", "WorkerStorageRecoveryTests.test_public_resume_preflight_refusal_and_ordinary_success_preserve_work", "WorkerStorageRecoveryTests.test_resume_refuses_when_native_readback_loses_parked_or_active_work"]},
+            {"from": "v5.0.46", "to": "6b059d73d3098f3c0866a3191a1132c817f6793a", "added": ["FixedCreditRemovalPreparationSourceTests.test_fixed_credit_removal_witness_cancels_or_invalidates_without_replaying_pause_state", "FixedCreditRemovalPreparationSourceTests.test_fixed_credit_removal_witness_records_only_exact_empty_named_rows", "WorkerDefaultNativeLifecycleTests.test_missing_provenance_no_earned_bad_native_and_foreign_force_drift_refuse_before_writes", "WorkerDefaultNativeLifecycleTests.test_native_script_award_uses_same_current_owner_credit_without_touching_foreign_work", "WorkerDefaultNativeLifecycleTests.test_script_alias_refuses_multiple_unowned_or_invested_levels_before_writes", "WorkerDefaultNativeLifecycleTests.test_script_research_all_retires_only_one_public_alias_award_in_either_event_order", "WorkerFullDefaultProviderHandoverTests.test_parked_provider_resume_refuses_foreign_disabled_research_in_archive"], "removed": ["WorkerDefaultNativeLifecycleTests.test_scripted_no_earned_bad_native_and_foreign_force_drift_refuse_before_writes"], "changed": ["WorkerOlderDefaultAdmissionTests.test_473_space_age_checkpoint_guards_paid_work_without_an_addon_allowlist", "WorkerOlderDefaultAdmissionTests.test_473_space_age_refusal_names_the_failed_observation_without_writes"], "helper_changes": {"added": ["FixedCreditRemovalPreparationSourceTests.world"], "removed": [], "changed": []}}
+          ],
+          "mapping": "The .45 controls add native follower-level mutation and preserve unrelated active/head level and parked work in preparation and resumed public/provider handoffs; the prior malformed observation, flag, cost and no-write checks remain. Current dev adds exact empty fixed-credit removal capture/cancel invalidation, foreign disabled archive refusal, minimum engine paid/uninvested and differing patch cases, actionable diagnostics, and script completion coverage. The one removed method test_scripted_no_earned_bad_native_and_foreign_force_drift_refuse_before_writes is intentionally replaced by test_missing_provenance_no_earned_bad_native_and_foreign_force_drift_refuse_before_writes (missing/nonboolean provenance, scripted no-earned, bad native and foreign drift) and separate test_native_script_award_uses_same_current_owner_credit_without_touching_foreign_work, test_script_research_all_retires_only_one_public_alias_award_in_either_event_order and test_script_alias_refuses_multiple_unowned_or_invested_levels_before_writes. The obsolete blanket current-owner script refusal caused the reported Sandbox crash; the revised valid native award is reconciled and separately qualified. Historical paid holders are not authorized by this test disposition."
+        }
+      ],
+      "moved_worker_oracle": {"old_path": "tests/test_generator.py", "new_path": "tests/worker_storage_recovery_fixture.py", "function": "expected_worker_default_split_rows", "current_blob": "66c62566957edc3e62a9fe77f07fea41aa6f13af", "normalized_ast_equal": true, "current_fixture_import_review": "docs/progress.md#direct-generator-fixture-consumers-without-executable-test-imports"},
+      "host_controls": {"source": "440c2b0cf8ed8db1e1fac32bbe93aa766bb638f5", "url": "https://github.com/Julesc013/more-infinite-research/actions/runs/47632941272/job/146029758163", "native_execution": false},
+      "native_references": ["docs/progress.md#native-sandbox-correction-and-exact-two-engine-qualification", "docs/progress.md#exact-current-f210-staged-worker-and-processing-unit-replays", "docs/progress.md#exact-current-base-cap-round-trip"],
+      "native_scope": "Existing exact native results retain their original source, package, engine, protected inputs and execution identity. This review executes no native tests, qualifies no unobserved reporter save or foreign provider, and does not mark the full historical audit or stable gates complete."
     },
     "replacement_525_native_evidence": {
       "reviewed_on": "2026-11-26",
@@ -19672,15 +19928,17 @@
               "SCI-UNLOCK-01"
             ],
             "component_reconciliation": {
-              "available_component": "Source correction and independent captured-upstream host pipeline; not a new native verdict.",
+              "available_component": "Source correction, independent captured-upstream host pipeline, actual q117 published .46 and q118 prepared private .47 ordinary native continuity.",
               "implementation": [
-                "source/compatibility/ironclad.lua"
+                "source/compatibility/ironclad.lua",
+                "source/research/worker_storage_checkpoint.lua"
               ],
               "evidence": [
                 "tests/test_ironclad_f210_pipeline.py::test_rebalanced_native_mortar_bonus_keeps_mir_anchor",
-                "tests/fixtures/ironclad-f210-upstream-context.json.gz"
+                "tests/fixtures/ironclad-f210-upstream-context.json.gz",
+                "docs/progress.md#protected-ironclad-space-age-upgrade-on-the-minimum-engine"
               ],
-              "remaining_executable_check": "Review consumed-input applicability of any retained actual Ironclad component. If uncovered, use the existing small Base/Space Age Ironclad profiles with exact archives to observe accepted native mortar tuning, one MIR increment and unchanged foreign categories. Host output alone does not prove the earned native effect.",
+              "remaining_executable_check": "Bind actual scoped Base and prepared Space Age ordinary-payment and cold-load results to the final frozen package. Keep original player saves, direct unknown-predecessor refusal and physical vehicle combat outside the established result.",
               "final_candidate_native_verdict": "not-established-by-this-reconciliation"
             }
           },

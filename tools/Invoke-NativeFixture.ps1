@@ -47,6 +47,7 @@ param(
   [ValidateRange(16,128)][int]$MaxNewOutputMiB=128,
   [ValidateRange(0,60)][int]$AdmissionWaitSeconds=30,
   [switch]$Headless,
+  [AllowNull()][IO.FileStream]$LibraryLock=$null,
   [string]$RepoRoot=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 )
 $ErrorActionPreference='Stop'
@@ -106,8 +107,9 @@ function Get-FixtureSettingsArguments([Collections.IDictionary]$ProfileDefinitio
     return @{SettingsMode='Defaults'}
   }
   $finiteSpeedSave = $Case -ceq 'native-research-speed-finite' -and $InputSave
-  $paidLab = $Case -ceq 'f210-rails-optin-lab-paid' -and $ProfileDefinition['engine'] -is [Collections.IDictionary] -and
-    $ProfileDefinition['engine']['version'] -ceq '2.1.24'
+  $paidLab = $ProfileDefinition['engine'] -is [Collections.IDictionary] -and (
+    ($Case -ceq 'f210-rails-optin-lab-paid' -and $ProfileDefinition['engine']['version'] -ceq '2.1.24') -or
+    ($Case -ceq 'native-owner-fallback-paid-transition' -and $ProfileDefinition['engine']['version'] -ceq '2.1.23'))
   Assert-Fixture (-not $RestrictedMode -and [string]$ProfileDefinition.target -ceq 'f210' -and ($finiteSpeedSave -or $paidLab)) 'file settings require an admitted modern fixture case'
   Assert-Fixture ($Path -and $Sha256 -cmatch '^[A-Fa-f0-9]{64}$' -and $mode -ceq 'File' -and $ProfileDefinition.Contains('settings_sha256') -and [string]$ProfileDefinition.settings_sha256 -ceq $Sha256.ToUpperInvariant()) 'file settings profile/path/hash declaration differs'
   $resolved=(Resolve-Path -LiteralPath $Path).Path
@@ -434,10 +436,17 @@ function Assert-ActiveFixtureSelection([string]$Kind,[object[]]$ProfileRows,[obj
   Assert-Fixture ($selected.Count -eq 1 -and [string]$selected[0].version -ceq '0.1.0') 'active seed selector differs'
   $baseFixture=if($Kind -ceq 'repair-stress'){'mir-fixture-mir5-repair-stress'}else{'mir-fixture-mir5-agriculture-scale'}
   $expectedBaseVersion=if($Kind -ceq 'repair-stress'){
-    if([string]$MirRows[0].version -ceq '4.7.21002'){'0.1.0'}elseif([string]$MirRows[0].version -cin @('5.0.21000','5.0.21001','5.0.21005')){'0.2.0'}elseif([string]$MirRows[0].version -ceq '5.0.21010'){'0.2.1'}else{''}
-  }elseif([string]$MirRows[0].version -ceq '5.0.21010'){'0.1.1'}else{'0.1.0'}
+    if([string]$MirRows[0].version -ceq '4.7.21002'){'0.1.0'}elseif([string]$MirRows[0].version -cin @('5.0.21000','5.0.21001','5.0.21005')){'0.2.0'}elseif([string]$MirRows[0].version -ceq '5.0.21010'){'0.2.1'}elseif([string]$MirRows[0].version -ceq '5.0.21047'){'0.2.2'}else{''}
+  }elseif([string]$MirRows[0].version -ceq '5.0.21010'){'0.1.1'}elseif([string]$MirRows[0].version-ceq'5.0.21047'){'0.1.3'}elseif([string]$MirRows[0].version-ceq'4.7.21002'-and@($ProfileRows|Where-Object {[string]$_.name-ceq$baseFixture-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.3'}).Count-eq1){'0.1.3'}else{'0.1.0'}
   Assert-Fixture (-not [string]::IsNullOrWhiteSpace($expectedBaseVersion)) 'active repair MIR role is unsupported'
   Assert-Fixture (@($ProfileRows | Where-Object {[string]$_.name -ceq $baseFixture -and [bool]$_.enabled -and [string]$_.version -ceq $expectedBaseVersion}).Count -eq 1) 'active seed base fixture differs'
+  # The final private R06 comparison uses one matched fixture core for both arms.
+  if($Kind-ceq'agriculture-scale'-and[string]$MirRows[0].version-ceq'5.0.21047'){
+    Assert-Fixture (@($ProfileRows|Where-Object {[string]$_.name-ceq'mir-fixture-mir5-agriculture-scale-arm-candidate-defaults'-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.2'}).Count-eq1) 'active final agriculture arm differs'
+  }
+  if($Kind-ceq'agriculture-scale'-and[string]$MirRows[0].version-ceq'4.7.21002'-and$expectedBaseVersion-ceq'0.1.3'){
+    Assert-Fixture (@($ProfileRows|Where-Object {[string]$_.name-ceq'mir-fixture-mir5-agriculture-scale-arm-published'-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.0'}).Count-eq1) 'active final published agriculture arm differs'
+  }
 }
 function Get-HistoricalFixtureTarget([string]$Target,[string]$MetadataPath) {
   $allowed=@('f013','f014','f015','f016','f017','f018','f100','f110')
@@ -983,7 +992,9 @@ try{
   }else{
     New-MIRDirectLibraryStartupConfig -Path $config -EngineDataDirectory $engineData -WriteDataDirectory $writeData
   }
-  $activationArguments=@{LibraryDirectory=$library;EngineDataDirectory=$engineData;ProfilePath=$profile;ArchiveHashes=$archiveHashes;SettingsMode='Defaults'}
+  # A same-process durable archive-lease owner can lend its existing lock.
+  # LibraryActivation validates it and restores controls without closing it.
+  $activationArguments=@{LibraryDirectory=$library;EngineDataDirectory=$engineData;ProfilePath=$profile;ArchiveHashes=$archiveHashes;SettingsMode='Defaults';LibraryLock=$LibraryLock}
   if($selectedSettings.SettingsMode -ceq 'File'){$activationArguments.SettingsMode='File';$activationArguments.SettingsPath=$selectedSettings.SettingsPath;$activationArguments.SettingsSha256=$selectedSettings.SettingsSha256}
   # F013--F016 inspect every owned archive name before applying mod-list.json.
   # Preserve single-version external libraries. Coexisting owned versions

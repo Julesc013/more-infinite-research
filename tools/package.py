@@ -659,17 +659,52 @@ def _check_managed_record(args):
 def _write_admitted_cli():
     """Private callback launched synchronously by the output guard."""
     request = json.loads(os.environ["MIR_PACKAGE_GUARD_REQUEST"])
-    args = argparse.Namespace(**request["arguments"])
-    for name in ("source", "output", "record"):
-        if getattr(args, name) is not None:
-            setattr(args, name, Path(getattr(args, name)))
-    if _managed_cli_paths(args) != Path(request["primary"]):
-        raise ValueError("Managed package output changed after admission")
-    _check_managed_record(args)
-    prepared = _prepare_cli(args)
-    if _planned_package_bytes(prepared, args.record) > request["planned_bytes"]:
-        raise ValueError("Package inputs grew beyond the admitted output allowance")
-    _write_cli(args, prepared)
+    batch = os.environ["MIR_DEVELOPMENT_OUTPUT_BATCH_ID"]
+    if not re.fullmatch(r"[0-9a-f]{32}", batch):
+        raise ValueError("Missing managed output batch identity")
+    receipt = Path(request["primary"]) / f".git/mir-development-output-{batch}.writer.json"
+    pending = receipt.with_name(f"mir-development-output-{batch}.pending.json")
+    writer = {"kind": "MIRDevelopmentOutputWriterV1", "batch_id": batch,
+              "pid": os.getpid(), "terminal": False}
+    if receipt.exists() or receipt.is_symlink():
+        raise ValueError("Managed output lease already claimed")
+    # Register before claiming; recovery can atomically revoke the pending
+    # pathname, but cannot make a superseded callback's rename succeed.
+    with pending.open("r+", encoding="utf-8") as stream:
+        if json.load(stream) != {"kind": "MIRDevelopmentOutputPendingV1", "batch_id": batch}:
+            raise ValueError("Managed output lease identity differs")
+        stream.seek(0)
+        json.dump(writer, stream)
+        stream.truncate()
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.rename(pending, receipt)
+
+    def publish_writer():
+        temporary = receipt.with_suffix(".tmp")
+        with temporary.open("x", encoding="utf-8") as stream:
+            json.dump(writer, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, receipt)
+
+    try:
+        args = argparse.Namespace(**request["arguments"])
+        for name in ("source", "output", "record"):
+            if getattr(args, name) is not None:
+                setattr(args, name, Path(getattr(args, name)))
+        if _managed_cli_paths(args) != Path(request["primary"]):
+            raise ValueError("Managed package output changed after admission")
+        _check_managed_record(args)
+        prepared = _prepare_cli(args)
+        if _planned_package_bytes(prepared, args.record) > request["planned_bytes"]:
+            raise ValueError("Package inputs grew beyond the admitted output allowance")
+        _write_cli(args, prepared)
+    finally:
+        # This callback is the sole package writer. Its terminal receipt means
+        # no further package writes, not that the ZIP/record or closeout passed.
+        writer["terminal"] = True
+        publish_writer()
 
 
 def _admit_cli(args, primary):
@@ -695,7 +730,7 @@ if ($null -ne $request.arguments.record) { $paths += [string]$request.arguments.
 $response = @{}
 & $request.guard -RepoRoot $request.primary -Mode AdmitOutput -OutputPath $request.arguments.output `
   -AdditionalOutputPaths $paths -PlannedBytes $request.planned_bytes `
-  -OutstandingBytes $request.arguments.outstanding_bytes -AsJson -RunBatch {
+  -OutstandingBytes $request.arguments.outstanding_bytes -ManagedPackageWriter -AsJson -RunBatch {
     $response.record = @(& $request.python -B -c 'import os,runpy,json; request=json.loads(os.environ["MIR_PACKAGE_GUARD_REQUEST"]); runpy.run_path(request["package"])["_write_admitted_cli"]()')
     if ($LASTEXITCODE -ne 0) { throw "Package writer exited $LASTEXITCODE" }
   } | ForEach-Object { [Console]::Error.WriteLine($_) }
