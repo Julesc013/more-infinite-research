@@ -179,22 +179,16 @@ end
 -- Only the selected modern engine family and synchronized official patch
 -- versions can accompany an otherwise unchanged producer/mod selection.
 local ENGINE_MODS = {base=true, ["space-age"]=true, quality=true, ["elevated-rails"]=true, recycler=true}
-local function engine_patch(version)
-  local pattern = target.id == "f200" and "^2%.0%.(%d+)$" or target.id == "f210" and "^2%.1%.(%d+)$"
-  local text = pattern and type(version) == "string" and version:match(pattern)
-  local value = text and tonumber(text)
-  if not value or not integer(value) or tostring(value) ~= text then return nil end
-  return value
-end
 local function same_family_engine_patch(event)
   local active = script and script.active_mods or {}
   local changes = type(event) == "table" and event.mod_changes
-  local floor = engine_patch(recovery.minimum_source_base[target.id])
-  local minimum, current = engine_patch(target.minimum_base), engine_patch(active.base)
+  local floor = engine_checkpoint.engine_patch(target.id, recovery.minimum_source_base[target.id])
+  local minimum = engine_checkpoint.engine_patch(target.id, target.minimum_base)
+  local current = engine_checkpoint.engine_patch(target.id, active.base)
   if not floor or not minimum or not current or current < floor or current < minimum
       or type(changes) ~= "table" then return false end
   local base = changes.base
-  local previous = type(base) == "table" and engine_patch(base.old_version)
+  local previous = type(base) == "table" and engine_checkpoint.engine_patch(target.id, base.old_version)
   if base ~= nil and (not previous or base.new_version ~= active.base or previous < floor
       or previous > current) then return false end
   for name in pairs(ENGINE_MODS) do
@@ -962,11 +956,10 @@ local function published473_space_age_selection(event, change, active)
   -- admitted engine patch. The caller verifies synchronized official rows.
   local base = active.base
   local base_change = event.mod_changes.base
+  local source_base = base_change and base_change.old_version or base
   local f200 = target.id == "f200" and change.old_version == "4.7.20003" and base == "2.0.77"
   local f210 = target.id == "f210" and change.old_version == "4.7.21003"
-    and (base == "2.1.23" or base == "2.1.24"
-      or base == "2.1.25" and (not base_change or base_change.old_version == "2.1.24"
-        or base_change.old_version == base))
+    and engine_checkpoint.published_space_age_direct_patch(source_base, base)
   if not (f200 or f210) then return false, "predecessor and engine are outside the qualified Space Age route" end
   local official, reason = matches_official_space_age(active, target.id, base)
   if not official then return false, reason end
@@ -1067,6 +1060,9 @@ local function older_default_origin(event, change, active, base_hop, state, curr
     if not admitted then
       local advice = reason:find("addon predecessor is unverified:", 1, true) == 1
         and ". Prepare the untouched original under its original engine and mod selection using MIR's worker preparation guide" or nil
+      if reason == "predecessor and engine are outside the qualified Space Age route" then
+        advice = ". If the original engine is an admitted predecessor, upgrade MIR on a copy there first with unchanged mods and settings; save before updating Factorio. Otherwise retain the original and use the worker preparation guide"
+      end
       default_origin_error("published473 Space Age worker origin or prototype history is unverified: " .. reason,
         event, state, current, nil, advice)
     end
@@ -3905,7 +3901,7 @@ local function prepare_provider_removal(route, before_apply)
   end
   prepared_current(prior, owned.current)
   local active = script.active_mods
-  if active[MIR] ~= target.distribution_version or not engine_patch(active.base) or not tick(game.tick)
+  if active[MIR] ~= target.distribution_version or not engine_checkpoint.engine_patch(target.id, active.base) or not tick(game.tick)
       or type(game.tick_paused) ~= "boolean" or game.tick_paused and game.ticks_to_run ~= 0 then
     recover_error("cannot record provider work during an unverified package, engine or stepping state")
   end
