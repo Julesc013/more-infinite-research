@@ -5219,17 +5219,21 @@
       "feature_group": "startup-asset-availability",
       "status": "requested-not-qualified",
       "mir5_route_disposition": {
-        "state": "implemented-source-mapped-with-host-evidence",
+        "state": "native-controlled-artwork-and-graphical-resource-availability-qualified-on-private-5048",
         "current_source": [
           "source/data.lua",
-          "source/presentation/shortcut.lua"
+          "source/presentation/shortcut.lua",
+          "source/compatibility/modern_catalogue.lua",
+          "source/compatibility/modern_catalogue/space_age.lua"
         ],
         "evidence": [
           "tests/test_library.py",
-          "tests/test_bootstrap.py"
+          "tests/test_bootstrap.py",
+          "tests/test_generator.py",
+          "docs/progress.md#dlc-artwork-independence-and-actual-graphical-resource-availability"
         ],
         "limitations": [
-          "The current route selects a Base icon unless Space Age is active, so it does not reference unavailable Space Age artwork. The host controls cover only that data-stage constructor and emitted shortcut identity; saved/imported opt-ins, Elevated Rails technology layers, graphical-client startup, upgrade and final-package qualification remain open."
+          "Both minimum modern engines passed actual independent Elevated Rails artwork capture; both modern graphical clients passed installed-disabled raw true and controlled absent-resource imported true with zero unavailable references. The exact original reporter installation, historical upgrade acceptance and final public/stable package binding remain separate. The correction is private/merged development, not yet delivered."
         ]
       },
       "qualification": []

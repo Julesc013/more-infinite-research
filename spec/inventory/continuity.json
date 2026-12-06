@@ -8572,7 +8572,7 @@
             },
             {
               "request_id": "DLC-01",
-              "disposition": "implemented-source-mapped-with-host-evidence"
+              "disposition": "native-controlled-artwork-and-graphical-resource-availability-qualified-on-private-5048; historical-upgrade-and-final-freeze-applicability-open"
             },
             {
               "request_id": "SCI-UNLOCK-01",
@@ -18594,7 +18594,7 @@
             "spec/evidence/candidate504-mixed-gun-native-r01.json",
             "9b8e34592ac5eafb5b9719705ddce31ca3fc62e1:evidence/aero-candidate505-source-native-review-r01/native-review.json"
           ],
-          "remaining_executable_check": "Resolve supported-profile scope against original request decisions and the named K2SO/Crushing Industry, Muria/Discovery Tree/Science Spread, Galore and mixed-gun components; run only an uncovered required behavior/useful-output boundary. DLC-01 still needs honest graphical absent-DLC versus installed-but-disabled coverage with exact inputs; do not mutate Steam or manufacture an original environment. Driku supplied564 enabled names without versions/settings, so exact full-reporter reconstruction remains unverified while reduced results retain their scope. Requested/unimplemented ecosystem work is not silently claimed supported or converted into a universal-modpack test.",
+          "remaining_executable_check": "Resolve supported-profile scope against original request decisions and the named K2SO/Crushing Industry, Muria/Discovery Tree/Science Spread, Galore and mixed-gun components; run only an uncovered required behavior/useful-output boundary. DLC-01 controlled graphical absent-resource and installed-disabled cases passed on both corrected modern .48 bodies; headless complete raw equality apart from the one ER icon proves the isolated change. See docs/progress.md#dlc-artwork-independence-and-actual-graphical-resource-availability and PR 3175. Bind exact final freeze and retained historical setting/upgrade evidence; do not claim the original reporter installation. Driku supplied564 enabled names without versions/settings, so exact full-reporter reconstruction remains unverified while reduced results retain their scope. Requested/unimplemented ecosystem work is not silently claimed supported or converted into a universal-modpack test.",
           "owner": "Aero; Black Glass owns native queue",
           "independent_review": "Aero",
           "status": "partial: named5.0.4 compatibility corrections and bounded5.0.5 Space-policy science-source correction qualified; other supported-profile and original reporter limits remain open",
