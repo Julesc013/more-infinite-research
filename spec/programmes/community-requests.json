@@ -5545,14 +5545,18 @@
           "source/research/generator.lua"
         ],
         "evidence": [
-          "tests/test_science.py::ScienceTests.test_nuclear_craft_triggers_are_foreign_gates_not_lab_science"
+          "tests/test_science.py::ScienceTests.test_nuclear_craft_triggers_are_foreign_gates_not_lab_science",
+          "docs/progress.md#controlled-current-f200-foreign-trigger-startup"
         ],
         "limitations": [
           "No exact reporter reproduction or MIR5 fix is claimed by this intake. Existing representative/native lifecycle evidence retains its own scope and identity.",
-          "The independent historical v4.7.3 approved-pack test (blob e947985dfa73acbda052b151ef962399eaa097ed) and current host trigger-shape control retain foreign identities/prerequisites and separate them from lab science; this is not the reported installed True Nukes Continued closure or a native crash reproduction."
+          "The independent historical v4.7.3 approved-pack test (blob e947985dfa73acbda052b151ef962399eaa097ed) and current host trigger-shape control retain foreign identities/prerequisites and separate them from lab science; this is not the reported installed True Nukes Continued closure or a native crash reproduction.",
+          "The controlled current F200 True-Nukes_Continued 0.3.36 + Warheads_Continued 0.0.21 upstream/no-MIR and MIR startup pair passed: named foreign trigger definitions, prerequisites, zero lab-input use and initialization frames match. The exact personal incident and other mod selections are still unqualified."
         ]
       },
-      "qualification": [],
+      "qualification": [
+        "docs/progress.md#controlled-current-f200-foreign-trigger-startup"
+      ],
       "reported_evidence": {
         "source_id": "P-TRUE-NUKES-2026-10-25",
         "observation": "Reporter attributes a crash to enabling True Nukes and its nuclear-test research; no precise signature or configuration was supplied.",
@@ -5567,6 +5571,23 @@
           "source": "https://mods.factorio.com/mod/more-infinite-research/discussion/6ad0f799032bb672e99b49cc",
           "http_status": 200,
           "result": "Public thread still supplies no precise error, technology identity, engine, archive, complete setting/dependency closure or save; later maintainer beta invitation is not reporter confirmation."
+        },
+        "controlled_current_replay": {
+          "engine": "2.0.77",
+          "candidate_sha256": "257A94824652356A4CFD3AE19664BB4FA80E701285BFBE10D3455E8ACF80BB91",
+          "profiles": [
+            "upstream/no-MIR",
+            "exact current F200"
+          ],
+          "selection": [
+            "True-Nukes_Continued 0.3.36",
+            "Warheads_Continued 0.0.21",
+            "read-only observer"
+          ],
+          "scope": "Actual native startup and foreign craft-trigger/lab-input observation only, exact matched prerequisite/data/runtime frames; no original reporter or gameplay claim.",
+          "invocation": "a431ac8a4a0e49db8d037a6638075289",
+          "archive_sha256": "7DDF8C7138CF11ADE7B52DAEA2AECD693DF7388078CC7BD89EAD216024DDDBAF",
+          "evidence": "docs/progress.md#controlled-current-f200-foreign-trigger-startup"
         }
       }
     },
