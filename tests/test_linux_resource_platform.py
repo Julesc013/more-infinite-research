@@ -428,6 +428,131 @@ try {{
             process.stdin.close()
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux setsid and procfs")
+    def test_measured_child_receipts_bind_real_exit_rss_and_preserve_exit_status(self) -> None:
+        target = (
+            "import json, os, resource, sys\n"
+            "from pathlib import Path\n"
+            "buffer = bytearray(16 * 1024 * 1024)\n"
+            "for offset in range(0, len(buffer), 4096): buffer[offset] = 1\n"
+            "fields = Path('/proc/self/stat').read_text().rsplit(')', 1)[1].split()\n"
+            "print(json.dumps({'pid': os.getpid(), 'session_id': os.getsid(0), "
+            "'start_ticks': int(fields[19]), 'max_rss_bytes': "
+            "resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024}), flush=True)\n"
+            "if sys.argv[1] == 'signal': os.kill(os.getpid(), 15)\n"
+            "sys.exit(int(sys.argv[1]))\n"
+        )
+        for exit_status, termination_signal in ((0, 0), (7, 0), (143, 15)):
+            with self.subTest(exit_status=exit_status), tempfile.TemporaryDirectory(prefix="mir-linux-rss-", dir=ROOT / "build" / "tmp") as directory:
+                root = Path(directory)
+                receipt, child_path, exit_path = (root / name for name in ("launch.json", "launch.child.json", "launch.exit.json"))
+                process = subprocess.Popen(
+                    [sys.executable, "-I", str(LAUNCHER), "--receipt", str(receipt), "--measure-child", "--",
+                     sys.executable, "-I", "-c", target, "signal" if termination_signal else str(exit_status)],
+                    cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                )
+                try:
+                    deadline = time.monotonic() + 5
+                    while not receipt.exists() and time.monotonic() < deadline:
+                        time.sleep(0.01)
+                    self.assertTrue(receipt.exists())
+                    launch = json.loads(receipt.read_text())
+                    self.assertEqual(process.pid, launch["pid"])
+                    self.assertFalse(child_path.exists())
+                    self.assertFalse(exit_path.exists())
+                    process.stdin.write((json.dumps(dict(launch, kind="MIR441LinuxNativeAckV1")) + "\n").encode())
+                    process.stdin.flush()
+                    stdout, stderr = process.communicate(timeout=10)
+                    self.assertEqual(exit_status, process.returncode, stderr)
+                    actual = json.loads(stdout)
+                    child, result = (json.loads(path.read_text()) for path in (child_path, exit_path))
+                    self.assertEqual("MIR441LinuxMeasuredChildV1", child["kind"])
+                    self.assertEqual("MIR441LinuxMeasuredChildExitV1", result["kind"])
+                    self.assertEqual(launch["pid"], child["root_pid"])
+                    self.assertEqual(launch["start_ticks"], child["root_start_ticks"])
+                    self.assertEqual(launch["session_id"], child["session_id"])
+                    self.assertNotEqual(child["root_pid"], child["child_pid"])
+                    self.assertEqual(actual["pid"], child["child_pid"])
+                    self.assertEqual(actual["start_ticks"], child["child_start_ticks"])
+                    self.assertEqual(actual["session_id"], child["session_id"])
+                    for field in child.keys() - {"kind"}:
+                        self.assertEqual(child[field], result[field])
+                    self.assertEqual(exit_status, result["exit_status"])
+                    self.assertEqual(termination_signal, result["termination_signal"])
+                    self.assertGreaterEqual(result["maximum_rss_bytes"], actual["max_rss_bytes"])
+                    self.assertGreaterEqual(actual["max_rss_bytes"], 16 * 1024 * 1024)
+                finally:
+                    if process.poll() is None:
+                        try:
+                            os.killpg(process.pid, 9)
+                        except ProcessLookupError:
+                            process.kill()
+                        process.communicate(timeout=5)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux setsid and procfs")
+    def test_measured_child_exec_failure_does_not_publish_rss(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="mir-linux-rss-exec-failure-", dir=ROOT / "build" / "tmp") as directory:
+            root = Path(directory)
+            receipt = root / "launch.json"
+            process = subprocess.Popen(
+                [sys.executable, "-I", str(LAUNCHER), "--receipt", str(receipt), "--measure-child", "--", str(root / "absent-executable")],
+                cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            try:
+                deadline = time.monotonic() + 5
+                while not receipt.exists() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(receipt.exists())
+                launch = json.loads(receipt.read_text())
+                stdout, stderr = process.communicate((json.dumps(dict(launch, kind="MIR441LinuxNativeAckV1")) + "\n").encode(), timeout=5)
+                self.assertEqual(125, process.returncode, (stdout, stderr))
+                self.assertTrue((root / "launch.child.json").exists())
+                self.assertFalse((root / "launch.exit.json").exists())
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.communicate(timeout=5)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux O_NOFOLLOW and atomic receipt publication")
+    def test_failed_receipt_fsync_retires_only_owned_temporary(self) -> None:
+        launcher = load_observation_module("mir_linux_native_launch_receipt_test", LAUNCHER)
+        with tempfile.TemporaryDirectory(prefix="mir-linux-receipt-fsync-", dir=ROOT / "build" / "tmp") as directory:
+            root = Path(directory)
+            protected = root / "protected"
+            protected.write_bytes(b"unchanged")
+            with mock.patch.object(launcher.os, "fsync", side_effect=OSError("injected receipt failure")):
+                with self.assertRaises(OSError):
+                    launcher.write_exclusive_json(root / "receipt.json", {"kind": "test"})
+            self.assertEqual([protected], list(root.iterdir()))
+            self.assertEqual(b"unchanged", protected.read_bytes())
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux setsid and procfs")
+    def test_measured_child_refuses_occupied_receipt_before_target_executes(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="mir-linux-rss-refusal-", dir=ROOT / "build" / "tmp") as directory:
+            root = Path(directory)
+            receipt, occupied, marker = (root / name for name in ("launch.json", "launch.exit.json", "executed"))
+            occupied.write_bytes(b"protected original")
+            process = subprocess.Popen(
+                [sys.executable, "-I", str(LAUNCHER), "--receipt", str(receipt), "--measure-child", "--",
+                 sys.executable, "-I", "-c", "from pathlib import Path; import sys; Path(sys.argv[1]).touch()", str(marker)],
+                cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            try:
+                deadline = time.monotonic() + 5
+                while not receipt.exists() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(receipt.exists())
+                launch = json.loads(receipt.read_text())
+                stdout, stderr = process.communicate((json.dumps(dict(launch, kind="MIR441LinuxNativeAckV1")) + "\n").encode(), timeout=5)
+                self.assertEqual(125, process.returncode, (stdout, stderr))
+                self.assertFalse(marker.exists())
+                self.assertFalse((root / "launch.child.json").exists())
+                self.assertEqual(b"protected original", occupied.read_bytes())
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.communicate(timeout=5)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux setsid and procfs")
     def test_real_linux_launcher_never_executes_without_a_matching_ack(self) -> None:
         for mode in ("absent", "wrong-identity", "malformed", "matching-file-only"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory(prefix="mir-linux-ack-", dir=ROOT / "build" / "tmp") as directory:
