@@ -28,8 +28,8 @@ local function descriptor()
   local candidate = mods and mods[CANDIDATE] == "0.1.0"
   local defaults = mods and (mods[DEFAULTS] == "0.1.0" or mods[DEFAULTS] == "0.1.1" or mods[DEFAULTS] == "0.1.2")
   local published = mods and mods[PUBLISHED] == "0.1.0"
-  if mods and (mods[DEFAULTS] == "0.1.2" or mods["mir-fixture-mir5-agriculture-scale"] == "0.1.2") then
-    assert(mods["mir-fixture-mir5-agriculture-scale"] == "0.1.2" and paired and active == "0.1.0" and
+  if mods and (mods[DEFAULTS] == "0.1.2" or mods["mir-fixture-mir5-agriculture-scale"] == "0.1.2" or mods["mir-fixture-mir5-agriculture-scale"] == "0.1.3") then
+    assert(mods["mir-fixture-mir5-agriculture-scale"] == "0.1.3" and paired and active == "0.1.0" and
       ((mods["more-infinite-research"] == "5.0.21047" and mods[DEFAULTS] == "0.1.2") or
        (mods["more-infinite-research"] == "4.7.21002" and published and mods[DEFAULTS] == nil)),
       "final matched agriculture fixture requires exact active identity")

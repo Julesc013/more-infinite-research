@@ -1,6 +1,6 @@
 {
   "name": "mir-fixture-mir5-agriculture-scale",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "title": "MIR 5 private agriculture scale witness",
   "author": "MIR maintainers",
   "description": "Disposable F210 agricultural tower scale fixture with real laboratories, native planting events, spoilable stacks, and cold reload witnesses.",

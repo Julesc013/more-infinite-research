@@ -73,7 +73,7 @@ local function authored_arm(name)
     return ARMS["candidate-defaults-mir5-510"]
   end
   if name == "candidate-defaults-mir5" and script.active_mods["more-infinite-research"] == "5.0.21047"
-    and script.active_mods["mir-fixture-mir5-agriculture-scale"] == "0.1.2" and script.active_mods[DEFAULTS] == "0.1.2"
+    and script.active_mods["mir-fixture-mir5-agriculture-scale"] == "0.1.3" and script.active_mods[DEFAULTS] == "0.1.2"
     and script.active_mods[ACTIVE] == "0.1.0" then
     return ARMS["candidate-defaults-mir5-547"]
   end
@@ -90,8 +90,8 @@ local function selected_arm(value)
   local defaults = script.active_mods[DEFAULTS] == "0.1.0" or script.active_mods[DEFAULTS] == "0.1.1" or script.active_mods[DEFAULTS] == "0.1.2"
   local published = script.active_mods[PUBLISHED] == "0.1.0"
   local core, mir, defaults_version = script.active_mods["mir-fixture-mir5-agriculture-scale"], script.active_mods["more-infinite-research"], script.active_mods[DEFAULTS]
-  if core == "0.1.2" or defaults_version == "0.1.2" then
-    if not (core == "0.1.2" and paired and active == "0.1.0" and
+  if core == "0.1.2" or core == "0.1.3" or defaults_version == "0.1.2" then
+    if not (core == "0.1.3" and paired and active == "0.1.0" and
       ((mir == "5.0.21047" and defaults_version == "0.1.2") or
        (mir == "4.7.21002" and published and defaults_version == nil))) then
       fail("final matched agriculture fixture requires exact active identity")
@@ -527,7 +527,8 @@ script.on_init(function()
   game.speed = 16
   local surface = assert(game.surfaces.nauvis)
   local player = game.forces.player
-  player.enable_all_prototypes()
+  -- Only grant this authored research's prerequisites. Blanket enablement
+  -- would also reactivate other mods' deliberately disabled native rows.
   local agriculture = technology(player)
   for _, prerequisite in pairs(agriculture.prerequisites) do prerequisite.research_recursive() end
   if agriculture.level ~= 1 or agriculture.researched or not agriculture.enabled then
@@ -535,7 +536,6 @@ script.on_init(function()
   end
 
   local foreign = game.create_force("mir5-agriculture-scale-foreign")
-  foreign.enable_all_prototypes()
   local foreign_agriculture = technology(foreign)
   if foreign_agriculture.level ~= 1 or foreign_agriculture.researched then
     fail("foreign fixture force did not start untrained")
