@@ -274,7 +274,7 @@ class SaveModChecksumControls(unittest.TestCase):
                 "more-infinite-research >= 5.1.20047", "? space-age = 2.0.77",
             ])
             self.assertIn(f"{root}/research/native_credit_definitions.lua", package.namelist())
-            self.assertNotIn(f"{root}/data.lua", package.namelist())
+            self.assertEqual(b'log("[MIR fixed credit preparation] selected")\n', package.read(f"{root}/data.lua"))
             self.assertIn(b"prepare-fixed-removal", package.read(f"{root}/control.lua"))
             self.assertIn(b'["editor"] = "0.1.0"', package.read(f"{root}/profile.lua"))
         refused = self.path.with_name("fixed-credit-removal-refused")

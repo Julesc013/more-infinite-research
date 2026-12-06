@@ -197,6 +197,10 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
             members[BOB_SELECTION] = (ROOT / "source" / BOB_SELECTION).read_bytes()
         if fixed_credit_removal:
             members[NATIVE_CREDIT_DEFINITIONS] = (ROOT / "source" / NATIVE_CREDIT_DEFINITIONS).read_bytes()
+            # A control-only helper is not identified by Factorio's native
+            # data-stage selection log. Give this private archive a read-only
+            # loading entry; do not create or change any prototypes.
+            members["data.lua"] = 'log("[MIR fixed credit preparation] selected")\n'
         if previous_formula is not None:
             formula = json.dumps(previous_formula, ensure_ascii=False)
             members["data.lua"] = (
