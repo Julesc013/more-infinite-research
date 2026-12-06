@@ -12,6 +12,30 @@ local SPACE_AGE_ENGINE_MODS = {base=true, ["elevated-rails"]=true, quality=true,
 M.published_space_age = "published473-space-age"
 M.published_space_age_mir = "4.7.21003"
 
+-- Known historical source contracts and qualified direct engine edges are
+-- different facts. A matching version prefix is not evidence of unobserved
+-- old native work. Authenticated preparation instead corroborates every
+-- captured worker frame before transfer, including on a forward patch.
+local PUBLISHED_SPACE_AGE_DIRECT = {
+  ["2.1.23"] = {["2.1.24"]=true},
+  ["2.1.24"] = {["2.1.25"]=true, ["2.1.26"]=true},
+  ["2.1.25"] = {},
+}
+
+function M.published_space_age_direct_patch(source, destination)
+  local edges = PUBLISHED_SPACE_AGE_DIRECT[source]
+  return edges ~= nil and (source == destination or edges[destination] == true)
+end
+
+function M.engine_patch(edition, version)
+  local pattern = edition == "f200" and "^2%.0%.(%d+)$" or edition == "f210" and "^2%.1%.(%d+)$"
+  local text = pattern and type(version) == "string" and version:match(pattern)
+  local value = text and tonumber(text)
+  if not value or value <= 0 or value >= 4294967295 or value ~= math.floor(value)
+      or tostring(value) ~= text then return nil end
+  return value
+end
+
 local function require_frame(condition, reason)
   if not condition then error("MIR worker engine upgrade: " .. reason .. ". Keep the original save.", 0) end
 end
@@ -195,7 +219,7 @@ end
 function M.legacy_preparation_profile(original)
   if type(original) ~= "table" or getmetatable(original) ~= nil or original[M.preparation_mod] ~= nil then return nil end
   if original[MIR] == M.legacy_mir then return M.legacy_recipe_profile(original) end
-  if original[MIR] ~= M.published_space_age_mir or (original.base ~= "2.1.23" and original.base ~= "2.1.24" and original.base ~= "2.1.25")
+  if original[MIR] ~= M.published_space_age_mir or PUBLISHED_SPACE_AGE_DIRECT[original.base] == nil
       or original["space-exploration"] ~= nil then return nil end
   for name in pairs(SPACE_AGE_ENGINE_MODS) do
     if original[name] ~= original.base then return nil end
@@ -204,7 +228,10 @@ function M.legacy_preparation_profile(original)
 end
 
 local function advances_space_age_patch(active, original)
-  return type(original) == "table" and original.base == "2.1.24" and active.base == "2.1.25"
+  local source = type(original) == "table" and PUBLISHED_SPACE_AGE_DIRECT[original.base]
+    and M.engine_patch("f210", original.base)
+  local destination = type(active) == "table" and M.engine_patch("f210", active.base)
+  return source and destination and destination > source or false
 end
 
 function M.matches_source_selection(active, original, patch_upgrade)
@@ -376,7 +403,9 @@ function M.claim(saved, event, target)
   if saved.purpose == M.published_space_age then
     local original = saved.source_mods
     local patch_upgrade = advances_space_age_patch(active, original)
+    local minimum, destination = M.engine_patch("f210", target.minimum_base), M.engine_patch("f210", active.base)
     require_frame(target.id == "f210" and matching_mir and saved.mir == M.published_space_age_mir
+      and minimum and destination and destination >= minimum
       and getmetatable(event) == nil and getmetatable(changes) == nil
       and type(event.mod_startup_settings_changed) == "boolean"
       and M.legacy_preparation_profile(original) == M.published_space_age
