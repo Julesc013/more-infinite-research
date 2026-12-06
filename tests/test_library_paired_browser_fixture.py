@@ -579,7 +579,14 @@ class LibraryPairedBrowserFixtureTests(unittest.TestCase):
             if($LiteralPath -ceq $env:MIR_TEST_ENGINE){return [pscustomobject]@{Hash=$env:MIR_TEST_ENGINE_SHA}}
             Microsoft.PowerShell.Utility\Get-FileHash -LiteralPath $LiteralPath -Algorithm $Algorithm
           }
-          & $env:MIR_TEST_WRAPPER -ValidateSelectionOnly -FixtureCase library-paired-browser -FactorioBin $env:MIR_TEST_ENGINE -ProfilePath $env:MIR_TEST_PROFILE -ExpectedMIRArchiveSha256 $env:MIR_TEST_EXPECTED -RepoRoot $env:MIR_TEST_ROOT | ConvertTo-Json -Depth 8 -Compress
+          try {
+            & $env:MIR_TEST_WRAPPER -ValidateSelectionOnly -FixtureCase library-paired-browser -FactorioBin $env:MIR_TEST_ENGINE -ProfilePath $env:MIR_TEST_PROFILE -ExpectedMIRArchiveSha256 $env:MIR_TEST_EXPECTED -RepoRoot $env:MIR_TEST_ROOT | ConvertTo-Json -Depth 8 -Compress
+          } catch {
+            # The exception message is the invariant, not PowerShell's
+            # terminal-width-dependent coloured/line-wrapped error view.
+            [Console]::Error.WriteLine($_.Exception.Message)
+            exit 1
+          }
         '''
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
