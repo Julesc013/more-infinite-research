@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kind": "scripted-effects-space-age-removal-unbound",
+  "target": "f200",
+  "factorio_line": "2.0",
+  "engine": {"version": "2.0.77"},
+  "settings_mode": "Defaults",
+  "mods": [
+    {"name": "base", "version": "2.0.77", "enabled": true},
+    {"name": "elevated-rails", "version": "2.0.77", "enabled": true},
+    {"name": "quality", "version": "2.0.77", "enabled": true},
+    {"name": "space-age", "version": "2.0.77", "enabled": true},
+    {"name": "more-infinite-research", "version": "5.0.20047", "enabled": true},
+    {"name": "mir-fixture-mir5-scripted-effects-space-age-removal", "version": "0.1.0", "enabled": true}
+  ],
+  "archive_sha256": {},
+  "scope": "Prepared source/re-add selection; disable only Space Age for the intervening absence leg. Bind the exact same MIR and fixture hashes, engine and official mods before admission. No native result or arbitrary removal claim."
+}

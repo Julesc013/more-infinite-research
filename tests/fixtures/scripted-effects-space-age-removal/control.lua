@@ -1,0 +1,154 @@
+-- MIR stays installed. Test only its guarded global spoilage contribution,
+-- not reconstruction of technology history that disappears with Space Age.
+local KEY, CASE = "mir5_space_age_spoilage_removal", "scripted-effects-space-age-removal"
+local SPOIL = "recipe-prod-research_spoilage_preservation-1"
+local FOREIGN, PROBE = "spoilage-removal-foreign", "automation"
+local SCIENCE = {"automation-science-pack", "logistic-science-pack", "chemical-science-pack", "production-science-pack",
+  "space-science-pack", "agricultural-science-pack", "cryogenic-science-pack"}
+local cold = false
+local function require_fact(ok, message)
+  if not ok then error("[" .. CASE .. "] " .. message) end
+end
+local function close(a,b) return type(a)=="number" and math.abs(a-b)<1e-6 end
+local function same(a,b,label)
+  require_fact(type(a)==type(b),label.." type")
+  if type(a)=="table" then
+    for k,v in pairs(a) do same(v,b[k],label.."."..tostring(k)) end
+    for k in pairs(b) do require_fact(a[k]~=nil,label.." extra field") end
+  elseif type(a)=="number" then require_fact(close(a,b),label.." value")
+  else require_fact(a==b,label.." value") end
+end
+local function has_space_age()
+  local expected={base="2.0.77",["elevated-rails"]="2.0.77",quality="2.0.77",
+    ["more-infinite-research"]="5.0.20047",["mir-fixture-mir5-scripted-effects-space-age-removal"]="0.1.0"}
+  local active=script.active_mods
+  if active["space-age"] then expected["space-age"]="2.0.77" end
+  same(active,expected,"selected mod closure")
+  if active["space-age"] then
+    require_fact(settings.startup["ips-enable-research_spoilage_preservation"].value==true
+      and settings.startup["ips-effect-per-level-research_spoilage_preservation"].value==1,"spoilage settings differ")
+  end
+  return active["space-age"]~=nil
+end
+local function modifier()
+  local ok,value=pcall(function()return game.difficulty_settings.spoil_time_modifier end)
+  if not ok or type(value)~="number" then return {available=false} end
+  require_fact(value>0 and value<math.huge,"invalid native modifier")
+  return {available=true,value=value}
+end
+local function foreign_frame()
+  local f=game.forces[FOREIGN];local q={}
+  for i,t in ipairs(f.research_queue or {}) do q[i]=t.name end
+  return {name=f.name,index=f.index,current=f.current_research and f.current_research.name or false,queue=q,
+    progress=f.research_progress,level=f.technologies[PROBE].level,researched=f.technologies[PROBE].researched,
+    mining=f.mining_drill_productivity_bonus}
+end
+local function frame()
+  local f=game.forces.player;local t=f.technologies[SPOIL]
+  return {space_age=has_space_age(),modifier=modifier(),foreign=foreign_frame(),technology=t and {
+    level=t.level,researched=t.researched,enabled=t.enabled,count=t.research_unit_count,energy=t.research_unit_energy} or false}
+end
+local function assert_modifier(actual,expected,label)
+  require_fact(actual.available and close(actual.value,expected),label..": expected "..expected..", observed "..tostring(actual.value))
+end
+local function emit(stage,s,actual)
+  log("[MIR5_NATIVE_FIXTURE] RESULT "..helpers.table_to_json({case=CASE,stage=stage,status="passed",role=s.phase,
+    source=s.source,absence=s.absence,return_before=s.return_before,actual=actual,actual_lab_completions=s.completions,
+    absence_writable=s.absence_writable,external_absence_write=s.external_absence_write,expected_baseline=s.baseline}))
+end
+local function completed(s,phase,actual)
+  same(actual.foreign,s.foreign,"unrelated force")
+  s.phase,s.expected=phase,actual;emit("initial",s,actual);game.server_save("mir5-native-complete")
+end
+local function start_lab(s,phase)
+  local f=game.forces.player;local t=f.technologies[SPOIL]
+  local expected=phase=="source-lab" and 1 or s.return_level
+  require_fact(t and t.enabled and t.level==expected and not t.researched and t.research_unit_count==1,"named lab level")
+  for _,prerequisite in pairs(t.prerequisites) do prerequisite.research_recursive() end
+  local inv=s.lab.get_inventory(defines.inventory.lab_input);inv.clear()
+  for _,name in ipairs(SCIENCE) do require_fact(inv.insert{name=name,count=2}==2,"lab supply") end
+  require_fact(f.current_research==nil and f.add_research(t),"native lab queue")
+  s.phase=phase;s.deadline=game.tick+3000;s.lab.energy=100000000;s.lab.disabled_by_script=false
+end
+script.on_init(function()
+  require_fact(has_space_age(),"source must include Space Age")
+  storage[KEY]={phase="pending",completions=0,baseline=2,external_absence_write=false}
+end)
+script.on_load(function()cold=true end)
+script.on_configuration_changed(function(event)
+  cold=false;local s=storage[KEY];local active=has_space_age()
+  require_fact(s and type(event.mod_changes)=="table","missing transition event")
+  local change=event.mod_changes["space-age"]
+  for name in pairs(event.mod_changes) do require_fact(name=="space-age","unrelated mod changed: "..name) end
+  local actual=frame();same(actual.foreign,s.foreign,"unrelated force after change")
+  if s.phase=="source-complete" and not active then
+    require_fact(change and change.old_version=="2.0.77" and change.new_version==nil,"expected Space Age removal")
+    require_fact(actual.technology==false,"removed technology remains")
+    s.absence=actual
+    if actual.modifier.available then
+      -- A readable but unwritable property is also an unavailable retirement
+      -- boundary. Probe the same value before any independent external write.
+      local writable=pcall(function()game.difficulty_settings.spoil_time_modifier=actual.modifier.value end)
+      s.absence_writable=writable
+      if writable then
+        assert_modifier(actual.modifier,2,"MIR did not retire its contribution")
+        game.difficulty_settings.spoil_time_modifier=3
+        assert_modifier(modifier(),3,"external absence write")
+        s.baseline=3;s.external_absence_write=true
+      else
+        require_fact(close(actual.modifier.value,2.02) or close(actual.modifier.value,2),"unwritable modifier differs from original aggregate/baseline")
+      end
+    end
+    s.phase="absence-pending"
+  elseif s.phase=="absent-complete" and active then
+    require_fact(change and change.old_version==nil and change.new_version=="2.0.77","expected Space Age re-addition")
+    require_fact(actual.technology and not actual.technology.researched
+      and (actual.technology.level==1 or actual.technology.level==s.source.technology.level),"unexpected returned research history")
+    s.return_level=actual.technology.level
+    -- The engine may retain the old native level or start the restored
+    -- prototype at level one. Neither permits compounding the old aggregate.
+    assert_modifier(actual.modifier,s.baseline*(1.01^(s.return_level-1)),"external baseline after re-addition")
+    s.return_before=actual;s.phase="return-pending"
+  else error("["..CASE.."] unexpected configuration stage") end
+end)
+script.on_event(defines.events.on_research_finished,function(event)
+  local s=storage[KEY]
+  if not s or (s.phase~="source-lab" and s.phase~="return-lab") then return end
+  require_fact(event.research.name==SPOIL and event.research.force==game.forces.player and event.by_script==false,"unexpected lab completion")
+  s.lab.disabled_by_script=true;s.completions=s.completions+1
+end)
+script.on_event(defines.events.on_tick,function()
+  local s=storage[KEY];local f=game.forces.player
+  if s.phase=="pending" then
+    cold=false
+    game.difficulty_settings.spoil_time_modifier=2
+    local foreign=game.create_force(FOREIGN);local probe=foreign.technologies[PROBE]
+    for _,prerequisite in pairs(probe.prerequisites) do prerequisite.research_recursive() end
+    require_fact(foreign.add_research(probe),"foreign queue");foreign.research_progress=.42;s.foreign=foreign_frame()
+    local surface=game.surfaces.nauvis
+    local position=surface.find_non_colliding_position("lab",f.get_spawn_position(surface),32,1)
+    require_fact(position,"Nauvis lab position")
+    s.lab=surface.create_entity{name="lab",position=position,force=f};require_fact(s.lab and s.lab.valid,"real lab")
+    start_lab(s,"source-lab")
+  elseif s.phase=="absence-pending" then
+    local actual=frame();require_fact(actual.technology==false,"absent frame")
+    if s.external_absence_write then assert_modifier(actual.modifier,3,"external baseline retained") end
+    completed(s,"absent-complete",actual)
+  elseif s.phase=="return-pending" then start_lab(s,"return-lab")
+  elseif s.phase=="source-lab" or s.phase=="return-lab" then
+    local source=s.phase=="source-lab";local expected=source and 1 or 2
+    require_fact(game.tick<=s.deadline,"ordinary lab timeout")
+    if s.completions<expected then s.lab.energy=100000000;return end
+    require_fact(s.completions==expected,"extra lab completion")
+    local inv=s.lab.get_inventory(defines.inventory.lab_input)
+    for _,name in ipairs(SCIENCE) do require_fact(inv.get_item_count(name)==1,"ordinary one-unit payment") end
+    inv.clear() -- no DLC science remains in the removal save
+    local actual=frame();local expected_level=source and 2 or s.return_level+1
+    require_fact(actual.technology.level==expected_level and not actual.technology.researched,"earned level")
+    assert_modifier(actual.modifier,s.baseline*(1.01^(expected_level-1)),"one contribution per native completed level")
+    if source then s.source=actual end
+    completed(s,source and "source-complete" or "return-complete",actual)
+  elseif cold then
+    local actual=frame();same(actual,s.expected,"actual cold readback");emit("reload",s,actual);cold=false
+  end
+end)
