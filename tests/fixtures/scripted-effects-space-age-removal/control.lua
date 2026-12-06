@@ -26,7 +26,7 @@ local function same(a,b,label)
 end
 local function has_space_age()
   local expected={base="2.0.77",["elevated-rails"]="2.0.77",quality="2.0.77",
-    ["more-infinite-research"]="5.0.20047",[FIXTURE]="0.1.2"}
+    ["more-infinite-research"]="5.0.20047",[FIXTURE]="0.1.3"}
   local active=script.active_mods
   if active["space-age"] then expected["space-age"]="2.0.77" end
   if active[PREPARATION] then expected[PREPARATION]="0.1.2" end
@@ -70,7 +70,8 @@ local function fixed_frame(active, paid)
         local is_paid=paid and f.name=="player" and name==BREEDING
         if is_paid then
           require_fact(f.current_research==t and #f.research_queue==1 and queued[name]
-            and t.research_unit_count==8000 and close(f.research_progress*8000,1),"ordinary paid breeding unit differs")
+            and t.research_unit_count==8000 and f.research_progress*8000>=.25
+            and f.research_progress*8000<=2,"ordinary paid breeding fraction differs")
         else
           require_fact(not queued[name] and (not f.current_research or f.current_research.name~=name),"fixed identity unexpectedly invested: "..name)
         end
@@ -94,7 +95,8 @@ end
 local function emit(stage,s,actual)
   log("[MIR5_NATIVE_FIXTURE] RESULT "..helpers.table_to_json({case=CASE,stage=stage,status="passed",role=s.phase,
     source=s.source,absence=s.absence,return_before=s.return_before,actual=actual,actual_lab_completions=s.completions,
-    absence_writable=s.absence_writable,external_absence_write=s.external_absence_write,expected_baseline=s.baseline}))
+    absence_writable=s.absence_writable,external_absence_write=s.external_absence_write,expected_baseline=s.baseline,
+    paid_payment=s.paid_payment}))
 end
 local function completed(s,phase,actual)
   same(actual.foreign,s.foreign,"unrelated force")
@@ -110,6 +112,41 @@ local function start_lab(s,phase)
   require_fact(f.current_research==nil and f.add_research(t),"native lab queue")
   s.phase=phase;s.deadline=game.tick+3000;s.lab.energy=100000000;s.lab.disabled_by_script=false
 end
+
+-- F200 science packs are native tools. A pack can still occupy an inventory
+-- slot after genuine payment; count alone cannot establish the paid fraction.
+local function breeding_science(lab)
+  local input=lab.get_inventory(defines.inventory.lab_input)
+  local values={}
+  for _,name in ipairs(BREEDING_SCIENCE) do
+    local prototype=prototypes.item[name]
+    require_fact(prototype and prototype.type=="tool" and type(prototype.get_durability)=="function","native science prototype: "..name)
+    local units=0
+    for i=1,#input do
+      local stack=input[i]
+      if stack.valid_for_read and stack.name==name then
+        require_fact(stack.is_tool and stack.quality and stack.quality.name=="normal","native science stack: "..name)
+        local maximum=prototype.get_durability(stack.quality)
+        require_fact(type(maximum)=="number" and maximum>0 and type(stack.durability)=="number"
+          and stack.durability>0 and stack.durability<=maximum,"native science durability: "..name)
+        units=units+stack.count-1+stack.durability/maximum
+      end
+    end
+    values[name]=units
+  end
+  return values
+end
+
+local function observe_breeding(s,f)
+  return {tick=game.tick,current=f.current_research and f.current_research.name or false,
+    progress=f.research_progress,science=breeding_science(s.lab),lab_status=s.lab.status,
+    energy=s.lab.energy,disabled=s.lab.disabled_by_script,speed=f.laboratory_speed_modifier,
+    productivity=f.laboratory_productivity_bonus}
+end
+
+local function require_paid_fraction(s,f)
+  require_fact(s.paid_payment and close(f.research_progress*8000,s.paid_payment.units),"saved ordinary paid fraction changed")
+end
 script.on_init(function()
   require_fact(has_space_age(),"source must include Space Age")
   storage[KEY]={phase="pending",completions=0,baseline=2,external_absence_write=false}
@@ -121,7 +158,7 @@ script.on_configuration_changed(function(event)
   local change=event.mod_changes["space-age"]
   local fixture_change=event.mod_changes[FIXTURE]
   if fixture_change then
-    require_fact(active and not change and fixture_change.old_version=="0.1.1" and fixture_change.new_version=="0.1.2",
+    require_fact(active and not change and fixture_change.old_version=="0.1.1" and fixture_change.new_version=="0.1.3",
       "unexpected continuation fixture transition")
     local helper_change=event.mod_changes[PREPARATION]
     if s.phase=="return-complete" then
@@ -142,6 +179,7 @@ script.on_configuration_changed(function(event)
       and event.mod_changes[PREPARATION] and not change then
     for name in pairs(event.mod_changes) do require_fact(name==PREPARATION,"unrelated preparation change") end
     same(frame(s.phase=="paid-opponent-complete"),s.expected,"source before fixed-credit preparation")
+    if s.phase=="paid-opponent-complete" then require_paid_fraction(s,game.forces.player) end
     return
   end
   require_fact(s.phase~="paid-opponent-complete" or active,"MIR unexpectedly admitted removal of paid fixed research")
@@ -216,20 +254,32 @@ script.on_event(defines.events.on_tick,function()
     require_fact(next(expected)==nil,"authored breeding science missing")
     for _,prerequisite in pairs(t.prerequisites) do prerequisite.research_recursive() end
     local inv=s.lab.get_inventory(defines.inventory.lab_input);inv.clear()
-    for _,name in ipairs(BREEDING_SCIENCE) do require_fact(inv.insert{name=name,count=1}==1,"one ordinary breeding unit supply") end
+    for _,name in ipairs(BREEDING_SCIENCE) do require_fact(inv.insert{name=name,count=2}==2,"ordinary breeding supply") end
+    s.paid_before=breeding_science(s.lab)
+    for _,name in ipairs(BREEDING_SCIENCE) do require_fact(close(s.paid_before[name],2),"initial science durability: "..name) end
+    require_fact(f.laboratory_productivity_bonus==0,"ordinary payment requires no laboratory productivity")
     require_fact(f.current_research==nil and f.add_research(t),"native breeding queue")
     s.speed_before,f.laboratory_speed_modifier=f.laboratory_speed_modifier,f.laboratory_speed_modifier+64
-    s.phase="paid-opponent-lab";s.deadline=game.tick+7200;s.lab.energy=100000000;s.lab.disabled_by_script=false
+    s.phase="paid-opponent-lab";s.started=game.tick;s.deadline=game.tick+600;s.lab.energy=100000000;s.lab.disabled_by_script=false
   elseif s.phase=="paid-opponent-lab" then
-    require_fact(game.tick<=s.deadline and f.current_research and f.current_research.name==BREEDING,"ordinary breeding unit timeout or queue changed")
-    local inv=s.lab.get_inventory(defines.inventory.lab_input)
-    for _,name in ipairs(BREEDING_SCIENCE) do
-      if inv.get_item_count(name)~=0 then s.lab.energy=100000000;return end
+    local units=f.research_progress*8000
+    local elapsed=game.tick-s.started
+    if elapsed==60 or elapsed==300 or game.tick>s.deadline or not f.current_research or f.current_research.name~=BREEDING then
+      log("[MIR5_PAID_BREEDING_OBSERVATION] "..helpers.table_to_json(observe_breeding(s,f)))
     end
-    if f.research_progress==0 then s.lab.energy=100000000;return end
+    require_fact(game.tick<=s.deadline and f.current_research and f.current_research.name==BREEDING,"ordinary breeding payment timeout or queue changed")
+    if units<.25 then s.lab.energy=100000000;return end
+    local observed=observe_breeding(s,f);local debit={}
+    require_fact(units<=2 and observed.productivity==0,"ordinary breeding amount or productivity differs")
+    for _,name in ipairs(BREEDING_SCIENCE) do
+      debit[name]=s.paid_before[name]-observed.science[name]
+      require_fact(debit[name]>0 and math.abs(debit[name]-units)<=.0001,"native science payment differs: "..name)
+    end
+    s.paid_payment={units=units,before=s.paid_before,observation=observed,debit=debit}
+    log("[MIR5_PAID_BREEDING_OBSERVATION] "..helpers.table_to_json(observed))
     s.lab.disabled_by_script=true;f.laboratory_speed_modifier=s.speed_before
     require_fact(f.laboratory_speed_modifier==s.speed_before,"fixture laboratory speed restoration")
-    s.speed_before=nil
+    s.speed_before,s.paid_before=nil,nil
     local actual=frame(true)
     assert_modifier(actual.modifier,2.02,"unrelated original spoilage contribution")
     same(actual.technology,s.source.technology,"unrelated original spoilage research")
@@ -248,6 +298,7 @@ script.on_event(defines.events.on_tick,function()
     if source then s.source=actual end
     completed(s,source and "source-complete" or "return-complete",actual)
   elseif cold then
+    if s.phase=="paid-opponent-complete" then require_paid_fraction(s,f) end
     local actual=frame(s.phase=="paid-opponent-complete");same(actual,s.expected,"actual cold readback");emit("reload",s,actual);cold=false
   end
 end)
