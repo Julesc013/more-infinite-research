@@ -622,13 +622,22 @@ $exit={{param($event)
 $run=Invoke-MIRNativeProbeFactorioProcess -Context $ctx -FilePath '{target.as_posix()}' -Arguments @('2') -TimeoutSeconds 20 -SampleMilliseconds 250 -OwnedProcessSampleCallback $sample -OwnedProcessExitCallback $exit -LinuxMeasureChildRss
 $memory=Get-MIROwnedProcessMemoryObservationReceipt -Sampler $script:sampler
 $m=$run.result.measured_child_rss
+$ledger=@(Get-Content -LiteralPath $run.ledger|ForEach-Object{{$_|ConvertFrom-Json -AsHashtable}}|Where-Object{{$_.Contains('phase')-and$_['phase']-ceq'completed'}})
+if($ledger.Count-ne1){{throw 'completed ledger cardinality'}}
+$lines=@('Private_Clean: 3 kB','Private_Dirty: 5 kB','Swap: 7 kB','Rss: 10 kB')
+$parsed=ConvertFrom-MIRLinuxOwnedPrivateMemory -Lines $lines -IncludeRss
+$legacy=ConvertFrom-MIRLinuxOwnedPrivateMemory -Lines $lines
+$opposing=0
+foreach($badLines in @(@{{lines=$lines[0..2]}},@{{lines=$lines+@('Rss: 9 kB')}},@{{lines=$lines[0..2]+@('Rss: unknown kB')}})){{
+  try{{ConvertFrom-MIRLinuxOwnedPrivateMemory -Lines $badLines.lines -IncludeRss|Out-Null}}catch{{$opposing++}}
+}}
 $identity=[pscustomobject]@{{pid=$m.child.record.root_pid;start_ticks=$m.child.record.root_start_ticks;session_id=$m.child.record.session_id}}
 $bad=$m.exit.record|ConvertTo-Json -Compress|ConvertFrom-Json
 $bad.maximum_rss_bytes=0
 $opponent=Join-Path $ctx.root 'opponent.json'
 [IO.File]::WriteAllText($opponent,($bad|ConvertTo-Json -Compress))
 $refused=$false;try{{Read-MIR441LinuxMeasuredChildReceipt -Path $opponent -RootIdentity $identity -ChildIdentity $m.child.record -ExitCode 0|Out-Null}}catch{{$refused=$_.Exception.Message-ceq'[mir441-resource-linux-measured-child-receipt]'}}
-[pscustomobject]@{{status=$run.status;measurement=$m;memory=$memory;malformed_refused=$refused}}|ConvertTo-Json -Depth 25 -Compress
+[pscustomobject]@{{status=$run.status;measurement=$m;ledger=$ledger[0].measured_child_rss;memory=$memory;parsed=$parsed;legacy=$legacy;opposing=$opposing;malformed_refused=$refused}}|ConvertTo-Json -Depth 25 -Compress
 """
         harness.write_text(script, encoding="utf-8")
         self.addCleanup(lambda: harness.unlink(missing_ok=True))
@@ -639,6 +648,10 @@ $refused=$false;try{{Read-MIR441LinuxMeasuredChildReceipt -Path $opponent -RootI
         self.assertEqual("passed", result["status"])
         self.assertTrue(result["malformed_refused"])
         measured = result["measurement"]
+        self.assertEqual(measured, result["ledger"])
+        self.assertEqual({"resident": 8192, "swap": 7168, "rss": 10240}, result["parsed"])
+        self.assertEqual({"resident": 8192, "swap": 7168}, result["legacy"])
+        self.assertEqual(3, result["opposing"])
         self.assertEqual("linux-wait4-child-ru_maxrss", measured["measurement"])
         self.assertEqual(target.as_posix(), measured["executable"])
         for name in ("child", "exit"):
@@ -655,11 +668,14 @@ $refused=$false;try{{Read-MIR441LinuxMeasuredChildReceipt -Path $opponent -RootI
         memory = result["memory"]
         self.assertEqual("complete-observation", memory["status"])
         self.assertEqual("smaps_rollup_private_resident_plus_swap", memory["sampled_private_measure"])
+        self.assertEqual("smaps_rollup_Rss", memory["sampled_rss_diagnostic_measure"])
         self.assertGreaterEqual(len(memory["observations"]), 1)
         self.assertGreaterEqual(measured["sample_callbacks"], len(memory["observations"]))
         for row in memory["observations"]:
             self.assertEqual(child["child_pid"], row["pid"])
             self.assertEqual(row["private_bytes"], row["private_resident_bytes"] + row["private_swap_bytes"])
+            self.assertGreater(row["smaps_rss_bytes"], 0)
+            self.assertEqual(0, row["smaps_rss_bytes"] % 1024)
         self.assertFalse(list(run_root.glob("temp-*")))
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux procfs, cgroup v2, and pwsh")
