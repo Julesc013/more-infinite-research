@@ -744,6 +744,16 @@
           "scope": "Exact F2102.1.23 on Black Glass compares published4.7.21002 A4BB8F47 with B2/4F5BEE02 at player tree25442a5b. All68 scheduled observations complete, including16 warmups and52 scored observations across active repair and agriculture1/32/128 tiers. All four groups meet the predeclared time and four memory-measure limits; strict start/complete physical witnesses and direct-library restoration pass. Independent standard-library recomputation and Aero hardened-reader replay retain byte-identical analysis8838D3D7. This resolves only that declared active time/memory campaign; mod removal/readdition, retained UI memory, graphical latency, final-candidate applicability and release acceptance remain open."
         },
         {
+          "id": "r10-current-private-f210-active-time-memory",
+          "source": [
+            "source/runtime/passive_repair.lua",
+            "source/runtime/agriculture.lua",
+            "tests/fixtures/agriculture-scale/core/control.lua"
+          ],
+          "evidence": "docs/progress.md#current-private-f210-r10-active-runtime-qualification",
+          "scope": "Exact F2102.1.23 private49519433…4F5D at player tree34da1592, current R10 Linux matched arms with eight verified preparations/pilots, corrected identical agriculture0.1.3 and all68 launches/16 warmups/52 scored,25000 updates each. All16 endpoints pass unchanged limits using independent raw wait4 and sampled RSS/private; independent score and seal18F94648…DCCA, controls restored, prior adverses retained. Bind exact final package; other rates, removal/readdition, graphical latency and stable acceptance remain distinct."
+        },
+        {
           "id": "matched-defaults-agriculture-native-scale",
           "source": [
             "tests/fixtures/agriculture-scale/core/control.lua",
@@ -792,7 +802,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Run removal/readdition and final-package rate/lifecycle cases; establish reviewed applicability of the accepted B2 R06 active time/memory result to final player inputs rather than relabelling its execution. The six named Defaults agriculture scale cases, repair queue capacity stress and combined physical multiplayer restart retain their separate recorded sources."
+        "Run applicable removal/readdition and final-package rate/lifecycle cases; bind the exact current private F210 R10 active time/memory pass to final player inputs rather than relabelling any execution. The six named Defaults agriculture scale cases, repair queue capacity stress and combined physical multiplayer restart retain their separate recorded sources."
       ]
     },
     {
