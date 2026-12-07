@@ -1871,17 +1871,21 @@ local function setting_catalogue()
     local stream = type(spec.stream) == "table" and spec.stream or nil
     local scope = stream and "research" or "options"
     local key = stream and type(stream.key) == "string" and stream.key or name
+    local prototype = prototypes[name]
+    local order = prototype and type(prototype.order) == "string" and prototype.order or nil
     local group = groups[key]
     if group == nil then
       local title = stream and stream.technology_locale or nil
       if type(title) == "string" then title = {title} end
-      group = {key = key, scope = scope, title = title or (prototypes[name] and prototypes[name].localised_name) or name,
-        fields = {}, search = key .. " " .. name}
+      group = {key = key, scope = scope, title = title or (prototype and prototype.localised_name) or name,
+        fields = {}, search = key .. " " .. name, hidden = true}
       group.externally_supplied = stream and stream.native_continuation == true and not controlled_families[key]
         and type(catalogue.externally_supplied_continuation) == "function"
         and catalogue.externally_supplied_continuation(stream.continuation_id) or false
       groups[key], ordered[#ordered + 1] = group, group
     end
+    if not prototype or prototype.hidden ~= true then group.hidden = false end
+    if order and (not group.order or order < group.order) then group.order = order end
     local default = spec.default_value
     local direct = setting_value(startup, name, default)
     local source = "direct"
@@ -1899,18 +1903,20 @@ local function setting_catalogue()
     group.fields[#group.fields + 1] = {
       name = name,
       caption = field_caption and {"mir-browser." .. field_caption}
-        or (prototypes[name] and prototypes[name].localised_name) or name,
-      description = prototypes[name] and prototypes[name].localised_description or nil,
+        or (prototype and prototype.localised_name) or name,
+      description = prototype and prototype.localised_description or nil,
       effective = effective[name], direct = direct, default = default, source = source,
       order = spec.field_index or index
     }
     group.search = group.search .. " " .. name
   end
   if import_name and not by_name[import_name] and prototypes[import_name] then
-    local group = {key = import_name, scope = "options", title = prototypes[import_name].localised_name or import_name,
-      search = import_name, fields = {{name = import_name, caption = prototypes[import_name].localised_name or import_name,
-        description = prototypes[import_name].localised_description, effective = setting_value(startup, import_name, ""),
-        direct = setting_value(startup, import_name, ""), default = prototypes[import_name].default_value, source = "direct", order = 1}}}
+    local prototype = prototypes[import_name]
+    local group = {key = import_name, scope = "options", title = prototype.localised_name or import_name,
+      order = type(prototype.order) == "string" and prototype.order or nil, hidden = prototype.hidden == true,
+      search = import_name, fields = {{name = import_name, caption = prototype.localised_name or import_name,
+        description = prototype.localised_description, effective = setting_value(startup, import_name, ""),
+        direct = setting_value(startup, import_name, ""), default = prototype.default_value, source = "direct", order = 1}}}
     groups[import_name], ordered[#ordered + 1] = group, group
   end
   for _, group in ipairs(ordered) do
@@ -1919,7 +1925,15 @@ local function setting_catalogue()
       return left.name < right.name
     end)
   end
-  table.sort(ordered, function(left, right) return left.key < right.key end)
+  -- Use the same authored order as native startup settings. Hidden legacy
+  -- controls stay inspectable after visible groups, not mixed into them.
+  table.sort(ordered, function(left, right)
+    if left.hidden ~= right.hidden then return not left.hidden end
+    if left.order == right.order then return left.key < right.key end
+    if left.order == nil then return false end
+    if right.order == nil then return true end
+    return left.order < right.order
+  end)
   setting_groups_cache = ordered
   return setting_groups_cache
 end
