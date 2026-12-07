@@ -1819,7 +1819,7 @@ local function setting_value(startup, name, fallback)
   return fallback
 end
 
-local function setting_display(name, value)
+local function setting_display(name, value, allowed_values)
   if type(value) == "boolean" then return {"mir-browser.setting-" .. (value and "on" or "off")} end
   if type(value) == "number" and value == 0 and type(name) == "string"
       and name:find("%-max%-level%-", 1) then
@@ -1828,6 +1828,11 @@ local function setting_display(name, value)
   if type(value) == "number" and value == value and math.abs(value) ~= math.huge then
     local compact = string.format("%.6g", value)
     return tonumber(compact) == value and compact or "≈ " .. compact
+  end
+  if type(value) == "string" and type(allowed_values) == "table" then
+    for _, allowed in ipairs(allowed_values) do
+      if value == allowed then return {"string-mod-setting." .. name .. "-" .. value} end
+    end
   end
   local shown = tostring(value)
   if #shown > 120 then
@@ -1913,6 +1918,7 @@ local function setting_catalogue()
         or (prototype and prototype.localised_name) or name,
       description = prototype and prototype.localised_description or nil,
       effective = effective[name], direct = direct, default = default, source = source,
+      allowed_values = spec.allowed_values,
       order = spec.field_index or index
     }
     group.search = group.search .. " " .. name
