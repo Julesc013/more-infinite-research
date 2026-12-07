@@ -7514,6 +7514,43 @@ class WorkerDefaultEditionContinuityTests(unittest.TestCase):
                   end
                 ''')
 
+    def test_published473_base_hop_accepts_current_canonical_base(self):
+        lua=build_older_default_admission_world(LuaRuntime, target="f210", source_root=ROOT / "source")
+        lua.execute(r'''
+          paid_idle();script.active_mods.base="2.1.26"
+          local event=owner_event("4.7.20003");event.mod_startup_settings_changed=true
+          event.mod_changes.base={old_version="2.0.77",new_version="2.1.26"}
+          local before=all_frames();writes=0;queue_writes={};progress_writes={}
+          local plan=history.default_owner_preflight(event,nil,true)
+          assert(writes==0 and same(before,all_frames()));assert(history.default_owner_apply(plan))
+          local producer=storage[OWNER_KEY].producer
+          assert(producer.kind=="published473-default" and producer.old_version=="4.7.20003" and producer.new_version=="5.0.21012")
+          for _,f in pairs(game.forces)do local a,b=frame(f),before[f.index]
+            assert(a.owner.level==b.source.level and a.owner.saved==b.source.saved and a.owner.enabled==b.source.enabled)
+            assert(a.bonus==b.bonus and a.other_saved==b.other_saved and same(a.private,b.private))
+            local expected=copy(b.queue)
+            for i,name in ipairs(expected)do if name==CANONICAL then expected[i]=ORDINARY end end
+            assert(a.current==(b.current==CANONICAL and ORDINARY or b.current)and same(a.queue,expected)and a.progress==b.progress)
+          end
+        ''')
+
+    def test_owned_f200_forward_hop_accepts_minimum_and_current_canonical_base(self):
+        for destination in ("2.1.23", "2.1.26"):
+            with self.subTest(destination=destination):
+                lua=self.world("f200");lua.globals().destination=destination
+                lua.execute(r'''
+                  full_source(2,true);local owner=storage[OWNER_KEY];local producer=copy(owner.producer);local before=all_frames()
+                  local target=package.loaded["platform.target"];target.id="f210";target.minimum_base="2.1.23";target.distribution_version="5.0.21012"
+                  package.loaded["runtime.worker_robot_storage"]=nil;history=require("runtime.worker_robot_storage");history.default_owner_on_load()
+                  for _,id in ipairs{CANONICAL,ORDINARY,HEAD,ID}do for _,effect in ipairs(prototypes.technology[id].effects)do effect.hidden=false end end
+                  script.active_mods.base=destination;script.active_mods["more-infinite-research"]="5.0.21012"
+                  local event={mod_startup_settings_changed=true,mod_changes={base={old_version="2.0.77",new_version=destination},
+                    ["more-infinite-research"]={old_version="5.0.20012",new_version="5.0.21012"}}}
+                  writes=0;local plan=history.default_owner_preflight(event,nil,true)
+                  assert(not history.default_owner_apply(plan)and writes==0 and same(before,all_frames()))
+                  assert(storage[OWNER_KEY]==owner and same(storage[OWNER_KEY].producer,producer))
+                ''')
+
     def test_f200_schema3_producer_loads_read_only_under_f210_and_stays_historical(self):
         for scalar in (0,2):
             lua=self.world("f200");lua.globals().scalar=scalar
@@ -7540,7 +7577,7 @@ class WorkerDefaultEditionContinuityTests(unittest.TestCase):
               for _,bad in ipairs({"old-base","new-base","future-source","before-producer","missing-MIR","added-mod"})do
                 local invalid=copy(event)
                 if bad=="old-base"then invalid.mod_changes.base.old_version="2.0.76"
-                elseif bad=="new-base"then invalid.mod_changes.base.new_version="2.1.24"
+                elseif bad=="new-base"then invalid.mod_changes.base.new_version="2.1.22"
                 elseif bad=="future-source"then invalid.mod_changes["more-infinite-research"].old_version="5.0.20013"
                 elseif bad=="before-producer"then invalid.mod_changes["more-infinite-research"].old_version="5.0.20011"
                 elseif bad=="missing-MIR"then invalid.mod_changes["more-infinite-research"]=nil
@@ -7565,7 +7602,7 @@ class WorkerDefaultEditionContinuityTests(unittest.TestCase):
           local later={mod_startup_settings_changed=false,mod_changes={base={old_version="2.1.23",new_version="2.1.24"}}}
           assert(not history.default_owner_apply(history.default_owner_preflight(later,nil,true)))
           assert(writes==0 and same(before,all_frames())and same(producer,storage[OWNER_KEY].producer))
-          for _,versions in ipairs{{"2.0.76","2.1.23"},{"2.0.77","2.1.24"},{"2.1.24","2.0.77"}}do
+          for _,versions in ipairs{{"2.0.76","2.1.23"},{"2.0.77","2.1.22"},{"2.0.77","2.1.026"},{"2.1.24","2.0.77"}}do
             script.active_mods.base=versions[2]
             local invalid={mod_startup_settings_changed=false,mod_changes={base={old_version=versions[1],new_version=versions[2]},
               ["more-infinite-research"]={old_version="5.0.20012",new_version="5.0.21012"}}}
@@ -7614,7 +7651,7 @@ class WorkerDefaultEditionContinuityTests(unittest.TestCase):
                   if old=="4.7.20003"then paid_idle()else seed_owner();storage.mir_worker_storage_route={schema=2,kind="route",current={kind="default"}}end
                   local event=owner_event(old);event.mod_changes.base={old_version="2.0.77",new_version="2.1.23"}
                   if opponent=="old-base"then event.mod_changes.base.old_version="2.0.76"
-                  elseif opponent=="new-base"then script.active_mods.base="2.1.24";event.mod_changes.base.new_version="2.1.24"
+                  elseif opponent=="new-base"then script.active_mods.base="2.1.22";event.mod_changes.base.new_version="2.1.22"
                   elseif opponent=="missing-base"then event.mod_changes.base=nil
                   elseif opponent=="old-package"then event.mod_changes["more-infinite-research"].old_version="5.0.20042"
                   elseif opponent=="new-mod"then script.active_mods.qol="1";event.mod_changes.qol={new_version="1"}
