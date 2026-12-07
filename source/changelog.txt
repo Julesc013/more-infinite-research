@@ -1,4 +1,16 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.54
+Date: 2026-12-08
+
+  Locale:
+
+    - Complete the current Research Library and startup settings translations in Japanese, Korean, Czech, Polish, Dutch, Swedish,
+      Simplified Chinese, Traditional Chinese, Turkish, Ukrainian, European Portuguese, Danish, Norwegian, Finnish, Romanian and
+      Hungarian.
+    - Clarify drill manufacturing productivity, cost labels, research queues and preserved-work terminology in the affected
+      translations.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.53
 Date: 2026-12-07
 

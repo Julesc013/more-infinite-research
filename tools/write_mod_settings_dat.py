@@ -1,4 +1,4 @@
-"""Write bounded test-only Factorio 2.0.77/2.1.23 startup settings files.
+"""Write bounded test-only pinned Factorio startup settings files.
 
 Format: https://wiki.factorio.com/Mod_settings_file_format and
 https://wiki.factorio.com/Property_tree; historical short-string reference:
@@ -11,7 +11,12 @@ import math
 from pathlib import Path
 import struct
 
-VERSIONS = {"2.0.77": (2, 0, 77, 0), "2.1.23": (2, 1, 23, 0)}
+VERSIONS = {
+    "1.0.0": (1, 0, 0, 0),
+    "1.1.110": (1, 1, 110, 0),
+    "2.0.77": (2, 0, 77, 0),
+    "2.1.23": (2, 1, 23, 0),
+}
 MAX_STRING_BYTES = 1024 * 1024
 MAX_SETTINGS = 10000
 MAX_FILE_BYTES = 4 * 1024 * 1024

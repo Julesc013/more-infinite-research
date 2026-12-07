@@ -4,6 +4,13 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.54] - 2026-12-08
+
+### Locale
+
+- Complete the current Research Library and startup settings translations in Japanese, Korean, Czech, Polish, Dutch, Swedish, Simplified Chinese, Traditional Chinese, Turkish, Ukrainian, European Portuguese, Danish, Norwegian, Finnish, Romanian and Hungarian.
+- Clarify drill manufacturing productivity, cost labels, research queues and preserved-work terminology in the affected translations.
+
 ## [5.0.53] - 2026-12-07
 
 ### Changes

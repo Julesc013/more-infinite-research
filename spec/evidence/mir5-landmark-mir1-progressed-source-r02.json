@@ -1,0 +1,143 @@
+{
+  "kind": "MIR1LandmarkSourceScoreV1",
+  "status": "passed actual source stages only",
+  "packet_sha256": "B56241A45165D16A93D2B12E78D5002BBF1B744D954E2522675FBB1EA140B9E4",
+  "invocation": "95d6f86dcc164a0bb9c01d95bd3ed249",
+  "terminal": {
+    "path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/r02-terminal.txt",
+    "sha256": "31A81BA5301452378CFFD9A6B828C04A8DFAE30892F54FE57574B7F4DE7C70DB",
+    "bytes": 716
+  },
+  "batch": {
+    "path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/r02-batch-result.json",
+    "sha256": "630F7CF6D316B6DCBADA7767BCB60FE29DCC1EB953EE4D064855228AAA74EFD4",
+    "bytes": 1817
+  },
+  "arms": [
+    {
+      "target": "f100",
+      "actual_engine": "Version: 1.0.0 (build 54889, linux64, alpha)",
+      "published_mir": "more-infinite-research_1.8.9.zip",
+      "settings": "8AF41CF85508178523F96D375267FCF1188AE2ADC20D084676B942B270F62707",
+      "source_save": {
+        "path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/protected-f100-source.zip",
+        "sha256": "E699137AE4AE6EE1DDB87E607E3AA5A75DE9F160D13DCA40ACF618B00B415A9F",
+        "bytes": 671833
+      },
+      "result": {
+        "path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/f100-source-result.json",
+        "sha256": "237E3BC83CFF6D1DED461D273FC6CAEFC4D46712FE1F84AF3EE7E91FA180DCD7",
+        "bytes": 315944
+      },
+      "initial": {
+        "case": "historical-transition",
+        "stage": "initial",
+        "transition_stage": "published",
+        "status": "passed",
+        "target": "f100",
+        "direct": "recipe-prod-research_character_mining_speed-1",
+        "source_direct_lab_completions": 1,
+        "successor_direct_lab_completions": 0,
+        "mining_bonus": 0.05,
+        "current_research": "recipe-prod-research_character_mining_speed-1",
+        "research_progress": 0.42,
+        "queue_api": true,
+        "research_queue_enabled": true,
+        "foreign_saved_progress": 0.27,
+        "source_direct_origin": "real-lab-paid",
+        "source_direct_paid_science_per_pack": 8,
+        "active_research_origin": "fixture-seeded",
+        "research_queue_origin": "fixture-seeded",
+        "research_queue": [
+          "recipe-prod-research_character_mining_speed-1",
+          "braking-force-1"
+        ],
+        "foreign_saved_progress_origin": "fixture-seeded",
+        "two_cold_reload_witness": false,
+        "on_load_read_only": false
+      },
+      "cold_reload_count": 2,
+      "lease_receipt_sha256": "B7A0A1A0ABE603DC352CF16D12D67621D6C690916C3E3FDA01451F6DFA4176AC"
+    },
+    {
+      "target": "f110",
+      "actual_engine": "Version: 1.1.110 (build 62357, linux64, full)",
+      "published_mir": "more-infinite-research_1.9.9.zip",
+      "settings": "48C07B22C82A8A646F4CB1F42BE8BC181A9891D75BD5F55593EF0AF0C097F3F9",
+      "source_save": {
+        "path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/protected-f110-source.zip",
+        "sha256": "F7B5BF9CDBE9627963AB40533AF7621EA10EE1741AA9CAA05D78D9DBD0940388",
+        "bytes": 665114
+      },
+      "result": {
+        "path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/f110-source-result.json",
+        "sha256": "F79C308DE4173E32E8AF16527A7CB7891DA44945A7A04219A54242DBED72486E",
+        "bytes": 315946
+      },
+      "initial": {
+        "case": "historical-transition",
+        "stage": "initial",
+        "transition_stage": "published",
+        "status": "passed",
+        "target": "f110",
+        "direct": "recipe-prod-research_character_mining_speed-1",
+        "source_direct_lab_completions": 1,
+        "successor_direct_lab_completions": 0,
+        "mining_bonus": 0.05,
+        "current_research": "recipe-prod-research_character_mining_speed-1",
+        "research_progress": 0.42,
+        "queue_api": true,
+        "research_queue_enabled": true,
+        "foreign_saved_progress": 0.27,
+        "source_direct_origin": "real-lab-paid",
+        "source_direct_paid_science_per_pack": 8,
+        "active_research_origin": "fixture-seeded",
+        "research_queue_origin": "fixture-seeded",
+        "research_queue": [
+          "recipe-prod-research_character_mining_speed-1",
+          "braking-force-1"
+        ],
+        "foreign_saved_progress_origin": "fixture-seeded",
+        "two_cold_reload_witness": false,
+        "on_load_read_only": false
+      },
+      "cold_reload_count": 2,
+      "lease_receipt_sha256": "69CA1B0A408F008AA45BF3F72081E51CC1794FCF5A0BAC55CBAF7147B4670E4F"
+    }
+  ],
+  "scope_limit": "Base plus actual published MIR and test fixture; no forward engine transition or stable release qualification. Seeded active/foreign work distinguished from real eight-pack source award. F110 multipart level archive independently CRC checked.",
+  "relocations": [
+    {
+      "historical_path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/f100-r02-native/write-data/saves/mir5-native-complete.zip",
+      "retained": {
+        "path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/protected-f100-source.zip",
+        "sha256": "E699137AE4AE6EE1DDB87E607E3AA5A75DE9F160D13DCA40ACF618B00B415A9F",
+        "bytes": 671833
+      }
+    },
+    {
+      "historical_path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/f100-r02-native/result.json",
+      "retained": {
+        "path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/f100-source-result.json",
+        "sha256": "237E3BC83CFF6D1DED461D273FC6CAEFC4D46712FE1F84AF3EE7E91FA180DCD7",
+        "bytes": 315944
+      }
+    },
+    {
+      "historical_path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/f110-r02-native/write-data/saves/mir5-native-complete.zip",
+      "retained": {
+        "path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/protected-f110-source.zip",
+        "sha256": "F7B5BF9CDBE9627963AB40533AF7621EA10EE1741AA9CAA05D78D9DBD0940388",
+        "bytes": 665114
+      }
+    },
+    {
+      "historical_path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/f110-r02-native/result.json",
+      "retained": {
+        "path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/f110-source-result.json",
+        "sha256": "F79C308DE4173E32E8AF16527A7CB7891DA44945A7A04219A54242DBED72486E",
+        "bytes": 315946
+      }
+    }
+  ]
+}
