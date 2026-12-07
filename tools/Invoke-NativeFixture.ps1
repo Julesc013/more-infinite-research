@@ -667,7 +667,7 @@ function Get-HistoricalTransitionFixtureTarget([string]$Target,[string]$Metadata
     }
     Assert-Fixture (-not $selected.ContainsKey('mir_version') -and -not $selected.ContainsKey('mir5_archive_sha256')) 'landmark MIR1 source declares a successor'
   }
-  $successorVersion=if($landmarkMir1Source){''}else{[string]$selected.mir_version}
+  $successorVersion=if($landmarkMir1Source){$null}else{[string]$selected.mir_version}
   $successorMatches=$landmarkMir1Source -or $successorVersion -ceq $expected.mir_version
   $successorHash=''
   if($null -ne $predecessorRelease -and $selected.ContainsKey('mir5_archive_sha256')){
@@ -721,7 +721,7 @@ function Get-HistoricalTransitionFixtureTarget([string]$Target,[string]$Metadata
   }
   $version=if($Stage -ceq 'published'){[string]$selected.published_mir_version}else{$successorVersion}
   $archiveHash=if($Stage -ceq 'published'){[string]$selected.published_archive_sha256}else{$successorHash}
-  [pscustomobject][ordered]@{path=$metadata;sha256=Get-FixtureSha $metadata;name=[string]$value.name;version=[string]$value.version;target=$Target;stage=$Stage;factorio_version=[string]$selected.factorio_version;minimum_base=[string]$selected.minimum_base;mir_version=$version;archive_sha256=$archiveHash;landmark_mir1_source=$landmarkMir1Source;definition=$selected}
+  [pscustomobject][ordered]@{path=$metadata;sha256=Get-FixtureSha $metadata;name=[string]$value.name;version=[string]$value.version;target=$Target;stage=$Stage;factorio_version=[string]$selected.factorio_version;minimum_base=[string]$selected.minimum_base;mir_version=$version;archive_sha256=$archiveHash;landmark_mir1_source=$landmarkMir1Source;successor_mir_version=$successorVersion;definition=$selected}
 }
 function ConvertTo-HistoricalTransitionFixtureTargetLiteral($Fixture) {
   $value=$Fixture.definition
@@ -1024,7 +1024,7 @@ $record=[ordered]@{
   engine=$engineIdentity
   profile=@{path=$profile;sha256=Get-FixtureSha $profile};fixtures=$fixtureInputs
   historical_target=if($historical){@{id=$historicalFixture.target;metadata_path=$historicalFixture.path;metadata_sha256=$historicalFixture.sha256;factorio_version=$historicalFixture.factorio_version;minimum_base=$historicalFixture.minimum_base;mir_version=$historicalFixture.mir_version}}else{$null}
-  historical_transition=if($historicalTransition){@{stage=$HistoricalTransitionStage;published_archive_sha256=[string]$historicalFixture.definition.published_archive_sha256;predecessor_mir_version=[string]$historicalFixture.definition.published_mir_version;successor_mir_version=[string]$historicalFixture.definition.mir_version}}else{$null}
+  historical_transition=if($historicalTransition){@{stage=$HistoricalTransitionStage;published_archive_sha256=[string]$historicalFixture.definition.published_archive_sha256;predecessor_mir_version=[string]$historicalFixture.definition.published_mir_version;successor_mir_version=$historicalFixture.successor_mir_version}}else{$null}
   mir_archive=if($MIRAbsent){$null}else{@{path=$mir[0].path;sha256=$ExpectedMIRArchiveSha256.ToUpperInvariant()}}
   observation=if($CreateOnly){'native-create-runtime-load-only'}elseif($activeSeed){'native-active-save-preparation-only'}else{'native-fixture-production-and-two-cold-reloads'}
   max_new_output_mib=$MaxNewOutputMiB

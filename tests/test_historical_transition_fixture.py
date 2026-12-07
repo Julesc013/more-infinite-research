@@ -167,7 +167,7 @@ class HistoricalTransitionFixtureControls(unittest.TestCase):
           }
           foreach($target in @('f100','f110')){
             $value=Get-HistoricalTransitionFixtureTarget -Target $target -MetadataPath $env:MIR_TEST_LANDMARK -Stage published
-            if(-not $value.landmark_mir1_source -or $value.version -cne '0.1.1' -or $value.mir_version -cne $value.definition.published_mir_version){throw ('landmark source differs: '+$target)}
+            if(-not $value.landmark_mir1_source -or $value.version -cne '0.1.1' -or $null -ne $value.successor_mir_version -or $value.mir_version -cne $value.definition.published_mir_version){throw ('landmark source differs: '+$target)}
             $literal=ConvertTo-HistoricalTransitionFixtureTargetLiteral $value
             if($literal -notmatch 'landmark_mir1_source=true' -or $literal -notmatch 'landmark_unit_count_formula="8\*2\^\(L-1\)"' -or $literal -notmatch 'landmark_paid_science_per_pack=8'){throw ('landmark literal differs: '+$target)}
           }
@@ -235,7 +235,7 @@ class HistoricalTransitionFixtureControls(unittest.TestCase):
           }
           $published=Get-HistoricalTransitionFixtureTarget -Target f017 -MetadataPath $env:MIR_TEST_METADATA -Stage published
           $mir5=Get-HistoricalTransitionFixtureTarget -Target f017 -MetadataPath $env:MIR_TEST_METADATA -Stage mir5
-          if($published.mir_version -cne '4.7.01702' -or $mir5.mir_version -cne '5.0.01700'){throw 'stage version differs'}
+          if($published.mir_version -cne '4.7.01702' -or $mir5.mir_version -cne '5.0.01700' -or $published.successor_mir_version -cne '5.0.01700' -or $mir5.successor_mir_version -cne '5.0.01700'){throw 'stage version differs'}
           $literal=ConvertTo-HistoricalTransitionFixtureTargetLiteral $mir5
           if($literal -notmatch 'id="f017"' -or $literal -notmatch 'stage="mir5"' -or $literal -notmatch 'queue_probe="braking-force-1"'){throw 'literal differs'}
           $early=Get-HistoricalTransitionFixtureTarget -Target f013 -MetadataPath $env:MIR_TEST_METADATA -Stage mir5
