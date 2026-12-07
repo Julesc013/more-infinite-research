@@ -86,6 +86,17 @@ Published MIR 4.7.3 upgrades have recorded results within their stated condition
 
 - These routes do not automatically cover different expansion, provider, startup-setting or mod combinations. Older histories and best-effort editions retain their stated limits. A successful load is not proof that every earned effect or queued research state was preserved.
 
+### Updating older Base-game MIR saves
+
+For the following controlled older saves, installing MIR 4.7.3 in the original Factorio family first preserved research that a direct update could not safely establish. Use the matching package from [MIR 4.7.3](https://github.com/Julesc013/more-infinite-research/releases/tag/v4.7.3).
+
+| Original save | First update and save separately | Next verified route |
+| --- | --- | --- |
+| MIR 1.9.2 or 2.5.11 on Factorio 2.0.77 | MIR 4.7.20003 on Factorio 2.0.77 | MIR 5.0.21056 on Factorio 2.1.26 |
+| MIR 2.2.0 or 3.2.11 on Factorio 2.1.26 | MIR 4.7.21003 on Factorio 2.1.26 | MIR 5.0.21055 on Factorio 2.1.26 |
+
+Keep the original startup settings and mod selection at each step. After each update, inspect earned bonuses, the active and parked research and queue; save under a new name and reload. These tests covered Base-game saves with earned and unfinished research. They do not establish the same path for a different modpack or arbitrary historical save.
+
 ### Updating MIR 5.0.21011 before changing other mods
 
 If the first load reports `MIR worker storage history: default transfer requires the unchanged mod selection`, keep the untouched original save. Do not remove research or reset its level to make the save load.
@@ -275,7 +286,7 @@ If either transition refuses, keep the corresponding pre-change save and its pre
 
 - The four published cross-edition routes above are closed within their recorded scopes. Keep direct mod upgrades, engine changes, DLC changes, provider changes and startup-setting changes separate so a problem can be identified safely.
 
-- When a route is outside those scopes, preserve the original save and ask for support before changing more than one variable. Do not recreate a historical save or install MIR on an intermediate engine unless Factorio itself requires a bridge.
+- When a route is outside those scopes, preserve the original save and ask for support before changing more than one variable. Use an intermediate engine or MIR release only when the engine requires it or the recorded upgrade procedure specifies it.
 
 ## Continuing Krastorio 2 Spaced Out material research
 
