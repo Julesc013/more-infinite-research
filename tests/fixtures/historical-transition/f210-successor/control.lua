@@ -106,7 +106,7 @@ local function assert_complete(state)
     local stored, prototype = state.successor_lab.get_stored_durability(name), prototypes.item[name]
     local count = inventory.get_item_count(name)
     if not prototype or prototype.type ~= "item" or prototype.science_capacity ~= 1
-        or type(stored) ~= "table" or type(stored.durability) ~= "number" then
+        or not stored or type(stored.durability) ~= "number" then
       fail("F210 ordinary successor science durability differs: " .. name)
     end
     -- Factorio's physical input stack convention is observed, not guessed:

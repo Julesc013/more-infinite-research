@@ -70,7 +70,10 @@ function Read-LandmarkMIR1F110SourceSettings([string]$Repo,[string]$Path,[string
   Assert-Fixture ($Path -and $Sha256 -ceq '48C07B22C82A8A646F4CB1F42BE8BC181A9891D75BD5F55593EF0AF0C097F3F9') 'landmark source settings custody differs'
   $resolved=(Resolve-Path -LiteralPath $Path).Path
   Assert-Fixture ((Get-Item -LiteralPath $resolved -Force).Length -eq 292 -and (Get-FixtureSha $resolved) -ceq $Sha256) 'landmark source settings bytes differ'
-  $text=@(& python -B (Join-Path $Repo 'tools/read_mod_settings_dat.py') $resolved)
+  $python=Get-Command python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if($null -eq $python){$python=Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1}
+  Assert-Fixture ($null -ne $python) 'landmark source settings reader requires Python 3'
+  $text=@(& $python.Source -B (Join-Path $Repo 'tools/read_mod_settings_dat.py') $resolved)
   Assert-Fixture ($LASTEXITCODE -eq 0) 'landmark source settings reader refused the sealed member'
   $decoded=($text -join [Environment]::NewLine)|ConvertFrom-Json -AsHashtable
   $startup=$decoded.startup
