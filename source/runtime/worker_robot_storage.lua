@@ -968,8 +968,9 @@ local function published473_space_age_selection(event, change, active)
   local has_other_mods = false
   for name, version in pairs(active) do
     if name ~= MIR and not ENGINE_MODS[name] then
-      -- Current editor history cannot establish the predecessor's price.
-      if not f210 or PUBLISHED473_F210_WORKER_ADDONS[name] ~= version then
+      -- Current editor history cannot establish the predecessor's price. The
+      -- witnessed 2.1.26 source is official-only; add-ons need preparation.
+      if not f210 or source_base == "2.1.26" or PUBLISHED473_F210_WORKER_ADDONS[name] ~= version then
         return false, "addon predecessor is unverified: " .. configuration_context.value(name) .. "="
           .. configuration_context.rejected_value(version)
       end

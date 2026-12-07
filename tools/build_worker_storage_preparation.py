@@ -142,7 +142,7 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         factorio_version = "2.0"
         dependencies = ["base = 2.0.77", "more-infinite-research >= 4.7.20002"]
         dependencies.extend(f"{name} = {version}" for name, version in PY_COAL_MODS.items())
-    elif (engine in ("2.1.23", "2.1.24", "2.1.25") and mir == "4.7.21003"
+    elif (engine in ("2.1.23", "2.1.24", "2.1.25", "2.1.26") and mir == "4.7.21003"
           and "space-exploration" not in selection
           and all(selection.get(name) == engine for name in SPACE_AGE_MODS)):
         if previous_formula is not None:
@@ -163,7 +163,7 @@ def build(save, witness_path, output, previous_formula=None, *, factorio_log=Non
         dependencies.extend((f"more-infinite-research >= {mir}", f"bobtech = {selection['bobtech']}"))
     else:
         raise ValueError("expected the published MIR 4.7.20002 Space Exploration or exact Py Coal predecessor on Factorio 2.0.77 "
-                         "or MIR 4.7.21003 with synchronized official Space Age mods on Factorio 2.1.23, 2.1.24 or 2.1.25; "
+                         "or MIR 4.7.21003 with synchronized official Space Age mods on Factorio 2.1.23, 2.1.24, 2.1.25 or 2.1.26; "
                          "or a witnessed pre-correction MIR5 BobTech Space Age predecessor")
     if NAME in selection:
         raise ValueError("start with the original save before worker preparation")

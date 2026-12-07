@@ -5712,28 +5712,29 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                 ''')
 
     def test_473_f210_startup_change_refuses_earned_queued_or_paid_cargo(self):
-        for change, expected in (
-            ("detached.technologies[CANONICAL].level=5", "earned worker levels"),
-            ("detached.research_queue={CANONICAL};detached.research_progress=.27",
-             "unfinished native worker work"),
-            ("detached.research_queue={OTHER,CANONICAL}", "unfinished native worker work"),
-            ("detached.technologies[CANONICAL].saved_progress=.27",
-             "unfinished native worker work"),
-            ("detached.technologies[HEAD].level=5;detached.technologies[HEAD].enabled=false",
-             "owner/debit is not pristine"),
-        ):
-            with self.subTest(change=change):
-                lua = self.older_world("f210")
-                self.enable_space_age(lua, "2.1.24")
-                lua.globals().expected_refusal = expected
-                lua.execute(change + r'''
-                  local event=older_event("4.7.21003",false)
-                  event.mod_startup_settings_changed=true
-                  local before=all_frames();writes=0
-                  local ok,reason=pcall(history.default_owner_preflight,event,nil,true)
-                  assert(not ok and tostring(reason):find(expected_refusal,1,true),tostring(reason))
-                  assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
-                ''')
+        for engine in ("2.1.24", "2.1.26"):
+            for change, expected in (
+                ("detached.technologies[CANONICAL].level=5", "earned worker levels"),
+                ("detached.research_queue={CANONICAL};detached.research_progress=.27",
+                 "unfinished native worker work"),
+                ("detached.research_queue={OTHER,CANONICAL}", "unfinished native worker work"),
+                ("detached.technologies[CANONICAL].saved_progress=.27",
+                 "unfinished native worker work"),
+                ("detached.technologies[HEAD].level=5;detached.technologies[HEAD].enabled=false",
+                 "owner/debit is not pristine"),
+            ):
+                with self.subTest(engine=engine, change=change):
+                    lua = self.older_world("f210")
+                    self.enable_space_age(lua, engine)
+                    lua.globals().expected_refusal = expected
+                    lua.execute(change + r'''
+                      local event=older_event("4.7.21003",false)
+                      event.mod_startup_settings_changed=true
+                      local before=all_frames();writes=0
+                      local ok,reason=pcall(history.default_owner_preflight,event,nil,true)
+                      assert(not ok and tostring(reason):find(expected_refusal,1,true),tostring(reason))
+                      assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+                    ''')
 
     def test_f200_473_startup_change_refuses_worker_investment_or_unavailable_inputs(self):
         opponents=(

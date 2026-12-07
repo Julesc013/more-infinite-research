@@ -20,6 +20,7 @@ local PUBLISHED_SPACE_AGE_DIRECT = {
   ["2.1.23"] = {["2.1.24"]=true},
   ["2.1.24"] = {["2.1.25"]=true, ["2.1.26"]=true},
   ["2.1.25"] = {},
+  ["2.1.26"] = {},
 }
 
 function M.published_space_age_direct_patch(source, destination)
