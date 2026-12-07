@@ -14,7 +14,7 @@ PUBLISHED_B6_ARCHIVE_SHA256 = "B6EB9430056ABD384DB00F94929FE7DAC0A37441ACF4BC277
 RECIPE_PRODUCTIVITY_NAME_KEY = "more-infinite-research.recipe_productivity"
 RECIPE_PRODUCTIVITY_ENGLISH_NAME = "Recipe productivity"
 # Locales with all current English keys translated and reviewed.
-REVIEWED_COMPLETE_LOCALES = {"de", "es-ES", "fr", "it", "pt-BR", "ru"}
+REVIEWED_COMPLETE_LOCALES = {"de", "es-ES", "fr", "it", "ja", "ko", "pt-BR", "ru"}
 DIRECT_EFFECT_KEY = "technology-description.more-infinite-research.direct_effect"
 REFERENCE_PATTERN = re.compile(
     r"(?P<section>technology-name|technology-description|modifier-description)\.more-infinite-research\.(?P<key>[a-z0-9_]+)"
@@ -348,6 +348,9 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'ja': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            '掘削機製造の生産性', 'マイニングドリルの生産性',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "無限に繰り返し可能なボーナスを追加します。", "無限に繰り返し可能なボーナスを追加します。サイエンス パックはアクティブなラボから選択されるため、テクノロジーは互換性のある MOD セットで引き続き研究可能です。",
         ),
@@ -363,6 +366,9 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'ko': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            '채굴 드릴 제조 생산성', '채굴 드릴 생산성',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "무한 반복 보너스를 추가합니다.", "무한 반복 보너스를 추가합니다. 과학 팩은 활성 실험실에서 선택되므로 해당 기술은 호환 가능한 모드 세트로 계속 연구할 수 있습니다.",
         ),
@@ -913,6 +919,10 @@ class LocaleCatalogueTests(unittest.TestCase):
              "punti percentuali", "fabbricazione di laboratori"),
             ("pt-BR", "Produtividade de chumbo", "Produtividade de troncos", "crescimento^(N - 1)",
              "pontos percentuais", "fabricação de laboratórios"),
+            ("ja", "鉛の生産性", "原木の生産性", "増加倍率^(N - 1)",
+             "パーセントポイント", "研究所製造研究"),
+            ("ko", "납 생산성", "통나무 생산성", "증가 배율^(N - 1)",
+             "퍼센트포인트", "연구소 제조 연구"),
             ("ru", "Продуктивность свинца", "Продуктивность брёвен", "в степени (N - 1)",
              "процентных пунктах", "производства лабораторий"),
         ):
@@ -924,6 +934,21 @@ class LocaleCatalogueTests(unittest.TestCase):
             self.assertIn(manufacture, settings["mod-setting-description"]["mir-automatic-create-research"])
             self.assertIn("/mir-worker-storage-recovery <prepare|prepare-removal|cancel-removal|resume [force-name]>",
                           settings["mir-command"]["worker-storage-recovery"])
+
+    def test_east_asian_library_uses_current_player_semantics(self) -> None:
+        for language, title, ordering, scope, guidance, seconds in (
+            ("ja", "掘削機製造の生産性", "並び順", "利用可否", "勢力の研究キューを変更しません", "秒"),
+            ("ko", "채굴 드릴 제조 생산성", "정렬 순서", "사용 가능 여부", "세력 연구 대기열을 변경하지 않습니다", "초"),
+        ):
+            settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
+            library = parse_cfg(LOCALE_ROOT / language / "mir-library.cfg")["mir-browser"]
+            self.assertEqual(settings["technology-name"]["more-infinite-research.research_mining_drill"], title)
+            self.assertEqual(library["filter-order"], ordering)
+            self.assertEqual(library["availability"], scope)
+            self.assertIn(guidance, library["native-queue-guidance"])
+            self.assertIn(r"\n", library["research-cost"])
+            self.assertIn(seconds, library["research-cost"])
+            self.assertNotIn(r"\N", library["research-cost"])
 
     def test_parser_refuses_duplicate_or_conflicting_locale_keys(self) -> None:
         with self.assertRaisesRegex(ValueError, "duplicate locale key"):
