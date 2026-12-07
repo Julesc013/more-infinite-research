@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from catalogue_presentation import expected_base_presentation_rows
+from catalogue_presentation import expected_base_presentation_rows, expected_worker_speed_setting_order
 from historical_sources import read_published_source
 from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
 from worker_storage_recovery_fixture import expected_private_worker_row, expected_worker_default_split_rows
@@ -174,7 +174,7 @@ GROWTH_SETTING_COUNTS = {
 
 
 def intended_setting_rows(profile):
-    """Apply only named published-field retirements and the reviewed safety cap."""
+    """Apply only named retirements, the safety cap and reviewed display order."""
     records = profile["published_output"]["settings"]["additions"]
     retirements = {
         (item["type"], item["name"], item["field"]): item
@@ -203,6 +203,8 @@ def intended_setting_rows(profile):
                 row["maximum_value"] = GROWTH_SETTING_MAXIMUM
                 growth_corrections += 1
                 break
+        if item["name"] == "mir-max-level-worker-robots-speed":
+            row = expected_worker_speed_setting_order(row)
         expected[item["name"]] = row
     if retirements:
         raise AssertionError(f"oracle retires fields outside published settings: {sorted(retirements)}")

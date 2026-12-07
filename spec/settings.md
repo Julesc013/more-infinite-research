@@ -53,6 +53,8 @@ Default output comparison plus each setting's meaningful boundary values and tar
 
 Retain exact locale keys and explanatory warnings where their behavior still applies. Keep shipped translations rather than replacing them with generated English-only prose.
 
+Display order is presentation rather than saved setting identity. On Factorio 2.0 and 2.1, the standalone native worker robot speed maximum belongs immediately after the native worker robot cargo group, not among the compatibility options. Retain the original published order in capture evidence and make this one reviewed presentation difference explicit in the current expectations.
+
 ## Separate settings definitions, values and lifetime
 
 `SET-04` — Settings prototypes are declared in the settings stage; Factorio loads configured values after that stage. The data stage reads startup values; it does not add settings. Runtime-global and runtime-per-user settings, where actually delivered, have their own allowed consumers and change events. User-specific presentation settings must not alter force-wide effects silently.
