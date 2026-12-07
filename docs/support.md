@@ -5,7 +5,7 @@ applies_to: "MIR players and upgrades"
 audience: player
 doc_type: guide
 owner: mir-maintainers
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-08
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -20,14 +20,16 @@ Choose the matching Factorio edition, keep a protected copy of your save, and us
 
 | I want to… | Go to |
 | --- | --- |
-| Download the right edition | [Factorio editions](#candidate-editions) · [Older best-effort builds](#additional-best-effort-historical-builds) |
+| Download the right edition | [Factorio editions](#mir5-editions) · [Older best-effort builds](#additional-best-effort-historical-builds) |
 | Safely update an existing save | [First upgrade](#first-upgrade) · [Same-edition and historical upgrades](#same-edition-and-historical-upgrades) · [Recorded cross-edition routes](#requested-published-cross-edition-routes) |
 | Resolve a legacy recipe-history error | [Space Exploration preparation](#preparing-a-space-exploration-save) · [Py Coal preparation](#preparing-a-py-coal-save) · [Modified research prices](#preserve-a-modified-science-price) |
 | Keep worker cargo research and bonuses | [Upgrade MIR before other mods](#updating-mir-5021011-before-changing-other-mods) · [Factorio 1.1 to 2.0](#moving-a-factorio-11-save-to-20) · [Factorio 1.1 to 2.1](#moving-a-factorio-11-save-to-21) · [Space Age preparation](#preparing-a-mir-47-space-age-worker-save) · [Provider changes](#preparing-worker-cargo-research-before-adding-a-provider) |
 | Resolve an integration-specific problem | [Productivity providers](#productivity-providers-and-preferences) · [Mining-drill productivity](#mining-drill-productivity) · [BobTech](#preparing-a-bobtech-space-age-save) · [Krastorio 2 Spaced Out](#continuing-krastorio-2-spaced-out-material-research) · [Planet access](#researched-planet-still-locked) |
 | Recover research or report a bug | [4.2.1 incident](#recovery-from-the-421-incident) · [Safe diagnosis and exports](#safe-diagnosis) · [Support limits](#support-limits) · [Performance claims](#performance-claims) |
 
-## Candidate editions
+<a id="candidate-editions"></a>
+
+## MIR5 editions
 
 - Choose the package for the Factorio version you actually run. Do not choose another package because its number is larger.
 
@@ -49,7 +51,7 @@ Choose the matching Factorio edition, keep a protected copy of your save, and us
 
 - Factorio 0.13 and 0.14 cannot show later numeric infinite-research levels. Factorio 0.13 through 0.16 have no built-in research queue.
 
-- MIR 5 community betas are GitHub-only and have not completed stable qualification. Use each release's notes for its tested scope and remaining limits.
+- GitHub prereleases are beta releases. Stable Mod Portal releases use the identical tested GitHub ZIPs. Check each release's notes for its tested scope, upgrade instructions and known limits.
 
 ## Additional best-effort historical builds
 
