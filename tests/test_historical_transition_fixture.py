@@ -4,6 +4,7 @@ These controls exercise only the fixture and its runner contract.  They do not
 run Factorio or claim that a published save upgrades successfully.
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/historical-transition"
 FIXTURE_473 = FIXTURE / "metadata-473-f013-f016.json"
 FIXTURE_473_LATE = FIXTURE / "metadata-473-f017-f100.json"
+LANDMARK_MIR1 = FIXTURE / "metadata-landmark-mir1-f100-f110.json"
 RUNNER = ROOT / "tools/Invoke-NativeFixture.ps1"
 DIRECT_ORACLE = ROOT / "tests/fixtures/historical-direct-native-oracle.json"
 
@@ -98,6 +100,128 @@ class HistoricalTransitionFixtureControls(unittest.TestCase):
         self.assertIn("freeze_source_lab", (FIXTURE / "control.lua").read_text(encoding="utf-8"))
         self.assertNotIn("New-MIR4HistoricalArchiveStage", source)
 
+    def test_landmark_mir1_source_metadata_is_exact_and_has_no_successor_stage(self):
+        metadata = json.loads(LANDMARK_MIR1.read_text(encoding="utf-8"))
+        control = (FIXTURE / "control.lua").read_text(encoding="utf-8")
+        runner_source = RUNNER.read_text(encoding="utf-8")
+        self.assertIn("target.landmark_mir1_source and consumed ~= expected", control)
+        self.assertIn('\\"source_direct_origin\\":\\"real-lab-paid\\"', control)
+        self.assertIn('\\"active_research_origin\\":\\"fixture-seeded\\"', control)
+        self.assertIn('\\"foreign_saved_progress_origin\\":\\"fixture-seeded\\"', control)
+        self.assertIn("Assert-LandmarkMIR1SourceWitness", runner_source)
+        self.assertEqual((metadata["schema"], metadata["kind"], metadata["name"], metadata["version"],
+                          metadata["landmark_origin"]),
+                         (1, "MIR5HistoricalTransitionFixtureV1",
+                          "mir-fixture-mir5-historical-transition", "0.1.1", "mir1-final-source-r01"))
+        self.assertEqual(metadata["origin_receipt"], {
+            "path": "spec/evidence/mir5-landmark-mir1-public-origins-r01.json",
+            "sha256": "D506BE2A49C8EAA6B43B21BF5134AEDC6C748C11CDD9289D90830F0859262965",
+        })
+        expected = {
+            "f100": ("1.0.0", "1.8.9", "8cdc87db5a686b12b1aa3c6f432ae8e4b74a4309",
+                     370983676, 515435107,
+                     "F9A7C245A12763362FB4A838FD9560C3AFE29FE0166E7E575617A26CB7F8B51A",
+                     "8AF41CF85508178523F96D375267FCF1188AE2ADC20D084676B942B270F62707"),
+            "f110": ("1.1.110", "1.9.9", "2243cfd31c0d6c575782c5b004514c3845d1907c",
+                     370983669, 515435068,
+                     "E250F85BE20DE647112F7D2F96209CEA00774AEE7DCADE262291F1123B2F6843",
+                     "48C07B22C82A8A646F4CB1F42BE8BC181A9891D75BD5F55593EF0AF0C097F3F9"),
+        }
+        settings = {
+            "ips-cost-base-research_character_mining_speed": 8,
+            "ips-cost-growth-research_character_mining_speed": 2,
+            "ips-research-time-research_character_mining_speed": 1,
+        }
+        self.assertEqual(set(metadata["targets"]), set(expected))
+        for target, (base, version, commit, release, asset, archive, settings_sha) in expected.items():
+            with self.subTest(target=target):
+                fact = metadata["targets"][target]
+                self.assertEqual((fact["minimum_base"], fact["published_mir_version"],
+                                  fact["published_source_commit"], fact["published_release_id"],
+                                  fact["published_asset_id"], fact["published_archive_sha256"]),
+                                 (base, version, commit, release, asset, archive))
+                self.assertNotIn("mir_version", fact)
+                self.assertEqual(fact["landmark_source_settings"], settings)
+                self.assertEqual((fact["landmark_unit_count_formula"], fact["landmark_unit_time"],
+                                  fact["landmark_paid_science_per_pack"]),
+                                 ("8*2^(L-1)", 1, 8))
+                profile = json.loads((ROOT / f"tests/profiles/historical-transition-landmark-mir1-published-{target}.json")
+                                     .read_text(encoding="utf-8"))
+                self.assertEqual((profile["kind"], profile["target"], profile["settings_mode"],
+                                  profile["settings_sha256"]),
+                                 ("landmark-mir1-source-stage", target, "File", settings_sha))
+                self.assertEqual(profile["archive_sha256"], {f"more-infinite-research_{version}.zip": archive})
+                self.assertEqual(profile["mods"][-1], {
+                    "name": "mir-fixture-mir5-historical-transition", "version": "0.1.1", "enabled": True,
+                })
+
+        functions = r'''
+          $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
+          $tokens=$null;$errors=$null
+          $ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_RUNNER,[ref]$tokens,[ref]$errors)
+          if($errors.Count){throw 'parse failed'}
+          foreach($name in @('Assert-Fixture','Get-FixtureSha','Get-HistoricalTransitionFixtureTarget','ConvertTo-HistoricalTransitionFixtureTargetLiteral')){
+            $node=@($ast.FindAll({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name},$true))
+            if($node.Count -ne 1){throw ('missing '+$name)}
+            Invoke-Expression $node[0].Extent.Text
+          }
+          foreach($target in @('f100','f110')){
+            $value=Get-HistoricalTransitionFixtureTarget -Target $target -MetadataPath $env:MIR_TEST_LANDMARK -Stage published
+            if(-not $value.landmark_mir1_source -or $value.version -cne '0.1.1' -or $null -ne $value.successor_mir_version -or $value.mir_version -cne $value.definition.published_mir_version){throw ('landmark source differs: '+$target)}
+            $literal=ConvertTo-HistoricalTransitionFixtureTargetLiteral $value
+            if($literal -notmatch 'landmark_mir1_source=true' -or $literal -notmatch 'landmark_unit_count_formula="8\*2\^\(L-1\)"' -or $literal -notmatch 'landmark_paid_science_per_pack=8'){throw ('landmark literal differs: '+$target)}
+          }
+          try{Get-HistoricalTransitionFixtureTarget -Target f100 -MetadataPath $env:MIR_TEST_LANDMARK -Stage mir5|Out-Null;throw 'unexpected successor stage'}catch{if($_.Exception.Message -eq 'unexpected successor stage'){throw}}
+          Write-Output 'landmark MIR1 successor refusal confirmed'
+        '''
+        env = dict(os.environ, MIR_TEST_RUNNER=str(RUNNER), MIR_TEST_LANDMARK=str(LANDMARK_MIR1))
+        result = subprocess.run(["pwsh", "-NoProfile", "-Command", functions], cwd=ROOT,
+                                text=True, capture_output=True, env=env, check=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_landmark_mir1_source_settings_are_writer_bound_and_runner_admitted(self):
+        startup = {
+            "ips-cost-base-research_character_mining_speed": 8,
+            "ips-cost-growth-research_character_mining_speed": 2,
+            "ips-research-time-research_character_mining_speed": 1,
+        }
+        headers = {"f100": "010000000000000000", "f110": "010001006e00000000"}
+        functions = r'''
+          $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
+          $tokens=$null;$errors=$null
+          $ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_RUNNER,[ref]$tokens,[ref]$errors)
+          if($errors.Count){throw 'parse failed'}
+          foreach($name in @('Assert-Fixture','Get-FixtureSha','Get-FixtureSettingsArguments')){
+            $node=@($ast.FindAll({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name},$true))
+            if($node.Count -ne 1){throw ('missing '+$name)}
+            Invoke-Expression $node[0].Extent.Text
+          }
+          $profile=Get-Content -Raw -LiteralPath $env:MIR_TEST_PROFILE|ConvertFrom-Json -AsHashtable
+          $actual=Get-FixtureSettingsArguments -ProfileDefinition $profile -Path $env:MIR_TEST_SETTINGS -Sha256 $env:MIR_TEST_SHA -RestrictedMode $true -InputSave '' -Case historical-transition
+          if($actual.SettingsMode -cne 'File' -or $actual.SettingsSha256 -cne $env:MIR_TEST_SHA){throw 'landmark settings admission differs'}
+        '''
+        with tempfile.TemporaryDirectory(prefix="mir5-landmark-mir1-settings-") as work:
+            root = Path(work)
+            source = root / "settings.json"
+            source.write_text(json.dumps(startup), encoding="utf-8")
+            for target, engine in (("f100", "1.0.0"), ("f110", "1.1.110")):
+                with self.subTest(target=target):
+                    output = root / f"{target}-mod-settings.dat"
+                    command = [sys.executable, "-B", str(ROOT / "tools/write_mod_settings_dat.py"),
+                               "--engine", engine, "--startup-json", str(source), "--output", str(output)]
+                    subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=True)
+                    data = output.read_bytes()
+                    digest = hashlib.sha256(data).hexdigest().upper()
+                    profile = ROOT / f"tests/profiles/historical-transition-landmark-mir1-published-{target}.json"
+                    expected = json.loads(profile.read_text(encoding="utf-8"))["settings_sha256"]
+                    self.assertEqual(digest, expected)
+                    self.assertEqual(data[:9].hex(), headers[target])
+                    env = dict(os.environ, MIR_TEST_RUNNER=str(RUNNER), MIR_TEST_PROFILE=str(profile),
+                               MIR_TEST_SETTINGS=str(output), MIR_TEST_SHA=digest)
+                    result = subprocess.run(["pwsh", "-NoProfile", "-Command", functions], cwd=ROOT,
+                                            text=True, capture_output=True, env=env, check=False)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_transition_metadata_literal_is_stage_specific_and_refuses_invalid_queue_contract(self):
         functions = r'''
           $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
@@ -111,7 +235,7 @@ class HistoricalTransitionFixtureControls(unittest.TestCase):
           }
           $published=Get-HistoricalTransitionFixtureTarget -Target f017 -MetadataPath $env:MIR_TEST_METADATA -Stage published
           $mir5=Get-HistoricalTransitionFixtureTarget -Target f017 -MetadataPath $env:MIR_TEST_METADATA -Stage mir5
-          if($published.mir_version -cne '4.7.01702' -or $mir5.mir_version -cne '5.0.01700'){throw 'stage version differs'}
+          if($published.mir_version -cne '4.7.01702' -or $mir5.mir_version -cne '5.0.01700' -or $published.successor_mir_version -cne '5.0.01700' -or $mir5.successor_mir_version -cne '5.0.01700'){throw 'stage version differs'}
           $literal=ConvertTo-HistoricalTransitionFixtureTargetLiteral $mir5
           if($literal -notmatch 'id="f017"' -or $literal -notmatch 'stage="mir5"' -or $literal -notmatch 'queue_probe="braking-force-1"'){throw 'literal differs'}
           $early=Get-HistoricalTransitionFixtureTarget -Target f013 -MetadataPath $env:MIR_TEST_METADATA -Stage mir5
@@ -931,6 +1055,59 @@ class HistoricalTransitionFixtureControls(unittest.TestCase):
         corrupted_published_reload = self.lua.eval("f018_run")("published-reload")
         self.assertFalse(corrupted_published_reload[0])
         self.assertIn("disabled foreign state differs", corrupted_published_reload[1])
+
+    def test_landmark_mir1_data_preflight_requires_stored_terms_and_never_accelerates(self):
+        self.lua.globals().fixture = FIXTURE.as_posix()
+        self.lua.globals().data_final = (FIXTURE / "data-final-fixes.lua").as_posix()
+        self.lua.execute(r'''
+          package.path=fixture .. "/?.lua"
+          function landmark_mir1_data_row(base, formula)
+            package.loaded.target=nil;package.loaded["target-literal"]=nil
+            package.preload["target-literal"]=function()return {
+              id="f100",stage="published",mir_version="1.8.9",
+              direct="recipe-prod-research_character_mining_speed-1",direct_effect=.05,
+              successor_mode="lab",partial_progress=.42,queue_api=true,queue_probe="braking-force-1",
+              direct_science={"utility-science-pack","military-science-pack"},
+              landmark_mir1_source=true,landmark_unit_count_formula="8*2^(L-1)",
+              landmark_unit_time=1,landmark_paid_science_per_pack=8,
+              landmark_source_settings={
+                ["ips-cost-base-research_character_mining_speed"]=base,
+                ["ips-cost-growth-research_character_mining_speed"]=2,
+                ["ips-research-time-research_character_mining_speed"]=1
+              }
+            }end
+            settings={startup={
+              ["ips-cost-base-research_character_mining_speed"]={value=8},
+              ["ips-cost-growth-research_character_mining_speed"]={value=2},
+              ["ips-research-time-research_character_mining_speed"]={value=1}
+            }}
+            local row={type="technology",name="recipe-prod-research_character_mining_speed-1",
+              level=1,upgrade=true,max_level="infinite",enabled=true,
+              unit={count_formula=formula,time=1,ingredients={{"utility-science-pack",1},{"military-science-pack",1}}},
+              effects={{type="character-mining-speed",modifier=.05}}}
+            data={raw={technology={[row.name]=row}}};local lines={};log=function(value)lines[#lines+1]=value end
+            local ok,message=pcall(function()assert(loadfile(data_final,"t",_ENV))()end)
+            return ok,tostring(message),row,lines[1]
+          end
+        ''')
+        good = self.lua.eval("landmark_mir1_data_row")(8, "8*2^(L-1)")
+        self.assertTrue(good[0], good[1])
+        self.assertEqual((good[2]["unit"]["count"], good[2]["unit"]["count_formula"], good[2]["unit"]["time"]),
+                         (None, "8*2^(L-1)", 1))
+        self.assertIn("count_formula=8*2^(L-1)", good[3])
+        self.assertIn("time=1", good[3])
+
+        bad_setting = self.lua.eval("landmark_mir1_data_row")(9, "8*2^(L-1)")
+        self.assertFalse(bad_setting[0])
+        self.assertIn("startup setting differs", bad_setting[1])
+        self.assertEqual((bad_setting[2]["unit"]["count"], bad_setting[2]["unit"]["count_formula"],
+                          bad_setting[2]["unit"]["time"]), (None, "8*2^(L-1)", 1))
+
+        bad_formula = self.lua.eval("landmark_mir1_data_row")(8, "9*2^(L-1)")
+        self.assertFalse(bad_formula[0])
+        self.assertIn("configured cost or time differs", bad_formula[1])
+        self.assertEqual((bad_formula[2]["unit"]["count"], bad_formula[2]["unit"]["count_formula"],
+                          bad_formula[2]["unit"]["time"]), (None, "9*2^(L-1)", 1))
 
     def test_data_final_preflight_accepts_each_pinned_cost_shape_before_acceleration(self):
         # This retained oracle characterizes earlier 4.2.2-era native inputs;

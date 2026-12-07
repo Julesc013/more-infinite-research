@@ -5,7 +5,7 @@ applies_to: "MIR players and upgrades"
 audience: player
 doc_type: guide
 owner: mir-maintainers
-last_reviewed: 2026-12-06
+last_reviewed: 2026-12-07
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -14,7 +14,18 @@ source_of_truth_for:
 
 # Support and upgrade guide
 
-- Use the release notes for the current prerelease status. This guide explains which package to choose, how to upgrade safely and what to include in a support request. Technical qualification details and unfinished work are recorded in [progress](progress.md).
+Choose the matching Factorio edition, keep a protected copy of your save, and use the instructions for your actual upgrade or error. [GitHub releases](https://github.com/Julesc013/more-infinite-research/releases) identify each release and its maturity; [developer progress](progress.md) records the precise tested scope. A beta is not a stable acceptance verdict.
+
+## Contents
+
+| I want to… | Go to |
+| --- | --- |
+| Download the right edition | [Factorio editions](#candidate-editions) · [Older best-effort builds](#additional-best-effort-historical-builds) |
+| Safely update an existing save | [First upgrade](#first-upgrade) · [Same-edition and historical upgrades](#same-edition-and-historical-upgrades) · [Recorded cross-edition routes](#requested-published-cross-edition-routes) |
+| Resolve a legacy recipe-history error | [Space Exploration preparation](#preparing-a-space-exploration-save) · [Py Coal preparation](#preparing-a-py-coal-save) · [Modified research prices](#preserve-a-modified-science-price) |
+| Keep worker cargo research and bonuses | [Upgrade MIR before other mods](#updating-mir-5021011-before-changing-other-mods) · [Factorio 1.1 to 2.0](#moving-a-factorio-11-save-to-20) · [Space Age preparation](#preparing-a-mir-47-space-age-worker-save) · [Provider changes](#preparing-worker-cargo-research-before-adding-a-provider) |
+| Resolve an integration-specific problem | [Productivity providers](#productivity-providers-and-preferences) · [Mining-drill productivity](#mining-drill-productivity) · [BobTech](#preparing-a-bobtech-space-age-save) · [Krastorio 2 Spaced Out](#continuing-krastorio-2-spaced-out-material-research) · [Planet access](#researched-planet-still-locked) |
+| Recover research or report a bug | [4.2.1 incident](#recovery-from-the-421-incident) · [Safe diagnosis and exports](#safe-diagnosis) · [Support limits](#support-limits) · [Performance claims](#performance-claims) |
 
 ## Candidate editions
 
@@ -53,15 +64,16 @@ source_of_truth_for:
 
 ## First upgrade
 
-- Before changing MIR or Factorio:
+**Before changing MIR or Factorio:**
 
-- Back up the save, installed mods and startup settings.
-- Test a copy with the same Factorio family and matching mod set first.
-- Keep inherited settings for the first load. In Factorio 2.0 and 2.1, you can restore them from a copy of the original save using **Sync mods with save** in the **Load game** menu. Hold Ctrl when clicking the sync button to request the exact saved mod versions, and select the option to sync startup settings. [Factorio mod syncing](https://wiki.factorio.com/Mods#Automatic_mod_sync_for_saves_and_multiplayer_games)
-- Inspect earned bonuses, current research, queued or paused work, caps and research supplied by other mods.
-- Save the copy under a new name, then close and reload it before adopting the upgrade.
+1. Back up your save, installed mods and startup settings.
+2. On a separate copy, update MIR with the same Factorio family, original non-MIR mod versions and inherited startup settings first. In Factorio 2.0 and 2.1, use **Sync mods with save** in **Load game**; hold Ctrl when clicking sync to request exact saved mod versions, and sync startup settings. [Factorio mod syncing](https://wiki.factorio.com/Mods#Automatic_mod_sync_for_saves_and_multiplayer_games)
+3. Check earned bonuses, current research, parked or queued work, caps and externally supplied research. Save under a new name, close and reload before adopting the upgrade.
+4. Only then change the engine or other mods on another copy. If your route requires preparation under the original environment, follow the relevant guide first and keep the original untouched.
 
-- Published MIR 4.7.3 upgrades have recorded results within their stated conditions for these cross-version paths:
+If a load refuses `MIR-CREDIT-HISTORY`, start with [legacy recipe preparation](#preparing-a-space-exploration-save) for Space Exploration or [Py Coal](#preparing-a-py-coal-save) if applicable. If worker history refuses an unknown predecessor or simultaneous changed mod selection, use the [worker recovery instructions](#preparing-a-mir-47-space-age-worker-save) or [staged upgrade](#updating-mir-5021011-before-changing-other-mods). Do not reset research to bypass a refusal.
+
+Published MIR 4.7.3 upgrades have recorded results within their stated conditions for these cross-version paths:
 
 | From Factorio | To Factorio | Recorded scope |
 | --- | --- | --- |
