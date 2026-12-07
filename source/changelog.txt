@@ -1,4 +1,26 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.51
+Date: 2026-12-07
+
+  Bugfixes:
+
+    - Factorio 2.0 and 2.1: restore an authenticated hidden worker cargo debit flag on later ordinary research completion without
+      changing the paid level or earned cargo.
+    - Give affected legacy recipe productivity saves a direct link to the local preparation instructions; no save upload or GitHub
+      account is required.
+
+---------------------------------------------------------------------------------------------------
+Version: 5.0.50
+Date: 2026-12-07
+
+  Bugfixes:
+
+    - Factorio 2.1: correct the MIR 4.7 Space Age worker cargo upgrade from Factorio 2.1.24 to 2.1.26 while preserving the admitted
+      historical research contract.
+    - Permit witnessed Space Age worker upgrades on forward Factorio 2.1 patches only when the original worker terms, earned
+      effects, paid progress and queue are corroborated; continue refusing unknown direct histories and inconsistent preparation.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.49
 Date: 2026-12-07
 
