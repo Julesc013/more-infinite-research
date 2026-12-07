@@ -43,13 +43,13 @@ function M.render(options)
     local label = setting_label({type = "label", name = name .. "_name", caption = field.caption,
       tooltip = field.description}, fields, field_width)
     label.style.font = "default-semibold"
-    local value = display(field.name, field.effective)
+    local value = display(field.name, field.effective, field.allowed_values)
     if field.default ~= nil and field.effective ~= field.default then
-      value = {"mir-browser.setting-with-default", value, display(field.name, field.default)}
+      value = {"mir-browser.setting-with-default", value, display(field.name, field.default, field.allowed_values)}
     end
     setting_label({type = "label", name = name .. "_value", caption = value,
-      tooltip = {"mir-browser.setting-provenance", display(field.name, field.direct),
-        display(field.name, field.default), {"mir-browser.source-" .. field.source}}}, fields, value_width)
+      tooltip = {"mir-browser.setting-provenance", display(field.name, field.direct, field.allowed_values),
+        display(field.name, field.default, field.allowed_values), {"mir-browser.source-" .. field.source}}}, fields, value_width)
     if field.source == "mirset1" then
       source = "mirset1"
       setting_label({type = "label", name = name .. "_profile_marker", caption = {"mir-browser.profile-override"}}, fields, field_width)
