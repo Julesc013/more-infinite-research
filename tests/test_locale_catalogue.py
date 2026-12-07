@@ -11,8 +11,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 LOCALE_ROOT = ROOT / "source" / "locale"
 PUBLISHED_B6_ARCHIVE_SHA256 = "B6EB9430056ABD384DB00F94929FE7DAC0A37441ACF4BC277946689682628852"
-NEW_ENGLISH_ONLY_KEY = "more-infinite-research.recipe_productivity"
-NEW_ENGLISH_ONLY_VALUE = "Recipe productivity"
+RECIPE_PRODUCTIVITY_NAME_KEY = "more-infinite-research.recipe_productivity"
+RECIPE_PRODUCTIVITY_ENGLISH_NAME = "Recipe productivity"
+# Locales with all current English keys translated and reviewed.
+REVIEWED_COMPLETE_LOCALES = {"de"}
 DIRECT_EFFECT_KEY = "technology-description.more-infinite-research.direct_effect"
 REFERENCE_PATTERN = re.compile(
     r"(?P<section>technology-name|technology-description|modifier-description)\.more-infinite-research\.(?P<key>[a-z0-9_]+)"
@@ -667,7 +669,8 @@ class LocaleCatalogueTests(unittest.TestCase):
             self.assertIn("Lab manufacturing", description)
             self.assertIn("Factorio 2.0 and 2.1", description)
         self.assertIn("eligible", english["mir-prototype-productivity-cap-percent-25"])
-        # Changed meanings use English fallback until separately translated.
+        # Preserve the unchanged historical projection; changed meanings require a
+        # current translation before a locale can join the complete set.
         translated = {key for key in keys if not key.startswith("mir-automatic-productivity-action-")
                       and key != "mir-science-pack-ingredient-policy-mod-progression"
                       and not key.startswith("mir-prototype-productivity-cap-percent-")}
@@ -677,9 +680,10 @@ class LocaleCatalogueTests(unittest.TestCase):
             if path.parent.name == "en":
                 continue
             section = parse_cfg(path)["string-mod-setting-description"]
-            self.assertEqual(set(section), translated, path.parent.name)
-            self.assertTrue(all(section[key].strip() for key in translated), path.parent.name)
-            projection[path.parent.name] = section
+            expected = keys if path.parent.name in REVIEWED_COMPLETE_LOCALES else translated
+            self.assertEqual(set(section), expected, path.parent.name)
+            self.assertTrue(all(section[key].strip() for key in expected), path.parent.name)
+            projection[path.parent.name] = {key: section[key] for key in translated}
         # Exact v4.7.3 wording for the unchanged 89-option intersection.
         encoded = json.dumps(projection, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
         self.assertEqual(hashlib.sha256(encoded).hexdigest(),
@@ -762,7 +766,7 @@ class LocaleCatalogueTests(unittest.TestCase):
             for section, keys in B6_RETAINED_KEYS.items()
             for key in keys
         }
-        expected.add(f"technology-name.{NEW_ENGLISH_ONLY_KEY}")
+        expected.add(f"technology-name.{RECIPE_PRODUCTIVITY_NAME_KEY}")
         expected.add("technology-description.more-infinite-research.material_process_unavailable")
         expected.add("technology-description.more-infinite-research.mining_drill_extraction")
         self.assertEqual(active_source_references(), expected)
@@ -807,16 +811,21 @@ class LocaleCatalogueTests(unittest.TestCase):
             "Steel plate productivity",
         )
 
-    def test_hidden_k2_state_carrier_has_the_explicitly_new_english_title_only(self) -> None:
+    def test_hidden_k2_state_carrier_has_the_reviewed_localized_title(self) -> None:
         english = parse_cfg(LOCALE_ROOT / "en" / "more-infinite-research.cfg")
-        self.assertEqual(english["technology-name"][NEW_ENGLISH_ONLY_KEY], NEW_ENGLISH_ONLY_VALUE)
+        self.assertEqual(english["technology-name"][RECIPE_PRODUCTIVITY_NAME_KEY], RECIPE_PRODUCTIVITY_ENGLISH_NAME)
         for path in sorted(LOCALE_ROOT.glob("*/more-infinite-research.cfg")):
             if path.parent.name == "en":
                 continue
             sections = parse_cfg(path)
-            self.assertNotIn(NEW_ENGLISH_ONLY_KEY, sections.get("technology-name", {}), path.parent.name)
+            names = sections.get("technology-name", {})
+            if path.parent.name in REVIEWED_COMPLETE_LOCALES:
+                self.assertTrue(names[RECIPE_PRODUCTIVITY_NAME_KEY].strip(), path.parent.name)
+                self.assertNotEqual(names[RECIPE_PRODUCTIVITY_NAME_KEY], RECIPE_PRODUCTIVITY_ENGLISH_NAME)
+            else:
+                self.assertNotIn(RECIPE_PRODUCTIVITY_NAME_KEY, names, path.parent.name)
 
-    def test_computed_material_family_labels_are_finite_and_english_only(self) -> None:
+    def test_computed_material_family_labels_are_finite_and_localized_when_reviewed(self) -> None:
         self.assertEqual(computed_material_families(), set(COMPUTED_MATERIAL_ENGLISH_NAMES))
         english = parse_cfg(LOCALE_ROOT / "en" / "more-infinite-research.cfg")
         names = english["technology-name"]
@@ -827,7 +836,36 @@ class LocaleCatalogueTests(unittest.TestCase):
                 continue
             names = parse_cfg(path).get("technology-name", {})
             for family in COMPUTED_MATERIAL_ENGLISH_NAMES:
-                self.assertNotIn(f"more-infinite-research.{family}", names, path.parent.name)
+                key = f"more-infinite-research.{family}"
+                if path.parent.name in REVIEWED_COMPLETE_LOCALES:
+                    self.assertTrue(names[key].strip(), (path.parent.name, key))
+                    self.assertNotEqual(names[key], COMPUTED_MATERIAL_ENGLISH_NAMES[family])
+                else:
+                    self.assertNotIn(key, names, path.parent.name)
+
+    def test_reviewed_complete_locales_cover_current_keys_and_arguments(self) -> None:
+        for language in sorted(REVIEWED_COMPLETE_LOCALES):
+            for name in ("mir-library.cfg", "more-infinite-research.cfg"):
+                english = parse_cfg(LOCALE_ROOT / "en" / name)
+                current = parse_cfg(LOCALE_ROOT / language / name)
+                for section, entries in english.items():
+                    for key, value in entries.items():
+                        with self.subTest(language=language, file=name, section=section, key=key):
+                            actual = current[section][key]
+                            self.assertTrue(actual.strip())
+                            self.assertCountEqual(re.findall(r"__\d+__", actual), re.findall(r"__\d+__", value))
+        german = parse_cfg(LOCALE_ROOT / "de" / "mir-library.cfg")["mir-browser"]
+        self.assertEqual(german["status-missing"], "Für diese Partei nicht verfügbar")
+        self.assertEqual(german["context-queue-position"], "Erste Position in der Warteschlange: __1__")
+        self.assertIn("alle Oberflächen", german["production-scope-force"])
+        self.assertIn("Rezeptlexikon", german["recipe-list-only-hint"])
+        settings = parse_cfg(LOCALE_ROOT / "de" / "more-infinite-research.cfg")
+        self.assertEqual(settings["technology-name"][RECIPE_PRODUCTIVITY_NAME_KEY], "Rezeptproduktivität")
+        self.assertEqual(settings["technology-name"]["more-infinite-research.research_material_copper_tungsten"],
+                         "Kupfer-Wolfram-Produktivität")
+        self.assertIn("Wachstumsfaktor^(N - 1)", settings["mod-setting-description"]["mir-cost-base"])
+        self.assertIn("Prozentpunkte", settings["mod-setting-description"]["mir-effect-per-level"])
+        self.assertIn("Keine abgeleiteten Fortschritte", settings["string-mod-setting-description"]["mir-science-pack-ingredient-policy-mod-progression"])
 
     def test_parser_refuses_duplicate_or_conflicting_locale_keys(self) -> None:
         with self.assertRaisesRegex(ValueError, "duplicate locale key"):
