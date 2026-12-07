@@ -317,13 +317,13 @@ Set-Location mir-recovery
 
 If you prefer a ZIP download, extract the same pinned source snapshot into a writable folder and open that folder in PowerShell 7. The full source download is about 122 MiB. [Download the pinned source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/5ce159421169e8e8e424e3d1b7ec2a4e8212b403)
 
-### Get the 5.0.33 preparation tools
+### Get the matching preparation tools
 
-For a 5.0.33 upgrade, start with the tools from the 5.0.33 source tag. To fetch just the preparation sources, run the following in PowerShell 7. You can also [download the source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/refs/tags/v5.0.33) and open the extracted directory in PowerShell 7.
+For a 5.0.51 upgrade, [download the matching preparation source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/refs/tags/v5.0.51), extract it and open the extracted directory in PowerShell 7. This does not require a GitHub account or Git. If you already use Git, the following fetches just the preparation sources:
 
 ```powershell
-git clone --branch v5.0.33 --depth 1 --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
-git -C mir-recovery sparse-checkout set tools source/research
+git clone --branch v5.0.51 --depth 1 --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
+git -C mir-recovery sparse-checkout set tools source/research source/compatibility
 Set-Location mir-recovery
 ```
 
@@ -343,7 +343,19 @@ The command checks the saved mod versions before reserving resources for Factori
 
 ### Upgrade a Space Exploration save in one command
 
-On Factorio 2.0.77 with Space Exploration 0.7.57, run the same command against the untouched MIR 4.7.20002 save. Add `-UpgradeArchive path/to/more-infinite-research_5.0.20033.zip` and `-UpgradeArchiveSha256 <sha256 from SHA256SUMS.txt>`, and choose a fresh output directory. The command prepares the old research under the original mod versions, loads a copy under MIR 5.0.20033, then verifies the saved mod roster and startup settings through two fresh loads. A successful result reports `upgraded` and names `successor_save`, `archive` and `startup_settings`. Use those three files with MIR 5.0.20033 and the same add-ons. Keep the original save and the original mod ZIPs.
+On Factorio 2.0.77 with Space Exploration 0.7.57, run the same command against the untouched MIR 4.7.20002 save. Add `-UpgradeArchive path/to/more-infinite-research_5.0.20051.zip` and `-UpgradeArchiveSha256 <sha256 from SHA256SUMS.txt>`, and choose a fresh output directory. The command prepares the old research under the original mod versions, loads a copy under MIR 5.0.20051, then verifies the saved mod roster and startup settings through two fresh loads. A successful result reports `upgraded` and names `successor_save`, `archive` and `startup_settings`. Use those three files with MIR 5.0.20051 and the same add-ons. Keep the original save and the original mod ZIPs.
+
+For example, with the source tools extracted and PowerShell 7 open in that directory, replace each path and copy the checksum for `more-infinite-research_5.0.20051.zip` from the downloaded checksum file:
+
+```powershell
+& ./tools/Invoke-MIRLegacyPreparation.ps1 `
+  -OriginalSave 'C:/path/to/original-save.zip' `
+  -FactorioBin 'C:/path/to/Factorio-2.0.77/bin/x64/factorio.exe' `
+  -ArchiveLibrary 'C:/path/to/original-mod-archives' `
+  -UpgradeArchive 'C:/path/to/more-infinite-research_5.0.20051.zip' `
+  -UpgradeArchiveSha256 '<copy the SHA256 here>' `
+  -OutputRoot build/tmp/legacy-recovery-5051
+```
 
 For the verified older-price worker cargo route on Linux, use `v5.0.37` in the sparse checkout command above. Pass `more-infinite-research_5.0.20037.zip` and its SHA-256 from the same release, leaving the original add-on selection intact. Use the generated successor, helper and startup settings together with MIR 5.0.20037. Keep the helper enabled through the remaining paid worker research. [5.0.37 downloads](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.37) · [Ordinary lab and cold-load evidence](progress.md#ordinary-lab-payment-after-5037-space-exploration-recovery)
 

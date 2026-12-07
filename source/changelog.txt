@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.51
+Date: 2026-12-07
+
+  Bugfixes:
+
+    - Factorio 2.0 and 2.1: restore an authenticated hidden worker cargo debit flag on later ordinary research completion without
+      changing the paid level or earned cargo.
+    - Give affected legacy recipe productivity saves a direct link to the local preparation instructions; no save upload or GitHub
+      account is required.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.50
 Date: 2026-12-07
 

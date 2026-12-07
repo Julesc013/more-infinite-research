@@ -2031,6 +2031,8 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   local ok, message=pcall(native_credits.preflight_family_transition,event)
                   assert(not ok and tostring(message):find("Preparing a Space Exploration save",1,true), message)
                   assert(tostring(message):find("MIR-CREDIT-HISTORY",1,true), message)
+                  assert(tostring(message):find("https://github.com/Julesc013/more-infinite-research/blob/main/docs/support.md#preparing-a-space-exploration-save",1,true), message)
+                  assert(tostring(message):find("no save upload or GitHub account is required",1,true), message)
                   assert(next(storage)==nil)
                   local plan=native_credits.preflight_family_transition(event,nil,nil,prepared)
                   assert(next(storage)==nil)
