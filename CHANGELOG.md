@@ -4,6 +4,62 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.55] - 2026-12-08
+
+### Bugfixes
+
+- Factorio 2.1: accept a matching, freshly prepared Factorio 1.1 worker research checkpoint through the existing preservation path; retain the original saved work and terms rather than guessing missing history.
+- Verify the original terms of all paid queued research captured in a worker checkpoint, even when no worker research is queued.
+
+### Locale
+
+- Complete the remaining 27 locale key sets for current Research Library and startup settings text. All 50 locale key sets are now complete.
+- Shorten the European Portuguese Research settings button and correct its group-count label.
+
+## [5.0.54] - 2026-12-08
+
+### Locale
+
+- Complete the current Research Library and startup settings translations in Japanese, Korean, Czech, Polish, Dutch, Swedish, Simplified Chinese, Traditional Chinese, Turkish, Ukrainian, European Portuguese, Danish, Norwegian, Finnish, Romanian and Hungarian.
+- Clarify drill manufacturing productivity, cost labels, research queues and preserved-work terminology in the affected translations.
+
+## [5.0.53] - 2026-12-07
+
+### Changes
+
+- Factorio 2.0 and 2.1: make narrow research details more compact without changing research requirements.
+- Give Settings labels more space on ordinary displays, and stack the list and details at narrow window sizes to improve readability.
+
+### Locale
+
+- Complete missing current Research Library and startup text in German, French, Spanish (Spain), Russian, Italian and Brazilian Portuguese.
+- Clarify that mining drill productivity research concerns manufacture of drills, not ore extraction, in the affected translations.
+
+## [5.0.52] - 2026-12-07
+
+### Changes
+
+- Factorio 2.0 and 2.1: show research costs and required science packs earlier in the Research Library, reclaim unused space below the recipe list, and group Library settings in native startup order.
+- Place the worker robot speed research cap with related research settings.
+
+### Locale
+
+- Restore five still-applicable startup setting descriptions in each of the 49 non-English translations.
+
+## [5.0.51] - 2026-12-07
+
+### Bugfixes
+
+- Factorio 2.0 and 2.1: restore an authenticated hidden worker cargo debit flag on later ordinary research completion without changing the paid level or earned cargo.
+- Give affected legacy recipe productivity saves a direct link to the local preparation instructions; no save upload or GitHub account is required.
+
+## [5.0.50] - 2026-12-07
+
+### Bugfixes
+
+- Factorio 2.1: correct the MIR 4.7 Space Age worker cargo upgrade from Factorio 2.1.24 to 2.1.26 while preserving the admitted historical research contract.
+- Permit witnessed Space Age worker upgrades on forward Factorio 2.1 patches only when the original worker terms, earned effects, paid progress and queue are corroborated; continue refusing unknown direct histories and inconsistent preparation.
+
 ## [5.0.49] - 2026-12-07
 
 ### Bugfixes
