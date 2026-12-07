@@ -926,9 +926,18 @@ if($publishedF100Forward){
 }elseif($landmarkMIR1F110F210Successor){
   Assert-Fixture (-not $CreateOnly -and -not $MIRAbsent -and -not $activeSeed -and -not $ActiveSeedKind -and $CaseName -ceq 'landmark-mir1-f110-f210-successor' -and $ConsumerMarkers.Count -eq 0 -and -not $HistoricalFixtureMetadataPath -and -not $HistoricalTransitionFixtureMetadataPath -and $FixtureSources.Count -eq 2 -and $InputSavePath -and $ExpectedInputSaveSha256 -ceq 'F7B5BF9CDBE9627963AB40533AF7621EA10EE1741AA9CAA05D78D9DBD0940388' -and $activeModsObserverName -ceq 'mir-fixture-mir5-active-mods-observer') 'landmark F110 F210 successor inputs differ'
   $landmarkMIR1F110SourceSettings=Read-LandmarkMIR1F110SourceSettings -Repo $repo -Path $LandmarkMIR1SourceSettingsPath -Sha256 $LandmarkMIR1SourceSettingsSha256
-  $expectedSources=@((Resolve-Path -LiteralPath (Join-Path $RepoRoot 'tests/fixtures/historical-transition/f210-successor')).Path,(Resolve-Path -LiteralPath (Join-Path $RepoRoot 'tests/fixtures/active-mods-observer')).Path | Sort-Object)
-  $actualSources=@($FixtureSources | ForEach-Object {(Resolve-Path -LiteralPath $_).Path} | Sort-Object)
-  Assert-Fixture ((@($actualSources)-join "`n") -ceq (@($expectedSources)-join "`n")) 'landmark F110 F210 successor fixture sources differ'
+  $expectedSuccessor=(Resolve-Path -LiteralPath (Join-Path $RepoRoot 'tests/fixtures/historical-transition/f210-successor')).Path
+  $actualSources=@($FixtureSources | ForEach-Object {(Resolve-Path -LiteralPath $_).Path})
+  Assert-Fixture (@($actualSources | Where-Object {$_ -ceq $expectedSuccessor}).Count -eq 1) 'landmark F110 F210 successor fixture source differs'
+  $observerProjection=@($actualSources | Where-Object {$_ -cne $expectedSuccessor})
+  Assert-Fixture ($observerProjection.Count -eq 1) 'landmark F210 observer projection differs'
+  $observerSource=Join-Path $RepoRoot 'tests/fixtures/active-mods-observer'
+  $observerFiles=@(Get-ChildItem -LiteralPath $observerProjection[0] -Recurse -File)
+  Assert-Fixture ($observerFiles.Count -eq 2) 'landmark F210 observer projection membership differs'
+  foreach($member in @('info.json','data-final-fixes.lua')){
+    $projected=Join-Path $observerProjection[0] $member
+    Assert-Fixture ((Get-FixtureSha $projected) -ceq (Get-FixtureSha (Join-Path $observerSource $member))) "landmark F210 observer projection $member differs"
+  }
 }elseif($historicalTransition){
   Assert-Fixture $historical 'historical transition requires a historical target'
   Assert-Fixture (-not $CreateOnly -and -not $MIRAbsent) 'historical transition requires an installed MIR predecessor or successor'

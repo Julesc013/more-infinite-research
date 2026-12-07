@@ -75,6 +75,8 @@ class LandmarkMIR1F110F210SuccessorControls(unittest.TestCase):
         self.assertIn("-ceq '48C07B22C82A8A646F4CB1F42BE8BC181A9891D75BD5F55593EF0AF0C097F3F9'", runner)
         self.assertIn("-ceq 'F7B5BF9CDBE9627963AB40533AF7621EA10EE1741AA9CAA05D78D9DBD0940388'", runner)
         self.assertIn("native-fixture-production-and-two-cold-reloads", runner)
+        self.assertIn("landmark F210 observer projection membership differs", runner)
+        self.assertIn("(Get-FixtureSha $projected) -ceq (Get-FixtureSha (Join-Path $observerSource $member))", runner)
         self.assertNotIn("F100F110Forward", runner)
 
 
