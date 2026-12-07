@@ -1,7 +1,7 @@
 ---
-title: "MIR 5.0.51 release notes"
+title: "MIR 5.0.52 release notes"
 status: current
-applies_to: "MIR 5.0.51 GitHub release"
+applies_to: "MIR 5.0.52 GitHub release"
 audience: player
 doc_type: reference
 owner: mir-maintainers
@@ -9,12 +9,13 @@ last_reviewed: 2026-12-07
 supersedes: []
 superseded_by: []
 source_of_truth_for:
-  - mir-551-release-notes
+  - mir-552-release-notes
 ---
 
-This update fixes a worker cargo completion crash caused by an accidentally enabled internal debit and gives legacy recipe productivity saves clearer local recovery instructions.
+This update makes research costs and settings easier to find and restores missing translated setting descriptions.
 
-- Factorio 2.0/2.1: when a previously paid internal worker cargo debit is re-enabled before a later ordinary research completion, MIR restores its hidden disabled state without changing earned cargo, research levels, paid work or queues.
-- Factorio 2.0: affected legacy recipe-productivity upgrades still require the original historical research values. The error points directly to the local save-preparation procedure; the original save stays on your machine and no GitHub account is required.
+- Factorio 2.0/2.1: the Research Library shows research costs and required science packs earlier, gives the details pane more room, and follows native startup ordering for settings.
+- The worker robot speed research cap is grouped with the related research settings where available.
+- Restore five previously translated startup setting descriptions in every non-English locale.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.51/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.52/docs/support.md)

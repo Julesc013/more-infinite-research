@@ -630,6 +630,27 @@ for _name in ("mir-prototype-speed-cap", "mir-prototype-quality-cap"):
 
 
 class LocaleCatalogueTests(unittest.TestCase):
+    def test_unchanged_setting_help_restores_exact_published_translations(self) -> None:
+        # Exact English values at v4.7.3 / 8643cc91bc915e008556a5315dbb0a743247e7ab
+        # match today's meanings. Pin the independent historical non-English
+        # projection rather than requiring an old checkout at test time.
+        keys = ("ips-require-space-gate", "mir-cost-linear-increment", "mir-max-level",
+                "mir-science-pack-ingredient-policy", "mir-use-installed-space-age-icons")
+        english = parse_cfg(LOCALE_ROOT / "en" / "more-infinite-research.cfg")["mod-setting-description"]
+        projection = {}
+        for path in sorted(LOCALE_ROOT.glob("*/more-infinite-research.cfg")):
+            if path.parent.name == "en":
+                continue
+            section = parse_cfg(path)["mod-setting-description"]
+            projection[path.parent.name] = {key: section[key] for key in keys}
+            for key in keys:
+                self.assertNotEqual(section[key], english[key], (path.parent.name, key))
+                self.assertCountEqual(re.findall(r"__\d+__", section[key]), re.findall(r"__\d+__", english[key]))
+        self.assertEqual(len(projection), 49)
+        encoded = json.dumps(projection, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        self.assertEqual(hashlib.sha256(encoded).hexdigest(),
+                         "6fda9db7d6f68e79e588e855329f987b0a62d29258a698ca766262b2d420decb")
+
     def test_current_option_help_restores_applicable_historical_values(self) -> None:
         keys = {f"{name}-{value}" for name, values in OPTION_VALUES.items() for value in values.split()}
         self.assertEqual(len(keys), 110)

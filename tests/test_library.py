@@ -833,6 +833,7 @@ class LibraryTests(unittest.TestCase):
         self.lua.execute('''
           boot()
           gear.localised_description="generic productivity paragraph must remain in its tooltip"
+          player.open_factoriopedia_gui=function() end
           player.force.recipes={gears={valid=true,localised_name="Gears"}}
           player.force.technologies.automation={valid=true,localised_name="Automation"}
           prototypes={item={red={valid=true,localised_name="Red science"},green={valid=true,localised_name="Green science"}}}
@@ -863,10 +864,68 @@ class LibraryTests(unittest.TestCase):
           assert(outer.mir_library_recipe_list.parent==outer and facts.mir_library_recipe_list==nil)
           assert(outer.mir_library_recipe_list.style.maximal_height==36,
             "one affected recipe uses one row, as in the authored interface")
-          assert(facts.style.maximal_height+36+70<=outer.style.maximal_height)
+          -- The separate one-row recipe list has a one-line heading, not a
+          -- second toolbar. On a modern client reclaim the spare 42 pixels.
+          assert(facts.style.maximal_height+36+28==outer.style.maximal_height,
+            "the current recipe list must not reserve an invisible 70px header")
+          local order={}
+          for i,child in ipairs(facts._children) do order[child.name]=i end
+          assert(order.mir_library_detail_requirements < order.mir_library_detail_cost
+            and order.mir_library_detail_cost < order.mir_library_science_icons
+            and order.mir_library_science_icons < order.mir_library_detail_context
+            and order.mir_library_detail_context < order.mir_library_detail_level,
+            "cost and required packs must precede potentially lengthy queue/status facts")
+          player.open_factoriopedia_gui=nil
+          library.open(player,{selected=gear.name})
+          facts=outer.mir_library_research_facts
+          assert(outer.mir_library_recipe_hint and facts.style.maximal_height+36+70==outer.style.maximal_height,
+            "older clients without recipe navigation still need room for their wrapped explanatory hint")
           local sizes=require("presentation.library_layout").split_sizes(480,300)
           assert(sizes.columns==2,"the original400px pane boundary must not stack an adequate split window")
           assert(gear.level==3 and gear.enabled==false and player.force.research_progress==.5)
+        ''')
+
+    def test_other_options_follow_native_startup_order_and_keep_hidden_legacy_settings_last(self):
+        self.lua.execute(r'''
+          boot()
+          local root=library.open(player,{tab="settings",settings_scope="options"})
+          local page=root.mir_library_tabs.mir_library_settings_content
+          local list=page.mir_library_settings_dynamic.mir_library_settings_list
+          local positions={}
+          for i=1,#list.items do
+            list.selected_index=i
+            library.on_gui_selection_state_changed({player_index=1,element=list})
+            local key=storage.mir_library.players[1].setting_selected
+            assert(type(key)=="string" and not positions[key],"each displayed setting group has one identity")
+            positions[key]=i
+          end
+          -- Independent authored order anchors from the native startup screen:
+          -- main options precede compatibility, then profile/import and diagnostics.
+          local expected={"ips-require-space-gate", "mir-science-pack-ingredient-policy",
+            "mir-lab-incompatibility-policy", "mir-automatic-productivity-action",
+            "mir-automatic-create-research", "mir-automatic-require-reviewed-data",
+            "mir-adjust-vanilla-weapon-speed-techs", "mir-settings-profile-import",
+            "mir-debug-generation-report", "mir-debug-recipe-matches"}
+          for i,key in ipairs(expected) do
+            assert(positions[key],"missing setting group "..key)
+            if i>1 then assert(positions[expected[i-1]]<positions[key],"native startup order differs at "..key) end
+          end
+          assert(positions["mir-automatic-compiler-mode"]>positions["mir-debug-recipe-matches"],
+            "hidden legacy compiler control must not interrupt visible startup groups")
+          assert(positions["mir-compiler-profile"]>positions["mir-debug-recipe-matches"],
+            "hidden legacy profile must remain inspectable without interrupting visible startup groups")
+          root=library.open(player,{tab="settings",settings_scope="research"})
+          list=root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic.mir_library_settings_list
+          local research_positions={}
+          for i,caption in ipairs(list.items) do
+            if type(caption)=="table" then research_positions[caption[1]]=i end
+          end
+          local prefix="technology-name.more-infinite-research."
+          assert(research_positions[prefix.."research_advanced_circuit"]<research_positions[prefix.."research_gears"]
+            and research_positions[prefix.."research_gears"]<research_positions[prefix.."research_belts"],
+            "research settings must follow authored Advanced circuit, Iron gear wheel, Transport belt order")
+          assert(gear.level==3 and player.force.research_progress==.5,
+            "settings list ordering must not mutate native research")
         ''')
 
     def test_settings_actions_and_stacked_details_fit_the_page_or_its_vertical_scroll(self):

@@ -1,4 +1,18 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.52
+Date: 2026-12-07
+
+  Changes:
+
+    - Factorio 2.0 and 2.1: show research costs and required science packs earlier in the Research Library, reclaim unused space
+      below the recipe list, and group Library settings in native startup order.
+    - Place the worker robot speed research cap with related research settings.
+
+  Locale:
+
+    - Restore five still-applicable startup setting descriptions in each of the 49 non-English translations.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.51
 Date: 2026-12-07
 

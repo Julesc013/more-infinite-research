@@ -3512,7 +3512,16 @@
     },
     "future_5_x_upgrade_cadence": {
       "status": "not_run",
-      "policy": "Test a protected accepted 5.0.0 save against each later accepted 5.x package with exact package/archive and engine pins; this inventory is not evidence that a future build passed."
+      "selection_authority": "spec/migrations.md#release-tier-upgrade-matrix (maintainer clarification 2026-12-07, PR #3192)",
+      "policy": "Before first stable, routine beta/patch/hotfix: recent three public MIR5 predecessors under Factorio 2.1, adding affected engine/history routes. After first stable, every release: on final/latest stable Factorio 1.0, 1.1, 2.0 and 2.1 separately, upgrade from the last public stable MIR5 and each later public MIR5 release. First stable and first prerelease, first stable and designated final stable of each new minor add material supported cross-engine and historical-major routes. First-stable-to-latest cumulative checks are extra when inexpensive. Exact package/archive/engine pins, protected progressed saves and two cold loads remain required. This inventory is not evidence that a future build passed.",
+      "landmark_historical_source_selection_2026_12_07": {
+        "status": "selected-public-origins-not-executed",
+        "selection": "Latest actual public stable tag per distinct existing MIR major and applicable source game family from published_tag_sources, confirmed public release metadata. Select actual supported forward/native paths, not a Cartesian product. For 4.7.3 use its matching edition assets enumerated above; keep the existing nine-edition initial-stable obligation. For MIR5 determine latest public predecessor at freeze and prior minor final stable when applicable. Exact original archives, dependency closures, progressed saves and engines must be verified at execution; missing archive hashes are not inferred.",
+        "mir_1": {"factorio_1_0": "1.8.9", "factorio_1_1": "1.9.9", "factorio_2_0": "1.9.2"},
+        "mir_2": {"factorio_2_0": "2.5.11", "factorio_2_1": "2.2.0"},
+        "mir_3": {"factorio_2_1": "3.2.11"},
+        "mir_4": {"factorio_1_0": "v4.7.3/f100", "factorio_1_1": "v4.7.3/f110", "factorio_2_0": "v4.7.3/f200", "factorio_2_1": "v4.7.3/f210"}
+      }
     },
     "mir4_modern_origins": {
       "policy": "Keep all published archives as distinct identities, including same-version byte variants. Select representative known migration contracts for 5.0.0 under the 28 October 2026 clarification; shared writer code alone does not establish equivalence of IDs, effects, settings or saved state. Required engine-hop cases remain separate. Existing native results retain their exact identities; unrun origins stay unverified rather than inherited passes.",

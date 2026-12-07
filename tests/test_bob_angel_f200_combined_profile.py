@@ -15,7 +15,7 @@ import json
 from pathlib import Path, PureWindowsPath
 import sys
 import unittest
-from catalogue_presentation import expected_drill_extraction_row
+from catalogue_presentation import expected_drill_extraction_row, expected_worker_speed_setting_order
 from worker_storage_recovery_fixture import expected_private_worker_row, expected_provider_credit_row
 
 from native_credit_oracle import (
@@ -358,6 +358,8 @@ class BobAngelF200CombinedProfileTests(unittest.TestCase):
                     row["hidden"] = True
                 if name.startswith(("ips-cost-growth-", "mir-cost-growth-")):
                     row["maximum_value"] = 1000
+                if name == "mir-max-level-worker-robots-speed":
+                    row = expected_worker_speed_setting_order(row)
                 expected[setting_type][name] = row
         self.assertEqual(set(actual), set(expected))
         self.assertEqual(sum(len(rows) for rows in actual.values()), 875)
