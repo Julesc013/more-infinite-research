@@ -97,6 +97,8 @@ For the following controlled older saves, installing MIR 4.7.3 in the original F
 
 Keep the original startup settings and mod selection at each step. After each update, inspect earned bonuses, the active and parked research and queue; save under a new name and reload. These tests covered Base-game saves with earned and unfinished research. They do not establish the same path for a different modpack or arbitrary historical save.
 
+For a separately tested official Space Age save on Factorio 2.1.26, MIR 3.2.11 → MIR 4.7.21003 → MIR 5.0.21057 preserved earned discovery and iron productivity, partial and parked research and the queue. Keep the same engine, official mods and startup settings at each step; this result does not cover invested historical worker or other recipe-family research with unknown terms. For additional mods or unavailable predecessor facts, use the [Space Age preparation procedure](#preparing-a-mir-47-space-age-worker-save).
+
 ### Updating MIR 5.0.21011 before changing other mods
 
 If the first load reports `MIR worker storage history: default transfer requires the unchanged mod selection`, keep the untouched original save. Do not remove research or reset its level to make the save load.
