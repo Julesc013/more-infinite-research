@@ -3477,7 +3477,9 @@
           "disposition": "requires-engine-bridge-or-best-effort-older-engine",
           "source_case": "passed-exact-mir1-progressed-source-r02",
           "final_5_x_case": "not_run",
-          "source_evidence": "spec/evidence/mir5-landmark-mir1-progressed-source-r02.json"
+          "source_evidence": "spec/evidence/mir5-landmark-mir1-progressed-source-r02.json",
+          "intermediate_case": "passed-public-mir1-f100-f110-bridge",
+          "intermediate_evidence": "spec/evidence/mir5-landmark-f100-f110-public-bridge-r01.json"
         },
         {
           "origin_tag": "1.9.3",
