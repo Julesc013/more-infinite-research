@@ -2010,7 +2010,15 @@ class LocaleCatalogueTests(unittest.TestCase):
         # The real narrow European Portuguese Settings panel truncated the long tab label.
         portuguese = parse_cfg(LOCALE_ROOT / "pt-PT" / "mir-library.cfg")["mir-browser"]
         self.assertEqual(portuguese["settings-scope-research"], "Investigação")
-        self.assertEqual(portuguese["settings-count"], "__1__ grupos de configuração")
+        # Count labels must read correctly when the real filter returns one row, not only many.
+        for language, settings_count, research_count in (
+            ("en", "Setting groups: __1__", "Matching technologies: __1__"),
+            ("pt-PT", "Grupos de configuração: __1__", "Tecnologias correspondentes: __1__"),
+            ("pt-BR", "Grupos de configuração: __1__", "Tecnologias correspondentes: __1__"),
+        ):
+            browser = parse_cfg(LOCALE_ROOT / language / "mir-library.cfg")["mir-browser"]
+            self.assertEqual(browser["settings-count"], settings_count)
+            self.assertEqual(browser["count"], research_count)
 
     def test_all_locales_are_reviewed_and_identical_english_values_are_explicit(self) -> None:
         self.assertEqual(REVIEWED_COMPLETE_LOCALES,

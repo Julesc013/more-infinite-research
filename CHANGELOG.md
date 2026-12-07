@@ -4,6 +4,17 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.56] - 2026-12-08
+
+### Bugfixes
+
+- Factorio 2.1: correct the Base-only Factorio 2.0.77 upgrade path for newer supported engine patches, preserving worker ownership and independently known MIR 4.7.3 recipe-productivity credits.
+- Research Library: show localized native option labels for admitted settings values and their tooltips rather than internal identifiers.
+
+### Locale
+
+- Make the English and both Portuguese research and setting-group counts correct for zero, one or many entries.
+
 ## [5.0.55] - 2026-12-08
 
 ### Bugfixes
