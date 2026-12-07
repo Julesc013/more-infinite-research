@@ -1,19 +1,22 @@
 ---
-title: "MIR 5.0.49 release notes"
+title: "MIR 5.0.57 release notes"
 status: current
-applies_to: "MIR 5.0.49 GitHub release"
+applies_to: "MIR 5.0.57 GitHub release"
 audience: player
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-08
 supersedes: []
 superseded_by: []
 source_of_truth_for:
-  - mir-549-release-notes
+  - mir-557-release-notes
 ---
 
-This update restores Elevated Rails research artwork on the modern Factorio editions when Elevated Rails is enabled without Space Age.
+This update corrects a verified historical upgrade problem on Factorio 2.1.26 with the official Space Age mods.
 
-- Factorio 2.0/2.1: the rail productivity research uses the Elevated Rails icon whenever that DLC is active. When it is inactive, the Base rail artwork remains available. Research recipes, costs, effects and saved progress are unchanged by this presentation correction.
+- Preserve worker research ownership when updating from the supported MIR 4.7.3 source on the same Factorio patch.
+- Retain the earned recipe productivity, unfinished research and ordered queue on the tested historical upgrade route.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.49/docs/support.md)
+Keep the original save and startup settings. Historical saves with additional mods or unknown research history can require the documented preparation step.
+
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.57/docs/support.md)

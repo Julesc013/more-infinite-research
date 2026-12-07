@@ -1,4 +1,109 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.57
+Date: 2026-12-08
+
+  Bugfixes:
+
+    - Factorio 2.1.26: correct same-engine official Space Age upgrades from the verified MIR 4.7.3 worker research source without
+      changing earned or unfinished research.
+
+---------------------------------------------------------------------------------------------------
+Version: 5.0.56
+Date: 2026-12-08
+
+  Bugfixes:
+
+    - Factorio 2.1: correct the Base-only Factorio 2.0.77 upgrade path for newer supported engine patches, preserving worker
+      ownership and independently known MIR 4.7.3 recipe-productivity credits.
+    - Research Library: show localized native option labels for admitted settings values and their tooltips rather than internal
+      identifiers.
+
+  Locale:
+
+    - Make the English and both Portuguese research and setting-group counts correct for zero, one or many entries.
+
+---------------------------------------------------------------------------------------------------
+Version: 5.0.55
+Date: 2026-12-08
+
+  Bugfixes:
+
+    - Factorio 2.1: accept a matching, freshly prepared Factorio 1.1 worker research checkpoint through the existing preservation
+      path; retain the original saved work and terms rather than guessing missing history.
+    - Verify the original terms of all paid queued research captured in a worker checkpoint, even when no worker research is queued.
+
+  Locale:
+
+    - Complete the remaining 27 locale key sets for current Research Library and startup settings text. All 50 locale key sets are
+      now complete.
+    - Shorten the European Portuguese Research settings button and correct its group-count label.
+
+---------------------------------------------------------------------------------------------------
+Version: 5.0.54
+Date: 2026-12-08
+
+  Locale:
+
+    - Complete the current Research Library and startup settings translations in Japanese, Korean, Czech, Polish, Dutch, Swedish,
+      Simplified Chinese, Traditional Chinese, Turkish, Ukrainian, European Portuguese, Danish, Norwegian, Finnish, Romanian and
+      Hungarian.
+    - Clarify drill manufacturing productivity, cost labels, research queues and preserved-work terminology in the affected
+      translations.
+
+---------------------------------------------------------------------------------------------------
+Version: 5.0.53
+Date: 2026-12-07
+
+  Changes:
+
+    - Factorio 2.0 and 2.1: make narrow research details more compact without changing research requirements.
+    - Give Settings labels more space on ordinary displays, and stack the list and details at narrow window sizes to improve
+      readability.
+
+  Locale:
+
+    - Complete missing current Research Library and startup text in German, French, Spanish (Spain), Russian, Italian and Brazilian
+      Portuguese.
+    - Clarify that mining drill productivity research concerns manufacture of drills, not ore extraction, in the affected
+      translations.
+
+---------------------------------------------------------------------------------------------------
+Version: 5.0.52
+Date: 2026-12-07
+
+  Changes:
+
+    - Factorio 2.0 and 2.1: show research costs and required science packs earlier in the Research Library, reclaim unused space
+      below the recipe list, and group Library settings in native startup order.
+    - Place the worker robot speed research cap with related research settings.
+
+  Locale:
+
+    - Restore five still-applicable startup setting descriptions in each of the 49 non-English translations.
+
+---------------------------------------------------------------------------------------------------
+Version: 5.0.51
+Date: 2026-12-07
+
+  Bugfixes:
+
+    - Factorio 2.0 and 2.1: restore an authenticated hidden worker cargo debit flag on later ordinary research completion without
+      changing the paid level or earned cargo.
+    - Give affected legacy recipe productivity saves a direct link to the local preparation instructions; no save upload or GitHub
+      account is required.
+
+---------------------------------------------------------------------------------------------------
+Version: 5.0.50
+Date: 2026-12-07
+
+  Bugfixes:
+
+    - Factorio 2.1: correct the MIR 4.7 Space Age worker cargo upgrade from Factorio 2.1.24 to 2.1.26 while preserving the admitted
+      historical research contract.
+    - Permit witnessed Space Age worker upgrades on forward Factorio 2.1 patches only when the original worker terms, earned
+      effects, paid progress and queue are corroborated; continue refusing unknown direct histories and inconsistent preparation.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.49
 Date: 2026-12-07
 
