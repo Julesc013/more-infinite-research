@@ -8,7 +8,7 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 ### Bugfixes
 
-- Factorio 2.1: accept canonical newer Base patches on the existing admitted Base-only Factorio 2.0.77 worker engine-upgrade path, retaining the source and ownership preservation checks.
+- Factorio 2.1: correct the Base-only Factorio 2.0.77 upgrade path for newer supported engine patches, preserving worker ownership and independently known MIR 4.7.3 recipe-productivity credits.
 - Research Library: show localized native option labels for admitted settings values and their tooltips rather than internal identifiers.
 
 ### Locale

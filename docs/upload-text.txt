@@ -1,11 +1,11 @@
 MIR 5.0.56
 Channel: GitHub prerelease (beta).
 
-This update improves Research Library wording and the existing Base-only worker research upgrade path from Factorio 2.0 to 2.1.
+This update improves Research Library wording and corrects the existing Base-only upgrade path from Factorio 2.0.77 to newer Factorio 2.1 patches.
 
 - Show localized option labels in Library Settings and tooltips instead of internal identifiers.
 - Use English and Portuguese count labels that read correctly for zero, one or many results.
-- Admit later canonical Factorio 2.1 patches on the existing supported Base-only 2.0.77 worker migration path, retaining the original ownership and paid-work checks.
+- Preserve worker ownership and independently known MIR 4.7.3 recipe-productivity credits when upgrading on the supported Base-only path.
 
 Older historical saves can require an intermediate release or preparation. Keep the original save and startup settings; do not force an unverified direct load.
 
