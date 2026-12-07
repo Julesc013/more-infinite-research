@@ -808,11 +808,13 @@ local function unknown_paid_mask(event, force, observation, queued, current, can
     "startup_changed=" .. value(startup_changed),
     "ledger=" .. (current and "present" or "absent"), "family_history=absent",
   }
-  local guide = checkpoint.legacy_recipe_profile(active) == "published472-py-coal"
-    and "Preparing a Py Coal save" or "Preparing a Space Exploration save"
+  local py_coal = checkpoint.legacy_recipe_profile(active) == "published472-py-coal"
+  local guide = py_coal and "Preparing a Py Coal save" or "Preparing a Space Exploration save"
+  local anchor = py_coal and "preparing-a-py-coal-save" or "preparing-a-space-exploration-save"
   local recovery = can_prepare
-    and ("Keep the original save. Follow " .. guide .. " in the MIR support guide to capture recipe research"
-      .. " on a copy with the original mods and startup settings before upgrading.")
+    and ("Keep the original save. Follow " .. guide .. " at https://github.com/Julesc013/more-infinite-research/blob/main/docs/support.md#"
+      .. anchor .. " to capture recipe research on a copy with the original mods and startup settings before upgrading."
+      .. " This runs locally; no save upload or GitHub account is required.")
     or "Restore the original save and inputs. An independently known historical mask is required."
   family_failure("unknown first paid mask. " .. recovery .. " [" .. table.concat(fields, " ") .. "]")
 end

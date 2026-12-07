@@ -1,10 +1,9 @@
-MIR 5.0.50
+MIR 5.0.51
 Channel: GitHub prerelease (beta).
 
-This update corrects a worker cargo research upgrade refusal when moving from MIR 4.7 and Factorio 2.1.24 to Factorio 2.1.26 with Space Age.
+This update fixes a worker cargo completion crash caused by an accidentally enabled internal debit and gives legacy recipe productivity saves clearer local recovery instructions.
 
-- Factorio 2.1: the admitted historical worker upgrade preserves the original research terms, earned cargo capacity, paid progress and queue when the supported official engine transition matches.
-- Prepared Space Age upgrades can attempt a synchronized forward Factorio 2.1 patch only if the complete captured research state agrees with the loaded copy. Unknown or inconsistent history still stops with recovery guidance rather than resetting research.
-- Keep the original save and matching mods/settings. For an unverified add-on history, use the local preparation instructions instead of removing the add-on or resetting research.
+- Factorio 2.0/2.1: when a previously paid internal worker cargo debit is re-enabled before a later ordinary research completion, MIR restores its hidden disabled state without changing earned cargo, research levels, paid work or queues.
+- Factorio 2.0: affected legacy recipe-productivity upgrades still require the original historical research values. The error points directly to the local save-preparation procedure; the original save stays on your machine and no GitHub account is required.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.50/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.51/docs/support.md)

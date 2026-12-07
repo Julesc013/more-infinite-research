@@ -1425,17 +1425,20 @@ local function head_gate_contract(source)
   end
 end
 
-local function gate_frame(force, queue_frame, configuration)
+local function gate_frame(force, queue_frame, allow_enabled_gate)
   local id = recovery.head_id
   local gate = force.technologies[id]
-  -- Configuration can re-enable an already-paid native infinite level5 even
-  -- though its MIR prototype is disabled. Only that exact flag is settleable;
-  -- fresh/ordinary-event frames still require the debit to remain disabled.
-  local settleable = gate and configuration == true and gate.level == 5 and gate.enabled == true
+  -- Native level writes can re-enable the paid bookkeeping debit. A caller
+  -- with an admitted owned frame may restore that flag, never its paid level.
+  local settleable = gate and allow_enabled_gate == true and gate.level == 5 and gate.enabled == true
   if not gate or (gate.level ~= 4 and gate.level ~= 5) or gate.researched ~= false
       or gate.enabled ~= false and not settleable
       or gate.visible_when_disabled ~= false or gate.saved_progress ~= 0 then
-    recover_error("default head debit native state is invalid")
+    local value = configuration_context.rejected_value
+    recover_error("default head debit native state is invalid [MIR-WORKER-DEBIT force=" .. value(force.index)
+      .. " level=" .. value(gate and gate.level) .. " researched=" .. value(gate and gate.researched)
+      .. " enabled=" .. value(gate and gate.enabled) .. " visible=" .. value(gate and gate.visible_when_disabled)
+      .. " saved=" .. value(gate and gate.saved_progress) .. " allow_enabled=" .. value(allow_enabled_gate) .. "]")
   end
   if queue_frame.current == id then recover_error("head debit cannot be current research") end
   if queue_frame.queued_saved[id] ~= nil then recover_error("head debit cannot be queued research") end
@@ -2211,7 +2214,10 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
         context.worker_checkpoint_bonus, recipe_checkpoint and recipe_checkpoint.plan)
       local public = prepared and default_frame(force, recovery.canonical, finished, source) or source
       local destination = default_frame(force, id, finished, source)
-      local gate = gate_frame(force, source, owned ~= nil and context.configuration == true)
+      local settle_gate = owned ~= nil and context.configuration == true
+        or finished and context.ordinary_completion == true and prior and prior.phase == "owned"
+          and destination.next_level > 5
+      local gate = gate_frame(force, source, settle_gate)
       local refresh = context.created_force == force.index or context.reset_force == force.index
       -- A scenario can grant both authored aliases before MIR initializes.
       -- on_init also runs on first install in an existing game. Require the
@@ -2412,6 +2418,7 @@ function M.apply_default_owner_transfer(plan)
         recover_error("pending completion changed after default preflight")
       end
     elseif old.force.index ~= item.force.index or old.action ~= item.action or old.gate_paid ~= item.gate_paid
+        or old.gate_enabled ~= item.gate_enabled
         or old.settle_source ~= item.settle_source
         or old.bonus ~= item.bonus or not equal_plain(frame_values(old.source), frame_values(item.source))
         or not equal_plain(frame_values(old.public), frame_values(item.public))
@@ -2438,7 +2445,7 @@ function M.apply_default_owner_transfer(plan)
         if fresh.checkpoint then require_current_engine_checkpoint(fresh, item.force.index) end
         if fresh.prepared_default then require_current_prepared_quota(fresh, item.force.index) end
         require_current_transfer(fresh, item, fresh.context.finished_force == item.force.index,
-          fresh.prior_owner ~= nil and fresh.context.configuration == true,
+          item.gate_enabled or fresh.prior_owner ~= nil and fresh.context.configuration == true,
           item.source, item.destination, item.public ~= item.source and item.public, item.legacy)
       end
       local departure = item.departure
@@ -3485,10 +3492,11 @@ function M.default_owner_on_research_finished(event, record_completed_worker_cap
       or not scripted_public and owner.level + (owner.researched and 1 or 0) < 5 then
     recover_error("full default completion has no native earned first level")
   end
+  local first = owner.level + (owner.researched and 1 or 0) == 5
   local plan = M.plan_default_owner_transfer(nil, nil, false,
-    {finished_force=force.index, scripted_public_grant=scripted_public})
+    {finished_force=force.index, scripted_public_grant=scripted_public, ordinary_completion=event.by_script == false})
   local changed = M.apply_default_owner_transfer(plan)
-  return changed, changed and not scripted_public
+  return changed, changed and not scripted_public and first
 end
 
 function M.default_owner_on_force_created(event)
