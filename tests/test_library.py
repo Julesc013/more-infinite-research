@@ -928,6 +928,43 @@ class LibraryTests(unittest.TestCase):
             "settings list ordering must not mutate native research")
         ''')
 
+    def test_settings_widen_list_then_stack_without_losing_the_selected_setting(self):
+        self.lua.execute(r'''
+          boot()
+          player.display_resolution,player.display_scale={width=1280,height=720},.75
+          local root=library.open(player,{tab="settings",settings_scope="options"})
+          local function panes()
+            root=player.gui.screen.mir_research_browser
+            local page=root.mir_library_tabs.mir_library_settings_content
+            local dynamic=page.mir_library_settings_dynamic
+            return page,dynamic,dynamic.mir_library_settings_list,dynamic.mir_library_settings_detail
+          end
+          local page,dynamic,list,detail=panes()
+          assert(dynamic.column_count==2 and math.abs(list.style.maximal_width-detail.style.maximal_width)<=1,
+            "at the observed normal width Settings needs a wider list than the Research 40 percent split")
+          list.selected_index=3
+          library.on_gui_selection_state_changed({player_index=1,element=list})
+          local selected=storage.mir_library.players[1].setting_selected
+          assert(selected and selected~="ips-require-space-gate")
+          local count=#list.items
+          library.on_gui_click({player_index=1,element=root.mir_library_title.mir_library_layout_smaller})
+          page,dynamic,list,detail=panes()
+          assert(dynamic.column_count==1 and list.style.maximal_width==detail.style.maximal_width,
+            "one native narrower action must give long setting titles the full pane width")
+          assert(dynamic._children[1]==dynamic.mir_library_settings_count
+            and dynamic._children[2]==list and dynamic._children[3]==dynamic.mir_library_settings_scope_label
+            and dynamic._children[4]==detail,"stack each heading with its own content")
+          assert(#list.items==count and storage.mir_library.players[1].setting_selected==selected
+            and list.selected_index==3 and page.mir_library_settings_query.text=="")
+          library.on_gui_click({player_index=1,element=root.mir_library_title.mir_library_layout_reset})
+          page,dynamic,list,detail=panes()
+          assert(dynamic.column_count==2 and list.selected_index==3
+            and storage.mir_library.players[1].setting_selected==selected)
+          local research=require("presentation.library_layout").split_sizes(741,360)
+          assert(research.columns==2 and research.list_width<research.detail_width,
+            "Settings-specific layout must not change Research geometry")
+        ''')
+
     def test_settings_actions_and_stacked_details_fit_the_page_or_its_vertical_scroll(self):
         self.lua.execute('''
           for _,width in ipairs{480,528,592,832} do
@@ -2523,6 +2560,7 @@ class LibraryTests(unittest.TestCase):
     def test_research_library_opens_with_a_selected_split_detail_view(self):
         self.lua.execute(r'''
           boot()
+          player.display_resolution,player.display_scale={width=1280,height=720},.75
           local root = library.open(player)
           local content = research_content(root)
           local results, detail = content["mir_library_list_pane"]["mir_library_results"], content["mir_library_detail"]

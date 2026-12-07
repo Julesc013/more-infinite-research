@@ -58,11 +58,13 @@ function M.content_height(frame_height, pairs_per_row)
   return math.max(120, M.tab_content_height(frame_height) - filters_height - M.section_gap)
 end
 
-function M.split_sizes(width, height)
+function M.split_sizes(width, height, settings_view)
   local available_width = math.max(1, width - 16)
   local body_height = math.max(80, height - 36)
-  -- Authored MIR4 split boundary; keep adequate narrow windows side by side.
-  local stacked = available_width < 400
+  -- Settings list-box labels are single-line. Give them equal width on a
+  -- normal display and the full width when the native narrower action clips them.
+  -- Research and the other authored split views retain their original boundary.
+  local stacked = available_width < (settings_view and 740 or 400)
   if stacked then
     local list_height = math.max(76, integer(body_height * 0.30))
     return {
@@ -74,7 +76,7 @@ function M.split_sizes(width, height)
     }
   end
   local gap = 12
-  local list_width = integer((available_width - gap) * 0.40)
+  local list_width = integer((available_width - gap) * (settings_view and 0.50 or 0.40))
   return {
     columns = 2,
     list_width = list_width,

@@ -2015,14 +2015,15 @@ local function update_settings_content(content, view, preserve_query, translatio
   if query.style then query.style.width = math.max(1, width - 24) end
   local toolbar_rows = math.ceil((support_exports and 4 or 2) / toolbar_columns)
   local dynamic_height = math.max(80, available_height - 84 - (toolbar_rows - 1) * 32)
-  local panes = library_layout.split_sizes(width, dynamic_height)
+  local panes = library_layout.split_sizes(width, dynamic_height, true)
   -- The outer page owns overflow. A one-column table must contain both
   -- panes plus its two heading rows, even at the minimum window height.
   if panes.columns == 1 then
     dynamic_height = math.max(dynamic_height, panes.list_height + panes.detail_height + 48)
   end
   local dynamic = content[PREFIX .. "settings_dynamic"]
-  if valid(dynamic) and dynamic.column_count ~= panes.columns then
+  if valid(dynamic) and (dynamic.column_count ~= panes.columns
+      or (panes.columns == 1 and dynamic.children[2] ~= dynamic[PREFIX .. "settings_list"])) then
     dynamic.destroy()
     dynamic = nil
   end
@@ -2057,8 +2058,9 @@ local function update_settings_content(content, view, preserve_query, translatio
   if created then
     dynamic.clear()
     add(dynamic, {type = "label", name = PREFIX .. "settings_count"})
-    add(dynamic, {type = "label", name = PREFIX .. "settings_scope_label"})
+    if panes.columns == 2 then add(dynamic, {type = "label", name = PREFIX .. "settings_scope_label"}) end
     list = add(dynamic, {type = "list-box", name = PREFIX .. "settings_list", items = items, selected_index = selected_index})
+    if panes.columns == 1 then add(dynamic, {type = "label", name = PREFIX .. "settings_scope_label"}) end
     detail = add(dynamic, {type = "scroll-pane", name = PREFIX .. "settings_detail",
       horizontal_scroll_policy = "never", vertical_scroll_policy = "auto"})
   else detail.clear() end
