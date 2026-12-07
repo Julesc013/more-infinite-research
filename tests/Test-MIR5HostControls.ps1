@@ -39,6 +39,7 @@ $controls = @(
   [ordered]@{path='tests/test_historical_continuations.py';lua=$true},
   [ordered]@{path='tests/test_historical_native_runner.py';lua=$true},
   [ordered]@{path='tests/test_historical_transition_fixture.py';lua=$true},
+  [ordered]@{path='tests/test_landmark_mir1_f110_f210_successor.py';lua=$false},
   [ordered]@{path='tests/test_f110_f200_transition_fixture.py';lua=$true},
   [ordered]@{path='tests/test_f100_f110_laser_fixture.py';lua=$true},
   [ordered]@{path='tests/test_published_f100_forward_fixture.py';lua=$true},
