@@ -7,6 +7,14 @@ BASE_LITERAL_TITLES = {
 }
 
 
+def expected_worker_speed_setting_order(captured):
+    """Keep the published cap descriptor except its reviewed display grouping."""
+    if (captured.get("name") != "mir-max-level-worker-robots-speed"
+            or captured.get("order") != "a-1-015"):
+        raise AssertionError("published worker speed cap is not the reviewed presentation input")
+    return {**captured, "order": "b-050-worker-robot-speed-base-worker-robots-speed-4"}
+
+
 def expected_base_presentation_rows(captured_rows):
     """Keep captured rows intact and apply only the reviewed LocalisedStrings."""
     expected = dict(captured_rows)

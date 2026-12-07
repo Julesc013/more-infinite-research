@@ -111,7 +111,7 @@ local M = {streams = {}, options = {
     default_value = 0,
     minimum_value = 0,
     maximum_value = 2147483647,
-    order = "a-1-015",
+    order = "b-050-worker-robot-speed-base-worker-robots-speed-4",
     localised_name = {"mod-setting-name.mir-max-level-worker-robots-speed"},
     localised_description = {"mod-setting-description.mir-max-level-worker-robots-speed"},
   },
