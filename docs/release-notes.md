@@ -1,7 +1,7 @@
 ---
-title: "MIR 5.0.49 release notes"
+title: "MIR 5.0.52 release notes"
 status: current
-applies_to: "MIR 5.0.49 GitHub release"
+applies_to: "MIR 5.0.52 GitHub release"
 audience: player
 doc_type: reference
 owner: mir-maintainers
@@ -9,11 +9,13 @@ last_reviewed: 2026-12-07
 supersedes: []
 superseded_by: []
 source_of_truth_for:
-  - mir-549-release-notes
+  - mir-552-release-notes
 ---
 
-This update restores Elevated Rails research artwork on the modern Factorio editions when Elevated Rails is enabled without Space Age.
+This update makes research costs and settings easier to find and restores missing translated setting descriptions.
 
-- Factorio 2.0/2.1: the rail productivity research uses the Elevated Rails icon whenever that DLC is active. When it is inactive, the Base rail artwork remains available. Research recipes, costs, effects and saved progress are unchanged by this presentation correction.
+- Factorio 2.0/2.1: the Research Library shows research costs and required science packs earlier, gives the details pane more room, and follows native startup ordering for settings.
+- The worker robot speed research cap is grouped with the related research settings where available.
+- Restore five previously translated startup setting descriptions in every non-English locale.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.49/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.52/docs/support.md)
