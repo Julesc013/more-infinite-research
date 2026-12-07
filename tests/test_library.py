@@ -832,6 +832,7 @@ class LibraryTests(unittest.TestCase):
         # no generic recipe paragraph, science/prerequisite icons, separate list.
         self.lua.execute('''
           boot()
+          player.display_resolution,player.display_scale={width=1280,height=720},.75
           gear.localised_description="generic productivity paragraph must remain in its tooltip"
           player.open_factoriopedia_gui=function() end
           player.force.recipes={gears={valid=true,localised_name="Gears"}}
@@ -883,6 +884,50 @@ class LibraryTests(unittest.TestCase):
           local sizes=require("presentation.library_layout").split_sizes(480,300)
           assert(sizes.columns==2,"the original400px pane boundary must not stack an adequate split window")
           assert(gear.level==3 and gear.enabled==false and player.force.research_progress==.5)
+        ''')
+
+    def test_short_research_details_reclaim_science_space_without_changing_facts(self):
+        self.lua.execute(r'''
+          boot()
+          player.display_resolution,player.display_scale={width=1280,height=720},.75
+          player.open_factoriopedia_gui=function() end
+          player.force.recipes={gears={valid=true,localised_name="Gears"}}
+          prototypes={item={red={valid=true,localised_name="Red science"},green={valid=true,localised_name="Green science"}}}
+          require("presentation.library_model").detail=function()
+            return {effects={{type="change-recipe-productivity",recipe="gears",change=.1}},
+              recipe_targets={"gears"},cost={count=8000,time=3600,ingredients={{name="red",amount=1},{name="green",amount=1}}},
+              prerequisites={}}
+          end
+          local queue,progress,level=player.force.research_queue,player.force.research_progress,gear.level
+          local root=library.open(player,{selected=gear.name})
+          local function details()
+            root=player.gui.screen.mir_research_browser
+            local outer=research_content(root).mir_library_detail
+            return outer,outer.mir_library_research_facts
+          end
+          local outer,facts=details()
+          assert(outer.style.maximal_height>=400 and facts.mir_library_detail_heading.mir_library_detail_icon.style.maximal_width==48)
+          assert(facts.mir_library_detail_benefits_divider and facts.mir_library_detail_requirements_divider.style.top_margin==12)
+          local cost=facts.mir_library_detail_cost.caption
+          library.on_gui_click({player_index=1,element=root.mir_library_title.mir_library_layout_smaller})
+          outer,facts=details()
+          assert(outer.style.maximal_height<400 and outer.style.maximal_height>=200)
+          assert(facts.mir_library_detail_heading.mir_library_detail_icon.style.maximal_width==32,
+            "short detail pane must not reserve the roomy title icon height")
+          assert(facts.mir_library_detail_benefits_divider==nil and facts.mir_library_detail_benefits,
+            "short details need no redundant divider below the title")
+          assert(facts.mir_library_detail_requirements_divider.style.top_margin==4,
+            "keep the requirements separator but reclaim the extra margin")
+          assert(facts.mir_library_detail_cost.caption[2]==cost[2] and facts.mir_library_detail_cost.caption[3]==cost[3])
+          assert(facts.mir_library_science_icons.mir_library_science_1.sprite=="item/red"
+            and facts.mir_library_science_icons.mir_library_science_2.sprite=="item/green"
+            and outer.mir_library_recipe_list.items[1][3]=="Gears")
+          assert(player.force.research_queue==queue and player.force.research_progress==progress and gear.level==level)
+          library.on_gui_click({player_index=1,element=root.mir_library_title.mir_library_layout_reset})
+          outer,facts=details()
+          assert(outer.style.maximal_height>=400 and facts.mir_library_detail_heading.mir_library_detail_icon.style.maximal_width==48
+            and facts.mir_library_detail_benefits_divider and facts.mir_library_detail_requirements_divider.style.top_margin==12,
+            "returning to a roomy viewport must restore the full heading and spacing")
         ''')
 
     def test_other_options_follow_native_startup_order_and_keep_hidden_legacy_settings_last(self):
@@ -1376,6 +1421,7 @@ class LibraryTests(unittest.TestCase):
     def test_research_details_present_localized_benefits_before_requirements(self):
         self.lua.execute('''
           boot()
+          player.display_resolution,player.display_scale={width=1280,height=720},.75
           gear.localised_description={"technology-description.research-speed"}
           local scripted={"modifier-description.more-infinite-research.agricultural_growth_speed","10"}
           local model=require("presentation.library_model")
