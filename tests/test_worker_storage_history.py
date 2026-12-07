@@ -2927,6 +2927,68 @@ class WorkerDefaultNativeLifecycleTests(unittest.TestCase):
                   assert(not history.default_owner_on_research_finished(event)and writes==0 and same(after,all_frames()))
                 ''')
 
+    def test_later_ordinary_completion_retires_only_the_owned_reenabled_debit_flag(self):
+        # The 2.1.26 paired native control reproduced the .21047 Cargo size 6
+        # refusal with this flag alone; all economic facts were unchanged.
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                lua = self.world(target)
+                lua.execute(r'''
+                  init_default();finish_frame(player,"advanced",{},false)
+                  assert(history.default_owner_on_research_finished(finish_event(player)))
+                  local gate=player.technologies[HEAD]
+                  assert(gate.level==5 and not gate.enabled and not gate.researched)
+                  player.technologies[ORDINARY].level=7
+                  player.research_queue={OTHER,ORDINARY};player.research_progress=.42
+                  player.technologies[ORDINARY].saved_progress=.27
+                  gate.enabled=true
+                  local expected,foreign=frame(player),frame(suspended)
+                  expected.debit.enabled=false;writes=0;queue_writes={};progress_writes={}
+                  local changed,settled=history.default_owner_on_research_finished(finish_event(player))
+                  assert(changed and not settled and writes==1)
+                  assert(same(expected,frame(player))and same(foreign,frame(suspended)))
+                  assert(queue_writes[1]==nil and progress_writes[1]==nil)
+                ''')
+
+    def test_later_completion_debit_repair_refuses_economic_or_unowned_drift(self):
+        for change in (
+            'gate.level=6', 'gate.researched=true', 'gate.visible_when_disabled=true',
+            'gate.saved_progress=.27', 'player.research_queue={HEAD}', 'event.by_script=true',
+            'suspended.technologies[HEAD].enabled=true',
+        ):
+            with self.subTest(change=change):
+                lua = self.world("f210")
+                lua.execute(r'''
+                  init_default();finish_frame(player,"advanced",{},false)
+                  assert(history.default_owner_on_research_finished(finish_event(player)))
+                  player.technologies[ORDINARY].level=7
+                  player.research_queue={OTHER,ORDINARY};player.research_progress=.42
+                  local gate=player.technologies[HEAD];gate.enabled=true
+                  local event=finish_event(player)
+                ''' + change + r'''
+                  local before=all_frames();writes=0;queue_writes={};progress_writes={}
+                  local ok,reason=pcall(history.default_owner_on_research_finished,event)
+                  assert(not ok and reason and writes==0 and same(before,all_frames()))
+                ''')
+
+    def test_later_completion_debit_plan_rejects_changed_flag_before_writes(self):
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                lua = self.world("f210")
+                lua.globals().initial_enabled = enabled
+                lua.execute(r'''
+                  init_default();finish_frame(player,"advanced",{},false)
+                  assert(history.default_owner_on_research_finished(finish_event(player)))
+                  player.technologies[ORDINARY].level=7
+                  local gate=player.technologies[HEAD];gate.enabled=initial_enabled
+                  local plan=history.plan_default_owner_transfer(nil,nil,false,
+                    {finished_force=player.index,ordinary_completion=true})
+                  gate.enabled=not initial_enabled
+                  local before=all_frames();writes=0
+                  assert(not pcall(history.apply_default_owner_transfer,plan))
+                  assert(writes==0 and same(before,all_frames()))
+                ''')
+
     def test_missing_provenance_no_earned_bad_native_and_foreign_force_drift_refuse_before_writes(self):
         for change in ('event.by_script=nil','event.by_script="true"',
                        'event.by_script=true;player.technologies[ORDINARY].level=4;player.technologies[ORDINARY].researched=false',
