@@ -1,0 +1,72 @@
+{
+  "kind": "MIRPreparedF110ForwardNativeEvidenceV1",
+  "status": "passed-scoped-exact-private-candidate",
+  "candidate_source": "8236a16d3df27196ca84a1a0c76cd5ef064d3f2d",
+  "player_tree": "f29283651c3e44811162f13f7f11047b12643f29",
+  "candidate_artifacts": {
+    "f200": "0CE9F6F7AACDD6D2EE2B77D835CBFE8F1BFEECDD4F58A1A4F88C6F455B11D9D2",
+    "f210": "3D5319A5AE7D1A3B4DD39F88C145F020EA70482BD69D536C962AF17F7A348654"
+  },
+  "original_mir1_source_evidence": "spec/evidence/mir5-landmark-mir1-progressed-source-r02.json",
+  "unprepared_direct_adverse": "spec/evidence/mir5-landmark-mir1-f110-f210-adverse-r03.json",
+  "prepared_source": {
+    "path": "/mnt/files/mir5-native/mir5-landmark-mir1-f110-prepared-r01/protected-f110-prepared.zip",
+    "sha256": "D56F1F2453A9FAE8EE532CE26A265F3367236E525987B67D9F7DEBE4D435BA14",
+    "bytes": 664893
+  },
+  "invested_source": {
+    "archive": "/mnt/files/mir5-native/mir546-f110-f200-bridge-r01/verified-native.zip",
+    "archive_sha256": "5B169355215E73C1A8DE6F4BBFFE92363F1D823EC65B0666A2EA3C242B6DD253",
+    "member": "payload/46664E1F8567D71D7B9625816CC30C14E0F86D3DC8BD557B9668722F030B69BC",
+    "sha256": "46664E1F8567D71D7B9625816CC30C14E0F86D3DC8BD557B9668722F030B69BC",
+    "bytes": 838197,
+    "scope": "Previously prepared .46 F110 synthetic invested worker, not an original report save."
+  },
+  "custody_root": "/mnt/files/mir5-native/mir555-exact-freeze-r01",
+  "native_cases": [
+    {
+      "case": "native-landmark-f210-r03",
+      "factorio": "2.1.26",
+      "engine_sha256": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
+      "invocation": "1deaf6c00dd7429190a59206ba850b19",
+      "packet_sha256": "1EB0C672BB5947888B740C94905148FEE93F3D31FA58648AF91E1CFE455A49C0",
+      "result_sha256": "4DE3B3F84A068F29E3AA0511D8C58D556E2677F337D55A27D38AF3CD0AF695E5",
+      "score_sha256": "6446D84934819DF90694963AD953CBD546E4F953F723C9778D1F5D8DA31ACE01",
+      "seal_sha256": "436B88936943605F8787C452CCA843EBA1B8F7BF200A2147C670BFB643B6D886",
+      "closeout_sha256": "45390A2CB11BE9964E6911867066583C3988DD4B9C94AA7192280A2777A5231D",
+      "successor_sha256": "F0434FA967635A6F291896905DA4F84FFDDC4D2DA88279F51242FD4B826EF7A0",
+      "cold_loads": 2,
+      "ordinary_payment": "Mining 16 units, 42% active, 27% unrelated parked, 9.28 equivalents per science, bonus +5% to +10%, ordered follower, all four uninvested worker frames."
+    },
+    {
+      "case": "native-landmark-f200-r01",
+      "factorio": "2.0.77",
+      "engine_sha256": "C9AC91D318BDBCCE5AFAAC30D48F4B71DC38AF257712A5D4D4C4FEB625737198",
+      "invocation": "2d9278c7c4aa481e9581abe730b45df4",
+      "packet_sha256": "787120B6D7C17851747E8E84A0A772EF2F0E8BC66CAA2DC5BC355431EBE3E741",
+      "result_sha256": "A4BA67A0652C58D589426C548D7F91E847893EB651691C9B8A791804D4834C5C",
+      "score_sha256": "67CB07928F6926CA9A1D8041E870CC9AD55E205059B82B50BA08A66F38D46E82",
+      "seal_sha256": "ED583B6D6973240068A80342F5A50E685E63A9578043019D7F7AA29FA2CED839",
+      "closeout_sha256": "55E933191C2B27D202CFDE0805C2D1DFA99E992042D58374506370B301E29C66",
+      "successor_sha256": "D77CDB62CD0795194B9E6C265AC31E2C3ECFE95CF6E0F95A0B81598BEB06B980",
+      "cold_loads": 2,
+      "ordinary_payment": "Same source terms, ordinary mining completion, +5% to +10%, original follower and 27% foreign parked; native count-only remaining 23, no fractional assertion."
+    },
+    {
+      "case": "native-invested-f210-r01",
+      "factorio": "2.1.26",
+      "engine_sha256": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
+      "invocation": "a7df825cd5164c77b5d50437c2cd7aeb",
+      "packet_sha256": "7439A77574BB7D2D842887F6046AA780758B4BF7DACD290EE32E932FB6386022",
+      "result_sha256": "CC513B4FC0D8C71E0CFABDC405EB43B11BA4B739A294C304599E3B2B7E5092EA",
+      "score_sha256": "13A88FC4A5A3FFFA4A357F6BD1BFC952FAA132CB6209D68341B1638DF6472F04",
+      "seal_sha256": "7D29D049F7C2636495867BF21505B15A968FCFC8950AB5A1B5FF157C83E0B87D",
+      "closeout_sha256": "14FE220F90374AE441D88E4434839E8642D081BA1B73E4D1A1065122329A6964",
+      "successor_sha256": "BC778D9952AB04E19511FCB0E7BDBCB629A6120899C8581B25C9A6ADCF5F7348",
+      "cold_loads": 2,
+      "deterministic_checksum": "3374530256",
+      "ordinary_payment": "Price675, active12.5%, parked25%, cargo2; 591 count per five different science packs, cargo3, next price1012 and original follower preserved. Nominal remaining 590.625; no fractional inventory claim."
+    }
+  ],
+  "limits": "All protected inputs and restored direct libraries verified; raw scratch retired. No universal unprepared cross-engine support, original-reporter save, stable acceptance or publication verdict. Final stable requires applicability to the selected exact freeze."
+}
