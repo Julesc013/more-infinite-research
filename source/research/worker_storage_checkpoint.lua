@@ -36,6 +36,16 @@ function M.engine_patch(edition, version)
   return value
 end
 
+-- Engine identity only. Each caller separately authenticates the predecessor's
+-- research contract and verifies its own work and mod-selection boundary.
+function M.f200_f210_engine_hop(active_base, base_change, minimum_base)
+  local minimum = M.engine_patch("f210", minimum_base)
+  local destination = M.engine_patch("f210", active_base)
+  return minimum ~= nil and destination ~= nil and destination >= minimum
+    and type(base_change) == "table" and base_change.old_version == "2.0.77"
+    and base_change.new_version == active_base
+end
+
 local function require_frame(condition, reason)
   if not condition then error("MIR worker engine upgrade: " .. reason .. ". Keep the original save.", 0) end
 end

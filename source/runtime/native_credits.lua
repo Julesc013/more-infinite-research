@@ -929,12 +929,8 @@ local function legacy_family_context(event)
         and base_change.old_version == "2.0.77" and base_change.new_version == "2.0.77")
     -- The published 4.7.3 F200 Base paid mask remains independently known on
     -- a canonical supported F210 patch. The older data-only hop stays pinned.
-    local minimum = checkpoint.engine_patch("f210", target.minimum_base)
-    local destination = checkpoint.engine_patch("f210", active.base)
-    local canonical_m4_hop = old == "4.7.20003" and minimum and destination and destination >= minimum
-    local exact_hop = f200_origin and type(base_change) == "table"
-      and base_change.old_version == "2.0.77" and base_change.new_version == active.base
-      and (active.base == "2.1.23" or canonical_m4_hop)
+    local exact_hop = f200_origin and (old == "4.7.20003" or active.base == "2.1.23")
+      and checkpoint.f200_f210_engine_hop(active.base, base_change, target.minimum_base)
     -- An engine hop can report changed startup settings for newly introduced
     -- settings. Do not infer unchanged values: the exact old Base producer's
     -- fixed mask proves retained earning rights even if old tuning changed.
