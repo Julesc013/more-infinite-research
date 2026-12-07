@@ -912,8 +912,9 @@
         }
       ],
       "direct_current_engine_status": "requires-engine-bridge-or-best-effort-older-engine",
-      "archive_sha256": null,
-      "archive_byte_status": "tag-source-characterized-archive-not-byte-verified",
+      "archive_sha256": "F9A7C245A12763362FB4A838FD9560C3AFE29FE0166E7E575617A26CB7F8B51A",
+      "archive_byte_status": "verified-official-archive-info-and-migration-members-not-native-qualified",
+      "archive_receipt": {"path": "spec/evidence/mir5-landmark-mir1-public-origins-r01.json", "sha256": "D506BE2A49C8EAA6B43B21BF5134AEDC6C748C11CDD9289D90830F0859262965"},
       "native_status": "not_run"
     },
     {
@@ -1081,8 +1082,9 @@
         }
       ],
       "direct_current_engine_status": "requires-engine-bridge-or-best-effort-older-engine",
-      "archive_sha256": null,
-      "archive_byte_status": "tag-source-characterized-archive-not-byte-verified",
+      "archive_sha256": "E250F85BE20DE647112F7D2F96209CEA00774AEE7DCADE262291F1123B2F6843",
+      "archive_byte_status": "verified-official-archive-info-and-migration-members-not-native-qualified",
+      "archive_receipt": {"path": "spec/evidence/mir5-landmark-mir1-public-origins-r01.json", "sha256": "D506BE2A49C8EAA6B43B21BF5134AEDC6C748C11CDD9289D90830F0859262965"},
       "native_status": "not_run"
     },
     {
