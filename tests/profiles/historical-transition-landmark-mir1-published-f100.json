@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "kind": "landmark-mir1-source-stage",
+  "target": "f100",
+  "factorio_line": "1.0",
+  "settings_mode": "File",
+  "settings_sha256": "8AF41CF85508178523F96D375267FCF1188AE2ADC20D084676B942B270F62707",
+  "archive_sha256": {
+    "more-infinite-research_1.8.9.zip": "F9A7C245A12763362FB4A838FD9560C3AFE29FE0166E7E575617A26CB7F8B51A"
+  },
+  "mods": [
+    {
+      "name": "base",
+      "version": "1.0.0",
+      "enabled": true
+    },
+    {
+      "name": "more-infinite-research",
+      "version": "1.8.9",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-historical-transition",
+      "version": "0.1.0",
+      "enabled": true
+    }
+  ]
+}

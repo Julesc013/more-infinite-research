@@ -110,13 +110,26 @@ function Get-FixtureSettingsArguments([Collections.IDictionary]$ProfileDefinitio
   $paidLab = $ProfileDefinition['engine'] -is [Collections.IDictionary] -and (
     ($Case -ceq 'f210-rails-optin-lab-paid' -and $ProfileDefinition['engine']['version'] -ceq '2.1.24') -or
     ($Case -ceq 'native-owner-fallback-paid-transition' -and $ProfileDefinition['engine']['version'] -ceq '2.1.23'))
-  Assert-Fixture (-not $RestrictedMode -and [string]$ProfileDefinition.target -ceq 'f210' -and ($finiteSpeedSave -or $paidLab)) 'file settings require an admitted modern fixture case'
+  $landmarkMir1=@{
+    f100=@{factorio_line='1.0';mir_version='1.8.9';settings_sha256='8AF41CF85508178523F96D375267FCF1188AE2ADC20D084676B942B270F62707';header='010000000000000000';archive_sha256='F9A7C245A12763362FB4A838FD9560C3AFE29FE0166E7E575617A26CB7F8B51A'}
+    f110=@{factorio_line='1.1';mir_version='1.9.9';settings_sha256='48C07B22C82A8A646F4CB1F42BE8BC181A9891D75BD5F55593EF0AF0C097F3F9';header='010001006E00000000';archive_sha256='E250F85BE20DE647112F7D2F96209CEA00774AEE7DCADE262291F1123B2F6843'}
+  }
+  $landmarkTarget=[string]$ProfileDefinition.target
+  $landmarkExpected=if($landmarkMir1.ContainsKey($landmarkTarget)){$landmarkMir1[$landmarkTarget]}else{$null}
+  $landmarkSource=$null -ne $landmarkExpected -and $RestrictedMode -and $Case -ceq 'historical-transition' -and
+    [string]$ProfileDefinition.kind -ceq 'landmark-mir1-source-stage' -and $ProfileDefinition.schema -eq 1 -and
+    [string]$ProfileDefinition.factorio_line -ceq [string]$landmarkExpected.factorio_line -and
+    [string]$ProfileDefinition.settings_sha256 -ceq [string]$landmarkExpected.settings_sha256 -and
+    $ProfileDefinition.archive_sha256 -is [Collections.IDictionary] -and $ProfileDefinition.archive_sha256.Count -eq 1 -and
+    [string]$ProfileDefinition.archive_sha256['more-infinite-research_'+$landmarkExpected.mir_version+'.zip'] -ceq [string]$landmarkExpected.archive_sha256
+  Assert-Fixture ((-not $RestrictedMode -and [string]$ProfileDefinition.target -ceq 'f210' -and ($finiteSpeedSave -or $paidLab)) -or $landmarkSource) 'file settings require an admitted fixture case'
   Assert-Fixture ($Path -and $Sha256 -cmatch '^[A-Fa-f0-9]{64}$' -and $mode -ceq 'File' -and $ProfileDefinition.Contains('settings_sha256') -and [string]$ProfileDefinition.settings_sha256 -ceq $Sha256.ToUpperInvariant()) 'file settings profile/path/hash declaration differs'
   $resolved=(Resolve-Path -LiteralPath $Path).Path
   Assert-Fixture ((Test-Path -LiteralPath $resolved -PathType Leaf) -and (Get-FixtureSha $resolved) -ceq $Sha256.ToUpperInvariant()) 'file settings hash differs'
   Assert-Fixture ((Get-Item -LiteralPath $resolved).Length -le 4MB) 'file settings exceed the control-file budget'
   $bytes=[IO.File]::ReadAllBytes($resolved)
-  Assert-Fixture ($bytes.Length -ge 9 -and [Convert]::ToHexString($bytes[0..8]) -ceq '020001001700000000') 'file settings require the exact 2.1.23 header'
+  $expectedHeader=if($landmarkSource){[string]$landmarkExpected.header}else{'020001001700000000'}
+  Assert-Fixture ($bytes.Length -ge 9 -and [Convert]::ToHexString($bytes[0..8]) -ceq $expectedHeader) 'file settings header differs'
   return @{SettingsMode='File';SettingsPath=$resolved;SettingsSha256=$Sha256.ToUpperInvariant()}
 }
 function Get-FixtureCreateArguments([string]$Seed,[string]$Case,[bool]$OnlyCreate) {
@@ -374,6 +387,20 @@ function Read-FixtureResult([string]$Text,[string]$Stage) {
   Assert-Fixture ($rows.Count -eq 1 -and $rows[0].status -ceq 'passed') "missing unique passed $Stage witness for $CaseName"
   $rows[0]
 }
+function Assert-LandmarkMIR1SourceWitness($Result,$Fixture,[string]$Stage) {
+  Assert-Fixture ($null -ne $Result -and $Fixture.landmark_mir1_source -and $Fixture.stage -ceq 'published' -and $Stage -in @('initial','reload')) 'landmark MIR1 source witness declaration differs'
+  $direct=[string]$Fixture.definition.direct
+  $queue=@($Result.research_queue)
+  Assert-Fixture ([string]$Result.target -ceq [string]$Fixture.target -and [string]$Result.transition_stage -ceq 'published' -and
+    [string]$Result.direct -ceq $direct -and [int]$Result.source_direct_lab_completions -eq 1 -and
+    [string]$Result.source_direct_origin -ceq 'real-lab-paid' -and [int]$Result.source_direct_paid_science_per_pack -eq 8 -and
+    [math]::Abs([double]$Result.mining_bonus-0.05) -lt 0.0000001) "landmark MIR1 $Stage paid source witness differs"
+  Assert-Fixture ([string]$Result.current_research -ceq $direct -and [math]::Abs([double]$Result.research_progress-0.42) -lt 0.0000001 -and
+    [string]$Result.active_research_origin -ceq 'fixture-seeded' -and [bool]$Result.queue_api -and [bool]$Result.research_queue_enabled -and
+    [string]$Result.research_queue_origin -ceq 'fixture-seeded' -and $queue.Count -eq 2 -and [string]$queue[0] -ceq $direct -and [string]$queue[1] -ceq 'braking-force-1') "landmark MIR1 $Stage active queue witness differs"
+  Assert-Fixture ([math]::Abs([double]$Result.foreign_saved_progress-0.27) -lt 0.0000001 -and
+    [string]$Result.foreign_saved_progress_origin -ceq 'fixture-seeded') "landmark MIR1 $Stage parked foreign witness differs"
+}
 function Assert-PublishedF100ForwardWitness($Result,$Fixture,[string]$Stage) {
   Assert-Fixture ($Stage -in @('initial','reload') -and $null -ne $Result -and $null -ne $Fixture) 'published F100 forward witness declaration differs'
   Assert-Fixture ([string]$Result.role -ceq [string]$Fixture.role -and [string]$Result.target -ceq [string]$Fixture.target) "published F100 forward $Stage role/target differs"
@@ -585,8 +612,21 @@ function Get-HistoricalTransitionFixtureTarget([string]$Target,[string]$Metadata
   $value=Get-Content -LiteralPath $metadata -Raw|ConvertFrom-Json -AsHashtable
   Assert-Fixture ($value.kind -ceq 'MIR5HistoricalTransitionFixtureV1' -and $value.schema -eq 1) 'historical transition fixture metadata differs'
   Assert-Fixture ([string]$value.name -ceq 'mir-fixture-mir5-historical-transition' -and [string]$value.version -ceq '0.1.0') 'historical transition fixture identity differs'
+  $landmarkMir1Source=$value.ContainsKey('landmark_origin')
+  if($landmarkMir1Source){
+    Assert-Fixture (-not $value.ContainsKey('predecessor_release') -and [string]$value.landmark_origin -ceq 'mir1-final-source-r01') 'landmark MIR1 transition origin differs'
+    Assert-Fixture ($value.origin_receipt -is [Collections.IDictionary] -and
+      [string]$value.origin_receipt.path -ceq 'spec/evidence/mir5-landmark-mir1-public-origins-r01.json' -and
+      [string]$value.origin_receipt.sha256 -ceq 'D506BE2A49C8EAA6B43B21BF5134AEDC6C748C11CDD9289D90830F0859262965') 'landmark MIR1 origin receipt differs'
+    $expectedTargets=[ordered]@{
+      f100=@{factorio_version='1.0';minimum_base='1.0.0';published_mir_version='1.8.9';published_source_commit='8cdc87db5a686b12b1aa3c6f432ae8e4b74a4309';published_release_id=370983676;published_asset_id=515435107;published_archive_sha256='F9A7C245A12763362FB4A838FD9560C3AFE29FE0166E7E575617A26CB7F8B51A'}
+      f110=@{factorio_version='1.1';minimum_base='1.1.110';published_mir_version='1.9.9';published_source_commit='2243cfd31c0d6c575782c5b004514c3845d1907c';published_release_id=370983669;published_asset_id=515435068;published_archive_sha256='E250F85BE20DE647112F7D2F96209CEA00774AEE7DCADE262291F1123B2F6843'}
+    }
+    Assert-Fixture ((@($value.targets.Keys|Sort-Object)-join ',') -ceq 'f100,f110') 'landmark MIR1 transition target set differs'
+  }
   $predecessorRelease=$null
   if($value.ContainsKey('predecessor_release')){
+    Assert-Fixture (-not $landmarkMir1Source) 'historical transition origin selectors conflict'
     Assert-Fixture ($value.predecessor_release -is [string] -and $value.predecessor_release -ceq 'v4.7.3') 'historical transition predecessor release is unsupported'
     Assert-Fixture ($value.ContainsKey('published_release_id') -and (($value.published_release_id -is [int]) -or ($value.published_release_id -is [long])) -and [long]$value.published_release_id -eq 422732162) 'historical transition published release id differs'
     Assert-Fixture ($value.ContainsKey('published_tag_source') -and $value.published_tag_source -is [string] -and $value.published_tag_source -ceq '8643cc91bc915e008556a5315dbb0a743247e7ab') 'historical transition published tag source differs'
@@ -609,17 +649,25 @@ function Get-HistoricalTransitionFixtureTarget([string]$Target,[string]$Metadata
   }
   $allowed=@($expectedTargets.Keys)
   Assert-Fixture ($Target -in $allowed) 'historical transition target is unsupported'
-  Assert-Fixture ($Stage -in @('published','mir5')) 'historical transition stage is unsupported'
+  Assert-Fixture ($Stage -in $(if($landmarkMir1Source){@('published')}else{@('published','mir5')})) 'historical transition stage is unsupported'
   $selected=$value.targets[$Target]
   Assert-Fixture ($null -ne $selected) 'historical transition fixture lacks selected target'
-  foreach($field in @('factorio_version','minimum_base','published_mir_version','mir_version','published_archive_sha256','direct','direct_effect','successor_mode')){
+  $requiredFields=@('factorio_version','minimum_base','published_mir_version','published_archive_sha256','direct','direct_effect','successor_mode')
+  if(-not $landmarkMir1Source){$requiredFields+=,'mir_version'}
+  foreach($field in $requiredFields){
     Assert-Fixture ($selected.ContainsKey($field) -and -not [string]::IsNullOrWhiteSpace([string]$selected[$field])) "historical transition target lacks $field"
   }
   $expected=$expectedTargets[$Target]
   Assert-Fixture ([string]$selected.factorio_version -ceq [string]$expected.factorio_version) 'historical transition factorio version differs'
   if($expected.ContainsKey('minimum_base')){Assert-Fixture ([string]$selected.minimum_base -ceq [string]$expected.minimum_base) 'historical transition minimum base differs'}
-  $successorVersion=[string]$selected.mir_version
-  $successorMatches=$successorVersion -ceq $expected.mir_version
+  if($landmarkMir1Source){
+    foreach($field in @('published_source_commit','published_release_id','published_asset_id','published_archive_sha256')){
+      Assert-Fixture ($selected.ContainsKey($field) -and [string]$selected[$field] -ceq [string]$expected[$field]) "landmark MIR1 $field differs"
+    }
+    Assert-Fixture (-not $selected.ContainsKey('mir_version') -and -not $selected.ContainsKey('mir5_archive_sha256')) 'landmark MIR1 source declares a successor'
+  }
+  $successorVersion=if($landmarkMir1Source){''}else{[string]$selected.mir_version}
+  $successorMatches=$landmarkMir1Source -or $successorVersion -ceq $expected.mir_version
   $successorHash=''
   if($null -ne $predecessorRelease -and $selected.ContainsKey('mir5_archive_sha256')){
     # Preserve the original fixture version unless an exact same-edition successor is pinned.
@@ -630,7 +678,7 @@ function Get-HistoricalTransitionFixtureTarget([string]$Target,[string]$Metadata
   }
   Assert-Fixture ([string]$selected.published_mir_version -ceq [string]$expected.published_mir_version -and $successorMatches) 'historical transition MIR versions differ'
   Assert-Fixture ([string]$selected.published_archive_sha256 -cmatch '^[A-Fa-f0-9]{64}$') 'historical transition published archive hash differs'
-  if($null -ne $predecessorRelease){Assert-Fixture ([string]$selected.published_archive_sha256 -ceq [string]$expected.published_archive_sha256) 'historical transition published archive hash differs'}
+  if($null -ne $predecessorRelease -or $landmarkMir1Source){Assert-Fixture ([string]$selected.published_archive_sha256 -ceq [string]$expected.published_archive_sha256) 'historical transition published archive hash differs'}
   Assert-Fixture ([string]$selected.direct -cmatch '^[a-z0-9][a-z0-9_-]*$') 'historical transition direct is not a literal-safe identifier'
   $directScience=@($selected.direct_science)
   Assert-Fixture ($directScience.Count -gt 0) 'historical transition target lacks direct science'
@@ -654,12 +702,25 @@ function Get-HistoricalTransitionFixtureTarget([string]$Target,[string]$Metadata
     Assert-Fixture ($selected.ContainsKey('foreign_force_name') -and [string]$selected.foreign_force_name -ceq 'mir5-historical-transition-foreign') 'F018 historical transition foreign force differs'
     Assert-Fixture ($selected.ContainsKey('foreign_saved_progress') -and [double]$selected.foreign_saved_progress -gt 0 -and [double]$selected.foreign_saved_progress -lt 1) 'F018 historical transition foreign progress differs'
     Assert-Fixture ([string]$selected.published_unit_count_formula -ceq '8000 * 2^(L-1)' -and [string]$selected.mir5_unit_count_formula -ceq '1*(8000*2^(L-1))') 'F018 historical transition cost contract differs'
+  }elseif($landmarkMir1Source){
+    Assert-Fixture ($selected.ContainsKey('foreign_force_name') -and [string]$selected.foreign_force_name -ceq 'mir5-landmark-mir1-source-foreign') 'landmark MIR1 foreign force differs'
+    Assert-Fixture ($selected.ContainsKey('foreign_saved_progress') -and [double]$selected.foreign_saved_progress -eq 0.27) 'landmark MIR1 foreign progress differs'
+    Assert-Fixture ([string]$selected.landmark_unit_count_formula -ceq '8*2^(L-1)' -and [double]$selected.landmark_unit_time -eq 1 -and [double]$selected.landmark_paid_science_per_pack -eq 8) 'landmark MIR1 real-payment unit differs'
+    $expectedSettings=[ordered]@{
+      'ips-cost-base-research_character_mining_speed'=8
+      'ips-cost-growth-research_character_mining_speed'=2
+      'ips-research-time-research_character_mining_speed'=1
+    }
+    Assert-Fixture ($selected.landmark_source_settings -is [Collections.IDictionary] -and $selected.landmark_source_settings.Count -eq $expectedSettings.Count) 'landmark MIR1 settings differ'
+    foreach($name in $expectedSettings.Keys){
+      Assert-Fixture ($selected.landmark_source_settings.ContainsKey($name) -and [double]$selected.landmark_source_settings[$name] -eq [double]$expectedSettings[$name]) "landmark MIR1 setting differs: $name"
+    }
   }elseif($selected.ContainsKey('foreign_force_name') -or $selected.ContainsKey('foreign_saved_progress') -or $selected.ContainsKey('published_unit_count_formula') -or $selected.ContainsKey('mir5_unit_count_formula')){
     throw '[mir5-native-fixture] non-F018 historical transition declares F018-only state'
   }
   $version=if($Stage -ceq 'published'){[string]$selected.published_mir_version}else{$successorVersion}
   $archiveHash=if($Stage -ceq 'published'){[string]$selected.published_archive_sha256}else{$successorHash}
-  [pscustomobject][ordered]@{path=$metadata;sha256=Get-FixtureSha $metadata;name=[string]$value.name;version=[string]$value.version;target=$Target;stage=$Stage;factorio_version=[string]$selected.factorio_version;minimum_base=[string]$selected.minimum_base;mir_version=$version;archive_sha256=$archiveHash;definition=$selected}
+  [pscustomobject][ordered]@{path=$metadata;sha256=Get-FixtureSha $metadata;name=[string]$value.name;version=[string]$value.version;target=$Target;stage=$Stage;factorio_version=[string]$selected.factorio_version;minimum_base=[string]$selected.minimum_base;mir_version=$version;archive_sha256=$archiveHash;landmark_mir1_source=$landmarkMir1Source;definition=$selected}
 }
 function ConvertTo-HistoricalTransitionFixtureTargetLiteral($Fixture) {
   $value=$Fixture.definition
@@ -673,11 +734,21 @@ function ConvertTo-HistoricalTransitionFixtureTargetLiteral($Fixture) {
   if([string]$value.successor_mode -ceq 'lab'){$lines.Add(('  partial_progress={0},' -f ([double]$value.partial_progress).ToString('0.################',[Globalization.CultureInfo]::InvariantCulture)))}
   $science=@($value.direct_science|ForEach-Object {'"'+[string]$_+'"'})
   $lines.Add(('  direct_science={0},' -f ('{'+($science -join ',')+'}')))
+  if($Fixture.landmark_mir1_source){
+    $lines.Add('  landmark_mir1_source=true,')
+    $lines.Add(('  landmark_unit_count_formula="{0}",' -f [string]$value.landmark_unit_count_formula))
+    $lines.Add(('  landmark_unit_time={0},' -f ([double]$value.landmark_unit_time).ToString('0.################',[Globalization.CultureInfo]::InvariantCulture)))
+    $lines.Add(('  landmark_paid_science_per_pack={0},' -f ([double]$value.landmark_paid_science_per_pack).ToString('0.################',[Globalization.CultureInfo]::InvariantCulture)))
+    $settings=@($value.landmark_source_settings.Keys|Sort-Object|ForEach-Object {
+      ('["{0}"]={1}' -f $_,([double]$value.landmark_source_settings[$_]).ToString('0.################',[Globalization.CultureInfo]::InvariantCulture))
+    })
+    $lines.Add(('  landmark_source_settings={0},' -f ('{'+($settings -join ',')+'}')))
+  }
   if($value.ContainsKey('queue_api') -and [bool]$value.queue_api){
     $lines.Add('  queue_api=true,')
     $lines.Add(('  queue_probe="{0}",' -f [string]$value.queue_probe))
   }
-  if([string]$Fixture.target -ceq 'f018'){
+  if([string]$Fixture.target -ceq 'f018' -or $Fixture.landmark_mir1_source){
     $lines.Add(('  foreign_force_name="{0}",' -f [string]$value.foreign_force_name))
     $lines.Add(('  foreign_saved_progress={0},' -f ([double]$value.foreign_saved_progress).ToString('0.################',[Globalization.CultureInfo]::InvariantCulture)))
   }
@@ -865,6 +936,11 @@ Import-Module $identityModule -Force
 $profile=(Resolve-Path -LiteralPath $ProfilePath).Path
 $profileDefinition=Get-Content -LiteralPath $profile -Raw | ConvertFrom-Json -AsHashtable
 $selectedSettings=Get-FixtureSettingsArguments -ProfileDefinition $profileDefinition -Path $SettingsPath -Sha256 $SettingsSha256 -RestrictedMode ($historicalProcess -or $historicalTransition -or $CreateOnly -or $activeSeed -or $MIRAbsent -or $publishedF100Forward) -InputSave $inputSave -Case $CaseName
+if($historicalTransition -and $historicalFixture.landmark_mir1_source){
+  Assert-Fixture ($HistoricalTransitionStage -ceq 'published' -and [string]$profileDefinition.target -ceq [string]$historicalFixture.target -and
+    [string]$profileDefinition.factorio_line -ceq [string]$historicalFixture.factorio_version -and
+    $selectedSettings.SettingsMode -ceq 'File') 'landmark MIR1 source profile differs'
+}
 $rows=@($profileDefinition.mods)
 $publishedF100Fixture=$null
 if($publishedF100Forward){
@@ -1092,6 +1168,7 @@ try{
   if($publishedF100Forward){Assert-PublishedF100ForwardWitness $record.initial $publishedF100Fixture 'initial'}
   if($laserTransition){Assert-Fixture ([string]$record.initial.role -ceq $F100F110LaserStage) 'laser initial role differs'}
   if($historicalTransition){Assert-Fixture ([string]$record.initial.transition_stage -ceq $HistoricalTransitionStage) 'historical transition predecessor or successor witness differs'}
+  if($historicalTransition -and $historicalFixture.landmark_mir1_source){Assert-LandmarkMIR1SourceWitness $record.initial $historicalFixture 'initial'}
   $saveHash=Get-FixtureSha $complete
   $record.reloads=@()
   foreach($ordinal in 1..2){
@@ -1116,6 +1193,7 @@ try{
     if($publishedF100Forward){Assert-PublishedF100ForwardWitness $result $publishedF100Fixture 'reload'}
     if($laserTransition){Assert-Fixture ([string]$result.role -ceq $F100F110LaserStage) 'laser reload role differs'}
     if($historicalTransition){Assert-Fixture ([string]$result.transition_stage -ceq $HistoricalTransitionStage) 'historical transition reload witness differs'}
+    if($historicalTransition -and $historicalFixture.landmark_mir1_source){Assert-LandmarkMIR1SourceWitness $result $historicalFixture 'reload'}
     $stage.consumers=Read-ConsumerResults ([IO.File]::ReadAllText($stage.log)) 'load'
     Assert-Fixture ((Get-FixtureSha $complete) -ceq $saveHash) 'cold reload changed completed save bytes'
     $record.reloads+=@{ordinal=$ordinal;stage=$stage;result=$result;save_sha256=$saveHash;save_byte_identical=$true}

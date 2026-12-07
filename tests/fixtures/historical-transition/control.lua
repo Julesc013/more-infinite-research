@@ -134,7 +134,9 @@ local function assert_source_direct(state)
   end
   local inventory = state.source_lab.get_inventory(defines.inventory.lab_input)
   for _, name in ipairs(target.direct_science) do
-    if state.source_lab_initial[name] - inventory.get_item_count(name) < 1 then
+    local consumed = state.source_lab_initial[name] - inventory.get_item_count(name)
+    local expected = target.landmark_mir1_source and target.landmark_paid_science_per_pack or 1
+    if consumed < expected or (target.landmark_mir1_source and consumed ~= expected) then
       fail("published real direct lab did not consume " .. name)
     end
   end
@@ -243,6 +245,18 @@ local function marker(stage, state)
   if target.foreign_force_name ~= nil then
     foreign_progress = game.forces[target.foreign_force_name].get_saved_technology_progress(target.direct)
   end
+  local landmark = ""
+  if target.landmark_mir1_source then
+    local queue = force.research_queue or {}
+    local queue_json = {}
+    for index, value in ipairs(queue) do queue_json[index] = '"' .. value.name .. '"' end
+    landmark = ",\"source_direct_origin\":\"real-lab-paid\""
+      .. ",\"source_direct_paid_science_per_pack\":" .. tostring(target.landmark_paid_science_per_pack)
+      .. ",\"active_research_origin\":\"fixture-seeded\""
+      .. ",\"research_queue_origin\":\"fixture-seeded\""
+      .. ",\"research_queue\":[" .. table.concat(queue_json, ",") .. "]"
+      .. ",\"foreign_saved_progress_origin\":\"fixture-seeded\""
+  end
   log("[MIR5_NATIVE_FIXTURE] RESULT {"
     .. "\"case\":\"historical-transition\","
     .. "\"stage\":\"" .. stage .. "\","
@@ -257,7 +271,8 @@ local function marker(stage, state)
     .. "\"research_progress\":" .. tostring(force.research_progress) .. ","
     .. "\"queue_api\":" .. tostring(target.queue_api == true) .. ","
     .. "\"research_queue_enabled\":" .. json_boolean_or_null(marker_queue_enabled) .. ","
-    .. "\"foreign_saved_progress\":" .. (foreign_progress and tostring(foreign_progress) or "null") .. ","
+    .. "\"foreign_saved_progress\":" .. (foreign_progress and tostring(foreign_progress) or "null")
+    .. landmark .. ","
     .. "\"two_cold_reload_witness\":" .. tostring(stage == "reload") .. ","
     .. "\"on_load_read_only\":" .. tostring(stage == "reload")
     .. "}")

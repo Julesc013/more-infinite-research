@@ -1,5 +1,6 @@
 """Independent binary-layout and rejection controls; no native-load claim."""
 import json
+import hashlib
 from pathlib import Path
 import struct
 import subprocess
@@ -23,7 +24,9 @@ class ModSettingsDatControls(unittest.TestCase):
                 b"\x00\x07startup\x05\x00\x01\x00\x00\x00"
                 b"\x00\x01x\x05\x00\x01\x00\x00\x00"
                 b"\x00\x05value")
-        for version, header in (("2.0.77", bytes.fromhex("020000004d00000000")),
+        for version, header in (("1.0.0", bytes.fromhex("010000000000000000")),
+                                ("1.1.110", bytes.fromhex("010001006e00000000")),
+                                ("2.0.77", bytes.fromhex("020000004d00000000")),
                                 ("2.1.23", bytes.fromhex("020001001700000000"))):
             blob = header + root + b"\x01\x00\x00"
             self.assertEqual(writer.encode(version, {"x": False}), blob)
@@ -45,6 +48,22 @@ class ModSettingsDatControls(unittest.TestCase):
                       (bytes([size]) if size < 255 else b"\xff" + struct.pack("<I", size)))
             self.assertIn(b"\x03\x00" + prefix + text.encode(), blob)
             self.assertEqual(reader.decode(blob)["startup"]["s"], text)
+
+    def test_landmark_mir1_source_settings_vectors_are_exact(self):
+        startup = {
+            "ips-cost-base-research_character_mining_speed": 8,
+            "ips-cost-growth-research_character_mining_speed": 2,
+            "ips-research-time-research_character_mining_speed": 1,
+        }
+        expected = {
+            "1.0.0": "8AF41CF85508178523F96D375267FCF1188AE2ADC20D084676B942B270F62707",
+            "1.1.110": "48C07B22C82A8A646F4CB1F42BE8BC181A9891D75BD5F55593EF0AF0C097F3F9",
+        }
+        for engine, digest in expected.items():
+            with self.subTest(engine=engine):
+                blob = writer.encode(engine, startup)
+                self.assertEqual(hashlib.sha256(blob).hexdigest().upper(), digest)
+                self.assertEqual(reader.decode(blob), {"engine": engine, "startup": startup})
         text = "é" * 127 + "x"  # 128 characters, 255 UTF-8 bytes.
         blob = writer.encode("2.1.23", {"s": text})
         self.assertIn(b"\x03\x00\x00\xff\xff\x00\x00\x00" + text.encode(), blob)

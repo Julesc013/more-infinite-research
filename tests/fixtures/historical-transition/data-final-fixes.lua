@@ -34,7 +34,18 @@ log("[MIR5_HISTORICAL_TRANSITION_PREFLIGHT] target=" .. display(target.id)
 local formula_targets = {
   f015 = true, f016 = true, f017 = true, f018 = true, f100 = true, f110 = true,
 }
-if target.id == "f013" or target.id == "f014" then
+local landmark_mir1_source = target.landmark_mir1_source == true
+if landmark_mir1_source then
+  assert(target.stage == "published", "landmark MIR1 source stage differs")
+  assert(type(target.landmark_source_settings) == "table", "landmark MIR1 startup settings differ")
+  for name, expected in pairs(target.landmark_source_settings) do
+    local setting = settings and settings.startup and settings.startup[name]
+    assert(setting and setting.value == expected, "landmark MIR1 startup setting differs: " .. name)
+  end
+  assert(unit.count == nil and unit.count_formula == target.landmark_unit_count_formula
+      and unit.time == target.landmark_unit_time,
+    "landmark MIR1 direct configured cost or time differs")
+elseif target.id == "f013" or target.id == "f014" then
   assert(unit.count == 8000 and unit.count_formula == nil and unit.time == 60,
     "historical transition direct numeric cost or time differs")
 else
@@ -73,8 +84,11 @@ assert(type(technology.effects) == "table" and #technology.effects == 1
   and technology.effects[1].modifier == target.direct_effect,
   "historical transition direct effect differs")
 
--- Fixture-only acceleration follows the exact row check.  It changes neither
--- identity, level boundary, science nor modifier.
-unit.count_formula = nil
-unit.count = 1
-unit.time = 1
+-- The retained historical controls accelerate their exact preflight row only
+-- after checking it.  The two landmark MIR1 source rows instead pay their
+-- configured eight-pack source cost in a real lab.
+if not landmark_mir1_source then
+  unit.count_formula = nil
+  unit.count = 1
+  unit.time = 1
+end
