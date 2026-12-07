@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.57
+Date: 2026-12-08
+
+  Bugfixes:
+
+    - Factorio 2.1.26: correct same-engine official Space Age upgrades from the verified MIR 4.7.3 worker research source without
+      changing earned or unfinished research.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.56
 Date: 2026-12-08
 
