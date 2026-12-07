@@ -2007,6 +2007,11 @@ class LocaleCatalogueTests(unittest.TestCase):
             self.assertIn(apply, settings["mod-setting-description"]["mir-automatic-create-research"])
             self.assertEqual(settings["string-mod-setting"]["mir-adjust-vanilla-weapon-speed-techs-only-when-dedicated-tech-enabled"], coverage)
 
+        # The real narrow European Portuguese Settings panel truncated the long tab label.
+        portuguese = parse_cfg(LOCALE_ROOT / "pt-PT" / "mir-library.cfg")["mir-browser"]
+        self.assertEqual(portuguese["settings-scope-research"], "Investigação")
+        self.assertEqual(portuguese["settings-count"], "__1__ grupos de configuração")
+
     def test_all_locales_are_reviewed_and_identical_english_values_are_explicit(self) -> None:
         self.assertEqual(REVIEWED_COMPLETE_LOCALES,
                          {path.name for path in LOCALE_ROOT.iterdir() if path.is_dir() and path.name != "en"})
