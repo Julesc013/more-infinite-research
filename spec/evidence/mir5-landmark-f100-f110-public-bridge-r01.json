@@ -1,0 +1,33 @@
+{
+  "kind": "MIRHistoricalPublicEngineBridgeEvidenceV1",
+  "status": "passed-intermediate-only",
+  "original": {
+    "factorio": "1.0.0",
+    "mir": "1.8.9",
+    "archive_sha256": "F9A7C245A12763362FB4A838FD9560C3AFE29FE0166E7E575617A26CB7F8B51A",
+    "engine_sha256": "E4BB738FA201F3199AB150F9D782C938643CFD7DC5252D56275A4569750D589B",
+    "save_sha256": "E699137AE4AE6EE1DDB87E607E3AA5A75DE9F160D13DCA40ACF618B00B415A9F",
+    "settings_sha256": "8AF41CF85508178523F96D375267FCF1188AE2ADC20D084676B942B270F62707",
+    "evidence": "spec/evidence/mir5-landmark-mir1-progressed-source-r02.json"
+  },
+  "intermediate": {
+    "factorio": "1.1.110",
+    "mir": "1.9.9",
+    "archive_sha256": "E250F85BE20DE647112F7D2F96209CEA00774AEE7DCADE262291F1123B2F6843",
+    "engine_sha256": "5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104",
+    "settings_sha256": "48C07B22C82A8A646F4CB1F42BE8BC181A9891D75BD5F55593EF0AF0C097F3F9",
+    "fixture_sha256": "487471C6A051C096165A10CF85AE24F3C48AD6F0E05DEE8473C704A8E13C8C9F",
+    "save": "/mnt/files/mir5-native/mir5-landmark-mir1-f100-f110-bridge-r01/protected-f100-f110-bridge.zip",
+    "save_sha256": "3386A6AF2AFF08B2D5F7DF7B0D4F1E4EC201E8C3E417944E3A6C486B38A31367",
+    "save_bytes": 681162
+  },
+  "invocation": "84307be5abd64ec1accb08be18d2e38e",
+  "packet_sha256": "8C36A080A3A4F30697FBFAC9878285865B9E38FE081AFD2F836373D8A566AC26",
+  "result_sha256": "FEF219E3A3297180A994A8BCFFB3E9F4D5242C4F8D3488F80A985D022DA89BF6",
+  "score_sha256": "027F0EDBCB81CD59396775216C10055F557FA44FA84D62A7E4E27038C857C6FC",
+  "seal_sha256": "D136879CE2D4CE3F871113527C3C19E48602F900C1701196F219593FA4047596",
+  "closeout_sha256": "80FE07DCA79770BB3FFEC198011FFD267BE57934BB294630EA838AB6586B2BFB",
+  "cold_loads": 2,
+  "observed_scope": "Native old public packages, original earned eight-pack mining payment +5%, level2 next price16, 42% active and ordered Braking Force follower, 27% foreign parked, four uninvested worker force frames; no research writes in bridge, two immutable cold loads, original retained and direct library restored.",
+  "remaining": "Authenticate the separate bridge's old worker frame, load the current matching F110 MIR and execute its actual paused preparation, then qualify the matching F210 successor and final stable applicability."
+}
