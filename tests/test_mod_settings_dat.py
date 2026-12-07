@@ -27,7 +27,8 @@ class ModSettingsDatControls(unittest.TestCase):
         for version, header in (("1.0.0", bytes.fromhex("010000000000000000")),
                                 ("1.1.110", bytes.fromhex("010001006e00000000")),
                                 ("2.0.77", bytes.fromhex("020000004d00000000")),
-                                ("2.1.23", bytes.fromhex("020001001700000000"))):
+                                ("2.1.23", bytes.fromhex("020001001700000000")),
+                                ("2.1.26", bytes.fromhex("020001001a00000000"))):
             blob = header + root + b"\x01\x00\x00"
             self.assertEqual(writer.encode(version, {"x": False}), blob)
             self.assertEqual(reader.decode(blob), {"engine": version, "startup": {"x": False}})
@@ -58,6 +59,7 @@ class ModSettingsDatControls(unittest.TestCase):
         expected = {
             "1.0.0": "8AF41CF85508178523F96D375267FCF1188AE2ADC20D084676B942B270F62707",
             "1.1.110": "48C07B22C82A8A646F4CB1F42BE8BC181A9891D75BD5F55593EF0AF0C097F3F9",
+            "2.1.26": "3FC40AC0F02C27D936081864BBBFA685F5068E898D674CBFB632BB0F1A2D999A",
         }
         for engine, digest in expected.items():
             with self.subTest(engine=engine):

@@ -1,0 +1,2 @@
+-- The successor consumes a separately pinned Factorio 2.1 stored-settings
+-- file. It neither adds nor changes startup settings in data stage.

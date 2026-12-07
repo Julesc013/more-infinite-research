@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "kind": "landmark-mir1-f110-f210-successor",
+  "stage": "direct",
+  "target": "f210",
+  "factorio_line": "2.1",
+  "engine": {
+    "version": "2.1.26",
+    "sha256": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D"
+  },
+  "settings_mode": "File",
+  "settings_sha256": "3FC40AC0F02C27D936081864BBBFA685F5068E898D674CBFB632BB0F1A2D999A",
+  "source": {
+    "protected_save_sha256": "F7B5BF9CDBE9627963AB40533AF7621EA10EE1741AA9CAA05D78D9DBD0940388",
+    "source_result": {
+      "path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/f110-source-result.json",
+      "sha256": "F79C308DE4173E32E8AF16527A7CB7891DA44945A7A04219A54242DBED72486E"
+    },
+    "source_seal_sha256": "70ADBE9A7506EDC7F4875518A095B26068E5D80A2E698EA50A6FAB20D9DF22DF",
+    "source_fixture": {
+      "name": "mir-fixture-mir5-historical-transition",
+      "version": "0.1.1",
+      "sha256": "AD72D69B11C9822E5D2F434D9056575C3B034BFFC528A8079B16DD1669CC37DD"
+    },
+    "settings": {
+      "engine": "1.1.110",
+      "sha256": "48C07B22C82A8A646F4CB1F42BE8BC181A9891D75BD5F55593EF0AF0C097F3F9",
+      "bytes": 292,
+      "startup": {
+        "ips-cost-base-research_character_mining_speed": 8,
+        "ips-cost-growth-research_character_mining_speed": 2,
+        "ips-research-time-research_character_mining_speed": 1
+      }
+    }
+  },
+  "successor_fixture": {
+    "name": "mir-fixture-mir5-historical-transition",
+    "version": "0.1.2"
+  },
+  "mods": [
+    {
+      "name": "base",
+      "version": "2.1.26",
+      "enabled": true
+    },
+    {
+      "name": "more-infinite-research",
+      "version": "5.0.21053",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-historical-transition",
+      "version": "0.1.2",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-active-mods-observer",
+      "version": "0.1.0",
+      "enabled": true
+    }
+  ],
+  "archive_sha256": {
+    "more-infinite-research_5.0.21053.zip": "8A4C6EE3E6C5EAB3F4AB41096B85D31D311F6080C9573372E6C72FC5885E3684",
+    "mir-fixture-mir5-active-mods-observer_0.1.0.zip": "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0"
+  },
+  "scope": "Direct protected MIR1 F110 1.9.9 source to the published 5.0.53 F210 successor on the observed current 2.1.26 engine. The sealed input/result and verified old stored settings are read before any F210 research/lab write; the F210 fixture then completes one ordinary carried mining lab and two cold loads. No source regeneration, intermediate MIR, F100 bridge, DLC, provider closure, release qualification or map-format bridge is implied."
+}
