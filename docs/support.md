@@ -23,7 +23,7 @@ Choose the matching Factorio edition, keep a protected copy of your save, and us
 | Download the right edition | [Factorio editions](#mir5-editions) · [Older best-effort builds](#additional-best-effort-historical-builds) |
 | Safely update an existing save | [First upgrade](#first-upgrade) · [Same-edition and historical upgrades](#same-edition-and-historical-upgrades) · [Recorded cross-edition routes](#requested-published-cross-edition-routes) |
 | Resolve a legacy recipe-history error | [Space Exploration preparation](#preparing-a-space-exploration-save) · [Py Coal preparation](#preparing-a-py-coal-save) · [Modified research prices](#preserve-a-modified-science-price) |
-| Keep worker cargo research and bonuses | [Upgrade MIR before other mods](#updating-mir-5021011-before-changing-other-mods) · [Factorio 1.1 to 2.0](#moving-a-factorio-11-save-to-20) · [Factorio 1.1 to 2.1](#moving-a-factorio-11-save-to-21) · [Space Age preparation](#preparing-a-mir-47-space-age-worker-save) · [Provider changes](#preparing-worker-cargo-research-before-adding-a-provider) |
+| Keep worker cargo research and bonuses | [Upgrade MIR before other mods](#updating-mir-5021011-before-changing-other-mods) · [Factorio 1.1 to 2.0](#moving-a-factorio-11-save-to-20) · [Factorio 1.1 to 2.1](#moving-a-factorio-11-save-to-21) · [Factorio 1.0 to 2.1](#moving-a-factorio-10-save-to-21) · [Space Age preparation](#preparing-a-mir-47-space-age-worker-save) · [Provider changes](#preparing-worker-cargo-research-before-adding-a-provider) |
 | Resolve an integration-specific problem | [Productivity providers](#productivity-providers-and-preferences) · [Mining-drill productivity](#mining-drill-productivity) · [BobTech](#preparing-a-bobtech-space-age-save) · [Krastorio 2 Spaced Out](#continuing-krastorio-2-spaced-out-material-research) · [Planet access](#researched-planet-still-locked) |
 | Recover research or report a bug | [4.2.1 incident](#recovery-from-the-421-incident) · [Safe diagnosis and exports](#safe-diagnosis) · [Support limits](#support-limits) · [Performance claims](#performance-claims) |
 
@@ -108,6 +108,16 @@ Use the normal save-loading procedure for ordinary MIR updates within the same F
 ### Moving a Factorio 1.1 save to 2.1
 
 MIR 5.0.55 adds the prepared route from Factorio 1.1.110 to 2.1.26. Use steps 1 and 2 above while still running Factorio 1.1; the verified historical route used MIR 5.0.11054 for this stage. Then open the paused copy in Factorio 2.1.26 with MIR 5.0.21055 or a compatible successor, preserving the mod selection and research settings. Check earned effects, active and parked work and queue order before saving separately. An unprepared direct upgrade from MIR 1.9.9 is not the verified path. If preparation or loading refuses, retain the original save and inputs rather than resetting its research.
+
+### Moving a Factorio 1.0 save to 2.1
+
+The tested original MIR 1.8.9 / Factorio 1.0.0 route uses a Factorio 1.1.110 intermediate rather than a direct jump. Keep the original save, mods and settings throughout.
+
+1. Open a copy in Factorio 1.1.110 with the matching historical MIR 1.9.9 and the inherited settings. Check the research and save separately.
+2. Update that copy to MIR 5.0.11055 in Factorio 1.1 and follow the paused preparation procedure above.
+3. Open the prepared copy with MIR 5.0.21055 in Factorio 2.1.26, check the earned effects, unfinished research and ordered queue, then save and reload separately.
+
+This controlled route preserved ordinary earned mining research, active and parked work, and uninvested worker cargo state through two cold loads. Other mod selections or materially different historical research require their own validation; do not overwrite the only original save.
 
 ### Preparing a Space Exploration save
 
