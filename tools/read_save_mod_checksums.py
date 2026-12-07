@@ -22,6 +22,7 @@ SETTINGS_FORMAT_BY_MAP_VERSION = {
     (2, 1, 23, 2): "2.1.23",
     (2, 1, 24, 1): "2.1.23",
     (2, 1, 25, 10): "2.1.23",
+    (2, 1, 26, 9): "2.1.23",
 }
 MAP_VERSION_HEADER = struct.Struct("<4H")
 HEADER_LIMIT = 128 * 1024

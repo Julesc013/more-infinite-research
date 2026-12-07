@@ -5112,6 +5112,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             "uninvested": ("", None),
             "minimum engine paid": ("", None),
             "minimum engine uninvested": ("", None),
+            "latest engine paid": ("", None),
+            "latest engine uninvested": ("", None),
             "minimum engine witnessed forward patch": ('''
                 for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
                   script.active_mods[name]="2.1.24"
@@ -5158,9 +5160,9 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             ''', "mod selection changed"),
             "next engine patch unverified historical source": ('''
                 for _,name in ipairs{"base","elevated-rails","quality","recycler","space-age"} do
-                  saved.source_mods[name]="2.1.26"
-                  script.active_mods[name]="2.1.27"
-                  event.mod_changes[name]={old_version="2.1.26",new_version="2.1.27"}
+                  saved.source_mods[name]="2.1.27"
+                  script.active_mods[name]="2.1.28"
+                  event.mod_changes[name]={old_version="2.1.27",new_version="2.1.28"}
                 end
             ''', "mod selection changed"),
             "next engine patch 2126 missing event row": ('''
@@ -5201,14 +5203,14 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
         for case, (mutation, message) in cases.items():
             with self.subTest(case=case):
                 lua = self.older_world("f210")
-                self.enable_space_age(lua, "2.1.23" if case.startswith("minimum engine") else "2.1.24")
+                self.enable_space_age(lua, "2.1.23" if case.startswith("minimum engine") else "2.1.26" if case.startswith("latest engine") else "2.1.24")
                 lua.globals().checkpoint_case = case
                 lua.globals().expected_refusal = message
                 lua.execute(r'''
                   local checkpoint = require("research.worker_storage_checkpoint")
                   local helper,mir = checkpoint.preparation_mod,"more-infinite-research"
                   local successor = script.active_mods[mir]
-                  if checkpoint_case ~= "uninvested" and checkpoint_case ~= "minimum engine uninvested" then
+                  if checkpoint_case ~= "uninvested" and checkpoint_case ~= "minimum engine uninvested" and checkpoint_case ~= "latest engine uninvested" then
                     seed_owner()
                     player.research_queue={CANONICAL,CANONICAL,OTHER}
                     player.research_progress=.36
@@ -5675,6 +5677,7 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             ("f200", "4.7.20003", "2.0.77", True),
             ("f210", "4.7.21003", "2.1.24", False),
             ("f210", "4.7.21003", "2.1.24", True),
+            ("f210", "4.7.21003", "2.1.26", True),
         ):
             with self.subTest(target=target, space_age=space_age):
                 lua = self.older_world(target)
@@ -5709,28 +5712,29 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                 ''')
 
     def test_473_f210_startup_change_refuses_earned_queued_or_paid_cargo(self):
-        for change, expected in (
-            ("detached.technologies[CANONICAL].level=5", "earned worker levels"),
-            ("detached.research_queue={CANONICAL};detached.research_progress=.27",
-             "unfinished native worker work"),
-            ("detached.research_queue={OTHER,CANONICAL}", "unfinished native worker work"),
-            ("detached.technologies[CANONICAL].saved_progress=.27",
-             "unfinished native worker work"),
-            ("detached.technologies[HEAD].level=5;detached.technologies[HEAD].enabled=false",
-             "owner/debit is not pristine"),
-        ):
-            with self.subTest(change=change):
-                lua = self.older_world("f210")
-                self.enable_space_age(lua, "2.1.24")
-                lua.globals().expected_refusal = expected
-                lua.execute(change + r'''
-                  local event=older_event("4.7.21003",false)
-                  event.mod_startup_settings_changed=true
-                  local before=all_frames();writes=0
-                  local ok,reason=pcall(history.default_owner_preflight,event,nil,true)
-                  assert(not ok and tostring(reason):find(expected_refusal,1,true),tostring(reason))
-                  assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
-                ''')
+        for engine in ("2.1.24", "2.1.26"):
+            for change, expected in (
+                ("detached.technologies[CANONICAL].level=5", "earned worker levels"),
+                ("detached.research_queue={CANONICAL};detached.research_progress=.27",
+                 "unfinished native worker work"),
+                ("detached.research_queue={OTHER,CANONICAL}", "unfinished native worker work"),
+                ("detached.technologies[CANONICAL].saved_progress=.27",
+                 "unfinished native worker work"),
+                ("detached.technologies[HEAD].level=5;detached.technologies[HEAD].enabled=false",
+                 "owner/debit is not pristine"),
+            ):
+                with self.subTest(engine=engine, change=change):
+                    lua = self.older_world("f210")
+                    self.enable_space_age(lua, engine)
+                    lua.globals().expected_refusal = expected
+                    lua.execute(change + r'''
+                      local event=older_event("4.7.21003",false)
+                      event.mod_startup_settings_changed=true
+                      local before=all_frames();writes=0
+                      local ok,reason=pcall(history.default_owner_preflight,event,nil,true)
+                      assert(not ok and tostring(reason):find(expected_refusal,1,true),tostring(reason))
+                      assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+                    ''')
 
     def test_f200_473_startup_change_refuses_worker_investment_or_unavailable_inputs(self):
         opponents=(
@@ -6191,6 +6195,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             ("f210", "4.7.21003", "space-age", "2.1.24"),
             ("f210", "4.7.21003", "space-age-unchanged-rows", "2.1.24"),
             ("f210", "4.7.21003", "space-age", "2.1.25"),
+            ("f210", "4.7.21003", "space-age", "2.1.26"),
+            ("f210", "4.7.21003", "space-age-unchanged-rows", "2.1.26"),
             ("f210", "4.7.21003", "space-age-engine-patch", "2.1.25"),
             ("f210", "4.7.21003", "space-age-engine-patch-raised-minimum", "2.1.25"),
             ("f210", "4.7.21003", "space-age-engine-patch-with-addons", "2.1.25"),
@@ -6331,7 +6337,27 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
             "added DLC": 'event.mod_changes.quality={new_version="2.1.23"}',
             "removed DLC": 'script.active_mods.quality=nil; event.mod_changes.quality={old_version="2.1.23"}',
             "inactive DLC": 'script.active_mods.recycler=nil',
-            "unqualified official patch": 'for name,version in pairs(script.active_mods)do if version=="2.1.23"then script.active_mods[name]="2.1.26" end end',
+            "unqualified official patch": 'for name,version in pairs(script.active_mods)do if version=="2.1.23"then script.active_mods[name]="2.1.27" end end',
+            "unqualified new same-family direct edge": '''
+              for name,version in pairs(script.active_mods)do
+                if version=="2.1.23"then
+                  script.active_mods[name]="2.1.27"
+                  event.mod_changes[name]={old_version="2.1.26",new_version="2.1.27"}
+                end
+              end
+            ''',
+            "unqualified 2126 addon origin": '''
+              for name,version in pairs(script.active_mods)do
+                if version=="2.1.23"then script.active_mods[name]="2.1.26" end
+              end
+              script.active_mods["alien-biomes-graphics"]="0.8.0"
+              local read=prototypes.get_history
+              prototypes.get_history=function(kind,id)
+                local result=read(kind,id)
+                if kind=="technology" and id==CANONICAL then result.changed={"space-age"} end
+                return result
+              end
+            ''',
             "unqualified source patch edge": '''
               for name,version in pairs(script.active_mods)do
                 if version=="2.1.23"then
