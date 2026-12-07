@@ -832,6 +832,7 @@ class LibraryTests(unittest.TestCase):
         # no generic recipe paragraph, science/prerequisite icons, separate list.
         self.lua.execute('''
           boot()
+          player.display_resolution,player.display_scale={width=1280,height=720},.75
           gear.localised_description="generic productivity paragraph must remain in its tooltip"
           player.open_factoriopedia_gui=function() end
           player.force.recipes={gears={valid=true,localised_name="Gears"}}
@@ -885,6 +886,50 @@ class LibraryTests(unittest.TestCase):
           assert(gear.level==3 and gear.enabled==false and player.force.research_progress==.5)
         ''')
 
+    def test_short_research_details_reclaim_science_space_without_changing_facts(self):
+        self.lua.execute(r'''
+          boot()
+          player.display_resolution,player.display_scale={width=1280,height=720},.75
+          player.open_factoriopedia_gui=function() end
+          player.force.recipes={gears={valid=true,localised_name="Gears"}}
+          prototypes={item={red={valid=true,localised_name="Red science"},green={valid=true,localised_name="Green science"}}}
+          require("presentation.library_model").detail=function()
+            return {effects={{type="change-recipe-productivity",recipe="gears",change=.1}},
+              recipe_targets={"gears"},cost={count=8000,time=3600,ingredients={{name="red",amount=1},{name="green",amount=1}}},
+              prerequisites={}}
+          end
+          local queue,progress,level=player.force.research_queue,player.force.research_progress,gear.level
+          local root=library.open(player,{selected=gear.name})
+          local function details()
+            root=player.gui.screen.mir_research_browser
+            local outer=research_content(root).mir_library_detail
+            return outer,outer.mir_library_research_facts
+          end
+          local outer,facts=details()
+          assert(outer.style.maximal_height>=400 and facts.mir_library_detail_heading.mir_library_detail_icon.style.maximal_width==48)
+          assert(facts.mir_library_detail_benefits_divider and facts.mir_library_detail_requirements_divider.style.top_margin==12)
+          local cost=facts.mir_library_detail_cost.caption
+          library.on_gui_click({player_index=1,element=root.mir_library_title.mir_library_layout_smaller})
+          outer,facts=details()
+          assert(outer.style.maximal_height<400 and outer.style.maximal_height>=200)
+          assert(facts.mir_library_detail_heading.mir_library_detail_icon.style.maximal_width==32,
+            "short detail pane must not reserve the roomy title icon height")
+          assert(facts.mir_library_detail_benefits_divider==nil and facts.mir_library_detail_benefits,
+            "short details need no redundant divider below the title")
+          assert(facts.mir_library_detail_requirements_divider.style.top_margin==4,
+            "keep the requirements separator but reclaim the extra margin")
+          assert(facts.mir_library_detail_cost.caption[2]==cost[2] and facts.mir_library_detail_cost.caption[3]==cost[3])
+          assert(facts.mir_library_science_icons.mir_library_science_1.sprite=="item/red"
+            and facts.mir_library_science_icons.mir_library_science_2.sprite=="item/green"
+            and outer.mir_library_recipe_list.items[1][3]=="Gears")
+          assert(player.force.research_queue==queue and player.force.research_progress==progress and gear.level==level)
+          library.on_gui_click({player_index=1,element=root.mir_library_title.mir_library_layout_reset})
+          outer,facts=details()
+          assert(outer.style.maximal_height>=400 and facts.mir_library_detail_heading.mir_library_detail_icon.style.maximal_width==48
+            and facts.mir_library_detail_benefits_divider and facts.mir_library_detail_requirements_divider.style.top_margin==12,
+            "returning to a roomy viewport must restore the full heading and spacing")
+        ''')
+
     def test_other_options_follow_native_startup_order_and_keep_hidden_legacy_settings_last(self):
         self.lua.execute(r'''
           boot()
@@ -926,6 +971,43 @@ class LibraryTests(unittest.TestCase):
             "research settings must follow authored Advanced circuit, Iron gear wheel, Transport belt order")
           assert(gear.level==3 and player.force.research_progress==.5,
             "settings list ordering must not mutate native research")
+        ''')
+
+    def test_settings_widen_list_then_stack_without_losing_the_selected_setting(self):
+        self.lua.execute(r'''
+          boot()
+          player.display_resolution,player.display_scale={width=1280,height=720},.75
+          local root=library.open(player,{tab="settings",settings_scope="options"})
+          local function panes()
+            root=player.gui.screen.mir_research_browser
+            local page=root.mir_library_tabs.mir_library_settings_content
+            local dynamic=page.mir_library_settings_dynamic
+            return page,dynamic,dynamic.mir_library_settings_list,dynamic.mir_library_settings_detail
+          end
+          local page,dynamic,list,detail=panes()
+          assert(dynamic.column_count==2 and math.abs(list.style.maximal_width-detail.style.maximal_width)<=1,
+            "at the observed normal width Settings needs a wider list than the Research 40 percent split")
+          list.selected_index=3
+          library.on_gui_selection_state_changed({player_index=1,element=list})
+          local selected=storage.mir_library.players[1].setting_selected
+          assert(selected and selected~="ips-require-space-gate")
+          local count=#list.items
+          library.on_gui_click({player_index=1,element=root.mir_library_title.mir_library_layout_smaller})
+          page,dynamic,list,detail=panes()
+          assert(dynamic.column_count==1 and list.style.maximal_width==detail.style.maximal_width,
+            "one native narrower action must give long setting titles the full pane width")
+          assert(dynamic._children[1]==dynamic.mir_library_settings_count
+            and dynamic._children[2]==list and dynamic._children[3]==dynamic.mir_library_settings_scope_label
+            and dynamic._children[4]==detail,"stack each heading with its own content")
+          assert(#list.items==count and storage.mir_library.players[1].setting_selected==selected
+            and list.selected_index==3 and page.mir_library_settings_query.text=="")
+          library.on_gui_click({player_index=1,element=root.mir_library_title.mir_library_layout_reset})
+          page,dynamic,list,detail=panes()
+          assert(dynamic.column_count==2 and list.selected_index==3
+            and storage.mir_library.players[1].setting_selected==selected)
+          local research=require("presentation.library_layout").split_sizes(741,360)
+          assert(research.columns==2 and research.list_width<research.detail_width,
+            "Settings-specific layout must not change Research geometry")
         ''')
 
     def test_settings_actions_and_stacked_details_fit_the_page_or_its_vertical_scroll(self):
@@ -1376,6 +1458,7 @@ class LibraryTests(unittest.TestCase):
     def test_research_details_present_localized_benefits_before_requirements(self):
         self.lua.execute('''
           boot()
+          player.display_resolution,player.display_scale={width=1280,height=720},.75
           gear.localised_description={"technology-description.research-speed"}
           local scripted={"modifier-description.more-infinite-research.agricultural_growth_speed","10"}
           local model=require("presentation.library_model")
@@ -2523,6 +2606,7 @@ class LibraryTests(unittest.TestCase):
     def test_research_library_opens_with_a_selected_split_detail_view(self):
         self.lua.execute(r'''
           boot()
+          player.display_resolution,player.display_scale={width=1280,height=720},.75
           local root = library.open(player)
           local content = research_content(root)
           local results, detail = content["mir_library_list_pane"]["mir_library_results"], content["mir_library_detail"]

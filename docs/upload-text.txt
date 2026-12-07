@@ -1,10 +1,11 @@
-MIR 5.0.52
+MIR 5.0.53
 Channel: GitHub prerelease (beta).
 
-This update makes research costs and settings easier to find and restores missing translated setting descriptions.
+This update improves the Research Library on smaller windows and fills gaps in six translations.
 
-- Factorio 2.0/2.1: the Research Library shows research costs and required science packs earlier, gives the details pane more room, and follows native startup ordering for settings.
-- The worker robot speed research cap is grouped with the related research settings where available.
-- Restore five previously translated startup setting descriptions in every non-English locale.
+- Factorio 2.0/2.1: more compact research details at short window sizes.
+- Settings has a wider list of labels on ordinary displays and stacked list/details on narrow windows.
+- Complete current German, French, Spanish (Spain), Russian, Italian and Brazilian Portuguese translations for the Library and startup settings.
+- Clarify drill manufacturing productivity wording in the affected translations.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.52/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.53/docs/support.md)

@@ -1,0 +1,93 @@
+{
+  "kind": "MIR5LandmarkHistoricalPublicOriginInputsV1",
+  "records": [
+    {
+      "tag": "1.8.9",
+      "source_commit": "8cdc87db5a686b12b1aa3c6f432ae8e4b74a4309",
+      "tag_ref": {
+        "sha": "9e933200ddcbb2f8c391a7cf214c95364aa4f6db",
+        "type": "tag",
+        "url": "https://api.github.com/repos/Julesc013/more-infinite-research/git/tags/9e933200ddcbb2f8c391a7cf214c95364aa4f6db"
+      },
+      "release_id": 370983676,
+      "asset_id": 515435107,
+      "public_url": "https://github.com/Julesc013/more-infinite-research/releases/download/1.8.9/more-infinite-research_1.8.9.zip",
+      "path": "/mnt/files/mir5-native/mir5-landmark-mir1-public-origins-r01/more-infinite-research_1.8.9.zip",
+      "bytes": 397678,
+      "sha256": "F9A7C245A12763362FB4A838FD9560C3AFE29FE0166E7E575617A26CB7F8B51A",
+      "archive_member_count": 174,
+      "factorio_version": "1.0",
+      "verified_members": [
+        {
+          "path": "more-infinite-research_1.8.9/info.json",
+          "bytes": 322,
+          "sha256": "703E61BD91B2D7F17968D0F97BBBCDDF2E31C803736FADCAAC58DBA61A8EE497",
+          "tag_blob": "275d3618ef258187561e37e938dd67f5f409cee1",
+          "source_relation": "exact"
+        },
+        {
+          "path": "more-infinite-research_1.8.9/migrations/more-infinite-research_2.0.5.json",
+          "bytes": 142,
+          "sha256": "07A2759B963321A87B1047029AE426C7B2784033BC7C4F899D2640C037C5EEE2",
+          "tag_blob": "014ca09a8864fab28275dafcf02f0295c8cac229",
+          "source_relation": "exact"
+        },
+        {
+          "path": "more-infinite-research_1.8.9/migrations/more-infinite-research_2.1.0.json",
+          "bytes": 125,
+          "sha256": "F427B215D77BC86608010ADC1D0D1A1C98BE61F0D7140EF716D77E46DAB8092D",
+          "tag_blob": "0faf1db024013eab38164432037b51c37d052f00",
+          "source_relation": "exact"
+        }
+      ],
+      "scope": "actual public archive and tag metadata/migrations; no native gameplay result"
+    },
+    {
+      "tag": "1.9.9",
+      "source_commit": "2243cfd31c0d6c575782c5b004514c3845d1907c",
+      "tag_ref": {
+        "sha": "c099ba25603342560a1c7be036ad26272a3668db",
+        "type": "tag",
+        "url": "https://api.github.com/repos/Julesc013/more-infinite-research/git/tags/c099ba25603342560a1c7be036ad26272a3668db"
+      },
+      "release_id": 370983669,
+      "asset_id": 515435068,
+      "public_url": "https://github.com/Julesc013/more-infinite-research/releases/download/1.9.9/more-infinite-research_1.9.9.zip",
+      "path": "/mnt/files/mir5-native/mir5-landmark-mir1-public-origins-r01/more-infinite-research_1.9.9.zip",
+      "bytes": 397677,
+      "sha256": "E250F85BE20DE647112F7D2F96209CEA00774AEE7DCADE262291F1123B2F6843",
+      "archive_member_count": 174,
+      "factorio_version": "1.1",
+      "verified_members": [
+        {
+          "path": "more-infinite-research_1.9.9/info.json",
+          "bytes": 322,
+          "sha256": "FD1C381E2E9AD477C2F2C5EEAE0BB2372CFFDABF75E5C17B002194CD8DC0D834",
+          "tag_blob": "f20946236a6e704c89a344849f5efef47e25ba59",
+          "source_relation": "exact"
+        },
+        {
+          "path": "more-infinite-research_1.9.9/migrations/more-infinite-research_2.0.5.json",
+          "bytes": 142,
+          "sha256": "07A2759B963321A87B1047029AE426C7B2784033BC7C4F899D2640C037C5EEE2",
+          "tag_blob": "014ca09a8864fab28275dafcf02f0295c8cac229",
+          "source_relation": "exact"
+        },
+        {
+          "path": "more-infinite-research_1.9.9/migrations/more-infinite-research_2.1.0.json",
+          "bytes": 125,
+          "sha256": "F427B215D77BC86608010ADC1D0D1A1C98BE61F0D7140EF716D77E46DAB8092D",
+          "tag_blob": "0faf1db024013eab38164432037b51c37d052f00",
+          "source_relation": "exact"
+        }
+      ],
+      "scope": "actual public archive and tag metadata/migrations; no native gameplay result"
+    }
+  ],
+  "created_utc": "2026-12-07T09:32:44.405333+00:00",
+  "planned_peak_bytes": 2097152,
+  "free_before": 256265027584,
+  "logical_bytes": 795355,
+  "retained_purpose": "protected final MIR1 engine-family source saves for first stable landmark; one canonical copy each, no transient duplicate",
+  "native_execution": false
+}

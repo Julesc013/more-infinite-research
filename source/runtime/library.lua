@@ -1331,7 +1331,7 @@ local function detail_inputs(player, row, detail, panes, recipes)
   if not technology then return nil end
   detail = type(detail) == "table" and detail or {}
   local inputs = {
-    revision = 2, id = row.id, force = player.force.index, locale = player.locale,
+    revision = 3, id = row.id, force = player.force.index, locale = player.locale,
     width = panes.detail_width, height = panes.detail_height,
     title = caption(row, player, technology), native_name = technology.localised_name,
     status = row.status, current = row.current, queued_count = row.queued_count, queue_index = row.queue_index,
@@ -1378,12 +1378,13 @@ local function detail_subtree_present(container, inputs)
     or valid(facts[PREFIX .. "prerequisite_icons"])
 end
 
-local function library_section(parent, name, caption, width)
-  -- Authored8a3b190d section(): a native divider and restrained spacing,
-  -- followed by a short bold heading rather than another paragraph.
-  local divider = add(parent, {type = "line", name = PREFIX .. name .. "_divider", direction = "horizontal"})
-  divider.style.width = math.max(1, width - 16)
-  divider.style.top_margin, divider.style.bottom_margin = library_layout.section_gap, library_layout.control_gap
+local function library_section(parent, name, caption, width, top_gap)
+  -- A short pane needs the heading but not every separator below the title.
+  if top_gap ~= 0 then
+    local divider = add(parent, {type = "line", name = PREFIX .. name .. "_divider", direction = "horizontal"})
+    divider.style.width = math.max(1, width - 16)
+    divider.style.top_margin, divider.style.bottom_margin = top_gap or library_layout.section_gap, library_layout.control_gap
+  end
   local heading = add(parent, {type = "label", name = PREFIX .. name, caption = {caption}})
   heading.style.font, heading.style.bottom_margin = "default-bold", 4
 end
@@ -1403,6 +1404,9 @@ local function detail_lines(parent, row, detail, player, recipe_rows, unavailabl
   local width = parent.style and parent.style.maximal_width or 560
   local height = parent.style and parent.style.maximal_height or 220
   recipe_rows = recipe_rows or affected_recipe_rows(player, detail)
+  -- The real narrow 360px detail pane hid the science row; the 424px pane fits it.
+  local short = height < 400
+  local icon_size = short and 32 or 48
   local compact = height < 200
   local recipe_navigation = type(player.open_factoriopedia_gui) == "function"
   -- The native recipe link needs only its heading; older clients also show a
@@ -1421,16 +1425,16 @@ local function detail_lines(parent, row, detail, player, recipe_rows, unavailabl
     local icon = add(heading, {type = "sprite", name = PREFIX .. "detail_icon", sprite = "technology/" .. row.id,
       tooltip = technology.localised_name, resize_to_sprite = false})
     if icon.style then
-      icon.style.width, icon.style.height = 48, 48
+      icon.style.width, icon.style.height = icon_size, icon_size
       icon.style.stretch_image_to_widget_size = true
     end
   end
   local title = add(heading, {type = "label", name = PREFIX .. "detail_title", caption = caption(row, player)})
   if title.style then
     title.style.font = "default-large-bold"
-    title.style.maximal_width = math.max(80, width - 72)
+    title.style.maximal_width = math.max(80, width - icon_size - 24)
   end
-  library_section(parent, "detail_benefits", "mir-browser.benefits", width)
+  library_section(parent, "detail_benefits", "mir-browser.benefits", width, short and 0 or nil)
   if technology and #recipe_rows == 0 then
     local ok, description = pcall(function() return technology.localised_description end)
     if ok and description ~= nil and description ~= "" then
@@ -1456,7 +1460,7 @@ local function detail_lines(parent, row, detail, player, recipe_rows, unavailabl
     add(parent, {type = "label", name = PREFIX .. "other_effects", caption = {"mir-browser.effect-native-details"}})
   end
   add_recipe_benefits(parent, detail)
-  library_section(parent, "detail_requirements", "mir-browser.research-requirements", width)
+  library_section(parent, "detail_requirements", "mir-browser.research-requirements", width, short and library_layout.control_gap or nil)
   if type(detail) == "table" and detail.cost ~= nil then
     add(parent, {type = "label", name = PREFIX .. "detail_cost", caption = {"mir-browser.research-cost", tostring(type(detail.cost) == "table" and (detail.cost.count or detail.cost[1] or "?") or detail.cost), tostring(research_seconds(detail.cost))}})
     if type(detail.cost) == "table" and type(detail.cost.ingredients) == "table"
@@ -2015,14 +2019,15 @@ local function update_settings_content(content, view, preserve_query, translatio
   if query.style then query.style.width = math.max(1, width - 24) end
   local toolbar_rows = math.ceil((support_exports and 4 or 2) / toolbar_columns)
   local dynamic_height = math.max(80, available_height - 84 - (toolbar_rows - 1) * 32)
-  local panes = library_layout.split_sizes(width, dynamic_height)
+  local panes = library_layout.split_sizes(width, dynamic_height, true)
   -- The outer page owns overflow. A one-column table must contain both
   -- panes plus its two heading rows, even at the minimum window height.
   if panes.columns == 1 then
     dynamic_height = math.max(dynamic_height, panes.list_height + panes.detail_height + 48)
   end
   local dynamic = content[PREFIX .. "settings_dynamic"]
-  if valid(dynamic) and dynamic.column_count ~= panes.columns then
+  if valid(dynamic) and (dynamic.column_count ~= panes.columns
+      or (panes.columns == 1 and dynamic.children[2] ~= dynamic[PREFIX .. "settings_list"])) then
     dynamic.destroy()
     dynamic = nil
   end
@@ -2057,8 +2062,9 @@ local function update_settings_content(content, view, preserve_query, translatio
   if created then
     dynamic.clear()
     add(dynamic, {type = "label", name = PREFIX .. "settings_count"})
-    add(dynamic, {type = "label", name = PREFIX .. "settings_scope_label"})
+    if panes.columns == 2 then add(dynamic, {type = "label", name = PREFIX .. "settings_scope_label"}) end
     list = add(dynamic, {type = "list-box", name = PREFIX .. "settings_list", items = items, selected_index = selected_index})
+    if panes.columns == 1 then add(dynamic, {type = "label", name = PREFIX .. "settings_scope_label"}) end
     detail = add(dynamic, {type = "scroll-pane", name = PREFIX .. "settings_detail",
       horizontal_scroll_policy = "never", vertical_scroll_policy = "auto"})
   else detail.clear() end
