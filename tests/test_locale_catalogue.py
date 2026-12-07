@@ -14,7 +14,7 @@ PUBLISHED_B6_ARCHIVE_SHA256 = "B6EB9430056ABD384DB00F94929FE7DAC0A37441ACF4BC277
 RECIPE_PRODUCTIVITY_NAME_KEY = "more-infinite-research.recipe_productivity"
 RECIPE_PRODUCTIVITY_ENGLISH_NAME = "Recipe productivity"
 # Locales with all current English keys translated and reviewed.
-REVIEWED_COMPLETE_LOCALES = {"de", "es-ES", "fr"}
+REVIEWED_COMPLETE_LOCALES = {"de", "es-ES", "fr", "ru"}
 DIRECT_EFFECT_KEY = "technology-description.more-infinite-research.direct_effect"
 REFERENCE_PATTERN = re.compile(
     r"(?P<section>technology-name|technology-description|modifier-description)\.more-infinite-research\.(?P<key>[a-z0-9_]+)"
@@ -136,6 +136,13 @@ CURRENT_TRANSLATION_OVERRIDES = {
 # only the removed active-lab-science suffix while normalizing the B6 projection.
 ACCEPTED_POST_B6_CORRECTIONS = {
     'ru': {
+        # Current authored manufacturing and plate identities, retaining exact B6 values.
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Продуктивность производства буров', 'Продуктивность буров',
+        ),
+        'technology-name.more-infinite-research.research_steel': (
+            'Продуктивность стальных плит', 'Продуктивность стальных балок',
+        ),
         'technology-name.more-infinite-research.research_heavy_ammo': (
             'Продуктивность пушечных снарядов', 'Производительность артиллерийского снаряда',
         ),
@@ -817,6 +824,10 @@ class LocaleCatalogueTests(unittest.TestCase):
         self.assertIn("fabrication des foreuses", french["technology-name"]["more-infinite-research.research_mining_drill"])
         self.assertIn("foreuses placées", french["technology-description"][guidance])
         self.assertIn("fabricación de perforadoras", spanish["technology-name"]["more-infinite-research.research_mining_drill"])
+        russian = parse_cfg(LOCALE_ROOT / "ru" / "more-infinite-research.cfg")
+        self.assertEqual(russian["technology-name"]["more-infinite-research.research_mining_drill"], "Продуктивность производства буров")
+        self.assertEqual(russian["technology-name"]["more-infinite-research.research_steel"], "Продуктивность стальных плит")
+        self.assertIn("добычи установленных буров", russian["technology-description"][guidance])
         self.assertIn("perforadoras colocadas", spanish["technology-description"][guidance])
         self.assertEqual(
             english["technology-name"]["more-infinite-research.research_steel"],
@@ -886,6 +897,8 @@ class LocaleCatalogueTests(unittest.TestCase):
              "points de pourcentage", "fabrication des laboratoires"),
             ("es-ES", "Productividad de plomo", "Productividad de troncos", "crecimiento^(N - 1)",
              "puntos porcentuales", "fabricación de laboratorios"),
+            ("ru", "Продуктивность свинца", "Продуктивность брёвен", "в степени (N - 1)",
+             "процентных пунктах", "производства лабораторий"),
         ):
             settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
             self.assertEqual(settings["technology-name"]["more-infinite-research.research_material_lead"], lead)
