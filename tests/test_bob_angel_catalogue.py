@@ -10,7 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import recover_modern_catalogue as catalogue
-from catalogue_presentation import expected_base_presentation_rows
+from catalogue_presentation import expected_base_presentation_rows, expected_worker_speed_setting_order
 from lua_table_values import from_lua as _plain, to_lua as _lua_value
 from native_credit_oracle import NATIVE_CREDIT_DEFAULT_SCALAR, NATIVE_CREDIT_DESCRIPTORS, NATIVE_FAMILY_RECIPES, native_credit_carrier_rows, legacy_cannon_credit_rows, legacy_module_credit_rows, verified_public_rows
 from worker_storage_recovery_fixture import expected_private_worker_row, expected_provider_credit_row
@@ -79,6 +79,9 @@ class BobAngelCatalogueTests(unittest.TestCase):
                     or not catalogue._same(expected, row["expected_candidate"])):
                 raise AssertionError("Bob/Angel r03 growth-cap record is not an exact independent replacement: " + row["name"])
         catalogue._apply_reviewed(cls.expected_settings, settings_review, "settings")
+        cap = "mir-max-level-worker-robots-speed"
+        cls.expected_settings["int-setting"][cap] = expected_worker_speed_setting_order(
+            cls.expected_settings["int-setting"][cap])
         # Derive every dormant carrier from the published public rows and
         # captured recipes, independently of candidate or player code.
         public_review = [row for row in reviewed if not row["name"].startswith("mir-native-credit-")]

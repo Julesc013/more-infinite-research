@@ -156,6 +156,8 @@ Retain useful physical outcomes for productivity, machine/module effects, effici
 
 **Exit:** every existing request/continuity obligation has a current implementation/verification mapping or its preserved explicit accepted/deferred/rejected/upstream/unavailable disposition. Delivered applicable behavior cannot be deferred merely to ease stable. Unadopted weapon-range/health/stack/fuel/queue ideas, required feature-pack splits and default permanent downsides are not silently promoted into stable promises.
 
+The 7 December maintainer direction also requires a complete visible startup-settings audit before stable: ordering, grouping, labels, values and help must be coherent with the Library's setting views, and all supported locale keys, placeholders and terminology must be reconciled. Preserve identities and value semantics unless the actual defect requires a reviewed correction. Verify the actual affected native output and English graphical presentation, with separately labelled localization regressions.
+
 ### WP-09: Research Library ownership and interaction
 
 **Priority:** existing correctness/interaction before stable; structural extraction as needed. **Depends on:** relevant native readers in WP-02/06. **Contracts:** `RUN-04/05`, `CONT-10`, #1768.
@@ -163,6 +165,8 @@ Retain useful physical outcomes for productivity, machine/module effects, effici
 Preserve the accepted stable window, split browse/detail view and narrow fallback, continuous lists, search/dropdowns, localized discovery, availability reasons, effective settings/provenance, personal state, exports and native research handoff. Complete exact-current input, translation, selection/scroll/focus, reconnect and host-restart applicability. Separate per-player state, view projection, translation lifetime, rendering and event orchestration when an actual change/safety boundary warrants it. Any chosen directory move is a separate semantic-neutral operation with import/package checks; no six-file scaffold is required to qualify the existing UI.
 
 **Exit:** two real clients with independent views/languages retain the specified behavior across open/filter/export/close/rejoin/restart. Failed observations display unavailable rather than a convincing zero; recovered observations restore counts and repeated positions. Closed/cleaned views schedule no ongoing Library work; settled views do not repaint merely because they exist. Coalescing refreshes or caching immutable text has explicit invalidation and preserves input responsiveness. Performance conclusions belong to WP-10.
+
+The 7 December maintainer direction makes the visible product review a stable gate as well: all tabs/views, ordinary/narrow layouts, alignment, details/science readability, empty states, startup/Other options consistency and actual usage must receive an explicit English visual and interaction verdict. Fix real layout/functional issues, not just capture screenshots. Keep the original accepted behavior, actual client evidence and complete locale support.
 
 ### WP-10: Performance and bounded resource evidence
 
@@ -214,6 +218,8 @@ Retain the useful source atlas: intuitive tree, size distribution, dependency na
 
 **Exit:** working entry links and real clone/build/selected-test/API examples; no duplicate writable acceptance authority; source atlas downloads match displayed revision and live refresh is claimed only when observed. A completed audit finding has an owner/task/disposition instead of surviving as a misleading present-tense paragraph. Preserve full README/catalogue/troubleshooting, licenses, locale keys and complete release histories.
 
+Before stable, the maintained README and player/developer entry guides must be evergreen MIR5 material: concise sections, useful tables and contents links where long, English default, one logical paragraph line under GitHub wrapping. Preserve the useful catalogue, settings, examples and troubleshooting; route retired MIR4 implementation detail to its immutable historical source rather than maintain obsolete active procedures. Do not claim stable before the release verdict.
+
 ### WP-15: Edition qualification and repeatable releases
 
 **Priority:** final stable gate and every subsequent release. **Depends on:** applicable WP-02..14 evidence; optional restructuring is not an extra veto. **Contracts:** `VER-01/03/05..08`, targets/delivery, `CONT-13/16/17`.
@@ -223,6 +229,8 @@ Keep nine stable edition subsets (F013-F017, F100, F110, F200, F210) distinct fr
 Build one coherent candidate and assemble independent verdicts for feature parity, supported-profile usefulness, migration/client safety, performance improvement, non-regression/determinism and package/delivery identity. Record reused evidence with its original identity plus the consumed-input argument; execute changed/uncertain paths. Review release notes and support limits against those verdicts. Continue using the existing package/freeze/release tools, administration and immutability checks, full draft inventory, anonymous hash readback and primary delivery procedure.
 
 **Exit:** the reviewed candidate passes all applicable gates for its declared maturity, and the same verified artifacts are delivered. The next numeric source version is checked against live public objects at freeze; commits/builds consume no version. Keep the existing daily qualified-beta opportunity at 18:00 Australia/Sydney and checked urgent corrections in the development guide. A weekly planning review is optional and does not replace that schedule or require weekly minors. Compatible 5.1 requires WP-05; a public beta cannot silently waive a known required safety defect. Agent-managed publication remains GitHub-only; this planning change publishes no product, changes no release permission and supplies no stable verdict.
+
+Repository readiness is also an explicit stable obligation: retire completed non-permanent branches and disposable worktrees, reconcile redundant build/test/caches across all three machines and leave clean synchronized primary source with verified delivery. Confirm exact merged PR/head and actual local worktree state, preserve unmerged/dirty/unique commits, original saves and active/adverse evidence, retain one verified copy and locator before duplication retirement, and account for reclaimed/retained bytes per volume. A branch name or old output directory alone is not authorization to destroy unique work.
 
 ### WP-16: Release visibility and growth research
 

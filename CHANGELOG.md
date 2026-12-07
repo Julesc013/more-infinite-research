@@ -4,6 +4,17 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.52] - 2026-12-07
+
+### Changes
+
+- Factorio 2.0 and 2.1: show research costs and required science packs earlier in the Research Library, reclaim unused space below the recipe list, and group Library settings in native startup order.
+- Place the worker robot speed research cap with related research settings.
+
+### Locale
+
+- Restore five still-applicable startup setting descriptions in each of the 49 non-English translations.
+
 ## [5.0.51] - 2026-12-07
 
 ### Bugfixes

@@ -41,6 +41,45 @@ class SettingsProfileTests(unittest.TestCase):
           settings = {startup = defaults()}
         ''')
 
+    def test_worker_speed_cap_belongs_with_native_cargo_settings(self):
+        # Presentation is independent of setting identity and progression. In
+        # both modern editions, the standalone native speed cap must follow
+        # the cargo research group instead of splitting compatibility options.
+        self.lua.execute(r'''
+          local target = require("platform.target")
+          local function check(active)
+            script.active_mods = active
+            package.loaded["research.settings"] = nil
+            local visible, seen, position = {}, {}, {}
+            for _, row in ipairs(require("research.settings").prototypes()) do
+              if not row.hidden then
+                assert(type(row.order) == "string" and row.order ~= "", row.name)
+                assert(not seen[row.order], "duplicate startup order: " .. row.order)
+                seen[row.order] = true
+                visible[#visible + 1] = row
+              end
+            end
+            table.sort(visible, function(a, b) return a.order < b.order end)
+            for index, row in ipairs(visible) do position[row.name] = index end
+            local first = assert(position["mir-enable-worker-robots-storage"])
+            local last = assert(position["mir-effect-per-level-worker-robots-storage"])
+            assert(last - first == 6, "native cargo group was split")
+            local cap = assert(position["mir-max-level-worker-robots-speed"])
+            assert(cap == last + 1, "native worker speed cap is outside its research group")
+            local row = visible[cap]
+            assert(row.setting_type == "startup" and row.type == "int-setting"
+              and row.default_value == 0 and row.minimum_value == 0
+              and row.maximum_value == 2147483647 and row.allowed_values == nil
+              and row.localised_name[1] == "mod-setting-name.mir-max-level-worker-robots-speed"
+              and row.localised_description[1] == "mod-setting-description.mir-max-level-worker-robots-speed")
+          end
+          check({base="2.1.23"})
+          check({base="2.1.23", ["space-age"]="2.1.23"})
+          target.id, target.factorio_version, target.cargo_research = "f200", "2.0", false
+          check({base="2.0.77"})
+          check({base="2.0.77", ["space-age"]="2.0.77"})
+        ''')
+
     def test_unchanged_startup_labels_retain_published_translations_and_rich_text(self):
         # Exact missing values from published4.7.21003/B6EB9430, not generated
         # translations. The five labels whose English wording changed remain
