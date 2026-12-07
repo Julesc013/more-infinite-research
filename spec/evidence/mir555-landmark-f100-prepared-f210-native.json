@@ -1,0 +1,50 @@
+{
+  "kind": "MIRHistoricalF100PreparedF210NativeEvidenceV1",
+  "status": "passed-scoped-published-5.0.55",
+  "candidate_commit": "afa28a1d9448460e15d8ddd04ae5b32b139dbc0d",
+  "original_and_public_intermediate": "spec/evidence/mir5-landmark-f100-f110-public-bridge-r01.json",
+  "old_observation": {
+    "root": "/mnt/files/mir5-native/mir5-landmark-mir1-f100-f110-worker-observation-r01",
+    "source_sha256": "3386A6AF2AFF08B2D5F7DF7B0D4F1E4EC201E8C3E417944E3A6C486B38A31367",
+    "invocation": "56dc37c274b64bda9a453a7294e50679",
+    "packet_sha256": "F3917DC145C1038731EE13A9B502A601C620849FAA4716D589B07BE6FB7FE8D8",
+    "result_sha256": "D035AEECE7B5167ADCBEC27170772C4DE065B09BE1616EF5AB1B068173D16ED0",
+    "score_sha256": "9AD96DEDA3116B298663E2AD93FEB78C6D1EBF5EE6A37F57652F2E3BE4793FE4",
+    "seal_sha256": "D0FEEEC47D5346F0E96DF7FB37E15BF6BDFAE513F2C5DFE52AFC05CD520B6810",
+    "closeout_sha256": "1C4860BADB644C4433259AF7BAF9353A69D9DA586A2EA7CC8C7FD71E06530D6F",
+    "scope": "Actual distinct F100-derived public F110 source, seven worker settings, four uninvested worker force frames, price200/300/450/675, old saved getter nil, no worker queue/active/earned or save writes."
+  },
+  "prepared_f110": {
+    "root": "/mnt/files/mir5-native/mir5-landmark-mir1-f100-f110-prepared-r01",
+    "factorio": "1.1.110",
+    "mir_archive_sha256": "EBD6ADCBFB045A58FA25E6936A9A48969040B3046F3A4359B94786F34948CB09",
+    "fixture_sha256": "883C31192358E8C7B9DE3F85B1707503494AF48497A2C2744AE8A281A283C2BB",
+    "invocation": "8daf39895c58459092468888a8b2f46d",
+    "packet_sha256": "970FC14E7041C947AD10A2E5643A7446FA29557120E035A1FEC7566BDE3D4EA6",
+    "result_sha256": "8180E0F944900190DF9C97274B35FDDCFC408265E96217D36481647C49D5CFDD",
+    "score_sha256": "328A93E658D01BA0F18668C3461268F1A7F2610F762A93E48FE5050409E53F51",
+    "seal_sha256": "B7A4B8978FCB95150A0F2F6967A21AC5E7580819C0B8B2996CC38D66538DC690",
+    "closeout_sha256": "AA0244162BC8F9041C46293BC670C960BD5D08C394A445B48A1585962E935751",
+    "prepared_save": "protected-f100-f110-prepared.zip",
+    "prepared_save_sha256": "B7D5C0D92F2A95B1C99B7EC4DBA68D4B5FE75A0C57C950644F912BB507AB7DC4",
+    "scope": "Current .55 F110, exact unchanged old worker/force/queue frames, mining +5%, price16, active42%, foreign27% parked; real public preparation command and paused save confirmed."
+  },
+  "successor_f210": {
+    "root": "/mnt/files/mir5-native/mir5-landmark-mir1-f100-f210-successor-r01",
+    "factorio": "2.1.26",
+    "engine_sha256": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
+    "mir_archive_sha256": "3D5319A5AE7D1A3B4DD39F88C145F020EA70482BD69D536C962AF17F7A348654",
+    "fixture_sha256": "961B39CFCC85787699D3082A5A3AD67432673F2D2A8F20CF3FFDFF9D94217599",
+    "invocation": "6d0db78896624a1fb361398263243bbd",
+    "packet_sha256": "DF11F39CC209FFB86EB3E8F2130DD6C0465BAF1C5127EE0ECDB5950B804AB9D4",
+    "result_sha256": "5C9AC42E1D0BFA831D0075C16E80D442554D7C49D52988ADF8B65EFFCEEC3677",
+    "score_sha256": "B1A68DCEA5BDEC898E6AF1288451E94E6715742C69C5026ACF86B9A3E1543687",
+    "seal_sha256": "CA58E41D72A11443821F58379AC61B9A607BDAEE9A86E46071BEE0198EF2CBEA",
+    "closeout_sha256": "9AB7EEAAFCFC1F2D824C23A052919EEDBB6E2E337241501D7374A68C6C31BA4D",
+    "successor_save": "protected-f100-f210-successor.zip",
+    "successor_sha256": "45A9CB147206E1C26A3C0D7F4F4218C03A34B331BC7DE8895FE9F81B04C89E97",
+    "cold_loads": 2,
+    "scope": "Exact published .55 F210, paid price16, 42% active, 27% unrelated parked, four uninvested worker frames; 9.28 equivalents of each original science pack, mining +5% to +10%, original follower, and two immutable cold loads."
+  },
+  "limits": "Original and all protected staged saves, libraries and source evidence preserved. Actual controlled staged route, not universal direct load or stable verdict. Rebind final stable consumed inputs."
+}

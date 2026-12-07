@@ -930,6 +930,81 @@ class LibraryTests(unittest.TestCase):
             "returning to a roomy viewport must restore the full heading and spacing")
         ''')
 
+    def test_settings_enum_values_use_native_labels_without_changing_raw_settings(self):
+        self.lua.execute(r'''
+          boot()
+          local science="mir-science-pack-ingredient-policy"
+          local action="mir-automatic-productivity-action"
+          local speed="mir-prototype-speed-cap"
+          local profile="mir-settings-profile-import"
+          local imported="MIRSET1:enum-display-profile"
+          helpers={encode_string=function(value) return value end,
+            decode_string=function(value) return value end,
+            json_to_table=function(value)
+              if value=="enum-display-profile" then return {schema=1,kind="mir-settings-profile",
+                settings={[science]="space",[speed]="bonus-100000"}} end
+            end}
+          settings.startup[science]={value="all-official"}
+          settings.startup[action]={value="apply"}
+          settings.startup[speed]={value="engine-default"}
+          settings.startup[profile]={value=imported}
+          local function field(name)
+            local root=library.open(player,{tab="settings",settings_scope="options",settings_search=name})
+            local dynamic=root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic
+            assert(#dynamic.mir_library_settings_list.items==1)
+            return dynamic.mir_library_settings_detail.mir_library_settings_fields.mir_library_setting_1_value
+          end
+          local value=field(science)
+          assert(value.caption[1]=="mir-browser.setting-with-default"
+            and type(value.caption[2])=="table"
+            and value.caption[2][1]=="string-mod-setting.mir-science-pack-ingredient-policy-space"
+            and value.caption[3][1]=="string-mod-setting.mir-science-pack-ingredient-policy-configured",
+            "effective and default enum labels must match native startup settings")
+          assert(value.tooltip[2][1]=="string-mod-setting.mir-science-pack-ingredient-policy-all-official"
+            and value.tooltip[3][1]=="string-mod-setting.mir-science-pack-ingredient-policy-configured"
+            and value.tooltip[4][1]=="mir-browser.source-mirset1")
+          value=field(action)
+          assert(type(value.caption)=="table"
+            and value.caption[1]=="string-mod-setting.mir-automatic-productivity-action-apply"
+            and value.tooltip[2][1]==value.caption[1]
+            and value.tooltip[3][1]==value.caption[1],"default enum must also use the native option label")
+          value=field(speed)
+          assert(value.caption[2]=="bonus-100000" and value.tooltip[2][1]=="string-mod-setting.mir-prototype-speed-cap-engine-default",
+            "accepted historical profile value outside current startup options must remain raw")
+          value=field(profile)
+          assert(value.caption[2]==imported and value.tooltip[2]==imported,
+            "free-form profile text must remain a raw string")
+          assert(settings.startup[science].value=="all-official" and settings.startup[action].value=="apply"
+            and settings.startup[profile].value==imported)
+          assert(require("research.settings").effective_values(settings.startup,helpers)[science]=="space")
+          assert(gear.level==3 and gear.enabled==false and player.force.research_progress==.5)
+        ''')
+
+    def test_admitted_settings_enum_values_have_locale_labels(self):
+        keys = set(self.lua.execute(r'''
+          local catalogue=require("research.settings")
+          local keys={}
+          for _,name in ipairs(catalogue.registered_names()) do
+            local spec=catalogue.spec(name)
+            if spec.type=="string-setting" and type(spec.allowed_values)=="table" then
+              for _,value in ipairs(spec.allowed_values) do keys[#keys+1]=name.."-"..value end
+            end
+          end
+          return keys
+        ''').values())
+        self.assertIn("mir-science-pack-ingredient-policy-configured", keys)
+        self.assertIn("mir-automatic-productivity-action-apply", keys)
+        for locale in sorted((ROOT / "source/locale").iterdir()):
+            available = set()
+            for path in locale.glob("*.cfg"):
+                section = ""
+                for line in path.read_text(encoding="utf-8-sig").splitlines():
+                    if line.startswith("[") and line.endswith("]"):
+                        section = line[1:-1]
+                    elif section == "string-mod-setting" and "=" in line:
+                        available.add(line.split("=", 1)[0])
+            self.assertFalse(keys - available, (locale.name, sorted(keys - available)))
+
     def test_other_options_follow_native_startup_order_and_keep_hidden_legacy_settings_last(self):
         self.lua.execute(r'''
           boot()

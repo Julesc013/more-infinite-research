@@ -1,4 +1,19 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.56
+Date: 2026-12-08
+
+  Bugfixes:
+
+    - Factorio 2.1: correct the Base-only Factorio 2.0.77 upgrade path for newer supported engine patches, preserving worker
+      ownership and independently known MIR 4.7.3 recipe-productivity credits.
+    - Research Library: show localized native option labels for admitted settings values and their tooltips rather than internal
+      identifiers.
+
+  Locale:
+
+    - Make the English and both Portuguese research and setting-group counts correct for zero, one or many entries.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.55
 Date: 2026-12-08
 

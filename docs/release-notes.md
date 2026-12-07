@@ -1,7 +1,7 @@
 ---
-title: "MIR 5.0.55 release notes"
+title: "MIR 5.0.56 release notes"
 status: current
-applies_to: "MIR 5.0.55 GitHub release"
+applies_to: "MIR 5.0.56 GitHub release"
 audience: player
 doc_type: reference
 owner: mir-maintainers
@@ -9,14 +9,15 @@ last_reviewed: 2026-12-08
 supersedes: []
 superseded_by: []
 source_of_truth_for:
-  - mir-555-release-notes
+  - mir-556-release-notes
 ---
 
-This update completes the remaining localization key sets and extends the existing prepared worker research preservation path for Factorio 1.1 saves moving to Factorio 2.1.
+This update improves Research Library wording and corrects the existing Base-only upgrade path from Factorio 2.0.77 to newer Factorio 2.1 patches.
 
-- Complete the remaining 27 locale key sets for Research Library and startup settings; all 50 supported key sets are now present. Translation wording and visual fit may still receive corrections.
-- Shorter European Portuguese Research settings button and corrected group-count wording.
-- The prepared route from Factorio 1.1.110 to 2.1.26 now preserves the tested worker history, earned bonuses, unfinished research and queue. Keep your original save and settings. Do not skip preparation when moving an older save; a direct MIR 1.9.9 upgrade is not qualified.
-- Check the recorded terms of paid queued research even when worker research itself is not queued.
+- Show localized option labels in Library Settings and tooltips instead of internal identifiers.
+- Use English and Portuguese count labels that read correctly for zero, one or many results.
+- Preserve worker ownership and independently known MIR 4.7.3 recipe-productivity credits when upgrading on the supported Base-only path.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.55/docs/support.md)
+Older historical saves can require an intermediate release or preparation. Keep the original save and startup settings; do not force an unverified direct load.
+
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.56/docs/support.md)

@@ -921,14 +921,16 @@ local function legacy_family_context(event)
     and type(event.mod_startup_settings_changed) == "boolean"
   if (plain_base or m4_added_base) and (old == "4.7.20003" or old == "4.7.21003" or data_only_mask ~= nil) then
     -- These published Base origins have independently known source masks,
-    -- not today's collected output. Admit only their exact engine routes.
+    -- not today's collected output. Admit their exact source and engine route.
     local f200_origin = old == "4.7.20003" or data_only_mask ~= nil
     local base_change = changes.base
     local same_f200 = f200_origin and f200_destination and active.base == "2.0.77"
       and (same_inputs or m4_added_base or data_only_startup_known) and (base_change == nil or type(base_change) == "table"
         and base_change.old_version == "2.0.77" and base_change.new_version == "2.0.77")
-    local exact_hop = f200_origin and type(base_change) == "table"
-      and base_change.old_version == "2.0.77" and base_change.new_version == "2.1.23"
+    -- The published 4.7.3 F200 Base paid mask remains independently known on
+    -- a canonical supported F210 patch. The older data-only hop stays pinned.
+    local exact_hop = f200_origin and (old == "4.7.20003" or active.base == "2.1.23")
+      and checkpoint.f200_f210_engine_hop(active.base, base_change, target.minimum_base)
     -- An engine hop can report changed startup settings for newly introduced
     -- settings. Do not infer unchanged values: the exact old Base producer's
     -- fixed mask proves retained earning rights even if old tuning changed.
@@ -943,8 +945,8 @@ local function legacy_family_context(event)
     local exact_f210_patch24 = old == "4.7.21003" and f210_destination and active.base == "2.1.24"
       and type(base_change) == "table" and base_change.old_version == "2.1.23"
       and base_change.new_version == "2.1.24" and event.mod_startup_settings_changed == false
-    local admitted = valid and (same_f200 or f210_destination and active.base == "2.1.23"
-      and (same_engine or exact_hop) or exact_f210_patch24)
+    local admitted = valid and (same_f200 or f210_destination
+      and (active.base == "2.1.23" and same_engine or exact_hop) or exact_f210_patch24)
       and (event.mod_startup_settings_changed == false or data_only_startup_known or m4_hop_mask_known)
     for name in pairs(changes) do
       if name ~= MIR_MOD and name ~= "base" and not m4_added_base then admitted = false end

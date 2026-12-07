@@ -1,0 +1,23 @@
+{
+  "kind": "MIRHistoricalModernPublicSourceEvidenceV1",
+  "status": "passed-source-only",
+  "root": "/mnt/files/mir5-native/mir5-landmark-modern-progressed-source-r01",
+  "invocation": "e2c0caae8a534807a21f2da642e4e0af",
+  "packet_sha256": "CBCBC1CAE1FACF8AA3603977AF299ECC0A8D8B396AEEE1C588E74FA887FE3EFE",
+  "batch_result_sha256": "736863215347EB38D8DE6B8B1B0AD265110DBE6C73EBC6530225976923E2A884",
+  "score_sha256": "DD5FACDB96F1B426BDF56AE5C31D7B9C2654567CAFB8A8AAD5F3096B2EE0DD83",
+  "seal_sha256": "26FF8D28ABE1626EE8594EDC9733A823EFE076883F18BA861029DB71654EA7BA",
+  "closeout_sha256": "B357837B8F3D6C77494B78D03CCB678292359CCF67FA8D4AF1330A21169078F1",
+  "engines": {
+    "f200": {"version": "2.0.77", "sha256": "C9AC91D318BDBCCE5AFAAC30D48F4B71DC38AF257712A5D4D4C4FEB625737198", "settings_sha256": "B108D3085D0F3ED41877C9337FB59E841348AC0E936B33C1D639F4501B9A92F9"},
+    "f210": {"version": "2.1.26", "sha256": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D", "settings_sha256": "DA01B0B24DAA57DACC491D6030D36273073781184C3EE17F6145BFD0B5EF7DCD"}
+  },
+  "sources": [
+    {"origin": "1.9.2", "target": "f200", "archive_sha256": "BA15F2402D05B314AF515183A43DAFC53E69FB6978F22B347596D649506E251D", "fixture_sha256": "547ABE078EE7752088FF06B65420203282C30CC68FC2D541FB6885F7C754953C", "result_sha256": "DA8749749187F08CC39C22F512815723D8286B6D725A7880137B11984240937F", "save": "protected-1.9.2-source.zip", "save_sha256": "D0811717717E928F1D7331C6B0D5C2A71948468AB9DC78B78015C78CF0B6B9CE", "bytes": 797706},
+    {"origin": "2.5.11", "target": "f200", "archive_sha256": "4AE3DA83C4F8CB7D084891065387B78032BB25B8E4ED3948058D9B773070847C", "fixture_sha256": "2F951A36E59DC9D59AD631AD167AE5B8D724697E8C8017DA4E28236FDCC1C669", "result_sha256": "E8AE1F225CD3744776C254C0D5259F375AEF587D1C314957831D70639A007CB3", "save": "protected-2.5.11-source.zip", "save_sha256": "BC0379AD2E968633012B71D47C7442B20725A1E07EA90C4143C529BA5B8AD3A0", "bytes": 806195},
+    {"origin": "2.2.0", "target": "f210", "archive_sha256": "B4E49460734868C3CC56476EF319916BBF2FA929C55E05EAA64CC67EB589691C", "fixture_sha256": "A547E2C893F9E61AA9168C175B20784C6BDD2ECF4D3DFD8FEFD9FE263A5267F9", "result_sha256": "EDD921A938644A1FE32D334D57E0227C3A83F60E0F48E7D8B42A512E40D90F66", "save": "protected-2.2.0-source.zip", "save_sha256": "397E0910E85C6FCCDD0B747FD1EE728B36A946B97D3A9E0F4D3F70B014E2DA84", "bytes": 798467},
+    {"origin": "3.2.11", "target": "f210", "archive_sha256": "5B0252C3E1B8A20FF8E31F408F0217DDC77D2DF0D1C15F59653E948472870A5A", "fixture_sha256": "E332893BCD4FB408B0ECAC04743087A9E6864513F66D118E044B8D84CFB79E29", "result_sha256": "FB712E5448582BB1D4CAF02C42F731E11D2E005B262D316158226EEBEC45A447", "save": "protected-3.2.11-source.zip", "save_sha256": "618832E890F8A7E76BDFF2AE1249A2A3B967DED1FF038EB3EFDAABE13D8A368E", "bytes": 807895}
+  ],
+  "observed_per_source": "Actual public MIR and matching Base engine plus test-only fixture. Configured gear base8/growth2/time1; one ordinary lab payment of eight units per each four original packs, earned +10% gear productivity, level2 next price16, separately seeded .42 active ordered Gear→Mining queue and .27 detached parked work. Four worker force frames independently observed, no worker4 investment. Two read-only immutable cold loads per source. All direct libraries restored, raw scratch retired.",
+  "limits": "Four actual progressed sources only. No direct current MIR upgrade, cross-engine successor, original player report, finite-cap ownership, or stable verdict. Next execute protected exact successor and verify ordinary remaining work, or diagnose the actual refusal."
+}
