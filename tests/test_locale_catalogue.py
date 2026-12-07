@@ -14,7 +14,7 @@ PUBLISHED_B6_ARCHIVE_SHA256 = "B6EB9430056ABD384DB00F94929FE7DAC0A37441ACF4BC277
 RECIPE_PRODUCTIVITY_NAME_KEY = "more-infinite-research.recipe_productivity"
 RECIPE_PRODUCTIVITY_ENGLISH_NAME = "Recipe productivity"
 # Locales with all current English keys translated and reviewed.
-REVIEWED_COMPLETE_LOCALES = {"de", "es-ES", "fr", "ru"}
+REVIEWED_COMPLETE_LOCALES = {"de", "es-ES", "fr", "it", "pt-BR", "ru"}
 DIRECT_EFFECT_KEY = "technology-description.more-infinite-research.direct_effect"
 REFERENCE_PATTERN = re.compile(
     r"(?P<section>technology-name|technology-description|modifier-description)\.more-infinite-research\.(?P<key>[a-z0-9_]+)"
@@ -340,6 +340,9 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'it': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Produttività di fabbricazione delle trivelle minerarie', 'Produttività delle trivelle minerarie',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Aggiunge un bonus ripetibile all'infinito.", "Aggiunge un bonus ripetibile all'infinito. I pacchetti scientifici vengono scelti dai laboratori attivi, così la tecnologia rimane ricercabile con set di mod compatibili.",
         ),
@@ -390,6 +393,9 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'pt-BR': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Produtividade da fabricação de mineradoras', 'Produtividade de mineradoras',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Adiciona um bônus infinito repetível.", "Adiciona um bônus infinito repetível. Os pacotes científicos são selecionados a partir dos laboratórios ativos para que a tecnologia continue pesquisável com conjuntos de mods compatíveis.",
         ),
@@ -829,6 +835,12 @@ class LocaleCatalogueTests(unittest.TestCase):
         self.assertEqual(russian["technology-name"]["more-infinite-research.research_steel"], "Продуктивность стальных плит")
         self.assertIn("добычи установленных буров", russian["technology-description"][guidance])
         self.assertIn("perforadoras colocadas", spanish["technology-description"][guidance])
+        italian = parse_cfg(LOCALE_ROOT / "it" / "more-infinite-research.cfg")
+        brazilian = parse_cfg(LOCALE_ROOT / "pt-BR" / "more-infinite-research.cfg")
+        self.assertIn("fabbricazione delle trivelle", italian["technology-name"]["more-infinite-research.research_mining_drill"])
+        self.assertIn("trivelle posizionate", italian["technology-description"][guidance])
+        self.assertIn("fabricação de mineradoras", brazilian["technology-name"]["more-infinite-research.research_mining_drill"])
+        self.assertIn("mineradoras instaladas", brazilian["technology-description"][guidance])
         self.assertEqual(
             english["technology-name"]["more-infinite-research.research_steel"],
             "Steel plate productivity",
@@ -897,6 +909,10 @@ class LocaleCatalogueTests(unittest.TestCase):
              "points de pourcentage", "fabrication des laboratoires"),
             ("es-ES", "Productividad de plomo", "Productividad de troncos", "crecimiento^(N - 1)",
              "puntos porcentuales", "fabricación de laboratorios"),
+            ("it", "Produttività del piombo", "Produttività dei tronchi", "crescita^(N - 1)",
+             "punti percentuali", "fabbricazione di laboratori"),
+            ("pt-BR", "Produtividade de chumbo", "Produtividade de troncos", "crescimento^(N - 1)",
+             "pontos percentuais", "fabricação de laboratórios"),
             ("ru", "Продуктивность свинца", "Продуктивность брёвен", "в степени (N - 1)",
              "процентных пунктах", "производства лабораторий"),
         ):
