@@ -1434,7 +1434,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
 
     def test_data_only_first_mask_refuses_unproven_inputs_and_impossible_steel_investment(self):
         opponents = ("invalid-startup", "unknown-startup", "provider", "removed-provider", "observer", "space-age",
-                     "unknown-origin", "missing-engine", "wrong-old-engine", "wrong-current-engine",
+                     "unknown-origin", "missing-engine", "wrong-old-engine", "wrong-current-engine", "unqualified-later-hop",
                      "inconsistent-destination", "private-main", "incomplete-old-mask",
                      "paid-steel", "queued-steel", "saved-steel")
         for opponent in opponents:
@@ -1453,6 +1453,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   if opponent=="missing-engine" then data_event.mod_changes.base=nil end
                   if opponent=="wrong-old-engine" then data_event.mod_changes.base.old_version="2.0.76" end
                   if opponent=="wrong-current-engine" then DATA_ACTIVE.base="2.1.24" end
+                  if opponent=="unqualified-later-hop" then data_event.mod_changes.base.new_version="2.1.26";DATA_ACTIVE.base="2.1.26" end
                   if opponent=="inconsistent-destination" then data_event.mod_changes["more-infinite-research"].new_version="5.0.21007" end
                   if opponent=="incomplete-old-mask" then GROUPS.research_processing_unit=nil end
                   reload_credits(DATA_ACTIVE,"f210")
@@ -1786,11 +1787,14 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                 ''')
 
     def test_published_m4_engine_hop_known_mask_does_not_require_unchanged_settings_flag(self):
-        for full_bootstrap in (False, True):
+        for full_bootstrap, destination_engine in ((bootstrap, engine)
+                for bootstrap in (False, True) for engine in ("2.1.23", "2.1.24", "2.1.26")):
             for changed in (False, True):
-                with self.subTest(bootstrap=full_bootstrap, changed=changed):
+                with self.subTest(bootstrap=full_bootstrap, changed=changed, engine=destination_engine):
                     self.setUp()
                     self._published_m4_base()
+                    self.lua.globals().destination_engine = destination_engine
+                    self.lua.execute('BASE_ACTIVE.base=destination_engine;reload_credits(BASE_ACTIVE,"f210")')
                     if full_bootstrap:
                         install_bootstrap_control_world(self.lua, source_root=ROOT / "source")
                         self.lua.execute('''
@@ -1811,7 +1815,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       main.saved_progress=.27;force.research_queue={main,force.technologies.foreign}
                       force.current_research=main;local queue=force.research_queue
                       local event={mod_startup_settings_changed=changed_startup,mod_changes={
-                        base={old_version="2.0.77",new_version="2.1.23"},
+                        base={old_version="2.0.77",new_version=destination_engine},
                         ["more-infinite-research"]={old_version="4.7.20003",new_version="5.0.21003"}}}
                       local callback=full_bootstrap and handlers.configuration or native_credits.on_configuration_changed
                       callback(event)
@@ -1829,7 +1833,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
     def test_published_m4_base_hop_refuses_unproven_inputs_before_all_mir_writes(self):
         opponents = ("invalid-startup", "unknown-startup", "added-provider", "unchanged-provider", "removed-provider",
                      "observer", "unknown-origin", "wrong-destination", "wrong-current-version", "missing-engine",
-                     "other-source-patch", "older-destination-patch", "future-destination-patch", "future-engine",
+                     "other-source-patch", "older-destination-patch", "noncanonical-destination-patch", "future-engine",
                      "wrong-active-engine", "future-minor", "same-engine-future-patch", "inconsistent-same-engine",
                      "private-main", "incomplete-old-mask")
         for full_bootstrap, changed_flag in ((False, False), (False, True), (True, False), (True, True)):
@@ -1870,7 +1874,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       if opponent=="missing-engine" then changes.base=nil end
                       if opponent=="other-source-patch" then changes.base.old_version="2.0.76" end
                       if opponent=="older-destination-patch" then changes.base.new_version="2.1.22";BASE_ACTIVE.base="2.1.22" end
-                      if opponent=="future-destination-patch" then changes.base.new_version="2.1.24";BASE_ACTIVE.base="2.1.24" end
+                      if opponent=="noncanonical-destination-patch" then changes.base.new_version="2.1.026";BASE_ACTIVE.base="2.1.026" end
                       if opponent=="future-engine" then changes.base.new_version="2.2.0";BASE_ACTIVE.base="2.2.0" end
                       if opponent=="wrong-active-engine" then BASE_ACTIVE.base="2.1.24" end
                       if opponent=="future-minor" then
