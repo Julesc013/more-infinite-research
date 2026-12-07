@@ -3509,8 +3509,9 @@
           "full_commit": "2243cfd31c0d6c575782c5b004514c3845d1907c",
           "disposition": "requires-engine-bridge-or-best-effort-older-engine",
           "source_case": "passed-exact-mir1-progressed-source-r02",
-          "final_5_x_case": "not_run",
-          "source_evidence": "spec/evidence/mir5-landmark-mir1-progressed-source-r02.json"
+          "final_5_x_case": "failed-exact-public-5.0.53-f210-worker-origin",
+          "source_evidence": "spec/evidence/mir5-landmark-mir1-progressed-source-r02.json",
+          "successor_evidence": "spec/evidence/mir5-landmark-mir1-f110-f210-adverse-r03.json"
         }
       ]
     },
