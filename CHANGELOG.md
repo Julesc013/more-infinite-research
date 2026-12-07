@@ -4,6 +4,18 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
+## [5.0.55] - 2026-12-08
+
+### Bugfixes
+
+- Factorio 2.1: accept a matching, freshly prepared Factorio 1.1 worker research checkpoint through the existing preservation path; retain the original saved work and terms rather than guessing missing history.
+- Verify the original terms of all paid queued research captured in a worker checkpoint, even when no worker research is queued.
+
+### Locale
+
+- Complete the remaining 27 locale key sets for current Research Library and startup settings text. All 50 locale key sets are now complete.
+- Shorten the European Portuguese Research settings button and correct its group-count label.
+
 ## [5.0.54] - 2026-12-08
 
 ### Locale

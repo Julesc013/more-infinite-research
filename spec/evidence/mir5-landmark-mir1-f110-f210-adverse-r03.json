@@ -1,0 +1,26 @@
+{
+  "archive": "/mnt/files/mir5-native/mir5-landmark-mir1-forward-r01/r03-adverse-product-native.zip",
+  "sha256": "CA3D73449F7314DF650A9494FD1EB1A0D4DFC8DF97A453F76FF5D35BB0BA9C28",
+  "bytes": 29799,
+  "result_sha256": "A59616D31169C43FA5BA6E0E96A55C8F73D298E91E3CE154399510AE83A47AD4",
+  "stdout_sha256": "59B31561B2D8FE79699AEF27B69BF0883C8E91BD8B19F04947E706879F3C6C46",
+  "source": {
+    "path": "/mnt/files/mir5-native/mir5-landmark-mir1-progressed-source-r01/protected-f110-source.zip",
+    "sha256": "F7B5BF9CDBE9627963AB40533AF7621EA10EE1741AA9CAA05D78D9DBD0940388",
+    "bytes": 665114
+  },
+  "lease_sha256": "79EE5971A7BA3595FB19A02BACCFF2A8943A7FCE10F70F03AD104C36E964CF1E",
+  "volume_free_before": {
+    "home": 7535734784,
+    "files": 255575588864
+  },
+  "allocated_file_bytes_removed": {
+    "/home/jules/.local/state/mir/qualification/mir523-editor-cold-r02/checkout/build/p/mir1-landmark-f110-f210-r03": 1323008,
+    "/home/jules/.local/state/mir/qualification/mir523-editor-cold-r02/checkout/build/tmp/mir1-landmark-f110-f210-r03": 0,
+    "/mnt/files/mir5-native/mir5-landmark-mir1-forward-r01/f110-f210-r03-native": 1703936
+  },
+  "volume_free_after": {
+    "home": 7537074176,
+    "files": 255577817088
+  }
+}
