@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "kind": "MIR5HistoricalTransitionFixtureV1",
+  "name": "mir-fixture-mir5-historical-transition",
+  "version": "0.1.1",
+  "landmark_origin": "mir1-final-source-r01",
+  "origin_receipt": {
+    "path": "spec/evidence/mir5-landmark-mir1-public-origins-r01.json",
+    "sha256": "D506BE2A49C8EAA6B43B21BF5134AEDC6C748C11CDD9289D90830F0859262965"
+  },
+  "targets": {
+    "f100": {
+      "factorio_version": "1.0",
+      "minimum_base": "1.0.0",
+      "published_mir_version": "1.8.9",
+      "published_source_commit": "8cdc87db5a686b12b1aa3c6f432ae8e4b74a4309",
+      "published_release_id": 370983676,
+      "published_asset_id": 515435107,
+      "published_archive_sha256": "F9A7C245A12763362FB4A838FD9560C3AFE29FE0166E7E575617A26CB7F8B51A",
+      "direct": "recipe-prod-research_character_mining_speed-1",
+      "direct_effect": 0.05,
+      "direct_science": [
+        "utility-science-pack",
+        "military-science-pack"
+      ],
+      "partial_progress": 0.42,
+      "queue_api": true,
+      "queue_probe": "braking-force-1",
+      "foreign_force_name": "mir5-landmark-mir1-source-foreign",
+      "foreign_saved_progress": 0.27,
+      "successor_mode": "lab",
+      "landmark_source_settings": {
+        "ips-cost-base-research_character_mining_speed": 8,
+        "ips-cost-growth-research_character_mining_speed": 2,
+        "ips-research-time-research_character_mining_speed": 1
+      },
+      "landmark_unit_count_formula": "8*2^(L-1)",
+      "landmark_unit_time": 1,
+      "landmark_paid_science_per_pack": 8
+    },
+    "f110": {
+      "factorio_version": "1.1",
+      "minimum_base": "1.1.110",
+      "published_mir_version": "1.9.9",
+      "published_source_commit": "2243cfd31c0d6c575782c5b004514c3845d1907c",
+      "published_release_id": 370983669,
+      "published_asset_id": 515435068,
+      "published_archive_sha256": "E250F85BE20DE647112F7D2F96209CEA00774AEE7DCADE262291F1123B2F6843",
+      "direct": "recipe-prod-research_character_mining_speed-1",
+      "direct_effect": 0.05,
+      "direct_science": [
+        "utility-science-pack",
+        "military-science-pack"
+      ],
+      "partial_progress": 0.42,
+      "queue_api": true,
+      "queue_probe": "braking-force-1",
+      "foreign_force_name": "mir5-landmark-mir1-source-foreign",
+      "foreign_saved_progress": 0.27,
+      "successor_mode": "lab",
+      "landmark_source_settings": {
+        "ips-cost-base-research_character_mining_speed": 8,
+        "ips-cost-growth-research_character_mining_speed": 2,
+        "ips-research-time-research_character_mining_speed": 1
+      },
+      "landmark_unit_count_formula": "8*2^(L-1)",
+      "landmark_unit_time": 1,
+      "landmark_paid_science_per_pack": 8
+    }
+  }
+}
