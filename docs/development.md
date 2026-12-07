@@ -319,7 +319,7 @@ If you prefer a ZIP download, extract the same pinned source snapshot into a wri
 
 ### Get the 5.0.33 preparation tools
 
-For a 5.0.33 upgrade, start with the tools from the 5.0.33 source tag. To fetch just the preparation sources, run the following in PowerShell 7. You can also [download the source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/refs/tags/v5.0.33) and open the extracted directory in PowerShell 7.
+For a 5.0.33 upgrade, [download the matching preparation source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/refs/tags/v5.0.33), extract it and open the extracted directory in PowerShell 7. This does not require a GitHub account or Git. If you already use Git, the following fetches just the preparation sources:
 
 ```powershell
 git clone --branch v5.0.33 --depth 1 --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
