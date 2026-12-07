@@ -15,8 +15,9 @@ RECIPE_PRODUCTIVITY_NAME_KEY = "more-infinite-research.recipe_productivity"
 RECIPE_PRODUCTIVITY_ENGLISH_NAME = "Recipe productivity"
 # Locales with all current English keys translated and reviewed.
 REVIEWED_COMPLETE_LOCALES = {
-    'cs', 'da', 'de', 'es-ES', 'fi', 'fr', 'hu', 'it', 'ja', 'ko', 'nl',
-    'no', 'pl', 'pt-BR', 'pt-PT', 'ro', 'ru', 'sv-SE', 'tr', 'uk', 'zh-CN', 'zh-TW',
+    'be', 'bg', 'cs', 'da', 'de', 'es-ES', 'fi', 'fr', 'hr', 'hu', 'it',
+    'ja', 'ko', 'nl', 'no', 'pl', 'pt-BR', 'pt-PT', 'ro', 'ru', 'sk', 'sl',
+    'sr', 'sv-SE', 'tr', 'uk', 'zh-CN', 'zh-TW',
 }
 # Explicitly reviewed science-pack tooltips correct literal mistranslations while the
 # old v4.7.3 option-help hash still checks the original translations.
@@ -167,6 +168,98 @@ ACCEPTED_OPTION_HELP_CORRECTIONS = {
         'mir-science-pack-ingredient-policy-all-official': (
             'Az alapjáték és a Space Age összes, a jelenlegi modkészletben elérhető hivatalos tudományos csomagját használja.',
             'Használjon minden hivatalos alap- és Space Age tudományos csomagot, amely az aktuális modkészletben található.',
+        ),
+    },
+    'sk': {
+        'mir-science-pack-ingredient-policy-space-and-promethium': (
+            'Pridá vesmírne a prométiové vedecké balíčky, ak sú dostupné. Vhodné pre náročný výskum v závere rozšírenia Space Age.',
+            'Pridajte priestor a vedu prométia, ak je k dispozícii. Najlepšie pre veľmi neskoré výskumné výlevky vesmírneho veku.',
+        ),
+        'mir-science-pack-ingredient-policy-space': (
+            'Pridá vesmírne vedecké balíčky, ak sú dostupné. Jednoduché zvýšenie náročnosti po vypustení rakety.',
+            'Pridajte vesmírnu vedu, ak je k dispozícii. Jednoduché zvýšenie obtiažnosti po rakete.',
+        ),
+        'mir-science-pack-ingredient-policy-all-official': (
+            'Použije všetky oficiálne vedecké balíčky základnej hry a rozšírenia Space Age, ktoré existujú v aktuálnej sade modov.',
+            'Použite každú oficiálnu základňu a vedecký balík z Vesmírneho veku, ktorý existuje v aktuálnej sade modov.',
+        ),
+        'mir-adjust-vanilla-weapon-speed-techs-only-when-dedicated-tech-enabled': (
+            'Odstráni prekrývajúce sa bonusy MIR pre rakety a kanóny iba vtedy, keď povolená a dosiahnuteľná nekonečná technológia poskytuje presný náhradný účinok.',
+            'Odstráňte prekrývajúce sa bonusy rakiet/kanónov MIR iba vtedy, keď povolená, dosiahnuteľná nekonečná technológia poskytuje presný efekt výmeny.',
+        ),
+    },
+    'sl': {
+        'mir-science-pack-ingredient-policy-space-and-promethium': (
+            'Doda vesoljske in prometijeve znanstvene pakete, ko so na voljo. Primerno za zahtevne raziskave ob koncu razširitve Space Age.',
+            'Dodajte prostor in znanost o prometiju, ko je na voljo. Najboljše za raziskovalne ponore zelo pozne vesoljske dobe.',
+        ),
+        'mir-science-pack-ingredient-policy-space': (
+            'Doda vesoljske znanstvene pakete, ko so na voljo. Preprosto povečanje težavnosti po izstrelitvi rakete.',
+            'Dodajte vesoljsko znanost, ko je na voljo. Preprosto povečanje težavnosti po raketi.',
+        ),
+        'mir-science-pack-ingredient-policy-all-official': (
+            'Uporabi vse uradne znanstvene pakete osnovne igre in razširitve Space Age, ki obstajajo v trenutnem naboru modov.',
+            'Uporabite vsako uradno bazo in znanstveni paket Space Age, ki obstaja v trenutnem naboru modifikacije.',
+        ),
+        'mir-adjust-vanilla-weapon-speed-techs-only-when-dedicated-tech-enabled': (
+            'Odstrani prekrivajoče se bonuse MIR za rakete in topove samo, če omogočena in dosegljiva neskončna tehnologija zagotavlja enak nadomestni učinek.',
+            'Odstranite MIR-jeve prekrivajoče se raketne/topove bonuse samo, ko omogočena, dosegljiva neskončna tehnologija zagotavlja natančen nadomestni učinek.',
+        ),
+    },
+    'hr': {
+        'mir-science-pack-ingredient-policy-space-and-promethium': (
+            'Dodaj svemirske i prometijske znanstvene pakete kad su dostupni. Prikladno za vrlo kasna istraživanja s velikom potrošnjom paketa u proširenju Space Age.',
+            'Dodajte svemir i promethium znanost kada su dostupni. Najbolje za vrlo kasno svemirsko doba istraživačkih sudopera.',
+        ),
+        'mir-science-pack-ingredient-policy-space': (
+            'Dodaj svemirske znanstvene pakete kad su dostupni. Jednostavno povećanje težine nakon lansiranja rakete.',
+            'Dodajte svemirsku znanost kada je dostupna. Jednostavno povećanje težine nakon raketiranja.',
+        ),
+        'mir-science-pack-ingredient-policy-all-official': (
+            'Koristi sve službene znanstvene pakete osnovne igre i proširenja Space Age koji postoje u trenutačnom skupu modova.',
+            'Koristite sve službene baze i svemirsko doba znanstveni paket koji postoji u trenutnom modu.',
+        ),
+    },
+    'sr': {
+        'mir-science-pack-ingredient-policy-space-and-promethium': (
+            'Додај свемирске и прометијумске научне пакете када су доступни. Погодно за веома касна истраживања са великом потрошњом пакета у проширењу Space Age.',
+            'Додајте простор и науку о прометијуму када су доступни. Најбоље за истраживачке судопере из веома касног свемирског доба.',
+        ),
+        'mir-science-pack-ingredient-policy-space': (
+            'Додај свемирске научне пакете када су доступни. Једноставно повећање тежине после лансирања ракете.',
+            'Додајте свемирску науку када је доступна. Једноставно повећање тежине након ракетирања.',
+        ),
+        'mir-science-pack-ingredient-policy-all-official': (
+            'Користи све званичне научне пакете основне игре и проширења Space Age који постоје у тренутном скупу модова.',
+            'Користите сваку званичну базу и научни пакет Спаце Аге који постоји у тренутном сету модова.',
+        ),
+    },
+    'bg': {
+        'mir-science-pack-ingredient-policy-space-and-promethium': (
+            'Добавя космически и прометиеви научни пакети, когато са достъпни. Най-подходящо за изследвания в много късния етап на Space Age, които постоянно консумират научни пакети.',
+            'Добавете наука за пространство и прометий, когато е налично. Най-доброто за много късни изследователски мивки от космическата ера.',
+        ),
+        'mir-science-pack-ingredient-policy-space': (
+            'Добавя космически научни пакети, когато са достъпни. Прост начин да увеличите трудността след изстрелването на ракетата.',
+            'Добавете космическа наука, когато е налична. Просто увеличение на трудността след ракета.',
+        ),
+        'mir-science-pack-ingredient-policy-all-official': (
+            'Използва всички официални научни пакети на основната игра и Space Age, налични в текущия набор от модове.',
+            'Използвайте всяка официална база и научен пакет за космическата ера, който съществува в текущия набор от модове.',
+        ),
+    },
+    'be': {
+        'mir-science-pack-ingredient-policy-space-and-promethium': (
+            'Дадае касмічныя і праметыевыя навуковыя пакеты, калі яны даступныя. Найлепш для даследаванняў на вельмі познім этапе Space Age, якія бесперапынна спажываюць навуковыя пакеты.',
+            'Дадайце прастору і праметый, калі яны даступныя. Лепш за ўсё падыходзіць для даследчых ракавін вельмі позняй касмічнай эры.',
+        ),
+        'mir-science-pack-ingredient-policy-space': (
+            'Дадае касмічныя навуковыя пакеты, калі яны даступныя. Просты спосаб павысіць складанасць пасля запуску ракеты.',
+            'Дадайце касмічную навуку, калі ёсць. Простае павелічэнне складанасці пасля ракеты.',
+        ),
+        'mir-science-pack-ingredient-policy-all-official': (
+            'Выкарыстоўвае ўсе афіцыйныя навуковыя пакеты асноўнай гульні і Space Age, даступныя ў бягучым наборы модаў.',
+            'Выкарыстоўвайце ўсе афіцыйныя базы і навуковыя пакеты касмічнай эпохі, якія існуюць у бягучым наборы модаў.',
         ),
     },
 }
@@ -364,11 +457,29 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'be': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Прадукцыйнасць вытворчасці горных свідраў', 'Прадукцыйнасць горнага свідра',
+        ),
+        'technology-name.more-infinite-research.research_lab_productivity': (
+            'Прадукцыйнасць лабараторый', 'Прадукцыйнасць даследаванняў',
+        ),
+        'technology-name.more-infinite-research.research_steel': (
+            'Прадукцыйнасць сталёвых пліт', 'Прадукцыйнасць сталёвых балак',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Дадае бясконцы паўторны бонус.", "Дадае бясконцы паўторны бонус. Навуковыя пакеты выбіраюцца з дзеючых лабараторый, таму тэхналогія застаецца даступнай для даследавання з дапамогай сумяшчальных набораў модаў.",
         ),
     },
     'bg': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Производителност при производството на минни бормашини', 'Производителност на минна бормашина',
+        ),
+        'technology-name.more-infinite-research.research_lab_productivity': (
+            'Производителност на лабораториите', 'Продуктивност на изследванията',
+        ),
+        'technology-name.more-infinite-research.research_steel': (
+            'Производителност на стоманените плочи', 'Производителност на стомана',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Добавя безкраен повторяем бонус.", "Добавя безкраен повторяем бонус. Научните пакети се избират от активни лаборатории, така че технологията остава изследваема със съвместими комплекти модове.",
         ),
@@ -490,6 +601,12 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'hr': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Produktivnost proizvodnje rudarskih bušilica', 'Produktivnost rudarske bušilice',
+        ),
+        'technology-name.more-infinite-research.research_lab_productivity': (
+            'Produktivnost laboratorija', 'Istraživačka produktivnost',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Dodaje beskonačni ponovljivi bonus.", "Dodaje beskonačni ponovljivi bonus. Znanstveni paketi biraju se iz aktivnih laboratorija tako da se tehnologija može istražiti s kompatibilnim setovima modifikacija.",
         ),
@@ -623,11 +740,23 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'sk': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Produktivita výroby ťažobných vrtákov', 'Produktivita banských vrtákov',
+        ),
+        'technology-name.more-infinite-research.research_lab_productivity': (
+            'Produktivita laboratórií', 'Produktivita výskumu',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Pridáva nekonečný opakovateľný bonus.", "Pridáva nekonečný opakovateľný bonus. Vedecké balíčky sa vyberajú z aktívnych laboratórií, takže technológia zostáva skúmateľná pomocou kompatibilných súprav modov.",
         ),
     },
     'sl': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Produktivnost izdelave rudarskih vrtalnikov', 'Produktivnost rudarskega vrtanja',
+        ),
+        'technology-name.more-infinite-research.research_lab_productivity': (
+            'Produktivnost laboratorijev', 'Raziskovalna produktivnost',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Doda neskončen ponovljiv bonus.", "Doda neskončen ponovljiv bonus. Znanstveni paketi so izbrani iz aktivnih laboratorijev, tako da je tehnologija še vedno raziskljiva z združljivimi sklopi modov.",
         ),
@@ -638,6 +767,12 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'sr': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Продуктивност производње рударских бушилица', 'Продуктивност рударских бушилица',
+        ),
+        'technology-name.more-infinite-research.research_lab_productivity': (
+            'Продуктивност лабораторије', 'Продуктивност истраживања',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Додаје бесконачан поновљив бонус.", "Додаје бесконачан поновљив бонус. Научни пакети се бирају из активних лабораторија, тако да се технологија може истражити са компатибилним сетовима модова.",
         ),
@@ -1196,6 +1331,12 @@ class LocaleCatalogueTests(unittest.TestCase):
             ('fi', 'Lyijyn tuottavuus', 'Puutukkien tuottavuus', 'kasvukerroin^(N - 1)', 'prosenttiyksikkö', 'laboratorioiden valmistustutkimuksen'),
             ('ro', 'Productivitatea plumbului', 'Productivitatea buștenilor', 'creștere^(N - 1)', 'puncte procentuale', 'fabricarea laboratoarelor'),
             ('hu', 'Ólomtermelékenység', 'Rönktermelékenység', 'növekedési tényező^(N - 1)', 'százalékpont', 'laboratóriumok gyártásának'),
+            ('sk', 'Produktivita olova', 'Produktivita kmeňov stromov', 'growth^(N - 1)', 'percentuálne body', 'výroby laboratórií'),
+            ('sl', 'Produktivnost svinca', 'Produktivnost drevesnih debel', 'growth^(N - 1)', 'odstotne točke', 'izdelave laboratorijev'),
+            ('hr', 'Produktivnost olova', 'Produktivnost trupaca', 'rast^(N - 1)', 'postotnim bodovima', 'proizvodnje laboratorija'),
+            ('sr', 'Продуктивност олова', 'Продуктивност трупаца', 'раст^(N - 1)', 'процентним поенима', 'производње лабораторија'),
+            ('bg', 'Производителност на оловото', 'Производителност на дървените трупи', 'растеж^(N - 1)', 'процентни пунктове', 'производство на лаборатории'),
+            ('be', 'Прадукцыйнасць свінцу', 'Прадукцыйнасць драўляных бярвенняў', 'росту^(N - 1)', 'працэнтныя пункты', 'вытворчасці лабараторый'),
         ):
             settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
             self.assertEqual(settings["technology-name"]["more-infinite-research.research_material_lead"], lead)
@@ -1224,6 +1365,12 @@ class LocaleCatalogueTests(unittest.TestCase):
             ('fi', 'Kaivosporien valmistuksen tuottavuus', 'Järjestys', 'Saatavuus', 'ei muuta joukkueen tutkimusjonoa', 's'),
             ('ro', 'Productivitatea fabricării instalațiilor de minerit', 'Ordine', 'Disponibilitate', 'nu modifică coada echipei', 's'),
             ('hu', 'Bányafúrók gyártásának termelékenysége', 'Sorrend', 'Elérhetőség', 'nem módosítja a csapat várólistáját', 's'),
+            ('sk', 'Produktivita výroby ťažobných vrtákov', 'Zoradenie', 'Dostupnosť', 'Táto knižnica nemení poradie výskumu tímu.', 's'),
+            ('sl', 'Produktivnost izdelave rudarskih vrtalnikov', 'Vrstni red', 'Razpoložljivost', 'Ta knjižnica ne spreminja čakalne vrste ekipe.', 's'),
+            ('hr', 'Produktivnost proizvodnje rudarskih bušilica', 'Redoslijed', 'Dostupnost', 'Ova knjižnica ne mijenja red čekanja ekipe.', 's'),
+            ('sr', 'Продуктивност производње рударских бушилица', 'Редослед', 'Доступност', 'Ова библиотека не мења ред чекања тима.', 's'),
+            ('bg', 'Производителност при производството на минни бормашини', 'Подреждане', 'Достъпност', 'не променя опашката за изследвания на отбора', 'с'),
+            ('be', 'Прадукцыйнасць вытворчасці горных свідраў', 'Сартаванне', 'Даступнасць', 'не змяняе чаргу даследаванняў каманды', 'с'),
         ):
             settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
             library = parse_cfg(LOCALE_ROOT / language / "mir-library.cfg")["mir-browser"]
@@ -1249,6 +1396,12 @@ class LocaleCatalogueTests(unittest.TestCase):
             ('fi', 'Hae asetuksia', 'Joukkueen nykyinen tutkimusjono:'),
             ('ro', 'Caută setări', 'Coada de cercetare a echipei:'),
             ('hu', 'Beállítások keresése', 'A csapat jelenlegi kutatási várólistája:'),
+            ('sk', 'Hľadať nastavenia', 'Aktuálne poradie výskumu tímu:'),
+            ('sl', 'Iskanje nastavitev', 'Trenutna čakalna vrsta ekipe:'),
+            ('hr', 'Pretraži postavke', 'Trenutačni red čekanja ekipe:'),
+            ('sr', 'Претражи подешавања', 'Тренутни ред чекања тима:'),
+            ('bg', 'Търсене на настройки', 'Текуща опашка за изследвания на отбора:'),
+            ('be', 'Пошук налад', 'Бягучая чарга даследаванняў каманды:'),
         ):
             settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
             library = parse_cfg(LOCALE_ROOT / language / "mir-library.cfg")["mir-browser"]
@@ -1266,6 +1419,12 @@ class LocaleCatalogueTests(unittest.TestCase):
             ('fi', 'Lisää avaruus- ja prometiumtiedepaketteja', 'Ota käyttöön turvallisia muutoksia', 'Vain käytössä olevan korvaavan tutkimuksen kanssa'),
             ('ro', 'Adaugă pachete științifice spațiale și cu prometiu', 'Aplicați modificări sigure', 'Doar dacă există un efect de înlocuire'),
             ('hu', 'Űr- és prométiumtudományos csomagok hozzáadása', 'Alkalmazza a biztonságos változtatásokat', 'Csak biztosított helyettesítő hatás esetén'),
+            ('sk', 'Pridať vesmírne a prométiové vedecké balíčky', 'Použiť bezpečné zmeny', 'Len pri zabezpečenej náhrade účinku'),
+            ('sl', 'Dodaj vesoljske in prometijeve znanstvene pakete', 'Uporabi varne spremembe', 'Samo ob zagotovljenem nadomestnem učinku'),
+            ('hr', 'Dodaj svemirske i prometijske znanstvene pakete', 'Primijeni sigurne promjene', 'Samo uz odgovarajući zamjenski učinak'),
+            ('sr', 'Додај свемирске и прометијумске научне пакете', 'Примени безбедне промене', 'Само уз одговарајући заменски ефекат'),
+            ('bg', 'Добавяне на космически и прометиеви научни пакети', 'Прилагане на безопасни промени', 'Само при включено заместващо изследване'),
+            ('be', 'Дадаць касмічныя і праметыевыя навуковыя пакеты', 'Ужыць бяспечныя змены', 'Толькі калі ўключана замяшчальнае даследаванне'),
         ):
             settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
             self.assertEqual(settings["string-mod-setting"]["mir-science-pack-ingredient-policy-space-and-promethium"], space_promethium)
