@@ -298,7 +298,7 @@ class SaveModChecksumControls(unittest.TestCase):
     def test_factorio_21_preparation_builder_pins_the_official_space_age_predecessor(self):
         official = ("base", "elevated-rails", "quality", "space-age", "recycler")
         witness_path = self.path.with_name("witness.json")
-        for patch, revision in ((23, 2), (24, 1), (25, 10)):
+        for patch, revision in ((23, 2), (24, 1), (25, 10), (26, 9)):
             with self.subTest(patch=patch):
                 engine = f"2.1.{patch}"
                 versions = dict.fromkeys(official, engine) | {
