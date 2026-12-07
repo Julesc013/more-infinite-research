@@ -114,7 +114,7 @@ class SaveModChecksumControls(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), original)
 
     def test_factorio_21_save_verifies_matching_roster_and_recovers_startup_settings(self):
-        for patch, revision in ((23, 2), (24, 1), (25, 10)):
+        for patch, revision in ((23, 2), (24, 1), (25, 10), (26, 9)):
             with self.subTest(patch=patch):
                 engine = f"2.1.{patch}"
                 header = struct.pack("<4H", 2, 1, patch, revision) + HEADER[8:]
@@ -152,7 +152,7 @@ class SaveModChecksumControls(unittest.TestCase):
             verify_save_log(self.path, log)
 
         output = self.path.with_name("recovered.dat")
-        for patch, revision in ((23, 1), (24, 0)):
+        for patch, revision in ((23, 1), (24, 0), (26, 8), (26, 10)):
             with self.subTest(patch=patch, revision=revision):
                 self.write_map(struct.pack("<4H", 2, 1, patch, revision) + body)
                 with self.assertRaisesRegex(ValueError, "unsupported Factorio map version"):
