@@ -1331,7 +1331,7 @@ local function detail_inputs(player, row, detail, panes, recipes)
   if not technology then return nil end
   detail = type(detail) == "table" and detail or {}
   local inputs = {
-    revision = 1, id = row.id, force = player.force.index, locale = player.locale,
+    revision = 2, id = row.id, force = player.force.index, locale = player.locale,
     width = panes.detail_width, height = panes.detail_height,
     title = caption(row, player, technology), native_name = technology.localised_name,
     status = row.status, current = row.current, queued_count = row.queued_count, queue_index = row.queue_index,
@@ -1404,12 +1404,16 @@ local function detail_lines(parent, row, detail, player, recipe_rows, unavailabl
   local height = parent.style and parent.style.maximal_height or 220
   recipe_rows = recipe_rows or affected_recipe_rows(player, detail)
   local compact = height < 200
+  local recipe_navigation = type(player.open_factoriopedia_gui) == "function"
+  -- The native recipe link needs only its heading; older clients also show a
+  -- potentially wrapped explanatory hint below the list.
+  local recipe_chrome = recipe_navigation and library_layout.label_height + 2 * library_layout.control_gap or 70
   local recipe_height = #recipe_rows > 0
     and math.min(#recipe_rows * 28 + 8, math.max(32, style_pixels(height * .28))) or 0
   parent = add(container, {type = "scroll-pane", name = PREFIX .. "research_facts",
     horizontal_scroll_policy = "never", vertical_scroll_policy = "auto"})
   parent.style.width = width
-  parent.style.height = recipe_height > 0 and not compact and math.max(60, height - recipe_height - 70) or height
+  parent.style.height = recipe_height > 0 and not compact and math.max(60, height - recipe_height - recipe_chrome) or height
   local heading = add(parent, {type = "flow", name = PREFIX .. "detail_heading", direction = "horizontal"})
   heading.style.width = math.max(1, width - 16)
   local technology = known_technology(player, row.id)
@@ -1453,6 +1457,31 @@ local function detail_lines(parent, row, detail, player, recipe_rows, unavailabl
   end
   add_recipe_benefits(parent, detail)
   library_section(parent, "detail_requirements", "mir-browser.research-requirements", width)
+  if type(detail) == "table" and detail.cost ~= nil then
+    add(parent, {type = "label", name = PREFIX .. "detail_cost", caption = {"mir-browser.research-cost", tostring(type(detail.cost) == "table" and (detail.cost.count or detail.cost[1] or "?") or detail.cost), tostring(research_seconds(detail.cost))}})
+    if type(detail.cost) == "table" and type(detail.cost.ingredients) == "table"
+        and #detail.cost.ingredients > 0 then
+      local science_heading = add(parent, {type = "label", name = PREFIX .. "detail_science", caption = {"mir-browser.science"}})
+      if science_heading.style then science_heading.style.font = "default-bold" end
+      local science = add(parent, {type = "table", name = PREFIX .. "science_icons",
+        column_count = math.max(1, math.min(8, style_pixels((width - 16) / 40)))})
+      science.style.width = math.max(1, width - 16)
+      for index, ingredient in ipairs(detail.cost.ingredients) do
+        if type(ingredient) == "table" then
+          local name = native_item_name(ingredient.name)
+          local text = {"mir-browser.science-ingredient", name or tostring(ingredient.name or "?"), tostring(ingredient.amount or "?")}
+          if name then
+            local icon = add(science, {type = "sprite", name = PREFIX .. "science_" .. index,
+              sprite = "item/" .. ingredient.name, tooltip = text, resize_to_sprite = false})
+            icon.style.width, icon.style.height = 32, 32
+            icon.style.stretch_image_to_widget_size = true
+          else
+            add(science, {type = "label", name = PREFIX .. "science_" .. index, caption = text})
+          end
+        end
+      end
+    end
+  end
   local context = add(parent, {type = "flow", name = PREFIX .. "detail_context", direction = "vertical"})
   local status_key = {
     ready = "mir-browser.status-ready",
@@ -1489,31 +1518,6 @@ local function detail_lines(parent, row, detail, player, recipe_rows, unavailabl
       level.tooltip = {"mir-browser.cap-unlimited"}
     elseif row.cap_state == "unavailable" then
       add(parent, {type = "label", name = PREFIX .. "detail_cap", caption = {"mir-browser.cap-unavailable"}})
-    end
-  end
-  if type(detail) == "table" and detail.cost ~= nil then
-    add(parent, {type = "label", name = PREFIX .. "detail_cost", caption = {"mir-browser.research-cost", tostring(type(detail.cost) == "table" and (detail.cost.count or detail.cost[1] or "?") or detail.cost), tostring(research_seconds(detail.cost))}})
-    if type(detail.cost) == "table" and type(detail.cost.ingredients) == "table"
-        and #detail.cost.ingredients > 0 then
-      local science_heading = add(parent, {type = "label", name = PREFIX .. "detail_science", caption = {"mir-browser.science"}})
-      if science_heading.style then science_heading.style.font = "default-bold" end
-      local science = add(parent, {type = "table", name = PREFIX .. "science_icons",
-        column_count = math.max(1, math.min(8, style_pixels((width - 16) / 40)))})
-      science.style.width = math.max(1, width - 16)
-      for index, ingredient in ipairs(detail.cost.ingredients) do
-        if type(ingredient) == "table" then
-          local name = native_item_name(ingredient.name)
-          local text = {"mir-browser.science-ingredient", name or tostring(ingredient.name or "?"), tostring(ingredient.amount or "?")}
-          if name then
-            local icon = add(science, {type = "sprite", name = PREFIX .. "science_" .. index,
-              sprite = "item/" .. ingredient.name, tooltip = text, resize_to_sprite = false})
-            icon.style.width, icon.style.height = 32, 32
-            icon.style.stretch_image_to_widget_size = true
-          else
-            add(science, {type = "label", name = PREFIX .. "science_" .. index, caption = text})
-          end
-        end
-      end
     end
   end
   if type(detail) == "table" and detail.prerequisites_complete == false
@@ -1553,7 +1557,6 @@ local function detail_lines(parent, row, detail, player, recipe_rows, unavailabl
     for index, recipe in ipairs(recipe_rows) do
       items[index] = {"", "[img=recipe/" .. recipe.id .. "] ", recipe.name}
     end
-    local recipe_navigation = type(player.open_factoriopedia_gui) == "function"
     local recipe_hint = recipe_navigation and "mir-browser.recipe-select-hint" or "mir-browser.recipe-list-only-hint"
     local list = add(recipe_parent, {type = "list-box", name = PREFIX .. "recipe_list", items = items,
       selected_index = 0, tooltip = {recipe_hint}})
