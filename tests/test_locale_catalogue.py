@@ -14,7 +14,75 @@ PUBLISHED_B6_ARCHIVE_SHA256 = "B6EB9430056ABD384DB00F94929FE7DAC0A37441ACF4BC277
 RECIPE_PRODUCTIVITY_NAME_KEY = "more-infinite-research.recipe_productivity"
 RECIPE_PRODUCTIVITY_ENGLISH_NAME = "Recipe productivity"
 # Locales with all current English keys translated and reviewed.
-REVIEWED_COMPLETE_LOCALES = {"cs", "de", "es-ES", "fr", "it", "ja", "ko", "nl", "pl", "pt-BR", "ru", "sv-SE"}
+REVIEWED_COMPLETE_LOCALES = {"cs", "de", "es-ES", "fr", "it", "ja", "ko", "nl", "pl", "pt-BR", "ru", "sv-SE", "tr", "uk", "zh-CN", "zh-TW"}
+# Explicitly reviewed science-pack tooltips correct literal mistranslations while the
+# old v4.7.3 option-help hash still checks the original translations.
+ACCEPTED_OPTION_HELP_CORRECTIONS = {
+    'zh-CN': {
+        'mir-science-pack-ingredient-policy-space': (
+            '有太空科技包时将其加入研究。简单提高火箭发射后的难度。',
+            '添加空间科学（如果有）。简单的火箭后难度增加。',
+        ),
+        'mir-science-pack-ingredient-policy-space-and-promethium': (
+            '有太空科技包和钷科技包时将其加入研究。最适合《太空时代》极后期持续消耗科技包的研究。',
+            '添加空间和钷科学（如果有）。最适合太空时代晚期的研究水槽。',
+        ),
+        'mir-science-pack-ingredient-policy-all-official': (
+            '使用当前模组组合中存在的全部官方基础游戏和《太空时代》科技包。',
+            '使用当前模组集中存在的每个官方基地和太空时代科学包。',
+        ),
+        'mir-science-pack-ingredient-policy-configured': (
+            '使用各项生成科技所配置的科技包，不添加可选科技包。MIR 默认选项。',
+            '使用每种生成技术的配置科学包，无需可选的成分扩展。米尔默认值。',
+        ),
+    },
+    'zh-TW': {
+        'mir-science-pack-ingredient-policy-space': (
+            '有太空科技包時將其加入研究。簡單提高火箭發射後的難度。',
+            '加入空間科學（如果有）。簡單的火箭後難度增加。',
+        ),
+        'mir-science-pack-ingredient-policy-space-and-promethium': (
+            '有太空科技包與鉕科技包時將其加入研究。最適合《太空時代》極後期持續消耗科技包的研究。',
+            '添加空間和釩科學（如果有）。最適合太空時代晚期的研究水槽。',
+        ),
+        'mir-science-pack-ingredient-policy-all-official': (
+            '使用目前模組組合中存在的全部官方基礎遊戲與《太空時代》科技包。',
+            '使用目前模組集中存在的每個官方基地和太空時代科學包。',
+        ),
+        'mir-science-pack-ingredient-policy-configured': (
+            '使用各項生成科技所設定的科技包，不加入選用科技包。MIR 預設選項。',
+            '使用每種生成技術的配置科學包，無需可選的成分擴展。米爾預設值。',
+        ),
+    },
+    'tr': {
+        'mir-science-pack-ingredient-policy-space': (
+            'Mevcutsa uzay bilim paketini ekler. Roket sonrası zorluğu artırmanın basit bir yoludur.',
+            'Mümkün olduğunda uzay bilimini ekleyin. Roket sonrası basit bir zorluk artışı.',
+        ),
+        'mir-science-pack-ingredient-policy-space-and-promethium': (
+            'Mevcutsa uzay ve prometyum bilim paketlerini ekler. Uzay Çağı’nın çok ileri aşamalarında bilim paketlerini sürekli tüketen araştırmalar için en uygundur.',
+            'Mümkün olduğunda boşluk ve prometyum bilimi ekleyin. Çok geç dönem Uzay Çağı araştırma batakları için en iyisi.',
+        ),
+        'mir-science-pack-ingredient-policy-all-official': (
+            'Mevcut mod seçiminde bulunan tüm resmî temel oyun ve Uzay Çağı bilim paketlerini kullanır.',
+            'Mevcut mod setinde bulunan tüm resmi temelleri ve Uzay Çağı bilim paketlerini kullanın.',
+        ),
+    },
+    'uk': {
+        'mir-science-pack-ingredient-policy-space': (
+            'Додає космічний науковий пакет, якщо він доступний. Простий спосіб підвищити складність після запуску ракети.',
+            'Додайте космічну науку, якщо доступно. Просте збільшення складності після ракети.',
+        ),
+        'mir-science-pack-ingredient-policy-space-and-promethium': (
+            'Додає космічні та прометієві наукові пакети, якщо вони доступні. Найкраще для досліджень у дуже пізній грі Space Age, що постійно споживають наукові пакети.',
+            'Додайте науку про космос і прометій, якщо доступно. Найкраще підходить для дослідницьких раковин пізньої космічної ери.',
+        ),
+        'mir-science-pack-ingredient-policy-all-official': (
+            'Використовує всі офіційні наукові пакети основної гри та Space Age, наявні в поточному наборі модів.',
+            'Використовуйте кожну офіційну базу та науковий пакет космічної ери, які існують у поточному наборі модів.',
+        ),
+    },
+}
 DIRECT_EFFECT_KEY = "technology-description.more-infinite-research.direct_effect"
 REFERENCE_PATTERN = re.compile(
     r"(?P<section>technology-name|technology-description|modifier-description)\.more-infinite-research\.(?P<key>[a-z0-9_]+)"
@@ -459,11 +527,26 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'tr': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Maden sondajı imalat verimliliği', 'Madencilik sondaj verimliliği',
+        ),
+        'technology-name.more-infinite-research.research_lab_productivity': (
+            'Laboratuvar verimliliği', 'Araştırma verimliliği',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Sonsuz tekrarlanabilir bonus ekler.", "Sonsuz tekrarlanabilir bonus ekler. Bilim paketleri aktif laboratuvarlardan seçilir, böylece teknoloji uyumlu mod setleriyle araştırılabilir kalır.",
         ),
     },
     'uk': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Продуктивність виробництва гірничих бурів', 'Продуктивність гірничого бура',
+        ),
+        'technology-name.more-infinite-research.research_steel': (
+            'Продуктивність сталевих плит', 'Продуктивність сталевих балок',
+        ),
+        'technology-name.more-infinite-research.research_lab_productivity': (
+            'Продуктивність лабораторій', 'Продуктивність досліджень',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Додає нескінченний повторюваний бонус.", "Додає нескінченний повторюваний бонус. Наукові пакети вибираються з активних лабораторій, тому технологію можна досліджувати за допомогою сумісних наборів модів.",
         ),
@@ -474,11 +557,29 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'zh-CN': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            '采矿机制造产能', '采矿机产能',
+        ),
+        'technology-name.more-infinite-research.research_thruster_fuel_productivity': (
+            '推进器燃料产能', '推进器燃油效率',
+        ),
+        'technology-name.more-infinite-research.research_lab_productivity': (
+            '研究中心研究产能', '研究生产力',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "添加无限可重复的奖励。", "添加无限可重复的奖励。科学包是从活跃的实验室中选择的，因此该技术仍然可以通过兼容的模组集进行研究。",
         ),
     },
     'zh-TW': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            '採礦鑽機製造生產力', '採礦鑽機生產率',
+        ),
+        'technology-name.more-infinite-research.research_thruster_fuel_productivity': (
+            '推進器燃料生產力', '推進器燃油效率',
+        ),
+        'technology-name.more-infinite-research.research_lab_productivity': (
+            '研究中心研究生產力', '研究生產力',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "添加無限可重複的獎勵。", "添加無限可重複的獎勵。科學包是從活躍的實驗室中選擇的，因此該技術仍然可以透過相容的模組集進行研究。",
         ),
@@ -721,7 +822,10 @@ class LocaleCatalogueTests(unittest.TestCase):
             self.assertEqual(set(section), expected, path.parent.name)
             self.assertTrue(all(section[key].strip() for key in expected), path.parent.name)
             projection[path.parent.name] = {key: section[key] for key in translated}
-        # Exact v4.7.3 wording for the unchanged 89-option intersection.
+            for key, (corrected, original) in ACCEPTED_OPTION_HELP_CORRECTIONS.get(path.parent.name, {}).items():
+                self.assertEqual(section[key], corrected, (path.parent.name, key))
+                projection[path.parent.name][key] = original
+        # Exact v4.7.3 wording for the 89-option intersection, with corrections projected back.
         encoded = json.dumps(projection, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
         self.assertEqual(hashlib.sha256(encoded).hexdigest(),
                          "3b036066d1377350927cc405a05585e12a5c2e9197b5e018d03b76067571877f")
@@ -951,6 +1055,12 @@ class LocaleCatalogueTests(unittest.TestCase):
              "퍼센트포인트", "연구소 제조 연구"),
             ("ru", "Продуктивность свинца", "Продуктивность брёвен", "в степени (N - 1)",
              "процентных пунктах", "производства лабораторий"),
+            ("tr", "Kurşun verimliliği", "Tomruk verimliliği", "büyüme^(N - 1)",
+             "yüzde puan", "Laboratuvar üretimi"),
+            ("uk", "Продуктивність свинцю", "Продуктивність колод", "growth^(N - 1)",
+             "відсоткові пункти", "виробництва лабораторій"),
+            ("zh-CN", "铅产能", "原木产能", "增长倍率^(N - 1)", "百分点", "研究中心制造"),
+            ("zh-TW", "鉛生產力", "原木生產力", "成長倍率^(N - 1)", "百分點", "研究中心製造"),
         ):
             settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
             self.assertEqual(settings["technology-name"]["more-infinite-research.research_material_lead"], lead)
@@ -969,6 +1079,10 @@ class LocaleCatalogueTests(unittest.TestCase):
             ("cs", "Produktivita výroby těžebních vrtáků", "Pořadí řazení", "Dostupnost", "nemění výzkumnou frontu týmu", "s"),
             ("nl", "Productiviteit bij de productie van mijnbouwboren", "Sorteervolgorde", "Beschikbaarheid", "onderzoekswachtrij van het team niet", "s"),
             ("sv-SE", "Produktivitet vid tillverkning av gruvborrar", "Sorteringsordning", "Tillgänglighet", "ändrar inte lagets forskningskö", "s"),
+            ("tr", "Maden sondajı imalat verimliliği", "Sıralama", "Kullanılabilirlik", "takımın araştırma kuyruğunu değiştirmez", "s"),
+            ("uk", "Продуктивність виробництва гірничих бурів", "Сортування", "Доступність", "не змінює черги досліджень команди", "с"),
+            ("zh-CN", "采矿机制造产能", "排序", "可用性", "不会更改阵营研究队列", "秒"),
+            ("zh-TW", "採礦鑽機製造生產力", "排序", "可用性", "不會變更陣營的研究佇列", "秒"),
         ):
             settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
             library = parse_cfg(LOCALE_ROOT / language / "mir-library.cfg")["mir-browser"]
@@ -984,11 +1098,27 @@ class LocaleCatalogueTests(unittest.TestCase):
             ("cs", "Hledat v nastavení", "Aktuální výzkumná fronta týmu:"),
             ("nl", "Instellingen zoeken", "Huidige onderzoekswachtrij van het team:"),
             ("sv-SE", "Sök i inställningarna", "Lagets aktuella forskningskö:"),
+            ("tr", "Ayarları ara", "Takımın mevcut araştırma kuyruğu:"),
+            ("uk", "Пошук налаштувань", "Поточна черга досліджень команди:"),
+            ("zh-CN", "搜索设置", "当前阵营研究队列："),
+            ("zh-TW", "搜尋設定", "目前陣營研究佇列："),
         ):
             settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
             library = parse_cfg(LOCALE_ROOT / language / "mir-library.cfg")["mir-browser"]
             self.assertEqual(library["search-settings"], search)
             self.assertEqual(settings["mir-browser"]["queue"], queue)
+
+        for language, space_promethium, apply, coverage in (
+            ("tr", "Uzay ve prometyum bilim paketlerini ekle", "Güvenli değişiklikleri uygula", "Yalnızca eşdeğer araştırma etkinse"),
+            ("uk", "Додати космічні та прометієві наукові пакети", "Застосувати безпечні зміни", "Лише за наявності ввімкненого дослідження з рівноцінним ефектом"),
+            ("zh-CN", "添加太空科技包和钷科技包", "应用安全更改", "仅在启用替代研究时"),
+            ("zh-TW", "加入太空科技包與鉕科技包", "套用安全變更", "僅在啟用替代研究時"),
+        ):
+            settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
+            self.assertEqual(settings["string-mod-setting"]["mir-science-pack-ingredient-policy-space-and-promethium"], space_promethium)
+            self.assertEqual(settings["string-mod-setting"]["mir-automatic-productivity-action-apply"], apply)
+            self.assertIn(apply, settings["mod-setting-description"]["mir-automatic-create-research"])
+            self.assertEqual(settings["string-mod-setting"]["mir-adjust-vanilla-weapon-speed-techs-only-when-dedicated-tech-enabled"], coverage)
 
     def test_parser_refuses_duplicate_or_conflicting_locale_keys(self) -> None:
         with self.assertRaisesRegex(ValueError, "duplicate locale key"):
