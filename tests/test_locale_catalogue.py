@@ -14,7 +14,7 @@ PUBLISHED_B6_ARCHIVE_SHA256 = "B6EB9430056ABD384DB00F94929FE7DAC0A37441ACF4BC277
 RECIPE_PRODUCTIVITY_NAME_KEY = "more-infinite-research.recipe_productivity"
 RECIPE_PRODUCTIVITY_ENGLISH_NAME = "Recipe productivity"
 # Locales with all current English keys translated and reviewed.
-REVIEWED_COMPLETE_LOCALES = {"de"}
+REVIEWED_COMPLETE_LOCALES = {"de", "es-ES", "fr"}
 DIRECT_EFFECT_KEY = "technology-description.more-infinite-research.direct_effect"
 REFERENCE_PATTERN = re.compile(
     r"(?P<section>technology-name|technology-description|modifier-description)\.more-infinite-research\.(?P<key>[a-z0-9_]+)"
@@ -257,6 +257,9 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'es-ES': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Productividad en la fabricación de perforadoras', 'Productividad de perforadoras',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Añade una bonificación infinita repetible.", "Añade una bonificación infinita repetible. Los paquetes de ciencia se seleccionan a partir de los laboratorios activos para que la tecnología siga siendo investigable con conjuntos de mods compatibles.",
         ),
@@ -287,6 +290,9 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'fr': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Productivité de fabrication des foreuses minières', 'Productivité des foreuses minières',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Ajoute un bonus répétable à l'infini.", "Ajoute un bonus répétable à l'infini. Les packs de science sont choisis à partir des laboratoires actifs afin que la technologie reste recherchable avec les ensembles de mods compatibles.",
         ),
@@ -806,6 +812,12 @@ class LocaleCatalogueTests(unittest.TestCase):
         self.assertIn("Mining productivity", english["technology-description"][guidance])
         self.assertIn("platzierter Erzförderer", german["technology-description"][guidance])
         self.assertIn("Bergbau-Produktivität", german["technology-description"][guidance])
+        french = parse_cfg(LOCALE_ROOT / "fr" / "more-infinite-research.cfg")
+        spanish = parse_cfg(LOCALE_ROOT / "es-ES" / "more-infinite-research.cfg")
+        self.assertIn("fabrication des foreuses", french["technology-name"]["more-infinite-research.research_mining_drill"])
+        self.assertIn("foreuses placées", french["technology-description"][guidance])
+        self.assertIn("fabricación de perforadoras", spanish["technology-name"]["more-infinite-research.research_mining_drill"])
+        self.assertIn("perforadoras colocadas", spanish["technology-description"][guidance])
         self.assertEqual(
             english["technology-name"]["more-infinite-research.research_steel"],
             "Steel plate productivity",
@@ -854,6 +866,9 @@ class LocaleCatalogueTests(unittest.TestCase):
                             actual = current[section][key]
                             self.assertTrue(actual.strip())
                             self.assertCountEqual(re.findall(r"__\d+__", actual), re.findall(r"__\d+__", value))
+                if name == "mir-library.cfg":
+                    for key in ("production-scope-force", "recipe-list-only-hint"):
+                        self.assertNotEqual(current["mir-browser"][key], english["mir-browser"][key], (language, key))
         german = parse_cfg(LOCALE_ROOT / "de" / "mir-library.cfg")["mir-browser"]
         self.assertEqual(german["status-missing"], "Für diese Partei nicht verfügbar")
         self.assertEqual(german["context-queue-position"], "Erste Position in der Warteschlange: __1__")
@@ -866,6 +881,20 @@ class LocaleCatalogueTests(unittest.TestCase):
         self.assertIn("Wachstumsfaktor^(N - 1)", settings["mod-setting-description"]["mir-cost-base"])
         self.assertIn("Prozentpunkte", settings["mod-setting-description"]["mir-effect-per-level"])
         self.assertIn("Keine abgeleiteten Fortschritte", settings["string-mod-setting-description"]["mir-science-pack-ingredient-policy-mod-progression"])
+        for language, lead, logs, formula, percent, manufacture in (
+            ("fr", "Productivité du plomb", "Productivité des troncs d'arbre", "croissance^(N - 1)",
+             "points de pourcentage", "fabrication des laboratoires"),
+            ("es-ES", "Productividad de plomo", "Productividad de troncos", "crecimiento^(N - 1)",
+             "puntos porcentuales", "fabricación de laboratorios"),
+        ):
+            settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
+            self.assertEqual(settings["technology-name"]["more-infinite-research.research_material_lead"], lead)
+            self.assertEqual(settings["technology-name"]["more-infinite-research.research_material_py_log"], logs)
+            self.assertIn(formula, settings["mod-setting-description"]["mir-cost-base"])
+            self.assertIn(percent, settings["mod-setting-description"]["mir-effect-per-level"])
+            self.assertIn(manufacture, settings["mod-setting-description"]["mir-automatic-create-research"])
+            self.assertIn("/mir-worker-storage-recovery <prepare|prepare-removal|cancel-removal|resume [force-name]>",
+                          settings["mir-command"]["worker-storage-recovery"])
 
     def test_parser_refuses_duplicate_or_conflicting_locale_keys(self) -> None:
         with self.assertRaisesRegex(ValueError, "duplicate locale key"):
