@@ -2,7 +2,7 @@
   "schema": 1,
   "kind": "MIR5HistoricalTransitionFixtureV1",
   "name": "mir-fixture-mir5-historical-transition",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "landmark_origin": "mir1-final-source-r01",
   "origin_receipt": {
     "path": "spec/evidence/mir5-landmark-mir1-public-origins-r01.json",

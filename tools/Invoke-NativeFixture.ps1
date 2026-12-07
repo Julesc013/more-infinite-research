@@ -611,8 +611,9 @@ function Get-HistoricalTransitionFixtureTarget([string]$Target,[string]$Metadata
   $metadata=(Resolve-Path -LiteralPath $MetadataPath).Path
   $value=Get-Content -LiteralPath $metadata -Raw|ConvertFrom-Json -AsHashtable
   Assert-Fixture ($value.kind -ceq 'MIR5HistoricalTransitionFixtureV1' -and $value.schema -eq 1) 'historical transition fixture metadata differs'
-  Assert-Fixture ([string]$value.name -ceq 'mir-fixture-mir5-historical-transition' -and [string]$value.version -ceq '0.1.0') 'historical transition fixture identity differs'
   $landmarkMir1Source=$value.ContainsKey('landmark_origin')
+  $expectedFixtureVersion=if($landmarkMir1Source){'0.1.1'}else{'0.1.0'}
+  Assert-Fixture ([string]$value.name -ceq 'mir-fixture-mir5-historical-transition' -and [string]$value.version -ceq $expectedFixtureVersion) 'historical transition fixture identity differs'
   if($landmarkMir1Source){
     Assert-Fixture (-not $value.ContainsKey('predecessor_release') -and [string]$value.landmark_origin -ceq 'mir1-final-source-r01') 'landmark MIR1 transition origin differs'
     Assert-Fixture ($value.origin_receipt -is [Collections.IDictionary] -and

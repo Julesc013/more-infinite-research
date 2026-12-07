@@ -112,7 +112,7 @@ class HistoricalTransitionFixtureControls(unittest.TestCase):
         self.assertEqual((metadata["schema"], metadata["kind"], metadata["name"], metadata["version"],
                           metadata["landmark_origin"]),
                          (1, "MIR5HistoricalTransitionFixtureV1",
-                          "mir-fixture-mir5-historical-transition", "0.1.0", "mir1-final-source-r01"))
+                          "mir-fixture-mir5-historical-transition", "0.1.1", "mir1-final-source-r01"))
         self.assertEqual(metadata["origin_receipt"], {
             "path": "spec/evidence/mir5-landmark-mir1-public-origins-r01.json",
             "sha256": "D506BE2A49C8EAA6B43B21BF5134AEDC6C748C11CDD9289D90830F0859262965",
@@ -151,6 +151,9 @@ class HistoricalTransitionFixtureControls(unittest.TestCase):
                                   profile["settings_sha256"]),
                                  ("landmark-mir1-source-stage", target, "File", settings_sha))
                 self.assertEqual(profile["archive_sha256"], {f"more-infinite-research_{version}.zip": archive})
+                self.assertEqual(profile["mods"][-1], {
+                    "name": "mir-fixture-mir5-historical-transition", "version": "0.1.1", "enabled": True,
+                })
 
         functions = r'''
           $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
@@ -164,7 +167,7 @@ class HistoricalTransitionFixtureControls(unittest.TestCase):
           }
           foreach($target in @('f100','f110')){
             $value=Get-HistoricalTransitionFixtureTarget -Target $target -MetadataPath $env:MIR_TEST_LANDMARK -Stage published
-            if(-not $value.landmark_mir1_source -or $value.mir_version -cne $value.definition.published_mir_version){throw ('landmark source differs: '+$target)}
+            if(-not $value.landmark_mir1_source -or $value.version -cne '0.1.1' -or $value.mir_version -cne $value.definition.published_mir_version){throw ('landmark source differs: '+$target)}
             $literal=ConvertTo-HistoricalTransitionFixtureTargetLiteral $value
             if($literal -notmatch 'landmark_mir1_source=true' -or $literal -notmatch 'landmark_unit_count_formula="8\*2\^\(L-1\)"' -or $literal -notmatch 'landmark_paid_science_per_pack=8'){throw ('landmark literal differs: '+$target)}
           }
