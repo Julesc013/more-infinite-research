@@ -1,7 +1,7 @@
 ---
-title: "MIR 5.0.49 release notes"
+title: "MIR 5.0.54 release notes"
 status: current
-applies_to: "MIR 5.0.49 GitHub release"
+applies_to: "MIR 5.0.54 GitHub release"
 audience: player
 doc_type: reference
 owner: mir-maintainers
@@ -9,11 +9,14 @@ last_reviewed: 2026-12-07
 supersedes: []
 superseded_by: []
 source_of_truth_for:
-  - mir-549-release-notes
+  - mir-554-release-notes
 ---
 
-This update restores Elevated Rails research artwork on the modern Factorio editions when Elevated Rails is enabled without Space Age.
+This update fills remaining Research Library and startup settings text in 16 languages and improves existing wording. Research mechanics and saved-state contracts are unchanged.
 
-- Factorio 2.0/2.1: the rail productivity research uses the Elevated Rails icon whenever that DLC is active. When it is inactive, the Base rail artwork remains available. Research recipes, costs, effects and saved progress are unchanged by this presentation correction.
+- Japanese, Korean, Czech, Polish, Dutch and Swedish.
+- Simplified and Traditional Chinese, Turkish and Ukrainian.
+- European Portuguese, Danish, Norwegian, Finnish, Romanian and Hungarian.
+- Clearer wording for drill manufacturing productivity, research costs, queues and preserved work.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.49/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.54/docs/support.md)
