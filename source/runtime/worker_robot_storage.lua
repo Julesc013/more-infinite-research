@@ -780,8 +780,10 @@ local function exact_base_hop(event, old_version, owned)
   local new_edition, new_order = producer_history.decode_version(target.distribution_version)
   local known = old_version == producer_history.published473.f200 or producer_history.direct_default_hops[old_version]
     or owned and old_edition == "f200" and new_edition == "f210" and old_order <= new_order
-  if not known or target.id ~= "f210" or active.base ~= "2.1.23"
-      or type(base) ~= "table" or base.old_version ~= "2.0.77" or base.new_version ~= "2.1.23" then return false end
+  local minimum = engine_checkpoint.engine_patch("f210", target.minimum_base)
+  local destination = engine_checkpoint.engine_patch("f210", active.base)
+  if not known or target.id ~= "f210" or not minimum or not destination or destination < minimum
+      or type(base) ~= "table" or base.old_version ~= "2.0.77" or base.new_version ~= active.base then return false end
   for name in pairs(active) do if name ~= "base" and name ~= MIR then return false end end
   for name in pairs(changes) do if name ~= "base" and name ~= MIR then return false end end
   return true
