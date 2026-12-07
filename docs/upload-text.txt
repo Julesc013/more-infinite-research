@@ -1,13 +1,11 @@
-MIR 5.0.54
+MIR 5.0.55
 Channel: GitHub prerelease (beta).
 
-This update fills remaining Research Library and startup settings text in 16 languages and improves existing wording. Research mechanics and saved-state contracts are unchanged.
+This update completes the remaining localization key sets and extends the existing prepared worker research preservation path for Factorio 1.1 saves moving to Factorio 2.1.
 
-- Japanese, Korean, Czech, Polish, Dutch and Swedish.
-- Simplified and Traditional Chinese, Turkish and Ukrainian.
-- European Portuguese, Danish, Norwegian, Finnish, Romanian and Hungarian.
-- Clearer wording for drill manufacturing productivity, research costs, queues and preserved work.
+- Complete the remaining 27 locale key sets for Research Library and startup settings; all 50 supported key sets are now present. Translation wording and visual fit may still receive corrections.
+- Shorter European Portuguese Research settings button and corrected group-count wording.
+- The prepared route from Factorio 1.1.110 to 2.1.26 now preserves the tested worker history, earned bonuses, unfinished research and queue. Keep your original save and settings. Do not skip preparation when moving an older save; a direct MIR 1.9.9 upgrade is not qualified.
+- Check the recorded terms of paid queued research even when worker research itself is not queued.
 
-Known limit: a direct upgrade of a MIR 1.9.9 / Factorio 1.1 save to Factorio 2.1 still has an unresolved worker-history check. Keep the original save and its previous mods and settings; this localization update does not change that migration.
-
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.54/docs/support.md)
+[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.55/docs/support.md)

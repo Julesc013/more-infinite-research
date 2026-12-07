@@ -153,6 +153,103 @@ class F110F200TransitionFixtureTests(unittest.TestCase):
           assert(force.research_queue==original_queue and force.research_progress==.125 and worker.saved_progress==0)
         ''', checkpoint.as_posix())
 
+    def test_f110_f210_checkpoint_requires_exact_fresh_forward_event_and_paid_queue_terms(self):
+        checkpoint = ROOT / "source/research/worker_storage_checkpoint.lua"
+        producer = ROOT / "source/runtime/worker_storage_producer.lua"
+        self.lua.execute(r'''
+          local checkpoint_path, producer_path = ...
+          local mir, worker_id, other_id = "more-infinite-research", "worker-robots-storage-4", "braking-force-1"
+          local worker = {name=worker_id, level=4, researched=false, saved_progress=0,
+            research_unit_count=675, research_unit_energy=3600,
+            research_unit_ingredients={{name="automation-science-pack", amount=1}},
+            prototype={max_level=4294967295, effects={{type="worker-robot-storage", modifier=1}}}}
+          local other = {name=other_id, level=1, saved_progress=.25,
+            research_unit_count=100, research_unit_energy=1800,
+            research_unit_ingredients={{name="automation-science-pack", amount=1}}}
+          local force = {name="player", index=1, worker_robots_storage_bonus=2,
+            technologies={[worker_id]=worker, [other_id]=other}, current_research=other,
+            research_progress=.25, research_queue={other}}
+          local game = {tick=100, tick_paused=false, forces={player=force}}
+          local script = {active_mods={base="1.1.110", [mir]="5.0.11053"}}
+          local env = setmetatable({game=game, script=script}, {__index=_G})
+          local checkpoint = assert(loadfile(checkpoint_path, "t", env))()
+          local saved = checkpoint.capture(function(_, technology) return technology.saved_progress end)
+          assert(saved.forces[1].queue[1]==other_id and saved.forces[1].paid[other_id].level==1)
+          game.tick, game.tick_paused=101,true
+          local target = {id="f210", minimum_base="2.1.23", distribution_version="5.0.21054"}
+          script.active_mods={base="2.1.26", [mir]=target.distribution_version}
+          local event = {mod_startup_settings_changed=true, mod_changes={
+            base={old_version="1.1.110", new_version="2.1.26"}, [mir]={old_version=saved.mir,new_version=target.distribution_version}}}
+          assert(pcall(checkpoint.claim, saved, event, target))
+          assert(checkpoint.matches_engine_upgrade_versions("5.1.11000", "5.1.21000"))
+          assert(not checkpoint.matches_engine_upgrade_versions("5.1.11000", "5.0.21099"))
+          assert(not checkpoint.matches_engine_upgrade_versions("5.0.11054", "5.0.21053"))
+          assert(not checkpoint.matches_engine_upgrade_versions("5.0.20053", "5.0.21054"))
+          local function refuse(field, object, value)
+            local old=object[field]; object[field]=value
+            local ok, message=pcall(checkpoint.claim, saved, event, target)
+            object[field]=old
+            assert(not ok, field .. ": " .. tostring(message))
+          end
+          for _, wrong_base in ipairs{"2.1.22","2.1.026","2.0.77"} do
+            script.active_mods.base,event.mod_changes.base.new_version=wrong_base,wrong_base
+            assert(not pcall(checkpoint.claim,saved,event,target),wrong_base)
+          end
+          -- Expanding the shared version predicate must not broaden the F200 reader.
+          script.active_mods.base,event.mod_changes.base.new_version="2.0.77","2.0.77"
+          target.id,target.minimum_base="f200","2.0.77"
+          assert(not pcall(checkpoint.claim,saved,event,target))
+          target.id,target.minimum_base="f210","2.1.23"
+          script.active_mods.base,event.mod_changes.base.new_version="2.1.26","2.1.26"
+          assert(pcall(checkpoint.claim,saved,event,target))
+          refuse("old_version",event.mod_changes.base,"1.1.109")
+          refuse("new_version",event.mod_changes.base,"2.1.25")
+          refuse("old_version",event.mod_changes[mir],"1.9.9")
+          refuse("id",target,"f200")
+          refuse("minimum_base",target,"2.1.27")
+          refuse("mod_startup_settings_changed",event,nil)
+          refuse("tick",game,102)
+          refuse("native_credit_source",saved,{})
+          refuse("purpose",saved,"unknown")
+          local function equal(a,b)
+            if a==b then return true end
+            if type(a)~="table" or type(b)~="table" then return false end
+            for key,value in pairs(a) do if not equal(value,b[key]) then return false end end
+            for key in pairs(b) do if a[key]==nil then return false end end
+            return true
+          end
+          local native={technology=worker, next_level=4, researched=false, saved_progress=0,
+            queue={other_id}, queued_saved={[other_id]=.25}, current=other_id, current_progress=.25, occurrences=0}
+          local restored=checkpoint.restore_frame(saved, force, native, equal)
+          assert(restored.current==other_id and restored.current_progress==.25 and restored.queue[1]==other_id)
+          for _, row in ipairs{{"research_unit_count",200}, {"research_unit_energy",2400},
+              {"level",2}, {"research_unit_ingredients",{{name="logistic-science-pack",amount=1}}}} do
+            local key,value=row[1],row[2]; local original=other[key]; other[key]=value
+            local ok,message=pcall(checkpoint.restore_frame,saved,force,native,equal)
+            other[key]=original
+            assert(not ok and message:find("queued research price changed",1,true),tostring(message))
+            assert(force.research_queue[1]==other and force.research_progress==.25 and other.saved_progress==.25)
+          end
+          -- The same source quote is authority on the existing F200 edge.
+          script.active_mods[mir]="5.0.20054"
+          other.research_unit_count=200
+          local ok,message=pcall(checkpoint.restore_frame,saved,force,native,equal)
+          assert(not ok and message:find("queued research price changed",1,true))
+          other.research_unit_count=100
+          assert(pcall(checkpoint.restore_frame,saved,force,native,equal))
+          local producer_env=setmetatable({require=function(name)
+            if name=="research.worker_storage_checkpoint" then return checkpoint end
+            assert(name=="research.worker_storage_recovery"); return {archived_default_profiles={}}
+          end}, {__index=_G})
+          local producer=assert(loadfile(producer_path,"t",producer_env))()
+          local record={kind="f110-prepared-default",old_version="5.0.11053",new_version="5.0.21054"}
+          assert(producer.producer_error(record,target)==nil)
+          record.old_version="1.9.9"
+          assert(producer.producer_error(record,target)~=nil)
+          record.old_version="5.0.11055"
+          assert(producer.producer_error(record,target)~=nil)
+        ''', checkpoint.as_posix(), producer.as_posix())
+
     def test_private_preparation_entry_point_preserves_each_supported_checkpoint(self):
         checkpoint = ROOT / "source/research/worker_storage_checkpoint.lua"
         credit_contracts = ROOT / "source/research/native_credit_contracts.lua"

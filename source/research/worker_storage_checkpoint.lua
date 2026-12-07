@@ -54,7 +54,8 @@ function M.matches_engine_upgrade_versions(old_version, new_version)
   local old_edition, old_order = M.decode_worker_version(old_version)
   local new_edition, new_order = M.decode_worker_version(new_version)
   -- The 5.0 reader admitted the original checkpoint across patch numbers.
-  return old_edition == "f110" and new_edition == "f200" and (old_order < 100 or old_order <= new_order)
+  return old_edition == "f110" and (new_edition == "f200" and (old_order < 100 or old_order <= new_order)
+    or new_edition == "f210" and old_order <= new_order)
 end
 
 function M.valid_progress(value)
@@ -433,9 +434,21 @@ function M.claim(saved, event, target)
       and #saved.formula > 0 and #saved.formula <= 1024,
       "open the prepared legacy copy with its previous mod selection and settings")
   else
-    require_frame(matching_package and type(base) == "table" and base.old_version == M.source_base
+    -- Fresh F110 checkpoints authenticate the original work independently of
+    -- the destination. Reuse its original F200 reader and admit the F210 edge
+    -- only on a canonical forward patch at or above the package minimum.
+    local edition = M.decode_worker_version(active[MIR])
+    local matching_engine = matching_package and edition == "f200"
+    if target.id == "f210" then
+      local minimum, destination = M.engine_patch("f210", target.minimum_base), M.engine_patch("f210", active.base)
+      matching_engine = matching_mir and edition == "f210" and minimum and destination and destination >= minimum
+        and getmetatable(event) == nil and getmetatable(changes) == nil
+        and type(event.mod_startup_settings_changed) == "boolean" and getmetatable(mir) == nil
+        and getmetatable(base) == nil and saved.purpose == nil and saved.native_credit_source == nil
+    end
+    require_frame(matching_engine and type(base) == "table" and base.old_version == M.source_base
       and base.new_version == active.base and M.matches_engine_upgrade_versions(saved.mir, active[MIR]),
-      "open the prepared copy with its matching Factorio 2.0 edition")
+      "open the prepared copy with its matching Factorio " .. (target.id == "f210" and "2.1" or "2.0") .. " edition")
   end
   require_fresh(saved)
   return saved.formula
@@ -523,7 +536,6 @@ function M.restore_frame(saved, force, native, equal, planned_bonus, plan_recipe
     "surviving worker progress changed on " .. force.name)
   local index, occurrences = 1, 0
   local queue_changed = not equal(row.queue, native.queue)
-  local worker_queued = row.queued_saved[WORKER] ~= nil
   for _, name in ipairs(row.queue) do
     local technology = force.technologies[name]
     local parked = row.queued_saved[name]
@@ -540,7 +552,7 @@ function M.restore_frame(saved, force, native, equal, planned_bonus, plan_recipe
       require_frame(native.current_progress == 0 or native_queue.matches_paid_progress(active, native.current_progress, transfer),
         "surviving active research changed on " .. force.name)
     end
-    if name ~= WORKER and not transfer and (parked > 0 or active > 0) and (worker_queued or space_age) then
+    if name ~= WORKER and not transfer and (parked > 0 or active > 0) then
       local paid = row.paid[name]
       require_frame(type(paid) == "table" and paid.level == technology.level
         and equal(paid.terms, M.work_terms(technology)), "queued research price changed on " .. force.name .. ": " .. name)

@@ -1,0 +1,12 @@
+{
+  "name": "mir-fixture-mir5-historical-transition",
+  "version": "0.1.2",
+  "title": "MIR1 F110 progressed source to F210 successor fixture",
+  "author": "MIR maintainers",
+  "description": "Disposable direct successor of the protected MIR1 F110 source; no predecessor creation or bridge.",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1.26",
+    "more-infinite-research = 5.0.21053"
+  ]
+}

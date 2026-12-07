@@ -1,4 +1,20 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.55
+Date: 2026-12-08
+
+  Bugfixes:
+
+    - Factorio 2.1: accept a matching, freshly prepared Factorio 1.1 worker research checkpoint through the existing preservation
+      path; retain the original saved work and terms rather than guessing missing history.
+    - Verify the original terms of all paid queued research captured in a worker checkpoint, even when no worker research is queued.
+
+  Locale:
+
+    - Complete the remaining 27 locale key sets for current Research Library and startup settings text. All 50 locale key sets are
+      now complete.
+    - Shorten the European Portuguese Research settings button and correct its group-count label.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.54
 Date: 2026-12-08
 
