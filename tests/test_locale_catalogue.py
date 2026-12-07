@@ -14,7 +14,7 @@ PUBLISHED_B6_ARCHIVE_SHA256 = "B6EB9430056ABD384DB00F94929FE7DAC0A37441ACF4BC277
 RECIPE_PRODUCTIVITY_NAME_KEY = "more-infinite-research.recipe_productivity"
 RECIPE_PRODUCTIVITY_ENGLISH_NAME = "Recipe productivity"
 # Locales with all current English keys translated and reviewed.
-REVIEWED_COMPLETE_LOCALES = {"de", "es-ES", "fr", "it", "pt-BR", "ru"}
+REVIEWED_COMPLETE_LOCALES = {"cs", "de", "es-ES", "fr", "it", "pl", "pt-BR", "ru"}
 DIRECT_EFFECT_KEY = "technology-description.more-infinite-research.direct_effect"
 REFERENCE_PATTERN = re.compile(
     r"(?P<section>technology-name|technology-description|modifier-description)\.more-infinite-research\.(?P<key>[a-z0-9_]+)"
@@ -224,6 +224,9 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'cs': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Produktivita výroby těžebních vrtáků', 'Produktivita těžebních vrtáků',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Přidá nekonečný opakovatelný bonus.", "Přidá nekonečný opakovatelný bonus. Vědecké balíčky jsou vybírány z aktivních laboratoří, takže technologii lze zkoumat pomocí kompatibilních sad modů.",
         ),
@@ -388,6 +391,9 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'pl': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Produktywność produkcji wiertnic górniczych', 'Produktywność wiertnic górniczych',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Dodaje nieskończenie powtarzalną premię.", "Dodaje nieskończenie powtarzalną premię. Pakiety naukowe są wybierane z aktywnych laboratoriów, aby technologia pozostała możliwa do zbadania z kompatybilnymi zestawami modów.",
         ),
@@ -841,6 +847,12 @@ class LocaleCatalogueTests(unittest.TestCase):
         self.assertIn("trivelle posizionate", italian["technology-description"][guidance])
         self.assertIn("fabricação de mineradoras", brazilian["technology-name"]["more-infinite-research.research_mining_drill"])
         self.assertIn("mineradoras instaladas", brazilian["technology-description"][guidance])
+        polish = parse_cfg(LOCALE_ROOT / "pl" / "more-infinite-research.cfg")
+        czech = parse_cfg(LOCALE_ROOT / "cs" / "more-infinite-research.cfg")
+        self.assertIn("produkcji wiertnic", polish["technology-name"]["more-infinite-research.research_mining_drill"])
+        self.assertIn("postawionych wiertnic", polish["technology-description"][guidance])
+        self.assertIn("výroby těžebních vrtáků", czech["technology-name"]["more-infinite-research.research_mining_drill"])
+        self.assertIn("umístěných těžebních vrtáků", czech["technology-description"][guidance])
         self.assertEqual(
             english["technology-name"]["more-infinite-research.research_steel"],
             "Steel plate productivity",
@@ -913,6 +925,10 @@ class LocaleCatalogueTests(unittest.TestCase):
              "punti percentuali", "fabbricazione di laboratori"),
             ("pt-BR", "Produtividade de chumbo", "Produtividade de troncos", "crescimento^(N - 1)",
              "pontos percentuais", "fabricação de laboratórios"),
+            ("pl", "Produktywność ołowiu", "Produktywność kłód", "wzrostu^(N - 1)",
+             "punktach procentowych", "produkcji laboratoriów"),
+            ("cs", "Produktivita olova", "Produktivita kmenů", "růstu^(N - 1)",
+             "procentní body", "výroby laboratoří"),
             ("ru", "Продуктивность свинца", "Продуктивность брёвен", "в степени (N - 1)",
              "процентных пунктах", "производства лабораторий"),
         ):
