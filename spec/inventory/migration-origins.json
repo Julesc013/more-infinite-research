@@ -3476,10 +3476,11 @@
           "full_commit": "8cdc87db5a686b12b1aa3c6f432ae8e4b74a4309",
           "disposition": "requires-engine-bridge-or-best-effort-older-engine",
           "source_case": "passed-exact-mir1-progressed-source-r02",
-          "final_5_x_case": "not_run",
+          "final_5_x_case": "passed-prepared-public-5.0.55-f210-final-stable-rebind-required",
           "source_evidence": "spec/evidence/mir5-landmark-mir1-progressed-source-r02.json",
           "intermediate_case": "passed-public-mir1-f100-f110-bridge",
-          "intermediate_evidence": "spec/evidence/mir5-landmark-f100-f110-public-bridge-r01.json"
+          "intermediate_evidence": "spec/evidence/mir5-landmark-f100-f110-public-bridge-r01.json",
+          "successor_evidence": "spec/evidence/mir555-landmark-f100-prepared-f210-native.json"
         },
         {
           "origin_tag": "1.9.3",
@@ -3523,7 +3524,8 @@
       "selection_authority": "spec/migrations.md#release-tier-upgrade-matrix (maintainer clarification 2026-12-07, PR #3192)",
       "policy": "Before first stable, routine beta/patch/hotfix: recent three public MIR5 predecessors under Factorio 2.1, adding affected engine/history routes. After first stable, every release: on final/latest stable Factorio 1.0, 1.1, 2.0 and 2.1 separately, upgrade from the last public stable MIR5 and each later public MIR5 release. First stable and first prerelease, first stable and designated final stable of each new minor add material supported cross-engine and historical-major routes. First-stable-to-latest cumulative checks are extra when inexpensive. Exact package/archive/engine pins, protected progressed saves and two cold loads remain required. This inventory is not evidence that a future build passed.",
       "landmark_historical_source_selection_2026_12_07": {
-        "status": "selected-public-origins-not-executed",
+        "status": "actual-mir1-f100-f110-prepared-routes-passed-and-four-modern-source-saves-passed-successors-pending",
+        "modern_source_evidence": "spec/evidence/mir5-landmark-modern-public-source-batch-r01.json",
         "selection": "Latest actual public stable tag per distinct existing MIR major and applicable source game family from published_tag_sources, confirmed public release metadata. Select actual supported forward/native paths, not a Cartesian product. For 4.7.3 use its matching edition assets enumerated above; keep the existing nine-edition initial-stable obligation. For MIR5 determine latest public predecessor at freeze and prior minor final stable when applicable. Exact original archives, dependency closures, progressed saves and engines must be verified at execution; missing archive hashes are not inferred.",
         "mir_1": {"factorio_1_0": "1.8.9", "factorio_1_1": "1.9.9", "factorio_2_0": "1.9.2"},
         "mir_2": {"factorio_2_0": "2.5.11", "factorio_2_1": "2.2.0"},
