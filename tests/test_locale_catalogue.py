@@ -14,7 +14,7 @@ PUBLISHED_B6_ARCHIVE_SHA256 = "B6EB9430056ABD384DB00F94929FE7DAC0A37441ACF4BC277
 RECIPE_PRODUCTIVITY_NAME_KEY = "more-infinite-research.recipe_productivity"
 RECIPE_PRODUCTIVITY_ENGLISH_NAME = "Recipe productivity"
 # Locales with all current English keys translated and reviewed.
-REVIEWED_COMPLETE_LOCALES = {"de", "es-ES", "fr", "it", "ja", "ko", "pt-BR", "ru"}
+REVIEWED_COMPLETE_LOCALES = {"cs", "de", "es-ES", "fr", "it", "ja", "ko", "nl", "pl", "pt-BR", "ru", "sv-SE"}
 DIRECT_EFFECT_KEY = "technology-description.more-infinite-research.direct_effect"
 REFERENCE_PATTERN = re.compile(
     r"(?P<section>technology-name|technology-description|modifier-description)\.more-infinite-research\.(?P<key>[a-z0-9_]+)"
@@ -224,6 +224,9 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'cs': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Produktivita výroby těžebních vrtáků', 'Produktivita těžebních vrtáků',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Přidá nekonečný opakovatelný bonus.", "Přidá nekonečný opakovatelný bonus. Vědecké balíčky jsou vybírány z aktivních laboratoří, takže technologii lze zkoumat pomocí kompatibilních sad modů.",
         ),
@@ -384,6 +387,9 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'nl': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Productiviteit bij de productie van mijnbouwboren', 'Productiviteit van mijnbouwboren',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Voegt een oneindig herhaalbare bonus toe.", "Voegt een oneindig herhaalbare bonus toe. Wetenschapspakketten worden geselecteerd uit actieve laboratoria, zodat de technologie onderzoekbaar blijft met compatibele mod-sets.",
         ),
@@ -394,6 +400,9 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'pl': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Produktywność produkcji wiertnic górniczych', 'Produktywność wiertnic górniczych',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Dodaje nieskończenie powtarzalną premię.", "Dodaje nieskończenie powtarzalną premię. Pakiety naukowe są wybierane z aktywnych laboratoriów, aby technologia pozostała możliwa do zbadania z kompatybilnymi zestawami modów.",
         ),
@@ -437,6 +446,9 @@ ACCEPTED_POST_B6_CORRECTIONS = {
         ),
     },
     'sv-SE': {
+        'technology-name.more-infinite-research.research_mining_drill': (
+            'Produktivitet vid tillverkning av gruvborrar', 'Produktivitet för gruvborr',
+        ),
         'technology-description.more-infinite-research.direct_effect': (
             "Lägger till en oändlig upprepningsbar bonus.", "Lägger till en oändlig upprepningsbar bonus. Vetenskapspaket väljs från aktiva laboratorier så att tekniken förblir forskningsbar med kompatibla mod-set.",
         ),
@@ -847,6 +859,12 @@ class LocaleCatalogueTests(unittest.TestCase):
         self.assertIn("trivelle posizionate", italian["technology-description"][guidance])
         self.assertIn("fabricação de mineradoras", brazilian["technology-name"]["more-infinite-research.research_mining_drill"])
         self.assertIn("mineradoras instaladas", brazilian["technology-description"][guidance])
+        polish = parse_cfg(LOCALE_ROOT / "pl" / "more-infinite-research.cfg")
+        czech = parse_cfg(LOCALE_ROOT / "cs" / "more-infinite-research.cfg")
+        self.assertIn("produkcji wiertnic", polish["technology-name"]["more-infinite-research.research_mining_drill"])
+        self.assertIn("postawionych wiertnic", polish["technology-description"][guidance])
+        self.assertIn("výroby těžebních vrtáků", czech["technology-name"]["more-infinite-research.research_mining_drill"])
+        self.assertIn("umístěných těžebních vrtáků", czech["technology-description"][guidance])
         self.assertEqual(
             english["technology-name"]["more-infinite-research.research_steel"],
             "Steel plate productivity",
@@ -919,6 +937,14 @@ class LocaleCatalogueTests(unittest.TestCase):
              "punti percentuali", "fabbricazione di laboratori"),
             ("pt-BR", "Produtividade de chumbo", "Produtividade de troncos", "crescimento^(N - 1)",
              "pontos percentuais", "fabricação de laboratórios"),
+            ("pl", "Produktywność ołowiu", "Produktywność kłód", "wzrostu^(N - 1)",
+             "punktach procentowych", "produkcji laboratoriów"),
+            ("cs", "Produktivita olova", "Produktivita kmenů", "růstu^(N - 1)",
+             "procentní body", "výroby laboratoří"),
+            ("nl", "Productiviteit van lood", "Productiviteit van boomstammen", "groeifactor^(N - 1)",
+             "procentpunten", "productie van laboratoria"),
+            ("sv-SE", "Blyproduktivitet", "Trästocksproduktivitet", "growth^(N - 1)",
+             "procentenheter", "tillverkning av laboratorier"),
             ("ja", "鉛の生産性", "原木の生産性", "増加倍率^(N - 1)",
              "パーセントポイント", "研究所製造研究"),
             ("ko", "납 생산성", "통나무 생산성", "증가 배율^(N - 1)",
@@ -935,10 +961,14 @@ class LocaleCatalogueTests(unittest.TestCase):
             self.assertIn("/mir-worker-storage-recovery <prepare|prepare-removal|cancel-removal|resume [force-name]>",
                           settings["mir-command"]["worker-storage-recovery"])
 
-    def test_east_asian_library_uses_current_player_semantics(self) -> None:
+    def test_reviewed_library_uses_current_player_semantics(self) -> None:
         for language, title, ordering, scope, guidance, seconds in (
             ("ja", "掘削機製造の生産性", "並び順", "利用可否", "勢力の研究キューを変更しません", "秒"),
             ("ko", "채굴 드릴 제조 생산성", "정렬 순서", "사용 가능 여부", "세력 연구 대기열을 변경하지 않습니다", "초"),
+            ("pl", "Produktywność produkcji wiertnic górniczych", "Kolejność sortowania", "Dostępność", "nie zmienia kolejki badań frakcji", "s"),
+            ("cs", "Produktivita výroby těžebních vrtáků", "Pořadí řazení", "Dostupnost", "nemění výzkumnou frontu týmu", "s"),
+            ("nl", "Productiviteit bij de productie van mijnbouwboren", "Sorteervolgorde", "Beschikbaarheid", "onderzoekswachtrij van het team niet", "s"),
+            ("sv-SE", "Produktivitet vid tillverkning av gruvborrar", "Sorteringsordning", "Tillgänglighet", "ändrar inte lagets forskningskö", "s"),
         ):
             settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
             library = parse_cfg(LOCALE_ROOT / language / "mir-library.cfg")["mir-browser"]
@@ -949,6 +979,16 @@ class LocaleCatalogueTests(unittest.TestCase):
             self.assertIn(r"\n", library["research-cost"])
             self.assertIn(seconds, library["research-cost"])
             self.assertNotIn(r"\N", library["research-cost"])
+        for language, search, queue in (
+            ("pl", "Szukaj w ustawieniach", "Bieżąca kolejka badań frakcji:"),
+            ("cs", "Hledat v nastavení", "Aktuální výzkumná fronta týmu:"),
+            ("nl", "Instellingen zoeken", "Huidige onderzoekswachtrij van het team:"),
+            ("sv-SE", "Sök i inställningarna", "Lagets aktuella forskningskö:"),
+        ):
+            settings = parse_cfg(LOCALE_ROOT / language / "more-infinite-research.cfg")
+            library = parse_cfg(LOCALE_ROOT / language / "mir-library.cfg")["mir-browser"]
+            self.assertEqual(library["search-settings"], search)
+            self.assertEqual(settings["mir-browser"]["queue"], queue)
 
     def test_parser_refuses_duplicate_or_conflicting_locale_keys(self) -> None:
         with self.assertRaisesRegex(ValueError, "duplicate locale key"):
