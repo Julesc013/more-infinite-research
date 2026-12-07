@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-08
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -22,9 +22,9 @@ Use the [release cadence](development.md#daily-release-cadence), one coordinator
 
 **Latest public beta: [5.0.55](progress.md#published-5055-beta), 01:46:45 AEDT on 8 December.** Checked main `afa28a1d`, release ID `472439525`; all 19 anonymous hashes independently verified, exact 21-file primary delivery complete. All 50 locale key sets complete; actual narrow European Portuguese correction passed. The shared prepared F110→F210 checkpoint correction passed native unpaid/paid source and affected F200 controls.
 
-**Next beta: 5.0.56 when exact qualified.** English and both Portuguese number-neutral Library count correction [#3227](https://github.com/Julesc013/more-infinite-research/pull/3227) in checked review; scope its actual visual follow-up and recent public .53/.54/.55 F210 rolling, plus any separately qualified preservation changes. Do not consume a version for evidence-only work or alter published assets. Routine and landmark lanes follow the adopted tier matrix.
+**Next beta: 5.0.56 when exact qualified.** Merged number-neutral Library counts [#3227](https://github.com/Julesc013/more-infinite-research/pull/3227) and localized settings value labels [#3229](https://github.com/Julesc013/more-infinite-research/pull/3229) share the combined private freeze with [worker and known paid-credit engine-hop correction #3232](https://github.com/Julesc013/more-infinite-research/pull/3232). Gunmetal owns the actual protected F200→F210 boundary; then English visual, separately labelled Portuguese singular follow-up and recent public .53/.54/.55 F210 rolling. Keep the five paid-credit families' affected native scope distinct from gear-only evidence. No public version consumed by private freezes or evidence-only work.
 
-**First-stable landmark priority:** actual 1.9.9→public .54 F110 preparation→published .55 F210 path qualified; the direct .53 adverse remains, as do the separate invested F210 and affected F200 passes. [Actual MIR1 F100→public F110→published .55 preparation→F210 staged route](progress.md#mir1-f100-actual-historical-engine-bridge) passes ordinary payment and two immutable successor cold loads. [All four actual modern historical source stages](progress.md#four-actual-modern-historical-landmark-sources) passed real labs and eight cold loads; next execute exact current direct successors or diagnose their actual admission and preserve independently authenticated old terms. Then retained MIR4.7.3 applicability and final nine-edition/performance/functional gates under the [adopted tier policy](../spec/migrations.md#release-tier-upgrade-matrix). Never infer history from destination absence.
+**First-stable landmark priority:** actual 1.9.9→public .54 F110 preparation→published .55 F210 path qualified; the direct .53 adverse remains, as do the separate invested F210 and affected F200 passes. [Actual MIR1 F100→public F110→published .55 preparation→F210 staged route](progress.md#mir1-f100-actual-historical-engine-bridge) passes ordinary payment and two immutable successor cold loads. [All four actual modern historical source stages](progress.md#four-actual-modern-historical-landmark-sources) passed real labs and eight cold loads; their four direct .55 successors refused at the retained startup gate, while four public4.7.3 intermediates, two staged F210 .55 successors and two fixture-free F200 preparation passes passed only in their named Base-only scopes. Both staged F200→F210 .56 gear-bearing routes now pass ordinary native payment and four cold reloads; the affected five-family credit and owned modern edge remain separate. Then retained MIR4.7.3 applicability and final nine-edition/performance/functional gates under the [adopted tier policy](../spec/migrations.md#release-tier-upgrade-matrix). Never infer history from destination absence or claim full original/modded coverage.
 
 ### Stable-readiness polish and repository custody
 
