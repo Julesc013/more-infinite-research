@@ -1,0 +1,8 @@
+{
+  "name": "mir-fixture-mir5-pipeline-extent-native",
+  "version": "0.1.1",
+  "title": "MIR pipeline extent native fixture",
+  "author": "MIR maintainers",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1.23", "more-infinite-research = 5.0.21058"]
+}
