@@ -67,8 +67,9 @@ function Get-ChainPlayerProvenance($packet,$phase){
   $tree=& git -C $packet.runner rev-parse --verify ($inventory.source.commit+':source')
   Require ($LASTEXITCODE -eq 0 -and $tree -ceq $inventory.source.source_tree) 'release inventory source tree differs'
   $asset=@($inventory.assets|Where-Object {$_.name -ceq (Split-Path -Leaf $phase.candidate) -and $_.target -ceq $phase.target})
-  Require ($asset.Count -eq 1 -and $asset[0].archive_sha256 -ceq $packet.pins[$phase.candidate] -and $asset[0].bytes -eq (Get-Item -LiteralPath $phase.candidate).Length) 'release inventory asset differs'
-  [ordered]@{commit=$inventory.source.commit;tree=$tree;archive_sha256=$asset[0].archive_sha256;inventory_sha256=$packet.pins[$phase.inventory]}
+  Require ($asset.Count -eq 1 -and $asset[0].archive_sha256 -cmatch '^[A-Fa-f0-9]{64}$' -and
+    $asset[0].archive_sha256.ToUpperInvariant() -ceq $packet.pins[$phase.candidate] -and $asset[0].bytes -eq (Get-Item -LiteralPath $phase.candidate).Length) 'release inventory asset differs'
+  [ordered]@{commit=$inventory.source.commit;tree=$tree;archive_sha256=$asset[0].archive_sha256.ToUpperInvariant();inventory_sha256=$packet.pins[$phase.inventory]}
 }
 Require ((Sha $PacketPath) -ceq $PacketSha256) 'packet identity differs'
 $p=Get-Content -LiteralPath $PacketPath -Raw|ConvertFrom-Json -AsHashtable

@@ -70,7 +70,7 @@ foreach($opponent in @('wrong-target','wrong-archive-pin','wrong-source-tree','m
             candidate.write_bytes(b"test archive identity")
             inventory.write_text(json.dumps({"kind": "MIR5ReleaseAssetInventoryV1", "source": {"commit": commit, "source_tree": tree},
                                              "assets": [{"name": candidate.name, "target": "f200",
-                                                         "archive_sha256": hashlib.sha256(candidate.read_bytes()).hexdigest().upper(),
+                                                         "archive_sha256": hashlib.sha256(candidate.read_bytes()).hexdigest(),
                                                          "bytes": candidate.stat().st_size}]}), encoding="utf-8")
             result = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", script],
                                     env=dict(os.environ, MIR_TEST_RUNNER=str(ROOT / "tools/Invoke-NativeFixtureChain.ps1"),
