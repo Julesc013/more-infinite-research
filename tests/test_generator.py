@@ -2510,12 +2510,31 @@ class GeneratorTests(unittest.TestCase):
         ''')
 
     def test_valid_family_forward_reference_and_one_write(self):
-        self.lua.execute('''
-          local a, b = build(), build(); a.name = "alpha-1"; b.name = "beta-1"
-          a.prerequisites = {"beta-1"}; b.prerequisites = {}
-          local environment = world(); generator.install({a, b}, environment)
-          assert(environment.writes == 1 and environment.emitted[1].name == "alpha-1")
+        first, repeated, permuted, reversed_order = self.lua.execute('''
+          math.random = function() error("Generator consumed shared RNG") end
+          math.randomseed = function() error("Generator changed shared RNG") end
+          local function emit(reverse_unrelated, reverse_authored)
+            local a, b = build(), build(); a.name = "alpha-1"; b.name = "beta-1"
+            a.prerequisites = {"beta-1"}; b.prerequisites = {}
+            local environment = world()
+            local unrelated = reverse_unrelated and {"foreign-b", "foreign-a"} or {"foreign-a", "foreign-b"}
+            for _, name in ipairs(unrelated) do
+              environment.raw.technology[name] = {name = name, unrelated = true}
+              environment.raw.recipe[name] = {name = name, unrelated = true}
+            end
+            generator.install(reverse_authored and {b, a} or {a, b}, environment)
+            assert(environment.writes == 1)
+            assert(environment.raw.technology["foreign-a"].unrelated and environment.raw.recipe["foreign-b"].unrelated)
+            return environment.emitted
+          end
+          return emit(false, false), emit(false, false), emit(true, false), emit(false, true)
         ''')
+        expected = plain_lua(first)
+        self.assertEqual(["alpha-1", "beta-1"], [row["name"] for row in expected])
+        self.assertEqual(["beta-1"], expected[0]["prerequisites"])
+        self.assertEqual(expected, plain_lua(repeated))
+        self.assertEqual(expected, plain_lua(permuted))
+        self.assertEqual(list(reversed(expected)), plain_lua(reversed_order))
 
     def test_rejection_facts_distinguish_absent_references_from_malformed_definitions(self):
         self.lua.execute('''

@@ -9,6 +9,54 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class NativeFixtureModeControls(unittest.TestCase):
+    def test_557_matched_active_profiles_keep_the_prior_548_and_refuse_wrong_identities(self):
+        # Independent literal release tuples; these are selection controls, not native results.
+        cases = []
+
+        def add(kind, mir, core, active="0.1.0", arm=None, tier=None, accepted=True):
+            stem = "mir-fixture-mir5-" + kind
+            rows = [{"name": stem, "version": core, "enabled": True}]
+            if active is not None:
+                rows.append({"name": stem + "-active", "version": active, "enabled": True})
+            if arm is not None:
+                role = "published" if mir == "4.7.21002" else "candidate-defaults"
+                rows.append({"name": stem + "-arm-" + role, "version": arm, "enabled": True})
+            if tier is not None:
+                rows.append({"name": stem + f"-matched-tier-{tier}", "version": "0.1.0", "enabled": True})
+            cases.append(dict(kind=kind, mir=mir, rows=rows, accepted=accepted))
+
+        for mir, repair, agriculture, defaults in (("5.0.21048", "0.2.3", "0.1.4", "0.1.3"),
+                                                    ("5.0.21057", "0.2.4", "0.1.5", "0.1.4")):
+            add("repair-stress", "4.7.21002", "0.1.0")
+            add("repair-stress", mir, repair)
+            for tier in (1, 32, 128):
+                add("agriculture-scale", "4.7.21002", agriculture, arm="0.1.0", tier=tier)
+                add("agriculture-scale", mir, agriculture, arm=defaults, tier=tier)
+        add("repair-stress", "5.0.21057", "0.2.3", accepted=False)
+        add("agriculture-scale", "5.0.21057", "0.1.4", arm="0.1.4", tier=1, accepted=False)
+        add("agriculture-scale", "5.0.21057", "0.1.5", arm="0.1.3", tier=32, accepted=False)
+        add("agriculture-scale", "5.0.21057", "0.1.5", active=None, arm="0.1.4", tier=128, accepted=False)
+        self.assertEqual(20, len(cases))
+        script = r'''
+$ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
+$tokens=$null; $errors=$null
+$ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_RUNNER,[ref]$tokens,[ref]$errors)
+if($errors.Count){throw 'runner parse failed'}
+foreach($name in @('Assert-Fixture','Assert-ActiveFixtureSelection')){
+ $nodes=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.FunctionDefinitionAst]-and$n.Name-ceq$name},$true))
+ if($nodes.Count-ne1){throw 'active admission function absent'}
+ Invoke-Expression $nodes[0].Extent.Text
+}
+foreach($case in ($env:MIR_TEST_CASES | ConvertFrom-Json -AsHashtable)){
+ $ok=$true;try{Assert-ActiveFixtureSelection $case.kind $case.rows @(@{version=$case.mir})}catch{$ok=$false}
+ if($ok-ne$case.accepted){throw ('active tuple admission differs: '+($case|ConvertTo-Json -Compress -Depth 6))}
+}
+'''
+        result = subprocess.run(['pwsh', '-NoProfile', '-NonInteractive', '-Command', script],
+                                env=dict(os.environ, MIR_TEST_RUNNER=str(ROOT / 'tools/Invoke-NativeFixture.ps1'),
+                                         MIR_TEST_CASES=json.dumps(cases)), capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
     def test_active_repair_admission_binds_current_fixture_and_retains_old_tuples(self):
         script = r'''
 $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest

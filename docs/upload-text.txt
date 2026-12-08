@@ -1,11 +1,14 @@
-MIR 5.0.57
-Channel: GitHub prerelease (beta).
+MIR 5.0.58
+Channel: GitHub stable release.
 
-This update corrects a verified historical upgrade problem on Factorio 2.1.26 with the official Space Age mods.
+The first stable MIR5 release brings configurable native infinite research, shared edition source and the Research Library together in one qualified release. It retains the gameplay fixes tested in 5.0.57.
 
-- Preserve worker research ownership when updating from the supported MIR 4.7.3 source on the same Factorio patch.
-- Retain the earned recipe productivity, unfinished research and ordered queue on the tested historical upgrade route.
+- Extend production, logistics, combat, character and robot research with native technology effects, configurable costs, caps and supported compatibility bindings.
+- On Factorio 2.0 and 2.1, use the Research Library to search and inspect research, availability, native queues, settings and local support exports. Personal views do not change force research.
+- Preserve earned effects, paid research, active and parked progress and ordered queues through the tested upgrade routes. Some older saves require documented preparation or intermediate releases to establish their original research history.
+- Localized player content has complete English-key coverage across the 50 supported locale directories; English and separately selected localized client views were tested.
+- Matched Bob/Angel startup comparisons on Factorio 2.0 and 2.1 exceeded the 50% MIR-added-time improvement objective. The named Foundation III, Library timing and retained-memory and active-runtime comparisons passed their existing limits. These are scoped workload results, not a universal speed guarantee.
 
-Keep the original save and startup settings. Historical saves with additional mods or unknown research history can require the documented preparation step.
+Keep a protected original save and matching mods/startup settings before upgrading. Follow the guide for your edition, especially when changing Factorio versions, DLC or other mods; unknown old entitlements cannot safely be inferred from a replacement save.
 
-[Supported editions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.57/docs/support.md)
+[Supported editions, minimum Factorio versions and upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.58/docs/support.md)
