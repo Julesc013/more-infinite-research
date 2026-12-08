@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "kind": "stable-anchor-upgrade",
+  "stage": "successor",
+  "target": "f110",
+  "factorio_line": "1.1",
+  "engine": {
+    "version": "1.1.110",
+    "sha256": "5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104"
+  },
+  "settings_mode": "Defaults",
+  "mods": [
+    {
+      "name": "base",
+      "version": "1.1.110",
+      "enabled": true
+    },
+    {
+      "name": "more-infinite-research",
+      "version": "5.0.11059",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-stable-anchor-upgrade",
+      "version": "0.4.0",
+      "enabled": true
+    }
+  ],
+  "archive_sha256": {
+    "more-infinite-research_5.0.11059.zip": "35BE59E13BDFDE395DA5B862303D9830F0A2F7268DD81F655DB7F4345622CFA6"
+  },
+  "scope": "Exact private 5.0.59-labelled F110 candidate from a54cf4ae8c6cf59f20b76ff87110fdff40deeaeb (player tree 361e2ab77f0ee20071f4ac0e9e9c9dfd2b3deee4), independent protected actual published 5.0.58 same-engine source. Bind actual fixture archive hash and completed source-save hash before use. Preparation only, no native result or publication claim."
+}

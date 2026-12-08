@@ -10,9 +10,9 @@
     {"name": "elevated-rails", "version": "2.0.77", "enabled": true},
     {"name": "quality", "version": "2.0.77", "enabled": true},
     {"name": "space-age", "version": "2.0.77", "enabled": true},
-    {"name": "more-infinite-research", "version": "5.0.20047", "enabled": true},
-    {"name": "mir-fixture-mir5-scripted-effects-space-age-removal", "version": "0.1.4", "enabled": true}
+    {"name": "more-infinite-research", "version": "5.0.20058", "enabled": true},
+    {"name": "mir-fixture-mir5-scripted-effects-space-age-removal", "version": "0.1.8", "enabled": true}
   ],
   "archive_sha256": {},
-  "scope": "Versioned 0.1.4 source selection: bind actual public 5.0.20047 and exact 2.0.77/fixture hashes, then prepare under that source before removal with the exact frozen 5.0.20048 successor. Use 0.1.5 only for paid opposition or helper removal. Historical 0.1.1–0.1.3 receipts retain their original identities. No native result or arbitrary removal claim."
+  "scope": "Versioned 0.1.8 source selection: bind actual public 5.0.20058 and exact 2.0.77/fixture hashes, then prepare under that source before removal with the exact private 5.0.20059-labelled candidate (not published .59). Use 0.1.9 only for paid opposition or helper removal. Historical 0.1.1–0.1.7 receipts retain their original identities. No current native result or arbitrary removal claim."
 }

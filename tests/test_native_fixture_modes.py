@@ -258,6 +258,27 @@ foreach($mode in @('valid','no-explicit-inputs','missing-path','missing-hash','d
  if($accepted-ne($mode-cin@('valid','lab-source','lab-upgrade','fallback-source','fallback-upgrade'))){throw ('settings guard differs: '+$mode)}
  if($accepted-and($selected.SettingsMode-cne'File'-or$selected.SettingsSha256-cne$hash-or$selected.SettingsPath-cne$file)){throw 'selected settings changed'}
 }
+$preparedFile=Join-Path $env:MIR_TEST_OUTPUT 'prepared-settings.dat'
+[IO.File]::WriteAllBytes($preparedFile,[Convert]::FromHexString('020000004D00000000050000000000'))
+$preparedHash=Get-FixtureSha $preparedFile
+foreach($mode in @('valid','no-save','restricted','wrong-case','wrong-kind','wrong-schema','wrong-target','wrong-line','wrong-engine','wrong-header','wrong-hash','defaults')){
+ $profile=@{schema=1;kind='scripted-effects-space-age-removal-protected';target='f200';factorio_line='2.0';engine=@{version='2.0.77'};settings_mode='File';settings_sha256=$preparedHash}
+ $preparedArguments=@{ProfileDefinition=$profile;Path=$preparedFile;Sha256=$preparedHash;RestrictedMode=$false;InputSave='protected.zip';Case='scripted-effects-space-age-removal'}
+ if($mode-ceq'no-save'){$preparedArguments.InputSave=''}
+ if($mode-ceq'restricted'){$preparedArguments.RestrictedMode=$true}
+ if($mode-ceq'wrong-case'){$preparedArguments.Case='other-case'}
+ if($mode-ceq'wrong-kind'){$profile.kind='other-kind'}
+ if($mode-ceq'wrong-schema'){$profile.schema=2}
+ if($mode-ceq'wrong-target'){$profile.target='f210'}
+ if($mode-ceq'wrong-line'){$profile.factorio_line='2.1'}
+ if($mode-ceq'wrong-engine'){$profile.engine.version='2.0.76'}
+ if($mode-ceq'wrong-header'){$preparedArguments.Path=$file;$preparedArguments.Sha256=$hash;$profile.settings_sha256=$hash}
+ if($mode-ceq'wrong-hash'){$profile.settings_sha256='A'*64}
+ if($mode-ceq'defaults'){$profile.settings_mode='Defaults'}
+ $accepted=$true;try{$selected=Get-FixtureSettingsArguments @preparedArguments}catch{$accepted=$false}
+ if($accepted-ne($mode-ceq'valid')){throw ('prepared-removal settings guard differs: '+$mode)}
+ if($accepted-and($selected.SettingsMode-cne'File'-or$selected.SettingsSha256-cne$preparedHash-or$selected.SettingsPath-cne$preparedFile)){throw 'prepared settings changed'}
+}
 $source=[IO.File]::ReadAllText($env:MIR_TEST_RUNNER)
 foreach($binding in @('$selectedSettings=Get-FixtureSettingsArguments', '$activationArguments.SettingsPath=$selectedSettings.SettingsPath', '$activationArguments.SettingsSha256=$selectedSettings.SettingsSha256', '[AllowNull()][IO.FileStream]$LibraryLock=$null', 'SettingsMode=''Defaults'';LibraryLock=$LibraryLock}', '$activation=Start-MIRLibraryActivation @activationArguments')){
  if(-not$source.Contains($binding)){throw 'actual activation bypasses admitted settings'}

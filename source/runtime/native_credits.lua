@@ -147,6 +147,12 @@ local function integer(value)
     and value ~= math.huge and value ~= -math.huge and value == math.floor(value)
 end
 
+-- A signed completed-level credit uses two one-based uint32 carriers, so
+-- either sign may reach UINT32_MAX - 1, but neither carrier can encode more.
+local function valid_carrier_offset(value)
+  return integer(value) and value > -UINT32_MAX and value < UINT32_MAX
+end
+
 local function valid_force(force)
   return force and force.valid ~= false and integer(force.index)
 end
@@ -501,7 +507,7 @@ local function projected_fixed_offset(force, observation, record, galore_baselin
     local new_included = observation.included and 1 or 0
     offset = record.offset + (old_included - new_included) * observation.completed
   end
-  if not integer(offset) or offset <= -UINT32_MAX or offset >= UINT32_MAX then
+  if not valid_carrier_offset(offset) then
     error("MIR native fixed credit projected carrier level exceeds the uint32 setter range"
       .. " [MIR-FIXED-CREDIT force=" .. tostring(force.index)
       .. " recipe=" .. observation.descriptor.recipe .. "]", 3)
@@ -676,7 +682,7 @@ local function signed_counts(offset)
 end
 
 local function apply_offset(observation, offset)
-  if not integer(offset) or offset <= -UINT32_MAX or offset >= UINT32_MAX then
+  if not valid_carrier_offset(offset) then
     error("MIR native credit offset exceeds the uint32 carrier setter range", 3)
   end
   local positive, negative = signed_counts(offset)
@@ -1109,7 +1115,7 @@ local function preflight_galore(context, fresh, selected_force)
             prior = observation.included or retired == true
           end
           local wanted = ((prior and 1 or 0) - (observation.included and 1 or 0)) * observation.completed
-          if not integer(wanted) or math.abs(wanted) >= UINT32_MAX then family_failure("Galore credit exceeds native levels") end
+          if not valid_carrier_offset(wanted) then family_failure("Galore credit exceeds native levels") end
           baselines = baselines or {}
           baselines[force.index] = prior
         end
@@ -1419,7 +1425,7 @@ function M.preflight_family_transition(event, fresh, selected_force, prepared_so
           payable, pending = prior_included, invested_count
         end
         local offset = observation.offset + ((prior_included and 1 or 0) - (observation.included and 1 or 0)) * observation.completed
-        if not integer(offset) or math.abs(offset) >= UINT32_MAX then family_failure("credit exceeds native level range") end
+        if not valid_carrier_offset(offset) then family_failure("credit exceeds native level range") end
         if not observation.private then pending, payable = 0, observation.included end
         if pending == 0 then payable = observation.included end
         plan.rows[#plan.rows + 1] = {observation=observation, record={included=observation.included,
@@ -1597,7 +1603,7 @@ local function finish_prepared_recipe(event, force, held, name, pending)
       end
       local owed = (pending.native_effects or pending.effects)[descriptor.recipe] ~= nil and 1 or 0
       local offset = record.offset + owed - (observation.included and 1 or 0)
-      if not integer(offset) or math.abs(offset) >= UINT32_MAX then family_failure("prepared recipe credit exceeds native levels") end
+      if not valid_carrier_offset(offset) then family_failure("prepared recipe credit exceeds native levels") end
       offsets[descriptor.key] = offset
     end
   end
@@ -1691,7 +1697,7 @@ function M.on_research_finished(event)
       if delta < 0 or delta > 1 then family_failure("unfinished native completion differs from one level") end
       if delta == 1 then
         local offset = record.offset + (record.payable and 1 or 0) - (observation.included and 1 or 0)
-        if not integer(offset) or math.abs(offset) >= UINT32_MAX then family_failure("unfinished credit exceeds native levels") end
+        if not valid_carrier_offset(offset) then family_failure("unfinished credit exceeds native levels") end
         plans[#plans + 1] = {observation=observation, record=record, offset=offset}
       end
     end

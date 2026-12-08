@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "kind": "stable-anchor-upgrade",
+  "stage": "successor",
+  "target": "f100",
+  "factorio_line": "1.0",
+  "engine": {
+    "version": "1.0.0",
+    "sha256": "E4BB738FA201F3199AB150F9D782C938643CFD7DC5252D56275A4569750D589B"
+  },
+  "settings_mode": "Defaults",
+  "mods": [
+    {
+      "name": "base",
+      "version": "1.0.0",
+      "enabled": true
+    },
+    {
+      "name": "more-infinite-research",
+      "version": "5.0.10059",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-stable-anchor-upgrade",
+      "version": "0.2.0",
+      "enabled": true
+    }
+  ],
+  "archive_sha256": {
+    "more-infinite-research_5.0.10059.zip": "003AB89F9C669FB6F2E7AB897C93EEB56B07EC78E8494719AAE1B9B61695A2D4"
+  },
+  "scope": "Exact private 5.0.59-labelled F100 candidate from a54cf4ae8c6cf59f20b76ff87110fdff40deeaeb (player tree 361e2ab77f0ee20071f4ac0e9e9c9dfd2b3deee4), independent protected actual published 5.0.58 same-engine source. Bind actual fixture archive hash and completed source-save hash before use. Preparation only, no native result or publication claim."
+}

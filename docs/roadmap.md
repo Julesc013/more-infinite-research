@@ -14,23 +14,23 @@ source_of_truth_for:
 
 # MIR5 roadmap
 
-[MIR 5.0.58](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.58) is the first and designated final public stable release of the 5.0 foundation. Its [first-stable acceptance and delivery](progress.md#published-5058-first-stable) and [final foundation designation](progress.md#final-50-foundation-designation-and-next-51) identify the tested editions, preserved saves, clients, performance comparisons, further bounded current .58 witnesses and unchanged distributed bytes. No player release was needed for the intervening documentation, test and tooling work. Keep .58 as the upgrade anchor and regression reference; supported defects can still receive a qualified 5.0 maintenance patch. Select current assignments in [TODO](todo.md#post-stable-work-queue). The [completion plan](implementation/mir5-completion-plan.md) owns the 16 work packages and [progress](progress.md) records results.
+[MIR 5.0.58](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.58) is the first public stable release and current upgrade anchor. Its [first-stable acceptance and delivery](progress.md#published-5058-first-stable) and further bounded current .58 witnesses retain their exact results. The provisional final designation was [reopened after independent audit](progress.md#final-50-release-reopened-after-independent-audit): finish supported remaining 5.0 work, actual issue disposition/closure, documentation and a qualified next/final stable 5.0 release before 5.1. Select current assignments in [TODO](todo.md#post-stable-work-queue). The [completion plan](implementation/mir5-completion-plan.md) owns the 16 work packages and [progress](progress.md) records results.
 
 ## Milestones
 
-Milestones 0–2 established the programme and qualified first stable. The 5.0 foundation review is complete within its declared scope; the next major work is the single compatible 5.1 platform train, using the existing work packages.
+Milestones 0–2 established the programme and qualified first stable. Complete the actual remaining 5.0 foundation work and next final stable release, then the single compatible 5.1 platform train using the existing work packages.
 
 | Train | Purpose | Release target |
 | --- | --- | --- |
-| 5.0.x foundation (completed) | Existing supported preservation, commitments, maintainability and release readiness reconciled; human delivery and unavailable original inputs remain explicitly dispositioned. | Final stable 5.0.58, exact already-qualified release; future qualified maintenance patches only if warranted. |
-| 5.1.x (next) | One compatible platform: shared preservation, declarative families, public infinite-family API/SDK, selected wider interoperability and Library integration. | One integrated first stable minor, with maintenance patches as needed; [concrete first slice](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) reviewed, implementation not yet begun at the foundation boundary. |
+| Remaining 5.0.x foundation | Existing supported preservation, commitments, maintainability, issue closure and final release readiness; resolve the explicitly reopened native gates. | Next qualified final stable 5.0 release, keeping published .58 invariant as the first-stable origin. |
+| 5.1.x (after 5.0) | One compatible platform: shared preservation, declarative families, public infinite-family API/SDK, selected wider interoperability and Library integration. | One integrated first stable minor, with maintenance patches as needed; [concrete first slice](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) reviewed, implementation held until real 5.0 exit. |
 | Later 5.x | Maintain the platform and add independently justified capabilities. | No reserved 5.2, 5.3 or later thematic release. |
 
 Design the trains together and integrate bounded, independently reviewed changes. Do not defer a qualified urgent 5.0 repair until new capabilities are finished.
 
 ### Remainder of 5.0.x
 
-The following finite exit criteria govern the completed foundation designation and any later maintenance correction. The exact result and outstanding human/original-input dispositions are recorded in [progress](progress.md#final-50-foundation-designation-and-next-51); these are not unbounded requirements to reopen all historic or unadmitted combinations before 5.1.
+The following finite exit criteria govern the reopened foundation and final release. The [independent audit](progress.md#final-50-release-reopened-after-independent-audit) names concrete remaining native gates and issue dispositions. These are not unbounded requirements to test every historic or unadmitted combination before 5.1; neither a release label nor new completion wording substitutes for actual evidence.
 
 | Outcome | Work and owner | Evidence to finish |
 | --- | --- | --- |

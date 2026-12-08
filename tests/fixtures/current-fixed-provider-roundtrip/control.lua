@@ -212,7 +212,7 @@ local function complete(state)
 end
 
 script.on_init(function()
-  phase.current(script.active_mods,"preferred")
+  local _,version=phase.current(script.active_mods,"preferred")
   if storage[KEY]~=nil then fail("fresh source unexpectedly has fixture history") end
   local player=game.forces.player
   -- Establish all named laboratory prerequisites before recording the
@@ -231,7 +231,7 @@ script.on_init(function()
   parked.saved_progress=.27
   local lab=game.surfaces[1].create_entity{name="biolab",position={0,0},force=player}
   if not lab or lab.valid==false then fail("could not create native biolab") end
-  local state={stage="preferred",version="0.1.0",completed=false,baseline=bonuses(player),payments={},lab=lab,
+  local state={stage="preferred",version=version,completed=false,baseline=bonuses(player),payments={},lab=lab,
     foreign_index=foreign.index,detached_index=detached.index,player_queue=seed_queue(player,HEAD,TAIL),deadline=game.tick+DEADLINE}
   storage[KEY]=state;start_payment(state,BIOFLUX)
 end)
