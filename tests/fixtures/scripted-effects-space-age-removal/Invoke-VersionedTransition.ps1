@@ -1,4 +1,4 @@
-# One bounded .47 -> .48 native witness. Reuse the existing preparation,
+# One bounded public .47 -> private .58-labelled candidate native witness. Reuse the existing preparation,
 # direct-library lease and native fixture owners; this controller owns only
 # the six named legs and their protected input/result relationships.
 [CmdletBinding()]
@@ -18,9 +18,10 @@ foreach($pin in @($p.pins)){Check-Input $pin}
 foreach($row in @($p.predecessor,$p.candidate,$p.engine,$p.source_fixture.archive,$p.continuation_fixture.archive,$p.source_profile)){Check-Input $row}
 $MIR_MOD='more-infinite-research';$FIXTURE_MOD='mir-fixture-mir5-scripted-effects-space-age-removal';$HELPER_MOD='mir-worker-storage-preparation'
 Require ($p.predecessor.version -ceq '5.0.20047' -and $p.predecessor.sha256 -ceq '0D7607ED3FE3BE0F3E0D0A15AD7754B986CC27B6E9A431E4B81236BFCD76C471' -and
-  $p.candidate.version -ceq '5.0.20048' -and $p.candidate.sha256 -ceq '09AD43197C136D1FB96127F1295C78A6F8F2861A17A35B197AF91109C0E5CC5C') 'wrong public predecessor or frozen successor'
+  $p.candidate.version -ceq '5.0.20058' -and $p.candidate.bytes -eq 1419132 -and
+  $p.candidate.sha256 -ceq '0C1E7E4A50A6589A67E8FA4F21348072F9E2794EC3A049306C558523EECCAD52') 'wrong public predecessor or frozen successor'
 Require ($p.engine.sha256 -ceq 'C9AC91D318BDBCCE5AFAAC30D48F4B71DC38AF257712A5D4D4C4FEB625737198') 'wrong observed headless engine'
-Require ($p.source_fixture.archive.version -ceq '0.1.4' -and $p.continuation_fixture.archive.version -ceq '0.1.5') 'wrong fixture versions'
+Require ($p.source_fixture.archive.version -ceq '0.1.6' -and $p.continuation_fixture.archive.version -ceq '0.1.7') 'wrong fixture versions'
 foreach($row in @($p.predecessor,$p.candidate)){Require ([IO.Path]::GetFileName($row.path) -ceq ($MIR_MOD+'_'+$row.version+'.zip')) 'MIR archive name differs'}
 . (Join-Path $p.repo 'tools/lib/compatibility/LibraryActivation.ps1')
 foreach($fixture in @($p.source_fixture,$p.continuation_fixture)){
@@ -35,19 +36,40 @@ foreach($fixture in @($p.source_fixture,$p.continuation_fixture)){
 }
 foreach($name in @('control.lua','data-final-fixes.lua')){Require ((Sha (Join-Path $p.source_fixture.source $name)) -ceq (Sha (Join-Path $p.continuation_fixture.source $name))) 'continuation actor or data changed'}
 $template=Get-Content -LiteralPath $p.source_profile.path -Raw|ConvertFrom-Json -AsHashtable
-$expected=@{base='2.0.77';'elevated-rails'='2.0.77';quality='2.0.77';'space-age'='2.0.77';$MIR_MOD='5.0.20047';$FIXTURE_MOD='0.1.4'}
+$expected=@{base='2.0.77';'elevated-rails'='2.0.77';quality='2.0.77';'space-age'='2.0.77';$MIR_MOD='5.0.20047';$FIXTURE_MOD='0.1.6'}
 Require ($template.settings_mode -ceq 'Defaults' -and $template.engine.version -ceq '2.0.77' -and $template.engine.sha256 -ceq $p.engine.sha256 -and @($template.mods).Count -eq $expected.Count) 'source profile identity differs'
 foreach($row in $template.mods){Require ($expected.ContainsKey($row.name) -and $row.enabled -eq $true -and $row.version -ceq $expected[$row.name]) 'source selection differs';$expected.Remove($row.name)}
 Require ($expected.Count -eq 0 -and $template.archive_sha256.Count -eq 2 -and $template.archive_sha256[[IO.Path]::GetFileName($p.predecessor.path)] -ceq $p.predecessor.sha256 -and $template.archive_sha256[[IO.Path]::GetFileName($p.source_fixture.archive.path)] -ceq $p.source_fixture.archive.sha256) 'source archive declarations differ'
 $groups=@{lease=@('source','target','helper-free','paid-source','paid-target');legs=@('source','absence','return','helper-free','paid-source','opposition');preparation=@('positive','paid')}
+function Assert-ResultLayout([string]$resultPath,[string[]]$dataPaths,[bool]$execution){
+  Require ([IO.Path]::IsPathFullyQualified($resultPath) -and [IO.Path]::GetFullPath($resultPath) -ceq $resultPath -and
+    [IO.Path]::GetFileName($resultPath) -ceq 'result.json') 'aggregate result path differs'
+  $job=[IO.Path]::GetDirectoryName($resultPath)
+  Require ([IO.Path]::GetFileName([IO.Path]::GetDirectoryName($job)) -ceq 'native-dispatch-results') 'aggregate result is outside dispatcher job layout'
+  $data=Join-Path $job 'data'
+  Require (-not (Test-Path -LiteralPath $resultPath) -and -not (Test-Path -LiteralPath $data)) 'prior aggregate result or data root already exists'
+  if($execution -or (Test-Path -LiteralPath $job)){
+    Require (Test-Path -LiteralPath $job -PathType Container) 'launcher did not create aggregate result parent'
+    $jobItem=Get-Item -LiteralPath $job
+    Require (($jobItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) 'aggregate result parent is a link'
+  }
+  Require ($dataPaths.Count -eq 13) 'aggregate result data-root count differs'
+  foreach($path in $dataPaths){
+    Require ([IO.Path]::IsPathFullyQualified($path) -and [IO.Path]::GetFullPath($path) -ceq $path -and
+      [IO.Path]::GetDirectoryName($path) -ceq $data -and -not (Test-Path -LiteralPath $path)) 'role data root is outside new dispatcher job data layout'
+  }
+}
 $roots=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+$dataPaths=@()
 foreach($group in $groups.Keys){
   Require ($p[$group].Count -eq $groups[$group].Count) 'unexpected job role count'
   foreach($role in $groups[$group]){
     $leg=$p[$group][$role];Require ($null -ne $leg -and $roots.Add($leg.control) -and $roots.Add($leg.data)) 'missing or duplicate job roots'
+    $dataPaths+=@([string]$leg.data)
     Check-Input $leg.storage
   }
 }
+Assert-ResultLayout $p.result $dataPaths (-not $ValidateOnly)
 if($ValidateOnly){return [pscustomobject]@{kind=$p.kind;status='validated-selection-only';packet_sha256=$PacketSha256;native_processes=0;release_qualification=$false}}
 . (Join-Path $p.repo 'tools/lib/validation/NativeProbeResources.ps1')
 . (Join-Path $p.repo 'tools/lib/compatibility/NativeArchiveLease.ps1')
@@ -175,8 +197,8 @@ finally{
   }catch{$failure=if($failure){$failure+' | restoration '+$_.Exception.Message}else{$_.Exception.Message}}
   $status=if($failure){'failed'}else{'passed'}
   $result=[ordered]@{kind='MIRVersionedFixedCreditTransitionResultV1';status=$status;packet_sha256=$PacketSha256;failure=$failure;completed=$completed;preparation=$prepared;opposition=$opposition;archive_lease_restorations=$receipts;prior_controls=$before;final_controls=$after;storage_observations=$observations}
-  if(Test-Path -LiteralPath $p.lease.source.control -PathType Container){
-    [IO.File]::WriteAllText((Join-Path $p.lease.source.control 'transition-result.json'),($result|ConvertTo-Json -Depth 35)+"`n",[Text.UTF8Encoding]::new($false))
-  }elseif(-not $failure){throw 'completed source lease result root absent'}
+  $body=[Text.UTF8Encoding]::new($false).GetBytes(($result|ConvertTo-Json -Depth 35)+"`n")
+  $stream=[IO.File]::Open($p.result,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+  try{$stream.Write($body,0,$body.Length);$stream.Flush($true)}finally{$stream.Dispose()}
 }
 if($failure){throw $failure}

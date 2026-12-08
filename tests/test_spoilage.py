@@ -120,12 +120,12 @@ class SpoilageTests(unittest.TestCase):
             and s.paid_payment==nil)
         ''')
 
-    def test_versioned_removal_fixture_requires_exact_public_source_and_successor(self):
+    def test_versioned_removal_fixture_requires_exact_source_and_candidate_version(self):
         fixture = ROOT / "tests/fixtures/scripted-effects-space-age-removal"
         self.lua.globals().fixture_control = (fixture / "control.lua").read_text(encoding="utf-8")
         self.lua.execute(r'''
           local MIR,FIXTURE,SA="more-infinite-research","mir-fixture-mir5-scripted-effects-space-age-removal","space-age"
-          local SOURCE,TARGET,FIRST,NEXT="5.0.20047","5.0.20048","0.1.4","0.1.5"
+          local SOURCE,TARGET,FIRST,NEXT="5.0.20047","5.0.20058","0.1.6","0.1.7"
           local callbacks={};defines={events={on_research_finished=1,on_tick=2}}
           script={on_init=function(f)callbacks.init=f end,on_load=function()end,
             on_configuration_changed=function(f)callbacks.config=f end,on_event=function()end}
@@ -146,6 +146,7 @@ class SpoilageTests(unittest.TestCase):
           assert(s and s.mir_version==SOURCE and s.fixture_version==FIRST)
           storage={};active(TARGET,FIRST,true);assert(not pcall(callbacks.init));assert(next(storage)==nil)
           storage={};active(SOURCE,NEXT,true);assert(not pcall(callbacks.init));assert(next(storage)==nil)
+          storage={};active(SOURCE,"0.1.4",true);assert(not pcall(callbacks.init));assert(next(storage)==nil)
           s.phase="source-complete";active(SOURCE,FIRST,true)
           advance(s,{["mir-worker-storage-preparation"]={new_version="0.1.2"}})
           local remove={[SA]={old_version="2.0.77"},[MIR]={old_version=SOURCE,new_version=TARGET}}
@@ -162,12 +163,13 @@ class SpoilageTests(unittest.TestCase):
           refuses({[SA]={old_version="2.0.77"}})
           refuses({[MIR]={old_version=SOURCE,new_version=TARGET}})
           refuses({[SA]={old_version="2.0.77"},[MIR]={old_version="5.0.20046",new_version=TARGET}})
-          refuses({[SA]={old_version="2.0.77"},[MIR]={old_version=SOURCE,new_version="5.0.20049"}})
+          refuses({[SA]={old_version="2.0.77"},[MIR]={old_version=SOURCE,new_version="5.0.20048"}})
           refuses({[SA]={old_version="2.0.77"},[MIR]={old_version=SOURCE,new_version=TARGET},foreign={new_version="1.0.0"}})
           refuses(remove,SOURCE,FIRST)
           refuses(remove,TARGET,NEXT)
           refuses(remove,TARGET,FIRST,"return-complete")
           refuses({[FIXTURE]={old_version=FIRST,new_version=NEXT}},SOURCE,NEXT,"pending")
+          refuses({[FIXTURE]={old_version=FIRST,new_version="0.1.5"}},SOURCE,"0.1.5")
           local paid=state();active(SOURCE,NEXT,true);advance(paid,{[FIXTURE]={old_version=FIRST,new_version=NEXT}})
           assert(paid.mir_version==SOURCE and paid.fixture_version==NEXT)
           -- This checks only the fixture's version binding. Actual invested-row
@@ -182,32 +184,75 @@ class SpoilageTests(unittest.TestCase):
           $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
           $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_CONTROLLER,[ref]$tokens,[ref]$errors)
           if($errors.Count){throw $errors[0].Message}
-          foreach($name in @('Write-Profile','Leg-Args')){
+          foreach($name in @('Write-Profile','Leg-Args','Assert-ResultLayout')){
             $node=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.FunctionDefinitionAst]-and$n.Name-ceq$name},$true))
             if($node.Count-ne1){throw 'controller function missing'};Invoke-Expression $node[0].Extent.Text
           }
           function Require([bool]$v,[string]$m){if(-not$v){throw $m}}
           function Sha([string]$path){(Get-FileHash -LiteralPath $path).Hash}
+          # Read-only admission accepts a not-yet-created job. The dispatcher
+          # launcher creates just its parent, not any of the thirteen data roots.
+          $dispatch=Join-Path $env:MIR_TEST_ROOT 'native-dispatch-results'
+          $job=Join-Path $dispatch 'planned'
+          $resultPath=Join-Path $job 'result.json'
+          $data=Join-Path $job 'data'
+          $paths=@(1..13|ForEach-Object{Join-Path $data ('role-'+$_)})
+          function Layout-Refuses($result,$roles,[bool]$execution){
+            $refused=$false;try{Assert-ResultLayout $result $roles $execution}catch{$refused=$true}
+            Require $refused 'invalid dispatcher result layout admitted'
+          }
+          Assert-ResultLayout $resultPath $paths $false
+          Require (-not(Test-Path -LiteralPath $job)) 'ValidateOnly created result root'
+          Layout-Refuses $resultPath $paths $true
+          Layout-Refuses (Join-Path $job 'other.json') $paths $false
+          Layout-Refuses (Join-Path $env:MIR_TEST_ROOT 'result.json') $paths $false
+          Layout-Refuses $resultPath $paths[0..11] $false
+          Layout-Refuses $resultPath @($paths[0..11]+(Join-Path $job 'outside-data')) $false
+          Layout-Refuses $resultPath @($paths[0..11]+(Join-Path $paths[12] 'nested')) $false
+          [IO.Directory]::CreateDirectory($job)|Out-Null
+          Assert-ResultLayout $resultPath $paths $true
+          [IO.File]::WriteAllText($resultPath,'prior aggregate')
+          Layout-Refuses $resultPath $paths $true
+          Require ((Get-Content -LiteralPath $resultPath -Raw)-ceq'prior aggregate') 'prior aggregate changed'
+          $other=Join-Path $dispatch 'occupied';$otherData=Join-Path $other 'data'
+          [IO.Directory]::CreateDirectory($otherData)|Out-Null
+          Layout-Refuses (Join-Path $other 'result.json') @(1..13|ForEach-Object{Join-Path $otherData ('role-'+$_)}) $true
+          # Actual controller admission, independently pinning the private
+          # candidate rather than trusting its published-version label.
+          $gate=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.CommandAst]-and
+            $n.GetCommandName()-ceq'Require'-and$n.Extent.Text.Contains('wrong public predecessor or frozen successor')},$true))
+          Require ($gate.Count-eq1) 'controller identity gate missing'
+          $p=@{predecessor=@{version='5.0.20047';sha256='0D7607ED3FE3BE0F3E0D0A15AD7754B986CC27B6E9A431E4B81236BFCD76C471'};
+            candidate=@{version='5.0.20058';bytes=1419132;sha256='0C1E7E4A50A6589A67E8FA4F21348072F9E2794EC3A049306C558523EECCAD52'}}
+          Invoke-Expression $gate[0].Extent.Text
+          foreach($opponent in @(
+            @{version='5.0.20058';bytes=1419132;sha256='CBA44848811453E9D38B21BA41A99DD1CF895E518FF407C1CCA344EDE263903E'},
+            @{version='5.0.20048';bytes=1419132;sha256='09AD43197C136D1FB96127F1295C78A6F8F2861A17A35B197AF91109C0E5CC5C'},
+            @{version='5.0.20058';bytes=1419133;sha256='0C1E7E4A50A6589A67E8FA4F21348072F9E2794EC3A049306C558523EECCAD52'})){
+            $p.candidate=$opponent;$refused=$false
+            try{Invoke-Expression $gate[0].Extent.Text}catch{$refused=$_.Exception.Message-ceq'wrong public predecessor or frozen successor'}
+            Require $refused 'wrong candidate identity admitted'
+          }
           $MIR_MOD='more-infinite-research';$FIXTURE_MOD='mir-fixture-mir5-scripted-effects-space-age-removal';$HELPER_MOD='mir-worker-storage-preparation'
           $root=$env:MIR_TEST_ROOT;$sourcePath=Join-Path $root 'source-template.json'
           $source=@{path='more-infinite-research_5.0.20047.zip';version='5.0.20047';sha256=('A'*64)}
-          $target=@{path='more-infinite-research_5.0.20048.zip';version='5.0.20048';sha256=('B'*64)}
-          $first=@{source='fixture-014';archive=@{path=($FIXTURE_MOD+'_0.1.4.zip');version='0.1.4';sha256=('C'*64)}}
-          $next=@{source='fixture-015';archive=@{path=($FIXTURE_MOD+'_0.1.5.zip');version='0.1.5';sha256=('D'*64)}}
+          $target=@{path='more-infinite-research_5.0.20058.zip';version='5.0.20058';sha256=('B'*64)}
+          $first=@{source='fixture-016';archive=@{path=($FIXTURE_MOD+'_0.1.6.zip');version='0.1.6';sha256=('C'*64)}}
+          $next=@{source='fixture-017';archive=@{path=($FIXTURE_MOD+'_0.1.7.zip');version='0.1.7';sha256=('D'*64)}}
           $helper=@{path=($HELPER_MOD+'_0.1.2.zip');sha256=('E'*64)}
           $profile=@{schema=1;kind='scripted-effects-space-age-removal-unbound';target='f200';factorio_line='2.0';settings_mode='Defaults';engine=@{version='2.0.77';sha256=('F'*64)};
-            mods=@(@{name='base';version='2.0.77';enabled=$true},@{name='space-age';version='2.0.77';enabled=$true},@{name=$MIR_MOD;version='5.0.20047';enabled=$true},@{name=$FIXTURE_MOD;version='0.1.4';enabled=$true});
+            mods=@(@{name='base';version='2.0.77';enabled=$true},@{name='space-age';version='2.0.77';enabled=$true},@{name=$MIR_MOD;version='5.0.20047';enabled=$true},@{name=$FIXTURE_MOD;version='0.1.6';enabled=$true});
             archive_sha256=@{($source.path)=$source.sha256;($first.archive.path)=$first.archive.sha256}}
           [IO.File]::WriteAllText($sourcePath,($profile|ConvertTo-Json -Depth 12));$original=Sha $sourcePath
           $p=@{source_profile=@{path=$sourcePath};repo='repo';library='library';engine=@{path='engine'};legs=@{}}
           $save=Join-Path $root 'protected.zip';[IO.File]::WriteAllBytes($save,[byte[]]@(1,2,3));$protected=@{path=$save;sha256=Sha $save}
           $matrix=@(
-            @('source',$source,$first,$null,$true,'5.0.20047','0.1.4','A','C'),
-            @('absence',$target,$first,$helper,$false,'5.0.20048','0.1.4','B','C'),
-            @('return',$target,$first,$helper,$true,'5.0.20048','0.1.4','B','C'),
-            @('helper-free',$target,$next,$null,$true,'5.0.20048','0.1.5','B','D'),
-            @('paid-source',$source,$next,$null,$true,'5.0.20047','0.1.5','A','D'),
-            @('opposition',$target,$next,$helper,$false,'5.0.20048','0.1.5','B','D'))
+            @('source',$source,$first,$null,$true,'5.0.20047','0.1.6','A','C'),
+            @('absence',$target,$first,$helper,$false,'5.0.20058','0.1.6','B','C'),
+            @('return',$target,$first,$helper,$true,'5.0.20058','0.1.6','B','C'),
+            @('helper-free',$target,$next,$null,$true,'5.0.20058','0.1.7','B','D'),
+            @('paid-source',$source,$next,$null,$true,'5.0.20047','0.1.7','A','D'),
+            @('opposition',$target,$next,$helper,$false,'5.0.20058','0.1.7','B','D'))
           foreach($case in $matrix){
             $role,$archive,$fixture,$h,$sa,$mirVersion,$fixtureVersion,$mirHash,$fixtureHash=$case
             $path=Write-Profile $role $archive $fixture $h $sa $root
