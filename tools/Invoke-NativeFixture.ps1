@@ -133,6 +133,12 @@ function Get-FixtureSettingsArguments([Collections.IDictionary]$ProfileDefinitio
   $paidLab = $ProfileDefinition['engine'] -is [Collections.IDictionary] -and (
     ($Case -ceq 'f210-rails-optin-lab-paid' -and $ProfileDefinition['engine']['version'] -ceq '2.1.24') -or
     ($Case -ceq 'native-owner-fallback-paid-transition' -and $ProfileDefinition['engine']['version'] -ceq '2.1.23'))
+  # The prepared removal owns a protected original save and recovered startup
+  # values. Defaults are not evidence of unchanged settings on this route.
+  $fixedRemovalProtected = -not $RestrictedMode -and $InputSave -and $Case -ceq 'scripted-effects-space-age-removal' -and
+    $ProfileDefinition['kind'] -ceq 'scripted-effects-space-age-removal-protected' -and $ProfileDefinition['schema'] -eq 1 -and
+    $ProfileDefinition['target'] -ceq 'f200' -and $ProfileDefinition['factorio_line'] -ceq '2.0' -and
+    $ProfileDefinition['engine'] -is [Collections.IDictionary] -and $ProfileDefinition['engine']['version'] -ceq '2.0.77'
   $landmarkMir1=@{
     f100=@{factorio_line='1.0';mir_version='1.8.9';settings_sha256='8AF41CF85508178523F96D375267FCF1188AE2ADC20D084676B942B270F62707';header='010000000000000000';archive_sha256='F9A7C245A12763362FB4A838FD9560C3AFE29FE0166E7E575617A26CB7F8B51A'}
     f110=@{factorio_line='1.1';mir_version='1.9.9';settings_sha256='48C07B22C82A8A646F4CB1F42BE8BC181A9891D75BD5F55593EF0AF0C097F3F9';header='010001006E00000000';archive_sha256='E250F85BE20DE647112F7D2F96209CEA00774AEE7DCADE262291F1123B2F6843'}
@@ -153,13 +159,13 @@ function Get-FixtureSettingsArguments([Collections.IDictionary]$ProfileDefinitio
     [string]$ProfileDefinition.settings_sha256 -ceq '3FC40AC0F02C27D936081864BBBFA685F5068E898D674CBFB632BB0F1A2D999A' -and
     $ProfileDefinition.archive_sha256 -is [Collections.IDictionary] -and
     [string]$ProfileDefinition.archive_sha256['more-infinite-research_5.0.21053.zip'] -ceq '8A4C6EE3E6C5EAB3F4AB41096B85D31D311F6080C9573372E6C72FC5885E3684'
-  Assert-Fixture ((-not $RestrictedMode -and [string]$ProfileDefinition.target -ceq 'f210' -and ($finiteSpeedSave -or $paidLab)) -or $landmarkSource -or $landmarkF110F210) 'file settings require an admitted fixture case'
+  Assert-Fixture ((-not $RestrictedMode -and [string]$ProfileDefinition.target -ceq 'f210' -and ($finiteSpeedSave -or $paidLab)) -or $fixedRemovalProtected -or $landmarkSource -or $landmarkF110F210) 'file settings require an admitted fixture case'
   Assert-Fixture ($Path -and $Sha256 -cmatch '^[A-Fa-f0-9]{64}$' -and $mode -ceq 'File' -and $ProfileDefinition.Contains('settings_sha256') -and [string]$ProfileDefinition.settings_sha256 -ceq $Sha256.ToUpperInvariant()) 'file settings profile/path/hash declaration differs'
   $resolved=(Resolve-Path -LiteralPath $Path).Path
   Assert-Fixture ((Test-Path -LiteralPath $resolved -PathType Leaf) -and (Get-FixtureSha $resolved) -ceq $Sha256.ToUpperInvariant()) 'file settings hash differs'
   Assert-Fixture ((Get-Item -LiteralPath $resolved).Length -le 4MB) 'file settings exceed the control-file budget'
   $bytes=[IO.File]::ReadAllBytes($resolved)
-  $expectedHeader=if($landmarkSource){[string]$landmarkExpected.header}elseif($landmarkF110F210){'020001001A00000000'}else{'020001001700000000'}
+  $expectedHeader=if($landmarkSource){[string]$landmarkExpected.header}elseif($landmarkF110F210){'020001001A00000000'}elseif($fixedRemovalProtected){'020000004D00000000'}else{'020001001700000000'}
   Assert-Fixture ($bytes.Length -ge 9 -and [Convert]::ToHexString($bytes[0..8]) -ceq $expectedHeader) 'file settings header differs'
   return @{SettingsMode='File';SettingsPath=$resolved;SettingsSha256=$Sha256.ToUpperInvariant()}
 }
