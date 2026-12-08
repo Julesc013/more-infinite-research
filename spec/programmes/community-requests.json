@@ -449,11 +449,14 @@
         ],
         "evidence": [
           "spec/evidence/library-multiplayer-current-chain.json",
-          "spec/evidence/library-multiplayer-availability-native-chain.json"
+          "spec/evidence/library-multiplayer-availability-native-chain.json",
+          "docs/progress.md#post-stable-library-request-reconciliation"
         ],
         "limitations": [
-          "Native Library evidence is recorded at its original identity; final-package qualification remains open."
-        ]
+          "First-stable acceptance is complete for reviewed named profiles; original native execution versions are retained.",
+          "Exact simultaneous All/Finite/Infinite choices and a queued row hidden by a personal filter require an explicit receipt; distinct queries alone do not establish those predicates."
+        ],
+        "stable_reconciliation": "Published .38 F210 Base-only saved-view replay on Factorio 2.1.24 retained distinct queries, selections and layouts through rejoin and cold restart with three unchanged force frames. Published .48 F210 protected worker replay retained the ordered paid queue through two clients and two cold loads."
       },
       "qualification": [
         "spec/programmes/evidence/community-2026-09-06/browser-2.1.json",
@@ -499,11 +502,14 @@
         ],
         "evidence": [
           "spec/evidence/library-multiplayer-current-chain.json",
-          "spec/evidence/library-multiplayer-availability-native-chain.json"
+          "spec/evidence/library-multiplayer-availability-native-chain.json",
+          "docs/progress.md#post-stable-library-request-reconciliation"
         ],
         "limitations": [
-          "Native Library evidence is recorded at its original identity; final-package qualification remains open."
-        ]
+          "First-stable acceptance is complete for reviewed named profiles; original native execution versions are retained.",
+          "Retain finite-cap/native/other-mod classification and no-name-heuristic controls; the cited physical filter/search results do not individually establish every classification or arbitrary mod coverage."
+        ],
+        "stable_reconciliation": "Published .33 F210 bilingual filtering/selection/scrolling was accepted in #1768; .56 F210 2.1.24 English physical search/count/empty-state and Portuguese recipe-filter/resize cases passed. .56 Library, presentation, locale and settings files are unchanged in .58."
       },
       "qualification": [
         "spec/programmes/evidence/community-2026-09-06/browser-2.1.json",
@@ -550,11 +556,14 @@
         ],
         "evidence": [
           "spec/evidence/library-multiplayer-current-chain.json",
-          "spec/evidence/library-multiplayer-availability-native-chain.json"
+          "spec/evidence/library-multiplayer-availability-native-chain.json",
+          "docs/progress.md#post-stable-library-request-reconciliation"
         ],
         "limitations": [
-          "Native Library evidence is recorded at its original identity; final-package qualification remains open."
-        ]
+          "First-stable acceptance is complete for reviewed named profiles; original native execution versions are retained.",
+          "The covered queue is Factorio native research in the retained worker-fixture profile, not a demonstrated third-party queue mod. The exact active-mod roster of the .48 seal is not locally available on Aero. Stable bootstrap registers only open on the Library remote interface; the proposed cooperating-mod query and requested native anchor remain distinct scope to reconcile."
+        ],
+        "stable_reconciliation": "Published .48 F210 2.1.24 protected worker replay observed both clients opening native Research with the ordered paid queue unchanged; 21 clicks, two drags, 50 observations and two cold loads passed. The stable review carries that named scope, not a third-party integration test."
       },
       "qualification": [
         "spec/programmes/evidence/community-2026-09-06/browser-2.1.json",
@@ -601,11 +610,14 @@
         ],
         "evidence": [
           "spec/evidence/library-multiplayer-current-chain.json",
-          "spec/evidence/library-multiplayer-availability-native-chain.json"
+          "spec/evidence/library-multiplayer-availability-native-chain.json",
+          "docs/progress.md#post-stable-library-request-reconciliation"
         ],
         "limitations": [
-          "Native Library evidence is recorded at its original identity; final-package qualification remains open."
-        ]
+          "First-stable acceptance is complete for reviewed named profiles; original native execution versions are retained.",
+          "Retain exact invalid-ID/unsafe-value and multiplayer permission controls; successful exports and selected settings observations alone do not establish every import rejection or editing permission."
+        ],
+        "stable_reconciliation": "Published .38 F210 2.1.24 protected worker tab/export replay verified six export actions, eight role-local files and stable native state; #1768 also records compact import and two cold loads. On .56 F210 2.1.24 English physical Settings search/count/enum and Portuguese narrow/wide row selection passed; .58 consumes unchanged Library, presentation, settings and locale bodies."
       },
       "qualification": [
         "spec/programmes/evidence/community-2026-09-06/browser-2.1.json",
