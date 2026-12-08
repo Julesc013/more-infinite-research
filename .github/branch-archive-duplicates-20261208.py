@@ -86,7 +86,7 @@ def main():
         raise ValueError("Unexpected repository")
     if os.environ.get("GITHUB_REF") != f"refs/heads/{CLEANUP_BRANCH}":
         raise ValueError("Unexpected workflow branch")
-    entries = json.loads(Path(".github/branch-archive-released-20261208.json").read_text())
+    entries = json.loads(Path(".github/branch-archive-duplicates-20261208.json").read_text())
     validate(entries)
     # Preserve this job, its exact manifest and its logs' corresponding source.
     job_sha = os.environ["GITHUB_SHA"]
