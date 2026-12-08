@@ -2,24 +2,73 @@
 
 [![Mod downloads](https://img.shields.io/factorio-mod-portal/dt/more-infinite-research?style=flat-square&label=downloads)](https://mods.factorio.com/mod/more-infinite-research) [![Latest release](https://img.shields.io/github/v/release/julesc013/more-infinite-research?style=flat-square&label=mod%20version)](https://github.com/Julesc013/more-infinite-research/releases/latest) [![Last updated](https://img.shields.io/factorio-mod-portal/last-updated/more-infinite-research?style=flat-square)](https://mods.factorio.com/mod/more-infinite-research) [![Issues](https://img.shields.io/github/issues/Julesc013/more-infinite-research?style=flat-square)](https://github.com/Julesc013/more-infinite-research/issues) [![Validate](https://img.shields.io/github/actions/workflow/status/Julesc013/more-infinite-research/validate.yml?branch=main&style=flat-square&label=validate)](https://github.com/Julesc013/more-infinite-research/actions/workflows/validate.yml)
 
-*Trickle down economics bring productivity gains to all industries.*
+*Economies of scale bring productivity gains to all industries.*
+
+Adds **customizable** repeatable late-game research for **productivity, speed, logistics, combat, player bonuses, robots, spoilage, and cargo logistics**.
+
+It is built for players who want more *long-term scaling for late-game megabases*, long-running Space Age saves, and modded playthroughs without turning the mod into a full content overhaul.
+
+## At a Glance
+
+- Adds many **configurable infinite productivity researches** for vanilla, Space Age, and compatible modded production chains.
+- Adds repeatable player, robot, weapon-speed, cargo-logistics, and selected vanilla technology bonuses.
+- Override **engine limits on recipe productivity**, energy-use, pollution, speed, quality, and recycling, and pipeline extent.
+- Startup **settings let you enable, disable, cap, or rebalance** every generated research.
+- Adds recipes safely into configured vanilla Space Age productivity families instead of creating parallel research.
+- Factorio 2.0+ editions include the Research Library for browsing research, its benefits, the queue, and effective settings.
+
+MIR discovers the active technology, recipe, item, fluid, science-pack, and laboratory environment late in the prototype stage. It creates or adopts research only when ownership, target capability, progression, and safety checks permit it. Unsupported or ambiguous subjects are preserved, omitted, or reported instead of being forced into an invalid technology tree.
+
+## Main Features
+
+*This mod adds* ***repeatable recipe productivity*** *for many things vanilla does not fully cover, including:*
+
+- Plates, gears, sticks, copper cable, circuits, batteries, sulfur, explosives, engines, robot frames, plastic, low density structures, and rocket fuel.
+- Belts, underground belts, splitters, inserters, rails, walls, gates, landfill, artificial soil, molten metals, concrete, furnaces, mining drills, solar panels, and accumulators.
+- Bullets, shotgun shells, cannon shells, artillery shells, railgun ammo, rockets, grenades, cluster grenades, and armor components.
+- Modules, science packs, and compatible modded science packs found in active labs.
+- Space Age materials such as tungsten, lithium, carbon, carbon fiber, ice, holmium, supercapacitors, superconductors, quantum processors, bioflux, bacteria cultivation, and breeding-related recipes.
+
+Most simple productivity researches give `+10%` productivity per level. Larger grouped researches use smaller bonuses for stronger or higher-tier items. Named overhaul material families normally give `+2%`: levels 1–3 first, with a separate level-4 continuation only where later science, ownership, and useful productivity headroom permit it.
+
+Open the **Research Library** with the hideable MIR shortcut or `/mir-research`. Search, sort, filter or personally hide research; inspect benefits, requirements, the queue, effective settings, and diagnostics. Research selection and queue changes use Factorio's native screen, not a separate Library queue editor.
+
+### More Repeatable Bonuses
+
+The mod can add infinite research for:
+
+- Character mining speed, crafting speed, walking speed, inventory slots, logistic trash slots, and reach/build distance.
+- Worker robot battery capacity.
+- Rocket, cannon, flamethrower, electric, and Space Age Tesla weapon shooting speed.
+- Cargo bay unloading distance and cargo landing pad count with Factorio 2.1 and Space Age.
+- Scripted Space Age agricultural growth speed and spoilage preservation, both enabled by default and individually configurable.
+
+### More Vanilla Tech Continuations
+
+Several vanilla technology chains can continue past their normal final level:
+
+- Braking force.
+- Lab research speed.
+- Worker robot storage.
+- Weapon shooting speed.
+- Laser shooting speed.
+- Inserter capacity bonus, enabled by default; review it before loading circuit-sensitive factories.
 
 - Repeatable research for production, logistics, combat, character bonuses and robots, with extra research for Space Age and supported modded production chains.
 - Startup settings let you enable, disable, cap and rebalance research. Optional overrides adjust supported productivity, module, recycling and other native limits.
-- **Pipeline extent (Factorio 2.0/2.1):** the startup multiplier leaves prototypes unchanged at `100%`. The smallest extent among connected fluid boxes limits a network, including its tanks and machines. Other values remain experimental.
+
 - **Weapon research:** faster firing can increase ammunition or energy demand. Firing speed, damage and ammunition productivity have separate research effects.
-- **Downloads and changes:** [GitHub releases](https://github.com/Julesc013/more-infinite-research/releases) · [Mod Portal](https://mods.factorio.com/mod/more-infinite-research) · [Changelog](CHANGELOG.md) · [Upgrade guide](docs/support.md).
-- **Choose your Factorio version:** Factorio 2.1 is the primary target; eight other normal editions cover Factorio 2.0, 1.1, 1.0 and 0.13–0.17. See [minimum versions and features](docs/support.md#mir5-editions). Factorio 0.18 and 0.6–0.12 builds are experimental or best effort.
-- **Before upgrading:** preserve the original save and matching mods/settings, then follow the [upgrade instructions](docs/support.md#first-upgrade). Research erased during the 4.2.1 incident requires the [recovery procedure](docs/support.md#recovery-from-the-421-incident) and an older backup.
-- **Settings sharing:** on Factorio 2.0/2.1, the Library exports full or compact settings as a copyable string or text file. Full profiles are recommended for support; they do not back up other mods, the map or research.
+
+- **Versions:** Factorio 2.1 is the primary target; eight other normal editions cover Factorio 2.0, 1.1, 1.0 and 0.13–0.17. See [minimum versions and features](docs/support.md#mir5-editions). Factorio 0.18 and 0.6–0.12 builds are experimental or best effort.
+- **Upgrading:** preserve the original save and matching mods/settings, then follow the [upgrade instructions](docs/support.md#first-upgrade). Research erased during the 4.2.1 incident requires the [recovery procedure](docs/support.md#recovery-from-the-421-incident) and an older backup.
+- **Settings:** on Factorio 2.0/2.1, the Library exports full or compact settings as a copyable string or text file. Full profiles are recommended for support; they do not back up other mods, the map or research.
 - **Diagnostics:** the Library exports a local support report. Attach Factorio's current log separately for startup or crash problems. Review personal information before sharing; nothing uploads automatically. See [support](SUPPORT.md).
 - **Contributors:** use the [development guide](docs/development.md). Detailed qualification records belong in [developer progress](docs/progress.md).
+- **Downloads:** [GitHub releases](https://github.com/Julesc013/more-infinite-research/releases) · [Mod Portal](https://mods.factorio.com/mod/more-infinite-research) · [Changelog](CHANGELOG.md) · [Upgrade guide](docs/support.md).
 
 ## Contents
 
-**Players:** [Install and upgrade](#install-and-upgrade) · [Player behavior](#player-behavior) · [Research Library](#research-library) · [Research catalog](#research-catalog) · [Startup settings](#startup-settings) · [Troubleshooting](#troubleshooting) · [Save compatibility](#save-compatibility)
-
-**Reference:** [How MIR works](#how-mir-works) · [Cost model](#cost-model) · [Science packs and labs](#science-packs-and-labs) · [Prototype names](#generated-prototype-names) · [Compatibility](#compatibility-specification) · [Repository and branches](#repository-and-branches) · [Developer specification](#developer-specification) · [Validation and releases](#validation-and-release-workflow) · [Documentation map](#documentation-map)
+[Install and upgrade](#install-and-upgrade) · [Player behavior](#player-behavior) · [Research Library](#research-library) · [Research catalog](#research-catalog) · [Startup settings](#startup-settings) · [Troubleshooting](#troubleshooting) · [Save compatibility](#save-compatibility) · [How MIR works](#how-mir-works) · [Cost model](#cost-model) · [Science packs and labs](#science-packs-and-labs) · [Prototype names](#generated-prototype-names) · [Compatibility](#compatibility-specification) · [Repository and branches](#repository-and-branches) · [Developer specification](#developer-specification) · [Validation and releases](#validation-and-release-workflow) · [Documentation map](#documentation-map)
 
 ## Install and upgrade
 
