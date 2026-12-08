@@ -823,6 +823,12 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "first-stable-558-reviewed-library-scope",
+          "evidence": "docs/progress.md#post-stable-library-request-reconciliation",
+          "scope": "First-stable functional acceptance is complete for the named client and settings profiles; .57 F200 symmetric timing passes 32 scored endpoints and six retained-memory checks, bound by the final .58 member comparison. Original timings and client receipts retain their execution identities. This reconciliation supersedes the general pending first-stable Library verdict in earlier records, not specific unresolved predicates or adverse results.",
+          "remaining": "Identify the exact third-party queue-mod selection and applicable interoperability contract before claiming UI-03; reconcile precise request predicates not individually witnessed by the cited profiles. No fresh native result."
+        },
+        {
           "id": "real-host-personal-library-views",
           "source": [
             "source/presentation/library_model.lua",
