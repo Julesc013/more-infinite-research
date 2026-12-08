@@ -66,6 +66,8 @@ The [actual published-package 5.0.48 rolling matrices](progress.md#published-504
 
 The [two-history comparison](progress.md#different-paid-histories-at-the-direct-upgrade-boundary) remains the limit of reconstructing unprepared historical entitlement. The [automated legacy preparation](progress.md#end-to-end-upgrade-from-the-untouched-foundry-save), [prepared-cancellation and helper-free continuation](progress.md#unattended-graphical-foundry-cancellation-and-helper-free-continuation), and [paid Space Exploration worker continuation on 5.0.43](progress.md#historical-space-exploration-worker-payment-on-published-5043) retain their separately verified scope. Keep original unavailable saves and direct legacy refusals open; no new broad Windows prerequisite.
 
+<a id="stable-gate-disposition-for-the-current-player-tree"></a>
+
 ### Gate dispositions recorded during 5.0.47–5.0.56
 
 - **Edition and product scope:** 14 legacy/experimental projections differ from the revised main freeze only in version/changelog; F110's two extra F200-only reader exports are not called in its selected Lua; exact current-dev F200/F210 API physical output passed. Carry earlier minimum-engine evidence only under the explicit consumed-path identity and final versioned freeze.
