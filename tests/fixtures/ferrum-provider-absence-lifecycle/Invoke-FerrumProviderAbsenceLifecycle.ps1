@@ -5,6 +5,13 @@ param([Parameter(Mandatory)][string]$PacketPath,[Parameter(Mandatory)][string]$E
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 function Sha([string]$Path) { (Get-FileHash -LiteralPath $Path).Hash }
+function Assert-UniqueInputPin($Pins,$Consumed) {
+    $count=0
+    foreach ($pin in $Pins) {
+        if ($pin.path -ceq $Consumed.path -and $pin.sha256 -ceq $Consumed.sha256) { $count++ }
+    }
+    if ($count -ne 1) { throw "A consumed input is not uniquely hash-pinned: $($Consumed.path)" }
+}
 if ((Sha $PacketPath) -cne $ExpectedPacketSha256) { throw 'Lifecycle packet differs.' }
 $packet=Get-Content -LiteralPath $PacketPath -Raw | ConvertFrom-Json -AsHashtable
 foreach ($pin in $packet.inputs) {
@@ -47,9 +54,8 @@ if ((Get-Content -LiteralPath $packet.server.path -Raw | ConvertFrom-Json -AsHas
 }
 $seedPins=@(@{path=$packet.protected_original;sha256=$packet.protected_original_sha256},
     @{path=$packet.predecessor;sha256=$packet.predecessor_sha256},$packet.actor,$packet.seed_provenance)
-foreach ($input in @($packet.archive,$packet.current_engine,$packet.fixture,$packet.server) + @($packet.providers) + @($packet.addons) + $seedPins) {
-    $pins=@($packet.inputs | Where-Object { $_.path -ceq $input.path -and $_.sha256 -ceq $input.sha256 })
-    if ($pins.Count -ne 1) { throw 'A consumed input is not uniquely hash-pinned.' }
+foreach ($consumed in @($packet.archive,$packet.current_engine,$packet.fixture,$packet.server) + @($packet.providers) + @($packet.addons) + $seedPins) {
+    Assert-UniqueInputPin $packet.inputs $consumed
 }
 $provenance=Get-Content -LiteralPath $packet.seed_provenance.path -Raw | ConvertFrom-Json -AsHashtable
 if ($provenance.kind -cne 'MIRFerrumAbsenceActorSeedV1' -or
@@ -59,9 +65,7 @@ if ($provenance.kind -cne 'MIRFerrumAbsenceActorSeedV1' -or
     $provenance.actor -cne $packet.actor.path -or
     $provenance.output_sha256 -cne $packet.predecessor_sha256 -or $provenance.actor_sha256 -cne $packet.actor.sha256 -or
     $provenance.member -cne 'provider-outgoing/control.lua') { throw 'The reviewed actor-only seed derivation differs.' }
-if (@($packet.inputs | Where-Object { $_.path -ceq $provenance.source -and $_.sha256 -ceq $provenance.source_sha256 }).Count -ne 1) {
-    throw 'The retained predecessor archive must remain independently hash-pinned.'
-}
+Assert-UniqueInputPin $packet.inputs @{path=$provenance.source;sha256=$provenance.source_sha256}
 $actions=@('untouched','merge','reset')
 $absentModes=@('removal','absence-action','absence-cold')
 if ($Plan) {

@@ -631,6 +631,18 @@ class FerrumProviderAbsenceFixtureControls(unittest.TestCase):
           Require-Refusal {Assert-Payment 'merge' $started $wrong $returned}
         ''', ("Order-FrameValue", "Frame-Key", "Assert-SameMembers", "Assert-Returned", "Assert-Payment"))
 
+    def test_controller_exact_input_pin_does_not_depend_on_pipeline_automatic_input(self):
+        self.run_controller_oracle(r'''
+          $a=@{path='/known/actor.lua';sha256='A'}; $b=@{path='/known/save.zip';sha256='B'}
+          Assert-UniqueInputPin @($a,$b) @{path='/known/save.zip';sha256='B'}
+          foreach($case in @(@{pins=@($a,$b);wanted=@{path='/known/save.zip';sha256='C'}},
+                             @{pins=@($a,$b,$b);wanted=$b})) {
+            $refused=$false
+            try {Assert-UniqueInputPin $case.pins $case.wanted} catch {$refused=$true}
+            if(-not $refused){throw 'Missing or duplicate input pin accepted'}
+          }
+        ''', ("Assert-UniqueInputPin",))
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
