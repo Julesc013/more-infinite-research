@@ -793,6 +793,11 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "exact-5059-prepared-fixed-credit-contribution-lifecycle",
+          "evidence": "docs/progress.md#exact-59-prepared-f200-removal-return-and-paid-opposition",
+          "scope": "Exact public .58 to private .59 F200 2.0.77: source/absence/return/helper-free and paid-source with ten immutable cold reloads; both preparations used the exact recovered startup file. Native fresh return and ordinary spoilage payment preserved baseline and foreign queue; actual six-pack paid opponent refused, with untouched source and prepared copy. Prior .47 changed-startup refusal retained; no arbitrary or paid retirement."
+        },
+        {
           "id": "first-stable-5058-scripted-contribution-scope-reconciliation",
           "evidence": [
             "spec/evidence/scripted-effects-native-chain.json",
@@ -859,7 +864,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Applicable future changed contribution and ownership routes retain actual native physical checks, force lifecycle and opposing paid/nonempty preparation; complete affected supported removal/readdition and external owner cases separately from old B760 and current Ferrum contexts. Large active matched .57→.58 time/memory gate accepted under original thresholds."
+        "Applicable future changed contribution and ownership routes retain actual native physical checks, force lifecycle and opposing paid/nonempty preparation; the exact .59 prepared fixed-credit removal, return, helper-free and paid opposition are now witnessed. Qualify distinct changed supported removal or external-owner routes separately; do not rerun that named case unchanged. Large active matched .57→.58 time/memory gate accepted under original thresholds."
       ]
     },
     {
@@ -868,6 +873,11 @@
       "subject": "Planted-object and repair rate/lifecycle behavior",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "exact-5059-prepared-fixed-credit-contribution-lifecycle",
+          "evidence": "docs/progress.md#exact-59-prepared-f200-removal-return-and-paid-opposition",
+          "scope": "Exact public .58 to private .59 F200 2.0.77: source/absence/return/helper-free and paid-source with ten immutable cold reloads; both preparations used the exact recovered startup file. Native fresh return and ordinary spoilage payment preserved baseline and foreign queue; actual six-pack paid opponent refused, with untouched source and prepared copy. Prior .47 changed-startup refusal retained; no arbitrary or paid retirement."
+        },
         {
           "id": "first-stable-5058-agriculture-repair-active-budget-reconciliation",
           "evidence": [
