@@ -561,7 +561,7 @@
         ],
         "limitations": [
           "First-stable acceptance is complete for reviewed named profiles; original native execution versions are retained.",
-          "The covered queue is Factorio native research in the retained worker-fixture profile, not a demonstrated third-party queue mod. The exact active-mod roster of the .48 seal is not locally available on Aero. Stable bootstrap registers only open on the Library remote interface; the proposed cooperating-mod query and requested native anchor remain distinct scope to reconcile."
+          "The covered queue is Factorio native research in the retained worker-fixture profile, not a demonstrated third-party queue mod. The exact active-mod roster of the .48 seal is not locally available on Aero. Stable bootstrap registers only open on the Library remote interface. PLAT-UI-01/S35 names Ultimate Research Queue for 2.x (UltimateResearchQueue2) as a possible host, not a tested selection; an accepted public extension hook, the proposed cooperating-mod query and requested native anchor remain separate scope."
         ],
         "stable_reconciliation": "Published .48 F210 2.1.24 protected worker replay observed both clients opening native Research with the ordered paid queue unchanged; 21 clicks, two drags, 50 observations and two cold loads passed. The stable review carries that named scope, not a third-party integration test."
       },
