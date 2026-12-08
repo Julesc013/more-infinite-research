@@ -1,7 +1,7 @@
 -- Private exact-version fixture selection, shared by settings/data/runtime.
 local M = {
   fixture = "mir-fixture-f200-current-fixed-provider-roundtrip",
-  mir = "5.0.20058",
+  mir = "5.0.20059",
   setting = "mir-prefer-this-mod-for-competing-techs",
   providers = {
     ["plates-n-circuit-productivity"] = "0.0.2",
@@ -11,10 +11,10 @@ local M = {
   },
 }
 local stages = {
-  ["0.1.0"] = {name="preferred", prefer=true, providers=true},
-  ["0.2.0"] = {name="foreign", prefer=false, providers=true, previous="0.1.0"},
-  ["0.3.0"] = {name="removed", prefer=false, providers=false, previous="0.2.0"},
-  ["0.4.0"] = {name="readded", prefer=false, providers=true, previous="0.3.0"},
+  ["0.5.0"] = {name="preferred", prefer=true, providers=true},
+  ["0.6.0"] = {name="foreign", prefer=false, providers=true, previous="0.5.0"},
+  ["0.7.0"] = {name="removed", prefer=false, providers=false, previous="0.6.0"},
+  ["0.8.0"] = {name="readded", prefer=false, providers=true, previous="0.7.0"},
 }
 
 function M.select(active, expected)

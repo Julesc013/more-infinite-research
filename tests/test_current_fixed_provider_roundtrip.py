@@ -10,14 +10,18 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/current-fixed-provider-roundtrip"
 FACTS = ROOT / "tests/fixtures/competing-fixed-f200-sa-captured-facts.json"
 NAME = "mir-fixture-f200-current-fixed-provider-roundtrip"
-MIR = "5.0.20058"
+MIR = "5.0.20059"
+ENGINE_SHA = "C9AC91D318BDBCCE5AFAAC30D48F4B71DC38AF257712A5D4D4C4FEB625737198"
+MIR_SHA = "7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B"
+OBSERVER = "mir-fixture-mir5-active-mods-observer"
+OBSERVER_SHA = "723D1E7721449FC26040E5E6629416767BDC20AD79CF8723115846DB662A1F87"
 PROVIDERS = {
     "plates-n-circuit-productivity": "0.0.2", "Science_packs_productivity": "0.0.1",
     "bioflux-productivity": "0.1.0", "fish-productivity": "1.0.0",
 }
 STAGES = {
-    "preferred": ("0.1.0", True, True), "foreign": ("0.2.0", False, True),
-    "removed": ("0.3.0", False, False), "readded": ("0.4.0", False, True),
+    "preferred": ("0.5.0", True, True), "foreign": ("0.6.0", False, True),
+    "removed": ("0.7.0", False, False), "readded": ("0.8.0", False, True),
 }
 BIOFLUX = "recipe-prod-research_bioflux-1"
 BREEDING = "recipe-prod-research_breeding-1"
@@ -116,6 +120,25 @@ end
             for filename in ("settings-updates.lua", "data-final-fixes.lua"):
                 self.assertIn(f'"{stage}"', (candidate / filename).read_text(encoding="utf-8"))
 
+    def test_exact_private_profiles_reuse_prior_provider_and_observer_hashes(self):
+        receipt = json.loads((ROOT / "spec/evidence/competing-owned-provider-roundtrip-5058-native-chain.json").read_text(encoding="utf-8"))
+        self.assertEqual("v5.0.58", receipt["source_release"])
+        self.assertEqual(["0.1.0", "0.2.0", "0.3.0", "0.4.0"], [stage["fixture_version"] for stage in receipt["stages"]])
+        provider_hashes = {f'{row["name"]}_{row["version"]}.zip': row["sha256"] for row in receipt["profile"]["providers"]}
+        self.assertEqual(OBSERVER_SHA, receipt["profile"]["observer_sha256"])
+        self.assertEqual(ENGINE_SHA, receipt["engine"]["sha256"])
+        for stage, (_, _, present) in STAGES.items():
+            profile = json.loads((ROOT / f"tests/profiles/current-fixed-provider-roundtrip-{stage}-f200-2077.json").read_text(encoding="utf-8"))
+            self.assertEqual((profile["schema"], profile["kind"], profile["stage"], profile["target"],
+                              profile["factorio_line"], profile["settings_mode"]),
+                             (1, "current-fixed-provider-roundtrip", stage, "f200", "2.0", "Defaults"))
+            self.assertEqual({"version": "2.0.77", "sha256": ENGINE_SHA}, profile["engine"])
+            self.assertTrue(all(row["enabled"] for row in profile["mods"]))
+            self.assertEqual(len(selected(stage)), len(profile["mods"]))
+            self.assertEqual(selected(stage), {row["name"]: row["version"] for row in profile["mods"]})
+            expected = {f"more-infinite-research_{MIR}.zip": MIR_SHA, f"{OBSERVER}_0.1.0.zip": OBSERVER_SHA}
+            self.assertEqual(expected | (provider_hashes if present else {}), profile["archive_sha256"])
+
     def test_preflight_exact_current_retirement_before_acceleration(self):
         for stage, (_, prefer, present) in STAGES.items():
             with self.subTest(stage=stage):
@@ -144,9 +167,13 @@ end
             self.assertEqual("8000*2^(L-1)", result["raw"]["technology"][BIOFLUX]["unit"]["count_formula"])
         mods = selected("removed"); mods["fish-productivity"] = "1.0.0"
         self.assertFalse(self.invoke_data("removed", mods=mods)["ok"])
+        mods = selected("preferred"); mods["more-infinite-research"] = "5.0.20058"
+        self.assertFalse(self.invoke_data("preferred", mods=mods)["ok"])
+        mods = selected("preferred"); mods[NAME] = "0.1.0"
+        self.assertFalse(self.invoke_data("preferred", mods=mods)["ok"])
 
     def test_exact_provider_events_and_no_unrelated_change(self):
-        for stage, previous in (("foreign", "0.1.0"), ("removed", "0.2.0"), ("readded", "0.3.0")):
+        for stage, previous in (("foreign", "0.5.0"), ("removed", "0.6.0"), ("readded", "0.7.0")):
             version, prefer, _ = STAGES[stage]
             changes = {NAME: {"old_version": previous, "new_version": version}}
             if stage == "removed":
@@ -157,7 +184,9 @@ end
             check = self.lua.eval("check_event")
             args = (str(FIXTURE), lua_value(self.lua, selected(stage)), prefer, stage)
             self.assertTrue(check(*args, lua_value(self.lua, event))[0])
-            wrong = deepcopy(event); wrong["mod_changes"]["more-infinite-research"] = {"old_version": "5.0.20057", "new_version": MIR}
+            wrong = deepcopy(event); wrong["mod_changes"]["more-infinite-research"] = {"old_version": "5.0.20058", "new_version": MIR}
+            self.assertFalse(check(*args, lua_value(self.lua, wrong))[0])
+            wrong = deepcopy(event); wrong["mod_changes"][NAME]["old_version"] = "0.4.0"
             self.assertFalse(check(*args, lua_value(self.lua, wrong))[0])
             wrong = deepcopy(event)
             if stage == "foreign":
