@@ -12,7 +12,7 @@ import subprocess
 import zipfile
 
 
-ID = "mir558-library-mode-jules-r01"
+ID = "mir558-library-mode-jules-r02"
 SEAL = Path("/mnt/files/mir5-native/mir533-f210-views-jules-r01/verified-published-library-views.zip")
 SEAL_SHA = "46C2E464A0CA068CD8A8B5F5DF2795489A93F97D6B81274314DCDD56BE5F2A0C"
 RUNNER = Path("/home/jules/.local/state/mir/qualification/mir523-editor-cold-r02/checkout")
@@ -110,10 +110,11 @@ def main():
         "display_module_sha256": old["display_module_sha256"], "window_module_sha256": old["window_module_sha256"], **reused}
     for key, name in (("actor", "Run-LibraryMode.py"), ("retained_actor", "Run-ImportedPersonalViews.py"),
                       ("retained_binder", "Bind-PersonalViews.py"), ("point_reviewer", "Review-Point.py"),
-                      ("observe_lua", "Observe-Library.lua"), ("save_probe", "Save-Library.lua")):
+                      ("observe_lua", "Observe-Library.lua"), ("save_probe", "Save-Library.lua"),
+                      ("confirm_console", "Confirm-LibraryConsole.ps1")):
         packet[key] = pin(root / name)
     packet["pins"] = list({row["path"]: row for row in [*reused.values(), *archives, profile, storage, seed, receipt,
-        *(packet[k] for k in ("actor", "retained_actor", "retained_binder", "point_reviewer", "observe_lua", "save_probe"))]}.values())
+        *(packet[k] for k in ("actor", "retained_actor", "retained_binder", "point_reviewer", "observe_lua", "save_probe", "confirm_console"))]}.values())
     packet_pin = write(root / "packet.json", packet)
     exit_recorder = RUNNER / "tools/commands/workspace/Record-MIRGunmetalNativeExit.sh"
     launcher = root / "Launch-Transient.sh"

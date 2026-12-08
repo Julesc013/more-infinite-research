@@ -1,4 +1,4 @@
--- Read-only loopback observer executed by the retained graphical owner.
+--[[Read-only loopback observer executed by the retained graphical owner.]]
 local GEAR = "recipe-prod-research_gears-1"
 local force = assert(game.forces.player)
 local gear = assert(force.technologies[GEAR])

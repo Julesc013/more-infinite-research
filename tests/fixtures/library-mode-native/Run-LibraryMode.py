@@ -19,6 +19,8 @@ ENGINE = "1CD21159CB48B92C7258407ECD9D52CFE900F276A52D4DDA9577DCDB27AFC0CF"
 STEPS = tuple(f"{role}-{phase}" for role in ("en", "de")
               for phase in ("intro", "library", "focus", "query", "mode-open", "mode-choice")) + ("en-restart", "de-restart")
 STATUS = "observed-exact-5058-two-client-mode-cold-host"
+CONSOLE_WARNING = "Using Lua console commands will disable achievements. Please repeat the command to proceed."
+CONSOLE_READY = "MIR558-LIBRARY-MODE-CONSOLE-READY"
 
 
 def load_retained(path):
@@ -90,8 +92,29 @@ def scenario(m):
                 require(world == self.world, "native availability or queue changed during presentation")
             return frame
 
+        def confirm_console(self, generation):
+            # Only the disposable fixture's own loopback server. Preserve the
+            # actual receipt, including the warning/replay when it is required.
+            env = dict(__import__('os').environ, MIR_LIBRARY_TEST_RCON=self.test_password)
+            raw = self.command(["/usr/bin/pwsh", "-NoProfile", "-NonInteractive", "-File",
+                m.pin(self.p["confirm_console"]), "-RconHelper", m.pin(self.p["rcon_helper"]),
+                "-Port", str(m.RCON_PORT)], env)
+            receipt = json.loads(raw)
+            m.write(self.root / f"console-{generation}-confirmation.json", receipt)
+            commands = receipt["commands"]
+            require(receipt["closed"] and receipt["loopback_only"] and all(c["succeeded"] for c in receipt["cleanup_facts"])
+                    and receipt["command_attempts"] == len(commands) in (1, 2)
+                    and all(c["complete"] for c in commands), "console confirmation protocol differs")
+            if len(commands) == 2:
+                require(commands[0]["response"]["payload_text"].strip() == CONSOLE_WARNING
+                        and commands[0]["command_sha256"] == commands[1]["command_sha256"], "unapproved console replay")
+            require(commands[-1]["response"]["payload_text"].strip() == CONSOLE_READY, "console confirmation refused")
+
         def joined(self, role):
-            return self.wait(lambda: self.observe()["clients"].get(role), f"{role} joined", 55)
+            def observed():
+                clients = self.observe()["clients"]
+                return clients.get(role) if isinstance(clients, dict) else False
+            return self.wait(observed, f"{role} joined", 55)
 
         def pair(self):
             f = self.observe()
@@ -141,6 +164,7 @@ def scenario(m):
         def prove(self):
             self.test_password = secrets.token_hex(24)
             self.start_native()
+            self.confirm_console("initial")
             initial_server, = [child for child, label, _, _ in self.children if label == "server"]
             for role in ("en", "de"):
                 self.joined(role)
@@ -208,6 +232,7 @@ def scenario(m):
             require(server.pid != initial_server.pid, "server identity reused")
             log = self.server_write / "factorio-current.log"
             self.wait(lambda: log.exists() and "Hosting game" in log.read_text(encoding="utf8"), "cold host", 35)
+            self.confirm_console("restart")
             replacements = {role: m.start_replacement(self, role, "restart") for role in ("en", "de")}
             for role, mode in (("en", 2), ("de", 3)):
                 self.joined(role)
