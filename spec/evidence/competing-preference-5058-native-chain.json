@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "kind": "MIRCompetingRetirementReplayNativeChainV1",
+  "status": "passed-exact-selected-native-route",
+  "date_local": "2026-12-09",
+  "source_release": "v5.0.58",
+  "player_tree": "3d54930147743774fb78873898c1ed607c9f857a",
+  "archive": {
+    "name": "more-infinite-research_5.0.20058.zip",
+    "sha256": "CBA44848811453E9D38B21BA41A99DD1CF895E518FF407C1CCA344EDE263903E",
+    "locator": "/mnt/files/mir5-native/mir558-first-stable-freeze-r01/frozen/more-infinite-research_5.0.20058.zip"
+  },
+  "engine": {
+    "version": "2.0.77",
+    "platform": "linux64-headless",
+    "sha256": "C9AC91D318BDBCCE5AFAAC30D48F4B71DC38AF257712A5D4D4C4FEB625737198"
+  },
+  "profile": {
+    "official_mods": [
+      "base",
+      "elevated-rails",
+      "quality",
+      "space-age"
+    ],
+    "official_version": "2.0.77",
+    "all_four_present_in_every_launch": true,
+    "providers": [
+      {
+        "name": "plates-n-circuit-productivity",
+        "version": "0.0.2",
+        "sha256": "E7CC206A847C24E213A0E51568C5A4B00D399F21FF4E84A3A124347D0FF7119F"
+      },
+      {
+        "name": "Science_packs_productivity",
+        "version": "0.0.1",
+        "sha256": "5E77A37884000B0DEBCD690F3489C4E69EA80DA4A924498940C34FD718AF92EC"
+      },
+      {
+        "name": "bioflux-productivity",
+        "version": "0.1.0",
+        "sha256": "84B3A23218E596A4585AD405F8586E18DCA9C8B493EA77CE8EE90584C180F1AE"
+      },
+      {
+        "name": "fish-productivity",
+        "version": "1.0.0",
+        "sha256": "1B19C53C06A0BF0E9FE40C38C8755F3917B6BEECEBD3355439BD65980C45C1FB"
+      }
+    ],
+    "observer_sha256": "723D1E7721449FC26040E5E6629416767BDC20AD79CF8723115846DB662A1F87"
+  },
+  "inputs": {
+    "prior_published_release": "v5.0.45",
+    "source_capsule": "/mnt/files/mir5-native/mir545-competing-retirement-gunmetal-r01/f200-r03-passed.zip",
+    "source_capsule_sha256": "D1449033C070F677E821C0712559B325836915E02C99F52A0952ECAAE5BF4E83",
+    "source_member": "result/source/write-data/saves/mir5-native-complete.zip",
+    "source_bytes": 905918,
+    "source_sha256": "45B713E69A9BF8D489048F94BF5012653F0FEA7E936DB6A785C2028C3A84531D",
+    "prior_result_sha256": "1CAE3050100C41DB54F30782FD7120C02F1155CDA4F17A1D8683B913B02EF670",
+    "old_controller_sha256": "0FC8288CE08035FFFBFE55CEC0C3D9165161D4FAB0963EFE8946552ECA96E588",
+    "new_controller_sha256": "E6E7FD87508C7DD431555BFA09A9848BA32C546CC28B925723261F1125FD1EF8",
+    "runner_commit": "9e1ac4846b439ce887bc59e9d46b483e569320cd",
+    "overlay_sha256": "A22727039D34BBB48297FDF0210F0ACE3E0BF21298ED1125D8DB2863CA44474B",
+    "overlay_scope": "Only MIR version literal in fixture control.lua, target dependency in info.json and profile pins change. Authored data-final-fixes.lua, settings-updates.lua and phase expectations remain unchanged; actual predecessor not recreated.",
+    "packet_sha256": "68143319D83D98769E98D3D32A481EE4F2FB678ACD12F9ECA673CE82F8C4371D",
+    "policy_sha256": "2F05039A9BEB4712CBD2CDFFA3DB8E0DA2BE7C4D84715FFB4B4E56ADBDE0E60C",
+    "input_pins_verified": 35
+  },
+  "stages": [
+    {
+      "phase": "preferred",
+      "fixture_version": "0.2.1",
+      "fixture_sha256": "6236B0D23F8CC793BE1132B4D6066AB2D497AA452E3C7B10ED90C0CBEE9138B8",
+      "profile_sha256": "13B8E4C965F1AF46E0042823BB4C93FB76E6223A217A078527EDCC1D9ED5C965",
+      "input_sha256": "45B713E69A9BF8D489048F94BF5012653F0FEA7E936DB6A785C2028C3A84531D",
+      "save_bytes": 906283,
+      "save_sha256": "A9FB81902793C6788FD81D54D83255D3B9D9186D7B444E66DF9327E73D936ECC",
+      "result_sha256": "98040741A91C7026AF577B0557BD3C2DACA29992150A3FDD930834F21CADBCA0",
+      "immutable_cold_loads": 2,
+      "earned_and_untouched_enabled": false,
+      "earned_and_untouched_visible": true
+    },
+    {
+      "phase": "released",
+      "fixture_version": "0.3.1",
+      "fixture_sha256": "0A52A6D7B365D6094F81A68A9446F275E6842A0D374577476F27BE53932DB270",
+      "profile_sha256": "A14285B03BDA5BF99FF853AC9617E4B10D5E56E6ECE544DF3BC4675CF7726931",
+      "input_sha256": "A9FB81902793C6788FD81D54D83255D3B9D9186D7B444E66DF9327E73D936ECC",
+      "save_bytes": 905970,
+      "save_sha256": "630B7150BE2A6344325CF03833C6E515F4838072666CAB8CF6B72408335042DC",
+      "result_sha256": "BF630BF4252F859086AD8B250EEBD169ADF0E84CB66B040BECA8126D5E2F521C",
+      "immutable_cold_loads": 2,
+      "earned_and_untouched_enabled": true,
+      "earned_and_untouched_visible": false
+    }
+  ],
+  "observations": {
+    "full_witness_equality": "All 2 initial and 4 cold observations independently match every prior expected dictionary field except the deliberate on_load_read_only flag. Raw log observer verifies exact 11-mod selections in each of six processes.",
+    "prior_actual_lab_completions": 1,
+    "new_lab_completions": 0,
+    "iron_and_copper_before": 0,
+    "iron_and_copper_after": 0.10000000149011612,
+    "earned_next_level": 2,
+    "earned_count": 1,
+    "earned_saved": 0,
+    "untouched_next_level": 1,
+    "untouched_count": 1000,
+    "untouched_saved": 0,
+    "active_queue": [
+      "electric-circuit-productivity",
+      "braking-force-1"
+    ],
+    "active_level": 1,
+    "active_count": 1000,
+    "active_progress": 0.27,
+    "queued_saved": 0,
+    "detached_basic_plate_level": 1,
+    "detached_basic_plate_count": 1,
+    "detached_basic_plate_saved": 0.27,
+    "foreign_pre_disabled_level": 1,
+    "foreign_pre_disabled_count": 1000,
+    "foreign_pre_disabled_saved": 0,
+    "foreign_enabled": false,
+    "foreign_visible": true,
+    "save_members_per_phase": 56,
+    "save_crc_and_level_member_passed": true,
+    "working_save_copies_unchanged": true,
+    "library_restored": true
+  },
+  "dispatch": {
+    "id": "mir558-f200-preference-jules-r01",
+    "dispatch_id": "f3768d9e70e94303983f54567429403d",
+    "invocation": "08afe804219d443b8f7405eb9b9d5de7",
+    "result_sha256": "009776EAA750216C710FEFDA122A47C3018BD1B9CA25398E32C8AF149FB225D3",
+    "terminal_sha256": "FB136B43AF0A5CFCC9505D8509FC5F98C76FCA72D145BD851731D4CF020B27A7",
+    "status": "succeeded",
+    "native_processes": "2 completion-predicate save/marker terminations (exit137) and 4 natural cold exits0; dispatcher natural exit0"
+  },
+  "custody": {
+    "archive": "/mnt/files/mir5-native/mir558-f200-preference-jules-r01/verified-f200-preference-5058-r01.zip",
+    "archive_bytes": 4602848,
+    "archive_sha256": "398256A4EB20A4D3144FCE579F68072875AE191A1DC5A8DFD55964B0CA9A9E2D",
+    "manifest_sha256": "6AA1C38933F89DE5E6ED24A62C8A2D9BA0950C48A3FE13A27CB4DA544A1AFDF2",
+    "members_rehashed": 68,
+    "cleanup_receipt_sha256": "6DCBB76610FE4759644B070EDF082FFA8C6859C51EA90914A76114413D337F0F",
+    "removed_logical_bytes": 5313722,
+    "home_measured_free_delta": 5582848,
+    "external_retained_logical_bytes": 4605987,
+    "external_measured_allocation_delta": 4980736,
+    "retained_dispatcher_originals": "result.json, terminal, policy/request/completion and custody locator under original native-dispatch-results and spool paths. Sealed copies retained for portable readback; no duplicate original historical save source or provider library."
+  },
+  "limitations": [
+    "Actual earlier paid .45 save, preservation replay, no new lab earned on .58.",
+    "All four providers remain installed. This is preference retirement and release, not removal/reinstall or replacement proof.",
+    "Does not authenticate missing historical paid masks, arbitrary competing-mod histories, unadmitted first-entry routes, other engine families or original reporter states."
+  ]
+}
