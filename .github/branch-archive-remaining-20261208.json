@@ -1,0 +1,184 @@
+[
+  {
+    "name": "fix/mir5-worker-paid-preservation-r02",
+    "sha": "765703144972763bc5071b0fd7ef46aea86e3c97",
+    "pr": [
+      2209
+    ]
+  },
+  {
+    "name": "release/mir518-source-aero-r01",
+    "sha": "c661cdf4aaf9a23400220464350a2626595c61e2",
+    "pr": [
+      2119
+    ]
+  },
+  {
+    "name": "docs/mir5-api-preview-continuity-r01",
+    "sha": "35a5205460da093eb92c576af9f14486e6b31f76",
+    "pr": [
+      1557
+    ]
+  },
+  {
+    "name": "docs/mir5-migration-input-applicability-r01",
+    "sha": "ccaddc22be74730740ff92c24285bc94364b89cd",
+    "pr": [
+      1550
+    ]
+  },
+  {
+    "name": "docs/portable-qualification-default-linux-blackglass",
+    "sha": "d37a486ed18e9d552b4f2cee1994648836a67ecb",
+    "pr": [
+      3165
+    ]
+  },
+  {
+    "name": "evidence/mir533-anonymous-delivery",
+    "sha": "95a20e2b794b986356275d316b16bbe882b5137f",
+    "pr": [
+      2871
+    ]
+  },
+  {
+    "name": "fix/library-bounded-settings-preview-aero-r01",
+    "sha": "b2b70684859f56b546028643bb6aead72e74f254",
+    "pr": [
+      1772
+    ]
+  },
+  {
+    "name": "fix/mir421-engine-failure-preservation",
+    "sha": "b32893ba23459f14a18b521687f5403e6f8a435b",
+    "pr": [
+      566
+    ]
+  },
+  {
+    "name": "perf/mir450-owned-qualification-fragments",
+    "sha": "ea462ab50c5b0e4abed864c6bd8ea74309c26bf8",
+    "pr": [
+      673
+    ]
+  },
+  {
+    "name": "release/mir5-0-14-aero-r01",
+    "sha": "7fc8ddb623fc756cdc6ab85a8b7d506f47394779",
+    "pr": [
+      1914
+    ]
+  },
+  {
+    "name": "release/mir5-0-29-recovery-r01",
+    "sha": "f56b773a0d3a3d6aa4f1b4164246f46e12801d0a",
+    "pr": [
+      2539
+    ]
+  },
+  {
+    "name": "release/mir5.0.0-promotion-r01",
+    "sha": "593100f352c8ed6298b0b241c96b04df639321e9",
+    "pr": [
+      1390
+    ]
+  },
+  {
+    "name": "release/mir421-publish-20261009",
+    "sha": "f2a2e789d06a92be78468ffe2d3fcb7479547c31",
+    "pr": [
+      597
+    ]
+  },
+  {
+    "name": "release/mir515-candidate-aero-r01",
+    "sha": "fddaf06e5524f69a73bd8320255ccf076eb86046",
+    "pr": [
+      1968
+    ]
+  },
+  {
+    "name": "release/mir515-selected-candidate-aero-r02",
+    "sha": "dbed31dce668a813166976f5e1a06a9300b3e1a9",
+    "pr": [
+      1971
+    ]
+  },
+  {
+    "name": "release/mir522-r01",
+    "sha": "4714f868f952dd951d39e1fac60569448911a79b",
+    "pr": [
+      2289
+    ]
+  },
+  {
+    "name": "release/mir528-cap-notes-aero-r01",
+    "sha": "3f14f10c396b95d3a1ea2c3995bf108a34566e52",
+    "pr": [
+      2527
+    ]
+  },
+  {
+    "name": "release/mir-5.0.18-beta",
+    "sha": "cfc81a454c787f03cf90b9ebdc08f0b8a7d2e259",
+    "pr": [
+      2249
+    ]
+  },
+  {
+    "name": "release/mir-5.0.23-beta-r01",
+    "sha": "eb8af9c165879400e662287f767b975c35671f9f",
+    "pr": [
+      2299
+    ]
+  },
+  {
+    "name": "release/mir-5.0.23-cap-checked",
+    "sha": "6e9641b3cb2c87b03f3e7af7ba55f10fbd28a3ca",
+    "pr": [
+      2361
+    ]
+  },
+  {
+    "name": "release/mir-5.0.23-main",
+    "sha": "e7c59397df35ca9a1dca2b399cb0f4b740464f18",
+    "pr": [
+      2305
+    ]
+  },
+  {
+    "name": "release/mir-5.0.23-paid-checked",
+    "sha": "e6db40ec48f2afbafcbad7ad7ae7e30a486c289b",
+    "pr": [
+      2372
+    ]
+  },
+  {
+    "name": "release/mir-5.0.25-replacement",
+    "sha": "b6c4aa451e45bb9240e76a97e0ed688673bd7e83",
+    "pr": [
+      2415
+    ]
+  },
+  {
+    "name": "release/mir-5.0.28-r01",
+    "sha": "5f61fd510d404100a2a4128116f0ba9456b570d0",
+    "pr": [
+      2506
+    ]
+  },
+  {
+    "name": "release/mir-5.0.35-candidate",
+    "sha": "eca21be00308a02596a119f79cc914543d7fb80c",
+    "pr": [
+      2907
+    ]
+  },
+  {
+    "name": "release/promote-mir-5.0.31-r01",
+    "sha": "4b562452e28d1a88062af6f893d4066f2081262b",
+    "pr": [
+      2569
+    ]
+  }
+]
