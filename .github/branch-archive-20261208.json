@@ -1,0 +1,1095 @@
+[
+  {
+    "name": "feat/mir5-k2-catalogue-r01",
+    "sha": "18546c3908e9b35d07b3909b4b3661cf25e7de02",
+    "pr": [
+      789
+    ]
+  },
+  {
+    "name": "fix/library-frozen-package-admission",
+    "sha": "b48426026bcff44bf312ac6e61720cbe502d814d",
+    "pr": [
+      2358
+    ]
+  },
+  {
+    "name": "fix/mir5-cap-progress-readback-aero-r01",
+    "sha": "46b71aa3a3c84232daec9dcb8baac54cc025c823",
+    "pr": [
+      2512
+    ]
+  },
+  {
+    "name": "fix/mir5-dispatcher-timer-start-r01",
+    "sha": "a970db5b9e6e07681e1bdbb5b5a48aa2b643f3d6",
+    "pr": [
+      2364
+    ]
+  },
+  {
+    "name": "ops/mir5-linux-multiplayer-write-destinations-aero-r01",
+    "sha": "ad72e9d418602187ae6897badc2716aa049a2644",
+    "pr": [
+      2251
+    ]
+  },
+  {
+    "name": "test/mir5-release-preparation-reuse-aero-r02",
+    "sha": "58574d16358a432b6fdd22409c9c63c6600f9b90",
+    "pr": [
+      1895
+    ]
+  },
+  {
+    "name": "test/mir5-se-cargo-cap10-owner-aero-r01",
+    "sha": "97370c1cfe58083b8e40312bf57329f3028ebfe3",
+    "pr": [
+      2196
+    ]
+  },
+  {
+    "name": "test/mir5-se-cargo-cap10-role-model-aero-r01",
+    "sha": "69bb6aa197534dae1a0d63569ac46130d6806f4a",
+    "pr": [
+      2197
+    ]
+  },
+  {
+    "name": "agent/mir42-progression-batch",
+    "sha": "35cd8b03e897e4e8253dee3a7ea3b56cf167d17b",
+    "pr": [
+      286
+    ]
+  },
+  {
+    "name": "agent/mir450-candidate-identities",
+    "sha": "0690dad99e85b9917c1d44c29f90d9bc3ed8bde1",
+    "pr": [
+      668
+    ]
+  },
+  {
+    "name": "dependabot/github_actions/actions/setup-python-7.1.0",
+    "sha": "3c79aacad3e16cf82266ecf1de50fdc2ba8d8942",
+    "pr": [
+      997
+    ]
+  },
+  {
+    "name": "dependabot/github_actions/actions/upload-artifact-7.0.2",
+    "sha": "9eb80ae76965c31856f954d58ee8b590779a1242",
+    "pr": [
+      627
+    ]
+  },
+  {
+    "name": "docs/final-support-applicability-aero-r01",
+    "sha": "ea81b969fe2800268c2399137d0c2cec7e9dce2b",
+    "pr": [
+      1433
+    ]
+  },
+  {
+    "name": "docs/first-beta-scope-and-copy-r02",
+    "sha": "5a1036084e7e76ba31d980cfdd540d2dc1781b8e",
+    "pr": [
+      1517
+    ]
+  },
+  {
+    "name": "docs/library-use-and-construction-aero-r01",
+    "sha": "8cd1d51f940e10ccdca8acd9b843655bd9d4388b",
+    "pr": [
+      1781
+    ]
+  },
+  {
+    "name": "docs/mir5-aero-cont12-bobplates-wiring-r01",
+    "sha": "43703c0249921e3d20ca08a12f3989e2dd8d8ca0",
+    "pr": [
+      1066
+    ]
+  },
+  {
+    "name": "docs/mir5-hidden-settings-intent-aero-r01",
+    "sha": "031fa04824c0a06d36eb0b3c822cc2a60475fded",
+    "pr": [
+      1676
+    ]
+  },
+  {
+    "name": "docs/mir5-historical-frontier-oracle-map-r01",
+    "sha": "c97e59795521340c7506f808b4943528da8801bd",
+    "pr": [
+      1595
+    ]
+  },
+  {
+    "name": "docs/mir5-imported-upgrade-oracle-intents-r01",
+    "sha": "fd7fc3bb9100a7623f7ed5484a7261afee914c4d",
+    "pr": [
+      1591
+    ]
+  },
+  {
+    "name": "docs/mir5-menu-plan-r21-integration-r01",
+    "sha": "7bd018bbb7c27062e8fff4293e3298136cbd633b",
+    "pr": [
+      968
+    ]
+  },
+  {
+    "name": "docs/mir5-runtime-helper-intents-r01",
+    "sha": "a47b31e17af7462868dc66da19d0a482041b17fa",
+    "pr": [
+      1583
+    ]
+  },
+  {
+    "name": "docs/mir5-sdk-product-annotation-r01",
+    "sha": "9e54f90608d579fa2fde626942daab98262cb2c7",
+    "pr": [
+      1590
+    ]
+  },
+  {
+    "name": "docs/mir5-settings-registry-defaults-intents-r01",
+    "sha": "ba42e4d2ae37670a1bc7dc5470120684dcbc0a8b",
+    "pr": [
+      1600
+    ]
+  },
+  {
+    "name": "docs/mir5-support-display-labels-r01",
+    "sha": "a2d9031e1454407b3a33fdafc976a7c3e65a8f9e",
+    "pr": [
+      1592
+    ]
+  },
+  {
+    "name": "docs/mir5-upgrade-specialization-intents-r01",
+    "sha": "95330d5a7d691d9fb98583fd9f68cd7dbb095b1b",
+    "pr": [
+      1587
+    ]
+  },
+  {
+    "name": "docs/mir511-library-fixed-package-proof-aero-r01",
+    "sha": "e660ebbf57755c34fbdb3840b899b334540381a2",
+    "pr": [
+      1843
+    ]
+  },
+  {
+    "name": "docs/mir539-prepared-bridge-applicability",
+    "sha": "96e240746b8a456e4d2608c1019ec4ad92e5454e",
+    "pr": [
+      2987
+    ]
+  },
+  {
+    "name": "docs/mir540-release-handoff-aero-r01",
+    "sha": "c745d5a4b000d043143e2fa65ab65b03bab8b8ea",
+    "pr": [
+      3007
+    ]
+  },
+  {
+    "name": "docs/se-cap12-native-readback-root-r01",
+    "sha": "48d3cdce038ad52d2c83e66ade2bf2d3ed196343",
+    "pr": [
+      2225
+    ]
+  },
+  {
+    "name": "docs/split-windows-foundry-preparation-from-gameplay",
+    "sha": "3f135c9ebdd411702d2597002813942487926e77",
+    "pr": [
+      2820
+    ]
+  },
+  {
+    "name": "feat/mir5-historical-targets-r01",
+    "sha": "ab5a3c75a7076b94ab2712bdf2160d1842fd9efe",
+    "pr": [
+      764
+    ]
+  },
+  {
+    "name": "feat/mir47-construction-upgrade-identity-r01",
+    "sha": "bd94f5ce73982cb34568f2f11820a89c31abd7d6",
+    "pr": [
+      723
+    ]
+  },
+  {
+    "name": "feat/mir47-gi-closed-output-r01",
+    "sha": "0b37a6dfe441e823f8b0b146834d6a416b28cd07",
+    "pr": [
+      724
+    ]
+  },
+  {
+    "name": "feat/mir421-angel-petrochem-materials",
+    "sha": "698f89c1976ea3aced442ff0f3834792827d2957",
+    "pr": [
+      507
+    ]
+  },
+  {
+    "name": "feat/mir421-k2-material-continuations",
+    "sha": "2255cfea89e300dc846fb9d3ecb4a21224a239d7",
+    "pr": [
+      503
+    ]
+  },
+  {
+    "name": "feat/mir421-petrochem-final-inventory",
+    "sha": "30271160e9b5be1ff359a820eabaeb81eb3b025c",
+    "pr": [
+      508
+    ]
+  },
+  {
+    "name": "fix/discovery-worker-uninvested-owner",
+    "sha": "231f0998bd3e82b95b3b8a62ce373761d2cac201",
+    "pr": [
+      2920
+    ]
+  },
+  {
+    "name": "fix/historical-allscience-lab-power-r01",
+    "sha": "7cb451ba5a6d4eeb51aefb58c233fe4ec6b9af0e",
+    "pr": [
+      951
+    ]
+  },
+  {
+    "name": "fix/library-authored-navigation-aero-r01",
+    "sha": "799c7a91e78474978243dd2251d4689faa8d6377",
+    "pr": [
+      1777
+    ]
+  },
+  {
+    "name": "fix/library-authored-presentation-aero-r01",
+    "sha": "dd4f93faeed1bd78193437d98b331e11d4876dcb",
+    "pr": [
+      1774
+    ]
+  },
+  {
+    "name": "fix/library-authored-settings-aero-r01",
+    "sha": "5c1e5889158106d7a9a2c200a8a8ac0217f1b84a",
+    "pr": [
+      1776
+    ]
+  },
+  {
+    "name": "fix/library-availability-disabled-space-age-streams-20261115-r01",
+    "sha": "f92a85a1875a7e961e49d7012a9465e0c2012b3b",
+    "pr": [
+      1949
+    ]
+  },
+  {
+    "name": "fix/library-benefit-presentation-aero-r01",
+    "sha": "848e62a1764150e0595b6063b457475ed6bd1cf6",
+    "pr": [
+      1770
+    ]
+  },
+  {
+    "name": "fix/library-compact-details-aero-r01",
+    "sha": "ca22b68b52814fccd905379d3a4b4a27f2b3354a",
+    "pr": [
+      1778
+    ]
+  },
+  {
+    "name": "fix/library-input-removal-observed-r01",
+    "sha": "a9124000169837578469d532a8da6e93b8e9935d",
+    "pr": [
+      1514
+    ]
+  },
+  {
+    "name": "fix/library-linux-private-resident-sampling",
+    "sha": "88115c0eb2538521b0b3c4d23af7f244db2d81d3",
+    "pr": [
+      2814
+    ]
+  },
+  {
+    "name": "fix/library-retained-authored-integration-aero-r01",
+    "sha": "be56a6a947c3b7d010993cb69531201f84a15654",
+    "pr": [
+      1780
+    ]
+  },
+  {
+    "name": "fix/library-retained-facts-r01",
+    "sha": "e5c7671624a73f5bfd0f97f4d04f1c9049c73a10",
+    "pr": [
+      1775
+    ]
+  },
+  {
+    "name": "fix/library-retained-lists-aero-r01",
+    "sha": "f6e5c5d1f4b6e3de6efcbcc23aa9cc2f50533043",
+    "pr": [
+      1771
+    ]
+  },
+  {
+    "name": "fix/mir5-aero-library-event-refresh-r01",
+    "sha": "91af944dd2b955e28b038f4538c8a11258ebf019",
+    "pr": [
+      805
+    ]
+  },
+  {
+    "name": "fix/mir5-aero-native-save-endpoints-r01",
+    "sha": "a76533af4c32792b4b3fa87df8662a7bff7c8978",
+    "pr": [
+      804
+    ]
+  },
+  {
+    "name": "fix/mir5-aero-planet-discovery-integration-r01",
+    "sha": "e47a0fdf746ce0e7ba237ab97be87172eacd4fb7",
+    "pr": [
+      1241
+    ]
+  },
+  {
+    "name": "fix/mir5-aero-runtime-product-field-r01",
+    "sha": "f76ce5960c405f32e8a97a095a1deb54f88a0e7f",
+    "pr": [
+      799
+    ]
+  },
+  {
+    "name": "fix/mir5-api-generator-rejection-codes-r01",
+    "sha": "08420af7292efe9b8c2b5987920f382d3d03ce88",
+    "pr": [
+      2069
+    ]
+  },
+  {
+    "name": "fix/mir5-availability-compose-aero-r01",
+    "sha": "733a7888339d0f25fa0b80084e0e5524c319277f",
+    "pr": [
+      1976
+    ]
+  },
+  {
+    "name": "fix/mir5-availability-present-family-20261115-r01",
+    "sha": "1b4bd520973e0bb644903db3ddb91eb1c7070bf2",
+    "pr": [
+      1953
+    ]
+  },
+  {
+    "name": "fix/mir5-collected-native-exit-aero-r01",
+    "sha": "5191a6da0fe06e7a10a4839c17715e1510531748",
+    "pr": [
+      2241
+    ]
+  },
+  {
+    "name": "fix/mir5-competing-research-enable-r01",
+    "sha": "4f90d1c096cedbfa4c9b6cbd0904d279e84ffa91",
+    "pr": [
+      2406
+    ]
+  },
+  {
+    "name": "fix/mir5-covered-weapon-research-aero-r01",
+    "sha": "f124025d1e188f0568bc5de72acd33b3c352d82a",
+    "pr": [
+      1670
+    ]
+  },
+  {
+    "name": "fix/mir5-fullcatalogue-lab-script-disable-r01",
+    "sha": "25718a672373c915193e35fd2548e16c1d3f06ff",
+    "pr": [
+      933
+    ]
+  },
+  {
+    "name": "fix/mir5-galore-paid-owner-aero-r01",
+    "sha": "2e0f43f9cc08ca2c413b4b7cdeaef65802e0de6c",
+    "pr": [
+      1672
+    ]
+  },
+  {
+    "name": "fix/mir5-library-discovery-warning-r01",
+    "sha": "e36ecf239414a4bbd8b313b56ddb3376d268a219",
+    "pr": [
+      1569
+    ]
+  },
+  {
+    "name": "fix/mir5-library-f210-session-reader-r01",
+    "sha": "b847a6309b3ad672effc2a79df8461afe4e6e2ed",
+    "pr": [
+      955
+    ]
+  },
+  {
+    "name": "fix/mir5-library-live-benefits-r01",
+    "sha": "5871c67d675ef2fcf41e2143ba51a8dd8cf895db",
+    "pr": [
+      1552
+    ]
+  },
+  {
+    "name": "fix/mir5-library-native-lab-disabled-availability-r01",
+    "sha": "c6c143e8156532518d97140ae837553b8d3565e6",
+    "pr": [
+      1950
+    ]
+  },
+  {
+    "name": "fix/mir5-library-report-options-r01",
+    "sha": "c13b4f4ca4c7dbb33e8b459d5ca9fb3854b48ce2",
+    "pr": [
+      1554
+    ]
+  },
+  {
+    "name": "fix/mir5-library-stable-recipe-id-search-r01",
+    "sha": "bd3294c3efe53a4652cd06d9e715d25d2aca526f",
+    "pr": [
+      1575
+    ]
+  },
+  {
+    "name": "fix/mir5-owned-peer-foreground-already-target-r01",
+    "sha": "7801928f97ddf2f5efe8e7107592f226ea45f8f0",
+    "pr": [
+      1505
+    ]
+  },
+  {
+    "name": "fix/mir5-profile-compose-aero-r01",
+    "sha": "c772666c06a9a6945ca192cfdd2668963380deb0",
+    "pr": [
+      1979
+    ]
+  },
+  {
+    "name": "fix/mir5-required-restoration-catalogue-aero-r01",
+    "sha": "72bd3a726e9875f3f158324fb6edec292a53e74b",
+    "pr": [
+      2107
+    ]
+  },
+  {
+    "name": "fix/mir5-se-mining-drill-manufacturing-aero-r01",
+    "sha": "85bfd47741fe86fbd94216eba4dc9dbabe3e23cd",
+    "pr": [
+      2190
+    ]
+  },
+  {
+    "name": "fix/mir5-settings-profile-metadata-detach-20261115",
+    "sha": "8d0a0668255b4f1b12511637bf82f9b1cf2adb59",
+    "pr": [
+      1952
+    ]
+  },
+  {
+    "name": "fix/mir5-sif-paid-manufacturing-retention-r01",
+    "sha": "0b56ad4888ef818f36b51e30d10eb92306b31103",
+    "pr": [
+      1601
+    ]
+  },
+  {
+    "name": "fix/mir42-programme-written-go",
+    "sha": "8d53e4545a245fde98950fe7e12ad48c9e3d77fd",
+    "pr": [
+      437
+    ]
+  },
+  {
+    "name": "fix/mir42-release-preflight-generated-bindings",
+    "sha": "030fa60638f3efac9ece5c243856e6dc7b823bb4",
+    "pr": [
+      430
+    ]
+  },
+  {
+    "name": "fix/mir42-typed-material-risk",
+    "sha": "d5c094aa6dc93fa4a282694181743851875cb44e",
+    "pr": [
+      433
+    ]
+  },
+  {
+    "name": "fix/mir47-historical-tooling-equivalence-r01",
+    "sha": "4a9dac1ebf010d1b0f8783d604139b97e6dccc61",
+    "pr": [
+      751
+    ]
+  },
+  {
+    "name": "fix/mir421-historical-handcrafting",
+    "sha": "9108e58f1731ae06f85681c68fcd01e7bdbc60e6",
+    "pr": [
+      567
+    ]
+  },
+  {
+    "name": "fix/mir421-historical-input-portability",
+    "sha": "2fa2bf3ee5ae27287d8b5895787a93acf4773e88",
+    "pr": [
+      565
+    ]
+  },
+  {
+    "name": "fix/mir421-historical-science-names",
+    "sha": "3745f29577e5fac0da4febc84639b0401f7d5634",
+    "pr": [
+      568
+    ]
+  },
+  {
+    "name": "fix/mir421-k2-continuation-current-inputs",
+    "sha": "fa82285afe5b8c5f3797780e58019b9dff179b31",
+    "pr": [
+      509
+    ]
+  },
+  {
+    "name": "fix/mir421-maintenance-campaign-inputs",
+    "sha": "971d923fcf9632000754c2cf717737ecd3b7062f",
+    "pr": [
+      488
+    ]
+  },
+  {
+    "name": "fix/mir421-maintenance-criterion-inputs",
+    "sha": "1f593e51bdec90b08c3f8ab0ef5f4ded869fb38c",
+    "pr": [
+      487
+    ]
+  },
+  {
+    "name": "fix/mir421-maintenance-engine-evidence-inputs",
+    "sha": "477de7ff22439dda491754e510e31e4d0f0759a6",
+    "pr": [
+      485
+    ]
+  },
+  {
+    "name": "fix/mir421-maintenance-readiness-inputs",
+    "sha": "8a1060dcb473bbd897460cfeebf3fad0fc297af8",
+    "pr": [
+      489
+    ]
+  },
+  {
+    "name": "fix/mir421-maintenance-release-assets",
+    "sha": "dec3dc14a69ffe575b09f30fc4d24aa9494850bf",
+    "pr": [
+      495
+    ]
+  },
+  {
+    "name": "fix/mir421-maintenance-seal-consumer",
+    "sha": "e1a63502612431401cad4254b30c25fdc86d280f",
+    "pr": [
+      490
+    ]
+  },
+  {
+    "name": "fix/mir421-material-science-frontier",
+    "sha": "06cbc73fa2725174e45830367481958cff2af7ff",
+    "pr": [
+      505
+    ]
+  },
+  {
+    "name": "fix/mir421-optional-dlc-icons",
+    "sha": "10573ba903bfe3fec051626cf1c2b1de26cc713e",
+    "pr": [
+      547
+    ]
+  },
+  {
+    "name": "fix/mir421-shared-test-inputs",
+    "sha": "968545138899139180f181c2c48e3c36c7993e67",
+    "pr": [
+      493
+    ]
+  },
+  {
+    "name": "fix/mir421-tin-browser-shared-inputs",
+    "sha": "6c0dfe99f114159cb5a1c7c761fccc376e7aa8d1",
+    "pr": [
+      504
+    ]
+  },
+  {
+    "name": "fix/mir421-tin-continuation-shared-inputs",
+    "sha": "1c4d4ce543c514d1dd182865171784410fd16462",
+    "pr": [
+      506
+    ]
+  },
+  {
+    "name": "fix/mir421-upgrade-fixture-identity",
+    "sha": "0aaa9ed516468d2b56b6c1e470b9a03ee3c6ff6b",
+    "pr": [
+      594
+    ]
+  },
+  {
+    "name": "fix/mir421-upgrade-fixture-oracle",
+    "sha": "1cc723851d957abb1df20219f0e2938c37cd9724",
+    "pr": [
+      496
+    ]
+  },
+  {
+    "name": "fix/mir421-useful-placeable-output",
+    "sha": "7d7435e37df9e8626f0ebcbb574f1d374cff57f4",
+    "pr": [
+      543
+    ]
+  },
+  {
+    "name": "fix/mir421-zero-output-route-edges",
+    "sha": "b8e5e474141ff43e61ec5791cd32e5f10149bf17",
+    "pr": [
+      542
+    ]
+  },
+  {
+    "name": "fix/mir442-historical-engine-receipt-20261016",
+    "sha": "68a7188b4943b79485a3fcef2091bd8f90ee6081",
+    "pr": [
+      654
+    ]
+  },
+  {
+    "name": "fix/mir442-historical-fresh-version-reader-20261016",
+    "sha": "d21ae032c8614d880d57d2e41df88c2ea2ba13c7",
+    "pr": [
+      657
+    ]
+  },
+  {
+    "name": "fix/mir450-composable-source-scope",
+    "sha": "26e7249dac0118f24cce6c65615e6f0e3dc2bf3e",
+    "pr": [
+      679
+    ]
+  },
+  {
+    "name": "fix/mir450-f015-r24-upgrade",
+    "sha": "46d40bd6e36f59ad2d391bfa738d70c806ca850d",
+    "pr": [
+      675
+    ]
+  },
+  {
+    "name": "fix/mir450-modern-upgrade-fixture-callees",
+    "sha": "b061ce7ca2407a2e7c0ad9e026dbd547db85f154",
+    "pr": [
+      680
+    ]
+  },
+  {
+    "name": "fix/mir450-normal-delivery-bundle",
+    "sha": "75ea2a46b6ce3bbc4a97a19290e71b3b999a8373",
+    "pr": [
+      676
+    ]
+  },
+  {
+    "name": "fix/mir450-r24-all-target-upgrades",
+    "sha": "b6f2636751d6a6447a65f8c9e2e64125921ab54c",
+    "pr": [
+      678
+    ]
+  },
+  {
+    "name": "fix/mir452-normal-evidence-readers",
+    "sha": "d67c771b806009442621dfee5125a79dd6feaac8",
+    "pr": [
+      691
+    ]
+  },
+  {
+    "name": "fix/mir460-bob-aluminium-structural",
+    "sha": "34e7b6ff4d3088977303bdff569f390a05c548bf",
+    "pr": [
+      709
+    ]
+  },
+  {
+    "name": "fix/mir513-library-german-search-r01",
+    "sha": "31a558c5a14cec24fef453f10198b1cd1c5ec43f",
+    "pr": [
+      1888
+    ]
+  },
+  {
+    "name": "fix/mir514-profile-lossless-invalid-values-r01",
+    "sha": "905954ef4a0c6a0efd76d6ab836731154c852acf",
+    "pr": [
+      1955
+    ]
+  },
+  {
+    "name": "fix/mir514-profile-setting-key-fidelity-r01-20261115",
+    "sha": "ca74fc9d5e3cfa7f9988b9f049300bb5ec6891b2",
+    "pr": [
+      1956
+    ]
+  },
+  {
+    "name": "fix/mir514-worker-history-aero-r01",
+    "sha": "8ae83df5ab7a0fe91ec0e64ffe293c6af881329b",
+    "pr": [
+      1913
+    ]
+  },
+  {
+    "name": "fix/mir515-prepared-default-aero-r01",
+    "sha": "be4eb2e9f51d736610fd466fe7ac99852303161f",
+    "pr": [
+      1965
+    ]
+  },
+  {
+    "name": "fix/mir-display-fixture-ready-race-r01",
+    "sha": "464e2ac665434a28b6b3d981e1bce80079628cde",
+    "pr": [
+      2434
+    ]
+  },
+  {
+    "name": "fix/published472-se-recipe-history-r01",
+    "sha": "ba641686aa1515c987718b304a65c40cf981c6da",
+    "pr": [
+      2578
+    ]
+  },
+  {
+    "name": "fix/resource-release-closeout-20261129",
+    "sha": "763195beea748e84c51582effb2149f3dc69d287",
+    "pr": [
+      2574
+    ]
+  },
+  {
+    "name": "fix/restore-historical-assembler-productivity",
+    "sha": "f9eafe4a9bd594ab9cb8f33cc509f13a34ce3782",
+    "pr": [
+      2641
+    ]
+  },
+  {
+    "name": "fix/settings-locale-closure-aero-r01",
+    "sha": "9ca9529c38a4797eac1ee93db364a32c7bed0704",
+    "pr": [
+      1786
+    ]
+  },
+  {
+    "name": "hotfix/mir3-max-level-2.5.11",
+    "sha": "c4ba276d905392142ce10f6794336c420e866de2",
+    "pr": [
+      146
+    ]
+  },
+  {
+    "name": "main-readme",
+    "sha": "687281089d5da32ba4b3a5d0a52f47cd8e9546e2",
+    "pr": [
+      255
+    ]
+  },
+  {
+    "name": "perf/library-runtime-subscriptions-r01",
+    "sha": "b398fc6305e02c57f13d150abf543b16f31c5d92",
+    "pr": [
+      2412
+    ]
+  },
+  {
+    "name": "perf/mir430-deferred-catalog",
+    "sha": "e924c9bb0b180e72823e6ec27b1dca4aa8c677c8",
+    "pr": [
+      636
+    ]
+  },
+  {
+    "name": "perf/mir430-emergency",
+    "sha": "235445385b29e2b1f0b8c65697106a761c2ccadb",
+    "pr": [
+      634
+    ]
+  },
+  {
+    "name": "perf/mir431-provider-fingerprint",
+    "sha": "2c3d7d53a1e259d50daa4e55303c9281499dc6f1",
+    "pr": [
+      643,
+      642
+    ]
+  },
+  {
+    "name": "perf/mir452-compact-preparation",
+    "sha": "ad7cb5a3e5457ea526c58623de56d955351e66c2",
+    "pr": [
+      692
+    ]
+  },
+  {
+    "name": "perf/mir452-deferred-design-binding",
+    "sha": "46660b15719c19f75965e53fe6caf2aba1c51f67",
+    "pr": [
+      690
+    ]
+  },
+  {
+    "name": "perf/mir452-initial-skip-diagnostics",
+    "sha": "b7752e0f16d744eacad3348e36a6dd7d8ca229b6",
+    "pr": [
+      694
+    ]
+  },
+  {
+    "name": "refactor/mir450-owned-catalog-and-cap-path",
+    "sha": "eae156d877d4d2704557da2282e2de08b1494947",
+    "pr": [
+      677
+    ]
+  },
+  {
+    "name": "refactor/mir452-common-qualifier",
+    "sha": "5005484d6093b60639a6e867c9d71cfd5561dacc",
+    "pr": [
+      693
+    ]
+  },
+  {
+    "name": "sync/3.2.10-legacy-alias",
+    "sha": "436221dbf0c544b1fb897080777158aee0116280",
+    "pr": [
+      138
+    ]
+  },
+  {
+    "name": "task/mir5-worker-history-reason-aero-r01",
+    "sha": "75bf99153bb23ef42dcccfdbd9ad290a4ba17887",
+    "pr": [
+      2071
+    ]
+  },
+  {
+    "name": "test/mir5-aero-bob-core-import-r01",
+    "sha": "26155069cacbe256c46211b67a096fcd7bd576e7",
+    "pr": [
+      798
+    ]
+  },
+  {
+    "name": "test/mir5-aero-sif-seven-policy-58f-prep-r01",
+    "sha": "b8dce151dfe788a79d8fa70a2f9b5a6d8ed2d874",
+    "pr": [
+      1199
+    ]
+  },
+  {
+    "name": "test/mir5-agriculture510-ci-aero-r01",
+    "sha": "335ad609b45ae6d884cc20eb0e573d18c1d54498",
+    "pr": [
+      1835
+    ]
+  },
+  {
+    "name": "test/mir5-bootstrap-paid-world-aero-r01",
+    "sha": "d15179976d672afb08c3509bd1e3389ab4ac1e3f",
+    "pr": [
+      2170
+    ]
+  },
+  {
+    "name": "test/mir5-cap-runtime-provenance-r01",
+    "sha": "7f76c9c7e062e0eb5df62e8a5b04a37712d10eae",
+    "pr": [
+      1555
+    ]
+  },
+  {
+    "name": "test/mir5-global-runtime-intents-r01",
+    "sha": "e8684eef60569f9b862e0663aaad99532e7defc0",
+    "pr": [
+      1576
+    ]
+  },
+  {
+    "name": "test/mir5-inactive-artwork-continuity-r01",
+    "sha": "507fa0f4bb603599261784223943aef1bb64f209",
+    "pr": [
+      1571
+    ]
+  },
+  {
+    "name": "test/mir5-library-core-continuity-r01",
+    "sha": "b7a21756ff1f0d4d2d6cdae4ebfc348d6707d14c",
+    "pr": [
+      1564
+    ]
+  },
+  {
+    "name": "test/mir5-library-discovery-continuity-r01",
+    "sha": "0d9a6901d31e89441efabf6710ffe91e64f89923",
+    "pr": [
+      1566
+    ]
+  },
+  {
+    "name": "test/mir5-library-native-chrome-aero-r01",
+    "sha": "ad8cdc918461bcafb5b35c87dc0b28d341fae3c5",
+    "pr": [
+      1861
+    ]
+  },
+  {
+    "name": "test/mir5-library-personal-continuity-r01",
+    "sha": "0726c4691611bbe15dbfd67bef39bbfd28f67053",
+    "pr": [
+      1565
+    ]
+  },
+  {
+    "name": "test/mir5-library-regression-intents-r01",
+    "sha": "a32ddbbd28aae6829ea22ca03c0cb90e03f78828",
+    "pr": [
+      1551
+    ]
+  },
+  {
+    "name": "test/mir5-named-science-replacement-143-r01",
+    "sha": "33857a505d8a956b8a5053da36767141386edc08",
+    "pr": [
+      965
+    ]
+  },
+  {
+    "name": "test/mir5-optional-runtime-intents-r01",
+    "sha": "00a928e22970adaf908ebd51b4eb48cb72ec6fcf",
+    "pr": [
+      1578
+    ]
+  },
+  {
+    "name": "test/mir5-recipe-permission-history-r01",
+    "sha": "53b8c709d4e15d863657ac6d10407a87145d8386",
+    "pr": [
+      1556
+    ]
+  },
+  {
+    "name": "test/mir5-se-cargo-load-lifecycle-aero-r01",
+    "sha": "ccbb2b3c12abebc912b80ce945dd82de9e8fe60e",
+    "pr": [
+      2202
+    ]
+  },
+  {
+    "name": "test/mir5-settings-parse-lifecycle-r01",
+    "sha": "1dbff0f1ae6ac820752eae8d3bbafebcf0a5941e",
+    "pr": [
+      1553
+    ]
+  },
+  {
+    "name": "test/mir5-sif510-retention-binding-aero-r01",
+    "sha": "65179935d274254f85f465d28679390cf87def59",
+    "pr": [
+      1825
+    ]
+  },
+  {
+    "name": "test/mir5-true-nukes-trigger-continuity-r01",
+    "sha": "bf7ea6dcbe3c889f1bae2afd19dbaf17b24fc355",
+    "pr": [
+      1560
+    ]
+  },
+  {
+    "name": "test/mir5-worker-bootstrap-world-aero-r01",
+    "sha": "cc520b867cf616ff0b6c6f9b1e902db75d83dc0e",
+    "pr": [
+      2173
+    ]
+  },
+  {
+    "name": "test/mir5-worker-storage-finite-four-native-aero-r01",
+    "sha": "d96f8b03093b186bc9ad8e808db94442bf45410e",
+    "pr": [
+      2178
+    ]
+  },
+  {
+    "name": "test/mir42-client-proof-20261002",
+    "sha": "688ff4212137b71b3d1b70fe62accbaad6431a51",
+    "pr": [
+      429
+    ]
+  },
+  {
+    "name": "test/mir421-browser-graphics-budget",
+    "sha": "560dbfb38268bce07ae5906993832ffe20e4564a",
+    "pr": [
+      581
+    ]
+  },
+  {
+    "name": "test/mir450-direct-published-422-upgrades",
+    "sha": "85fe62770292bf68f486876de5122732411cad2a",
+    "pr": [
+      681
+    ]
+  },
+  {
+    "name": "test/mir513-steel-profile-aero-r01",
+    "sha": "10daa6b19484f98d9421d98d764be76b1cebe296",
+    "pr": [
+      1904
+    ]
+  },
+  {
+    "name": "test/mir514-library-observers-aero-r01",
+    "sha": "2b5f1d8fc4861ab114d181d296722a83b63817e4",
+    "pr": [
+      1922
+    ]
+  },
+  {
+    "name": "test/native-credit-world-builders-r01",
+    "sha": "9763d84749c0245f5e520ab5ef532f9085de9cfd",
+    "pr": [
+      2167
+    ]
+  },
+  {
+    "name": "tooling/linux-menu-storage-plan",
+    "sha": "ac80ece74b2a4dbd937af0d55b389d883d250b43",
+    "pr": [
+      2834
+    ]
+  }
+]
