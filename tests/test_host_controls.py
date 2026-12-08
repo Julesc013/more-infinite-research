@@ -321,7 +321,7 @@ Delivery evidence: exact delivered remedy and readback at evidence/delivery.json
             git("add", "source", "targets")
             git("commit", "--quiet", "-m", "Protected source")
             base = git("rev-parse", "HEAD")
-            for branch in ("main", "dev", "legacy", "release/4.0"):
+            for branch in ("main", "dev", "legacy"):
                 git("update-ref", "refs/remotes/origin/" + branch, base)
             event_path = repo / "event.json"
             notes_body = "Preserve the Library selection."
@@ -355,6 +355,32 @@ Delivery evidence: exact delivered remedy and readback at evidence/delivery.json
                         self.assertIn(expected, result.stderr)
                     else:
                         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            # The retired release/4.0 ref is deliberately absent. Task release
+            # branches can still be PR heads, not permanent integration bases.
+            for base_ref in ("dev", "legacy", "release/4.0", "release/task"):
+                with self.subTest(base_ref=base_ref):
+                    result = subprocess.run(
+                        ["pwsh", "-NoProfile", "-File", str(script), "-SkipFetch",
+                         "-EventPath", str(event_path)],
+                        cwd=repo, env=dict(os.environ, GITHUB_BASE_REF=base_ref,
+                                           GITHUB_EVENT_NAME="pull_request"),
+                        text=True, capture_output=True, check=False)
+                    if base_ref.startswith("release/"):
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("Pull requests must target main, dev, or legacy", result.stderr)
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            git("update-ref", "-d", "refs/remotes/origin/dev", base)
+            result = subprocess.run(
+                ["pwsh", "-NoProfile", "-File", str(script), "-SkipFetch",
+                 "-EventPath", str(event_path)],
+                cwd=repo, env=dict(os.environ, GITHUB_BASE_REF="legacy",
+                                   GITHUB_EVENT_NAME="pull_request"),
+                text=True, capture_output=True, check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Missing permanent branch origin/dev", result.stderr)
 
     def test_metadata_edits_recheck_the_existing_policy_without_full_host_reruns(self):
         branch = (ROOT / ".github/workflows/branch-policy.yml").read_text(encoding="utf-8")
