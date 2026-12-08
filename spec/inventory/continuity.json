@@ -493,6 +493,19 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "published-5058-ferrum-detached-force-rights-20261209",
+          "source": [
+            "source/runtime/worker_robot_storage.lua",
+            "source/runtime/bootstrap.lua",
+            "source/research/native_research_queue.lua"
+          ],
+          "evidence": [
+            "spec/evidence/ferrum-provider-absence-5058-native-chain.json",
+            "docs/progress.md#post-stable-ferrum-absence-force-lifecycle-on-published-5058"
+          ],
+          "scope": "Actual Factorio2.1.25/F210 v5.0.58 named Ferrum 0.1.5/PlanetsLib2.4.0 profile. One actually paid absent save forked into untouched, merge and reset; destination owner level7/2278 and unrelated Physical level1/price100/progress0 survive; untouched source tier6 .3125/1518 resumed with original rights while ordinary .23000439174322565/1012 remained parked, merged source destroyed without aggregate rights, reset source loses only its native rights. Each exact restored branch paid actual .1875/1012 tier5 remainder 823 each six provider packs, cargo6 to7, preserved level6/1518 follower and 3 absence plus 6 return cold frames. The foreign Physical head is uninvested; other paid-foreign/cap-owner/queue profiles remain separate."
+        },
+        {
           "id": "first-stable-paid-work-and-cap-scope",
           "source": [
             "source/runtime/caps.lua",
@@ -549,7 +562,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Qualify the remaining admitted cap identities and configuration/remove/readd boundaries; do not extrapolate the worker/gear result to untested owners."
+        "Qualify the remaining admitted cap identities and configuration/remove/readd/force-lifecycle boundaries outside the exact now-witnessed F210 .58 Ferrum absence/merge/reset/return and prior scoped worker/gear results. Do not extrapolate to untested owners, paid foreign active-head states or other providers."
       ],
       "runtime_creator_cap_consumption_review": {
         "reviewed_on": "2026-11-02",
@@ -4201,6 +4214,20 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "published-5058-ferrum-absence-preservation-chain-20261209",
+          "source": [
+            "source/runtime/worker_robot_storage.lua",
+            "source/runtime/bootstrap.lua",
+            "source/research/worker_storage_checkpoint.lua"
+          ],
+          "evidence": [
+            "spec/evidence/ferrum-provider-absence-5058-native-chain.json",
+            "docs/progress.md#post-stable-ferrum-absence-force-lifecycle-on-published-5058",
+            "docs/progress.md#ferrum-provider-work-through-force-reset-and-merge"
+          ],
+          "scope": "Exact published .58 F210 stage bound to actual 2.1.25, Ferrum0.1.5 and PlanetsLib2.4.0, original and actor-only diagnostic copy. All 17 native stages and eight saved ZIPs rehashed/CRC; one shared actually paid detached schema-1 absence save (1518 each six packs) forked actual reset, merge and untouched paths; each independently restored branch paid the old tier5 remainder (823 each six provider packs), preserved unchanged destination/other state, and independently cold-reloaded absent and returned saved outputs. No old rights revived for the reset/destroyed force. Retain the distinct earlier after-return lifecycle, r01 zero-native refusal, uninvested unrelated head and exact profile limitations."
+        },
+        {
           "id": "first-stable-5058-migration-preservation-20261208",
           "source": [
             "source/migrations",
@@ -4440,7 +4467,7 @@
       "remaining_implementation": [],
       "remaining_qualification": [
         "Apply MIG-03/MIG-05 and the release-tier matrix to each next concrete candidate: actual same-engine upgrades from the most recent public stable (currently 5.0.58) and every subsequent public release independently on Factorio 1.0, 1.1, 2.0 and 2.1, plus applicable historical-major/cross-engine landmark routes for the named final/first-minor milestones and affected changes. Preserve the nine minimum-edition verdicts, earlier named-route/disposition evidence and all original protected sources/adverse observations; no automatic blanket replay or relabelling of prior results.",
-        "Qualify changed or selected supported ownership/paid-work and overlapping research/effect/recipe-mod coexistence, removal, restoration, force lifecycle and replacement boundaries with actual mod/save/settings inputs, ordinary payment and two cold loads; keep modern braking-creation and Imersite/K2SE assertions within their exact admitted profiles unless further evidence is available. Preserve earned, active/parked and foreign work and disablement; unknown payment/ownership refuses safely. Original reporter configurations, unadmitted removal/readdition and affected early .0/.1 special paths remain separate, not a universal migration guarantee.",
+        "The exact .58 F210 Ferrum detached-absence force lifecycle is now qualified as recorded. Qualify changed or selected supported ownership/paid-work and overlapping research/effect/recipe-mod coexistence, removal, restoration, force lifecycle and replacement boundaries with actual mod/save/settings inputs, ordinary payment and two cold loads; keep modern braking-creation and Imersite/K2SE assertions within their exact admitted profiles unless further evidence is available. Preserve earned, active/parked and foreign work and disablement; unknown payment/ownership refuses safely. Original reporter configurations, unadmitted removal/readdition and affected early .0/.1 special paths remain separate, not a universal migration guarantee. The last-provider-removed during first historical paid-overlap upgrade remains a distinct source/admission and unavailable-original observation; use an actual admitted staged route or exact recovered source, not a bypass of worker preflight.",
         "Under MIG-06/MIG-08 retain published migration filenames and membership, stable record keys/schema/owners, authentic prior-producer terms and exact archived selectors. The compatible minor/patch worker decoder is in .58 with simulated positive and adverse host controls; finish the remaining persisted-record readiness audit, retain explicit refusal or existing safe nonmutation for unknown/future schemas and actual prior-producer evidence, and qualify real minor-crossing cold/configuration/native saves only against the eventual actual package. A host future-version probe is not native minor acceptance."
       ]
     },
@@ -7636,6 +7663,20 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "first-stable-5058-edition-and-delivery-applicability-20261208",
+          "evidence": [
+            "docs/progress.md#published-5058-first-stable",
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance",
+            "docs/progress.md#post-stable-edition-presentation-and-custody-reconciliation",
+            "docs/progress.md#first-stable-qualification-frontier-after-5056",
+            "docs/progress.md#exact-seven-historical-edition-loader-smokes",
+            "docs/progress.md#named-minimum-engine-upgrades-on-published-5033",
+            "spec/targets.md#primary-target-and-earlier-editions",
+            "spec/targets.md#additional-historical-editions"
+          ],
+          "scope": "Exact checked main 60dbbd93b6c5c1657f78b0cbcb57cf3b5379e95a/player tree 3d54930147743774fb78873898c1ed607c9f857a. Nine stable floors: F013 0.13.20, F014 0.14.23, F015 0.15.40, F016 0.16.51, F017 0.17.79, F100 1.0.0, F110 1.1.110, F200 2.0.77, F210 2.1.23. Six named .24 legacy protected 4.7.3 upgrades and .33 F110 retain exact consumed-member applicability; seven exact .57 Base historical minimum fresh-load smokes observe changed locale loading, not migrations. Modern named .51 Base four-arm and .56/.57 actual prepared/profile results retain their identities; exact .58 F210 recent rolling arms separately passed. Final .57/.58 all17 member sets/minima identical, only changelog/info/platform target metadata changed, all ZIP CRC/hashes and two checksum files verified. Release473119169 latest stable, all19 anonymous hashes and exact21-file primary handoff passed. F018 retains its declared0.18.47 experimental/best-effort floor and unverified native load smoke; F006–F012 are separate GitHub-only data/finite subsets. None establishes a tenth stable edition, Portal delivery or native parity; F001–005 unsupported or exact input/loader unverified. Human Portal delivery not inferred."
+        },
+        {
           "id": "modern-target-profile-output",
           "source": [
             "source/compatibility/modern_catalogue.lua",
@@ -7760,9 +7801,9 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Retain the named upgrade and cold-load evidence for all nine supported editions on 5.0.24 and its checked applicability or replay on published 5.0.33. Check any later candidate's consumed input changes. Preserve the experimental F018 metadata and load-smoke limit.",
-        "Extend the exact Factorio 2.0.77 and 2.1.23 Base observations to the remaining admitted profile and state changes. Retain the seven reduced-edition obligations and the original named-route evidence.",
-        "Close the affected named engine/provider/preference and public-beta-to-successor checks under the existing finite migration matrix. Unselected adjacent/DLC/provider axes remain unverified without a support claim, not additional campaigns or passed routes."
+        "Apply TGT-02 through TGT-04 and the release-tier matrix to the next concrete candidate: most recent actual stable (currently5.0.58) and every subsequent public release independently on final/latest Factorio1.0/1.1/2.0/2.1; applicable historical-major/cross-engine landmarks at the named final/first-minor milestones or affected changes. Retain exact accepted native minimums/edition subsets and original execution labels; no broad every-adjacent/DLC Cartesian claim.",
+        "Verify exact future package member inventory, minimum engine, identity/changelog/codec/display labels and anonymous hashes; qualify affected target/engine/provider/setting/client/performance paths only as warranted, reuse unchanged consumed evidence, preserve adverses. F018 retains metadata floor and best-effort actual load smoke if available, not a stable gate; earlier subset/input/loader limits remain under TGT-06.",
+        "Human Portal maintainer reconciles the nine eligible identical qualified GitHub ZIPs (filename/root/info/version/hash). GitHub-only extra packages remain separate. Until public readback, no Portal delivery claim."
       ],
       "version_transition_coverage": {
         "status": "named-routes-closed-at-recorded-inputs-final-candidate-applicability-open",
@@ -8680,6 +8721,21 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "first-stable-5058-player-presentation-continuity-20261208",
+          "evidence": [
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance",
+            "docs/progress.md#published-5058-first-stable",
+            "docs/progress.md#post-stable-edition-presentation-and-custody-reconciliation",
+            "docs/progress.md#dlc-artwork-independence-and-actual-graphical-resource-availability",
+            "docs/progress.md#exact-seven-historical-edition-loader-smokes",
+            "docs/release-notes.md",
+            "docs/upload-text.txt",
+            "docs/support.md",
+            "CHANGELOG.md"
+          ],
+          "scope": "Exact stable all17 archive member/CRC/hash and two checksum verification; only changelog/info/target release metadata differ from exact .57. Retain complete earlier license/thumbnail/authored history records. Original v5.0.58 tagged notes/upload agree and exact primary21 handoff; preserve the separate checked subsequent notes revision without changing tagged history. Master changelog .58 no gameplay change from .57; guidance retains edition minima/limits and original-save preparation. 50 locales × 594 English keys, 20 packaged startup settings projections, independent .57 all-nine locale/settings comparison, actual .56 English/Portuguese views and separate earlier client/localized controls, seven exact .57 legacy loaders; no new .58 graphical/timing samples or fluent/rendering certification for every locale. Named Base+Elevated Rails/no Space Age icon #3175: actual 2.0.77/2.1.23 raw prototype and four actual menus with disabled or absent resources, not arbitrary artwork/profile parity. The full authored README is preserved, including the maintainer main synchronization; exact semantic review of concrete changed claims remains separate."
+        },
+        {
           "id": "published-524-player-presentation",
           "source": [
             "README.md",
@@ -8749,10 +8805,10 @@
         "root_transfer"
       ],
       "remaining_implementation": [
-        "Complete final README/documentation/changelog acceptance against the current frozen packages. Canonical source-root asset/catalogue transfer is accepted in PR806 with actual nine-package parity; the complete authored README remains intact."
+        "Preserve the full authored README (badges, catalogue, settings, examples, troubleshooting), established author/license texts and canonical source-root asset transfer accepted in PR806 with actual nine-package parity. Review concrete stale content/links and current catalogue/settings/support claims against the canonical owners; do not wholesale replace the maintainer-authored README or infer full semantic acceptance from archive/notes checks."
       ],
       "remaining_qualification": [
-        "Verify all player package assets, locales, support/changelog content and source-root transfer against final target packages."
+        "For each affected next candidate verify exact player/package root, author/license/icon/changelog history, locale key/placeholder/label semantics and matching notes/support. Reuse unchanged .58 observations; only changed artwork/provider/client paths require actual English and separately labelled localized visual checks as applicable. Preserve original dispositions, no universal translation/rendering or Portal delivery claim."
       ]
     },
     {
@@ -8761,6 +8817,18 @@
       "subject": "Unique receipts/saves/logs and published/working artifact custody",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "published-5058-and-post-stable-ferrum-custody-20261209",
+          "evidence": [
+            "docs/progress.md#published-5058-first-stable",
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance",
+            "docs/progress.md#post-stable-edition-presentation-and-custody-reconciliation",
+            "docs/progress.md#determinism-and-local-custody",
+            "docs/progress.md#post-stable-ferrum-absence-force-lifecycle-on-published-5058",
+            "spec/evidence/ferrum-provider-absence-5058-native-chain.json"
+          ],
+          "scope": "Original private freeze1abf7d16/player3d549301, original inventory C277A5F225E12700415B4B3DFBD4FC866F0F2C7FF36674A5C4C612107E02A81A, promoted main60dbbd93, release473119169 and 19 anonymous hashes/21-file exact delivery retain published bytes, receipts and notes. Final .58 rolling seal 8E37EA8385B32B5A163424EBF755F85418F2468D3265E7D1DA93DCB6466005B0 (3187755 B) retained, original .57 native/client/timing identities unchanged. Publication retired 40 verified duplicates (23200286 logical B, E:+23269376 measured free B), original/promoted inventories and anonymous receipt retained. Aero duplicate ZIP inventory 443725090 potential logical B remained refused before execution, zero reclaim claimed. Separate .58 Ferrum r02 seal B6E7D4CA90F5AF68A16BF67D03C103C37E302F0C72DCD7A1A3AB13E71569A0A6 (13073069 B,1055 exact source files) independently verified; four owned roots 27579452 logical B retired, home +33558528 measured free B, external archive/receipts retained and locator with original dispatcher result and terminal. Cleanup receipt F2D71A99576EE96185B1166D67CC07A8E93A0773E89A81F235451BD7ECC51DD8. All original/protected and published inputs remain."
+        },
         {
           "id": "published-5047-delivery-and-current-foundation-custody-20261206",
           "source": [
@@ -8801,7 +8869,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Verify and retain final package, save, native, multiplayer, performance, publication and anonymous-download receipts for the frozen candidate."
+        "Incremental exact future freeze/save/native/client/performance/publication/anonymous-delivery receipts and per-volume admission/cleanup are required as applicable; preserve unique, dirty, original, adverse and published bodies. Verify a discoverable retained copy before retiring duplicates; record necessary custody copies and exact remaining blocker. Aero guarded deletion remains refused with no reclaim until a permitted verified recovery; separate human Portal custody/hash readback, no agent delivery claim."
       ]
     }
   ],
