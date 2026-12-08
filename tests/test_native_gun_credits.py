@@ -5,6 +5,8 @@ from pathlib import Path
 import sys
 import unittest
 
+from mir_test_versions import alias_for, current_alias
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -193,24 +195,47 @@ class NativeGunCreditTests(unittest.TestCase):
         ''')
 
     def test_published_beta_masks_are_bounded_on_both_modern_engine_families(self):
-        self.lua.execute('''
-          local target=require("platform.target")
-          local patch=assert(current_distribution_version:match("^5%.0%.210(%d%d)$"))
-          for _,family in ipairs({{"f200","2.0.77","200"},{"f210","2.1.23","210"}}) do
-            target.id=family[1];target.distribution_version="5.0."..family[3]..patch
-            script.active_mods.base=family[2]
-            script.active_mods["more-infinite-research"]=target.distribution_version
-            for patch=0,3 do
-              storage={};game.forces={}
-              local f=make_force(1,4,false,true)
-              configure({mod_startup_settings_changed=false,mod_changes={
-                ["more-infinite-research"]={old_version="5.0."..family[3].."0"..patch,
-                  new_version=target.distribution_version}}})
-              expect(f,.68,.68)
-              assert(not credit.needs_research_events())
-            end
-          end
-        ''')
+        for target_id, engine, historical_prefix in (("f200", "2.0.77", "5.0.200"),
+                                                      ("f210", "2.1.23", "5.0.210")):
+            # Destination aliases describe the selected current product and a
+            # simulated compatible minor. The four archived producers are exact,
+            # not relative to whichever destination is under development.
+            for destination in dict.fromkeys((current_alias(target_id).distribution_version,
+                                              alias_for("5.1.0", target_id).distribution_version)):
+                with self.subTest(target=target_id, destination=destination):
+                    g = self.lua.globals()
+                    g.test_target_id, g.test_engine = target_id, engine
+                    g.test_destination, g.test_historical_prefix = destination, historical_prefix
+                    g.test_nonhistorical_future = alias_for("5.1.1", target_id).distribution_version
+                    self.lua.execute('''
+                      local target=require("platform.target")
+                      target.id=test_target_id;target.distribution_version=test_destination
+                      script.active_mods.base=test_engine
+                      script.active_mods["more-infinite-research"]=test_destination
+                      local function event(old)
+                        return {mod_startup_settings_changed=false,mod_changes={
+                          ["more-infinite-research"]={old_version=old,new_version=test_destination}}}
+                      end
+                      for patch=0,3 do
+                        storage={};game.forces={}
+                        local f=make_force(1,4,false,true)
+                        configure(event(test_historical_prefix.."0"..patch))
+                        expect(f,.68,.68)
+                        assert(not credit.needs_research_events())
+                      end
+                      for _,old in ipairs({test_historical_prefix.."04",test_nonhistorical_future,
+                          test_historical_prefix.."000", "5.01."..test_historical_prefix:sub(5).."00"}) do
+                        storage={};game.forces={}
+                        local f=make_force(1,4,false,true)
+                        local before=public_snapshot(f)
+                        rejected(function() configure(event(old)) end)
+                        assert(storage.mir_native_gun_credits==nil)
+                        assert_public(f,before)
+                        for _,category in ipairs({"electric","tesla"}) do
+                          for _,id in pairs(names[category]) do assert(f.technologies[id].level==1) end
+                        end
+                      end
+                    ''')
 
     def test_repeated_provider_removal_readmission_retuning_and_zero_scalar(self):
         self.lua.execute('''

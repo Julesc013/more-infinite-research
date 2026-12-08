@@ -17,6 +17,18 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "first-stable-5058-authored-row-and-material-continuity",
+          "evidence": [
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance",
+            "docs/progress.md#first-stable-qualification-frontier-after-5056",
+            "docs/progress.md#factorio-21-validation-of-shared-material-settings",
+            "docs/progress.md#full-bobangel-steel-replay-on-factorio-21",
+            "docs/progress.md#factorio-20-validation-of-shared-material-settings"
+          ],
+          "scope": "204 distinct authored EA41/C563 rows reconciled by 193 independent current host and 11 scoped continuation/native rows; the .56 applicability receipt verified 18 consumed blobs and .57 to .58 changes only release metadata/history. Exact final .57 F200/F210 full Bob/Angel native data.raw equality, accepted worker-speed setting order only. Earlier F210 Bob Core seven materials/14 identities, 28 accelerated ordinary lab levels +8% and five physical alloy routes (100 crafts each); BobTech/Angel separate 11 levels and +6%/+8%/+8%; both modern combined steel physical output 400→440 in their named profiles.",
+          "limitations": "Data, scoped gameplay and actual physical experiments retain their original inputs; not 204 gameplay tests or all mod combinations."
+        },
+        {
           "id": "modern-default-catalogue-equality",
           "source": [
             "source/research/modern.lua",
@@ -63,9 +75,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Complete affected gameplay, save/reload and nondefault policy outcomes for the full current catalogue.",
-        "Freeze and compare the final current-player package rather than earlier private packages.",
-        "Exact earlier-source BobTech eleven-lab and Bob-core complete-catalogue/28-lab chains pass with save/two reloads; finish physical alloy output and coherent final-package checks rather than relabelling those executions."
+        "Existing first-stable authored parity and final freeze binding accepted; qualify genuinely affected catalogue gameplay, nondefault price/settings, physical output and protected migration when inputs change. Hold other provider/effect shapes to their own admitted scope and independent observations; retain actual original-profile limits."
       ]
     },
     {
@@ -74,6 +84,19 @@
       "subject": "Finite stages, continuation offsets and native owners",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "first-stable-5058-named-continuation-and-native-owner-boundaries",
+          "evidence": [
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance",
+            "docs/progress.md#bobtech-paid-term-boundary-after-5045",
+            "docs/progress.md#protected-ironclad-space-age-upgrade-on-the-minimum-engine",
+            "docs/progress.md#imersite-active-level-handoff-after-5040",
+            "docs/progress.md#k2so-material-caps-and-startup-help-2026-11-28",
+            "spec/evidence/ferrum-provider-absence-5058-native-chain.json"
+          ],
+          "scope": "q114 exact paid staged BobTech retains old finite prices/levels and ordered native owners, q117 published .46 Base Ironclad and q118 prepared private .47 official Space Age use actual ordinary labs and two cold loads; preserve separate direct unknown-addon refusal. Named Imersite .37/.40 paid tier-six continuation and .27→.28 K2SO cap/three later labs survive their two-cold boundaries. Exact .58 F210 Ferrum detached paid work survives actual absent-provider force merge/reset/return.",
+          "limitations": "No general carrier removal/readdition or every native owner. Seeded fractions remain seeded; native military bonus witnesses are game research values, not physical combat."
+        },
         {
           "id": "event-driven-cap-and-legacy-owner-contracts",
           "source": [
@@ -234,8 +257,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Exercise actual predecessor state, hidden-carrier removal/readdition and completed/current/queued handoff on the admitted K2SO profile.",
-        "Cover remaining catalogue continuations and native owners at their affected setting boundaries."
+        "Preserve q114/q117/q118 final applicable scopes through their .56 18-blob/.57→.58 binding. The named K2SO hidden-carrier evidence is provider-present; removal/readdition has not been admitted without an exact trustworthy origin and applicable terms. Other affected continuation and native-owner setting boundaries require actual supported inputs; no inference from Ferrum, cost or cap cases."
       ]
     },
     {
@@ -244,6 +266,19 @@
       "subject": "All existing types/defaults/bounds/sentinels and profile precedence",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "first-stable-5058-settings-and-paid-price-continuity",
+          "evidence": [
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance",
+            "docs/progress.md#legacy-upgrades-and-pre-save-settings-on-5040",
+            "docs/progress.md#dlc-artwork-independence-and-actual-graphical-resource-availability",
+            "spec/evidence/native-owner510-configured-steel-native-chain-r01.json",
+            "spec/evidence/native-fallback511-current-native-chain-r01.json",
+            "docs/progress.md#native-owner-fallback-paid-settings-transition"
+          ],
+          "scope": "20 current packaged settings projections, independent .57 nine-edition settings/locale comparison and exact .58 rolling 889 startup settings; all .58 settings members unchanged from .57. .33 named compact/full and retained active settings/import views; .49 F200 DLC raw opt-in/import round-trip distinct. Private 5.0.10 configured hybrid steel actual lab +17% and private 5.0.11 named uncovered polynomial fallback ordinary lab +17% with inactive opponent. Exact frozen .47 F210 isolated base-price 4→8 preserves seeded paid numerators 2 and 1 while denominators change to 15 and 8, actual ordinary subsequent +34%, unrelated active 42%, native foreign polynomial/queue, four independent colds.",
+          "limitations": "Historical lab execution versions and seeded fractions retained. Unknown producer/formula/owner terms are not granted; no global solver or arbitrary mod setting guarantee."
+        },
         {
           "id": "modern-setting-descriptors-and-resolution",
           "source": [
@@ -297,8 +332,7 @@
         "status": "partial-no-native-completion"
       },
       "remaining_implementation": [
-        "Resolve unsafe unrecognized replacement/fallback outcomes from independent original expectations; recognized fixed/linear/exponential/hybrid cost projection is source/host-accepted in1645 and still needs affected native paid-work qualification.",
-        "Resolve remaining native-owner eligibility/fallback and unsupported upstream effect-shape outcomes from recovered original final-player expectations; do not restore the global solver or invent replacement identities."
+        "No newly demonstrated supported unsafe cost or owner fallback defect in the named reviewed routes. Retain the original bounded unknown-owner/formula/effect-shape admission and recovery boundary; only an independently witnessed required failure can justify a new operation."
       ],
       "native_owner_source_host_disposition_r02": {
         "evidence": "spec/evidence/historical-native-owner-current-disposition-aero-r01.json",
@@ -306,9 +340,7 @@
         "status": "source-host-accepted-native-unverified"
       },
       "remaining_qualification": [
-        "Run nondefault effective-setting and profile-precedence cases where output or runtime behavior changes.",
-        "Retain the compiler, automatic-preview and inactive-artwork negative scopes as dispositions; do not recover a compiler or inspect disabled provider files.",
-        "Qualify changed native costs using pre-MIR and post-MIR engine research-unit work, foreign give-item/recipe state, caps/restore rights, successor save and two cold reloads; reuse only applicable exact inputs."
+        "Retain explicit compiler/automatic-preview/inactive-artwork non-admission, false/zero and bounds; exercise only affected nondefault effective-setting, native price/owner and profile-precedence paths for later releases. The original .10/.11/.47 cost observations are not every upstream polynomial or a fresh .58 native labor result."
       ]
     },
     {
@@ -317,6 +349,18 @@
       "subject": "Delivered product-based target collection and exclusions",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "first-stable-5058-product-target-route-reconciliation",
+          "evidence": [
+            "spec/evidence/product-targets-native-chain.json",
+            "spec/evidence/py-coal-full-gameplay-adverse-native-chain.json",
+            "spec/evidence/py-alien-full-gameplay-native-chain.json",
+            "docs/progress.md#prepared-py-coal-upgrade-on-linux",
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance"
+          ],
+          "scope": "Named Base/official Space Age modern and K2SO native data-stage product-target equivalence (preserve K2SO ordering adverse); actual separate earlier PyCoal and PyAlienLife/HighTech accelerated labs and protected active/parked work; prepared PyCoal useful LDS continuation in original exact profile. Final coherent .57→.58 package reviewed; current physical recipe witnesses retain their named profiles.",
+          "limitations": "A data row is not physical production. Historical automatic manufacturing probing withheld unpermitted Base, Bob/Angel/Atan inputs; injected experimental positive controls do not establish a genuine third-party allowed route."
+        },
         {
           "id": "bounded-one-pass-product-collector",
           "source": [
@@ -378,8 +422,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Observe physical product outcomes and exclusions for each admitted profile/binding class.",
-        "Qualify a real historical automatic manufacturing selection when an original closure supplies a named assembler or lab recipe with upstream productivity permission. Preserve the experimental fixture histories and exact released identities."
+        "Use an actual upstream productivity-permitted historical assembler/lab recipe and prepared paid save before claiming automatic manufacturing beyond the independently admitted product families. Verify changed relevant binding/exclusion classes with physical product results; not a broad all-profile repeat."
       ]
     },
     {
@@ -388,6 +431,19 @@
       "subject": "Cryogenic/rocket/resource/alternative science and accepting labs",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "first-stable-5058-science-and-lab-route-reconciliation",
+          "evidence": [
+            "spec/evidence/science-default-catalogue-chain.json",
+            "spec/evidence/cryogenic-201992-gameplay-native-chain.json",
+            "spec/evidence/sif-science-fa114-native-chain.json",
+            "spec/evidence/sif510-entry-boundary-native-chain-r01.json",
+            "docs/progress.md#exact-current-f210-historical-base-credit-and-k2se-science-output",
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance"
+          ],
+          "scope": "Five named private current-era modern default data profiles; actual F210 2.1.23 cryogenic/all 12 official packs and foreign owner, two ordinary labs/zero lab productivity/+10% gear and two cold loads. Exact SIF private fa114 F200 2.0.77 1.0.60/F210 2.1.23 1.0.78 all eight-policy 16 data-stage arms, four configured paid stages/eight ordinary labs/eight colds; separate .10 F200 old entry boundary zero new labs, explicitly fixture-seeded hidden paid-state identities, zero ordinary laboratory completions in both arms. Exact current-dev K2+SE .46 F210 named 34-pack payment and physical denied/allowed outputs.",
+          "limitations": "Keep native eligibility, actual payment, fixture-only data emissions and old unsupported/unknown science owners separate; not all science policies qualified in all providers."
+        },
         {
           "id": "bounded-science-and-lab-policy",
           "source": [
@@ -422,8 +478,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Finish other affected nondefault science/lab policies and coherent final-candidate checks. SIF all-eight-policy native emission and both named configured predecessor/save/two-reload chains now pass at their recorded exact current inputs; the cryogenic-unit lab/save/two-reload case retains its separate recorded source.",
-        "Keep SCI-UNLOCK-01 and SCI-RESEARCH-01 open until exact reporter closures are recovered or a bounded representative is accepted."
+        "SIF applicability remains bounded to named prior settings and current reviewed catalogue; preserve missing promethium/late-import adverse and the two distinct original science reports. Exercise affected alternative science/lab policies for actual new inputs; no assumption that admission or startup proves actual lab acceptance."
       ]
     },
     {
@@ -432,6 +487,24 @@
       "subject": "Productivity/efficiency/speed/quality/pollution/recycling/modules/pipeline behavior",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "published-5058-modern-pipeline-physical-and-zero-validity-20261209",
+          "evidence": "spec/evidence/pipeline-extent-5058-native-chain.json",
+          "scope": "Four exact .58 F2002.0.77/F2102.1.24 Base physical arms (default100/experimental150), literal data fields, actual short/medium/long native segments and mixed tank limit, real pumped water to consumer, blocked/positive outputs and recovery on removing only limiting tank; eight immutable cold reads. Separate both-engine native create-only explicit/inherited zero placement markers. Preserve F210 R01 fixture active setter adverse and corrected R02 only, no F200 rerun.",
+          "limitations": "Experimental nondefault support; isolated native zero validity is not physical zero network meaning. No arbitrary modpacks or rendered UI, no native claim for older unsupported targets."
+        },
+        {
+          "id": "first-stable-5058-override-and-physical-output-reconciliation",
+          "evidence": [
+            "spec/evidence/bob-angel-prototype-caps-chain.json",
+            "spec/evidence/bob-angel-physical-caps-chain.json",
+            "spec/evidence/atan-gameplay-chain.json",
+            "spec/evidence/native-recovery-wave-r05-chain.json",
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance"
+          ],
+          "scope": "Named F200 2.0.77 private 5.0.0 prototype cap 125/400 paid labs and separate physical Bob/Angel cap result; Atan F200 Base/Space Age actual two filter/ash lab +5% each and preserved foreign 42%, cold loads (not physical filter production). Named F210 2.1.23 private 5.0.0 recovery wave physical six gears/ten plates with modules and separate recycling/energy/pipeline data fields. Final active-runtime and menu performance bound to .58.",
+          "limitations": "Physical solid production and native prototype extent values do not prove connected liquid-network behavior. No unadmitted pipe recipe productivity or belt stack service."
+        },
         {
           "id": "opt-in-prototype-and-pipeline-overrides",
           "source": [
@@ -472,8 +545,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Observe physical recipe/productivity, recycling, pipeline and receiver-limit effects under nondefault settings.",
-        "Exercise cross-override interactions and supported profile boundaries."
+        "The current exact named FLUID-01 mixed-network physical recovery and isolated zero validity passes on both modern engines. Retain experimental nondefault and unsupported-target limitations; qualify only affected new actual override/receiver/recycling and nondefault owner interactions. PIPE-01 explicit permission/weighted-return and STACK-02 remain nonadmitted/conditional, not current product deficiencies."
       ]
     },
     {
@@ -492,6 +564,18 @@
       "subject": "Earned-above-cap, queue/progress and foreign disablement",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "published-5058-f200-owned-competing-provider-roundtrip-20261209",
+          "evidence": "spec/evidence/competing-owned-provider-roundtrip-5058-native-chain.json",
+          "scope": "Four actual established current .58 F2002.0.77 phases with exact four providers: prefer MIR, prefer foreign, remove all four while MIR stays, restore exact four. Three ordinary accelerated MIR labs and two distinct provider labs; signed breeding 1:1→2:1→1:2→2:1; owned +10% bioflux/fish and +20% eggs preserve, provider-only +10% disappears without invented restoration. Active player .27, ordered saved .42, detached .27 and retained pre-disabled foreign MIR sentinel preserved; eight exact colds.",
+          "limitations": "Seeded fractions distinct from actual lab completions; no original pack durability/ordinary price or arbitrary first-entry cross-engine or foreign rights claim. Surviving foreign observer braking current0 with exact saved .42 remains, no claim automatic restoration."
+        },
+        {
+          "id": "published-5058-f200-competing-preference-preservation-20261209",
+          "evidence": "spec/evidence/competing-preference-5058-native-chain.json",
+          "scope": "Actual protected .45 F200 predecessor had an ordinary paid plate level; exact .58 F200 2.0.77 preference true→false with all four providers present preserves earned iron/copper +10%, next levels and costs, active ordered 27%, detached 27%, and pre-disabled foreign row through four cold loads.",
+          "limitations": "No new payment on .58 and not providers removed/returned or first historical paid-overlap admission."
+        },
         {
           "id": "published-5058-ferrum-detached-force-rights-20261209",
           "source": [
@@ -562,7 +646,9 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Qualify the remaining admitted cap identities and configuration/remove/readd/force-lifecycle boundaries outside the exact now-witnessed F210 .58 Ferrum absence/merge/reset/return and prior scoped worker/gear results. Do not extrapolate to untested owners, paid foreign active-head states or other providers."
+        "Qualify the remaining admitted cap identities and configuration/remove/readd/force-lifecycle boundaries outside the exact now-witnessed F210 .58 Ferrum absence/merge/reset/return and prior scoped worker/gear results. Do not extrapolate to untested owners, paid foreign active-head states or other providers.",
+        "Current exact .58 F200 all-providers-present preference retirement/release is now independently qualified; it does not establish provider removal/return or a historical first-entry replacement. Preserve the separate current owned/prepared admission and unknown-paid refusal boundaries.",
+        "Exact current F200 .58 established-owner four-provider removal and return now passes; preserve that named scope, future affected provider/foreign histories and distinct missing first-entry or non-equivalent replacement limits. Do not rerun unrelated owner routes merely to designate final stable."
       ],
       "runtime_creator_cap_consumption_review": {
         "reviewed_on": "2026-11-02",
@@ -707,6 +793,18 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "first-stable-5058-scripted-contribution-scope-reconciliation",
+          "evidence": [
+            "spec/evidence/scripted-effects-native-chain.json",
+            "spec/evidence/scripted-effects-multiplayer-native-chain.json",
+            "spec/evidence/scripted-effects-toggle-native-chain.json",
+            "docs/progress.md#prepared-fixed-credit-removal-and-native-space-age-return",
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance"
+          ],
+          "scope": "Named private F200 2.0.77 physical lab growth/spoilage clocks; actual multiplayer six joins, force merge/reset/independent external baseline, damaged friendly/player repair; separate disable/re-enable keeps earned level 2 and baseline. Private .47 B760 actual prepared removal of Space Age and native return: actual earlier spoilage lab, baseline 2→2.02→retired 2→independent 3 absent→returned level 1 at 3→ordinary lab level2 at 3.03; five known-empty breeding holders, unrelated 42%, six main colds and separate helper-free successor two colds. Physically paid opposition .252777... of 8000 units, six packs, preparation rejects removal rather than inventing rights.",
+          "limitations": "Same first-stable bounded acceptance, not an identical new .58 replay of B760/other old trajectories, arbitrary third-party writer rate, unknown DLC rights or all lifecycle paths."
+        },
+        {
           "id": "spoilage-contribution-runtime",
           "source": [
             "source/runtime/spoilage.lua",
@@ -761,7 +859,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Bind the named prepared F200 removal/readdition, helper-free continuation and physically paid opposing refusal to the final package; qualify other supported profiles, large scheduled-entity stress and final-package scenarios. Combined effects/external-writer loopback multiplayer passes at its recorded source."
+        "Applicable future changed contribution and ownership routes retain actual native physical checks, force lifecycle and opposing paid/nonempty preparation; complete affected supported removal/readdition and external owner cases separately from old B760 and current Ferrum contexts. Large active matched .57→.58 time/memory gate accepted under original thresholds."
       ]
     },
     {
@@ -770,6 +868,18 @@
       "subject": "Planted-object and repair rate/lifecycle behavior",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "first-stable-5058-agriculture-repair-active-budget-reconciliation",
+          "evidence": [
+            "spec/evidence/repair-current-native-chain.json",
+            "spec/evidence/agriculture-matched-defaults-native-chain.json",
+            "spec/evidence/settings-repair-chain.json",
+            "docs/progress.md#exact-5057-final-f210-active-runtime-and-modern-responsive-menu-passes",
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance"
+          ],
+          "scope": "F200 2.0.77 native damaged 1000 walls, 256 bound shared across two forces/744 unaffected, bounded 8/60 quiet and drain/reactivation, foreign/nonwall exclusions and four cold loads. F210 2.1.23 matched agricultural Defaults with towers 1/32/128 per force, twelve actual labs/644 plant events/17645 vs 18000 growth, spoilage baseline and two colds per stage; separate repair settings persistence. .57 F210 actual final R11/R12 68 launches, all 16 controls passed; byte-bound to .58.",
+          "limitations": "Default-off supported wall/gate service F200/F210 only. No portable arbitrary vehicle/bot or unsupported plant/provider lifecycle. Historical scale observations retain original versions."
+        },
         {
           "id": "r06-active-repair-agriculture-time-memory",
           "source": [
@@ -838,7 +948,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Run applicable removal/readdition and final-package rate/lifecycle cases; bind the exact current private F210 R10 active time/memory pass to final player inputs rather than relabelling any execution. The six named Defaults agriculture scale cases, repair queue capacity stress and combined physical multiplayer restart retain their separate recorded sources."
+        "Retain separate applicable rate, changed paid/provider removal/readdition, pending-work reload and supported cloning/surface/force/quality boundaries; use exact evidence when changed, not an extrapolation from matched timing. Older editions and unadmitted repair services are explicit exclusions."
       ]
     },
     {
@@ -847,6 +957,22 @@
       "subject": "Search/filter/details/settings/navigation/translations/personal views",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "published-5058-f210-urq-single-head-native-coexistence-20261209",
+          "evidence": "spec/evidence/urq-current-5058-native-chain.json",
+          "scope": "Actual named .58 F2102.1.24 Base + UltimateResearchQueue2 2.1.3/flib0.17.2. Same native/public urq.get_queue single Gear head, one ordinary accelerated native level and +10%, genuine next L2 progress1/60, unrelated seeded foreign state, two exact colds. No private write or UI substitution.",
+          "limitations": "Native head/public read-only interoperability, not actual external GUI, multirow/custom occurrence-level or Library presentation integration; planned 5.1."
+        },
+        {
+          "id": "first-stable-5058-library-current-scope-reconciliation",
+          "evidence": [
+            "docs/progress.md#post-stable-library-request-reconciliation",
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance",
+            "docs/progress.md#legacy-settings-search-on-published-5033"
+          ],
+          "scope": "First-stable named Library functional acceptance retains actual .33 two clients/export/import/legacy Settings query, .38 independent personal views, .48 worker Queue protected handoff and cold restarts, .56 English and Portuguese physical input; exact .57→.58 behavior/locale/settings bodies and 32 scored timing/6 retained-memory results.",
+          "limitations": "No accepted third-party queue-mod or optional companion integration claim. Simultaneous personal All/Finite/Infinite plus hidden queued row and exact permission/opposition predicates remain separately scoped."
+        },
         {
           "id": "first-stable-558-reviewed-library-scope",
           "evidence": "docs/progress.md#post-stable-library-request-reconciliation",
@@ -3873,24 +3999,26 @@
           "applicability_receipt_sha256": "DB09C5AE984A919BDE2E0ECC2489983323C6642540C1499AEAB6DF1ECFD75052",
           "scope": "Exact actual public current representative protected join/Worker Queue handoff, all 25 physical input steps and all 50 before/after four-force frames, earned/private/foreign work, both native Research title regions and two immutable headless cold loads. Retain the prior .37 witnesses and R01 stale controller adverse. Current private F200 R03 product members bind to .48; retain its original native identity.",
           "limitations": "Does not establish every foreign hidden row, Discovery Tree unknown-history restoration, other client lifecycles, future version or complete historical reconciliation. No stable verdict."
+        },
+        {
+          "id": "published-5058-two-client-mode-and-hidden-queue-cold-host",
+          "source_commit": "60dbbd93b6c5c1657f78b0cbcb57cf3b5379e95a",
+          "player_tree": "3d54930147743774fb78873898c1ed607c9f857a",
+          "package_sha256": "15BE14DCF6BF19A123CC5A663E99D3AF1D8F5AAACD3CEB46A05CA92B8879C7E2",
+          "engine": "Factorio 2.1.24 desktop Linux Base-only, both actual clients locale=en",
+          "evidence": "spec/evidence/library-mode-5058-native-chain.json",
+          "graphical_seal_sha256": "4BB9039C348D83EC0B204CA423652252099728BA5D90787F89163C03AFACB097",
+          "scope": "14 actual capture-reviewed phases, 28 captures, two real All gear queries followed by simultaneous Finite (zero results) and Infinite (one exact native sprite) views. One named save and actual cold host restart restored both views. All 288 native availability rows, levels, ordered Gear L1, count8000/energy3600 and .27 progress retained exactly through every observation. Independent readback and direct-library restoration passed.",
+          "limitations": "Fresh fixture-seeded Gear progress, no lab payment or new timing claim; exact two-client UI-01 predicate, not external queue presentation, different editions or all modpacks. Preserve R01–04 adverse receipts rather than equate them with player failures or completed phases."
         }
       ],
       "test_subjects": [
         "library",
         "two_clients"
       ],
-      "remaining_implementation": [
-        "The published-beta stacked layout is corrected in dev. This bounded unit also corrects the demonstrated public501 Ready-filter/native-status regression; independent integration review and affected final-package/native qualification remain required. These three entrypoint groups establish no additional player-source defect beyond the readiness correction.",
-        "The delivered live recipe productivity/current-maximum/saturation detail is restored in this bounded correction, with authored locale values and read-only selected native facts. Independent integration review and affected native/package/performance acceptance remain open."
-      ],
+      "remaining_implementation": [],
       "remaining_qualification": [
-        "The published 5.0.33 Factorio 2.0 ZIP passed the governed Linux comparison of 32 calibration controls, 32 scored endpoints and six retained-memory comparisons. The exact current private F200 R03 also passed the complete original 12-session symmetric comparison; the published .48 member comparison binds that result only through its unchanged consumed product inputs; retain its original measured private identity. Finish remaining applicable save-load and churn paths. Keep Windows performance separately scoped. Preserve the earlier R02 timing diagnostics and five adverse same-published memory controls in their original scope. See docs/progress.md#published-5033-library-timing-and-retained-memory.",
-        "Preserve documented locale fallback/visual limits;the named Space Age native-laboratory explanation and Base absence rows are now observed in the exact corrected7b0 client cases above. This does not establish arbitrary third-party translation quality.",
-        "Qualify the accepted1026/1027 Library corrections on the final coherent F200/F210 player packages: actual Esc/E close and dragging/location retention, foreign GUI focus during asynchronous refresh, vanished-root subscription retirement and removed-player translation resumption. Preserve earlier client receipts at their original inputs.",
-        "The representative earned/persisted private selection and Worker Queue state passed two actual clients and two read-only cold loads on exact published .48; the four protected force frames and original native handoffs are bound above. Remaining applicable foreign hidden-row or other independent profile inspection retains its own scope. Fresh F2001D45 and F2102DDD zero-credit visibility/action/native-state checks remain distinct from imported credit or paired timing.",
-        "Complete historical_preservation_review: retain the layout negative control and add rejection controls for any known broken handlers, then qualify the affected rendered/input/lifecycle and burst/retained-memory paths on the successor. Old source/native mappings alone do not preserve the accepted interaction design.",
-        "Qualify Ready/Locked/Queue/All and completed/disabled/hidden/trigger details from actual final F200/F210 native state, preserving earned effects, queued/suspended work, foreign hidden inspection and private credits. Host174 and opposing-source controls do not complete native acceptance.",
-        "Qualify final native current recipe bonus/maximum/headroom and unavailable/mixed/cap detail states, plus affected locale parsing, English/German fit, first-open/refresh and retained memory. Keep all original historical/source/package identities and frozen501 native inputs distinct."
+        "First-stable reviewed UI/product correction and timing/memory gates passed; the separate exact .58 UI-01 two-client mode/hidden-queue/cold-host predicate passed. Retain distinct permission/adverse and actual third-party interface boundaries in the original UI requests. For applicable new or changed client paths, use actual input, saved peer state, native queue and performance checks; do not replace Factorio native research authority."
       ],
       "historical_preservation_review": {
         "status": "restored-layout-host-negative-control-passed-native-acceptance-pending",
@@ -4214,6 +4342,18 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "published-5058-f200-owned-provider-absence-return-20261209",
+          "evidence": "spec/evidence/competing-owned-provider-roundtrip-5058-native-chain.json",
+          "scope": "Exact current owned F200 stable same-engine settings change, provider removal and return, five actual earlier/within-chain lab completions, unchanged three protected working inputs, four save/CRC and eight cold loads; native owner effects and unrelated state verified.",
+          "limitations": "Current established-owned route, not the missing actual .473 historical initial-upgrade/startup-switch mask or a universal replacement."
+        },
+        {
+          "id": "published-5058-f200-competing-preference-preservation-20261209",
+          "evidence": "spec/evidence/competing-preference-5058-native-chain.json",
+          "scope": "Exact existing paid .45 successor replay on published .58 from immutable save, true/false preference toggle plus four cold reads and 35 pins; unchanged named active/parked/earned/foreign witnesses.",
+          "limitations": "All providers present; original .473 first-entry overlap/replacement missing authentic actual source remains its own boundary. No arbitrary new migration."
+        },
+        {
           "id": "published-5058-ferrum-absence-preservation-chain-20261209",
           "source": [
             "source/runtime/worker_robot_storage.lua",
@@ -4468,7 +4608,9 @@
       "remaining_qualification": [
         "Apply MIG-03/MIG-05 and the release-tier matrix to each next concrete candidate: actual same-engine upgrades from the most recent public stable (currently 5.0.58) and every subsequent public release independently on Factorio 1.0, 1.1, 2.0 and 2.1, plus applicable historical-major/cross-engine landmark routes for the named final/first-minor milestones and affected changes. Preserve the nine minimum-edition verdicts, earlier named-route/disposition evidence and all original protected sources/adverse observations; no automatic blanket replay or relabelling of prior results.",
         "The exact .58 F210 Ferrum detached-absence force lifecycle is now qualified as recorded. Qualify changed or selected supported ownership/paid-work and overlapping research/effect/recipe-mod coexistence, removal, restoration, force lifecycle and replacement boundaries with actual mod/save/settings inputs, ordinary payment and two cold loads; keep modern braking-creation and Imersite/K2SE assertions within their exact admitted profiles unless further evidence is available. Preserve earned, active/parked and foreign work and disablement; unknown payment/ownership refuses safely. Original reporter configurations, unadmitted removal/readdition and affected early .0/.1 special paths remain separate, not a universal migration guarantee. The last-provider-removed during first historical paid-overlap upgrade remains a distinct source/admission and unavailable-original observation; use an actual admitted staged route or exact recovered source, not a bypass of worker preflight.",
-        "Under MIG-06/MIG-08 retain published migration filenames and membership, stable record keys/schema/owners, authentic prior-producer terms and exact archived selectors. The compatible minor/patch worker decoder is in .58 with simulated positive and adverse host controls; finish the remaining persisted-record readiness audit, retain explicit refusal or existing safe nonmutation for unknown/future schemas and actual prior-producer evidence, and qualify real minor-crossing cold/configuration/native saves only against the eventual actual package. A host future-version probe is not native minor acceptance."
+        "Under MIG-06/MIG-08 retain published migration filenames and membership, stable record keys/schema/owners, authentic prior-producer terms and exact archived selectors. The compatible minor/patch worker decoder is in .58 with simulated positive and adverse host controls; finish the remaining persisted-record readiness audit, retain explicit refusal or existing safe nonmutation for unknown/future schemas and actual prior-producer evidence, and qualify real minor-crossing cold/configuration/native saves only against the eventual actual package. A host future-version probe is not native minor acceptance.",
+        "Current exact .58 F200 all-providers-present preference retirement/release is now independently qualified; it does not establish provider removal/return or a historical first-entry replacement. Preserve the separate current owned/prepared admission and unknown-paid refusal boundaries.",
+        "Exact current F200 .58 established-owner four-provider removal and return now passes; preserve that named scope, future affected provider/foreign histories and distinct missing first-entry or non-equivalent replacement limits. Do not rerun unrelated owner routes merely to designate final stable."
       ]
     },
     {
@@ -4477,6 +4619,30 @@
       "subject": "Useful existing bundled integration outcomes by actual profile",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "published-5058-f210-urq-current-native-coexistence-20261209",
+          "evidence": "spec/evidence/urq-current-5058-native-chain.json",
+          "scope": "Exact named actual upstream queued native head and real MIR Gear completion/partial, two colds and foreign state. Retain separate current external public-query contract and optional absence.",
+          "limitations": "No broad queue-mod support or new presentation hook."
+        },
+        {
+          "id": "published-5058-f200-four-provider-current-owned-coexistence-20261209",
+          "evidence": "spec/evidence/competing-owned-provider-roundtrip-5058-native-chain.json",
+          "scope": "Exact current .58 integration of four competing provider archives: ordinary MIR and provider lab observations, actual preference lifecycle, all four absent and restored, signed holder levels and surviving effects/queue/foreign state, eight colds. Separate provider-only rows/award are lost when mod absent and fresh on return; no inferred rights.",
+          "limitations": "No all-profile or unadmitted replacement/unknown-source qualification; source historical first-entry admission remains separate."
+        },
+        {
+          "id": "first-stable-5058-supported-integration-scope-and-current-preference",
+          "evidence": [
+            "docs/progress.md#first-stable-qualification-frontier-after-5056",
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance",
+            "spec/evidence/competing-preference-5058-native-chain.json",
+            "spec/evidence/ferrum-provider-absence-5058-native-chain.json",
+            "spec/evidence/ric-marine-data-stage-diagnostics-r01.json"
+          ],
+          "scope": "204 EA41/C563 missing or semantic rows independently reconciled (193 host plus 11 scoped native/continuation), .56 18 consumed blobs exact, .57/.58 final metadata-only equality. Actual final .57 F200 16-mod and F210 38-mod Bob/Angel complete data.raw retains semantic rows. Named .58 Ferrum absence force lifecycle and F200 competing-provider preference replay. RIC-03 historical Marine coke identity restored by #1724 and present at .58; current source/host route guarded and old 0.35.8 native profile fails upstream before runtime.",
+          "limitations": "Old exact original RIC0.36.1/2.1.20 and actual paid original .473 overlap unavailable on inspected machines; no whole ecosystem, arbitrary planet/modpack or inferred paid restoration."
+        },
         {
           "id": "current-f200-foreign-trigger-startup-20261206",
           "source": [
@@ -4693,15 +4859,11 @@
         "production"
       ],
       "remaining_implementation": [
-        "The 204 distinct missing/semantic profile/name pairs from the exact EA41/C563 audits now have independent current host pipeline or scoped native coverage in ea41-c563-missing-semantic-row-current-host-reconciliation and the preceding q114/q117/q118 records. No residual unreviewed source identity or semantic row is identified in those two historical audit sets. Continue implementation for any demonstrated remaining exact native/profile divergence; do not treat host coverage as full-suite physical, paid-work or stable acceptance."
+        "Named reviewed 204 difference reconciliation and RIC Marine conditional identity host restoration no longer open source-row defects. Do not infer broader unadmitted support or recreate missing original identities; investigate newly demonstrated supported failures."
       ],
       "remaining_qualification": [
-        "Finish affected mixed/dynamic earned MIR overlap boundaries; composed fixed true/false/true and the independent fixed-provider removal/readdition controls already pass.",
-        "Bind the scoped q117 published .46, q118 private .47 and q114 published .46 actual native results to the final freeze under T02-I03 and their corresponding BobTech obligation; retain the direct unknown-add-on refusal and original-report limitations.",
-        "Observe remaining exact admitted integrations and setting interactions; Bob/Angel physical125%/400% recipe-cap output is already qualified at its recorded source.",
-        "Complete the explicit named/popular individual and dependency-valid combined campaign above. Current F210 input profiles now pin AAI, six BZ components and combinations, full Py, K2/SE/K2SE, full Bob/Angel and IR4; input availability does not qualify native, gameplay or migration outcomes.",
-        "Complete full-suite Py and broad Bob/Angel coverage separately from the existing narrow selections, with actual useful effects and migration/state outcomes.",
-        "Qualify genuinely affected current Bob material research/effect,physical output and protected saved-state boundaries on the accepted successor, using the exact applicable existing controls and original evidence. The historical Tin reconciliation below keeps Bob-only,combined F210,F200 and named BobTech tuples separate. Existing packages/results retain their original source/engine/settings identities; no stale31e5a218d freeze or complete old-campaign restart is required."
+        "Preserve independently witnessed mixed/fixed/dynamic competing-provider ownership and actual .58 coexistence/preference scope; separate current removal/readdition or replacement from all-providers-present. Review changed or unobserved admitted physical/paid migration only on an actual exact upstream-valid profile; identify missing RIC/IR/OmniAB and other unadmitted combinations rather than automatically expanding.",
+        "Exact current F200 .58 established-owner four-provider removal and return now passes; preserve that named scope, future affected provider/foreign histories and distinct missing first-entry or non-equivalent replacement limits. Do not rerun unrelated owner routes merely to designate final stable."
       ],
       "qualification_campaign": {
         "status": "required-broad-coverage-incomplete",
@@ -7944,6 +8106,18 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "first-stable-5058-public-api-existing-consumers",
+          "evidence": [
+            "spec/evidence/api1-documented-subset-qualification-r01.json",
+            "docs/progress.md#exact-current-dev-two-consumer-api-production",
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance",
+            "spec/evidence/api-optional-absence-chain.json",
+            "docs/progress.md#legacy-settings-search-on-published-5033"
+          ],
+          "scope": "API1.0 documented subset freeze at 42032477; exact private .46 fcb76da F200 2.0.77/F210 2.1.24 both independent consumer combinations physical 200→202 cables for 100 plates, +1% recipe productivity and +5% crafting speed, two colds per engine, native research setter (not paid labs). Exact .46→.58 API v1 data/runtime, Generator, bootstrap, config, SDK and companion files match; catalogue rail/setting order, Library, historical native credits and worker initialization consistency check changed. Optional absence CreateOnly consumes no MIR and separate legacy remote/Settings evidence retained.",
+          "limitations": "Final first-stable reviewed scope accepts prior named API observations; not identical all loaded bodies or new .58 lab/companion execution. No unimplemented infinite capability, callback host, MEP preview or unknown external caller admission."
+        },
+        {
           "id": "current-modern-api-consumer-production-20261206",
           "source": [
             "source/api/v1/data.lua",
@@ -8471,9 +8645,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Retain the existing API1.0 documented-subset/capability/version/budget freeze at its original 42032477 source and package inputs. Review the final candidate consumed API/helper, Generator, configuration, target, metadata, fixture/controller, engine/mod, save and endpoint inputs before evidence reuse; run only genuinely affected documented methods/closures and consumer/client boundaries. Preserve original execution identities, adverse receipts and both legacy runtime bridges. Unknown/computed/external consumers remain unknown; no arbitrary third-party method or historical-target qualification follows, and no unchanged API campaign is restarted.",
-        "Carry the bounded native legacy Settings result at docs/progress.md#legacy-settings-search-on-published-5033 into stable review where its inputs match. Factorio 2.1.24 on published 5.0.33 verified explicit and retained Settings-tab search and independent Research queries with two clients. The consumed Library and browser inputs match published 5.0.34. Keep the earlier frozen501 execution and host opposition distinct.",
-        "Complete remaining historical/inter-release and actual legacy-consumer reconciliation without fabricating unavailable originals,retiring unknown consumers,or restoring unconsumed preview frameworks."
+        "Retain API1.0 semantics and the bounded independent old-client evidence; verify changed service initialization and actual supported consumers when affected. New infinite-family API/SDK and cross-minor real native acceptance belong to planned 5.1. Unknown historical consumers remain unknown; preserve optional absence and remote compatibility."
       ]
     },
     {
@@ -8482,6 +8654,17 @@
       "subject": "Original community ledger and bug IDs; no parallel request authority",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "first-stable-5058-request-and-original-incident-dispositions",
+          "evidence": [
+            "docs/progress.md#original-case-triage",
+            "docs/progress.md#post-stable-foundation-obligation-reconciliation",
+            "docs/progress.md#controlled-current-f200-foreign-trigger-startup",
+            "spec/evidence/mp-join-original-error-handler-control-r01.json"
+          ],
+          "scope": "87 original ledger IDs/decisions retained with current named route or explicit nonadmission/missing input; five original-report issues stay independently open against known controlled mechanisms and exact missing reporter inputs. Separate SCI-UNLOCK, SCI-RESEARCH, True Nukes and multiplayer original closures retain their controlled and adverse receipts.",
+          "limitations": "No anonymous original save, unknown source mask or lost upstream configuration relabelled as covered. No ignored known supported defect is deferred merely to reach release."
+        },
         {
           "id": "single-community-request-authority",
           "source": [
@@ -8711,7 +8894,7 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "Close only records with named exact source/package/engine/profile evidence. Current source mapping and historical native evidence do not by themselves qualify the final package; both unknown reporter closures remain unreconciled. COMP-TRUE-NUKES-01 and MP-JOIN-01 retain incomplete exact original reporter inputs. The MP-JOIN error class and published .33 representative client lifecycle are now mapped; the final-current route remains unbound. True Nukes has a controlled current foreign-trigger startup pair, not the missing reported-closure reproduction."
+        "Each original case resumes only when the distinct missing origin, exact full mod/engine/settings/save and needed measured operation are supplied. Preserve original decisions and independently classify any newly reproduced required defect; no claim unsupported original resolution."
       ]
     },
     {
@@ -8817,6 +9000,30 @@
       "subject": "Unique receipts/saves/logs and published/working artifact custody",
       "status": "partial",
       "resolved_records": [
+        {
+          "id": "published-5058-f210-urq-native-custody-20261209",
+          "evidence": "spec/evidence/urq-current-5058-native-chain.json",
+          "scope": "42 independently rehashed portable members and one canonical frozen published package reference; 3,632,278 logical B owned scratch retired, home +3,780,608 measured; 1,739,089 logical B external archive/receipts, dispatcher originals preserved.",
+          "limitations": "No unrelated user files or original inputs removed."
+        },
+        {
+          "id": "published-5058-modern-pipeline-owned-custody-20261209",
+          "evidence": "spec/evidence/pipeline-extent-5058-native-chain.json",
+          "scope": "Three exact R01 adverse/F200, R02 F210 and zero portable seals independently rehashed 111+78+53 members, canonical frozen published external references instead of five duplicated player ZIPs; owned output removal 17,768,914 logical B/home +18,616,320 measured, external retained 8,234,438 logical B. Original dispatcher/hold/disposition/inputs preserved.",
+          "limitations": "Native execution remains exact named; no prior unrelated/Black Glass/Aero cleanup claim."
+        },
+        {
+          "id": "published-5058-f200-owned-provider-custody-20261209",
+          "evidence": "spec/evidence/competing-owned-provider-roundtrip-5058-native-chain.json",
+          "scope": "132 independently rehashed portable members and one verified external canonical published package reference (not retained as a duplicate). Exact three owned roots retired, 9,377,399 logical B, home +9,854,976 measured free; 6,253,301 logical B external archive/receipts, originals request/result/terminal retained. Optional unexecuted engine-only fixture archived in local Git after guarded deletion refusal, not active tree; no reclamation claimed.",
+          "limitations": "No deletion of original saves, published bytes, dependencies or unrelated dirty/unique bodies."
+        },
+        {
+          "id": "published-5058-f200-competing-preference-custody-20261209",
+          "evidence": "spec/evidence/competing-preference-5058-native-chain.json",
+          "scope": "68 exact current .58 preference packet/result/receipt files independently read back against compressed verified external archive; three disposable output roots removed (5313722 logical bytes, +5582848 measured home free). 4605987 logical bytes retained externally, exact dispatcher reconciliation originals retained at original locators; no duplicate provider library/published package or protected predecessor deletion.",
+          "limitations": "Prior separate Aero guarded cleanup refusal and unrelated historical dirty/unique bodies remain explicitly preserved."
+        },
         {
           "id": "published-5058-and-post-stable-ferrum-custody-20261209",
           "evidence": [
