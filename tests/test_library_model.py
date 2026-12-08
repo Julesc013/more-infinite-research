@@ -1150,6 +1150,41 @@ class LibraryModelTests(unittest.TestCase):
             "the cache budget must preserve fallback search")
         ''')
 
+    def test_cached_literal_recipe_rejection_keeps_exact_and_localized_search(self):
+        self.lua.execute('''
+          local lower, localized = technology("lower-tech"), technology("localized-tech")
+          lower.prototype.effects = {{type="unlock-recipe",recipe="plain-ore"},
+                                    {type="unlock-recipe",recipe="stone-block"}}
+          localized.prototype.effects = {{type="unlock-recipe",recipe="Mühle"}}
+          local force = {technologies={[lower.name]=lower,[localized.name]=localized}, research_queue={}}
+          local authored = {{id=lower.name,family="research_lower"},
+                            {id=localized.name,family="research_localized"}}
+          local folds = 0
+          local cache = {remaining_bytes=4096, recipes={}}
+          local function normalizer(text)
+            if text=="plain-ore" then folds=folds+1 end
+            return text=="Mühle" and "mühle" or text
+          end
+          local context = {recipe_search_cache=cache, ascii_recipe_prefilter=true, search_normalizer=normalizer}
+          local function rows(search, family)
+            return model.rows(force,authored,{search=search,family=family},{},context)
+          end
+          assert(#rows("impossible term")==0 and folds==1)
+          assert(cache.recipes[lower.name].literal_ids and not cache.recipes[localized.name].literal_ids)
+          assert(#rows("different missing")==0 and folds==1, "absent terms must skip the cached literal IDs")
+          assert(#rows("plain ore")==1 and folds==2)
+          assert(#rows("ore stone")==0, "a possible match in the index must search individual IDs")
+          assert(#rows("mühle")==1, "non-ASCII recipe IDs must use the original normalization")
+          context.search_normalizer = function(text) return text=="plain-ore" and "replacement" or normalizer(text) end
+          assert(#rows("replacement")==1, "a different normalizer must use raw IDs")
+          context.search_normalizer = normalizer
+          context.recipe_search_cache = {remaining_bytes=180, recipes={}}
+          assert(#rows("impossible term", "research_lower")==0)
+          local fallback = assert(context.recipe_search_cache.recipes[lower.name])
+          assert(not fallback.literal_ids and #rows("plain ore", "research_lower")==1,
+            "the raw cache and search must survive when the index does not fit")
+        ''')
+
     def test_raw_recipe_search_is_lazy_linear_and_independent_of_preview_limits(self):
         self.lua.execute('''
           local id = "recipe-prod-research_gears-1"
