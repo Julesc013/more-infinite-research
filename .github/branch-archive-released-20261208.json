@@ -1,0 +1,128 @@
+[
+  {
+    "name": "candidate/mir550-worker-patch-origin-20261207",
+    "sha": "12dd01be5afb8122b3cbd452bb5cc628bcdb5d0f",
+    "tree": "c37215a3ca51f81e4bb11718fbe74251a48556c5",
+    "proof_tag": "v5.0.50"
+  },
+  {
+    "name": "candidate/mir551-worker-debit-recovery-20261207",
+    "sha": "285cc817d1fc88848363d0434a944aff49cab3d6",
+    "tree": "492e72ac8af5294524336c7b478ae2a9714b2d4a",
+    "proof_tag": "v5.0.51"
+  },
+  {
+    "name": "candidate/1.5.9-1.5-P1",
+    "sha": "8098510acc3530321a2dc32b8d2292aa814bb9c3",
+    "tree": "cdefcdc2f3bf74b806759374335b669746204912",
+    "proof_tag": "1.5.9"
+  },
+  {
+    "name": "candidate/1.8.9-1.8-P1",
+    "sha": "8cdc87db5a686b12b1aa3c6f432ae8e4b74a4309",
+    "tree": "2d5599b1c31fbc5b35bce69ce651159d0877e7a4",
+    "proof_tag": "1.8.9"
+  },
+  {
+    "name": "candidate/1.9.9-1.9-P1",
+    "sha": "2243cfd31c0d6c575782c5b004514c3845d1907c",
+    "tree": "cd8704581f5cd8f8da6238fd76f2b0c5ee7e56ff",
+    "proof_tag": "1.9.9"
+  },
+  {
+    "name": "fix/mir460-tested-engine-floors",
+    "sha": "9d6a9de1d77ca526da78428f8de52d5c61f9f55b",
+    "tree": "da6bafdd17c6246c90edad3fef7a6ba6166ac920",
+    "proof_tag": "v4.6.0"
+  },
+  {
+    "name": "hotfix/mir3-max-level-2.5.10",
+    "sha": "6bb483de9042a7ec4c93674933e7f6c1670d79aa",
+    "tree": "a4c8f76556209f3038b9a0f01ea2e37be5b1af0a",
+    "proof_tag": "2.5.10"
+  },
+  {
+    "name": "hotfix/mir-4.7.1",
+    "sha": "8911ab8f9ad4a7c8764444148183a4dfa137ed7d",
+    "tree": "95a9faae65c8aa43b1ee28ce476edcc031bcd6ec",
+    "proof_tag": "v4.7.1"
+  },
+  {
+    "name": "hotfix/mir-4.7.2",
+    "sha": "bd9774f323b6eb1561c1d9ff0c91ecc3f7acd1d1",
+    "tree": "7780dc4dbcb534e92ff337e3aebab62d2e5305e5",
+    "proof_tag": "v4.7.2"
+  },
+  {
+    "name": "hotfix/mir-4.7.3",
+    "sha": "8643cc91bc915e008556a5315dbb0a743247e7ab",
+    "tree": "7dc6f1f1140ce763d848605eaffc645a5310871b",
+    "proof_tag": "v4.7.3"
+  },
+  {
+    "name": "release/mir3-2.5.11-p15",
+    "sha": "e08e6b0a8c054c8e9d09a7081cec3bd65de0e3af",
+    "tree": "607dd017e3c152602da70390da101a73f3af2925",
+    "proof_tag": "2.5.11"
+  },
+  {
+    "name": "release/mir515-main-promotion-blackglass-r01",
+    "sha": "f9cf19a66a3ad38d9f1d859ec0a135804a4b5db3",
+    "tree": "f766575c934dddefbc7d2fa8d277c0ccb592e49f",
+    "proof_tag": "v5.0.15"
+  },
+  {
+    "name": "release/mir516-beta-no-se-tail-aero-r01",
+    "sha": "e46b3033a8de69a0dc572f4eb8eefbe1ec59eb22",
+    "tree": "7f589c2d83c7d3d72a8e0eb5a81f857fd104bb5d",
+    "proof_tag": "v5.0.16"
+  },
+  {
+    "name": "release/mir517-worker-history-aero-r01",
+    "sha": "dee2b08c3cf5bb7327a395eba314bb173f009bdf",
+    "tree": "ec6bc0828eee91b0cef15cf83fc541b357367e6c",
+    "proof_tag": "v5.0.17"
+  },
+  {
+    "name": "release/mir524-checked-main-r01",
+    "sha": "b38f1ac29571810335e6d0c6bfafc49de41ec7b5",
+    "tree": "b3df464f695f7dc5ca8d30f44118892c57d24abc",
+    "proof_tag": "v5.0.24"
+  },
+  {
+    "name": "release/mir552-presentation-freeze-r01",
+    "sha": "194cc8a1c28759c4fe334d9d4c6df849ae4ea4ff",
+    "tree": "9836aee4b04ec56bd45c2ffb9875d80057d1e697",
+    "proof_tag": "v5.0.52"
+  },
+  {
+    "name": "release/mir553-presentation-locales-freeze-r01",
+    "sha": "029f9a22b6b4a206458d2fa0c0b9a8733e0ea822",
+    "tree": "ee55078b1408342f3329c560139ceb84d7c8c5b1",
+    "proof_tag": "v5.0.53"
+  },
+  {
+    "name": "release/mir-5.0.34-promotion",
+    "sha": "c5611e2d939b8521367c4efebc26f6c66efaae29",
+    "tree": "c7908826b6fb106546c96c0bac9af7b8898d8492",
+    "proof_tag": "v5.0.34"
+  },
+  {
+    "name": "release/mir-5.0.39-main",
+    "sha": "a8773c63295c7d2533b0c4b89fbf732db65a8994",
+    "tree": "c2a2c3a472abaa9ce7c6ae1a82d7fc3601b26027",
+    "proof_tag": "v5.0.39"
+  },
+  {
+    "name": "release/mir-5.0.42-promotion",
+    "sha": "e6c6220261e34b09492e13fbcaf47681903f5b4a",
+    "tree": "d10d9b3a7025ad5e9fa3d024ed026af606240c3b",
+    "proof_tag": "v5.0.42"
+  },
+  {
+    "name": "release/mir-5.0.43-checked",
+    "sha": "14caebc9269526767d6603dd0bb20149399e3963",
+    "tree": "58facb4b311a4bd140f9f4d89ca8d45b14353085",
+    "proof_tag": "v5.0.43"
+  }
+]
