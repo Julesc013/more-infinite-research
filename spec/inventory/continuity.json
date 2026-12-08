@@ -493,6 +493,18 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "first-stable-paid-work-and-cap-scope",
+          "source": [
+            "source/runtime/caps.lua",
+            "source/runtime/lifecycle.lua",
+            "source/research/native_research_queue.lua",
+            "source/runtime/native_credit_work.lua",
+            "source/runtime/worker_robot_storage.lua"
+          ],
+          "evidence": "docs/progress.md#post-stable-caps-paid-work-and-support-reconciliation",
+          "scope": "Exact final .58 F210 four independent rolling arms (.55/.56/.57/.57-repeat), 12 stages, eight cold loads, 19 paid-state/queue/effect fields and 889 settings, independent equal-source semantic repeat. The exact private previous modern Base gear cap round trip and .56 five-family paid cross-engine route retain their original execution identities and named scopes. All five original-report issues remain open; logs/mod lists are not original paid saves or exact historical selections."
+        },
+        {
           "id": "current-modern-base-cap-round-trip-20261206",
           "source": [
             "source/runtime/caps.lua",
