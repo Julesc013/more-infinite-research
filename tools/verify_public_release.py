@@ -221,7 +221,8 @@ def _frozen_inventory(frozen, inventory_sha256):
     return inventory
 
 
-def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prerelease, receipt, *, resume=False):
+def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prerelease, receipt, *,
+                    resume=False, public_notes_revision=None):
     if not COMMIT.fullmatch(commit) or not SHA256.fullmatch(inventory_sha256) or release_id <= 0:
         raise ValueError("A full reviewed commit, frozen inventory digest and valid release ID are required")
     inventory_sha256 = inventory_sha256.lower()
@@ -236,9 +237,20 @@ def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prere
     if _git_text(primary, "rev-parse", commit + "^{tree}") != source["tree"]:
         raise ValueError("The reviewed tag commit differs from the frozen tree")
     notes, upload, notes_blob = _notes(primary, commit, title)
+    public_notes = notes
+    notes_primary_head = None
+    if public_notes_revision:
+        if not COMMIT.fullmatch(public_notes_revision):
+            raise ValueError("The amended release notes require a full reviewed commit")
+        notes_primary_head = _git_text(primary, "rev-parse", "HEAD")
+        if _git_text(primary, "merge-base", public_notes_revision, notes_primary_head) != public_notes_revision:
+            raise ValueError("The amended release notes commit is not in the primary history")
+        public_notes, _, _ = _notes(primary, public_notes_revision, title)
     checkpoint_path = receipt / "verified-download-stage.json"
     release_binding = {"tag_commit": commit, "release_id": release_id, "prerelease": prerelease,
                        "inventory_sha256": inventory_sha256}
+    if public_notes_revision:
+        release_binding["public_notes_revision"] = public_notes_revision
     checkpoint = None
     if resume:
         if (receipt / "anonymous-readback.json").exists():
@@ -265,8 +277,8 @@ def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prere
         if (public["id"], public["tag_name"], public["name"], public["draft"], public["prerelease"],
             public.get("immutable")) != (release_id, tag, title, False, prerelease, False) or not public["published_at"]:
             raise ValueError("The public release identity, maturity or state differs")
-        if _text(public["body"].encode("utf-8")) != _text(notes):
-            raise ValueError("The GitHub release body differs from the tagged notes")
+        if _text(public["body"].encode("utf-8")) != _text(public_notes):
+            raise ValueError("The GitHub release body differs from the reviewed notes")
         remote = {item["name"]: item for item in public["assets"]}
         if len(public["assets"]) != len(assets) or remote.keys() != assets.keys():
             raise ValueError("The published asset inventory differs")
@@ -324,6 +336,8 @@ def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prere
                 stream.write(release.canonical_json({"release": release_binding, "stage": stage.name,
                                                      "tag_reference": tag_reference, "assets": asset_identity}))
         primary_head = _primary_revision(primary)
+        if notes_primary_head and primary_head != notes_primary_head:
+            raise ValueError("The primary revision changed during release notes verification")
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         description = "Retained download files" if resume else "Verified downloads"
         raise ValueError(f"{error}. {description} remain at {retained}") from error
@@ -341,6 +355,11 @@ def verify_delivery(primary, frozen, inventory_sha256, commit, release_id, prere
         "readback_tool_sha256": release.digest(Path(__file__).read_bytes()),
         "verified_assets": verified, "local_directory": str(destination), "local_file_sha256": installed_files,
     }
+    if public_notes_revision:
+        result["public_notes_amendment"] = {
+            "revision": public_notes_revision,
+            "reviewed_body_sha256": release.digest(public_notes),
+        }
     with (receipt / "anonymous-readback.json").open("xb") as stream:
         stream.write(release.canonical_json(result))
     return result
@@ -459,11 +478,14 @@ def main():
     parser.add_argument("--release-id", type=int)
     parser.add_argument("--maturity", choices=("prerelease", "stable"))
     parser.add_argument("--receipt", type=Path, help="Readback receipt directory, new unless resuming")
+    parser.add_argument("--public-notes-revision", help="Full reviewed commit for an amended public release body")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--draft", action="store_true", help="Verify an authenticated private draft without installing files")
     modes.add_argument("--promotion-only", action="store_true", help="Verify the current remote main and required checks before tagging")
     modes.add_argument("--resume", action="store_true", help="Recheck and install downloads from an existing public readback checkpoint")
     args = parser.parse_args()
+    if args.public_notes_revision and (args.draft or args.promotion_only):
+        parser.error("--public-notes-revision applies only to published releases")
     if args.promotion_only:
         if not COMMIT.fullmatch(args.tag_commit):
             parser.error("--tag-commit must be the full reviewed main commit")
@@ -483,9 +505,10 @@ def main():
         print(f"{result['tag']} private draft verified with {result['assets']} complete assets")
         return
     result = verify_delivery(args.primary, args.frozen, args.inventory_sha256, args.tag_commit,
-                             args.release_id, args.maturity == "prerelease", args.receipt, resume=args.resume)
+                             args.release_id, args.maturity == "prerelease", args.receipt,
+                             resume=args.resume, public_notes_revision=args.public_notes_revision)
     print(f"{result['tag']} verified anonymously and delivered {len(result['verified_assets'])} assets "
-          f"and matching notes to {result['local_directory']}")
+          f"and tagged notes to {result['local_directory']}")
 
 
 if __name__ == "__main__":
