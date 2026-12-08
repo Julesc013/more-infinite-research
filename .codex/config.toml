@@ -1,7 +1,7 @@
 # MIR Development: trusted project health checks alongside normal Git/GitHub access.
 
 model = "gpt-6.2-sol"
-model_reasoning_effort = "medium"
+model_reasoning_effort = "max"
 
 [features]
 hooks = true
@@ -10,4 +10,4 @@ hooks = true
 enabled = true
 max_concurrent_threads_per_session = 2
 default_subagent_model = "gpt-6.2-sol"
-default_subagent_reasoning_effort = "medium"
+default_subagent_reasoning_effort = "high"
