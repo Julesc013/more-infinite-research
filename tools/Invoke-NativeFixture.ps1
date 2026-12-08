@@ -68,6 +68,64 @@ function Assert-Fixture([bool]$Condition,[string]$Message) {
 function Get-FixtureSha([string]$Path) {
   (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToUpperInvariant()
 }
+function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MIRSha,[string]$InputSave,[string]$InputSha,[int]$FixtureSourceCount,[bool]$ConflictingMode) {
+  $targets=@{
+    f100=@{line='1.0';engine='1.0.0';ccc='100';actor=1}
+    f110=@{line='1.1';engine='1.1.110';ccc='110';actor=3}
+    f200=@{line='2.0';engine='2.0.77';ccc='200';actor=5}
+    f210=@{line='2.1';engine='2.1.26';ccc='210';actor=7}
+  }
+  $target=[string]$Profile['target'];$role=[string]$Profile['stage']
+  Assert-Fixture (-not $ConflictingMode -and $FixtureSourceCount -eq 1 -and $Profile['schema'] -eq 1 -and
+    $Profile['kind'] -ceq 'stable-anchor-upgrade' -and $target -cin @('f100','f110','f200','f210') -and $role -cin @('source','successor')) 'stable anchor selection differs'
+  $row=$targets[$target];$successor=$role -ceq 'successor'
+  Assert-Fixture ($Profile['factorio_line'] -ceq $row.line -and $Profile['settings_mode'] -ceq 'Defaults' -and
+    $Profile['engine'] -is [Collections.IDictionary] -and $Profile.engine.version -ceq $row.engine -and
+    $Profile.engine.sha256 -cmatch '^[A-F0-9]{64}$' -and $MIRSha -cmatch '^[A-Fa-f0-9]{64}$') 'stable anchor engine/settings differ'
+  Assert-Fixture ((-not $successor -and -not $InputSave -and -not $InputSha) -or
+    ($successor -and $InputSave -and $InputSha -cmatch '^[A-Fa-f0-9]{64}$')) 'stable anchor predecessor binding differs'
+  $mirVersion='5.0.'+$row.ccc+$(if($successor){'59'}else{'58'})
+  $fixtureName='mir-fixture-mir5-stable-anchor-upgrade';$fixtureVersion='0.'+($row.actor+[int]$successor)+'.0'
+  $wanted=@{base=$row.engine;'more-infinite-research'=$mirVersion;$fixtureName=$fixtureVersion}
+  Assert-Fixture (@($Profile['mods']).Count -eq 3) 'stable anchor requires three exact selected mods'
+  foreach($mod in $Profile.mods){
+    Assert-Fixture ($wanted.ContainsKey($mod.name) -and $mod.enabled -eq $true -and $mod.version -ceq $wanted[$mod.name]) 'stable anchor mod roster differs'
+    $wanted.Remove($mod.name)
+  }
+  $archives=$Profile['archive_sha256'];$fixtureArchive=$fixtureName+'_'+$fixtureVersion+'.zip'
+  Assert-Fixture ($wanted.Count -eq 0 -and $archives -is [Collections.IDictionary] -and $archives.Count -eq 2 -and
+    $archives['more-infinite-research_'+$mirVersion+'.zip'] -ceq $MIRSha.ToUpperInvariant() -and
+    $archives[$fixtureArchive] -cmatch '^[A-F0-9]{64}$') 'stable anchor archive authority differs'
+  [ordered]@{target=$target;role=$role;line=$row.line;engine=$row.engine;mir=$mirVersion;fixture_name=$fixtureName;fixture_version=$fixtureVersion;legacy=$target -in @('f100','f110');protected_input_sha256=$InputSha.ToUpperInvariant()}
+}
+function Assert-StableAnchorWitness($Witness,$Selection,[string]$Stage) {
+  $successor=$Selection.role -ceq 'successor'
+  $paid=[double]$Witness.partial_paid_units
+  Assert-Fixture ($Witness.case -ceq 'stable-anchor-upgrade' -and $Witness.stage -ceq $Stage -and $Witness.target -ceq $Selection.target -and
+    $Witness.role -ceq $Selection.role -and $Witness.mir -ceq $Selection.mir -and $Witness.fixture_version -ceq $Selection.fixture_version -and
+    [int]$Witness.actual_source_completions -eq 1 -and [int]$Witness.actual_successor_completions -eq [int]$successor -and
+    [bool]$Witness.source_readback_before_successor_lab -eq $successor -and [double]$Witness.source_paid_units -eq 8 -and
+    $paid -ge 4 -and $paid -lt 16 -and [int]$Witness.level -eq $(if($successor){3}else{2}) -and
+    [int]$Witness.next_price -eq $(if($successor){32}else{16}) -and [int]$Witness.startup_settings_checked -gt 0 -and
+    [bool]$Witness.on_load_read_only -eq ($Stage -ceq 'reload')) 'stable anchor completion/paid identity differs'
+  Assert-Fixture ([Math]::Abs([double]$Witness.successor_paid_units-$(if($successor){16-$paid}else{0})) -lt .000001 -and
+    [Math]::Abs([double]$Witness.mining_bonus-[double]$Witness.mining_baseline-$(if($successor){.1}else{.05})) -lt .000001 -and
+    [Math]::Abs([double]$Witness.foreign_saved_progress-.27) -lt .000001 -and $Witness.foreign_saved_progress_origin -ceq 'fixture-seeded' -and
+    $Witness.foreign_enabled -eq $false -and $Witness.foreign_visible -eq $false -and $Witness.foreign_queue -ceq 'braking-force-1' -and
+    [Math]::Abs([double]$Witness.foreign_queue_progress-.42) -lt .000001 -and
+    $Witness.queue -ceq $(if($successor){'braking-force-1'}else{'recipe-prod-research_character_mining_speed-1,braking-force-1'}) -and
+    [Math]::Abs([double]$Witness.current_progress-$(if($successor){0}else{$paid/16})) -lt .000001) 'stable anchor protected queue or foreign work differs'
+  $representations=if($Selection.target -ceq 'f210'){@('count-excludes-stored','count-includes-stored')}else{@('tool-stack')}
+  foreach($pack in 'military-science-pack','utility-science-pack'){
+    Assert-Fixture ([Math]::Abs([double]$Witness.("first_"+$pack+"_remaining")-24) -lt .0001 -and
+      [Math]::Abs([double]$Witness.("source_"+$pack+"_remaining")-(24-$paid)) -lt .0001 -and
+      $Witness.("source_"+$pack+"_representation") -cin $representations) 'stable anchor source science differs'
+    if($successor){
+      Assert-Fixture ([Math]::Abs([double]$Witness.("successor_"+$pack+"_remaining")-(16+$paid)) -lt .0001 -and
+        $Witness.("successor_"+$pack+"_representation") -cin $representations) 'stable anchor successor science differs'
+    }
+  }
+}
 function Read-LandmarkMIR1F110SourceSettings([string]$Repo,[string]$Path,[string]$Sha256) {
   Assert-Fixture ($Path -and $Sha256 -ceq '48C07B22C82A8A646F4CB1F42BE8BC181A9891D75BD5F55593EF0AF0C097F3F9') 'landmark source settings custody differs'
   $resolved=(Resolve-Path -LiteralPath $Path).Path
@@ -1017,6 +1075,14 @@ Import-Module $identityModule -Force
 . (Join-Path $repo 'tools/lib/validation/DirectLibraryStartupMeasurement.ps1')
 $profile=(Resolve-Path -LiteralPath $ProfilePath).Path
 $profileDefinition=Get-Content -LiteralPath $profile -Raw | ConvertFrom-Json -AsHashtable
+$stableAnchor=$null
+if($CaseName -ceq 'stable-anchor-upgrade'){
+  $conflictingAnchorMode=$historicalProcess -or $historicalTransition -or $landmarkMIR1F110F210Successor -or $publishedF100Forward -or
+    $CreateOnly -or $MIRAbsent -or $activeSeed -or $ActiveSeedKind -or $SettingsPath -or $SettingsSha256 -or
+    $activeModsObserverName -or $ConsumerMarkers.Count -gt 0 -or $LandmarkMIR1SourceSettingsPath -or $LandmarkMIR1SourceSettingsSha256
+  $stableAnchor=Get-StableAnchorSelection $profileDefinition $ExpectedMIRArchiveSha256 $inputSave $ExpectedInputSaveSha256 $FixtureSources.Count ([bool]$conflictingAnchorMode)
+  if($stableAnchor.legacy){$historicalProcess=$true;$historicalProcessVersion=$stableAnchor.line}
+}
 $selectedSettings=Get-FixtureSettingsArguments -ProfileDefinition $profileDefinition -Path $SettingsPath -Sha256 $SettingsSha256 -RestrictedMode ($historicalProcess -or $historicalTransition -or $landmarkMIR1F110F210Successor -or $CreateOnly -or $activeSeed -or $MIRAbsent -or $publishedF100Forward) -InputSave $inputSave -Case $CaseName
 if($historicalTransition -and $historicalFixture.landmark_mir1_source){
   Assert-Fixture ($HistoricalTransitionStage -ceq 'published' -and [string]$profileDefinition.target -ceq [string]$historicalFixture.target -and
@@ -1095,6 +1161,7 @@ if($f110PublishedCrossSource -or $f110SameEditionSuccessor){
 }
 if($laserTransition){Assert-Fixture ($fixtureBindings.Count -eq 1 -and [string]$fixtureBindings[0].name -ceq $laserFixture.name -and [string]$fixtureBindings[0].version -ceq $laserFixture.version -and [string]$fixtureBindings[0].source -ceq $laserFixture.source) 'laser fixture selection differs'}
 if($publishedF100Forward){Assert-Fixture ($fixtureBindings.Count -eq 1 -and [string]$fixtureBindings[0].name -ceq $publishedF100Fixture.name -and [string]$fixtureBindings[0].version -ceq $publishedF100Fixture.version -and [string]$fixtureBindings[0].source -ceq $publishedF100Fixture.source) 'published F100 forward fixture selection differs'}
+if($stableAnchor){Assert-Fixture ($fixtureBindings.Count -eq 1 -and $fixtureBindings[0].name -ceq $stableAnchor.fixture_name -and $fixtureBindings[0].version -ceq $stableAnchor.fixture_version) 'stable anchor fixture selection differs'}
 if($landmarkMIR1F110F210Successor){
   $successor=@($fixtureBindings | Where-Object {[string]$_.name -ceq 'mir-fixture-mir5-historical-transition' -and [string]$_.version -ceq '0.1.2'})
   Assert-Fixture ($successor.Count -eq 1 -and $fixtureBindings.Count -eq 2) 'landmark F110 F210 successor fixture selection differs'
@@ -1127,6 +1194,7 @@ if($laserTransition){$record.f100_f110_laser_transition=@{stage=$F100F110LaserSt
 if($publishedF100Forward){$record.published_f100_forward=@{stage=$PublishedF100ForwardStage;target=$publishedF100Fixture.target;role=$publishedF100Fixture.role;predecessor_origin='published-f100-4.7.10003';protected_input_sha256=$ExpectedInputSaveSha256.ToUpperInvariant()}}
 if($landmarkMIR1F110F210Successor){$record.landmark_mir1_f110_f210_successor=$landmarkMIR1F110F210;$record.landmark_mir1_f110_source_settings=$landmarkMIR1F110SourceSettings}
 if($publishedF100Forward -and $PublishedF100ForwardStage -ceq 'bridge'){$record.published_f100_forward.engine_bridge_refusal_readback=$publishedF100Fixture.refusal_readback}
+if($stableAnchor){$record.stable_anchor=$stableAnchor}
 try{
   # Compile the Windows native reader before releasing temporary allocations.
   # Linux admission uses its proc/cgroup observer, with no Windows Add-Type.
@@ -1264,6 +1332,7 @@ try{
   }
   $record.production.consumers=Read-ConsumerResults ([IO.File]::ReadAllText($record.production.log)) $ProductionConsumerStage
   $record.initial=Read-FixtureResult ([IO.File]::ReadAllText($record.production.log)) 'initial'
+  if($stableAnchor){Assert-StableAnchorWitness $record.initial $stableAnchor 'initial'}
   if($publishedF100Forward){Assert-PublishedF100ForwardWitness $record.initial $publishedF100Fixture 'initial'}
   if($laserTransition){Assert-Fixture ([string]$record.initial.role -ceq $F100F110LaserStage) 'laser initial role differs'}
   if($historicalTransition){Assert-Fixture ([string]$record.initial.transition_stage -ceq $HistoricalTransitionStage) 'historical transition predecessor or successor witness differs'}
@@ -1283,7 +1352,7 @@ try{
         $reader=[IO.StreamReader]::new($stream)
         try{$text=$reader.ReadToEnd()}finally{$reader.Dispose();$stream.Dispose()}
         if([regex]::IsMatch($text,'(?im)^\s*\d+[.]\d+\s+Error\b|^Error while running event\b|\bException at tick\b|\bnon-recoverable error\b|^stack traceback:$')){throw 'fatal native historical reload diagnostic'}
-        $reloadCase=if($f110PublishedCrossSource -or $f110SameEditionSuccessor){'f110-f200-transition'}elseif($laserTransition){'f100-f110-laser-transition'}elseif($historicalTransition){'historical-transition'}else{'historical-native'}
+        $reloadCase=if($f110PublishedCrossSource -or $f110SameEditionSuccessor){'f110-f200-transition'}elseif($laserTransition){'f100-f110-laser-transition'}elseif($historicalTransition){'historical-transition'}elseif($stableAnchor){'stable-anchor-upgrade'}else{'historical-native'}
         $reloadTransition=if($historicalTransition){',"transition_stage":"'+$HistoricalTransitionStage+'"'}else{''}
         $reloadForward=''
         if($publishedF100Forward){$reloadCase='published-f100-forward';$reloadForward=',"role":"'+$publishedF100Fixture.role+'","target":"'+$publishedF100Fixture.target+'"'}
@@ -1292,6 +1361,7 @@ try{
     }
     $stage=Invoke-FixtureStage ('reload-'+$ordinal) $reloadArguments $reloadCompletion
     $result=Read-FixtureResult ([IO.File]::ReadAllText($stage.log)) 'reload'
+    if($stableAnchor){Assert-StableAnchorWitness $result $stableAnchor 'reload'}
     if($publishedF100Forward){Assert-PublishedF100ForwardWitness $result $publishedF100Fixture 'reload'}
     if($laserTransition){Assert-Fixture ([string]$result.role -ceq $F100F110LaserStage) 'laser reload role differs'}
     if($historicalTransition){Assert-Fixture ([string]$result.transition_stage -ceq $HistoricalTransitionStage) 'historical transition reload witness differs'}

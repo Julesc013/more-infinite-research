@@ -1,0 +1,12 @@
+{
+  "name": "mir-fixture-mir5-stable-anchor-upgrade",
+  "version": "0.8.0",
+  "title": "MIR stable patch anchor F210 successor",
+  "author": "MIR maintainers",
+  "description": "Disposable same-engine ordinary research preservation witness.",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base = 2.1.26",
+    "more-infinite-research = 5.0.21059"
+  ]
+}
