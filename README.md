@@ -8,8 +8,8 @@
 - Startup settings let you enable, disable, cap and rebalance research. Optional overrides adjust supported productivity, module, recycling and other native limits.
 - **Pipeline extent (Factorio 2.0/2.1):** the startup multiplier leaves prototypes unchanged at `100%`. The smallest extent among connected fluid boxes limits a network, including its tanks and machines. Other values remain experimental.
 - **Weapon research:** faster firing can increase ammunition or energy demand. Firing speed, damage and ammunition productivity have separate research effects.
-- **MIR5 releases:** [GitHub downloads](https://github.com/Julesc013/more-infinite-research/releases) · [Mod Portal](https://mods.factorio.com/mod/more-infinite-research) · [Upgrade and support guide](docs/support.md). GitHub release metadata distinguishes prereleases from stable releases. The release notes describe tested scope and known limits; [developer progress](docs/progress.md) records the underlying evidence.
-- **Choose your Factorio version:** Factorio 2.1 is the primary target; eight other normal editions cover Factorio 2.0, 1.1, 1.0 and 0.13–0.17. See [minimum versions and features](docs/support.md#mir5-editions). Factorio 0.18 and 0.6–0.12 builds are experimental or best effort. GitHub betas stay off the Mod Portal; stable Portal releases use the same tested ZIPs.
+- **Downloads and changes:** [GitHub releases](https://github.com/Julesc013/more-infinite-research/releases) · [Mod Portal](https://mods.factorio.com/mod/more-infinite-research) · [Changelog](CHANGELOG.md) · [Upgrade guide](docs/support.md).
+- **Choose your Factorio version:** Factorio 2.1 is the primary target; eight other normal editions cover Factorio 2.0, 1.1, 1.0 and 0.13–0.17. See [minimum versions and features](docs/support.md#mir5-editions). Factorio 0.18 and 0.6–0.12 builds are experimental or best effort.
 - **Before upgrading:** preserve the original save and matching mods/settings, then follow the [upgrade instructions](docs/support.md#first-upgrade). Research erased during the 4.2.1 incident requires the [recovery procedure](docs/support.md#recovery-from-the-421-incident) and an older backup.
 - **Settings sharing:** on Factorio 2.0/2.1, the Library exports full or compact settings as a copyable string or text file. Full profiles are recommended for support; they do not back up other mods, the map or research.
 - **Diagnostics:** the Library exports a local support report. Attach Factorio's current log separately for startup or crash problems. Review personal information before sharing; nothing uploads automatically. See [support](SUPPORT.md).
@@ -396,10 +396,6 @@ Host checks and package construction do not publish or qualify gameplay. Follow 
 | Documentation and architecture | [Documentation index](docs/README.md) · [Architecture](docs/architecture.md) |
 | Companion mods and developers | [MIR API](docs/api.md) · [Development workflow](docs/development.md) · [Specifications](spec/README.md) |
 | Releases and qualification | [Changelog](CHANGELOG.md) · [Progress](docs/progress.md) · [Roadmap](docs/roadmap.md) · [Next work](docs/todo.md) |
-
-### Historical reference
-
-The [complete pre-refresh README at its immutable Git revision](https://github.com/Julesc013/more-infinite-research/blob/c11f7dec6d1aa79f3a5766dcf30f355bb80ae77f/README.md) retains the historical MIR3/MIR4 release descriptions, browser and upgrade baselines, generated pipeline, opportunistic integrations, compiler/file map, validation commands, document paths and literal diagnostics. The [MIR 4.7.3 release](https://github.com/Julesc013/more-infinite-research/releases/tag/v4.7.3) remains a predecessor. These are historical references, not MIR5 build instructions or new compatibility claims. Do not recreate retired source or generated governance trees to follow an old command.
 
 ## Troubleshooting
 

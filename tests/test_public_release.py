@@ -51,6 +51,11 @@ class PublicReleaseTests(unittest.TestCase):
         self.body = b"Preserve parked research.\n"
         self.notes = b'---\ntitle: "MIR 5.0.23 release notes"\n---\n\n' + self.body
         self.upload = b"MIR 5.0.23\nChannel: GitHub.\n\n" + self.body
+        self.amendment = "5" * 40
+        self.amendment_base = self.amendment
+        self.amended_body = b"Expanded stable release notes.\n"
+        self.amended_notes = b'---\ntitle: "MIR 5.0.23 release notes"\n---\n\n' + self.amended_body
+        self.amended_upload = b"MIR 5.0.23\nChannel: GitHub.\n\n" + self.amended_body
         self.assets = {
             "more-infinite-research_5.0.21023.zip": b"core",
             "SHA256SUMS.txt": b"core sums",
@@ -100,6 +105,9 @@ class PublicReleaseTests(unittest.TestCase):
             ("rev-parse", self.commit + "^{tree}"): self.tree.encode(),
             ("show", f"{self.commit}:docs/release-notes.md"): self.notes,
             ("show", f"{self.commit}:docs/upload-text.txt"): self.upload,
+            ("merge-base", self.amendment, self.head): self.amendment_base.encode(),
+            ("show", f"{self.amendment}:docs/release-notes.md"): self.amended_notes,
+            ("show", f"{self.amendment}:docs/upload-text.txt"): self.amended_upload,
             ("rev-parse", "--show-toplevel"): str(self.primary).encode(),
             ("remote", "get-url", "origin"): f"git@github.com:{readback.REPOSITORY}.git".encode(),
             ("branch", "--show-current"): b"dev", ("rev-parse", "HEAD"): self.head.encode(),
@@ -124,13 +132,14 @@ class PublicReleaseTests(unittest.TestCase):
             return Response(json.dumps(metadata[endpoint]).encode())
         return Response(self.downloads[url.rsplit("/", 1)[1]])
 
-    def verify(self, prerelease=True, *, resume=False):
+    def verify(self, prerelease=True, *, resume=False, public_notes_revision=None):
         if not resume:
             self.run_number += 1
         receipt = self.frozen / f"receipt-{self.run_number}"
         with patch.object(readback, "_git", self.fake_git), patch.object(readback, "urlopen", self.fake_http):
             return readback.verify_delivery(self.primary, self.frozen, self.inventory_sha256, self.commit,
-                                            34, prerelease, receipt, resume=resume)
+                                            34, prerelease, receipt, resume=resume,
+                                            public_notes_revision=public_notes_revision)
 
     def verify_draft(self, draft=True):
         self.public.update(draft=draft, published_at=None if draft else self.public["published_at"])
@@ -359,6 +368,72 @@ class PublicReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "metadata names a different release"):
             self.verify()
         self.assert_no_asset_downloads()
+
+    def test_reviewed_public_notes_amendment_preserves_original_delivery(self):
+        self.public["body"] = self.amended_body.decode()
+        with self.assertRaisesRegex(ValueError, "body differs"):
+            self.verify()
+        result = self.verify(public_notes_revision=self.amendment)
+        self.assertEqual(result["public_notes_amendment"], {
+            "revision": self.amendment, "reviewed_body_sha256": release.digest(self.amended_body),
+        })
+        self.assertEqual((self.destination / "release-notes.md").read_bytes(), self.body)
+        self.assertEqual((self.destination / "upload-text.txt").read_bytes(), self.upload)
+        self.assertEqual(result["tagged_release_notes_blob_sha256"], release.digest(self.notes))
+        self.assertEqual(len(result["verified_assets"]), len(self.assets))
+
+    def test_unreviewed_or_mismatched_public_notes_stop_before_downloads(self):
+        self.public["body"] = self.amended_body.decode()
+        self.amendment_base = "6" * 40
+        with self.assertRaisesRegex(ValueError, "not in the primary history"):
+            self.verify(public_notes_revision=self.amendment)
+        self.amendment_base = self.amendment
+        self.amended_upload = self.amended_upload.replace(self.amended_body, b"Different notes.\n")
+        with self.assertRaisesRegex(ValueError, "release notes and upload text differ"):
+            self.verify(public_notes_revision=self.amendment)
+        self.assert_no_asset_downloads()
+
+    def test_resume_cannot_switch_to_an_amended_notes_revision(self):
+        stage = self.interrupt_delivery()
+        self.public["body"] = self.amended_body.decode()
+        with self.assertRaisesRegex(ValueError, "checkpoint belongs to a different release"):
+            self.verify(resume=True, public_notes_revision=self.amendment)
+        self.assertTrue(stage.exists())
+        self.assert_no_asset_downloads()
+
+    def test_amended_notes_resume_reuses_verified_downloads(self):
+        self.public["body"] = self.amended_body.decode()
+        self.status_timeout = True
+        with self.assertRaisesRegex(ValueError, "timed out.*Verified downloads remain"):
+            self.verify(public_notes_revision=self.amendment)
+        self.status_timeout = False
+        self.requests.clear()
+        result = self.verify(resume=True, public_notes_revision=self.amendment)
+        self.assertTrue(all(url.startswith(readback.API) for url in self.requests))
+        self.assertEqual(result["public_notes_amendment"]["revision"], self.amendment)
+        self.assertEqual((self.destination / "release-notes.md").read_bytes(), self.body)
+
+    def test_amended_notes_change_during_download_refuses_delivery(self):
+        self.public["body"] = self.amended_body.decode()
+        original_http = self.fake_http
+
+        def change_body_after_download(request, timeout):
+            response = original_http(request, timeout)
+            if not request.full_url.startswith(readback.API):
+                self.public["body"] = "Changed during readback."
+            return response
+
+        with patch.object(self, "fake_http", side_effect=change_body_after_download):
+            with self.assertRaisesRegex(ValueError, "body differs"):
+                self.verify(public_notes_revision=self.amendment)
+        self.assertFalse(self.destination.exists())
+
+    def test_amended_notes_reject_primary_revision_change(self):
+        self.public["body"] = self.amended_body.decode()
+        with patch.object(readback, "_primary_revision", return_value="9" * 40):
+            with self.assertRaisesRegex(ValueError, "primary revision changed"):
+                self.verify(public_notes_revision=self.amendment)
+        self.assertFalse(self.destination.exists())
 
     def test_wrong_tag_or_maturity_stops_before_downloads(self):
         self.tag_object = {"type": "commit", "sha": "0" * 40}
