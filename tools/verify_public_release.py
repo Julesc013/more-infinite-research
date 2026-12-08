@@ -123,8 +123,13 @@ def _promotion_checks(primary, commit):
               if (run["head_sha"], run["head_branch"], run["event"]) == (commit, "main", "push")}
     endpoint = f"commits/{commit}/check-runs?filter=latest&per_page=100"
     response = json.loads(_read(API + endpoint, 2 * 1024 * 1024, "application/vnd.github+json"))
+    return required_check_ids(suites, response["check_runs"], commit, "Post-merge")
+
+
+def required_check_ids(suites, check_runs, commit, gate):
+    """Require the latest canonical GitHub Actions job for each declared workflow."""
     latest = {}
-    for check in response["check_runs"]:
+    for check in check_runs:
         name = check["name"]
         if name not in MAIN_CHECKS or check["head_sha"] != commit:
             continue
@@ -136,10 +141,10 @@ def _promotion_checks(primary, commit):
     for name in MAIN_CHECKS:
         check = latest.get(name)
         if check is None:
-            raise ValueError(f"Post-merge {name} is missing for {commit}")
+            raise ValueError(f"{gate} {name} is missing for {commit}")
         if (check["status"], check["conclusion"]) != ("completed", "success"):
             state = check["conclusion"] if check["status"] == "completed" else check["status"]
-            raise ValueError(f"Post-merge {name} is {state} for {commit}")
+            raise ValueError(f"{gate} {name} is {state} for {commit}")
     return {name: latest[name]["id"] for name in MAIN_CHECKS}
 
 
