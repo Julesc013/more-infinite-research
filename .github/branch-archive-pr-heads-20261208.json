@@ -1,0 +1,38 @@
+[
+  {
+    "number": 3252,
+    "name": "docs/mir558-stable-release-notes",
+    "sha": "4c2f0bf378acfaf5532bddd4c67e8b3fa7ebc81e",
+    "state": "merged"
+  },
+  {
+    "number": 3253,
+    "name": "docs/mir558-stable-notes-main",
+    "sha": "d4bb5127331afbc85bd9a1f6456f236cfa4ebb0e",
+    "state": "merged"
+  },
+  {
+    "number": 3254,
+    "name": "ops/retire-mir4-permanent-release-branch-r01",
+    "sha": "14e20542926cef076bf0b66d554623ea04084230",
+    "state": "merged"
+  },
+  {
+    "number": 3255,
+    "name": "ops/retire-mir4-permanent-release-main-r01",
+    "sha": "113f506f3f8451371483cf5af0b02fe2583711d0",
+    "state": "merged"
+  },
+  {
+    "number": 3256,
+    "name": "docs/branch-hygiene-archive-policy-dev-r01",
+    "sha": "0fd7c10ee0065ab442e462bcb521fc11cd649736",
+    "state": "open"
+  },
+  {
+    "number": 3257,
+    "name": "docs/branch-hygiene-archive-policy-main-r01",
+    "sha": "e9cdfab942763919483e231681f626dce37ab80d",
+    "state": "open"
+  }
+]
