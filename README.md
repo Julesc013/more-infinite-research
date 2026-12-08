@@ -29,7 +29,7 @@ MIR discovers the active technology, recipe, item, fluid, science-pack, and labo
 - Modules, science packs, and compatible modded science packs found in active labs.
 - Space Age materials such as tungsten, lithium, carbon, carbon fiber, ice, holmium, supercapacitors, superconductors, quantum processors, bioflux, bacteria cultivation, and breeding-related recipes.
 
-Most simple productivity researches give `+10%` productivity per level. Larger grouped researches use smaller bonuses for stronger or higher-tier items. Named overhaul material families normally give `+2%`: levels 1–3 first, with a separate level-4 continuation only where later science, ownership, and useful productivity headroom permit it.
+Most simple productivity researches give `+10%` productivity per level. Larger grouped researches use smaller bonuses for stronger or higher-tier items (`+5%`, `+2%`, `+1%`, etc). Named overhaul material families normally give `+2%`: levels 1–3 first, with a separate level-4 continuation only where later science, ownership, and useful productivity headroom permit it.
 
 Open the **Research Library** with the hideable MIR shortcut or `/mir-research`. Search, sort, filter or personally hide research; inspect benefits, requirements, the queue, effective settings, and diagnostics. Research selection and queue changes use Factorio's native screen, not a separate Library queue editor.
 
@@ -38,22 +38,10 @@ Open the **Research Library** with the hideable MIR shortcut or `/mir-research`.
 The mod can add infinite research for:
 
 - Character mining speed, crafting speed, walking speed, inventory slots, logistic trash slots, and reach/build distance.
-- Worker robot battery capacity.
-- Rocket, cannon, flamethrower, electric, and Space Age Tesla weapon shooting speed.
-- Cargo bay unloading distance and cargo landing pad count with Factorio 2.1 and Space Age.
-- Scripted Space Age agricultural growth speed and spoilage preservation, both enabled by default and individually configurable.
-
-### More vanilla continuations
-
-Several vanilla technology chains can continue past their normal final level:
-
-- Braking force.
-- Lab research speed.
-- Worker robot storage.
-- Weapon shooting speed.
-- Laser shooting speed.
-- Inserter capacity bonus, enabled by default; review it before loading circuit-sensitive factories.
-- Repeatable research for production, logistics, combat, character bonuses and robots, with extra research for Space Age and supported modded production chains.
+- Worker robot battery capacity and cargo storage, inserter capacity bonus, braking force, and lab research speed.
+- Rocket, cannon, flamethrower, electric/laser and Space Age Tesla weapon shooting speed.
+- Cargo bay unloading distance and cargo landing pad count (with Factorio 2.1 and Space Age).
+- Scripted Space Age agricultural growth speed and spoilage preservation.
 
 ## Contents
 
