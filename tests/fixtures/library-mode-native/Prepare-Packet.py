@@ -12,7 +12,7 @@ import subprocess
 import zipfile
 
 
-ID = "mir558-library-mode-jules-r03"
+ID = "mir558-library-mode-jules-r04"
 SEAL = Path("/mnt/files/mir5-native/mir533-f210-views-jules-r01/verified-published-library-views.zip")
 SEAL_SHA = "46C2E464A0CA068CD8A8B5F5DF2795489A93F97D6B81274314DCDD56BE5F2A0C"
 RUNNER = Path("/home/jules/.local/state/mir/qualification/mir523-editor-cold-r02/checkout")

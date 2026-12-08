@@ -154,6 +154,8 @@ def scenario(m):
                     and review["visual_review"], "missing exact point review")
             if cmd["action"] == "text":
                 require(cmd["text"] == GEAR, "only exact queue identity may be typed")
+            if phase == "library" and cmd["action"] == "skip":
+                self.initial_view(before["clients"][role])
             receipt = m.execute_input(self, role, index, cmd)
             time.sleep(.55)
             after = self.observe()
@@ -163,6 +165,12 @@ def scenario(m):
                 "input": receipt, "before": before, "after": after})
             self.transcript.append({"ordinal": index, "role": role, "step": phase})
             return after["clients"][role]
+
+        @staticmethod
+        def initial_view(row):
+            v = row.get("view")
+            require(isinstance(v, dict) and v["root"] > 0 and v["tab"] == 1 and v["query"] == ""
+                    and v["mode"] == 1 and v["visibility"] == 1, "actual Library did not open in the initial research view")
 
         @staticmethod
         def view(row, mode, present):
@@ -191,10 +199,10 @@ def scenario(m):
             views = {}
             for role, selected in (("en", 2), ("de", 3)):
                 require(not self.exercise(role, "intro", ("skip", "tab"))["cutscene"], "intro remains")
-                self.exercise(role, "library", ("click", "skip"))
-                self.exercise(role, "focus", ("click",))
+                self.initial_view(self.exercise(role, "library", ("click", "skip")))
+                self.initial_view(self.exercise(role, "focus", ("click",)))
                 self.view(self.exercise(role, "query", ("text",)), 1, True)
-                self.exercise(role, "mode-open", ("click",))
+                self.view(self.exercise(role, "mode-open", ("click",)), 1, True)
                 views[role] = self.view(self.exercise(role, "mode-choice", ("click",)), selected, selected == 3)
             configured = self.pair()
             require(all(self.view(configured["clients"][r], mode, mode == 3) == views[r]
