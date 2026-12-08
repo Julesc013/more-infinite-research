@@ -96,17 +96,28 @@ def scenario(m):
             # Only the disposable fixture's own loopback server. Preserve the
             # actual receipt, including the warning/replay when it is required.
             env = dict(__import__('os').environ, MIR_LIBRARY_TEST_RCON=self.test_password)
+            stdout = self.root / ("server.stdout.log" if generation == "initial" else "server-restarted.stdout.log")
             raw = self.command(["/usr/bin/pwsh", "-NoProfile", "-NonInteractive", "-File",
                 m.pin(self.p["confirm_console"]), "-RconHelper", m.pin(self.p["rcon_helper"]),
-                "-Port", str(m.RCON_PORT)], env)
+                "-Port", str(m.RCON_PORT), "-ServerStdout", stdout], env)
             receipt = json.loads(raw)
             m.write(self.root / f"console-{generation}-confirmation.json", receipt)
             commands = receipt["commands"]
+            observed = receipt["new_stdout"]
             require(receipt["closed"] and receipt["loopback_only"] and all(c["succeeded"] for c in receipt["cleanup_facts"])
                     and receipt["command_attempts"] == len(commands) in (1, 2)
-                    and all(c["complete"] for c in commands), "console confirmation protocol differs")
+                    and all(c["complete"] for c in commands) and observed["stdout_path"] == str(stdout)
+                    and observed["replayed"] == (len(commands) == 2), "console confirmation protocol differs")
             if len(commands) == 2:
-                require(commands[0]["response"]["payload_text"].strip() == CONSOLE_WARNING
+                import hashlib
+                attempt = '[WARNING] Player <server> tried using the command "rcon.print("MIR558-LIBRARY-MODE-CONSOLE-READY")".'
+                warning = '[WARNING] ' + CONSOLE_WARNING
+                suffix = observed["suffix"]
+                pair = r"(?m)^(?P<stamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) " + re.escape(attempt) + r"\r?\n(?P=stamp) " + re.escape(warning) + r"\r?\n"
+                require(commands[0]["response"]["payload_text"].strip() in ("", CONSOLE_WARNING)
+                        and suffix.count(attempt) == suffix.count(warning) == len(re.findall(pair, suffix)) == 1
+                        and len(suffix.encode()) == observed["suffix_bytes"]
+                        and hashlib.sha256(suffix.encode()).hexdigest().upper() == observed["suffix_sha256"]
                         and commands[0]["command_sha256"] == commands[1]["command_sha256"], "unapproved console replay")
             require(commands[-1]["response"]["payload_text"].strip() == CONSOLE_READY, "console confirmation refused")
 
@@ -158,7 +169,7 @@ def scenario(m):
             v = row["view"]
             require(v["tab"] == 1 and v["query"] == GEAR and v["mode"] == mode and v["visibility"] == 1,
                     "actual personal mode/query differs")
-            require((GEAR in json.dumps(v["items"], ensure_ascii=False)) == present, "queued Gear visibility differs")
+            require((f"[img=technology/{GEAR}]" in json.dumps(v["items"], ensure_ascii=False)) == present, "queued Gear visibility differs")
             return {k: v[k] for k in ("tab", "query", "mode", "visibility", "items", "selected")}
 
         def prove(self):
