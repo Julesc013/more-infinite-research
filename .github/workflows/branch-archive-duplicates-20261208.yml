@@ -1,0 +1,29 @@
+name: Temporary duplicate-branch archive
+on:
+  push:
+    branches:
+      - ops/mir-archive-duplicates-20261208
+concurrency:
+  group: mir-archive-duplicates-20261208
+  cancel-in-progress: false
+permissions:
+  contents: write
+  pull-requests: read
+  actions: read
+jobs:
+  archive:
+    if: github.repository == 'Julesc013/more-infinite-research'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            .github/branch-archive-released-20261208.py
+            .github/branch-archive-released-20261208.json
+          sparse-checkout-cone-mode: false
+      - name: Archive exact closed-work equivalents
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .github/branch-archive-released-20261208.py
