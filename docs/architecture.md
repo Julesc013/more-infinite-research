@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: explanation
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-09
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -126,7 +126,7 @@ Worker cargo complexity largely concerns preserving research through changed own
 
 For a preservation operation, read the supported history, observe the relevant native frame, admit the transition, revalidate before each affected write, then verify its postconditions. A queue setter can produce a different result from its input. Owned paid work, unrelated queued/current/parked work, native effects and foreign disablement therefore need explicit comparisons. A failed read is not an empty queue, and a post-mutation failure is not safe success. The detailed requirements and failure boundary are in [MIG-07](../spec/migrations.md#observation-application-and-preservation).
 
-Product version, edition, public API version and saved-record schema serve different purposes. Compatible MIR5 minor releases can retain old record schemas and API-major paths. The current worker producer reader still has fixed `5.0` parsing and patch-suffix ordering; the planned correction must preserve exact historical admission while supporting the full source-version tuple. No old paid work may be inferred from a newer version label. See [MIG-08](../spec/migrations.md#record-schemas-and-compatible-version-evolution).
+Product version, edition, public API version and saved-record schema serve different purposes. Compatible MIR5 minor releases can retain old record schemas and API-major paths. The released worker checkpoint decoder and producer reader already decode canonical MIR5 edition versions and compare the numeric source minor and patch together, while the archived predecessor selectors retain their exact historical admission bounds. The [existing owner and engine checkpoint host controls](progress.md#worker-owner-version-ordering-on-development-source-2026-11-29) cover simulated compatible progression and future/malformed opponents; an actual later-minor package and protected native save/cold-load qualification are still required. No old paid work may be inferred from a newer version label. See [MIG-08](../spec/migrations.md#record-schemas-and-compatible-version-evolution).
 
 Review each extraction by the ownership it clarifies, policy duplication it removes and work it avoids. Record source size/import changes as evidence, not a quota: moving lines is not reducing complexity, and a necessary preservation check may add code. Separate mechanical moves from semantic changes so that unchanged behavior and the intended repair can be reviewed independently.
 

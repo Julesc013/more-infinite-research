@@ -4201,6 +4201,26 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "first-stable-5058-migration-preservation-20261208",
+          "source": [
+            "source/migrations",
+            "source/research/worker_storage_checkpoint.lua",
+            "source/runtime/worker_robot_storage.lua",
+            "source/runtime/native_credits.lua"
+          ],
+          "evidence": [
+            "docs/progress.md#published-5058-first-stable",
+            "docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance",
+            "docs/progress.md#post-stable-migration-continuity-and-shared-queue-boundary",
+            "docs/progress.md#first-stable-qualification-frontier-after-5056",
+            "docs/progress.md#mir1-f100-actual-historical-engine-bridge",
+            "docs/progress.md#four-actual-modern-historical-landmark-sources",
+            "docs/progress.md#actual-official-space-age-historical-intermediate-and-private-5057-successor",
+            "docs/progress.md#exact-5056-candidate-qualification"
+          ],
+          "scope": "Reviewed first-stable v5.0.58 main 60dbbd93b6c5c1657f78b0cbcb57cf3b5379e95a, player tree 3d54930147743774fb78873898c1ed607c9f857a. All nine minima retain the named protected 4.7.3 save results with exact consumed-member review and seven current .57 historical loader smokes; .58 metadata-only applicability does not relabel those executions. Four actual protected public .55/.56/.57/.57-repeat F210 inputs completed the exact .58 12-stage/eight-cold-load route with 19 independent semantic fields, 889 startup settings, unchanged original hashes and identical repeated-source semantic frame. Named MIR1 engine bridge, four modern historical origins, prepared official Space Age paid iron and the five-family paid/foreign queue route demonstrate their actual preserved settings, levels, earned effects, invested work, ordinary labs and cold reloads only; retain the individual direct refusals and staged successors. No arbitrary modpack, lost/unknown paid rights reconstruction or original-report success is inferred."
+        },
+        {
           "id": "current-modern-protected-upgrade-representatives-20261206",
           "source": [
             "source/runtime/worker_robot_storage.lua",
@@ -4419,9 +4439,9 @@
       ],
       "remaining_implementation": [],
       "remaining_qualification": [
-        "The nine named 4.7.3 same-edition upgrades have exact evidence for 5.0.24. Review the affected consumed inputs for later candidates. Independently assess the seven selected older-contract groups, four published-forward journeys and five recorded transition dispositions, preserving their original protected sources and adverse results.",
-        "Complete affected current catalogue/settings/ownership/save/client checks beyond the bounded named routes, including the corrected modern braking-creation boundary; direct Imersite/K2SE fixture-owned results do not establish arbitrary removal/readdition or foreign-rights repair.",
-        "Qualify affected public5.0.0/5.0.1-to-successor state and final package/API/version identities. Execute specifically admitted engine/DLC/provider changes only with their protected route/oracle; unselected permutations carry no blanket support claim."
+        "Apply MIG-03/MIG-05 and the release-tier matrix to each next concrete candidate: actual same-engine upgrades from the most recent public stable (currently 5.0.58) and every subsequent public release independently on Factorio 1.0, 1.1, 2.0 and 2.1, plus applicable historical-major/cross-engine landmark routes for the named final/first-minor milestones and affected changes. Preserve the nine minimum-edition verdicts, earlier named-route/disposition evidence and all original protected sources/adverse observations; no automatic blanket replay or relabelling of prior results.",
+        "Qualify changed or selected supported ownership/paid-work and overlapping research/effect/recipe-mod coexistence, removal, restoration, force lifecycle and replacement boundaries with actual mod/save/settings inputs, ordinary payment and two cold loads; keep modern braking-creation and Imersite/K2SE assertions within their exact admitted profiles unless further evidence is available. Preserve earned, active/parked and foreign work and disablement; unknown payment/ownership refuses safely. Original reporter configurations, unadmitted removal/readdition and affected early .0/.1 special paths remain separate, not a universal migration guarantee.",
+        "Under MIG-06/MIG-08 retain published migration filenames and membership, stable record keys/schema/owners, authentic prior-producer terms and exact archived selectors. The compatible minor/patch worker decoder is in .58 with simulated positive and adverse host controls; finish the remaining persisted-record readiness audit, retain explicit refusal or existing safe nonmutation for unknown/future schemas and actual prior-producer evidence, and qualify real minor-crossing cold/configuration/native saves only against the eventual actual package. A host future-version probe is not native minor acceptance."
       ]
     },
     {
