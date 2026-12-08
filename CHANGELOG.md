@@ -8,6 +8,13 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **First stable MIR 5:** The [5.0.58 release notes](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.58) summarize the changes since stable 4.7.3. The entries below retain the complete version-by-version record, including the MIR 5 beta series.
 
+## [5.0.59] - 2026-12-09
+
+### Changes
+
+- Factorio 2.0 and 2.1: consolidate the signed research-credit range checks while retaining the same preservation and refusal rules.
+- Factorio 2.0: report the specific incompatible preparation condition when a guarded Space Age removal refuses, without admitting paid or unknown history.
+
 ## [5.0.58] - 2026-12-08
 
 ### Changes
