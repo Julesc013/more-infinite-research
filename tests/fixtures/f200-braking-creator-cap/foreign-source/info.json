@@ -1,0 +1,12 @@
+{
+  "name": "mir-fixture-mir5-f200-braking-creator-cap",
+  "version": "0.4.0",
+  "title": "F200 braking creator cap: foreign source",
+  "author": "MIR maintainers",
+  "description": "Disposable ordinary-laboratory native continuation cap witness.",
+  "factorio_version": "2.0",
+  "dependencies": [
+    "base = 2.0.77",
+    "more-infinite-research = 5.0.20059"
+  ]
+}

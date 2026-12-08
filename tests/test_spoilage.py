@@ -125,7 +125,7 @@ class SpoilageTests(unittest.TestCase):
         self.lua.globals().fixture_control = (fixture / "control.lua").read_text(encoding="utf-8")
         self.lua.execute(r'''
           local MIR,FIXTURE,SA="more-infinite-research","mir-fixture-mir5-scripted-effects-space-age-removal","space-age"
-          local SOURCE,TARGET,FIRST,NEXT="5.0.20047","5.0.20058","0.1.6","0.1.7"
+          local SOURCE,TARGET,FIRST,NEXT="5.0.20058","5.0.20059","0.1.8","0.1.9"
           local callbacks={};defines={events={on_research_finished=1,on_tick=2}}
           script={on_init=function(f)callbacks.init=f end,on_load=function()end,
             on_configuration_changed=function(f)callbacks.config=f end,on_event=function()end}
@@ -222,50 +222,60 @@ class SpoilageTests(unittest.TestCase):
           $gate=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.CommandAst]-and
             $n.GetCommandName()-ceq'Require'-and$n.Extent.Text.Contains('wrong public predecessor or frozen successor')},$true))
           Require ($gate.Count-eq1) 'controller identity gate missing'
-          $p=@{predecessor=@{version='5.0.20047';sha256='0D7607ED3FE3BE0F3E0D0A15AD7754B986CC27B6E9A431E4B81236BFCD76C471'};
-            candidate=@{version='5.0.20058';bytes=1419132;sha256='0C1E7E4A50A6589A67E8FA4F21348072F9E2794EC3A049306C558523EECCAD52'}}
+          $p=@{predecessor=@{version='5.0.20058';sha256='CBA44848811453E9D38B21BA41A99DD1CF895E518FF407C1CCA344EDE263903E'};
+            candidate=@{version='5.0.20059';bytes=1419346;sha256='7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B'}}
           Invoke-Expression $gate[0].Extent.Text
           foreach($opponent in @(
-            @{version='5.0.20058';bytes=1419132;sha256='CBA44848811453E9D38B21BA41A99DD1CF895E518FF407C1CCA344EDE263903E'},
-            @{version='5.0.20048';bytes=1419132;sha256='09AD43197C136D1FB96127F1295C78A6F8F2861A17A35B197AF91109C0E5CC5C'},
-            @{version='5.0.20058';bytes=1419133;sha256='0C1E7E4A50A6589A67E8FA4F21348072F9E2794EC3A049306C558523EECCAD52'})){
+            @{version='5.0.20059';bytes=1419346;sha256='CBA44848811453E9D38B21BA41A99DD1CF895E518FF407C1CCA344EDE263903E'},
+            @{version='5.0.20048';bytes=1419346;sha256='09AD43197C136D1FB96127F1295C78A6F8F2861A17A35B197AF91109C0E5CC5C'},
+            @{version='5.0.20059';bytes=1419347;sha256='7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B'})){
             $p.candidate=$opponent;$refused=$false
             try{Invoke-Expression $gate[0].Extent.Text}catch{$refused=$_.Exception.Message-ceq'wrong public predecessor or frozen successor'}
             Require $refused 'wrong candidate identity admitted'
           }
           $MIR_MOD='more-infinite-research';$FIXTURE_MOD='mir-fixture-mir5-scripted-effects-space-age-removal';$HELPER_MOD='mir-worker-storage-preparation'
           $root=$env:MIR_TEST_ROOT;$sourcePath=Join-Path $root 'source-template.json'
-          $source=@{path='more-infinite-research_5.0.20047.zip';version='5.0.20047';sha256=('A'*64)}
-          $target=@{path='more-infinite-research_5.0.20058.zip';version='5.0.20058';sha256=('B'*64)}
-          $first=@{source='fixture-016';archive=@{path=($FIXTURE_MOD+'_0.1.6.zip');version='0.1.6';sha256=('C'*64)}}
-          $next=@{source='fixture-017';archive=@{path=($FIXTURE_MOD+'_0.1.7.zip');version='0.1.7';sha256=('D'*64)}}
+          $source=@{path='more-infinite-research_5.0.20058.zip';version='5.0.20058';sha256=('A'*64)}
+          $target=@{path='more-infinite-research_5.0.20059.zip';version='5.0.20059';sha256=('B'*64)}
+          $first=@{source='fixture-018';archive=@{path=($FIXTURE_MOD+'_0.1.8.zip');version='0.1.8';sha256=('C'*64)}}
+          $next=@{source='fixture-019';archive=@{path=($FIXTURE_MOD+'_0.1.9.zip');version='0.1.9';sha256=('D'*64)}}
           $helper=@{path=($HELPER_MOD+'_0.1.2.zip');sha256=('E'*64)}
           $profile=@{schema=1;kind='scripted-effects-space-age-removal-unbound';target='f200';factorio_line='2.0';settings_mode='Defaults';engine=@{version='2.0.77';sha256=('F'*64)};
-            mods=@(@{name='base';version='2.0.77';enabled=$true},@{name='space-age';version='2.0.77';enabled=$true},@{name=$MIR_MOD;version='5.0.20047';enabled=$true},@{name=$FIXTURE_MOD;version='0.1.6';enabled=$true});
+            mods=@(@{name='base';version='2.0.77';enabled=$true},@{name='space-age';version='2.0.77';enabled=$true},@{name=$MIR_MOD;version='5.0.20058';enabled=$true},@{name=$FIXTURE_MOD;version='0.1.8';enabled=$true});
             archive_sha256=@{($source.path)=$source.sha256;($first.archive.path)=$first.archive.sha256}}
           [IO.File]::WriteAllText($sourcePath,($profile|ConvertTo-Json -Depth 12));$original=Sha $sourcePath
           $p=@{source_profile=@{path=$sourcePath};repo='repo';library='library';engine=@{path='engine'};legs=@{}}
           $save=Join-Path $root 'protected.zip';[IO.File]::WriteAllBytes($save,[byte[]]@(1,2,3));$protected=@{path=$save;sha256=Sha $save}
+          $settingsFile=Join-Path $root 'recovered-startup.dat';[IO.File]::WriteAllBytes($settingsFile,[byte[]]@(2,0,0,0,77,0,0,0,0));$settings=@{path=$settingsFile;sha256=Sha $settingsFile}
           $matrix=@(
-            @('source',$source,$first,$null,$true,'5.0.20047','0.1.6','A','C'),
-            @('absence',$target,$first,$helper,$false,'5.0.20058','0.1.6','B','C'),
-            @('return',$target,$first,$helper,$true,'5.0.20058','0.1.6','B','C'),
-            @('helper-free',$target,$next,$null,$true,'5.0.20058','0.1.7','B','D'),
-            @('paid-source',$source,$next,$null,$true,'5.0.20047','0.1.7','A','D'),
-            @('opposition',$target,$next,$helper,$false,'5.0.20058','0.1.7','B','D'))
+            @('source',$source,$first,$null,$true,'5.0.20058','0.1.8','A','C'),
+            @('absence',$target,$first,$helper,$false,'5.0.20059','0.1.8','B','C'),
+            @('return',$target,$first,$helper,$true,'5.0.20059','0.1.8','B','C'),
+            @('helper-free',$target,$next,$null,$true,'5.0.20059','0.1.9','B','D'),
+            @('paid-source',$source,$next,$null,$true,'5.0.20058','0.1.9','A','D'),
+            @('opposition',$target,$next,$helper,$false,'5.0.20059','0.1.9','B','D'))
           foreach($case in $matrix){
             $role,$archive,$fixture,$h,$sa,$mirVersion,$fixtureVersion,$mirHash,$fixtureHash=$case
-            $path=Write-Profile $role $archive $fixture $h $sa $root
+            $selectedSettings=if($role-ceq'source'){$null}else{$settings}
+            $path=Write-Profile $role $archive $fixture $h $sa $root $selectedSettings
             $actual=Get-Content -LiteralPath $path -Raw|ConvertFrom-Json -AsHashtable
             $mods=@{};foreach($row in $actual.mods){$mods[$row.name]=$row}
             Require ($mods[$MIR_MOD].version-ceq$mirVersion-and$mods[$FIXTURE_MOD].version-ceq$fixtureVersion-and$mods['space-age'].enabled-eq$sa) "wrong role selection $role"
             Require ($actual.archive_sha256[($MIR_MOD+'_'+$mirVersion+'.zip')]-ceq($mirHash*64)-and$actual.archive_sha256[($FIXTURE_MOD+'_'+$fixtureVersion+'.zip')]-ceq($fixtureHash*64)) "wrong role archive authority $role"
             Require ($actual.archive_sha256.Count-eq$(if($h){3}else{2})-and$mods.ContainsKey($HELPER_MOD)-eq($null-ne$h)) "extra or absent helper $role"
             if($h){Require ($actual.archive_sha256[($HELPER_MOD+'_0.1.2.zip')]-ceq('E'*64)) 'wrong helper hash'}
+            if($selectedSettings){Require ($actual.kind-ceq'scripted-effects-space-age-removal-protected'-and$actual.settings_mode-ceq'File'-and$actual.settings_sha256-ceq$settings.sha256) "wrong recovered settings $role"}
+            else{Require ($actual.settings_mode-ceq'Defaults'-and-not$actual.ContainsKey('settings_sha256')) 'fresh source settings changed'}
             $p.legs[$role]=@{control=('control-'+$role);storage=@{path=('storage-'+$role);sha256=('F'*64)}}
-            $argsForLeg=Leg-Args $role $archive $fixture $path @{library_lock='mock-owned-lock'} $(if($role-ceq'source'){$null}else{$protected})
+            $argsForLeg=Leg-Args $role $archive $fixture $path @{library_lock='mock-owned-lock'} $(if($role-ceq'source'){$null}else{$protected}) $selectedSettings
             Require ($argsForLeg.ExpectedMIRArchiveSha256-ceq($mirHash*64)-and$argsForLeg.ProfilePath-ceq$path-and$argsForLeg.FixtureSources[0]-ceq$fixture.source-and$argsForLeg.Headless) "wrong native arguments $role"
             Require ($argsForLeg.ContainsKey('InputSavePath')-eq($role-cne'source')) "wrong protected input binding $role"
+            Require ($argsForLeg.ContainsKey('SettingsPath')-eq($role-cne'source')) "wrong settings binding $role"
+            if($selectedSettings){Require ($argsForLeg.SettingsPath-ceq$settings.path-and$argsForLeg.SettingsSha256-ceq$settings.sha256) 'settings input differs'}
+          }
+          foreach($pair in @(@($protected,$null),@($null,$settings),@($protected,@{path=$settingsFile;sha256=('A'*64)}))){
+            $refused=$false;try{Leg-Args 'absence' $target $first $path @{library_lock='mock-owned-lock'} $pair[0] $pair[1]|Out-Null}catch{$refused=$true}
+            Require $refused 'unsafe settings/protected pairing admitted'
           }
           Require ((Sha $sourcePath)-ceq$original) 'source profile mutated'
         '''
