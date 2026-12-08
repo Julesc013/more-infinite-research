@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-08
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -14,7 +14,7 @@ source_of_truth_for:
 
 # MIR documentation
 
-This is the current MIR5 implementation and qualification documentation for the canonical dev tree. Authored research, the Generator, settings, migrations, scripted effects, Library and API are implemented in the [player-source tree](../source/README.md). MIR5 stable acceptance remains open. The [progress record](progress.md) names the current GitHub release, applicable evidence and remaining release work.
+This is the current MIR5 implementation and qualification documentation for the canonical dev tree. Authored research, the Generator, settings, migrations, scripted effects, Library and API are implemented in the [player-source tree](../source/README.md). The [progress record](progress.md) names the first stable release, its applicable evidence and remaining work.
 
 | Need | Read |
 |---|---|
@@ -28,4 +28,4 @@ This is the current MIR5 implementation and qualification documentation for the 
 | Understand support and safe upgrades | [Support](support.md) |
 | Find normative requirements | [Specification index](../spec/README.md) |
 
-Historical evidence is read selectively by pinned source/fixture reference. Do not search every old transcript for instructions. One contract governs each responsibility, and source/qualification gaps remain explicit.
+Historical evidence is read selectively by pinned source/fixture reference. The [pre-refresh README](https://github.com/Julesc013/more-infinite-research/blob/c11f7dec6d1aa79f3a5766dcf30f355bb80ae77f/README.md) preserves the MIR3/MIR4 release descriptions, browser and upgrade baselines, old generator, integrations, file map, validation commands and diagnostics. The [MIR 4.7.3 release](https://github.com/Julesc013/more-infinite-research/releases/tag/v4.7.3) is the preceding stable release. Historical commands and architectures describe their original versions. One current contract governs each responsibility, and source/qualification gaps remain explicit.
