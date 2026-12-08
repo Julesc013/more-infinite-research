@@ -18,8 +18,10 @@ The independent data-side guard requires the real level-eight identity, native u
 
 | Topology | Uncapped source | Finite cap 10 | Relaxed cap 0 |
 |---|---|---|---|
-| MIR-created | `mir-source` 0.1.0 | `mir-finite` 0.2.0 | `mir-relaxed` 0.3.0 |
-| Competitor-created | `foreign-source` 0.4.0 | `foreign-finite` 0.5.0 | `foreign-relaxed` 0.6.0 |
+| MIR-created | `mir-source` 0.1.1 | `mir-finite` 0.2.1 | `mir-relaxed` 0.3.1 |
+| Competitor-created | `foreign-source` 0.4.1 | `foreign-finite` 0.5.1 | `foreign-relaxed` 0.6.1 |
+
+The earlier .1.0-.6.0 actor projections are retained under the native adverse R02 seal; actual Base 2.0.77 prototype and creator preflight passed, but fixture initialization addressed a nonexistent electricity technology before any lab. The .1.1-.6.1 projections remove only that irrelevant setup grant; no product byte or expected cap/payment result changes.
 
 Each role's seven-member ZIP projection is its five stage files (`info.json`, `settings-updates.lua`, `data.lua`, `data-final-fixes.lua`, `control.lua`) plus `fixture_data.lua` and `fixture_control.lua` from this directory. The startup declaration uses the existing Defaults-mode settings-updates convention; do not supply a broad File-settings bypass. Build exact fixture ZIPs and bind the remaining unbound `f200-braking-creator-cap-{mir,foreign}-{source,finite,relaxed}-2077.json` profiles to the actual engine, private `5.0.20059` player ZIP and stage fixture hashes. The selected candidate is source `a54cf4ae8c6cf59f20b76ff87110fdff40deeaeb`, SHA `7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B`. The bound profile declares the actual engine and candidate hashes; the stage fixture hash is added by the execution owner. Use the existing generic `Invoke-NativeFixture.ps1` and package-record projection. Require an `initial` marker from the actual server and two read-only `reload` markers per stage. Pass only that stage's exact completed saved world and hash through `InputSavePath/ExpectedInputSaveSha256` to its immediate successor; never cross topology or mutate the source after saving.
 

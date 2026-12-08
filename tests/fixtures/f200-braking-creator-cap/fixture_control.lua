@@ -149,7 +149,6 @@ end
 local function seed(role,index,surface)
   local f=role=="active" and game.forces.player or game.create_force("mir5-braking-"..role)
   for _,name in ipairs(PREREQUISITES) do f.technologies[name].researched=true end
-  f.technologies.electricity.researched=true
   for _,name in ipairs(PROBES) do check(not f.technologies[name].researched,"unrelated queue probe already researched") end
   check(f.laboratory_productivity_bonus==0 and tech(f).level==8 and not tech(f).researched,"fresh force differs")
   local position=assert(surface.find_non_colliding_position("lab",{index*8,0},32,.5))

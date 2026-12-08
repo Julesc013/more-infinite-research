@@ -26,7 +26,7 @@
     },
     {
       "name": "mir-fixture-mir5-f200-braking-creator-cap",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "enabled": true
     }
   ],
@@ -34,5 +34,5 @@
     "mir-fixture-mir5-active-mods-observer_0.1.0.zip": "723D1E7721449FC26040E5E6629416767BDC20AD79CF8723115846DB662A1F87",
     "more-infinite-research_5.0.20059.zip": "7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B"
   },
-  "scope": "Unbound foreign finite, fixture 0.5.0: engine and private MIR archive bound; bind the exact versioned fixture archive before use. Use only the corresponding immediate completed successor-input save (if applicable) and its hash; no native result claimed."
+  "scope": "Unbound foreign finite, fixture 0.5.1: engine and private MIR archive bound; bind the exact versioned fixture archive before use. Use only the corresponding immediate completed successor-input save (if applicable) and its hash; no native result claimed."
 }
