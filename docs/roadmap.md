@@ -5,7 +5,7 @@ applies_to: "MIR5 stable completion and compatible 5.x evolution"
 audience: maintainer-and-contributor
 doc_type: roadmap
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-08
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -15,6 +15,8 @@ source_of_truth_for:
 # MIR5 roadmap
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the design and 16 work packages. This page orders outcomes; [TODO](todo.md) selects assignments and [progress](progress.md) records actual implementation, qualification and delivery. Milestones have evidence-based exit conditions, not invented dates or completion percentages.
+
+**Current outcome:** [MIR 5.0.58 first stable](progress.md#published-5058-first-stable) has passed the reviewed supported-scope acceptance and exact public delivery (milestone 2). Future compatible 5.x work uses the [stable-anchor release tier](../spec/migrations.md#release-tier-upgrade-matrix); original unavailable-report applicability, optional extensions/decomposition and retained machine custody limitations remain explicit in TODO. No published bytes are replaced.
 
 ## Milestones
 
