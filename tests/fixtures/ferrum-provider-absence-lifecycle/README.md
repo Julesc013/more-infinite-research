@@ -1,6 +1,6 @@
 ---
 title: "Ferrum detached-provider force lifecycle witness"
-status: prepared
+status: current
 applies_to: "Exact published MIR 5.0.58 / Factorio 2.1.25, named Ferrum profile"
 audience: developer
 doc_type: test-fixture
@@ -12,7 +12,7 @@ superseded_by: []
 
 # Force lifecycle while the cargo provider is absent
 
-This is one bounded WP-06/08/13 preservation witness. The previous [native provider removal/return](../../../docs/progress.md#prepared-worker-cargo-provider-removal-and-return-2026-11-25) and [force lifecycle after provider return](../../../docs/progress.md#ferrum-provider-work-through-force-reset-and-merge) remain separate actual results. This fixture forks the detached schema-1 absence stage, **before** restoration. Its preparation and host controls are not a native verdict.
+This is one bounded WP-06/08/13 preservation witness. The previous [native provider removal/return](../../../docs/progress.md#prepared-worker-cargo-provider-removal-and-return-2026-11-25) and [force lifecycle after provider return](../../../docs/progress.md#ferrum-provider-work-through-force-reset-and-merge) remain separate actual results. This fixture forks the detached schema-1 absence stage, **before** restoration. The [exact published .58 r02 chain](../../../spec/evidence/ferrum-provider-absence-5058-native-chain.json) passed all 17 native stages and independent custody/readback on the named inputs; preparation or host controls alone are never native qualification.
 
 ## Immutable inputs
 

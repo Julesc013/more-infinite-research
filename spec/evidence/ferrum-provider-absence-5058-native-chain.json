@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "kind": "MIRFerrumProviderAbsenceNativeChainV1",
+  "status": "passed-exact-selected-native-route",
+  "date_local": "2026-12-09",
+  "source_release": "v5.0.58",
+  "player_tree": "3d54930147743774fb78873898c1ed607c9f857a",
+  "archive": {
+    "name": "more-infinite-research_5.0.21058.zip",
+    "sha256": "15BE14DCF6BF19A123CC5A663E99D3AF1D8F5AAACD3CEB46A05CA92B8879C7E2",
+    "locator": "/mnt/files/mir5-native/mir558-first-stable-freeze-r01/frozen/more-infinite-research_5.0.21058.zip"
+  },
+  "engine": {
+    "version": "2.1.25",
+    "build": 88022,
+    "platform": "linux64-headless",
+    "sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544"
+  },
+  "profile": {
+    "official_mods": ["base", "elevated-rails", "quality", "recycler", "space-age"],
+    "official_version": "2.1.25",
+    "provider_present": [
+      {"name": "planet-ferrum", "version": "0.1.5", "sha256": "82272AA6A3161009C793B8CEA378860A571126E52C43417F431B81730A3910D4"},
+      {"name": "PlanetsLib", "version": "2.4.0", "sha256": "68CF46F019A8F2CD21FE4B534129DF17D910E67FD2781DFDB7A94D129C04F618"}
+    ],
+    "provider_absent": "both provider mods omitted; remaining profile unchanged",
+    "addons": [
+      {"name": "Return-Inserter", "version": "1.0.0", "sha256": "B8DD1A212A768E717FB7259C8B2968FBA88D3B2D894D382E80567A5A6714B26F"},
+      {"name": "spider-launcher", "version": "2.9.87", "sha256": "25E1235F77986E17E03DBFF7D73CB96F6DFE83223A0F98F5AD3E12BCE01FCA3D"},
+      {"name": "mir-fixture-cargo-prerequisite", "version": "0.1.0", "sha256": "D3368D16AB86FBAFFD9FB6180A4AA8470CF2C75391669B5950E336D5019CEE94"}
+    ],
+    "server_sha256": "8DEA06FA06020F14121F7A66CFD775DF0CEEC627DB394121C36B423A1655D2A0"
+  },
+  "inputs": {
+    "protected_original_sha256": "1037041A262321A30E698AD441AD51E724E2CA9117AA7F54D3B96E049C8D75A6",
+    "retained_seed_sha256": "93E8E7ACA2CC0D3EC74F7BE300DA67D9F65CED4222DD4DC9C4CF9977EBA0DB0B",
+    "derived_seed_sha256": "3A254E4D96388E58918891CF39534D7060DD7E1879BF01EED796207BB951C58E",
+    "changed_member": "provider-outgoing/control.lua",
+    "unchanged_member_count": 55,
+    "actor_sha256": "95FE5CAE3FB141E792217D4CACEBB312623060BB6FAD67B9BE450E897C66615F",
+    "controller_sha256": "9481A564014B53C663648272DA82C245A174D28BEDBE4742A139342DC6AD823A",
+    "fixture_commit": "7bfef3724369e8e82e70250a771fdc12ef3423fe",
+    "fixture_pr": "https://github.com/Julesc013/more-infinite-research/pull/3262",
+    "runner_commit": "9e1ac4846b439ce887bc59e9d46b483e569320cd",
+    "independent_verified_pins": 22
+  },
+  "execution": {
+    "request_id": "mir558-ferrum-absence-jules-r02",
+    "packet_sha256": "4F3E78A40A260E29D9FCB3E8FAB1A54525291E048B8144B458B12231AFB5840A",
+    "policy_sha256": "FADDF4E2FA1A1DE7F9688A57571E92124F88C427F20DAA169CFD0CD44531FF77",
+    "launcher_sha256": "DBE563FEFEEEADE94F87553235F2CBCA117D642E44F5261E7B843CC5BF2011E7",
+    "dispatch_id": "8009cc3f815446f5adad3eb7ae24a790",
+    "invocation_id": "aca34744eb6e43359a4fd034a8d0c182",
+    "terminal_sha256": "53FCBE474F06A4CB6E3766B770EC8354854DCCFEF07AEDEF0D251B753A55601D",
+    "completion_envelope_sha256": "0577864850A72435FF70FE69F42BCD69F55C0C6A3D60667F948CEAEBF98B51B8",
+    "result_sha256": "14769EC32A7807D9C4222E0FE3C6491CA39540157E6885117E6879D3672457DF",
+    "verdict": "dispatcher succeeded, systemd exit 0, controller passed, shared library restored, owned archive paths/journal absent",
+    "stages": 17,
+    "provider_present_stages": 10,
+    "provider_absent_stages": 7,
+    "absence_cold_loads": 3,
+    "returned_cold_loads": 6,
+    "independent_readback": "All stage log hashes, parsed actual native frames, observed.json and controller result frames matched; every configuration/profile selector and successor input hash verified. All eight output save archives rehashed and every member CRC passed.",
+    "saved_outputs": [
+      {"stage": "preparation", "sha256": "E18FFA0553CC61885D2515642C862C1B68CD19CF4A7EE182C046BED12ABAA2BD"},
+      {"stage": "removal", "sha256": "FC874B543054EBCA014BFCCE9550F23CCD3F8CCF679390F09DDD8CEA87191CD1"},
+      {"stage": "absence-untouched", "sha256": "CEE783EB32B64A38F0F77C82E7842E1DD35F9DEE9264336094630B363C4B875B"},
+      {"stage": "return-untouched", "sha256": "107C73AE7EA59A6A74E7A4ECCC867B8E92EC8F56D49E6384F8C5F460E78930E5"},
+      {"stage": "absence-merge", "sha256": "1CD27735D6A3E95F191FE08A2E34D45DBF75ADCCA87C164130861AD23C456540"},
+      {"stage": "return-merge", "sha256": "2755544E419AFFFBC3EE143291FF978C7F45D55F2119514DFDC73635D1C05354"},
+      {"stage": "absence-reset", "sha256": "CECEAFA08489A1D6D2E5577D2A065AB36FE33580F5251E96999AD16170F28E8C"},
+      {"stage": "return-reset", "sha256": "0800F6BD0D198ABC3FE931C5CA690AC519B81FE965C8CAFA998DC93062FAF4C8"}
+    ]
+  },
+  "observations": {
+    "removal_payment": {"force_index": 4, "cargo_before": 5, "cargo_after": 6, "packs": 6, "units_per_pack": 1518, "inventory_calculation_per_pack": "13 + 1600 - 95"},
+    "absent_destination": {"force_index": 4, "owner_level": 7, "owner_price": 2278, "owner_saved_progress": 0, "native_credit_level": 4, "queue": ["physical-projectile-damage-1"], "queue_levels": [1], "physical_price": 100, "active_progress": 0},
+    "absent_source_before_action": {"force_index": 5, "cargo": 5, "owner_level": 5, "owner_price": 1012, "owner_saved_progress": 0.23000439174322565, "native_credit_level": 5},
+    "untouched": "Source tier5 earned, gated tier6 saved 0.3125 at 1518, ordinary saved 0.23000439174322565 at 1012. Actual resume retained queue Physical/tier6 at levels 1/6, old terms and cargo5.",
+    "merge": "Native force5 destroyed during absence, lab7 moved to force4 with selected inventory unchanged. Destination frame unchanged, no aggregate research/cargo or resurrected source rights on provider return.",
+    "reset": "Native reset of force5 retained its identity, cleared cargo to 0, owner/private/credit to level4/unpaid and emptied queue. Return did not reintroduce its discarded paid/earned rights.",
+    "every_restored_destination": "Exact unrelated Physical row retained, queue levels 1/5/6, tier5 native paid start 0.1875 at 1012. Ordinary Physical completion then old tier5 lab payment exactly 823 of each of six provider packs (including Ferrum robotics), cargo6→7, remaining tier6 level6 at1518 with active0 and retained lab isolation/speed. Source/secondary lab observations unchanged during destination payment as applicable.",
+    "cold_readback": "All three absence cold and six returned cold frames independently equal their exact saved predecessor force, lab, action and applicable payment observations. Cold loads do not rerun the action."
+  },
+  "adverse": [
+    {"request_id": "mir558-ferrum-absence-jules-r01", "packet_sha256": "ABEF144C316F0934003D4380D86FF112BDB80BCD9B90010535A819B6992A15E7", "controller_sha256": "8C00FD434A992DDB72C3DD06B71B6D116FB2CA9C6389F411DF90E30E67D05190", "native_launches": 0, "result": "Read-only preflight refused despite exact pins because the PowerShell automatic input variable shadowed the unique-row check. Preserve original packet/controller. Correction and focused positive/wrong-digest/duplicate controls passed; r02 reused the exact actor and seed."},
+    {"request_id": "mir558-ferrum-absence-jules-r02-staging", "native_launches": 0, "result": "Initial launcher-template staging stopped after 42356 logical bytes because the packet hash occurs twice. Verified the unchanged partial packet/controller/storage, completed only absent launcher and policy under admission, retained staging-recovery.json."}
+  ],
+  "custody": {
+    "archive": "/mnt/files/mir5-native/mir558-ferrum-absence-jules-r02/verified-ferrum-absence-5058-r02.zip",
+    "archive_sha256": "B6E7D4CA90F5AF68A16BF67D03C103C37E302F0C72DCD7A1A3AB13E71569A0A6",
+    "archive_bytes": 13073069,
+    "manifest_sha256": "25D87844FE1730BD1BB0C04BA3F0BBDBB45399A529E3EEE4F095A225BBC6094B",
+    "seal_receipt_sha256": "87E96B5046FC23C858820DA1D49B041237D2B7660DCB1B6BCEF0A6AA4232C440",
+    "cleanup_receipt_sha256": "F2D71A99576EE96185B1166D67CC07A8E93A0773E89A81F235451BD7ECC51DD8",
+    "verified_source_files": 1055,
+    "verified_source_logical_bytes": 27768574,
+    "retired_owned_roots": 4,
+    "retired_home_logical_bytes": 27579452,
+    "measured_home_reclaimed_bytes": 33558528,
+    "measured_external_allocation_bytes": 13500416,
+    "external_retained_logical_bytes_with_receipts": 13075613,
+    "locator": "/home/jules/.local/state/mir/native-dispatch-results/mir558-ferrum-absence-jules-r02/custody.json",
+    "retained_originals": "Original dispatcher request/completion envelope, terminal and result remain at their established paths for reconciliation; copies sealed for portable evidence. Original predecessor, earlier seed and frozen stable package retained at their own exact locators. All four new raw data/control/packet roots retired only after independent member SHA/CRC readback and confirmed inactive native service."
+  },
+  "limitations": [
+    "The unrelated Physical head is uninvested (progress0); this is not a paid foreign active-head witness.",
+    "Only the named Factorio 2.1.25 F210 Ferrum profile and exact protected staged inputs are observed; no F200, arbitrary provider replacement, unknown historical payment or original-reporter qualification is inferred.",
+    "The test-only fixture and controller do not modify player source or publish a new version. The earlier after-restoration force lifecycle evidence remains separate."
+  ],
+  "native_readback": "https://github.com/Julesc013/more-infinite-research/pull/3262#issuecomment-7520486860"
+}
