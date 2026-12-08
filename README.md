@@ -31,7 +31,7 @@ MIR discovers the active technology, recipe, item, fluid, science-pack, and labo
 
 Most simple productivity researches give `+10%` productivity per level. Larger grouped researches use smaller bonuses for stronger or higher-tier items (`+5%`, `+2%`, `+1%`, etc). Named overhaul material families normally give `+2%`: levels 1–3 first, with a separate level-4 continuation only where later science, ownership, and useful productivity headroom permit it.
 
-Open the **Research Library** with the hideable MIR shortcut or `/mir-research`. Search, sort, filter or personally hide research; inspect benefits, requirements, the queue, effective settings, and diagnostics. Research selection and queue changes use Factorio's native screen, not a separate Library queue editor.
+Open the **Research Library** with the hideable MIR button or `/mir-research`. Search, sort, filter or personally hide research; inspect benefits, requirements, the queue, effective settings, and diagnostics. Research selection and queue changes use Factorio's native screen, not a separate Library queue editor.
 
 ### More repeatable bonuses
 
@@ -45,13 +45,18 @@ The mod can add infinite research for:
 
 ## Contents
 
-[Install and upgrade](#install-and-upgrade) · [Player behavior](#player-behavior) · [Research Library](#research-library) · [Research catalog](#research-catalog) · [Startup settings](#startup-settings) · [Troubleshooting](#troubleshooting) · [Save compatibility](#save-compatibility) · [How MIR works](#how-mir-works) · [Cost model](#cost-model) · [Science packs and labs](#science-packs-and-labs) · [Prototype names](#generated-prototype-names) · [Compatibility](#compatibility-specification) · [Repository and branches](#repository-and-branches) · [Developer specification](#developer-specification) · [Validation and releases](#validation-and-release-workflow) · [Documentation map](#documentation-map)
+[Install & upgrade](#install-and-upgrade) · [Player behavior](#player-behavior) · [Research library](#research-library) · [Technologies added](#research-catalog) · [Startup settings](#startup-settings) · [Troubleshooting](#troubleshooting) · [Save compatibility](#save-compatibility) · [How MIR works](#how-mir-works) · [Technologies model](#cost-model) · [Science packs & labs](#science-packs-and-labs) · [Prototype keynames](#generated-prototype-names) · [Compatibility](#compatibility-specification) · [Repository and branches](#repository-and-branches) · [Developer specdoc](#developer-specification) · [Validation & releases](#validation-and-release-workflow) · [Documentation map](#documentation-map)
 
 **Versions:** Factorio 2.1 is the primary target; eight other normal editions cover Factorio 2.0, 1.1, 1.0 and 0.13–0.17. See [minimum versions and features](docs/support.md#mir5-editions). Factorio 0.18 and 0.6–0.12 builds are experimental or best effort.
+
 **Upgrading:** preserve the original save and matching mods/settings, then follow the [upgrade instructions](docs/support.md#first-upgrade). Research erased during the 4.2.1 incident requires the [recovery procedure](docs/support.md#recovery-from-the-421-incident) and an older backup.
+
 **Settings:** on Factorio 2.0/2.1, the Library exports full or compact settings as a copyable string or text file. Full profiles are recommended for support; they do not back up other mods, the map or research.
+
 **Diagnostics:** the Library exports a local support report. Attach Factorio's current log separately for startup or crash problems. Review personal information before sharing; nothing uploads automatically. See [support](SUPPORT.md).
+
 **Contributors:** use the [development guide](docs/development.md). Detailed qualification records belong in [developer progress](docs/progress.md).
+
 **Downloads:** [GitHub releases](https://github.com/Julesc013/more-infinite-research/releases) · [Mod Portal](https://mods.factorio.com/mod/more-infinite-research) · [Changelog](CHANGELOG.md) · [Upgrade guide](docs/support.md).
 
 ## Install and upgrade
