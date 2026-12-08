@@ -3,9 +3,6 @@
 model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 
-[goals]
-max_goal_token_budget = 100000
-
 [features]
 hooks = true
 
