@@ -1,0 +1,14 @@
+{
+  "name": "mir-fixture-current-urq-coexistence",
+  "version": "0.1.0",
+  "title": "Current MIR F210 and Ultimate Research Queue coexistence",
+  "author": "MIR maintainers",
+  "description": "Private native fixture for a paid MIR technology and the actual public URQ queue query.",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1.24",
+    "more-infinite-research = 5.0.21058",
+    "UltimateResearchQueue2 = 2.1.3",
+    "flib = 0.17.2"
+  ]
+}
