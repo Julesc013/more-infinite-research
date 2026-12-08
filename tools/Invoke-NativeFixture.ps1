@@ -4,7 +4,7 @@ param(
   [Parameter(Mandatory)][string]$ArchiveLibrary,
   [Parameter(Mandatory)][string]$FactorioBin,
   [Parameter(Mandatory)][string]$ProfilePath,
-  [Parameter(Mandatory)][string[]]$FixtureSources,
+  [AllowEmptyCollection()][string[]]$FixtureSources=@(),
   [string]$ExpectedMIRArchiveSha256='',
   [string]$ActiveModsObserver='',
   [Parameter(Mandatory)][string]$CaseName,
@@ -17,6 +17,8 @@ param(
   # uses the compatible historical server/reload path below.
   [string]$HistoricalTarget='',
   [string]$HistoricalFixtureMetadataPath='',
+  # A first-stable package loader check, not a historical gameplay fixture.
+  [switch]$HistoricalLoadOnly,
   # A distinct predecessor -> MIR5 fixture protocol. It deliberately shares
   # the historical engine runner but not the fresh historical-native identity.
   [ValidateSet('','published','mir5')][string]$HistoricalTransitionStage='',
@@ -492,16 +494,16 @@ function Assert-ActiveFixtureSelection([string]$Kind,[object[]]$ProfileRows,[obj
   Assert-Fixture ($selected.Count -eq 1 -and [string]$selected[0].version -ceq '0.1.0') 'active seed selector differs'
   $baseFixture=if($Kind -ceq 'repair-stress'){'mir-fixture-mir5-repair-stress'}else{'mir-fixture-mir5-agriculture-scale'}
   $expectedBaseVersion=if($Kind -ceq 'repair-stress'){
-    if([string]$MirRows[0].version -ceq '4.7.21002'){'0.1.0'}elseif([string]$MirRows[0].version -cin @('5.0.21000','5.0.21001','5.0.21005')){'0.2.0'}elseif([string]$MirRows[0].version -ceq '5.0.21010'){'0.2.1'}elseif([string]$MirRows[0].version -ceq '5.0.21047'){'0.2.2'}elseif([string]$MirRows[0].version -ceq '5.0.21048'){'0.2.3'}else{''}
-  }elseif([string]$MirRows[0].version -ceq '5.0.21010'){'0.1.1'}elseif([string]$MirRows[0].version-ceq'5.0.21047'){'0.1.3'}elseif([string]$MirRows[0].version-ceq'5.0.21048'){'0.1.4'}elseif([string]$MirRows[0].version-ceq'4.7.21002'-and@($ProfileRows|Where-Object {[string]$_.name-ceq$baseFixture-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.4'}).Count-eq1){'0.1.4'}elseif([string]$MirRows[0].version-ceq'4.7.21002'-and@($ProfileRows|Where-Object {[string]$_.name-ceq$baseFixture-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.3'}).Count-eq1){'0.1.3'}else{'0.1.0'}
+    if([string]$MirRows[0].version -ceq '4.7.21002'){'0.1.0'}elseif([string]$MirRows[0].version -cin @('5.0.21000','5.0.21001','5.0.21005')){'0.2.0'}elseif([string]$MirRows[0].version -ceq '5.0.21010'){'0.2.1'}elseif([string]$MirRows[0].version -ceq '5.0.21047'){'0.2.2'}elseif([string]$MirRows[0].version -ceq '5.0.21048'){'0.2.3'}elseif([string]$MirRows[0].version -ceq '5.0.21057'){'0.2.4'}else{''}
+  }elseif([string]$MirRows[0].version -ceq '5.0.21010'){'0.1.1'}elseif([string]$MirRows[0].version-ceq'5.0.21047'){'0.1.3'}elseif([string]$MirRows[0].version-ceq'5.0.21048'){'0.1.4'}elseif([string]$MirRows[0].version-ceq'5.0.21057'){'0.1.5'}elseif([string]$MirRows[0].version-ceq'4.7.21002'-and@($ProfileRows|Where-Object {[string]$_.name-ceq$baseFixture-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.5'}).Count-eq1){'0.1.5'}elseif([string]$MirRows[0].version-ceq'4.7.21002'-and@($ProfileRows|Where-Object {[string]$_.name-ceq$baseFixture-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.4'}).Count-eq1){'0.1.4'}elseif([string]$MirRows[0].version-ceq'4.7.21002'-and@($ProfileRows|Where-Object {[string]$_.name-ceq$baseFixture-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.3'}).Count-eq1){'0.1.3'}else{'0.1.0'}
   Assert-Fixture (-not [string]::IsNullOrWhiteSpace($expectedBaseVersion)) 'active repair MIR role is unsupported'
   Assert-Fixture (@($ProfileRows | Where-Object {[string]$_.name -ceq $baseFixture -and [bool]$_.enabled -and [string]$_.version -ceq $expectedBaseVersion}).Count -eq 1) 'active seed base fixture differs'
   # The final private R06 comparison uses one matched fixture core for both arms.
-  if($Kind-ceq'agriculture-scale'-and[string]$MirRows[0].version-cin@('5.0.21047','5.0.21048')){
-    $expectedArm=if([string]$MirRows[0].version-ceq'5.0.21048'){'0.1.3'}else{'0.1.2'}
+  if($Kind-ceq'agriculture-scale'-and[string]$MirRows[0].version-cin@('5.0.21047','5.0.21048','5.0.21057')){
+    $expectedArm=if([string]$MirRows[0].version-ceq'5.0.21057'){'0.1.4'}elseif([string]$MirRows[0].version-ceq'5.0.21048'){'0.1.3'}else{'0.1.2'}
     Assert-Fixture (@($ProfileRows|Where-Object {[string]$_.name-ceq'mir-fixture-mir5-agriculture-scale-arm-candidate-defaults'-and[bool]$_.enabled-and[string]$_.version-ceq$expectedArm}).Count-eq1) 'active final agriculture arm differs'
   }
-  if($Kind-ceq'agriculture-scale'-and[string]$MirRows[0].version-ceq'4.7.21002'-and$expectedBaseVersion-cin@('0.1.3','0.1.4')){
+  if($Kind-ceq'agriculture-scale'-and[string]$MirRows[0].version-ceq'4.7.21002'-and$expectedBaseVersion-cin@('0.1.3','0.1.4','0.1.5')){
     Assert-Fixture (@($ProfileRows|Where-Object {[string]$_.name-ceq'mir-fixture-mir5-agriculture-scale-arm-published'-and[bool]$_.enabled-and[string]$_.version-ceq'0.1.0'}).Count-eq1) 'active final published agriculture arm differs'
   }
 }
@@ -555,6 +557,21 @@ function Get-HistoricalFixtureTarget([string]$Target,[string]$MetadataPath) {
     Assert-Fixture ((@($selected.continuation_science) -join "`n") -ceq ($expectedF018ContinuationScience -join "`n")) 'F018 historical continuation science differs'
   }
   [pscustomobject][ordered]@{path=$metadata;sha256=Get-FixtureSha $metadata;name=[string]$value.name;version=[string]$value.version;target=$Target;factorio_version=[string]$selected.factorio_version;minimum_base=[string]$selected.minimum_base;mir_version=[string]$selected.mir_version;science_policy=$sciencePolicy;definition=$selected}
+}
+function Get-HistoricalLoadOnlyTarget([string]$Repo,[string]$Target,[string]$Case,[bool]$Create,[bool]$ConflictingInput,[object[]]$Sources) {
+  Assert-Fixture ($Target -cin @('f013','f014','f015','f016','f017','f100','f110') -and $Case -ceq 'historical-load-only' -and $Create -and -not $ConflictingInput -and @($Sources).Count -eq 0) 'historical load-only requires one stable historical target, CreateOnly and no fixture/transition/settings inputs'
+  Get-HistoricalFixtureTarget -Target $Target -MetadataPath (Join-Path $Repo 'tests/fixtures/historical-native/metadata.json')
+}
+function Assert-HistoricalLoadOnlyProfile([Collections.IDictionary]$Profile,[object[]]$Rows,$Target,[string]$MIRSha256) {
+  Assert-Fixture ($Profile['target'] -ceq $Target.target -and $Profile['factorio_line'] -ceq $Target.factorio_version -and $Profile['settings_mode'] -ceq 'Defaults') 'historical load-only profile target/settings differ'
+  Assert-Fixture ($Profile['engine'] -is [Collections.IDictionary] -and $Profile['engine']['version'] -ceq $Target.minimum_base -and [string]$Profile['engine']['sha256'] -cmatch '^[A-Fa-f0-9]{64}$') 'historical load-only requires the exact minimum engine pin'
+  $base=@($Rows|Where-Object {$_['name'] -ceq 'base' -and $_['version'] -ceq $Target.minimum_base -and $_['enabled'] -is [bool] -and $_['enabled']})
+  $mir=@($Rows|Where-Object {$_['name'] -ceq 'more-infinite-research' -and $_['enabled'] -is [bool] -and $_['enabled']})
+  Assert-Fixture ($Rows.Count -eq 2 -and $base.Count -eq 1 -and $mir.Count -eq 1) 'historical load-only requires exactly enabled Base and MIR'
+  $codec=$Target.target.Substring(1)
+  Assert-Fixture ([string]$mir[0]['version'] -cmatch ('^5\.[0-9]+\.'+$codec+'[0-9]{2}$')) 'historical load-only MIR edition/version differs'
+  $archive='more-infinite-research_'+$mir[0]['version']+'.zip'
+  Assert-Fixture ($MIRSha256 -cmatch '^[A-Fa-f0-9]{64}$' -and $Profile['archive_sha256'] -is [Collections.IDictionary] -and $Profile['archive_sha256'].Count -eq 1 -and ([string]$Profile['archive_sha256'][$archive]).ToUpperInvariant() -ceq $MIRSha256.ToUpperInvariant()) 'historical load-only requires the exact sole MIR archive pin'
 }
 function ConvertTo-HistoricalFixtureTargetLiteral($Fixture) {
   $value=$Fixture.definition
@@ -894,6 +911,8 @@ $engine=(Resolve-Path -LiteralPath $FactorioBin).Path
 $activeModsObserverName=$ActiveModsObserver.Trim()
 $engineData=Join-Path (Get-Item -LiteralPath $engine).Directory.Parent.Parent.FullName 'data'
 $historical=-not [string]::IsNullOrWhiteSpace($HistoricalTarget)
+$historicalLoad=[bool]$HistoricalLoadOnly
+Assert-Fixture ($historicalLoad -or $FixtureSources.Count -gt 0) 'a fixture source is required outside historical load-only'
 $historicalTransition=-not [string]::IsNullOrWhiteSpace($HistoricalTransitionStage)
 $f110PublishedCrossSource=[bool]$F110PublishedCrossSource
 $f110SameEditionSuccessor=[bool]$F110SameEditionSuccessor
@@ -914,6 +933,10 @@ if($activeSeed){
   Assert-Fixture (-not $InputSavePath -and -not $ExpectedInputSaveSha256) 'active seed must begin from its own fresh fixture save'
   $expectedCase=if($ActiveSeedKind -ceq 'repair-stress'){'repair-stress-active'}else{'agriculture-scale-active'}
   Assert-Fixture ($CaseName -ceq $expectedCase) 'active seed case differs'
+}
+if($historicalLoad){
+  $conflictingInput=$publishedF100Forward -or $laserTransition -or $historicalTransition -or $f110PublishedCrossSource -or $f110SameEditionSuccessor -or $landmarkMIR1F110F210Successor -or $activeSeed -or $ActiveSeedKind -or $MIRAbsent -or $InputSavePath -or $ExpectedInputSaveSha256 -or $SettingsPath -or $SettingsSha256 -or $LandmarkMIR1SourceSettingsPath -or $LandmarkMIR1SourceSettingsSha256 -or $activeModsObserverName -or $ConsumerMarkers.Count -gt 0 -or $HistoricalFixtureMetadataPath -or $HistoricalTransitionFixtureMetadataPath
+  $historicalLoadTarget=Get-HistoricalLoadOnlyTarget -Repo $repo -Target $HistoricalTarget -Case $CaseName -Create ([bool]$CreateOnly) -ConflictingInput ([bool]$conflictingInput) -Sources $FixtureSources
 }
 if($publishedF100Forward){
   Assert-Fixture (-not $historical -and -not $historicalTransition -and -not $f110PublishedCrossSource -and -not $f110SameEditionSuccessor -and -not $laserTransition -and -not $CreateOnly -and -not $MIRAbsent -and -not $activeSeed -and -not $ActiveSeedKind -and -not $activeModsObserverName -and $ConsumerMarkers.Count -eq 0 -and -not $HistoricalFixtureMetadataPath -and -not $HistoricalTransitionFixtureMetadataPath) 'published F100 forward modes are exclusive'
@@ -954,6 +977,11 @@ if($publishedF100Forward){
   $historicalProcessVersion=$historicalFixture.factorio_version
   $base=Get-Content -LiteralPath (Join-Path $engineData 'base/info.json') -Raw|ConvertFrom-Json -AsHashtable
   Assert-Fixture ([string]$base.version -ceq $historicalFixture.minimum_base) 'historical transition engine base differs from target metadata'
+}elseif($historicalLoad){
+  $historicalFixture=$historicalLoadTarget
+  $historicalProcessVersion=$historicalFixture.factorio_version
+  $base=Get-Content -LiteralPath (Join-Path $engineData 'base/info.json') -Raw|ConvertFrom-Json -AsHashtable
+  Assert-Fixture ([string]$base.version -ceq $historicalFixture.minimum_base) 'historical load-only engine base differs from target metadata'
 }elseif($historical){
   Assert-Fixture (-not $CreateOnly -and -not $MIRAbsent -and -not $InputSavePath -and -not $ExpectedInputSaveSha256) 'historical fixtures require a fresh full run'
   Assert-Fixture ($CaseName -ceq 'historical-native' -and $ConsumerMarkers.Count -eq 0) 'historical fixtures use their own marker without modern consumers'
@@ -990,6 +1018,7 @@ if($historicalTransition -and $historicalFixture.landmark_mir1_source){
     $selectedSettings.SettingsMode -ceq 'File') 'landmark MIR1 source profile differs'
 }
 $rows=@($profileDefinition.mods)
+if($historicalLoad){Assert-HistoricalLoadOnlyProfile -Profile $profileDefinition -Rows $rows -Target $historicalFixture -MIRSha256 $ExpectedMIRArchiveSha256}
 $publishedF100Fixture=$null
 if($publishedF100Forward){
   $publishedF100Fixture=Get-PublishedF100ForwardFixture -Repo $repo -Profile $profileDefinition -Sources $FixtureSources -EngineData $engineData -Engine $engine -MIRSha $ExpectedMIRArchiveSha256 -Case $CaseName -Stage $PublishedF100ForwardStage -InputSave $InputSavePath -InputSha $ExpectedInputSaveSha256
@@ -1030,7 +1059,7 @@ if($MIRAbsent){
 }
 if($activeSeed){Assert-ActiveFixtureSelection $ActiveSeedKind $rows $mirRows}
 $fixtureInputs=@();$fixtureBindings=@()
-if($historical){
+if($historical -and -not $historicalLoad){
   $source=(Resolve-Path -LiteralPath $FixtureSources[0]).Path
   Assert-Fixture ((Split-Path -Parent $historicalFixture.path) -ceq $source) 'historical fixture metadata is not beside its source'
   $archive=Join-Path $library ($historicalFixture.name+'_'+$historicalFixture.version+'.zip')
@@ -1079,10 +1108,10 @@ $record=[ordered]@{
   governor_sha256=Get-FixtureSha (Join-Path $repo 'tools/lib/validation/ResourceGovernor.ps1')
   engine=$engineIdentity
   profile=@{path=$profile;sha256=Get-FixtureSha $profile};fixtures=$fixtureInputs
-  historical_target=if($historical){@{id=$historicalFixture.target;metadata_path=$historicalFixture.path;metadata_sha256=$historicalFixture.sha256;factorio_version=$historicalFixture.factorio_version;minimum_base=$historicalFixture.minimum_base;mir_version=$historicalFixture.mir_version}}else{$null}
+  historical_target=if($historical){@{id=$historicalFixture.target;metadata_path=$historicalFixture.path;metadata_sha256=$historicalFixture.sha256;factorio_version=$historicalFixture.factorio_version;minimum_base=$historicalFixture.minimum_base;mir_version=if($historicalLoad){[string]$mirRows[0].version}else{$historicalFixture.mir_version}}}else{$null}
   historical_transition=if($historicalTransition){@{stage=$HistoricalTransitionStage;published_archive_sha256=[string]$historicalFixture.definition.published_archive_sha256;predecessor_mir_version=[string]$historicalFixture.definition.published_mir_version;successor_mir_version=$historicalFixture.successor_mir_version}}else{$null}
   mir_archive=if($MIRAbsent){$null}else{@{path=$mir[0].path;sha256=$ExpectedMIRArchiveSha256.ToUpperInvariant()}}
-  observation=if($CreateOnly){'native-create-runtime-load-only'}elseif($activeSeed){'native-active-save-preparation-only'}else{'native-fixture-production-and-two-cold-reloads'}
+  observation=if($historicalLoad){'historical-native-base-mir-create-load-only'}elseif($CreateOnly){'native-create-runtime-load-only'}elseif($activeSeed){'native-active-save-preparation-only'}else{'native-fixture-production-and-two-cold-reloads'}
   max_new_output_mib=$MaxNewOutputMiB
   input_save=if($inputSave){@{path=$inputSave;sha256=$ExpectedInputSaveSha256.ToUpperInvariant();bytes=[int64](Get-Item -LiteralPath $inputSave -Force).Length}}else{$null}
   release_qualification=$false
@@ -1162,6 +1191,11 @@ try{
     $record.create=Invoke-FixtureStage 'create' $createArguments
     $record.create.consumers=Read-ConsumerResults ([IO.File]::ReadAllText($record.create.log)) 'init'
     Assert-Fixture (Test-Path -LiteralPath $seed -PathType Leaf) 'seed save absent'
+    if($historicalLoad){
+      . (Join-Path $repo 'tools/lib/validation/NativeSaveZipIntegrity.ps1')
+      Assert-MIRNativeSaveZipIntegrity -Path $seed -Name 'Historical load-only'
+      $record.create.save_crc_verified=$true
+    }
   }
   $record.seed_sha256=Get-FixtureSha $seed
   $live=Join-Path $writeData 'factorio-current.log'

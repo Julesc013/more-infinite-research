@@ -987,6 +987,73 @@ class HistoricalNativeFixtureControls(unittest.TestCase):
         self.assertIn("$activationArguments.PrePinMIROwnedArchiveNames=@('more-infinite-research')", source)
         self.assertNotIn("if($historicalTransition -and ($historicalFixture.target -in @('f013','f014','f015','f016')))", source)
 
+    def test_historical_load_only_is_a_pure_exact_minimum_selection(self):
+        script = r'''
+          $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
+          $tokens=$null;$errors=$null
+          $ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_RUNNER,[ref]$tokens,[ref]$errors)
+          if($errors.Count){throw 'runner parse failed'}
+          foreach($name in @('Assert-Fixture','Get-FixtureSha','Get-HistoricalFixtureTarget',
+            'Get-HistoricalLoadOnlyTarget','Assert-HistoricalLoadOnlyProfile')){
+            $node=@($ast.FindAll({param($n) $n -is
+              [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name},$true))
+            if($node.Count -ne 1){throw "helper missing: $name"}
+            Invoke-Expression $node[0].Extent.Text
+          }
+          function Refuse([scriptblock]$Action,[string]$Expected){
+            $rejected=$false
+            try{& $Action|Out-Null}catch{$rejected=$_.Exception.Message.Contains($Expected)}
+            if(-not $rejected){throw "missing refusal: $Expected"}
+          }
+          $args=@{Repo=$env:MIR_TEST_REPO;Target='f013';Case='historical-load-only';Create=$true;ConflictingInput=$false;Sources=@()}
+          foreach($change in @(@{Target='f018'},@{Target='f200'},@{Case='historical-native'},@{Create=$false},@{ConflictingInput=$true},@{Sources=@('fixture')})){
+            $opponent=$args.Clone();foreach($key in $change.Keys){$opponent[$key]=$change[$key]}
+            Refuse {Get-HistoricalLoadOnlyTarget @opponent} 'historical load-only requires'
+          }
+          $rows=@()
+          foreach($id in @('f013','f014','f015','f016','f017','f100','f110')){
+            $args.Target=$id;$target=Get-HistoricalLoadOnlyTarget @args
+            $version='5.0.'+$id.Substring(1)+'57';$archive='more-infinite-research_'+$version+'.zip';$hash='A'*64
+            $profile=@{target=$id;factorio_line=$target.factorio_version;settings_mode='Defaults';
+              engine=@{version=$target.minimum_base;sha256=('B'*64)};
+              mods=@(@{name='base';version=$target.minimum_base;enabled=$true},@{name='more-infinite-research';version=$version;enabled=$true});
+              archive_sha256=@{$archive=$hash}}
+            Assert-HistoricalLoadOnlyProfile $profile @($profile.mods) $target $hash
+            Assert-HistoricalLoadOnlyProfile $profile @($profile.mods) $target $hash.ToLowerInvariant()
+            $clone={($profile|ConvertTo-Json -Depth 10 -Compress)|ConvertFrom-Json -AsHashtable}
+            foreach($mutation in @(
+              @{name='target';message='target/settings';change={$bad.target='f200'}},
+              @{name='settings';message='target/settings';change={$bad.settings_mode='File'}},
+              @{name='engine version';message='minimum engine pin';change={$bad.engine.version='2.1.26'}},
+              @{name='engine hash';message='minimum engine pin';change={$bad.engine.sha256='short'}},
+              @{name='extra disabled row';message='exactly enabled Base and MIR';change={$bad.mods+=@{name='foreign';version='1.0.0';enabled=$false}}},
+              @{name='disabled MIR';message='exactly enabled Base and MIR';change={$bad.mods[1].enabled=$false}},
+              @{name='wrong Base';message='exactly enabled Base and MIR';change={$bad.mods[0].version='2.1.26'}},
+              @{name='wrong codec';message='edition/version';change={$bad.mods[1].version='5.0.20057'}},
+              @{name='wrong pin';message='sole MIR archive pin';change={$bad.archive_sha256[$archive]='C'*64}},
+              @{name='extra pin';message='sole MIR archive pin';change={$bad.archive_sha256['foreign_1.0.0.zip']='C'*64}}
+            )){
+              $bad=& $clone;. $mutation.change
+              Refuse {Assert-HistoricalLoadOnlyProfile $bad @($bad.mods) $target $hash} $mutation.message
+            }
+            $rows+=@{target=$id;base=$target.minimum_base;mir=$version}
+          }
+          $rows|ConvertTo-Json -Compress
+        '''
+        result = subprocess.run(
+            ["pwsh", "-NoLogo", "-NoProfile", "-Command", script], cwd=ROOT,
+            env=dict(os.environ, MIR_TEST_RUNNER=str(RUNNER), MIR_TEST_REPO=str(ROOT)),
+            capture_output=True, text=True, encoding="utf-8", timeout=45,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        rows = json.loads(result.stdout)
+        self.assertEqual([row["target"] for row in rows], ["f013", "f014", "f015", "f016", "f017", "f100", "f110"])
+        self.assertEqual([row["base"] for row in rows], ["0.13.20", "0.14.23", "0.15.40", "0.16.51", "0.17.79", "1.0.0", "1.1.110"])
+        source = RUNNER.read_text(encoding="utf-8")
+        self.assertIn("if($historical -and -not $historicalLoad){", source)
+        self.assertIn("Assert-MIRNativeSaveZipIntegrity -Path $seed -Name 'Historical load-only'", source)
+        self.assertIn("historical-native-base-mir-create-load-only", source)
+
     def test_historical_server_settings_are_private_unpaused_and_use_supported_bind_flags(self):
         script = r'''
           $ErrorActionPreference='Stop'

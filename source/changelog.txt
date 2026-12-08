@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.58
+Date: 2026-12-08
+
+  Changes:
+
+    - First stable MIR5 release: qualify the cumulative native research, save preservation, modern Research Library, localization
+      and measured performance work. No gameplay change from 5.0.57.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.57
 Date: 2026-12-08
 
