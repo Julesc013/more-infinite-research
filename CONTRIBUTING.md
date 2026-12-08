@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: contributor
 doc_type: guide
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-08
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -60,8 +60,23 @@ Maintainers set player goals and support decisions; human and agent contribution
 
 For a release-history change, edit `CHANGELOG.md` and run `python -B tools/changelog.py --write`; commit its rendered `source/changelog.txt` together. Write player-facing notes about actual behavior and support limits.
 
+## Maintainer handoff
+
+Run this exercise with a contributor who did not prepare the inputs. Start in a clean checkout of a named public commit. Record the commit, engine/edition where relevant, commands, outputs, and any dependency the guide did not explain. Fix the first such gap and have the contributor repeat the step. Keep the receipts with the existing [progress record](docs/progress.md) or the associated PR.
+
+| Role | Exercise | Observable result |
+| --- | --- | --- |
+| Player support | Follow [Support](SUPPORT.md) on a copy of a known supported test save. Identify the edition, previous/current mod selection, settings and a useful diagnostic. Practise the private intake route with non-sensitive test data. | A second reader can select an affected test or name the missing input. The original save remains available. The public record contains only the evidence safe to share. |
+| Contributor | Follow [Build a local ZIP](docs/development.md#build-a-local-zip). Use `python3 -B tools/check_repository.py` and the [host test selector](docs/development.md#test-selection) to run a control relevant to a small change. Prepare the normal reviewable diff. | Read back the ZIP root, edition and members, identify its tracked source and record the selected control and result. The contributor can reproduce the change without private instructions or a paid assistant. |
+| Modder | Use the [SDK examples](sdk/README.md#canonical-consumer-examples) with the [versioned API](spec/api.md#qualified-documented-surface). Exercise the required consumer with MIR present and the optional consumer with MIR absent on their applicable targets. | The observed capabilities, native/query results and absence behavior match the documented subset. The modder can identify the public entry points and the limits that apply to a proposed feature. |
+| Release deputy | Read the published tag and the freeze receipt to identify the exact source commit, packaging tools, Python/zlib versions and compression policy. Rehearse the [offline freeze and verification](docs/development.md#offline-player-asset-freeze) in an admitted fresh directory. Verify public ZIP hashes against the published checksums. For a byte-rebuild claim, compare the rebuilt archives byte for byte under the recorded conditions. On a different toolchain, compare every member's path and bytes and report archive identity separately. Select upgrade origins under the [tier matrix](spec/migrations.md#release-tier-upgrade-matrix). With an authorized custodian, recover a representative protected evidence item and verify its identity. | Produce a checkable candidate and explain how to verify downloads, reconcile an interrupted draft by release ID, and hold delivery on a hash mismatch. Record missing native inputs or permissions. The rehearsal ends before tagging, uploading or publishing. |
+
+Official continuity also needs a human handoff. The maintainer and prospective deputy identify who can authorize and recover the repository, GitHub publication, Portal delivery and private evidence, and which routes still depend on one person. Record roles, recovery contacts or procedures in their appropriate custody and a dated, non-secret result in the repository. Keep authenticators, recovery material, private saves and third-party archives with their authorized custodians. Verify access using the service's supported delegation and recovery mechanisms. Any change to the named publisher or project authority requires a separate explicit maintainer decision under [governance](GOVERNANCE.md#decision-rights).
+
+If official custody is unavailable, contributors can still support installed releases and prepare reviewed fixes. An independently distributed successor follows the [forking policy](FORKING.md) and preserves [license notices](LICENSE).
+
 ## Official releases
 
-Official publication follows the [release procedure](docs/development.md#github-publication-after-a-reviewed-verdict), including its candidate, package, upgrade-safety, review and delivery checks. A local build or green host run does not establish release readiness. MIR5 stable acceptance remains separate from a GitHub prerelease.
+Official publication follows the [release procedure](docs/development.md#github-publication-after-a-reviewed-verdict), including its candidate, package, upgrade-safety, review and delivery checks. A local build or green host run does not establish release readiness. The [5.0.58 record](docs/progress.md#published-5058-first-stable) is a worked example of first-stable acceptance and delivery.
 
 The integration owner coordinates main promotion and GitHub publication. The maintainer handles Mod Portal delivery. Published package bytes and tags stay preserved.

@@ -5,7 +5,7 @@ applies_to: "MIR5 completion and compatible 5.x development"
 audience: maintainer-and-contributor
 doc_type: implementation-plan
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-08
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -18,7 +18,7 @@ source_of_truth_for:
 
 Complete MIR5 and evolve it through compatible 5.x releases. Preserve its native research model, small deterministic Generator, shared edition source and public identities. Concentrate redesign on ownership, saved-work preservation, cohesive feature boundaries, useful public extension capabilities and a simpler developer loop. Reduce duplicated policy and unnecessary work; do not reduce the product, erase history or hide complexity in a large data interpreter to obtain a smaller line count.
 
-The maintainer requested this consolidated programme on 28 November 2026, including source, tooling, documentation, API, support and release improvements. This document is the accepted implementation direction and work-package catalogue. It does **not** assert that proposed code exists or that a stable verdict has passed. The [specification](../../spec/README.md) owns behavior, the [existing request ledger](../../spec/programmes/community-requests.json) owns the original 87 decisions, the [continuity inventory](../../spec/inventory/continuity.json) owns the 17 carried subjects, and [progress](../progress.md) owns current execution/evidence. [TODO](../todo.md) selects the next work; [roadmap](../roadmap.md) sequences it. These views link the same packages rather than creating another request database.
+The maintainer requested this consolidated programme on 28 November 2026, including source, tooling, documentation, API, support and release improvements. This document is the accepted implementation direction and work-package catalogue. [5.0.58 met the first-stable gates](../progress.md#published-5058-first-stable) for the reviewed supported scope on 8 December. Use the [post-stable queue](../todo.md#post-stable-work-queue) to select a bounded unit and the [5.x roadmap](../roadmap.md#compatible-5x-evolution) to judge its exit condition. Work-package descriptions preserve the original intake and their acceptance criteria. The [specification](../../spec/README.md) owns behavior, the [existing request ledger](../../spec/programmes/community-requests.json) owns the original 87 decisions, the [continuity inventory](../../spec/inventory/continuity.json) owns the 17 carried subjects, and [progress](../progress.md) owns current execution/evidence. [TODO](../todo.md) selects the next work; [roadmap](../roadmap.md) sequences it. These views link the same packages rather than creating another request database.
 
 **Evidence baseline:** the five supplied audits and source atlas largely inspect `7a61a657bfc61f10a57ff6e4434ee8db2c070bde`. Repository inspection for this synthesis starts at `cf9403eccd42192b4049a3ada4634f5aba4b98d0`, whose additional [PR #2500](https://github.com/Julesc013/more-infinite-research/pull/2500) identifies failed legacy-worker admission predicates. That is a diagnostic change, not proof of original-save admission. Refresh the actual branch and active PRs before each implementation batch. Supplied pasted texts are earlier assistant reports, not a complete authenticated transcript of every user conversation. Their observations are dated evidence; their suggestions become requirements only through the decisions and existing contracts identified here.
 
@@ -274,7 +274,7 @@ For every change record: problem/invariant; present/absent/foreign/invested boun
 
 Stable completion has a finite stopping rule: all existing applicable stable obligations and selected current supported failures have adequate coherent-candidate verdicts; unavailable historical routes have their permitted explicit support disposition; exact artifacts are verified and delivered. Optional decomposition, wider new API capabilities and growth research can continue in 5.x. Conversely, an applicable delivered feature cannot be removed from that gate merely by moving its task to a later milestone.
 
-Four maintenance demonstrations assess whether the design improved: add an ordinary built-in family by declarations; add a provider instance through an existing adapter contract; ship an independent ordinary infinite-family consumer through public capabilities; and advance a compatible source minor without losing saved rights. Measure edit spread and remaining policy duplication. These are development outcomes, not claims that MIR can become permanently finished or maintenance-free.
+Four maintenance demonstrations assess whether the design improved: add an ordinary built-in family by declarations; add a provider instance through an existing adapter contract; ship an independent ordinary infinite-family consumer through public capabilities; and advance a compatible source minor without losing saved rights. Measure edit spread and remaining policy duplication. These demonstrations remain open until recorded against actual inputs. Pair them with the [maintainer handoff](../../CONTRIBUTING.md#maintainer-handoff) to establish that another person can sustain the product.
 
 ## Sources and intake custody
 

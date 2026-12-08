@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: specification
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-08
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -16,7 +16,7 @@ source_of_truth_for:
 
 ## Status and authority
 
-The maintainer adopted this specification set for replacement development on 2026-10-23 through the MIR 5.0.0 implementation-and-release goal. The focused contracts are current normative requirements. Their document status does not assert implementation, native acceptance or API stability; those gates remain separately recorded and incomplete. The explanatory pseudocode is subordinate to these contracts.
+The maintainer adopted this specification set for replacement development on 2026-10-23 through the MIR 5.0.0 implementation-and-release goal. The focused contracts are current normative requirements. The [5.0.58 acceptance record](../docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance) establishes the first-stable scope. Subsequent patches and minors retain their own applicable qualification under the [release-tier matrix](migrations.md#release-tier-upgrade-matrix). The explanatory pseudocode is subordinate to these contracts.
 
 Use this order to resolve conflicts: explicit current maintainer decisions and preserved player obligations; actual target-engine constraints; this specification; implementation and independent tests; explanatory documentation and agent task packets. Engine facts constrain feasibility, not product priority. When obligations conflict with an engine restriction, expose the conflict and obtain a documented decision. Never erase a user obligation by editing a test or an architectural slogan.
 
@@ -60,4 +60,4 @@ Root-path changes do not change these requirements. Relative links within this d
 
 ## Visual route and change record
 
-Read the [architecture explainer](../docs/architecture.md) for the lifecycle picture and the [visual atlas](../docs/diagrams/index.html) for rendered diagrams. They explain these contracts; they do not override them. Final release acceptance remains incomplete; the progress record names exact observations and remaining gates.
+Read the [architecture explainer](../docs/architecture.md) for the lifecycle picture and the [visual atlas](../docs/diagrams/index.html) for rendered diagrams. They explain these contracts; they do not override them. The [post-stable roadmap](../docs/roadmap.md) names planned capabilities and maintenance milestones. The progress record identifies their observed outcomes as they are qualified.
