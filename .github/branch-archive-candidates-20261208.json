@@ -1,0 +1,74 @@
+[
+  {
+    "name": "release/mir5-504-guard-candidate-r01",
+    "sha": "1c94e56db5e91771f604dc9b9cfb0fd457105b32",
+    "tree": "fd38ab9729ee004dcc0be1c472240fca86ac900d",
+    "proof_tag": "v5.0.4"
+  },
+  {
+    "name": "release/mir513-stable-candidate-r01",
+    "sha": "e6b9ad914d9035b7363508b80275cd759adef6b5",
+    "tree": "59d3dca113e7b8573cf3d4706160decc0115d55c",
+    "proof_tag": "v5.0.13"
+  },
+  {
+    "name": "release/mir515-final-blackglass-r02",
+    "sha": "3aa4e2c67811665c7600d8dbacb29e0b06404a82",
+    "tree": "b07299fdf2844a6c57c14a918f6130cd6a07c861",
+    "proof_tag": "v5.0.15"
+  },
+  {
+    "name": "release/mir526-witnessed-upgrade-r01",
+    "sha": "03a516933a0a2f5adccec7b0b4470547ce140607",
+    "tree": "07b34f64403c10d2fee99193f917353e6a50f4a3",
+    "proof_tag": "v5.0.26"
+  },
+  {
+    "name": "release/mir541-imersite",
+    "sha": "53f1197ad3868eeee5601c072888bc3705e9980c",
+    "tree": "44c6296d06e3377bc94ffa3b99af61b0b2c2fa97",
+    "proof_tag": "v5.0.41"
+  },
+  {
+    "name": "release/mir554-locales-freeze-r01",
+    "sha": "9dc55faf24b305d9dbe6a8931216fdaa9d2b85fe",
+    "tree": "350b25e13af5ca281edbe73dc8711657a3a916ba",
+    "proof_tag": "v5.0.54"
+  },
+  {
+    "name": "release/mir555-landmark-locales-freeze-r01",
+    "sha": "8236a16d3df27196ca84a1a0c76cd5ef064d3f2d",
+    "tree": "342391844767679ccd2325987fba21caa83720f9",
+    "proof_tag": "v5.0.55"
+  },
+  {
+    "name": "release/mir556-base-hop-library-freeze-r01",
+    "sha": "4d3b520345229dd21d0525e3d358f30de5b52695",
+    "tree": "247a1f1ce0060e64965181de9972b7512f4c2e9b",
+    "proof_tag": "v5.0.56"
+  },
+  {
+    "name": "release/mir556-combined-freeze-r02",
+    "sha": "6698124f2f972cf35917a87288b37232f6e93fff",
+    "tree": "0578353c903833bfce6bf12f3c0b7e90013b0af3",
+    "proof_tag": "v5.0.56"
+  },
+  {
+    "name": "release/mir557-official-sa-freeze-r01",
+    "sha": "1ce424d3145dc7ce395d5daf115df7d268753516",
+    "tree": "21b31daeac90e948ec70745d10543900cf88254a",
+    "proof_tag": "v5.0.57"
+  },
+  {
+    "name": "release/mir558-first-stable-freeze-r01",
+    "sha": "1abf7d16a1ada01782ba3403dc229b0b02ee3a5b",
+    "tree": "e7e63f659a9ef5e768e04cee03d6b4b0191628fd",
+    "proof_tag": "v5.0.58"
+  },
+  {
+    "name": "release/mir-5.0.42-r01",
+    "sha": "bb5007e1cd75900c985f046b54355090f189cfd8",
+    "tree": "d76232d201e4dba588f19227645d3bafc910826d",
+    "proof_tag": "v5.0.42"
+  }
+]
