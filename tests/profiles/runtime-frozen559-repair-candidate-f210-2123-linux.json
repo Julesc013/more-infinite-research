@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "kind": "mir5-active-repair-stress-f210-native-selection",
+  "target": "f210",
+  "factorio_line": "2.1",
+  "engine": {
+    "version": "2.1.23",
+    "sha256": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA"
+  },
+  "settings_mode": "Defaults",
+  "mods": [
+    {
+      "name": "base",
+      "version": "2.1.23",
+      "enabled": true
+    },
+    {
+      "name": "elevated-rails",
+      "version": "2.1.23",
+      "enabled": true
+    },
+    {
+      "name": "quality",
+      "version": "2.1.23",
+      "enabled": true
+    },
+    {
+      "name": "recycler",
+      "version": "2.1.23",
+      "enabled": true
+    },
+    {
+      "name": "space-age",
+      "version": "2.1.23",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-active-mods-observer",
+      "version": "0.1.0",
+      "enabled": true
+    },
+    {
+      "name": "more-infinite-research",
+      "version": "5.0.21059",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-repair-stress",
+      "version": "0.2.5",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-repair-stress-active",
+      "version": "0.1.0",
+      "enabled": true
+    }
+  ],
+  "archive_sha256": {
+    "mir-fixture-mir5-active-mods-observer_0.1.0.zip": "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0",
+    "more-infinite-research_5.0.21059.zip": "CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426",
+    "mir-fixture-mir5-repair-stress-active_0.1.0.zip": "DFF078110AB6B2B55316FD0CC47D1ED752802FDFC16A510DBBB643E7BE0947D8"
+  },
+  "scope": "Fresh Linux 2.1.23 559 cohort. Pre-measurement F210 active repair seed only against the frozen 5.0.21059 player: after load, exactly 1000 native walls receive one-point damage, 256 eligible friendly walls await passive repair, 744 overflow and foreign/non-wall sentinels remain excluded. The active save and markers are not a native benchmark result. New actor archive hashes bind from exact versioned FixtureSources at activation."
+}
