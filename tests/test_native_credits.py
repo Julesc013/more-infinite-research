@@ -885,6 +885,100 @@ class NativeCreditRuntimeTests(unittest.TestCase):
           descriptors, fixed_credit_scalars = original_descriptors, original_scalars
         ''')
 
+    def test_collected_carrier_range_preflights_configuration_and_unfinished_completion(self):
+        # These are independent synthetic native counts, not attainable lab
+        # runs. Exercise the same one-based domain through two collected-credit
+        # callers, including a valid earlier row before a later refusal.
+        for phase in ("configuration", "completion"):
+            for sign in (-1, 1):
+                for overflow in (False, True):
+                    with self.subTest(phase=phase, sign=sign, overflow=overflow):
+                        self.setUp()
+                        install_native_family_paid_world(self.lua, target="f210")
+                        self.lua.execute(r'''
+                          local phase, sign, overflow = ...
+                          local family = "research_steel"
+                          GROUPS={[family]={{recipe="alternate-steel",change=.17},
+                            {recipe="steel-plate",change=.17}}}
+                          reload_credits()
+                          local rows=native_credit_definitions.collected_descriptors(GROUPS)
+                          local first, last=rows[1],rows[2]
+                          local before_mask, after_mask={},{}
+                          for _, row in ipairs(rows) do
+                            if sign==1 then before_mask[row.key]=true else after_mask[row.key]=true end
+                          end
+                          local force=make_collected_force(1,2,before_mask)
+                          local main, foreign=force.technologies[first.main_id],force.technologies.foreign
+                          local queue=phase=="completion" and {main,foreign} or {foreign}
+                          force.research_queue,force.current_research=queue,queue[1]
+                          -- One signed carrier must encode each completed-level
+                          -- unit plus its initial level of one. Configuration
+                          -- adjusts one unit; a pending completion adds one
+                          -- more. Leave just enough space, or one unit less.
+                          local maximum=UINT32_MAX-1
+                          local start=maximum-(phase=="completion" and 2 or 1)+(overflow and 1 or 0)
+                          local carrier_id=sign==1 and last.positive_id or last.negative_id
+                          advance(force,carrier_id,start+1,false)
+                          native_credits.on_init()
+                          assert(record(force,family,last.recipe).offset==sign*start)
+
+                          set_mask(force,after_mask,phase=="completion")
+                          if phase=="completion" then
+                            native_credits.on_configuration_changed()
+                            assert(record(force,family,first.recipe).offset==sign)
+                            assert(record(force,family,last.recipe).offset==sign*(start+1))
+                            assert(native_credits.needs_research_events())
+                            advance(force,main.name,3,false)
+                          end
+                          local counts={}
+                          for name, state in pairs(force._states) do
+                            counts[name]={state.writes.level,state.writes.enabled}
+                          end
+                          local saved={}
+                          for _, row in ipairs(rows) do
+                            local r=record(force,family,row.recipe)
+                            saved[row.key]={record=r,offset=r.offset,completed=r.completed,
+                              included=r.included,private=r.private,payable=r.payable,pending=r.pending}
+                          end
+                          local ok,message
+                          if phase=="completion" then
+                            ok,message=pcall(native_credits.on_research_finished,{research=main,by_script=false})
+                          else
+                            ok,message=pcall(native_credits.on_configuration_changed)
+                          end
+                          if overflow then
+                            local reason=phase=="completion" and "unfinished credit exceeds native levels"
+                              or "credit exceeds native level range"
+                            assert(not ok and tostring(message):find(reason,1,true),tostring(message))
+                            for name, state in pairs(force._states) do
+                              assert(state.writes.level==counts[name][1] and state.writes.enabled==counts[name][2],
+                                "a range refusal allowed a native write: "..name)
+                            end
+                            for _, row in ipairs(rows) do
+                              local actual, prior=record(force,family,row.recipe),saved[row.key]
+                              assert(actual==prior.record)
+                              for _, field in ipairs({"offset","completed","included","private","payable","pending"}) do
+                                assert(actual[field]==prior[field],"a range refusal changed "..field)
+                              end
+                            end
+                            if phase=="completion" then assert(native_credits.needs_research_events()) end
+                          else
+                            assert(ok,tostring(message))
+                            local r=record(force,family,last.recipe)
+                            assert(r.offset==sign*maximum and r.pending==0)
+                            assert(r.completed==(phase=="completion" and 2 or 1))
+                            assert(force.technologies[carrier_id].level==UINT32_MAX)
+                            assert(not force.technologies[carrier_id].enabled)
+                            assert(record(force,family,first.recipe).offset==sign*(phase=="completion" and 2 or 1))
+                            assert(not native_credits.needs_research_events())
+                          end
+                          local opposite_id=sign==1 and last.negative_id or last.positive_id
+                          assert(force.technologies[opposite_id].level==1 and not force.technologies[opposite_id].enabled)
+                          assert(force.research_queue==queue and force.current_research==queue[1]
+                            and force.research_progress==.42)
+                          no_foreign_write(force)
+                        ''', phase, sign, overflow)
+
     def test_native_force_collection_userdata_is_iterated_at_configuration_boundaries(self):
         self.lua.globals().native_forces = object()
         self.lua.execute(r'''
