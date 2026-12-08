@@ -33,7 +33,7 @@ Most simple productivity researches give `+10%` productivity per level. Larger g
 
 Open the **Research Library** with the hideable MIR shortcut or `/mir-research`. Search, sort, filter or personally hide research; inspect benefits, requirements, the queue, effective settings, and diagnostics. Research selection and queue changes use Factorio's native screen, not a separate Library queue editor.
 
-### More Repeatable Bonuses
+### More repeatable bonuses
 
 The mod can add infinite research for:
 
@@ -43,7 +43,7 @@ The mod can add infinite research for:
 - Cargo bay unloading distance and cargo landing pad count with Factorio 2.1 and Space Age.
 - Scripted Space Age agricultural growth speed and spoilage preservation, both enabled by default and individually configurable.
 
-### More Vanilla Tech Continuations
+### More vanilla continuations
 
 Several vanilla technology chains can continue past their normal final level:
 
@@ -53,22 +53,18 @@ Several vanilla technology chains can continue past their normal final level:
 - Weapon shooting speed.
 - Laser shooting speed.
 - Inserter capacity bonus, enabled by default; review it before loading circuit-sensitive factories.
-
 - Repeatable research for production, logistics, combat, character bonuses and robots, with extra research for Space Age and supported modded production chains.
-- Startup settings let you enable, disable, cap and rebalance research. Optional overrides adjust supported productivity, module, recycling and other native limits.
-
-- **Weapon research:** faster firing can increase ammunition or energy demand. Firing speed, damage and ammunition productivity have separate research effects.
-
-- **Versions:** Factorio 2.1 is the primary target; eight other normal editions cover Factorio 2.0, 1.1, 1.0 and 0.13–0.17. See [minimum versions and features](docs/support.md#mir5-editions). Factorio 0.18 and 0.6–0.12 builds are experimental or best effort.
-- **Upgrading:** preserve the original save and matching mods/settings, then follow the [upgrade instructions](docs/support.md#first-upgrade). Research erased during the 4.2.1 incident requires the [recovery procedure](docs/support.md#recovery-from-the-421-incident) and an older backup.
-- **Settings:** on Factorio 2.0/2.1, the Library exports full or compact settings as a copyable string or text file. Full profiles are recommended for support; they do not back up other mods, the map or research.
-- **Diagnostics:** the Library exports a local support report. Attach Factorio's current log separately for startup or crash problems. Review personal information before sharing; nothing uploads automatically. See [support](SUPPORT.md).
-- **Contributors:** use the [development guide](docs/development.md). Detailed qualification records belong in [developer progress](docs/progress.md).
-- **Downloads:** [GitHub releases](https://github.com/Julesc013/more-infinite-research/releases) · [Mod Portal](https://mods.factorio.com/mod/more-infinite-research) · [Changelog](CHANGELOG.md) · [Upgrade guide](docs/support.md).
 
 ## Contents
 
 [Install and upgrade](#install-and-upgrade) · [Player behavior](#player-behavior) · [Research Library](#research-library) · [Research catalog](#research-catalog) · [Startup settings](#startup-settings) · [Troubleshooting](#troubleshooting) · [Save compatibility](#save-compatibility) · [How MIR works](#how-mir-works) · [Cost model](#cost-model) · [Science packs and labs](#science-packs-and-labs) · [Prototype names](#generated-prototype-names) · [Compatibility](#compatibility-specification) · [Repository and branches](#repository-and-branches) · [Developer specification](#developer-specification) · [Validation and releases](#validation-and-release-workflow) · [Documentation map](#documentation-map)
+
+**Versions:** Factorio 2.1 is the primary target; eight other normal editions cover Factorio 2.0, 1.1, 1.0 and 0.13–0.17. See [minimum versions and features](docs/support.md#mir5-editions). Factorio 0.18 and 0.6–0.12 builds are experimental or best effort.
+**Upgrading:** preserve the original save and matching mods/settings, then follow the [upgrade instructions](docs/support.md#first-upgrade). Research erased during the 4.2.1 incident requires the [recovery procedure](docs/support.md#recovery-from-the-421-incident) and an older backup.
+**Settings:** on Factorio 2.0/2.1, the Library exports full or compact settings as a copyable string or text file. Full profiles are recommended for support; they do not back up other mods, the map or research.
+**Diagnostics:** the Library exports a local support report. Attach Factorio's current log separately for startup or crash problems. Review personal information before sharing; nothing uploads automatically. See [support](SUPPORT.md).
+**Contributors:** use the [development guide](docs/development.md). Detailed qualification records belong in [developer progress](docs/progress.md).
+**Downloads:** [GitHub releases](https://github.com/Julesc013/more-infinite-research/releases) · [Mod Portal](https://mods.factorio.com/mod/more-infinite-research) · [Changelog](CHANGELOG.md) · [Upgrade guide](docs/support.md).
 
 ## Install and upgrade
 
@@ -478,5 +474,7 @@ For current MIR5 documentation, edit the source page/front matter and run the re
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before changing source or generated references. Preserve the README’s badges, research catalog, settings explanations, and troubleshooting detail when updating it. Documentation uses front matter and one logical line per paragraph. Use existing owners for generated files; do not hand-edit the native changelog projection or recreate retired indexes.
 
 For support, include your MIR distribution, Factorio version, mod list, reproduction steps, and relevant diagnostics through [SUPPORT.md](SUPPORT.md). Use [SECURITY.md](SECURITY.md) for private vulnerability reports.
+
+Jules Carboni, 2026.
 
 More Infinite Research is licensed under the [Mozilla Public License 2.0](LICENSE).
