@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-08
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -16,7 +16,7 @@ source_of_truth_for:
 
 ## Start here
 
-MIR 5 betas include the **MIR API 1.0.0** documented subset. Use the [data helper](../source/api/v1/data.lua) to create supported research during the data stage and the [runtime interface](../source/api/v1/runtime.lua) to read native research state. The [API contract](../spec/api.md) defines the exact fields, errors and capability limits. Whole-product stable acceptance remains open.
+[Stable MIR 5.0.58](progress.md#published-5058-first-stable) includes the **MIR API 1.0.0** documented subset. Use the [data helper](../source/api/v1/data.lua) to create supported research during the data stage and the [runtime interface](../source/api/v1/runtime.lua) to read native research state. The [API contract](../spec/api.md) defines the exact fields, errors and capability limits. Creation is qualified on the documented modern targets. External formula-priced infinite families remain [planned](#planned-support-for-an-external-infinite-family).
 
 | Task | Interface |
 |---|---|

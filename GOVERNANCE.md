@@ -5,7 +5,7 @@ applies_to: "MIR development and publication"
 audience: contributor
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-11-06
+last_reviewed: 2026-12-08
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -34,6 +34,8 @@ Contributors and automated tools work within the maintainer's authorized scope a
 
 Maintainers set acceptance and delegation. The active MIR5 authorization already covers implementation, qualification, source freeze, promotion and GitHub publication after acceptance; routine execution within it does not require repeated approval. Executors cannot invent human playtest observations, signing material or additional authorization. Release-critical evidence still needs independent review; an author cannot approve their own evidence.
 
+A maintainer handoff has two independently checkable outcomes. A contributor can reproduce development and release preparation from the [handoff guide](CONTRIBUTING.md#maintainer-handoff). Official continuity also requires a named authorized human and a verified recovery path for each publishing channel and retained evidence store. Record outstanding dependencies when a service or account still requires its current owner. An offline rehearsal grants no additional service permissions.
+
 ## Change custody
 
 Current branch and publication roles are defined in [AGENTS.md](AGENTS.md) and explained in [Contributing](CONTRIBUTING.md). MIR5 development and corrections target protected `dev` through pull requests; `main` contains the published product. Maintenance of an older published version starts from its exact tag on a separate task branch, as described in the [development-line policy](docs/development.md#development-line-and-maintenance-branches). Do not restore a parallel older implementation on `dev`.
@@ -44,4 +46,4 @@ Read back the protected target after integration and complete required forward-p
 
 See [Contributing](CONTRIBUTING.md), [the release procedure](docs/development.md#github-publication-after-a-reviewed-verdict), and [current progress](docs/progress.md).
 
-The maintainer authorizes MIR5 main promotion and GitHub publication after acceptance for the declared release maturity, with unsigned canonical tagging when the enrolled key is unavailable. A community prerelease may disclose the explicitly authorized unfinished Library and performance work; it still needs package integrity, exact provenance, upgrade safety, independent review and normal publication checks. Known package or upgrade-safety defects cannot be waived as beta polish. Stable requires all applicable verdicts. The [release procedure](docs/development.md#github-publication-after-a-reviewed-verdict) owns that route; original MIR4 seals and decisions remain historical evidence. Agent-managed publication is GitHub-only; the maintainer handles the Mod Portal. Credentials and repository controls retain their separate authorization boundaries.
+The maintainer authorizes MIR5 main promotion and GitHub publication after acceptance for the declared release maturity, with unsigned canonical tagging when the enrolled key is unavailable. The first 5.0 beta disclosed its authorized unfinished Library and performance work. A successor prerelease records its own scope and applicable gates, including package integrity, exact provenance, upgrade safety, independent review and checked publication. Known package or upgrade-safety defects cannot be waived as beta polish. Stable requires all applicable verdicts. The [release procedure](docs/development.md#github-publication-after-a-reviewed-verdict) owns that route; original MIR4 seals and decisions remain historical evidence. Agent-managed publication is GitHub-only; the maintainer handles the Mod Portal. Credentials and repository controls retain their separate authorization boundaries.
