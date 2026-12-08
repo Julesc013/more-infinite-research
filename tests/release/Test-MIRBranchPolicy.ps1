@@ -143,11 +143,6 @@ $branches = @{
     BaseDependencyPattern = "^base\s+>=\s+2\.1(\.|$)"
     Description = "next-minor or next-major MIR integration line"
   }
-  "release/4.0" = @{
-    FactorioVersion = "2.1"
-    BaseDependencyPattern = "^base\s+>=\s+2\.1(\.|$)"
-    Description = "maintained MIR 4.0.x patch line"
-  }
   legacy = @{
     FactorioVersion = "2.1"
     BaseDependencyPattern = "^base\s+>=\s+2\.1(\.|$)"
@@ -251,14 +246,14 @@ if ($originHead -and $originHead -ne "refs/remotes/origin/main") {
 
 $baseRef = $env:GITHUB_BASE_REF
 if (-not [string]::IsNullOrWhiteSpace($baseRef) -and -not $branches.ContainsKey($baseRef)) {
-  throw "Pull requests must target main, dev, legacy, or release/4.0; found $baseRef."
+  throw "Pull requests must target main, dev, or legacy; found $baseRef."
 }
 if ($baseRef -eq 'main' -and -not [string]::IsNullOrWhiteSpace($EventPath)) {
   $promotion = (Get-Content -LiteralPath $EventPath -Raw | ConvertFrom-Json -Depth 64).pull_request
   if ($null -ne $promotion) { Test-MIRPublicationTextFromRef -Ref $promotion.head.sha }
 }
 
-foreach ($branch in @("main", "dev", "legacy", "release/4.0")) {
+foreach ($branch in @("main", "dev", "legacy")) {
   $ref = "refs/remotes/origin/$branch"
   if (-not (Test-GitRefExists $ref)) {
     throw "Missing permanent branch origin/$branch."
@@ -285,4 +280,4 @@ foreach ($branch in @("main", "dev", "legacy", "release/4.0")) {
   }
 }
 
-Write-Host "[ok] branch policy validated for the latest-stable main line, next-release dev line, release/4.0, and the governed legacy alias."
+Write-Host "[ok] branch policy validated for the latest-stable main line, next-release dev line, and the governed legacy alias."
