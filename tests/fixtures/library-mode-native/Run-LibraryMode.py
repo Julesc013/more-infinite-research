@@ -153,7 +153,7 @@ def scenario(m):
             require(review["command_sha256"] == m.digest(target) and review["capture_sha256"] == capture["sha256"]
                     and review["visual_review"], "missing exact point review")
             if cmd["action"] == "text":
-                require(cmd["text"] == GEAR, "only exact queue identity may be typed")
+                require(cmd["text"] == self.p["query"], "only admitted queue query may be typed")
             if phase == "library" and cmd["action"] == "skip":
                 self.initial_view(before["clients"][role])
             receipt = m.execute_input(self, role, index, cmd)
@@ -172,10 +172,9 @@ def scenario(m):
             require(isinstance(v, dict) and v["root"] > 0 and v["tab"] == 1 and v["query"] == ""
                     and v["mode"] == 1 and v["visibility"] == 1, "actual Library did not open in the initial research view")
 
-        @staticmethod
-        def view(row, mode, present):
+        def view(self, row, mode, present):
             v = row["view"]
-            require(v["tab"] == 1 and v["query"] == GEAR and v["mode"] == mode and v["visibility"] == 1,
+            require(v["tab"] == 1 and v["query"] == self.p["query"] and v["mode"] == mode and v["visibility"] == 1,
                     "actual personal mode/query differs")
             require((f"[img=technology/{GEAR}]" in json.dumps(v["items"], ensure_ascii=False)) == present, "queued Gear visibility differs")
             return {k: v[k] for k in ("tab", "query", "mode", "visibility", "items", "selected")}

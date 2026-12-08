@@ -65,7 +65,7 @@ def main():
     else:
         assert a.x is None and a.y is None
         if a.action == "text":
-            command["text"] = "recipe-prod-research_gears-1"
+            command["text"] = packet["query"]
     raw_command = (json.dumps(command, indent=2, ensure_ascii=False) + "\n").encode()
     review["command_sha256"] = hashlib.sha256(raw_command).hexdigest().upper()
     # Publish the review first, then the exact command that wakes the actor.

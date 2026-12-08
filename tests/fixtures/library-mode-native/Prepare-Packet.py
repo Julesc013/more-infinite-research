@@ -5,6 +5,7 @@ Run only in the designated owned packet directory after seed qualification.
 """
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ import subprocess
 import zipfile
 
 
-ID = "mir558-library-mode-jules-r04"
+ID = "mir558-library-mode-jules-r05"
 SEAL = Path("/mnt/files/mir5-native/mir533-f210-views-jules-r01/verified-published-library-views.zip")
 SEAL_SHA = "46C2E464A0CA068CD8A8B5F5DF2795489A93F97D6B81274314DCDD56BE5F2A0C"
 RUNNER = Path("/home/jules/.local/state/mir/qualification/mir523-editor-cold-r02/checkout")
@@ -71,6 +72,15 @@ def main():
         row = old[name]
         assert pin(Path(row["path"])) == row, f"retained {name} differs"
         reused[name] = row
+    # Validate the actual retained leaf's text admission before any launch.
+    # R04's exact-ID input was refused by its narrower historical alphabet.
+    query = "gear"
+    spec = importlib.util.spec_from_file_location("mir_retained_input_admission", reused["input_cli"]["path"])
+    input_leaf = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(input_leaf)
+    input_leaf.validate_spec({"schema": 1, "kind": "MIRLibraryNativeInputV1", "role": "client-en", "process_id": 1,
+        "process_start_utc": "1970-01-01T00:00:00Z", "engine_sha256": reused["engine"]["sha256"],
+        "action": "text", "client_width": 1280, "client_height": 720, "text": query})
     assert sha(observer) == "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0"
     archives = [pin(candidate), pin(fixture), pin(observer)]
     profile_value = {"schema": 1, "kind": "mir558-library-mode-native",
@@ -105,7 +115,7 @@ def main():
         "player_archive_sha256": MIR, "context_root": str(context), "data_root": str(data), "root": str(data / "case"),
         "result": str(RESULT / "result.json"), "library": str(LIBRARY), "archive_root": str(root / "archives"),
         "profile": profile, "seed": seed, "seed_result": receipt, "storage_plan": storage,
-        "active_mods": ACTIVE, "ordinary_steps": STEPS,
+        "active_mods": ACTIVE, "ordinary_steps": STEPS, "query": query,
         "staging_archives": archives[:2], "archives": [{**r, "path": str(LIBRARY / Path(r["path"]).name)} for r in archives],
         "display_module_sha256": old["display_module_sha256"], "window_module_sha256": old["window_module_sha256"], **reused}
     for key, name in (("actor", "Run-LibraryMode.py"), ("retained_actor", "Run-ImportedPersonalViews.py"),
