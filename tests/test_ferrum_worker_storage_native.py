@@ -1,12 +1,19 @@
 """Independent scenario rejection controls; no native earnings or gameplay result."""
 import argparse
+import hashlib
+import importlib.util
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/ferrum-worker-storage-native"
+ABSENCE_FIXTURE = ROOT / "tests/fixtures/ferrum-provider-absence-lifecycle"
 
 
 def plain(value):
@@ -479,6 +486,150 @@ class FerrumWorkerStorageNativeControls(unittest.TestCase):
         # Independently observed on both pinned read-data trees: automation.png
         # is absent; automation-1.png is the Base256px icon (480x256 mipmap strip).
         self.assertEqual(icons, [["__base__/graphics/technology/automation-1.png", 256]] * 3)
+
+
+class FerrumProviderAbsenceFixtureControls(unittest.TestCase):
+    """Fixture/observer admission only; actual force transitions require Factorio."""
+
+    def load_actor(self, mods):
+        lua = LuaRuntime(unpack_returned_tuples=True)
+        lua.globals().actor_path = (ABSENCE_FIXTURE / "control.lua").as_posix()
+        lua.globals().selected_mods = lua.table_from(mods)
+        result = lua.execute(r'''
+          local chunk, message = loadfile(actor_path, "t", _G)
+          assert(chunk, message)
+          registered, writes = {}, 0
+          require=function() end
+          script={active_mods=selected_mods,on_nth_tick=function()end,on_event=function()end}
+          commands={add_command=function(name, _, fn) registered[name]=fn end}
+          defines={events={on_research_finished=1}}
+          storage={}
+          game={forces={["mir-paid-parked"]={reset=function() writes=writes+1 end}},
+            merge_forces=function() writes=writes+1 end}
+          return pcall(chunk)
+        ''')
+        return lua, result[0] if isinstance(result, tuple) else result
+
+    def test_absence_actions_require_saved_isolated_server_copy(self):
+        lua, loaded = self.load_actor({})
+        self.assertTrue(loaded)
+        lua.execute(r'''
+          local command=assert(registered["mir-test-provider-absence-lifecycle"])
+          assert(not pcall(command,{parameter="reset"}))
+          storage.provider_removal_gameplay={state="saved"}
+          assert(not pcall(command,{parameter="unrecognized"}))
+          assert(not pcall(command,{parameter="merge",player_index=1}))
+          storage.provider_absence_lifecycle={action="untouched"}
+          assert(not pcall(command,{parameter="merge"}))
+          assert(writes==0)
+        ''')
+
+    def test_return_gate_and_exact_profile_refusals(self):
+        for mods in ({"PlanetsLib": "2.4.0"}, {"planet-ferrum": "0.1.5"},
+                     {"planet-ferrum": "0.1.6", "PlanetsLib": "2.4.0"}):
+            with self.subTest(mods=mods):
+                lua, loaded = self.load_actor(mods)
+                self.assertFalse(loaded)
+                self.assertEqual(lua.eval("writes"), 0)
+        lua, loaded = self.load_actor({"planet-ferrum": "0.1.5", "PlanetsLib": "2.4.0"})
+        self.assertTrue(loaded)
+        lua.execute(r'''
+          local command=assert(registered["mir-test-provider-absence-lifecycle"])
+          assert(not pcall(command,{parameter="pay"}))
+          storage.provider_return_gameplay={state="lifecycle",action="merge"}
+          assert(not pcall(command,{parameter="resume-untouched"}))
+          storage.provider_return_gameplay.action="untouched"
+          assert(not pcall(command,{parameter="pay"}))
+          assert(writes==0)
+        ''')
+
+    def test_actor_only_seed_derivation_and_preflight_refusal(self):
+        spec = importlib.util.spec_from_file_location("ferrum_absence_seed", ABSENCE_FIXTURE / "prepare_seed.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, actor, output, receipt = (root / name for name in ("source.zip", "actor.lua", "copy.zip", "receipt.json"))
+            old_actor = b"return 'previous independently retained actor'\n"
+            replacement = b"return 'new observation only'\n"
+            with zipfile.ZipFile(source, "x", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("provider-outgoing/control.lua", old_actor)
+                archive.writestr("provider-outgoing/level.dat", b"protected native bytes\x00\x01")
+                archive.comment = b"retained archive metadata"
+            actor.write_bytes(replacement)
+            digest = lambda data: hashlib.sha256(data).hexdigest().upper()
+            source_sha, actor_sha = digest(source.read_bytes()), digest(replacement)
+            with self.assertRaisesRegex(ValueError, "hash differs"):
+                module.derive_seed(source, actor, output, receipt, source_sha, digest(old_actor), "0" * 64)
+            self.assertFalse(output.exists())
+            self.assertFalse(receipt.exists())
+            result = module.derive_seed(source, actor, output, receipt, source_sha, digest(old_actor), actor_sha)
+            self.assertEqual(digest(source.read_bytes()), source_sha)
+            self.assertEqual(result["unchanged_members"], 1)
+            self.assertEqual(json.loads(receipt.read_text(encoding="utf8")), result)
+            with zipfile.ZipFile(output) as archive:
+                self.assertIsNone(archive.testzip())
+                self.assertEqual(archive.namelist(), ["provider-outgoing/control.lua", "provider-outgoing/level.dat"])
+                self.assertEqual(archive.read("provider-outgoing/control.lua"), replacement)
+                self.assertEqual(archive.read("provider-outgoing/level.dat"), b"protected native bytes\x00\x01")
+                self.assertEqual(archive.comment, b"retained archive metadata")
+
+    def run_controller_oracle(self, body, functions):
+        script = r'''
+          $ErrorActionPreference='Stop'
+          Set-StrictMode -Version Latest
+          $tokens=$null; $errors=$null
+          $ast=[System.Management.Automation.Language.Parser]::ParseFile($env:MIR_ABSENCE_CONTROLLER,[ref]$tokens,[ref]$errors)
+          if($errors){throw ($errors | Out-String)}
+          foreach($name in ($env:MIR_ABSENCE_FUNCTIONS -split ',')) {
+            $node=$ast.Find({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name},$true)
+            if($null -eq $node){throw "Missing fixture comparison: $name"}
+            . ([scriptblock]::Create($node.Extent.Text))
+          }
+        ''' + body
+        env = dict(os.environ, MIR_ABSENCE_CONTROLLER=str(ABSENCE_FIXTURE / "Invoke-FerrumProviderAbsenceLifecycle.ps1"),
+                   MIR_ABSENCE_FUNCTIONS=",".join(functions))
+        completed = subprocess.run(["pwsh", "-NoProfile", "-Command", script], env=env, capture_output=True, text=True)
+        self.assertEqual(completed.returncode, 0, completed.stderr[-2000:])
+
+    def test_controller_parses_and_compares_ordered_work_not_map_order(self):
+        self.run_controller_oracle(r'''
+          $a=[ordered]@{paid=[ordered]@{z=.42;a=.27};queue=@('one','two','one')}
+          $b=[ordered]@{queue=@('one','two','one');paid=[ordered]@{a=.27;z=.42}}
+          $c=[ordered]@{queue=@('two','one','one');paid=[ordered]@{a=.27;z=.42}}
+          if((Frame-Key $a) -cne (Frame-Key $b) -or (Frame-Key $a) -ceq (Frame-Key $c) -or
+             (Frame-Key @{work=@()}) -ceq (Frame-Key @{work=$false})) {throw 'Native frame comparison lost order or shape'}
+        ''', ("Order-FrameValue", "Frame-Key"))
+
+    def test_controller_rejects_lost_follower_and_changed_unrelated_terms(self):
+        self.run_controller_oracle(r'''
+          function Copy-Frame($frame){ ConvertFrom-Json -AsHashtable -InputObject (ConvertTo-Json -InputObject $frame -Depth 12) }
+          function Require-Refusal([scriptblock]$probe){$failed=$false;try{& $probe}catch{$failed=$true};if(-not $failed){throw 'Adverse frame was accepted'}}
+          $physical='physical-projectile-damage-1'; $five='worker-robots-storage-5'; $six='worker-robots-storage-6'
+          $old=@{level=1;price=100;enabled=$true;visible=$true;researched=$false;saved=0}
+          $absent=@{current=@{physical=$old};parked=$false}
+          $returned=@{action='merge';parked=$false;secondary_lab=@{lab_unit=7};current=@{
+            bonus=6;private=@{level=7;saved=0;price=2278};credit=@{level=4;enabled=$false};head=@{researched=$true};
+            tier5=@{level=5;researched=$false;saved=.1875;price=1012};tier6=@{level=6;price=1518;saved=0};
+            current=$physical;progress=0;queue=@($physical,$five,$six);queue_levels=@(1,5,6);physical=$old;lab_speed=0}}
+          Assert-Returned 'merge' $returned $absent
+          $wrong=Copy-Frame $returned; $wrong.current.physical.price=101
+          Require-Refusal {Assert-Returned 'merge' $wrong $absent}
+          $wrong=Copy-Frame $returned; $wrong.current.physical.enabled=$false
+          Require-Refusal {Assert-Returned 'merge' $wrong $absent}
+          $started=@{action='merge';current=@{current=$five;progress=.1875;tier5=@{price=1012};bonus=6;queue=@($five,$six);queue_levels=@(5,6)}}
+          $spent=@{}; foreach($pack in @('automation-science-pack','logistic-science-pack','chemical-science-pack',
+             'production-science-pack','utility-science-pack','ferrum-robotics-science-pack')){$spent[$pack]=823}
+          $closed=@{action='merge';parked=$false;secondary_lab=@{lab_unit=7};spent=$spent;current=@{
+            physical=@{researched=$true};tier5=@{researched=$true};bonus=7;credit=@{level=4;enabled=$false};
+            current=$six;progress=0;queue=@($six);queue_levels=@(6);tier6=@{level=6;price=1518;researched=$false;saved=0};
+            lab_speed=0;lab_active=$false;lab_disabled_by_script=$true}}
+          Assert-Payment 'merge' $started $closed $returned
+          $lost=Copy-Frame $closed; $lost.current.queue=@(); $lost.current.queue_levels=@()
+          Require-Refusal {Assert-Payment 'merge' $started $lost $returned}
+          $wrong=Copy-Frame $closed; $wrong.current.tier6.level=7
+          Require-Refusal {Assert-Payment 'merge' $started $wrong $returned}
+        ''', ("Order-FrameValue", "Frame-Key", "Assert-SameMembers", "Assert-Returned", "Assert-Payment"))
 
 
 if __name__ == "__main__":
