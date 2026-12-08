@@ -210,7 +210,14 @@ script.on_event(defines.events.on_tick, function()
     record.final = row
     -- Stop the already observed actor so the one-tick cold checks cannot
     -- accidentally credit additional products as part of the saved result.
-    network.machine.active, network.pump.active = false, false
+    if F200 then
+      network.machine.active, network.pump.active = false, false
+    else
+      -- Factorio 2.1 exposes active as read-only. Only the disposable
+      -- fixture actor is disabled; retain the observed segment and output.
+      network.machine.disabled_by_script, network.pump.disabled_by_script = true, true
+    end
+    check(not network.machine.active and not network.pump.active, network.label .. " fixture actors not frozen")
   end
   state.phase, state.completed_tick = "complete", game.tick
   marker("initial", state)

@@ -1,6 +1,6 @@
 {
   "name": "mir-fixture-current-urq-coexistence",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "title": "Current MIR F210 and Ultimate Research Queue coexistence",
   "author": "MIR maintainers",
   "description": "Private native fixture for a paid MIR technology and the actual public URQ queue query.",

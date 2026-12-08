@@ -1,7 +1,7 @@
 -- Independent vanilla gear declaration, from the existing Generator oracle.
 assert(mods.base == "2.1.24" and mods["more-infinite-research"] == "5.0.21058"
     and mods.UltimateResearchQueue2 == "2.1.3" and mods.flib == "0.17.2"
-    and mods["mir-fixture-current-urq-coexistence"] == "0.1.0"
+    and mods["mir-fixture-current-urq-coexistence"] == "0.2.0"
     and mods["mir-fixture-mir5-active-mods-observer"] == "0.1.0" and not mods["space-age"],
   "unexpected URQ fixture closure")
 local name = "recipe-prod-research_gears-1"

@@ -14,8 +14,8 @@ class PipelineExtentFixtureTests(unittest.TestCase):
     def test_projection_identity_and_default_selectors(self):
         self.assertEqual({p.name for p in (FIXTURE / "core").iterdir()},
                          {"settings.lua", "data.lua", "data-final-fixes.lua", "control.lua"})
-        for arm, setting, version in (("default", "100", "0.1.0"),
-                                      ("experimental", "150", "0.1.1"), ("zero", "150", "0.1.2")):
+        for arm, setting, version in (("default", "100", "0.2.0"),
+                                      ("experimental", "150", "0.2.1"), ("zero", "150", "0.2.2")):
             selector = (FIXTURE / "arms" / arm / "settings-updates.lua").read_text(encoding="utf8")
             self.assertEqual(selector.splitlines(), [
                 'data.raw["string-setting"]["mir-fixture-pipeline-extent-case"].default_value = "' + arm + '"',
@@ -34,6 +34,8 @@ class PipelineExtentFixtureTests(unittest.TestCase):
         runner = (ROOT / "tools/Invoke-NativeFixture.ps1").read_text(encoding="utf8")
         self.assertEqual(re.findall(r'game\.server_save\("([^"]+)"\)', actor), ["mir5-native-complete"])
         self.assertIn("mir5-native-complete.zip", runner)
+        self.assertIn("network.machine.active, network.pump.active = false, false", actor)
+        self.assertIn("network.machine.disabled_by_script, network.pump.disabled_by_script = true, true", actor)
         self.assertIn('[MIR5_NATIVE_FIXTURE] RESULT ', actor)
         self.assertIn('marker("initial", state)', actor)
         self.assertIn('marker("reload", state)', actor)

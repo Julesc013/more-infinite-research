@@ -16,7 +16,7 @@ local function same(a,b)
 end
 local function closure()
   local expected={base="2.1.24", ["more-infinite-research"]="5.0.21058", UltimateResearchQueue2="2.1.3",
-    flib="0.17.2", ["mir-fixture-current-urq-coexistence"]="0.1.0", ["mir-fixture-mir5-active-mods-observer"]="0.1.0"}
+    flib="0.17.2", ["mir-fixture-current-urq-coexistence"]="0.2.0", ["mir-fixture-mir5-active-mods-observer"]="0.1.0"}
   for name,version in pairs(expected) do check(script.active_mods[name]==version,"wrong active package: "..name) end
   for name in pairs(script.active_mods) do check(name=="core" or expected[name]~=nil,"unexpected active package: "..name) end
   check(remote.interfaces.urq and remote.interfaces.urq.get_queue,"public URQ query absent")
@@ -68,7 +68,7 @@ local function counts(state)
   return result
 end
 local function freeze(state)
-  state.lab.active=false;state.lab.energy=0
+  state.lab.disabled_by_script=true;state.lab.energy=0
 end
 local function start(state,level)
   local force=game.forces.player;local t=gear(force)
@@ -150,7 +150,7 @@ script.on_event(defines.events.on_tick,function()
     if state.level==1 then
       state.first_head={native=native,urq=public};state.first_inputs=counts(state)
     end
-    state.phase="pay";state.lab.active=true;state.lab.energy=1000000000
+    state.phase="pay";state.lab.disabled_by_script=false;state.lab.energy=1000000000
   elseif state.phase=="settle" then
     -- Let both queues retire the genuinely completed first level.
     if force.current_research then return end
