@@ -11,6 +11,7 @@ import subprocess
 import zipfile
 
 PRIOR = Path("/home/shared/Projects/Factorio/MIR/.task-builds/linux-write-storage-gunmetal-r01/build/w/library-paired-gunmetal-r01/build/p/library-current-matched-gunmetal-r01")
+PRIOR_FIXED = PRIOR.with_name("mir533-family-selector-scored-gunmetal-r01")
 FIXED = Path("/home/jules/.local/state/mir/qualification/mir523-editor-cold-r02/checkout/build/p/mir-library-fixed-restart-controls-gunmetal-r01")
 BASELINE = "F3943EB4D69CCDAC41BD9F922AD03A5C78F34F22D8E7FA5A88A7A658AB1010B7"
 ENGINE = "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3"
@@ -20,12 +21,24 @@ TREE = "361e2ab77f0ee20071f4ac0e9e9c9dfd2b3deee4"
 CANDIDATE_PATH = Path("/mnt/files/mir5-native/mir559-foundation-freeze-r01/frozen/more-infinite-research_5.0.20059.zip")
 INVENTORY = CANDIDATE_PATH.with_name("MIR5ReleaseAssetInventoryV1.json")
 INVENTORY_SHA = "BE22215C637847AB8A80A299C19EEC52388DF00995A2BB995C9BD5BECE7CE8CB"
-FIXED_SAVE = Path("/var/tmp/library-current-matched-gunmetal-r02/03-control-published/session/server/saves/mir5-library-paired-browser-restart.zip")
+FIXED_SAVE = PRIOR_FIXED / "fixed-restart.zip"
+FIXED_SAVE_SHA = "41787E53D918ED07A78566405FCCEA0A151330683631EB077E06183E3FC1C225"
+FIXED_ACTOR = {"path": str(PRIOR_FIXED / "fixtures/paired/control.lua"),
+               "sha256": "3F9AD27243E20A4F93877D3CFFEA7DBB4D0A18DFDB69D8D803F63BDC2D34CE18"}
+PRIOR_ACTOR_OWNER = {"path": str(PRIOR_FIXED / "Invoke-MultiplayerSession.ps1"),
+                     "sha256": "51EE326720F8F957FB7B4DDF61A83E5430DFB5DAD6EFBAC2751C41086967C018"}
+PLACEMENT_BASIS = {
+    "isolated_client_review": "https://github.com/Julesc013/more-infinite-research/issues/446#issuecomment-7443859181",
+    "actual_diagnostic": "https://github.com/Julesc013/more-infinite-research/issues/446#issuecomment-7444536759",
+    "full_prior_kit": "https://github.com/Julesc013/more-infinite-research/issues/446#issuecomment-7447752251",
+    "independent_full_kit_review": "https://github.com/Julesc013/more-infinite-research/issues/446#issuecomment-7447768225",
+    "actual_full_result": "https://github.com/Julesc013/more-infinite-research/issues/446#issuecomment-7449275652",
+}
 PRIOR_INPUT = "8AF88A9A95FC8497096DC10AA8BDBFC114FF1478F49CE743551271E9F4CD50F7"
 PRIOR_OWNER = "BC8AF7C8B35937441708F94E5A1A18A3E64478A060EA5A70BAF9FE4533CABD99"
 SERVER_ALLOCATOR = {"path": "/usr/lib/x86_64-linux-gnu/libjemalloc.so.2",
                     "sha256": "51952FFE97354B56197C9B765582023D435CFBE1930B0C03B778BDB5FAA1FFF5",
-                    "bytes": 843416}
+                    "bytes": 843416, "scope": "all-six"}
 SERVER_EXECUTION_BASIS = {
     "archive": "/mnt/files/mir5-native/mir538-aa-search-fix-jules-r02/verified-warmup-and-fixture-refusal.zip",
     "member": "dispatch-results/01-warmup-published-thread.tsv",
@@ -36,7 +49,7 @@ RESERVE = 3 * 2**30
 STAGE_PEAK = 64 * 2**20
 TERMINAL_PEAK = 64 * 2**20
 RETAINED_CASE_PEAK = 64 * 2**20
-JOB = "mir559-f200-library-matched-jules-r04"
+JOB = "mir559-f200-library-matched-jules-r05"
 SPOOL = Path.home() / ".local/state/mir/cap523-native-dispatch-spool-r01/state"
 
 
@@ -84,9 +97,12 @@ Assert-Pair ($packet.server_allocator_helper.path -ceq (Join-Path $repo 'tools/l
 Require-Hash $packet.server_allocator_helper.path $packet.server_allocator_helper.sha256
 . $packet.server_allocator_helper.path
 Require-Hash $packet.calibration_restart.path $packet.calibration_restart.sha256
+Require-Hash $packet.fixed_first_open_actor.path $packet.fixed_first_open_actor.sha256
+Require-Hash $packet.prior_actor_owner.path $packet.prior_actor_owner.sha256
 Require-Hash $packet.placement.path $packet.placement.sha256
 Require-Hash $packet.candidate_inventory.path $packet.candidate_inventory.sha256
 $allocator=Get-MIRLinuxLibraryServerAllocatorBinding -Descriptor $packet.server_allocator -FixtureCase library-paired-browser -EngineSha256 $packet.engine_sha256 -PrivateDisplays $true -CollectMemory $true -CollectLifetimePeaks $true
+Assert-Pair ($allocator.scope -ceq 'all-six') 'prior process-local allocator scope differs'
 Assert-Pair ($env:LP_NUM_THREADS -ceq '1') 'one software-renderer worker required'""")
     body = replace_once(body, "if ($CheckOnly) {\n", """if ($CheckOnly) {
   foreach ($arm in @('published','candidate')) {
@@ -114,7 +130,7 @@ Assert-Pair ($env:LP_NUM_THREADS -ceq '1') 'one software-renderer worker require
     $stop=Join-Path $placementRoot 'stop'
     $ready=Join-Path $placementRoot 'ready'
     $placement=Join-Path $placementRoot 'placement.json'
-    $monitor=Start-Process -FilePath $packet.python -ArgumentList @('-B',$packet.placement.path,'--owner',[string]$PID,'--session',(Join-Path $packet.data "$($case.id)/session"),'--engine',$packet.engine,'--stop',$stop,'--ready',$ready,'--result',$placement,'--server-allocator',$allocator.path,'--allocator-sha256',$allocator.sha256,'--allocator-bytes',[string]$allocator.bytes) -PassThru
+    $monitor=Start-Process -FilePath $packet.python -ArgumentList @('-B',$packet.placement.path,'--owner',[string]$PID,'--session',(Join-Path $packet.data "$($case.id)/session"),'--engine',$packet.engine,'--stop',$stop,'--ready',$ready,'--result',$placement,'--placement-mode','prior-rank1','--server-allocator',$allocator.path,'--allocator-sha256',$allocator.sha256,'--allocator-bytes',[string]$allocator.bytes,'--allocator-scope',$allocator.scope) -PassThru
     try {
       $deadline=[DateTime]::UtcNow.AddSeconds(10)
       while (-not (Test-Path -LiteralPath $ready)) {
@@ -179,6 +195,21 @@ def storage_plan(output, data, library, phase, reserve):
     return {"schema": 1, "execution_account": "jules", "roots": roots}
 
 
+def fixed_first_open_actor(canonical):
+    # Exact retained prior actor, not a new timing action or editable second fixture.
+    # Refuse if anything except the known three fixed-tick lines differs.
+    anchor = b'    if state.phase == "awaiting-clients" then\n      start_initial(state)\n'
+    require(canonical.count(anchor) == 1, "canonical paired first-open boundary differs")
+    fixed = canonical.replace(anchor, b'    if state.phase == "awaiting-clients" then\n'
+        b'      if game.tick < 6000 then return end\n'
+        b'      if game.tick ~= 6000 then fail("clients were not ready at the fixed first-open tick") end\n'
+        b'      log("[MIR5_LIBRARY_FIXED_FIRST_OPEN_TICK] " .. tostring(game.tick))\n'
+        b'      start_initial(state)\n')
+    check(FIXED_ACTOR["path"], FIXED_ACTOR["sha256"])
+    require(fixed == Path(FIXED_ACTOR["path"]).read_bytes(), "retained fixed-first-open actor has other differences")
+    return fixed
+
+
 def project_fixture(repo, stage, packet, role, validate_only=False):
     item = packet["fixtures"][role]
     archived = Path(item["archive"]["path"])
@@ -197,6 +228,8 @@ def project_fixture(repo, stage, packet, role, validate_only=False):
             if role == "paired":
                 replacement = (fixture / name).read_bytes()
                 require(name == "candidate-archives.lua" or replacement == body, f"paired workload changed: {name}")
+                if name == "control.lua":
+                    replacement = fixed_first_open_actor(replacement)
                 body = replacement
             elif role == "arm-mir5":
                 replacement = (fixture / "arm-mir5" / ("info-559.json" if name == "info.json" else "settings-updates-retained.lua")).read_bytes()
@@ -255,7 +288,8 @@ def main():
     check(CANDIDATE_PATH, CANDIDATE)
     allocator_path = Path(SERVER_ALLOCATOR["path"])
     require(allocator_path.resolve(strict=True) == allocator_path and
-            pin(allocator_path) == SERVER_ALLOCATOR, "admitted server allocator differs")
+            pin(allocator_path) == {key: SERVER_ALLOCATOR[key] for key in ("path", "sha256", "bytes")}, "admitted actor allocator differs")
+    check(PRIOR_ACTOR_OWNER["path"], PRIOR_ACTOR_OWNER["sha256"])
     require(not any(os.environ.get(name) for name in ("LD_PRELOAD", "MALLOC_CONF", "GLIBC_TUNABLES")),
             "inherited allocator control would change the declared cohort")
     with zipfile.ZipFile(SERVER_EXECUTION_BASIS["archive"]) as archive:
@@ -267,9 +301,8 @@ def main():
     require(inventory["source"]["commit"] == SOURCE and inventory["source"]["source_tree"] == TREE and inventory["release"]["tag"] == "v5.0.59", "frozen inventory/source relation differs")
     candidate_rows = [row for row in inventory["assets"] if row["target"] == "f200"]
     require(len(candidate_rows) == 1 and candidate_rows[0]["name"] == CANDIDATE_PATH.name and candidate_rows[0]["version"] == "5.0.20059" and candidate_rows[0]["info"]["version"] == "5.0.20059" and candidate_rows[0]["bytes"] == CANDIDATE_PATH.stat().st_size and candidate_rows[0]["archive_sha256"].upper() == CANDIDATE, "frozen F200 asset relation differs")
-    require(FIXED_SAVE.stat().st_size == 944304, "fixed restart size differs")
-    fixed_sha = sha(FIXED_SAVE)
-    require(fixed_sha == "39BA3A1E99CCA994D9CBA25DED35073F237733622F1D5E85C062AFD73BFF40DF", "fixed restart identity differs")
+    require(FIXED_SAVE.stat().st_size == 946031, "fixed restart size differs")
+    check(FIXED_SAVE, FIXED_SAVE_SHA)
     for program in packet["readers"].values():
         check(program["path"], program["sha256"])
     for item in packet["fixtures"].values():
@@ -323,6 +356,9 @@ def main():
     packet["archive_stage"] = str(stage / "archives")
     packet["display_checkout"] = str(stage)
     packet["calibration_restart"] = pin(FIXED_SAVE)
+    packet["fixed_first_open_actor"] = pin(FIXED_ACTOR["path"])
+    packet["prior_actor_owner"] = pin(PRIOR_ACTOR_OWNER["path"])
+    packet["placement_basis"] = PLACEMENT_BASIS
     packet["renderer_threads"] = 1
     packet["server_allocator"] = SERVER_ALLOCATOR
     packet["server_allocator_helper"] = pin(repo / "tools/lib/validation/LinuxLibraryServerAllocator.ps1")
@@ -369,18 +405,22 @@ def main():
         "exit_reader": pin(exit_reader), "terminal": str(args.terminal), "data": str(args.data),
         "account": "jules", "controller_cpus": [0, 4], "actor_cpus": {"server": [1, 5], "client-en": [2, 6], "client-de": [3, 7]},
         "named_gameupdate_pool": {"server": 1, "client-en": 10, "client-de": 10},
-        "measured_update_placement": {"server": "actual process main TID=PID, comm factorio; named worker stays on sibling",
-                                      "client-en": "all ten named GameUpdate threads",
-                                      "client-de": "all ten named GameUpdate threads"},
+        "measured_update_placement": {"server": "all threads on physical pair 1,5 from exec; actual process-main progress",
+                                      "client-en": "lowest numeric GameUpdate TID alone on 2, renderer on 0, other threads on 6",
+                                      "client-de": "lowest numeric GameUpdate TID alone on 3, renderer on 4, other threads on 7"},
         "server_execution_basis": SERVER_EXECUTION_BASIS,
+        "placement_basis": PLACEMENT_BASIS,
+        "fixed_first_open_actor": packet["fixed_first_open_actor"],
+        "calibration_restart": packet["calibration_restart"],
+        "prior_actor_owner": packet["prior_actor_owner"],
         "client_startup_cpus": list(range(8)),
         "server_allocator": SERVER_ALLOCATOR,
         "server_allocator_helper": packet["server_allocator_helper"],
-        "allocator_scope": "server-initial and server-restart only; stock client and helper environments",
+        "allocator_scope": "all six native server/client lifetimes; stock helper and display environments",
         "renderer_threads": 1, "exclusive": True, "native": False,
     })
     q = shlex.quote
-    hashes = "\n".join(item["sha256"] + "  " + item["path"] for item in (policy, controller_pin, packet_pin, pin(exit_reader), SERVER_ALLOCATOR, packet["server_allocator_helper"]))
+    hashes = "\n".join(item["sha256"] + "  " + item["path"] for item in (policy, controller_pin, packet_pin, pin(exit_reader), SERVER_ALLOCATOR, packet["server_allocator_helper"], packet["fixed_first_open_actor"], packet["calibration_restart"], packet["prior_actor_owner"]))
     launch = """#!/usr/bin/bash
 set -euo pipefail
 test "$(id -un)" = jules

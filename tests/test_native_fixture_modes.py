@@ -70,7 +70,7 @@ Reject 'wrong measured prefix' {. $read}
                                 text=True, capture_output=True)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
-    def test_linux_paired_library_allocator_pin_is_server_only(self):
+    def test_linux_paired_library_allocator_pin_has_only_server_and_all_six_scopes(self):
         script = r"""
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
 . $env:MIR_TEST_ALLOCATOR_HELPER
@@ -81,13 +81,27 @@ function Reject([scriptblock]$Action,[string]$Expected){
 }
 $pin=[ordered]@{path='/usr/lib/x86_64-linux-gnu/libjemalloc.so.2';sha256='51952FFE97354B56197C9B765582023D435CFBE1930B0C03B778BDB5FAA1FFF5';bytes=843416L}
 $binding=Assert-MIRLinuxLibraryServerAllocatorDescriptor -Descriptor $pin
-if($binding.path-cne$pin.path-or$binding.sha256-cne$pin.sha256-or$binding.bytes-ne$pin.bytes){throw 'exact allocator pin differs'}
+if($binding.path-cne$pin.path-or$binding.sha256-cne$pin.sha256-or$binding.bytes-ne$pin.bytes-or$binding.scope-cne'server-only'){throw 'exact server-only allocator pin differs'}
+$allSix=[ordered]@{path=$pin.path;sha256=$pin.sha256;bytes=$pin.bytes;scope='all-six'}
+$allSixBinding=Assert-MIRLinuxLibraryServerAllocatorDescriptor -Descriptor $allSix
+if($allSixBinding.scope-cne'all-six'){throw 'exact all-six allocator scope differs'}
 foreach($field in ('path','sha256','bytes')){
   $bad=@{};foreach($key in $pin.Keys){$bad[$key]=$pin[$key]}
   $bad[$field]='unadmitted'
   Reject {Assert-MIRLinuxLibraryServerAllocatorDescriptor -Descriptor $bad} '[mir5-linux-library-server-allocator-descriptor]'
 }
 $bad=@{};foreach($key in $pin.Keys){$bad[$key]=$pin[$key]};$bad['tuning']='anything'
+Reject {Assert-MIRLinuxLibraryServerAllocatorDescriptor -Descriptor $bad} '[mir5-linux-library-server-allocator-descriptor]'
+if((Assert-MIRLinuxLibraryServerAllocatorDescriptor -Descriptor ([ordered]@{path=$pin.path;sha256=$pin.sha256;bytes=$pin.bytes;scope='server-only'})).scope-cne'server-only'){throw 'explicit normalized server-only scope differs'}
+foreach($scope in @('ALL-SIX','all-six ','other')){
+  $bad=[ordered]@{path=$pin.path;sha256=$pin.sha256;bytes=$pin.bytes;scope=$scope}
+  Reject {Assert-MIRLinuxLibraryServerAllocatorDescriptor -Descriptor $bad} '[mir5-linux-library-server-allocator-descriptor]'
+}
+foreach($scope in @($null,0)){
+  $bad=[ordered]@{path=$pin.path;sha256=$pin.sha256;bytes=$pin.bytes;scope=$scope}
+  Reject {Assert-MIRLinuxLibraryServerAllocatorDescriptor -Descriptor $bad} '[mir5-linux-library-server-allocator-descriptor]'
+}
+$bad=[ordered]@{path=$pin.path;sha256=$pin.sha256;bytes=$pin.bytes;scope=[string[]]@('all-six')}
 Reject {Assert-MIRLinuxLibraryServerAllocatorDescriptor -Descriptor $bad} '[mir5-linux-library-server-allocator-descriptor]'
 $engine='09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3'
 Assert-MIRLinuxLibraryServerAllocatorContext -Linux $true -FixtureCase library-paired-browser -EngineSha256 $engine -PrivateDisplays $true -CollectMemory $true -CollectLifetimePeaks $true
@@ -109,9 +123,17 @@ foreach($actor in @('server-initial','server-restart','client-initial-en','clien
   if($actor.StartsWith('server-')){
     if($start.Environment['LD_PRELOAD']-cne$binding.path-or$start.Environment.Count-ne2){throw 'server control differs'}
   }elseif($start.Environment.ContainsKey('LD_PRELOAD')-or$start.Environment.Count-ne1){throw 'client gained loader control'}
+  if($null-ne(Get-MIRLinuxLibraryServerAllocatorPreExecPlan -Descriptor $binding -Actor $actor)){throw 'server-only control gained taskset launch'}
+  $allSixStart=[Diagnostics.ProcessStartInfo]::new();$allSixStart.Environment.Clear();$allSixStart.Environment['EXISTING']='stock'
+  Set-MIRLinuxLibraryServerAllocatorEnvironment -Descriptor $allSixBinding -Actor $actor -Environment $allSixStart.Environment
+  if($allSixStart.Environment['EXISTING']-cne'stock'-or$allSixStart.Environment['LD_PRELOAD']-cne$allSixBinding.path-or$allSixStart.Environment.Count-ne2){throw 'all-six loader control differs'}
+  $plan=Get-MIRLinuxLibraryServerAllocatorPreExecPlan -Descriptor $allSixBinding -Actor $actor
+  $expected=if($actor.StartsWith('server-')){'1,5'}else{'0-7'}
+  if($plan.cpu_mask-cne$expected-or$plan.Keys.Count-ne1){throw 'all-six fixed CPU mask differs'}
 }
 foreach($actor in @('helper','observer','server-extra','client-rejoin-en')){
   Reject {Set-MIRLinuxLibraryServerAllocatorEnvironment -Descriptor $binding -Actor $actor -Environment @{}} '[mir5-linux-library-server-allocator-actor]'
+  Reject {Get-MIRLinuxLibraryServerAllocatorPreExecPlan -Descriptor $allSixBinding -Actor $actor} '[mir5-linux-library-server-allocator-actor]'
 }
 foreach($variable in ('LD_PRELOAD','MALLOC_CONF','GLIBC_TUNABLES')){
   $envs=@{$variable='foreign'}
@@ -128,11 +150,24 @@ foreach($variable in ('LD_PRELOAD','MALLOC_CONF','GLIBC_TUNABLES')){
         self.assertIn("$spec.linux_server_allocator=$linuxServerAllocatorBinding", wrapper)
         self.assertIn("if($useSessionStorage -or $null-ne$linuxServerAllocatorBinding){$sessionArguments+=@('-ExpectedSpecSha256'", wrapper)
         self.assertIn("Get-MIRLinuxLibraryServerAllocatorBinding -Descriptor $spec.linux_server_allocator", session)
-        # Only Start-Native owns the optional peer environment injection.
+        # Only Start-Native owns the optional native peer injection and its
+        # fixed pre-exec wrapper. Private-display and helper launches remain
+        # outside this body.
         body = session.split("function Start-Native(", 1)[1].split("function Read-DisplayReady(", 1)[0]
         self.assertEqual(1, session.count("Set-MIRLinuxLibraryServerAllocatorEnvironment"))
+        self.assertEqual(1, session.count("Get-MIRLinuxLibraryServerAllocatorPreExecLaunch"))
+        self.assertEqual(1, session.count("Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity"))
         self.assertIn("if($null-ne$linuxServerAllocatorBinding)", body)
         self.assertLess(body.index("Set-MIRLinuxLibraryServerAllocatorEnvironment"), body.index("$process.Start()"))
+        self.assertIn("$start.FileName=[string]$preExecLaunch.path", body)
+        self.assertIn("@($preExecLaunch.arguments)+@($engine)", body)
+        self.assertLess(body.index("Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity"), body.index("Register-MIROwnedProcessMemoryProcess"))
+        self.assertIn("$result.linux_allocator_pre_exec=$launches", session)
+        self.assertIn("start_ticks=[int64]$identity.Value.start_ticks", session)
+        helper = (ROOT / "tools/lib/validation/LinuxLibraryServerAllocator.ps1").read_text()
+        self.assertIn("$taskset='/usr/bin/taskset'", helper)
+        self.assertIn("Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id", helper)
+        self.assertIn("start_ticks=[int64]$initial.start_ticks", helper)
 
     def test_559_linux_campaign_gate_reads_real_marker_timing_and_schedule_functions(self):
         # Static PowerShell AST extraction executes only the pure controller

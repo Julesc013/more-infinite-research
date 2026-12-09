@@ -11,6 +11,8 @@ import time
 ROLES = {"server": (1, 5), "client-en": (2, 6), "client-de": (3, 7)}
 UPDATE_POOL = {"server": 1, "client-en": 10, "client-de": 10}
 CLIENT_NAMES = {"client-en": b"MIR5English", "client-de": b"MIR5Deutsch"}
+CLIENT_RENDERER = {"client-en": 0, "client-de": 4}
+FIXED_FIRST_OPEN = b"[MIR5_LIBRARY_FIXED_FIRST_OPEN_TICK] "
 PROC = Path("/proc")
 MARK = b"[MIR5_LIBRARY_PROFILE] "
 JOIN = b"[MIR5_LIBRARY_PAIRED_BROWSER_JOIN] "
@@ -45,6 +47,33 @@ def joined_role(role, own_body, server_body):
     return re.search(re.escape(JOIN + CLIENT_NAMES[role]) + rb" [0-9]+(?:\r?\n|$)", server_body) is not None
 
 
+def fixed_first_open(body, phase):
+    """The recovered fixed tick marker is before the first actual action."""
+    count = body.count(FIXED_FIRST_OPEN)
+    if not count:
+        return False
+    ticks = re.findall(re.escape(FIXED_FIRST_OPEN) + rb"([0-9]+)(?:\r?\n|$)", body)
+    if phase != "initial" or count != 1 or ticks != [b"6000"]:
+        raise RuntimeError("fixed first-open tick identity differs")
+    return True
+
+
+def marker_gate(row, own_body, server_body, prior):
+    observed = own_body.count(MARK)
+    fixed = fixed_first_open(own_body, row["phase"]) if prior else False
+    server_fixed = fixed_first_open(server_body, row["phase"]) if prior else False
+    if prior and observed and row["phase"] == "initial" and not fixed:
+        raise RuntimeError("initial profile marker without fixed first-open tick")
+    if (fixed or server_fixed) and row["last"] is None:
+        raise RuntimeError("fixed first-open marker preceded peer placement")
+    return observed, fixed, server_fixed, observed > 0 or row["markers"] > 0 or fixed or server_fixed
+
+
+def require_live_bracket(previous, current, label):
+    if previous is None or current["time_ns"] <= previous["time_ns"] or current["time_ns"] - previous["time_ns"] > 1_000_000_000:
+        raise RuntimeError(f"{label} lacks one timely complete live placement bracket")
+
+
 def allocator_file(path, digest, size):
     """Bind the actual ordinary allocator body, not just its loader name."""
     if not (path.is_absolute() and path.resolve(strict=True) == path):
@@ -61,8 +90,10 @@ def allocator_file(path, digest, size):
             "device": [os.major(before.st_dev), os.minor(before.st_dev)], "inode": before.st_ino}
 
 
-def allocator_maps(body, binding, role):
+def allocator_maps(body, binding, role, scope="server-only"):
     """Check exact file-backed mappings for each real measured actor."""
+    if scope not in ("server-only", "all-six") or role not in ROLES:
+        raise RuntimeError("allocator mapping scope differs")
     if not body:
         raise ProcessLookupError("owned process mappings disappeared")
     found = []
@@ -80,9 +111,9 @@ def allocator_maps(body, binding, role):
                 raise RuntimeError("unadmitted allocator mapping")
             found.append({"address": address, "perms": perms, "offset": offset,
                           "device": device, "inode": inode, "path": path})
-    if role == "server":
+    if role == "server" or scope == "all-six":
         if not found or not any("x" in item["perms"] for item in found):
-            raise RuntimeError("server is missing the pinned executable allocator mapping")
+            raise RuntimeError(f"{role} is missing the pinned executable allocator mapping")
     elif found:
         raise RuntimeError("stock client has the server allocator mapped")
     return found
@@ -136,7 +167,8 @@ def diagnostic(pid):
     return rows
 
 
-def snapshot(pid, pair, joined, strict, expected_updates=1, startup_cpus=None, *, server_main=False):
+def snapshot(pid, pair, joined, strict, expected_updates=1, startup_cpus=None, *, server_main=False,
+             placement_mode="main-and-pool", renderer_cpu=None):
     """Bind all live owned threads and require a complete stable readback.
 
     Graphical workers may disappear during the enumeration. Retry a bounded
@@ -147,24 +179,40 @@ def snapshot(pid, pair, joined, strict, expected_updates=1, startup_cpus=None, *
     for _ in range(4):
         names = thread_names(tasks)
         updates = [tid for tid, name in names.items() if name == "GameUpdate"]
-        # Clients keep the complete native GameUpdate pool; the verified
-        # headless server executes the measured action on its actual main
-        # TID=PID, not its separately named dormant GameUpdate worker.
-        main_valid = not server_main or names.get(pid) == "factorio" and pid not in updates
-        isolated = joined and len(updates) == expected_updates and main_valid
+        prior = placement_mode == "prior-rank1"
+        if placement_mode not in ("main-and-pool", "prior-rank1"):
+            raise RuntimeError("placement mode differs")
+        main_valid = not (server_main or prior) or names.get(pid) == "factorio" and pid not in updates
+        renderers = [tid for tid, name in names.items() if name.startswith("llvmpipe-")]
+        declared_renderer = next((cpu for role, cpu in CLIENT_RENDERER.items() if pair == ROLES[role]), None)
+        renderer_valid = not prior or server_main or (len(renderers) == 1 and declared_renderer is not None and renderer_cpu == declared_renderer)
+        isolated = joined and len(updates) == expected_updates and main_valid and renderer_valid
         if strict and not main_valid:
-            raise RuntimeError("server main TID=PID identity differs during measured phase")
+            raise RuntimeError(f"{'server' if server_main else 'client'} main TID=PID identity differs during measured phase")
+        if strict and not renderer_valid:
+            raise RuntimeError("client renderer identity differs during measured phase")
         if strict and not isolated:
             raise RuntimeError(f"GameUpdate pool identity differs during measured phase: count={len(updates)}, expected={expected_updates}, joined={joined}")
-        update_tids = (pid,) if server_main else updates
+        update_tids = (pid,) if server_main else ((min(updates),) if prior and isolated else updates)
         masks = {}
         for tid, name in names.items():
             try:
-                expected = {pair[0] if tid in update_tids else pair[1]} if isolated else set(pair if joined or startup_cpus is None else startup_cpus)
+                if prior and server_main:
+                    # The retained successful method starts the server on its
+                    # entire physical pair. Do not collapse it onto one CPU.
+                    expected = set(pair)
+                elif prior and not isolated:
+                    expected = set(startup_cpus or range(8))
+                elif prior and tid in renderers:
+                    expected = {renderer_cpu}
+                else:
+                    expected = {pair[0] if tid in update_tids else pair[1]} if isolated else set(pair if joined or startup_cpus is None else startup_cpus)
                 actual = os.sched_getaffinity(tid)
                 if actual != expected:
                     if strict:
                         raise RuntimeError(f"measured thread affinity changed: {tid} {name} expected={sorted(expected)} actual={sorted(actual)}")
+                    if prior and (server_main or not isolated):
+                        raise RuntimeError(f"pre-exec actor affinity differs: {tid} {name} expected={sorted(expected)} actual={sorted(actual)}")
                     os.sched_setaffinity(tid, expected)
                 actual = os.sched_getaffinity(tid)
                 if actual != expected:
@@ -179,32 +227,71 @@ def snapshot(pid, pair, joined, strict, expected_updates=1, startup_cpus=None, *
     raise ProcessLookupError("thread set changed during four bounded readbacks")
 
 
-def server_scheduler_snapshot(pid, started, masks):
+def scheduler_thread(pid, tid, name, mask, expected_started=None):
+    task = PROC / str(pid) / "task" / str(tid)
+    raw = (task / "stat").read_text()
+    if not raw.startswith(f"{tid} ("):
+        raise RuntimeError("scheduler TID identity differs")
+    actual_started = int(raw[raw.rindex(")") + 2:].split()[19])
+    counters = (task / "schedstat").read_text().split()
+    if len(counters) != 3 or any(not value.isascii() or not value.isdecimal() for value in counters):
+        raise RuntimeError("scheduler counters differ")
+    if (task / "comm").read_text().strip() != name or expected_started is not None and actual_started != expected_started:
+        raise RuntimeError("scheduler thread identity changed")
+    if os.sched_getaffinity(tid) != set(mask):
+        raise RuntimeError("scheduler thread affinity changed")
+    return {"tid": tid, "name": name, "start_ticks": actual_started, "schedstat": counters}
+
+
+def server_scheduler_snapshot(pid, started, masks, *, server_pair=False):
     """Capture live main/worker identities and scheduler counters separately."""
-    task_root = PROC / str(pid) / "task"
     workers = [int(tid) for tid, row in masks.items() if row["name"] == "GameUpdate"]
-    if len(workers) != 1 or workers[0] == pid or masks.get(str(pid)) != {"name": "factorio", "mask": [ROLES["server"][0]]}:
+    main_mask = list(ROLES["server"]) if server_pair else [ROLES["server"][0]]
+    worker_mask = list(ROLES["server"]) if server_pair else [ROLES["server"][1]]
+    if (len(workers) != 1 or workers[0] == pid or
+            masks.get(str(pid)) != {"name": "factorio", "mask": main_mask}):
         raise RuntimeError("server main or named worker identity differs")
-
-    def read(tid, name, cpu, expected_started=None):
-        task = task_root / str(tid)
-        raw = (task / "stat").read_text()
-        if not raw.startswith(f"{tid} ("):
-            raise RuntimeError("server scheduler TID identity differs")
-        actual_started = int(raw[raw.rindex(")") + 2:].split()[19])
-        counters = (task / "schedstat").read_text().split()
-        if len(counters) != 3 or any(not value.isascii() or not value.isdecimal() for value in counters):
-            raise RuntimeError("server scheduler counters differ")
-        if (task / "comm").read_text().strip() != name or expected_started is not None and actual_started != expected_started:
-            raise RuntimeError("server scheduler thread identity changed")
-        if masks[str(tid)]["mask"] != [cpu] or os.sched_getaffinity(tid) != {cpu}:
-            raise RuntimeError("server scheduler thread affinity changed")
-        return {"tid": tid, "name": name, "start_ticks": actual_started, "schedstat": counters}
-
-    main = read(pid, "factorio", ROLES["server"][0], started)
-    worker = read(workers[0], "GameUpdate", ROLES["server"][1])
+    if masks[str(workers[0])]["mask"] != worker_mask:
+        raise RuntimeError("server named worker affinity differs")
+    main = scheduler_thread(pid, pid, "factorio", main_mask, started)
+    worker = scheduler_thread(pid, workers[0], "GameUpdate", worker_mask)
     return {"server_main": main, "server_named_worker": worker,
             "scheduler": {str(pid): main["schedstat"]}}
+
+
+def client_rank1_snapshot(pid, started, masks, role):
+    """Bind the selected rank, native renderer and leader to their live TIDs."""
+    updates = sorted(int(tid) for tid, row in masks.items() if row["name"] == "GameUpdate")
+    renderers = [int(tid) for tid, row in masks.items() if row["name"].startswith("llvmpipe-")]
+    pair = ROLES[role]
+    if len(updates) != 10 or len(renderers) != 1 or pid in updates:
+        raise RuntimeError("prior client rank1 or renderer roster differs")
+    rank1, renderer = updates[0], renderers[0]
+    expected = {str(tid): {
+        "name": row["name"],
+        "mask": [pair[0] if int(tid) == rank1 else CLIENT_RENDERER[role] if int(tid) == renderer else pair[1]],
+    } for tid, row in masks.items()}
+    if masks != expected or masks.get(str(pid)) != {"name": "factorio", "mask": [pair[1]]}:
+        raise RuntimeError("prior client role mask differs")
+    return {
+        "client_rank1": scheduler_thread(pid, rank1, "GameUpdate", [pair[0]]),
+        "client_renderer": scheduler_thread(pid, renderer, masks[str(renderer)]["name"], [CLIENT_RENDERER[role]]),
+        "client_leader": scheduler_thread(pid, pid, "factorio", [pair[1]], started),
+    }
+
+
+def assert_prior_client_continuity(pre, post):
+    # All named worker and nonrenderer masks and complete roster stay stable.
+    # The selected rank/renderer/leader additionally bind their birth ticks.
+    if pre["threads"] != post["threads"]:
+        raise RuntimeError("prior client thread roster or masks changed")
+    for field in ("client_rank1", "client_renderer", "client_leader"):
+        before, after = pre[field], post[field]
+        keys = ("tid", "name", "start_ticks")
+        if any(before[key] != after[key] for key in keys):
+            raise RuntimeError("prior client selected thread identity changed")
+        if any(int(a) < int(b) for b, a in zip(before["schedstat"], after["schedstat"])):
+            raise RuntimeError("prior client scheduler counters moved backwards")
 
 
 def assert_server_scheduler_progress(pre, post, pid, started, *, marker):
@@ -233,8 +320,11 @@ def monitor(args):
     engine = args.engine.resolve(strict=True)
     if os.sched_getaffinity(0) != {0, 4}:
         raise RuntimeError("controller CPU placement differs")
+    prior = args.placement_mode == "prior-rank1"
     allocator = None
     pins = (args.server_allocator, args.allocator_sha256, args.allocator_bytes)
+    if args.allocator_scope == "all-six" and not all(value is not None for value in pins):
+        raise RuntimeError("all-six allocator requires the exact pinned file")
     if any(value is not None for value in pins):
         if not all(value is not None for value in pins):
             raise RuntimeError("incomplete server allocator pin")
@@ -274,7 +364,8 @@ def monitor(args):
                     rows[identity] = {"role": role, "pid": pid, "started": identity[1],
                                       "ordinal": ordinal,
                                       "expected_update_pool": UPDATE_POOL[role],
-                                      "placement_role": "main-tid-equals-pid" if role == "server" else "complete-GameUpdate-pool",
+                                      "placement_role": (("server-physical-pair" if role == "server" else "client-rank1-renderer")
+                                                         if prior else ("main-tid-equals-pid" if role == "server" else "complete-GameUpdate-pool")),
                                       "phase": "initial" if ordinal == 1 else "restart",
                                       "first": None, "last": None, "markers": 0, "brackets": [], "closed": False,
                                       "preplacement_diagnostic": [], "unstable_snapshots": 0, "last_diagnostic": None}
@@ -287,7 +378,9 @@ def monitor(args):
                 retained_log = (log.read_bytes() if log.exists() and
                                 log.stat().st_mtime >= boot_epoch + identity[1] / hz else b"")
                 log_bytes = invocation_body(retained_log, row["ordinal"])
-                observed = log_bytes.count(MARK)
+                server_log = session / "server" / "factorio-current.log"
+                server_body = invocation_body(server_log.read_bytes(), row["ordinal"]) if role != "server" and server_log.exists() else log_bytes
+                observed, fixed, server_fixed, strict = marker_gate(row, log_bytes, server_body, prior)
                 expected = 3 if row["phase"] == "initial" else 1
                 if observed > expected:
                     raise RuntimeError("unexpected additional native profile marker")
@@ -297,34 +390,46 @@ def monitor(args):
                 # marker and all expected profiler brackets have been observed.
                 if row["markers"] == expected and observed == expected and closure in STAGE.findall(log_bytes):
                     if allocator is not None:
-                        row["allocator_at_close"] = allocator_maps(child.joinpath("maps").read_text(), allocator, role)
+                        row["allocator_at_close"] = allocator_maps(child.joinpath("maps").read_text(), allocator, role, args.allocator_scope)
                     row["closed"] = True
                     continue
-                server_log = session / "server" / "factorio-current.log"
-                server_body = invocation_body(server_log.read_bytes(), row["ordinal"]) if role != "server" and server_log.exists() else log_bytes
                 joined = joined_role(role, log_bytes, server_body)
-                strict = observed > 0 or row["markers"] > 0
+
                 facts = row["preplacement_diagnostic"]
                 moment = time.monotonic_ns()
                 if not facts or joined and row["last"] is None and len(facts) < 16 and moment - facts[-1]["time_ns"] >= 250_000_000:
                     facts.append({"time_ns": moment, "joined": joined, "observed": observed, "threads": diagnostic(pid)})
                 isolated, masks = snapshot(pid, ROLES[role], joined, strict, UPDATE_POOL[role],
-                                           tuple(range(8)) if role != "server" else None, server_main=role == "server")
+                                           tuple(range(8)) if role != "server" else None, server_main=role == "server",
+                                           placement_mode=args.placement_mode, renderer_cpu=CLIENT_RENDERER.get(role))
                 if isolated:
                     previous = row["last"]
                     current = {"time_ns": time.monotonic_ns(), "threads": masks}
                     if role == "server":
-                        current.update(server_scheduler_snapshot(pid, identity[1], masks))
+                        current.update(server_scheduler_snapshot(pid, identity[1], masks, server_pair=prior))
                         if previous is not None:
+                            if prior and previous["threads"] != current["threads"]:
+                                raise RuntimeError("prior server thread roster or masks changed")
                             assert_server_scheduler_progress(previous, current, pid, identity[1], marker=observed > row["markers"])
                     else:
                         current["scheduler"] = {tid: (PROC / str(pid) / "task" / tid / "schedstat").read_text().split()
                                                 for tid, data in masks.items() if data["name"] == "GameUpdate"}
+                        if prior:
+                            current.update(client_rank1_snapshot(pid, identity[1], masks, role))
+                            if previous is not None:
+                                assert_prior_client_continuity(previous, current)
                     if allocator is not None:
-                        current["allocator_mapping"] = allocator_maps(child.joinpath("maps").read_text(), allocator, role)
+                        current["allocator_mapping"] = allocator_maps(child.joinpath("maps").read_text(), allocator, role, args.allocator_scope)
+                    if server_fixed and "server_fixed_first_open" not in row:
+                        require_live_bracket(previous, current, "server fixed first-open marker")
+                        row["server_fixed_first_open"] = {"tick": 6000, "pre": previous, "post": current}
+                    if fixed and "fixed_first_open" not in row:
+                        require_live_bracket(previous, current, "fixed first-open marker")
+                        row["fixed_first_open"] = {"tick": 6000, "pre": previous, "post": current}
                     if observed > row["markers"]:
-                        if previous is None or current["time_ns"] - previous["time_ns"] > 1_000_000_000 or observed != row["markers"] + 1:
-                            raise RuntimeError("profile marker lacks one timely complete live isolation bracket")
+                        require_live_bracket(previous, current, "profile marker")
+                        if observed != row["markers"] + 1:
+                            raise RuntimeError("unexpected profile marker count in one bracket")
                         if row["first"] is None:
                             row["first"] = previous
                         row["brackets"].append({"from": row["markers"] + 1, "through": observed,
@@ -357,6 +462,11 @@ def monitor(args):
             count = 3 if row["phase"] == "initial" else 1
             closure = b"restart-ready" if row["phase"] == "initial" else b"completed"
             row["closed"] = row["markers"] == count and body.count(MARK) == count and closure in STAGE.findall(body)
+            if prior and row["phase"] == "initial":
+                row["closed"] = (row["closed"] and fixed_first_open(body, row["phase"]) and
+                                 "fixed_first_open" in row and "server_fixed_first_open" in row)
+            elif prior:
+                fixed_first_open(body, row["phase"])
         except (FileNotFoundError, RuntimeError) as exc:
             errors.add(f"{row['role']}/{row['phase']}: retained closure {exc}")
     # Exactly initial/restart for all three peers, each with a marker and
@@ -380,8 +490,11 @@ def monitor(args):
     with args.result.open("x", encoding="utf8") as stream:
         json.dump({"status": "passed" if passed else "failed", "rows": list(rows.values()),
                    "errors": sorted(errors), "roles": ROLES, "update_pool": UPDATE_POOL,
-                   "server_allocator": allocator, "server_placement": "main-tid-equals-pid",
-                   "placement_scope": "actual server main TID=PID alone on update CPU with advancing runtime at each measured marker; complete native client GameUpdate pools, no individual executing-TID claim for clients"}, stream, indent=2)
+                   "server_allocator": allocator, "allocator_scope": args.allocator_scope,
+                   "placement_mode": args.placement_mode,
+                   "server_placement": "server-physical-pair" if prior else "main-tid-equals-pid",
+                   "placement_scope": ("all server threads on physical pair with actual main runtime advancing; prior lowest numeric client GameUpdate rank1 alone and one renderer on its declared controller-core sibling"
+                                       if prior else "actual server main TID=PID alone on update CPU with advancing runtime at each measured marker; complete native client GameUpdate pools, no individual executing-TID claim for clients")}, stream, indent=2)
     return 0 if passed else 1
 
 
@@ -391,6 +504,8 @@ if __name__ == "__main__":
     parser.add_argument("--server-allocator", type=Path)
     parser.add_argument("--allocator-sha256")
     parser.add_argument("--allocator-bytes", type=int)
+    parser.add_argument("--allocator-scope", choices=("server-only", "all-six"), default="server-only")
+    parser.add_argument("--placement-mode", choices=("main-and-pool", "prior-rank1"), default="main-and-pool")
     for name in ("session", "engine", "stop", "result", "ready"):
         parser.add_argument("--" + name, type=Path, required=True)
     raise SystemExit(monitor(parser.parse_args()))
