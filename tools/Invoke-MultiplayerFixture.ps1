@@ -27,7 +27,8 @@ param(
   # plans.  This wrapper does not own global host-idle/campaign admission or
   # create a second governor; the governed session owns their lifetime.
   [Parameter(ParameterSetName='Run')][System.Collections.IDictionary]$LinuxPrivateDisplays,
-  # Fixed server-only allocator measurement control; no client/helper tuning.
+  # Fixed pinned allocator measurement control. Its exact descriptor scope
+  # selects server-only R04 or the separately bound all-six native launch.
   [Parameter(ParameterSetName='Run')][System.Collections.IDictionary]$LinuxServerAllocator,
   # Bind the two sequential stages to separate write roots and budgets.
   [Parameter(ParameterSetName='Run')][string]$LinuxSessionStoragePlanPath,

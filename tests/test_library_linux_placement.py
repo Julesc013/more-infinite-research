@@ -1,5 +1,6 @@
 """Focused nonnative controls for the reviewed Linux placement gate."""
 import importlib.util
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
@@ -30,6 +31,34 @@ class PlacementBoundaryTests(unittest.TestCase):
         self.assertIn('packet["server_allocator_helper"] = pin(repo /', source)
         self.assertIn('pin(exit_reader), SERVER_ALLOCATOR, packet["server_allocator_helper"]', source)
 
+    def test_exact_prior_fixed_first_open_actor_projection(self):
+        canonical = (HERE.parent / "control.lua").read_bytes()
+        # The prior actor is a retained external body, not the function under
+        # test. Independently reconstitute its three known guard lines and
+        # require its pre-existing exact archive-member digest.
+        needle = b'      start_initial(state)\n'
+        self.assertEqual(canonical.count(needle), 1)
+        fixed = canonical.replace(needle, (
+            b'      if game.tick < 6000 then return end\n'
+            b'      if game.tick ~= 6000 then fail("clients were not ready at the fixed first-open tick") end\n'
+            b'      log("[MIR5_LIBRARY_FIXED_FIRST_OPEN_TICK] " .. tostring(game.tick))\n'
+        ) + needle)
+        expected = "3F9AD27243E20A4F93877D3CFFEA7DBB4D0A18DFDB69D8D803F63BDC2D34CE18"
+        self.assertEqual(expected, stage.FIXED_ACTOR["sha256"])
+        self.assertEqual(expected, hashlib.sha256(fixed).hexdigest().upper())
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "retained-control.lua"
+            path.write_bytes(fixed)
+            with patch.object(stage, "FIXED_ACTOR", {"path": str(path), "sha256": expected}):
+                self.assertEqual(fixed, stage.fixed_first_open_actor(canonical))
+                changed = canonical.replace(b"local CLIENT_SETTLE_TICKS = 120", b"local CLIENT_SETTLE_TICKS = 121")
+                self.assertNotEqual(canonical, changed)
+                with self.assertRaisesRegex(ValueError, "retained fixed-first-open actor has other differences"):
+                    stage.fixed_first_open_actor(changed)
+                path.write_bytes(fixed + b"\n")
+                with self.assertRaisesRegex(ValueError, "pinned input differs"):
+                    stage.fixed_first_open_actor(canonical)
+
     def test_allocator_mapping_requires_pinned_server_body_and_stock_clients(self):
         binding = {"path": "/usr/lib/x86_64-linux-gnu/libjemalloc.so.2",
                    "device": [8, 29], "inode": 123}
@@ -56,6 +85,43 @@ class PlacementBoundaryTests(unittest.TestCase):
                 placement.allocator_maps(stock + changed, binding, "server")
         with self.assertRaises(ProcessLookupError):
             placement.allocator_maps("", binding, "server")
+
+    def test_all_six_allocator_mapping_is_explicit_and_exact(self):
+        binding = {"path": "/usr/lib/x86_64-linux-gnu/libjemalloc.so.2", "device": [8, 29], "inode": 123}
+        stock = "1234-5678 r-xp 00000000 08:1d 456 /usr/lib/x86_64-linux-gnu/libc.so.6\n"
+        allocator = "5678-9012 r-xp 00000000 08:1d 123 " + binding["path"] + "\n"
+        for role in placement.ROLES:
+            with self.subTest(role=role):
+                self.assertEqual(1, len(placement.allocator_maps(stock + allocator, binding, role, "all-six")))
+                with self.assertRaisesRegex(RuntimeError, "missing the pinned executable"):
+                    placement.allocator_maps(stock, binding, role, "all-six")
+                with self.assertRaisesRegex(RuntimeError, "unadmitted allocator mapping"):
+                    placement.allocator_maps(allocator.replace("123 /usr", "124 /usr"), binding, role, "all-six")
+
+    def test_fixed_first_open_marker_requires_verified_live_placement(self):
+        fixed = b"[MIR5_LIBRARY_FIXED_FIRST_OPEN_TICK] 6000\n"
+        profile = b"[MIR5_LIBRARY_PROFILE] first_open Duration: 5ms\n"
+        unplaced = {"phase": "initial", "last": None, "markers": 0}
+        placed = dict(unplaced, last={"time_ns": 10})
+        # A server marker makes the peer read-only even if the peer has
+        # not yet observed its own marker. Never bind it after the event.
+        with self.assertRaisesRegex(RuntimeError, "preceded peer placement"):
+            placement.marker_gate(unplaced, b"", fixed, True)
+        self.assertEqual((0, False, True, True), placement.marker_gate(placed, b"", fixed, True))
+        self.assertEqual((1, True, True, True), placement.marker_gate(placed, fixed + profile, fixed, True))
+        self.assertEqual((0, False, False, False), placement.marker_gate(unplaced, b"", b"", True))
+        with self.assertRaisesRegex(RuntimeError, "without fixed first-open"):
+            placement.marker_gate(placed, profile, fixed, True)
+        for wrong in (fixed.replace(b"6000", b"6001"), fixed + fixed):
+            with self.assertRaisesRegex(RuntimeError, "fixed first-open tick identity differs"):
+                placement.marker_gate(placed, wrong, fixed, True)
+        with self.assertRaisesRegex(RuntimeError, "fixed first-open tick identity differs"):
+            placement.marker_gate(dict(placed, phase="restart"), fixed, b"", True)
+        with self.assertRaisesRegex(RuntimeError, "timely complete live placement"):
+            placement.require_live_bracket(None, {"time_ns": 20}, "fixed first-open marker")
+        placement.require_live_bracket({"time_ns": 10}, {"time_ns": 20}, "fixed first-open marker")
+        # Historical mode never requires the extra tick marker.
+        self.assertEqual((1, False, False, True), placement.marker_gate(placed, profile, b"", False))
 
     def test_restart_ignores_prior_invocation_markers_until_own_header(self):
         initial = b"   0.000 2026-12-09 12:21:28; Factorio 2.0.77 (build 84539, linux64, full, space-age)\n[MIR5_LIBRARY_PAIRED_BROWSER_JOIN] MIR5English 1\n[MIR5_LIBRARY_PROFILE] first_open Duration: 40ms\n"
@@ -97,6 +163,87 @@ class PlacementBoundaryTests(unittest.TestCase):
                 masks[45] = {2, 6}
                 with self.assertRaisesRegex(RuntimeError, "measured thread affinity changed"):
                     placement.snapshot(40, (2, 6), True, True, 10)
+
+    def test_prior_rank1_and_renderer_are_exact_recovered_masks(self):
+        for role, pair, renderer_cpu in (("client-en", (2, 6), 0), ("client-de", (3, 7), 4)):
+            with self.subTest(role=role), tempfile.TemporaryDirectory() as directory:
+                proc = Path(directory)
+                names = {40: "factorio", 41: "llvmpipe-0", 80: "Network",
+                         **{tid: "GameUpdate" for tid in reversed(range(42, 52))}}
+                masks = {tid: set(range(8)) for tid in names}
+                for tid, name in names.items():
+                    task = proc / "40" / "task" / str(tid)
+                    task.mkdir(parents=True)
+                    (task / "comm").write_text(name)
+                    (task / "stat").write_text(f"{tid} ({name}) " + " ".join(["S"] + ["0"] * 18 + [str(tid + 100)]))
+                    (task / "schedstat").write_text("100 0 1")
+                def assign(tid, mask):
+                    masks[tid] = set(mask)
+                with patch.object(placement, "PROC", proc), patch.object(placement.os, "sched_getaffinity", masks.get, create=True), patch.object(placement.os, "sched_setaffinity", assign, create=True):
+                    kwargs = dict(placement_mode="prior-rank1", renderer_cpu=renderer_cpu)
+                    self.assertFalse(placement.snapshot(40, pair, False, False, 10, tuple(range(8)), **kwargs)[0])
+                    masks[80] = {pair[1]}
+                    with self.assertRaisesRegex(RuntimeError, "pre-exec actor affinity differs"):
+                        placement.snapshot(40, pair, False, False, 10, tuple(range(8)), **kwargs)
+                    self.assertEqual(masks[80], {pair[1]}, "do not repair incorrect pre-exec declaration")
+                    masks[80] = set(range(8))
+                    isolated, report = placement.snapshot(40, pair, True, False, 10, **kwargs)
+                    self.assertTrue(isolated)
+                    self.assertEqual(masks[42], {pair[0]})
+                    self.assertTrue(all(masks[tid] == {pair[1]} for tid in range(43, 52)))
+                    self.assertEqual(masks[40], {pair[1]})
+                    self.assertEqual(masks[80], {pair[1]})
+                    self.assertEqual(masks[41], {renderer_cpu})
+                    pre = dict(placement.client_rank1_snapshot(40, 140, report, role), threads=report)
+                    self.assertEqual(42, pre["client_rank1"]["tid"])
+                    self.assertEqual(142, pre["client_rank1"]["start_ticks"])
+                    self.assertEqual(41, pre["client_renderer"]["tid"])
+                    self.assertEqual(40, pre["client_leader"]["tid"])
+                    self.assertTrue(placement.snapshot(40, pair, True, True, 10, **kwargs)[0])
+                    with self.assertRaisesRegex(RuntimeError, "renderer identity differs"):
+                        placement.snapshot(40, pair, True, True, 10, placement_mode="prior-rank1", renderer_cpu=4-renderer_cpu)
+                    masks[43] = {pair[0]}
+                    with self.assertRaisesRegex(RuntimeError, "affinity changed"):
+                        placement.snapshot(40, pair, True, True, 10, **kwargs)
+                    self.assertEqual(masks[43], {pair[0]}, "a post-marker worker drift is not repaired")
+                    masks[43] = {pair[1]}
+                    (proc / "40" / "task" / "42" / "stat").write_text("42 (GameUpdate) " + " ".join(["S"] + ["0"] * 18 + ["333"]))
+                    post = dict(placement.client_rank1_snapshot(40, 140, report, role), threads=report)
+                    with self.assertRaisesRegex(RuntimeError, "selected thread identity changed"):
+                        placement.assert_prior_client_continuity(pre, post)
+                    (proc / "40" / "task" / "80" / "comm").write_text("llvmpipe-1")
+                    with self.assertRaisesRegex(RuntimeError, "renderer identity differs"):
+                        placement.snapshot(40, pair, True, True, 10, **kwargs)
+
+    def test_prior_server_entire_pair_and_actual_main_scheduler(self):
+        with tempfile.TemporaryDirectory() as directory:
+            proc = Path(directory)
+            names = {40: "factorio", 41: "GameUpdate", 42: "other"}
+            masks = {tid: {1, 5} for tid in names}
+            for tid, name in names.items():
+                task = proc / "40" / "task" / str(tid)
+                task.mkdir(parents=True)
+                (task / "comm").write_text(name)
+                (task / "stat").write_text(f"{tid} ({name}) " + " ".join(["S"] + ["0"] * 18 + [str(tid + 100)]))
+                (task / "schedstat").write_text("100 0 1")
+            def assign(tid, mask):
+                self.fail("the pre-exec server pair must not be rewritten")
+            with patch.object(placement, "PROC", proc), patch.object(placement.os, "sched_getaffinity", masks.get, create=True), patch.object(placement.os, "sched_setaffinity", assign, create=True):
+                kwargs = dict(server_main=True, placement_mode="prior-rank1")
+                self.assertFalse(placement.snapshot(40, (1, 5), False, False, 1, **kwargs)[0])
+                isolated, report = placement.snapshot(40, (1, 5), True, False, 1, **kwargs)
+                self.assertTrue(isolated)
+                self.assertTrue(all(r["mask"] == [1, 5] for r in report.values()))
+                pre = dict(placement.server_scheduler_snapshot(40, 140, report, server_pair=True), time_ns=1)
+                self.assertEqual(pre["scheduler"], {"40": ["100", "0", "1"]})
+                (proc / "40/task/40/schedstat").write_text("130 3 2")
+                post = dict(placement.server_scheduler_snapshot(40, 140, report, server_pair=True), time_ns=2)
+                placement.assert_server_scheduler_progress(pre, post, 40, 140, marker=True)
+                with self.assertRaisesRegex(RuntimeError, "lacks advancing main runtime"):
+                    placement.assert_server_scheduler_progress(post, dict(post, time_ns=3), 40, 140, marker=True)
+                masks[42] = {5}
+                with self.assertRaisesRegex(RuntimeError, "affinity changed"):
+                    placement.snapshot(40, (1, 5), True, True, 1, **kwargs)
 
     def test_server_main_not_dormant_named_worker_gets_update_cpu(self):
         with tempfile.TemporaryDirectory() as directory:

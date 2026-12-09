@@ -208,7 +208,6 @@ function Start-Native([string]$Name, [string[]]$Arguments, [AllowNull()][System.
   $stderr = Resolve-BuildOutput (Join-Path $workroot ("phase-$Name.stderr.log")) "$Name stderr"
   Assert-Session (-not (Test-Path -LiteralPath $stdout) -and -not (Test-Path -LiteralPath $stderr)) "$Name output already exists"
   $start = [Diagnostics.ProcessStartInfo]::new()
-  $start.FileName = $engine
   $start.UseShellExecute = $false
   $start.CreateNoWindow = $true
   $start.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
@@ -223,6 +222,16 @@ function Start-Native([string]$Name, [string[]]$Arguments, [AllowNull()][System.
   if($null-ne$linuxServerAllocatorBinding){
     Set-MIRLinuxLibraryServerAllocatorEnvironment -Environment $start.Environment -Actor $Name -Descriptor $linuxServerAllocatorBinding
   }
+  $preExecLaunch=$null
+  if($null-ne$linuxServerAllocatorBinding){
+    $preExecLaunch=Get-MIRLinuxLibraryServerAllocatorPreExecLaunch -Descriptor $linuxServerAllocatorBinding -Actor $Name
+  }
+  if($null-ne$preExecLaunch){
+    $start.FileName=[string]$preExecLaunch.path
+    foreach($argument in @($preExecLaunch.arguments)+@($engine)){[void]$start.ArgumentList.Add([string]$argument)}
+  }else{
+    $start.FileName=$engine
+  }
   foreach ($argument in $Arguments) { [void]$start.ArgumentList.Add($argument) }
   $process = [Diagnostics.Process]::new(); $process.StartInfo = $start
   $streams = [Collections.Generic.List[IO.FileStream]]::new()
@@ -230,6 +239,10 @@ function Start-Native([string]$Name, [string[]]$Arguments, [AllowNull()][System.
   try {
     $started = $process.Start()
     Assert-Session $started "failed to start $Name"
+    $postExecIdentity=$null
+    if($null-ne$preExecLaunch){
+      $postExecIdentity=Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $linuxServerAllocatorBinding -Actor $Name -Process $process -Engine $engine
+    }
     foreach ($path in @($stdout,$stderr)) {
       $streams.Add([IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read))
     }
@@ -241,6 +254,7 @@ function Start-Native([string]$Name, [string[]]$Arguments, [AllowNull()][System.
       name=$Name; process=$process; stdout=$stdout; stderr=$stderr
       copy_tasks=$copies; output_streams=$streams.ToArray(); expected_stop=$false; closed=$false; exit_code=$null
     }
+    if($null-ne$postExecIdentity){$record | Add-Member -NotePropertyName allocator_pre_exec -NotePropertyValue $postExecIdentity}
     if ($null -ne $processMemorySampler) {
       $match = [regex]::Match($Name, '^(?:server-(initial|restart)|client-(initial|rejoin|restart)-(en|de))$')
       if (-not $match.Success) {
@@ -1539,6 +1553,19 @@ finally {
 }
 if ($null -ne $sessionFailure) { throw $sessionFailure }
 # A passing receipt includes successful process shutdown and log draining.
-if($null-ne$linuxServerAllocatorBinding){$result.linux_server_allocator=$linuxServerAllocatorBinding}
+if($null-ne$linuxServerAllocatorBinding){
+  $result.linux_server_allocator=$linuxServerAllocatorBinding
+  if($linuxServerAllocatorBinding.scope-ceq'all-six'){
+    $launches=@(foreach($record in $records){
+      $identity=$record.PSObject.Properties['allocator_pre_exec']
+      if($null-ne$identity){
+        [ordered]@{actor=[string]$record.name;pid=[int]$identity.Value.pid;start_ticks=[int64]$identity.Value.start_ticks;executable=[string]$identity.Value.executable;cpu_mask=[string]$identity.Value.cpu_mask}
+      }
+    })
+    $expected=@('server-initial','client-initial-en','client-initial-de','server-restart','client-restart-en','client-restart-de')
+    Assert-Session ($launches.Count-eq6-and(@($launches|ForEach-Object actor)-join'|')-ceq($expected-join'|')) 'all-six allocator launch identity differs'
+    $result.linux_allocator_pre_exec=$launches
+  }
+}
 [IO.File]::WriteAllText($sessionPath, ($result | ConvertTo-Json -Depth 10) + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
 $result
