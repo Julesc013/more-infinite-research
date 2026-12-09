@@ -303,7 +303,7 @@ $python=Get-Command python3 -CommandType Application -ErrorAction Stop | Select-
 $preflight='import json,sys;sys.path.insert(0,sys.argv[1]);from analyze_runtime_benchmark import _linux_validate_plan;from pathlib import Path;c=_linux_validate_plan(json.loads(Path(sys.argv[2]).read_bytes()),prelaunch=True);a=c.get("seed_adoption");print(json.dumps({"kind":"exact-native-inputs-verified","adopted_seeds":[{"item":v["item"],"active_seed":v["active_seed"]} for v in a["seeds"].values()] if a else [],"prior_finished_utc":a["ended"].isoformat() if a else None}))'
 $preflightOutput=@(& $python.Source -B -c $preflight (Split-Path -Parent $analyzer) $CampaignPlanPath)
 Assert-MIRActiveRuntime ($LASTEXITCODE-eq0-and$preflightOutput.Count-eq1) 'independent pre-native input validation failed'
-$validated=$preflightOutput[0]|ConvertFrom-Json -AsHashtable
+$validated=$preflightOutput[0]|ConvertFrom-Json -AsHashtable -DateKind String
 Assert-MIRActiveRuntime ($validated.kind-ceq'exact-native-inputs-verified') 'independent pre-native input validation failed'
 $adoptedSeeds=[ordered]@{}
 if($campaign.plan.Contains('seed_adoption')){
