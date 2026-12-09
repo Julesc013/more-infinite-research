@@ -81,7 +81,7 @@ $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
 $tokens=$null; $errors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_CONTROLLER,[ref]$tokens,[ref]$errors)
 if($errors.Count){throw 'controller parser refused'}
-foreach($name in @('Assert-MIRActiveRuntime','Read-MIRActiveRuntimeTiming','Read-MIRActiveRuntimeMarker','Assert-MIRActiveRuntimePhysical','Get-MIRActiveRuntimeProfileId','Assert-MIRActiveRuntimeRunOrder')){
+foreach($name in @('Assert-MIRActiveRuntime','Read-MIRActiveRuntimeTiming','Read-MIRActiveRuntimeMarker','Read-MIRActiveRuntimeMarkerPair','Read-MIRActiveRuntimeMarkerChannels','Assert-MIRActiveRuntimePhysical','Get-MIRActiveRuntimeProfileId','Assert-MIRActiveRuntimeRunOrder')){
   $nodes=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.FunctionDefinitionAst]-and$n.Name-ceq$name},$true))
   if($nodes.Count-ne1){throw "expected one controller function: $name"}
   Invoke-Expression $nodes[0].Extent.Text
@@ -100,6 +100,17 @@ Reject {Read-MIRActiveRuntimeTiming ($timingText.Replace('0.500','0.750'))}
 Reject {Read-MIRActiveRuntimeTiming ($timingText.Replace('0.100','1.100'))}
 $repair=[ordered]@{kind='repair-stress';stage='complete';status='passed';witnesses=[ordered]@{total_eligible_walls=1000;first_capacity_walls=256;eligible_overflow_walls=744;initial_changed=256;pending_physical_work=$false;reactivation_changed=8}}
 $markerText='[MIR5_RUNTIME_ACTIVE] '+($repair|ConvertTo-Json -Compress -Depth 10)
+$startRepair=[ordered]@{kind='repair-stress';stage='start';status='pending';witnesses=@{pending_physical_work=$true}}
+$startText='[MIR5_RUNTIME_ACTIVE] '+($startRepair|ConvertTo-Json -Compress)
+$pair=$startText+[char]10+$markerText
+$sanitized=Read-MIRActiveRuntimeMarkerChannels $pair $timingText 'repair-stress'
+if($sanitized.channels.stdout-cne'timing-only'-or$sanitized.channels.native_log-cne'start-complete'){throw 'sanitized stdout channel differs'}
+$both=Read-MIRActiveRuntimeMarkerChannels $pair ($pair+[char]10+$timingText) 'repair-stress'
+if($both.channels.stdout-cne'matching-start-complete'){throw 'matching stdout channel differs'}
+foreach($opponent in @($startText,$markerText,($pair+[char]10+$startText),($pair.Replace('"reactivation_changed":8','"reactivation_changed":7')),($pair+[char]10+'[MIR5_RUNTIME_ACTIVE] malformed'))){
+  Reject {Read-MIRActiveRuntimeMarkerChannels $pair $opponent 'repair-stress'}
+}
+Reject {Read-MIRActiveRuntimeMarkerChannels $markerText $timingText 'repair-stress'}
 $parsed=Read-MIRActiveRuntimeMarker $markerText 'repair-stress' complete
 Assert-MIRActiveRuntimePhysical $parsed 'repair-stress' complete published 0
 Reject {Read-MIRActiveRuntimeMarker ($markerText+[char]10+$markerText) 'repair-stress' complete}
