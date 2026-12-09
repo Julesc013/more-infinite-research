@@ -6207,6 +6207,9 @@ while($true){$line=[Console]::In.ReadLine();if($null-eq$line){exit 0};if($line-c
               $script:records=[Collections.Generic.List[object]]::new()
               $script:stops=[Collections.Generic.List[string]]::new()
               $spec=@{};$sessionFailure=$null;$result=$null;$server=$null;$activeClients=@()
+              # The extracted tail starts after the real opt-in binding is
+              # initialized; these stock teardown cases must not report it.
+              $linuxServerAllocatorBinding=$null
               $script:memoryWrites=0;$script:memoryReasons.Clear();$script:peerCompletionObserved=$false
               $processMemorySampler=if($fixtureCase -cin @('library-multiplayer','library-paired-browser')){[pscustomobject]@{}}else{$null}
               $processMemoryObservationPath=if($fixtureCase -cin @('library-multiplayer','library-paired-browser')){Join-Path $output 'process-memory-observations.json'}else{$null}
@@ -6221,6 +6224,7 @@ while($true){$line=[Console]::In.ReadLine();if($null-eq$line){exit 0};if($line-c
               if($script:mode -in @('success','appended-phase')){
                 if($null -ne $caught){throw $caught}
                 $receipt=Get-Content -LiteralPath $sessionPath -Raw|ConvertFrom-Json
+                if($null-ne$receipt.PSObject.Properties['linux_server_allocator']){throw 'stock session gained allocator provenance'}
                 $expectedStops=if($fixtureCase -ceq 'library-paired-browser'){6}else{8}
                 if($receipt.status -cne 'passed-private-two-client-session' -or $script:stops.Count -ne $expectedStops){
                   throw 'successful session lost completed teardown'
