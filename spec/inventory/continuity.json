@@ -565,6 +565,11 @@
       "status": "partial",
       "resolved_records": [
         {
+          "id": "exact-5059-established-fixed-provider-roundtrip",
+          "evidence": "docs/progress.md#exact-59-established-fixed-provider-roundtrip",
+          "scope": "Exact frozen .59 F200 2.0.77 four provider preference/removal/readdition stages, eight cold reloads, three MIR and two provider ordinary labs, earned +10/10/20/20% MIR contributions after provider absence/return and stable unrelated current .27/ordered .42 queue. Preserve the separate prior .58 evidence and unknown first-entry preparation/refusal boundary."
+        },
+        {
           "id": "final-5059-native-braking-creator-cap",
           "evidence": "docs/progress.md#exact-59-braking-creator-and-cap-qualification",
           "scope": "F200 2.0.77 exact .59 MIR creator and valid same-name foreign creator, two cap 0→10→0 native chains. Six stages/12 cold reloads, 18 ordinary lab completions, earned and actual current/detached braking payment and actual foreign paid head retained; zero cap restores only admitted owner. Foreign creator and external disabled baseline preserved."

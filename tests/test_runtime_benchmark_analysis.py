@@ -33,6 +33,51 @@ def _encode(value: object) -> bytes:
     return (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
 
 
+class FreshLinuxRuntimeRawControls(unittest.TestCase):
+    def test_native_timing_requires_exact_count_arithmetic_and_unique_summary(self) -> None:
+        text = "Performed 25000 updates in 12500 ms\navg: 0.500 ms, min: 0.100 ms, max: 0.900 ms\n"
+        self.assertEqual(MODULE._linux_timing(text)["average_milliseconds_per_tick"], 0.5)
+        for faulty in (text.replace("25000", "24999"), text + text, text.replace("0.500", "0.750"), text.replace("0.100", "1.100")):
+            with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_timing(faulty)
+
+    def test_native_physical_marker_rejects_duplicate_or_nonfinite_json(self) -> None:
+        marker = {"kind": "repair-stress", "stage": "prepared", "status": "pending", "witnesses": {"pending_physical_work": True}}
+        text = "[MIR5_RUNTIME_ACTIVE] " + json.dumps(marker) + "\n"
+        self.assertEqual(MODULE._linux_marker(text, "repair-stress", "prepared"), marker)
+        for faulty in (text + text, text.replace('"status": "pending"', '"status": "passed", "status": "pending"'), text.replace("true", "NaN")):
+            with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_marker(faulty, "repair-stress", "prepared")
+
+    def test_wait4_child_and_raw_smaps_have_separate_independent_maxima(self) -> None:
+        start = "2026-12-09T00:00:00.0000000Z"
+        end = "2026-12-09T00:00:01.0000000Z"
+        engine = Path("/example/bin/factorio")
+        child = {"kind": "MIR441LinuxMeasuredChildV1", "root_pid": 150, "root_start_ticks": 80, "session_id": 150, "child_pid": 151, "child_start_ticks": 82}
+        exit_receipt = dict(child, kind="MIR441LinuxMeasuredChildExitV1", exit_status=0, termination_signal=0, maximum_rss_bytes=900)
+
+        def raw(row: dict[str, object]) -> dict[str, object]:
+            payload = _encode(row)
+            return {"record": row, "sha256": _hash(payload), "raw_base64": base64.b64encode(payload).decode()}
+
+        process = {"peak_working_set_bytes": 9000, "measured_child_rss": {"measurement": "linux-wait4-child-ru_maxrss", "executable": str(engine), "child": raw(child), "exit": raw(exit_receipt), "sample_callbacks": 2}}
+        samples = [{"phase": "benchmark", "role": "factorio", "pid": 151, "start_utc": start, "elapsed_monotonic_milliseconds": t, "working_set_bytes": 9999, "vm_data_bytes": 9998, "smaps_rss_bytes": rss, "private_resident_bytes": private, "private_swap_bytes": swap, "private_bytes": private + swap} for t, rss, private, swap in ((10, 820, 220, 12), (260, 810, 400, 50))]
+        memory = {"kind": "MIR5OwnedProcessMemoryObservationV1", "status": "complete-observation", "context": "benchmark", "target_interval_milliseconds": 250, "sampled_private_measure": "smaps_rollup_private_resident_plus_swap", "sampled_rss_diagnostic_measure": "smaps_rollup_Rss", "incomplete_reasons": [], "observations": samples}
+        receipt = {"actual_pid": 151, "start_utc": start, "exit_observed_utc": end, "peak_working_set_bytes": 900, "maximum_sampled_rss_bytes": 820, "maximum_sampled_private_bytes": 450}
+        self.assertEqual(MODULE._linux_memory(receipt, memory, process, engine)[:4], (900.0, 820.0, 450.0, 151))
+        for name, value in (("maximum_sampled_rss_bytes", 9999), ("maximum_sampled_private_bytes", 9998), ("peak_working_set_bytes", 9000), ("actual_pid", 150)):
+            with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_memory(dict(receipt, **{name: value}), memory, process, engine)
+        faulty = copy.deepcopy(memory)
+        faulty["observations"][1]["private_bytes"] = 400
+        with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+            MODULE._linux_memory(receipt, faulty, process, engine)
+        faulty_process = copy.deepcopy(process)
+        faulty_process["measured_child_rss"]["exit"]["record"]["maximum_rss_bytes"] = 901
+        with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+            MODULE._linux_memory(receipt, memory, faulty_process, engine)
+
+
 def _accepted_pilot_payload() -> bytes:
     capsule = json.loads(gzip.decompress((ROOT / MODULE.ACTIVE_PREREQUISITES_CAPSULE).read_bytes()))
     return next(

@@ -9,7 +9,97 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class NativeFixtureModeControls(unittest.TestCase):
-    def test_557_matched_active_profiles_keep_the_prior_548_and_refuse_wrong_identities(self):
+    def test_559_linux_campaign_gate_reads_real_marker_timing_and_schedule_functions(self):
+        # Static PowerShell AST extraction executes only the pure controller
+        # functions. No library, engine, process, output or lease is opened.
+        script = r"""
+$ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
+$tokens=$null; $errors=$null
+$ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_CONTROLLER,[ref]$tokens,[ref]$errors)
+if($errors.Count){throw 'controller parser refused'}
+foreach($name in @('Assert-MIRActiveRuntime','Read-MIRActiveRuntimeTiming','Read-MIRActiveRuntimeMarker','Assert-MIRActiveRuntimePhysical','Get-MIRActiveRuntimeProfileId','Assert-MIRActiveRuntimeRunOrder')){
+  $nodes=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.FunctionDefinitionAst]-and$n.Name-ceq$name},$true))
+  if($nodes.Count-ne1){throw "expected one controller function: $name"}
+  Invoke-Expression $nodes[0].Extent.Text
+}
+function Reject([scriptblock]$Action){
+  $ok=$false
+  try{&$Action | Out-Null}catch{$ok=$true}
+  if(-not$ok){throw 'adverse gate was accepted'}
+}
+$timingText="Performed 25000 updates in 12500.000 ms"+[char]10+"avg: 0.500 ms, min: 0.100 ms, max: 1.000 ms"
+$timing=Read-MIRActiveRuntimeTiming $timingText
+if($timing.updates-ne25000-or$timing.average_milliseconds_per_tick-ne0.5){throw 'timing parse differs'}
+Reject {Read-MIRActiveRuntimeTiming ($timingText.Replace('25000','24999'))}
+Reject {Read-MIRActiveRuntimeTiming ($timingText+[char]10+$timingText)}
+Reject {Read-MIRActiveRuntimeTiming ($timingText.Replace('0.500','0.750'))}
+Reject {Read-MIRActiveRuntimeTiming ($timingText.Replace('0.100','1.100'))}
+$repair=[ordered]@{kind='repair-stress';stage='complete';status='passed';witnesses=[ordered]@{total_eligible_walls=1000;first_capacity_walls=256;eligible_overflow_walls=744;initial_changed=256;pending_physical_work=$false;reactivation_changed=8}}
+$markerText='[MIR5_RUNTIME_ACTIVE] '+($repair|ConvertTo-Json -Compress -Depth 10)
+$parsed=Read-MIRActiveRuntimeMarker $markerText 'repair-stress' complete
+Assert-MIRActiveRuntimePhysical $parsed 'repair-stress' complete published 0
+Reject {Read-MIRActiveRuntimeMarker ($markerText+[char]10+$markerText) 'repair-stress' complete}
+Reject {Read-MIRActiveRuntimeMarker ($markerText.Replace('"status":"passed"','"status":"pending","status":"passed"')) 'repair-stress' complete}
+Reject {Read-MIRActiveRuntimeMarker $markerText 'repair-stress' start}
+$parsed.witnesses.reactivation_changed=7
+Reject {Assert-MIRActiveRuntimePhysical $parsed 'repair-stress' complete published 0}
+$ag=[ordered]@{kind='agriculture-scale';stage='start';status='pending';witnesses=[ordered]@{tier=32;arm='candidate-defaults-mir5';real_lab_agriculture_completions=2;pending_physical_work=$true;native_towers=@{player=32;foreign_zero_research=32};native_planting_events=@{observed=0;expected=64}}}
+Assert-MIRActiveRuntimePhysical $ag 'agriculture-scale' start 'candidate-defaults' 32
+Reject {Assert-MIRActiveRuntimePhysical $ag 'agriculture-scale' start 'published' 32}
+Reject {Assert-MIRActiveRuntimePhysical $ag 'agriculture-scale' start 'candidate-defaults' 128}
+$ag.witnesses.native_planting_events.observed=1
+Reject {Assert-MIRActiveRuntimePhysical $ag 'agriculture-scale' start 'candidate-defaults' 32}
+$profiles=@('repair-published','repair-candidate','agriculture-published-1','agriculture-candidate-defaults-1','agriculture-published-32','agriculture-candidate-defaults-32','agriculture-published-128','agriculture-candidate-defaults-128')
+$schedule=@(1..68|ForEach-Object {@{id="sample-$_"}})
+$runs=@($profiles|ForEach-Object {@{id="seed-$_"}})+@($profiles|ForEach-Object {@{id="pilot-$_"}})+$schedule
+Assert-MIRActiveRuntimeRunOrder -ProfileIds $profiles -Schedule $schedule -Runs $runs
+$wrong=@($runs);$wrong[16]=@{id='replacement'}
+Reject {Assert-MIRActiveRuntimeRunOrder -ProfileIds $profiles -Schedule $schedule -Runs $wrong}
+Reject {Assert-MIRActiveRuntimeRunOrder -ProfileIds $profiles -Schedule $schedule -Runs $runs[0..82]}
+if((Get-MIRActiveRuntimeProfileId @{scenario='repair-active';arm='candidate';tier=0})-cne'repair-candidate'){throw 'repair mapping differs'}
+if((Get-MIRActiveRuntimeProfileId @{scenario='agriculture-active';arm='candidate-defaults';tier=128})-cne'agriculture-candidate-defaults-128'){throw 'agriculture mapping differs'}
+"""
+        result = subprocess.run(["pwsh", "-NoProfile", "-Command", script], cwd=ROOT,
+                                env=dict(os.environ, MIR_TEST_CONTROLLER=str(ROOT / "tools/Invoke-ActiveRuntimeBenchmark.ps1")),
+                                text=True, capture_output=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_559_linux_profiles_bind_exact_measured_roster(self):
+        files = sorted((ROOT / "tests/profiles").glob("runtime-frozen559-*-f210-2123-linux.json"))
+        self.assertEqual(8, len(files))
+        seen = set()
+        official = {name: "2.1.23" for name in ("base", "elevated-rails", "quality", "recycler", "space-age")}
+        for path in files:
+            value = json.loads(path.read_text())
+            candidate = "candidate" in path.name
+            mir = "5.0.21059" if candidate else "4.7.21002"
+            expected = dict(official, **{"more-infinite-research": mir, "mir-fixture-mir5-active-mods-observer": "0.1.0"})
+            if "-repair-" in path.name:
+                workload = "repair-stress"
+                expected["mir-fixture-mir5-repair-stress"] = "0.2.5" if candidate else "0.1.1"
+                expected["mir-fixture-mir5-repair-stress-active"] = "0.1.0"
+            else:
+                tier = int(path.name.split("-f210")[0].split("-")[-1])
+                workload = "agriculture-scale-" + str(tier)
+                expected.update({"mir-fixture-mir5-agriculture-scale": "0.1.6",
+                                 "mir-fixture-mir5-agriculture-scale-paired": "0.1.0",
+                                 f"mir-fixture-mir5-agriculture-scale-matched-tier-{tier}": "0.1.0",
+                                 "mir-fixture-mir5-agriculture-scale-active": "0.1.0"})
+                expected["mir-fixture-mir5-agriculture-scale-arm-" + ("candidate-defaults" if candidate else "published")] = "0.1.5" if candidate else "0.1.1"
+            seen.add((workload, candidate))
+            self.assertEqual({"version": "2.1.23", "sha256": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA"}, value["engine"])
+            self.assertEqual("Defaults", value["settings_mode"])
+            self.assertEqual(len(expected), len(value["mods"]))
+            self.assertTrue(all(row["enabled"] is True for row in value["mods"]))
+            self.assertEqual(expected, {row["name"]: row["version"] for row in value["mods"]})
+            self.assertEqual("CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426" if candidate else
+                             "A4BB8F47232C689B267EF434F557187A8795C47280FA464169DE917FB579517F",
+                             value["archive_sha256"][f"more-infinite-research_{mir}.zip"])
+            self.assertEqual("A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0",
+                             value["archive_sha256"]["mir-fixture-mir5-active-mods-observer_0.1.0.zip"])
+        self.assertEqual({(w, c) for w in ("repair-stress", "agriculture-scale-1", "agriculture-scale-32", "agriculture-scale-128") for c in (True, False)}, seen)
+
+    def test_matched_active_profiles_keep_prior_548_557_and_refuse_wrong_559_identities(self):
         # Independent literal release tuples; these are selection controls, not native results.
         cases = []
 
@@ -22,6 +112,7 @@ class NativeFixtureModeControls(unittest.TestCase):
                 role = "published" if mir == "4.7.21002" else "candidate-defaults"
                 rows.append({"name": stem + "-arm-" + role, "version": arm, "enabled": True})
             if tier is not None:
+                rows.append({"name": stem + "-paired", "version": "0.1.0", "enabled": True})
                 rows.append({"name": stem + f"-matched-tier-{tier}", "version": "0.1.0", "enabled": True})
             cases.append(dict(kind=kind, mir=mir, rows=rows, accepted=accepted))
 
@@ -36,7 +127,23 @@ class NativeFixtureModeControls(unittest.TestCase):
         add("agriculture-scale", "5.0.21057", "0.1.4", arm="0.1.4", tier=1, accepted=False)
         add("agriculture-scale", "5.0.21057", "0.1.5", arm="0.1.3", tier=32, accepted=False)
         add("agriculture-scale", "5.0.21057", "0.1.5", active=None, arm="0.1.4", tier=128, accepted=False)
-        self.assertEqual(20, len(cases))
+        add("repair-stress", "4.7.21002", "0.1.1")
+        add("repair-stress", "5.0.21059", "0.2.5")
+        add("repair-stress", "5.0.21059", "0.2.4", accepted=False)
+        add("repair-stress", "5.0.21057", "0.2.5", accepted=False)
+        add("repair-stress", "4.7.21002", "0.1.1", active=None, accepted=False)
+        for tier in (1, 32, 128):
+            add("agriculture-scale", "4.7.21002", "0.1.6", arm="0.1.1", tier=tier)
+            add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.5", tier=tier)
+            add("agriculture-scale", "4.7.21002", "0.1.6", arm="0.1.0", tier=tier, accepted=False)
+            add("agriculture-scale", "5.0.21059", "0.1.5", arm="0.1.5", tier=tier, accepted=False)
+        add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.4", tier=1, accepted=False)
+        add("agriculture-scale", "4.7.21002", "0.1.5", arm="0.1.1", tier=1, accepted=False)
+        add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.5", tier=1, active=None, accepted=False)
+        add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.5", tier=2, accepted=False)
+        add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.5", tier=1, accepted=False)
+        cases[-1]["rows"] = [r for r in cases[-1]["rows"] if not r["name"].endswith("-paired")]
+        self.assertEqual(42, len(cases))
         script = r'''
 $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
 $tokens=$null; $errors=$null

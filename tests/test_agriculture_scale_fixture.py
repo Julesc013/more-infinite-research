@@ -138,7 +138,16 @@ class AgricultureScaleFixtureTests(unittest.TestCase):
             if active_seed then
               active["mir-fixture-mir5-agriculture-scale-active"] = "0.1.0"
             end
-            if current == "final" or current == "frozen-548" or current == "frozen-557" then
+            if current == "frozen-559" then
+              active["mir-fixture-mir5-agriculture-scale"] = "0.1.6"
+              active["more-infinite-research"] = arm == "published" and "4.7.21002" or "5.0.21059"
+              active["mir-fixture-mir5-agriculture-scale-arm-" .. arm] = arm == "published" and "0.1.1" or "0.1.5"
+              if opponent == "wrong-current-core" then active["mir-fixture-mir5-agriculture-scale"] = "0.1.5" end
+              if opponent == "wrong-current-arm" then active["mir-fixture-mir5-agriculture-scale-arm-" .. arm] = arm == "published" and "0.1.0" or "0.1.4" end
+              if opponent == "wrong-current-mir" then active["more-infinite-research"] = "5.0.21057" end
+              if opponent == "wrong-current-active" then active["mir-fixture-mir5-agriculture-scale-active"] = nil end
+              if opponent == "wrong-current-paired" then active["mir-fixture-mir5-agriculture-scale-paired"] = nil end
+            elseif current == "final" or current == "frozen-548" or current == "frozen-557" then
               local frozen, latest = current == "frozen-548", current == "frozen-557"
               active["mir-fixture-mir5-agriculture-scale"] = latest and "0.1.5" or frozen and "0.1.4" or "0.1.3"
               active["more-infinite-research"] = arm == "published" and "4.7.21002" or (latest and "5.0.21057" or frozen and "5.0.21048" or "5.0.21047")
@@ -345,7 +354,7 @@ class AgricultureScaleFixtureTests(unittest.TestCase):
             }
             if arm == "candidate" or arm == "published" or arm == "candidate-defaults" then
               active["mir-fixture-mir5-agriculture-scale-paired"]="0.1.0"
-              active["mir-fixture-mir5-agriculture-scale-arm-" .. arm]=arm == "candidate-defaults" and (defaults_version or "0.1.0") or "0.1.0"
+              active["mir-fixture-mir5-agriculture-scale-arm-" .. arm]=defaults_version or "0.1.0"
             else
               active["mir-fixture-mir5-agriculture-scale-tier-" .. tostring(tier)]="0.1.0"
             end
@@ -1143,6 +1152,37 @@ class AgricultureScaleFixtureTests(unittest.TestCase):
             self.assertFalse(runtime(str(CORE / "control.lua"), 1, "", arm, True, True, mir, old_core, arm_version)["ok"])
         self.assertFalse(runtime(str(CORE / "control.lua"), 1, "", "candidate-defaults", True, True, "5.0.21057", "0.1.0", "0.1.4")["ok"])
         self.assertFalse(runtime(str(CORE / "control.lua"), 1, "", "candidate-defaults", True, True, "5.0.21057", "0.1.5", "0.1.1")["ok"])
+
+    def test_559_matched_core_binds_both_exact_arms_and_physical_oracles(self):
+        expected = json.loads((CORE / "info.json").read_text())
+        expected["version"] = "0.1.6"
+        self.assertEqual(expected, json.loads((CORE / "info-active-frozen-559-f210.json").read_text()))
+        expected = json.loads((FIXTURE / "arm-candidate-defaults/info-active-current-f210.json").read_text())
+        expected["version"] = "0.1.5"
+        expected["dependencies"][1] = "more-infinite-research = 5.0.21059"
+        self.assertEqual(expected, json.loads((FIXTURE / "arm-candidate-defaults/info-active-frozen-559-f210.json").read_text()))
+        published = json.loads((FIXTURE / "arm-published/info.json").read_text())
+        published["version"] = "0.1.1"
+        self.assertEqual(published, json.loads((FIXTURE / "arm-published/info-active-frozen-559-f210.json").read_text()))
+        runtime, data = self.lua.eval("scale_runtime"), self.lua.eval("scale_data")
+        for arm, mir, arm_version in (("candidate-defaults", "5.0.21059", "0.1.5"), ("published", "4.7.21002", "0.1.1")):
+            for tier in (1, 32, 128):
+                with self.subTest(arm=arm, tier=tier):
+                    result = runtime(str(CORE / "control.lua"), tier, "", arm, True, True, mir, "0.1.6", arm_version)
+                    self.assertTrue(result["ok"], result["message"])
+                    self.assertEqual((2, 2 * tier, 2 * tier), (result["state"]["research_finished"], result["seed_inserts"], result["state"]["planted_events"]))
+                    selector = (FIXTURE / f"matched-tier-{tier}/settings-updates.lua").as_posix()
+                    observed = plain(data(selector, "", arm, tier, True, "frozen-559"))
+                    self.assertTrue(observed["ok"], observed["message"])
+                    for opponent in ("wrong-current-core", "wrong-current-arm", "wrong-current-mir", "wrong-current-active", "wrong-current-paired", "effect", "ingredient"):
+                        self.assertFalse(plain(data(selector, opponent, arm, tier, True, "frozen-559"))["ok"], opponent)
+            for wrong_mir, active, matched in (("5.0.21057", True, True), (mir, False, True), (mir, True, False)):
+                self.assertFalse(runtime(str(CORE / "control.lua"), 1, "", arm, matched, active, wrong_mir, "0.1.6", arm_version)["ok"])
+            old_core = "0.1.5" if arm == "candidate-defaults" else "0.1.2"
+            self.assertFalse(runtime(str(CORE / "control.lua"), 1, "", arm, True, True, mir, old_core, arm_version)["ok"])
+        self.assertFalse(runtime(str(CORE / "control.lua"), 1, "", "candidate-defaults", True, True, "5.0.21059", "0.1.0", "0.1.5")["ok"])
+        self.assertFalse(runtime(str(CORE / "control.lua"), 1, "", "candidate-defaults", True, True, "5.0.21059", "0.1.6", "0.1.4")["ok"])
+        self.assertFalse(runtime(str(CORE / "control.lua"), 1, "", "published", True, True, "4.7.21002", "0.1.6", "0.1.0")["ok"])
 
     def test_510_data_stage_admits_only_exact_active_defaults_tuple(self):
         run = self.lua.eval("scale_data")

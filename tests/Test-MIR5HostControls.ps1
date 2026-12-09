@@ -182,6 +182,7 @@ $controls = @(
   [ordered]@{path='tests/test_loopback_rcon.py';lua=$false},
   [ordered]@{path='tests/test_library_native_input_fixture.py';lua=$true},
   [ordered]@{path='tests/test_library_paired_browser_fixture.py';lua=$true},
+  [ordered]@{path='tests/test_library_linux_placement.py';lua=$false},
   [ordered]@{path='tests/test_scripted_effects_multiplayer_fixture.py';lua=$true},
   [ordered]@{path='tests/test_scripted_effects_toggle_fixture.py';lua=$true},
   [ordered]@{path='tests/test_library_model.py';lua=$true},
