@@ -18,6 +18,8 @@ R05 restores that documented method for **both arms and all controls**: pre-exec
 
 R05 actually completed the first published two-client warmup, including all six verified pre-exec masks, mapped allocator and every actual UI profiler/fixed-first-open bracket with identical complete pre/post rosters. The monitor nevertheless refused continuously identical whole-process rosters between separate measurements. Last real adverse diagnostics show four client phases each with one new `SpriteSaver` TID on its correct sibling mask, and server restart one new non-main native `factorio` auxiliary TID on exact pair 1/5; all other identities/masks match the healthy snapshots. Screenshot/auxiliary work has a temporary real lifetime; a complete current roster is not a static roster for the entire session. R06 keeps the exact per-snapshot live mask audit, critical update/main/renderer/leader identities, fixed tick and identical complete actual pre/post marker rosters. Admit and record only the named, correctly placed observed auxiliary lifecycle transitions outside those brackets; reject any other identity/mask drift. No new affinity, allocator, input, action, restart, reader, endpoint or tolerance change. Retain all R05 adverse evidence and execute the full original schedule afresh.
 
+R06 stopped before any profiling at the actual third native launch's post-exec handoff. The German client had an actual Factorio 2.0.77 startup log and exact-engine observer PID/start ticks, but the session's single immediate executable-link check refused its null-or-unexpected-path branch. The adverse receipt does not distinguish an unavailable link during `exec` from an unadmitted observed target. R07 uses the same owned start identity and short bounded readback: only an unavailable executable link or exact taskset image can remain pending while the same child is live, and only the exact actual engine path with independently rechecked identity can close the handoff. Explicit other image, terminal/changed identity, permission failure or timeout still refuse. Preserve actual observations and all six pre-exec masks/mapped allocator checks; no timing semantics or threshold change. R06 remains adverse with zero UI measurements.
+
 ## Execution
 
 Use the selected exclusive authorized Linux timing lane only, with no other native or build work. The stage program hashes the exact retained prior packet, owner, scoring programs, original fixture archives, graphical engine, published baseline, private frozen candidate and fixed restart; validates the changed registered selector/projection and current free-space allowance; then creates only a new job-owned stage. No native process or library activation is launched by staging. Keep original save inputs read-only and preserve all failure receipts.
@@ -26,7 +28,7 @@ From a clean current checkout, set the exact new external data and terminal path
 
 ```sh
 repo=/path/to/qualified/reviewed/checkout
-job=mir559-f200-library-matched-jules-r06
+job=mir559-f200-library-matched-jules-r07
 data="$HOME/.local/state/mir/native-data/$job"
 terminal="$HOME/.local/state/mir/native-dispatch-results/$job"
 stage="$repo/build/p/$job"

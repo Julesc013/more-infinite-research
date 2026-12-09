@@ -1559,7 +1559,7 @@ if($null-ne$linuxServerAllocatorBinding){
     $launches=@(foreach($record in $records){
       $identity=$record.PSObject.Properties['allocator_pre_exec']
       if($null-ne$identity){
-        [ordered]@{actor=[string]$record.name;pid=[int]$identity.Value.pid;start_ticks=[int64]$identity.Value.start_ticks;executable=[string]$identity.Value.executable;cpu_mask=[string]$identity.Value.cpu_mask}
+        [ordered]@{actor=[string]$record.name;pid=[int]$identity.Value.pid;start_ticks=[int64]$identity.Value.start_ticks;executable=[string]$identity.Value.executable;cpu_mask=[string]$identity.Value.cpu_mask;exe_read_attempts=[int]$identity.Value.exe_read_attempts;exe_unavailable_count=[int]$identity.Value.exe_unavailable_count}
       }
     })
     $expected=@('server-initial','client-initial-en','client-initial-de','server-restart','client-restart-en','client-restart-de')

@@ -169,6 +169,53 @@ foreach($variable in ('LD_PRELOAD','MALLOC_CONF','GLIBC_TUNABLES')){
         self.assertIn("Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id", helper)
         self.assertIn("start_ticks=[int64]$initial.start_ticks", helper)
 
+    def test_allocator_postexec_retries_only_transient_proc_exe_with_same_owned_identity(self):
+        # Host double of the narrow post-exec readback only. It uses a real
+        # harmless current process, but no taskset/Factorio/native fixture.
+        script = r"""
+$ErrorActionPreference='Stop';Set-StrictMode -Version Latest
+. $env:MIR_TEST_ALLOCATOR_HELPER
+function Reject([scriptblock]$Action,[string]$Expected){
+  $caught=$null;try{&$Action|Out-Null}catch{$caught=$_.Exception.Message}
+  if($caught-ne$Expected){throw "unexpected adverse result: $caught"}
+}
+$script:process=[Diagnostics.Process]::GetCurrentProcess();$script:statCalls=0;$script:driftAt=0;$script:targets=@();$script:targetIndex=0;$script:expired=$false
+function Get-MIRLinuxLibraryServerAllocatorPreExecLaunch {
+  param($Descriptor,[string]$Actor)
+  [ordered]@{path='/usr/bin/taskset';arguments=@('-c','0-7')}
+}
+function Read-MIRLinuxOwnedProcessStat {
+  param([int]$ProcessId)
+  $script:statCalls++
+  [pscustomobject]@{pid=$ProcessId;state='R';start_ticks=[long]$(if($script:driftAt-ne0-and$script:statCalls-ge$script:driftAt){778}else{777})}
+}
+function Read-MIRLinuxLibraryServerAllocatorExecutableTarget {
+  param([int]$ProcessId)
+  $value=$script:targets[[Math]::Min($script:targetIndex,$script:targets.Count-1)];$script:targetIndex++
+  if($value-ceq'unavailable'){return [pscustomobject]@{status='unavailable';reason='io'}}
+  if($value-ceq'permission'){throw [UnauthorizedAccessException]::new('denied')}
+  return [pscustomobject]@{status='observed';target=$value}
+}
+function Get-MIRLinuxLibraryServerAllocatorPostExecDeadline {if($script:expired){[DateTime]::UtcNow.AddMilliseconds(-1)}else{[DateTime]::UtcNow.AddSeconds(1)}}
+$engine=(Get-Item -LiteralPath (Join-Path $PSHOME 'pwsh.exe')).FullName
+$descriptor=[ordered]@{path='/usr/lib/x86_64-linux-gnu/libjemalloc.so.2';sha256='51952FFE97354B56197C9B765582023D435CFBE1930B0C03B778BDB5FAA1FFF5';bytes=843416L;scope='all-six'}
+$script:targets=@('unavailable','/usr/bin/taskset',$engine);$script:targetIndex=0;$script:statCalls=0;$script:driftAt=0;$script:expired=$false
+$receipt=Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine
+if($receipt.pid-ne$script:process.Id-or$receipt.start_ticks-ne777-or$receipt.executable-cne$engine-or$receipt.cpu_mask-cne'0-7'-or$receipt.exe_read_attempts-ne3-or$receipt.exe_unavailable_count-ne1-or$receipt.exe_read_attempts-le0-or$receipt.exe_unavailable_count-gt$receipt.exe_read_attempts){throw 'transient exe transition readback differs'}
+$script:targets=@('/bin/sh');$script:targetIndex=0;$script:statCalls=0;$script:driftAt=0
+Reject {Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine} '[mir5-linux-library-server-allocator-taskset-exec-target] /bin/sh'
+$script:targets=@($engine);$script:targetIndex=0;$script:statCalls=0;$script:driftAt=2
+Reject {Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine} '[mir5-linux-library-server-allocator-taskset-exec-identity]'
+$script:targets=@('unavailable');$script:targetIndex=0;$script:statCalls=0;$script:driftAt=0;$script:expired=$true
+Reject {Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine} '[mir5-linux-library-server-allocator-taskset-exec-timeout] attempts=1 unavailable=1 last=io'
+$script:targets=@('permission');$script:targetIndex=0;$script:statCalls=0;$script:driftAt=0;$script:expired=$false
+Reject {Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine} 'denied'
+"""
+        result = subprocess.run(["pwsh", "-NoProfile", "-Command", script], cwd=ROOT,
+                                env=dict(os.environ, MIR_TEST_ALLOCATOR_HELPER=str(ROOT / "tools/lib/validation/LinuxLibraryServerAllocator.ps1")),
+                                text=True, capture_output=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
     def test_559_linux_campaign_gate_reads_real_marker_timing_and_schedule_functions(self):
         # Static PowerShell AST extraction executes only the pure controller
         # functions. No library, engine, process, output or lease is opened.
