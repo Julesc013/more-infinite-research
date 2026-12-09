@@ -49,7 +49,7 @@ RESERVE = 3 * 2**30
 STAGE_PEAK = 64 * 2**20
 TERMINAL_PEAK = 64 * 2**20
 RETAINED_CASE_PEAK = 64 * 2**20
-JOB = "mir559-f200-library-matched-jules-r05"
+JOB = "mir559-f200-library-matched-jules-r06"
 SPOOL = Path.home() / ".local/state/mir/cap523-native-dispatch-spool-r01/state"
 
 

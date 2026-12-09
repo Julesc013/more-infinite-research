@@ -280,11 +280,38 @@ def client_rank1_snapshot(pid, started, masks, role):
     }
 
 
+def record_prior_auxiliary_lifecycle(row, pre, post, *, marker):
+    """Only the observed short-lived helpers may change between brackets."""
+    before, after = pre["threads"], post["threads"]
+    if any(before[tid] != after[tid] for tid in before.keys() & after.keys()):
+        raise RuntimeError("prior common thread identity or masks changed")
+    removed = {tid: before[tid] for tid in before.keys() - after.keys()}
+    added = {tid: after[tid] for tid in after.keys() - before.keys()}
+    if not removed and not added:
+        return
+    # Even known auxiliary workers must be completely stable across any real
+    # fixed-tick or timed-profile bracket. Do not repair post-marker masks.
+    if marker:
+        raise RuntimeError("prior measured thread roster changed")
+    role = row["role"]
+    approved = {"name": "factorio", "mask": list(ROLES["server"])} if role == "server" else {
+        "name": "SpriteSaver", "mask": [ROLES[role][1]]}
+    if any(tid == str(row["pid"]) or fact != approved
+           for changes in (removed, added) for tid, fact in changes.items()):
+        raise RuntimeError("prior unadmitted auxiliary thread lifecycle changed")
+    events = row["auxiliary_lifecycle"]
+    if len(events) >= 16:
+        raise RuntimeError("prior auxiliary lifecycle observation bound exceeded")
+    if pre["time_ns"] >= post["time_ns"]:
+        raise RuntimeError("prior auxiliary lifecycle observation clock differs")
+    events.append({"pre_time_ns": pre["time_ns"], "post_time_ns": post["time_ns"],
+                   "removed": dict(sorted(removed.items())), "added": dict(sorted(added.items()))})
+
+
 def assert_prior_client_continuity(pre, post):
-    # All named worker and nonrenderer masks and complete roster stay stable.
+    # The known auxiliary lifecycle check separately binds all common masks
+    # and forbids changes to the complete ten-member GameUpdate roster.
     # The selected rank/renderer/leader additionally bind their birth ticks.
-    if pre["threads"] != post["threads"]:
-        raise RuntimeError("prior client thread roster or masks changed")
     for field in ("client_rank1", "client_renderer", "client_leader"):
         before, after = pre[field], post[field]
         keys = ("tid", "name", "start_ticks")
@@ -369,6 +396,8 @@ def monitor(args):
                                       "phase": "initial" if ordinal == 1 else "restart",
                                       "first": None, "last": None, "markers": 0, "brackets": [], "closed": False,
                                       "preplacement_diagnostic": [], "unstable_snapshots": 0, "last_diagnostic": None}
+                    if prior:
+                        rows[identity]["auxiliary_lifecycle"] = []
                 row = rows[identity]
                 if row["closed"]:
                     continue
@@ -405,11 +434,12 @@ def monitor(args):
                 if isolated:
                     previous = row["last"]
                     current = {"time_ns": time.monotonic_ns(), "threads": masks}
+                    marker = (observed > row["markers"] or
+                              fixed and "fixed_first_open" not in row or
+                              server_fixed and "server_fixed_first_open" not in row)
                     if role == "server":
                         current.update(server_scheduler_snapshot(pid, identity[1], masks, server_pair=prior))
                         if previous is not None:
-                            if prior and previous["threads"] != current["threads"]:
-                                raise RuntimeError("prior server thread roster or masks changed")
                             assert_server_scheduler_progress(previous, current, pid, identity[1], marker=observed > row["markers"])
                     else:
                         current["scheduler"] = {tid: (PROC / str(pid) / "task" / tid / "schedstat").read_text().split()
@@ -420,6 +450,8 @@ def monitor(args):
                                 assert_prior_client_continuity(previous, current)
                     if allocator is not None:
                         current["allocator_mapping"] = allocator_maps(child.joinpath("maps").read_text(), allocator, role, args.allocator_scope)
+                    if prior and previous is not None:
+                        record_prior_auxiliary_lifecycle(row, previous, current, marker=marker)
                     if server_fixed and "server_fixed_first_open" not in row:
                         require_live_bracket(previous, current, "server fixed first-open marker")
                         row["server_fixed_first_open"] = {"tick": 6000, "pre": previous, "post": current}
