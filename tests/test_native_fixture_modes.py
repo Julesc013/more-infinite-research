@@ -9,6 +9,70 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class NativeFixtureModeControls(unittest.TestCase):
+    def test_linux_paired_library_allocator_pin_is_server_only(self):
+        script = r"""
+$ErrorActionPreference='Stop';Set-StrictMode -Version Latest
+. $env:MIR_TEST_ALLOCATOR_HELPER
+function Reject([scriptblock]$Action,[string]$Expected){
+  $caught=$null
+  try{&$Action|Out-Null}catch{$caught=$_.Exception.Message}
+  if($caught-ne$Expected){throw "unexpected adverse result: $caught"}
+}
+$pin=[ordered]@{path='/usr/lib/x86_64-linux-gnu/libjemalloc.so.2';sha256='51952FFE97354B56197C9B765582023D435CFBE1930B0C03B778BDB5FAA1FFF5';bytes=843416L}
+$binding=Assert-MIRLinuxLibraryServerAllocatorDescriptor -Descriptor $pin
+if($binding.path-cne$pin.path-or$binding.sha256-cne$pin.sha256-or$binding.bytes-ne$pin.bytes){throw 'exact allocator pin differs'}
+foreach($field in ('path','sha256','bytes')){
+  $bad=@{};foreach($key in $pin.Keys){$bad[$key]=$pin[$key]}
+  $bad[$field]='unadmitted'
+  Reject {Assert-MIRLinuxLibraryServerAllocatorDescriptor -Descriptor $bad} '[mir5-linux-library-server-allocator-descriptor]'
+}
+$bad=@{};foreach($key in $pin.Keys){$bad[$key]=$pin[$key]};$bad['tuning']='anything'
+Reject {Assert-MIRLinuxLibraryServerAllocatorDescriptor -Descriptor $bad} '[mir5-linux-library-server-allocator-descriptor]'
+$engine='09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3'
+Assert-MIRLinuxLibraryServerAllocatorContext -Linux $true -FixtureCase library-paired-browser -EngineSha256 $engine -PrivateDisplays $true -CollectMemory $true -CollectLifetimePeaks $true
+foreach($case in @(
+  @{Linux=$false;FixtureCase='library-paired-browser';EngineSha256=$engine;PrivateDisplays=$true;CollectMemory=$true;CollectLifetimePeaks=$true},
+  @{Linux=$true;FixtureCase='library-multiplayer';EngineSha256=$engine;PrivateDisplays=$true;CollectMemory=$true;CollectLifetimePeaks=$true},
+  @{Linux=$true;FixtureCase='library-paired-browser';EngineSha256='other';PrivateDisplays=$true;CollectMemory=$true;CollectLifetimePeaks=$true},
+  @{Linux=$true;FixtureCase='library-paired-browser';EngineSha256=$engine;PrivateDisplays=$false;CollectMemory=$true;CollectLifetimePeaks=$true},
+  @{Linux=$true;FixtureCase='library-paired-browser';EngineSha256=$engine;PrivateDisplays=$true;CollectMemory=$false;CollectLifetimePeaks=$true},
+  @{Linux=$true;FixtureCase='library-paired-browser';EngineSha256=$engine;PrivateDisplays=$true;CollectMemory=$true;CollectLifetimePeaks=$false})){
+  Reject {Assert-MIRLinuxLibraryServerAllocatorContext @case} '[mir5-linux-library-server-allocator-context]'
+}
+foreach($actor in @('server-initial','server-restart','client-initial-en','client-initial-de','client-restart-en','client-restart-de')){
+  $start=[Diagnostics.ProcessStartInfo]::new()
+  $start.Environment.Clear()
+  $start.Environment['EXISTING']='stock'
+  Set-MIRLinuxLibraryServerAllocatorEnvironment -Descriptor $binding -Actor $actor -Environment $start.Environment
+  if($start.Environment['EXISTING']-cne'stock'){throw 'stock environment changed'}
+  if($actor.StartsWith('server-')){
+    if($start.Environment['LD_PRELOAD']-cne$binding.path-or$start.Environment.Count-ne2){throw 'server control differs'}
+  }elseif($start.Environment.ContainsKey('LD_PRELOAD')-or$start.Environment.Count-ne1){throw 'client gained loader control'}
+}
+foreach($actor in @('helper','observer','server-extra','client-rejoin-en')){
+  Reject {Set-MIRLinuxLibraryServerAllocatorEnvironment -Descriptor $binding -Actor $actor -Environment @{}} '[mir5-linux-library-server-allocator-actor]'
+}
+foreach($variable in ('LD_PRELOAD','MALLOC_CONF','GLIBC_TUNABLES')){
+  $envs=@{$variable='foreign'}
+  Reject {Set-MIRLinuxLibraryServerAllocatorEnvironment -Descriptor $binding -Actor 'client-initial-en' -Environment $envs} '[mir5-linux-library-server-allocator-inherited-environment]'
+  Reject {Set-MIRLinuxLibraryServerAllocatorEnvironment -Descriptor $binding -Actor 'server-initial' -Environment $envs} '[mir5-linux-library-server-allocator-inherited-environment]'
+}
+"""
+        result = subprocess.run(["pwsh", "-NoProfile", "-Command", script], cwd=ROOT,
+                                env=dict(os.environ, MIR_TEST_ALLOCATOR_HELPER=str(ROOT / "tools/lib/validation/LinuxLibraryServerAllocator.ps1")),
+                                text=True, capture_output=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        wrapper = (ROOT / "tools/Invoke-MultiplayerFixture.ps1").read_text()
+        session = (ROOT / "tools/Invoke-MultiplayerSession.ps1").read_text()
+        self.assertIn("$spec.linux_server_allocator=$linuxServerAllocatorBinding", wrapper)
+        self.assertIn("if($useSessionStorage -or $null-ne$linuxServerAllocatorBinding){$sessionArguments+=@('-ExpectedSpecSha256'", wrapper)
+        self.assertIn("Get-MIRLinuxLibraryServerAllocatorBinding -Descriptor $spec.linux_server_allocator", session)
+        # Only Start-Native owns the optional peer environment injection.
+        body = session.split("function Start-Native(", 1)[1].split("function Read-DisplayReady(", 1)[0]
+        self.assertEqual(1, session.count("Set-MIRLinuxLibraryServerAllocatorEnvironment"))
+        self.assertIn("if($null-ne$linuxServerAllocatorBinding)", body)
+        self.assertLess(body.index("Set-MIRLinuxLibraryServerAllocatorEnvironment"), body.index("$process.Start()"))
+
     def test_559_linux_campaign_gate_reads_real_marker_timing_and_schedule_functions(self):
         # Static PowerShell AST extraction executes only the pure controller
         # functions. No library, engine, process, output or lease is opened.

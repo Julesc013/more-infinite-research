@@ -1,9 +1,11 @@
 """Owned Linux Library session affinity audit; no unrelated process is modified."""
 import argparse
+import hashlib
 import json
 import os
 import re
 from pathlib import Path
+from stat import S_ISREG
 import time
 
 ROLES = {"server": (1, 5), "client-en": (2, 6), "client-de": (3, 7)}
@@ -41,6 +43,49 @@ def joined_role(role, own_body, server_body):
     if role == "server":
         return JOIN in own_body
     return re.search(re.escape(JOIN + CLIENT_NAMES[role]) + rb" [0-9]+(?:\r?\n|$)", server_body) is not None
+
+
+def allocator_file(path, digest, size):
+    """Bind the actual ordinary allocator body, not just its loader name."""
+    if not (path.is_absolute() and path.resolve(strict=True) == path):
+        raise RuntimeError("allocator path identity differs")
+    before = path.lstat()
+    with path.open("rb") as stream:
+        actual = hashlib.file_digest(stream, "sha256").hexdigest().upper()
+    after = path.lstat()
+    fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
+    if (not S_ISREG(before.st_mode) or before.st_size != size or actual != digest or
+            any(getattr(before, field) != getattr(after, field) for field in fields)):
+        raise RuntimeError("allocator body identity differs")
+    return {"path": str(path), "sha256": actual, "bytes": size,
+            "device": [os.major(before.st_dev), os.minor(before.st_dev)], "inode": before.st_ino}
+
+
+def allocator_maps(body, binding, role):
+    """Check exact file-backed mappings for each real measured actor."""
+    if not body:
+        raise ProcessLookupError("owned process mappings disappeared")
+    found = []
+    for line in body.splitlines():
+        parts = line.split(None, 5)
+        if len(parts) != 6:
+            continue
+        address, perms, offset, device, inode, path = parts
+        device = [int(value, 16) for value in device.split(":")]
+        inode = int(inode)
+        same_file = device == binding["device"] and inode == binding["inode"]
+        jemalloc = Path(path.removesuffix(" (deleted)")).name.startswith("libjemalloc.so")
+        if same_file or jemalloc:
+            if path != binding["path"] or not same_file:
+                raise RuntimeError("unadmitted allocator mapping")
+            found.append({"address": address, "perms": perms, "offset": offset,
+                          "device": device, "inode": inode, "path": path})
+    if role == "server":
+        if not found or not any("x" in item["perms"] for item in found):
+            raise RuntimeError("server is missing the pinned executable allocator mapping")
+    elif found:
+        raise RuntimeError("stock client has the server allocator mapped")
+    return found
 
 
 def stat(pid):
@@ -137,6 +182,12 @@ def monitor(args):
     engine = args.engine.resolve(strict=True)
     if os.sched_getaffinity(0) != {0, 4}:
         raise RuntimeError("controller CPU placement differs")
+    allocator = None
+    pins = (args.server_allocator, args.allocator_sha256, args.allocator_bytes)
+    if any(value is not None for value in pins):
+        if not all(value is not None for value in pins):
+            raise RuntimeError("incomplete server allocator pin")
+        allocator = allocator_file(*pins)
     for a, b in ROLES.values():
         core = Path(f"/sys/devices/system/cpu/cpu{a}/topology/thread_siblings_list")
         if set(core.read_text().strip().split(",")) != {str(a), str(b)}:
@@ -193,6 +244,8 @@ def monitor(args):
                 # requiring live masks only after the real terminal actor
                 # marker and all expected profiler brackets have been observed.
                 if row["markers"] == expected and observed == expected and closure in STAGE.findall(log_bytes):
+                    if allocator is not None:
+                        row["allocator_at_close"] = allocator_maps(child.joinpath("maps").read_text(), allocator, role)
                     row["closed"] = True
                     continue
                 server_log = session / "server" / "factorio-current.log"
@@ -210,6 +263,8 @@ def monitor(args):
                     current = {"time_ns": time.monotonic_ns(), "threads": masks,
                                "scheduler": {tid: (PROC / str(pid) / "task" / tid / "schedstat").read_text().split()
                                              for tid, data in masks.items() if data["name"] == "GameUpdate"}}
+                    if allocator is not None:
+                        current["allocator_mapping"] = allocator_maps(child.joinpath("maps").read_text(), allocator, role)
                     if observed > row["markers"]:
                         if previous is None or current["time_ns"] - previous["time_ns"] > 1_000_000_000 or observed != row["markers"] + 1:
                             raise RuntimeError("profile marker lacks one timely complete live isolation bracket")
@@ -255,9 +310,20 @@ def monitor(args):
               all(r["first"] and r["last"] and r["closed"] and
                   r["markers"] == (3 if r["phase"] == "initial" else 1) and
                   r["last"]["time_ns"] > r["first"]["time_ns"] for r in rows.values()))
+    if allocator is not None:
+        if allocator_file(*pins) != allocator:
+            errors.add("server allocator file changed during the measured session")
+            passed = False
+        # Each timing bracket, including the first pre-marker readback, must
+        # contain its actual live mapping disposition, not an environment claim.
+        if not all("allocator_mapping" in point for r in rows.values()
+                   for interval in r["brackets"] for point in (interval["pre"], interval["post"])):
+            errors.add("missing live allocator mapping bracket")
+            passed = False
     with args.result.open("x", encoding="utf8") as stream:
         json.dump({"status": "passed" if passed else "failed", "rows": list(rows.values()),
                    "errors": sorted(errors), "roles": ROLES, "update_pool": UPDATE_POOL,
+                   "server_allocator": allocator,
                    "placement_scope": "whole native update pool per isolated role logical CPU; no individual executing-TID claim"}, stream, indent=2)
     return 0 if passed else 1
 
@@ -265,6 +331,9 @@ def monitor(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--owner", type=int, required=True)
+    parser.add_argument("--server-allocator", type=Path)
+    parser.add_argument("--allocator-sha256")
+    parser.add_argument("--allocator-bytes", type=int)
     for name in ("session", "engine", "stop", "result", "ready"):
         parser.add_argument("--" + name, type=Path, required=True)
     raise SystemExit(monitor(parser.parse_args()))

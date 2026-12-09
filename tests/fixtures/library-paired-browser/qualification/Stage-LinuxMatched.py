@@ -3,6 +3,7 @@ import argparse
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import shlex
@@ -22,11 +23,14 @@ INVENTORY_SHA = "BE22215C637847AB8A80A299C19EEC52388DF00995A2BB995C9BD5BECE7CE8C
 FIXED_SAVE = Path("/var/tmp/library-current-matched-gunmetal-r02/03-control-published/session/server/saves/mir5-library-paired-browser-restart.zip")
 PRIOR_INPUT = "8AF88A9A95FC8497096DC10AA8BDBFC114FF1478F49CE743551271E9F4CD50F7"
 PRIOR_OWNER = "BC8AF7C8B35937441708F94E5A1A18A3E64478A060EA5A70BAF9FE4533CABD99"
+SERVER_ALLOCATOR = {"path": "/usr/lib/x86_64-linux-gnu/libjemalloc.so.2",
+                    "sha256": "51952FFE97354B56197C9B765582023D435CFBE1930B0C03B778BDB5FAA1FFF5",
+                    "bytes": 843416}
 RESERVE = 3 * 2**30
 STAGE_PEAK = 64 * 2**20
 TERMINAL_PEAK = 64 * 2**20
 RETAINED_CASE_PEAK = 64 * 2**20
-JOB = "mir559-f200-library-matched-jules-r02"
+JOB = "mir559-f200-library-matched-jules-r03"
 SPOOL = Path.home() / ".local/state/mir/cap523-native-dispatch-spool-r01/state"
 
 
@@ -70,9 +74,13 @@ def controller(body):
     body = replace_once(body, "  checkout = $repo", "  checkout = $packet.display_checkout")
     body = replace_once(body, ". $packet.archive_helpers.path", """. $packet.archive_helpers.path
 . (Join-Path $repo 'tools/lib/compatibility/NativeArchiveLease.ps1')
+Assert-Pair ($packet.server_allocator_helper.path -ceq (Join-Path $repo 'tools/lib/validation/LinuxLibraryServerAllocator.ps1')) 'allocator helper path differs'
+Require-Hash $packet.server_allocator_helper.path $packet.server_allocator_helper.sha256
+. $packet.server_allocator_helper.path
 Require-Hash $packet.calibration_restart.path $packet.calibration_restart.sha256
 Require-Hash $packet.placement.path $packet.placement.sha256
 Require-Hash $packet.candidate_inventory.path $packet.candidate_inventory.sha256
+$allocator=Get-MIRLinuxLibraryServerAllocatorBinding -Descriptor $packet.server_allocator -FixtureCase library-paired-browser -EngineSha256 $packet.engine_sha256 -PrivateDisplays $true -CollectMemory $true -CollectLifetimePeaks $true
 Assert-Pair ($env:LP_NUM_THREADS -ceq '1') 'one software-renderer worker required'""")
     body = replace_once(body, "if ($CheckOnly) {\n", """if ($CheckOnly) {
   foreach ($arm in @('published','candidate')) {
@@ -94,12 +102,13 @@ Assert-Pair ($env:LP_NUM_THREADS -ceq '1') 'one software-renderer worker require
       $arguments.CalibrationRestartSave=$packet.calibration_restart.path
       $arguments.CalibrationRestartSha256=$packet.calibration_restart.sha256
     }
+    $arguments.LinuxServerAllocator=$allocator
     $placementRoot=Join-Path $executionRoot $case.id
     $null=New-Item -ItemType Directory -Path $placementRoot
     $stop=Join-Path $placementRoot 'stop'
     $ready=Join-Path $placementRoot 'ready'
     $placement=Join-Path $placementRoot 'placement.json'
-    $monitor=Start-Process -FilePath $packet.python -ArgumentList @('-B',$packet.placement.path,'--owner',[string]$PID,'--session',(Join-Path $packet.data "$($case.id)/session"),'--engine',$packet.engine,'--stop',$stop,'--ready',$ready,'--result',$placement) -PassThru
+    $monitor=Start-Process -FilePath $packet.python -ArgumentList @('-B',$packet.placement.path,'--owner',[string]$PID,'--session',(Join-Path $packet.data "$($case.id)/session"),'--engine',$packet.engine,'--stop',$stop,'--ready',$ready,'--result',$placement,'--server-allocator',$allocator.path,'--allocator-sha256',$allocator.sha256,'--allocator-bytes',[string]$allocator.bytes) -PassThru
     try {
       $deadline=[DateTime]::UtcNow.AddSeconds(10)
       while (-not (Test-Path -LiteralPath $ready)) {
@@ -111,7 +120,7 @@ Assert-Pair ($env:LP_NUM_THREADS -ceq '1') 'one software-renderer worker require
       [IO.File]::WriteAllText($stop,'stop')
       Assert-Pair ($monitor.WaitForExit(10000)) 'placement watcher did not close'
     }
-    Assert-Pair ($monitor.ExitCode -eq 0 -and (Get-Content -LiteralPath $placement -Raw | ConvertFrom-Json).status -ceq 'passed') 'actual GameUpdate placement gate failed'""")
+    Assert-Pair ($monitor.ExitCode -eq 0 -and (Get-Content -LiteralPath $placement -Raw | ConvertFrom-Json).status -ceq 'passed') 'actual GameUpdate placement/allocator gate failed'""")
     body = replace_once(body, "    $session = Join-Path $packet.data \"$($case.id)/session\"", '''    # Each completed case remains available for independent scoring. Account for
     # its actual retained allocation before allowing the next full native case.
     $retention=@(); [int64]$retainedBytes=0
@@ -238,6 +247,11 @@ def main():
         path = packet[key]["path"] if key == "published" else packet[key]
         check(path, expected)
     check(CANDIDATE_PATH, CANDIDATE)
+    allocator_path = Path(SERVER_ALLOCATOR["path"])
+    require(allocator_path.resolve(strict=True) == allocator_path and
+            pin(allocator_path) == SERVER_ALLOCATOR, "admitted server allocator differs")
+    require(not any(os.environ.get(name) for name in ("LD_PRELOAD", "MALLOC_CONF", "GLIBC_TUNABLES")),
+            "inherited allocator control would change the declared cohort")
     check(INVENTORY, INVENTORY_SHA)
     inventory = json.loads(INVENTORY.read_bytes())
     require(inventory["source"]["commit"] == SOURCE and inventory["source"]["source_tree"] == TREE and inventory["release"]["tag"] == "v5.0.59", "frozen inventory/source relation differs")
@@ -300,6 +314,8 @@ def main():
     packet["display_checkout"] = str(stage)
     packet["calibration_restart"] = pin(FIXED_SAVE)
     packet["renderer_threads"] = 1
+    packet["server_allocator"] = SERVER_ALLOCATOR
+    packet["server_allocator_helper"] = pin(repo / "tools/lib/validation/LinuxLibraryServerAllocator.ps1")
     packet["placement"] = pin(repo / "tests/fixtures/library-paired-browser/qualification/Observe-LinuxPlacement.py")
     packet["display_cli"] = str(repo / "tools/Invoke-LibraryLinuxDisplay.py")
     packet["display_cli_sha256"] = sha(packet["display_cli"])
@@ -343,10 +359,13 @@ def main():
         "account": "jules", "controller_cpus": [0, 4], "actor_cpus": {"server": [1, 5], "client-en": [2, 6], "client-de": [3, 7]},
         "native_update_pool": {"server": 1, "client-en": 10, "client-de": 10},
         "client_startup_cpus": list(range(8)),
+        "server_allocator": SERVER_ALLOCATOR,
+        "server_allocator_helper": packet["server_allocator_helper"],
+        "allocator_scope": "server-initial and server-restart only; stock client and helper environments",
         "renderer_threads": 1, "exclusive": True, "native": False,
     })
     q = shlex.quote
-    hashes = "\n".join(item["sha256"] + "  " + item["path"] for item in (policy, controller_pin, packet_pin, pin(exit_reader)))
+    hashes = "\n".join(item["sha256"] + "  " + item["path"] for item in (policy, controller_pin, packet_pin, pin(exit_reader), SERVER_ALLOCATOR, packet["server_allocator_helper"]))
     launch = """#!/usr/bin/bash
 set -euo pipefail
 test "$(id -un)" = jules
