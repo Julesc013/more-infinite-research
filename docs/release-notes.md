@@ -12,7 +12,7 @@ source_of_truth_for:
   - mir-559-release-notes
 ---
 
-MIR 5.0.59 is a maintenance release for the MIR 5.0 foundation. It focuses on safe continuation of already earned and paid research and clearer recovery guidance.
+MIR 5.0.59 is the designated final planned stable release of the MIR 5.0 foundation. It focuses on safe continuation of already earned and paid research and clearer recovery guidance.
 
 ## Changes since 5.0.58
 
