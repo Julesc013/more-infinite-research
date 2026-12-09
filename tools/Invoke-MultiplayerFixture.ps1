@@ -27,6 +27,9 @@ param(
   # plans.  This wrapper does not own global host-idle/campaign admission or
   # create a second governor; the governed session owns their lifetime.
   [Parameter(ParameterSetName='Run')][System.Collections.IDictionary]$LinuxPrivateDisplays,
+  # Fixed pinned allocator measurement control. Its exact descriptor scope
+  # selects server-only R04 or the separately bound all-six native launch.
+  [Parameter(ParameterSetName='Run')][System.Collections.IDictionary]$LinuxServerAllocator,
   # Bind the two sequential stages to separate write roots and budgets.
   [Parameter(ParameterSetName='Run')][string]$LinuxSessionStoragePlanPath,
   [Parameter(ParameterSetName='Run')][ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$LinuxSessionStoragePlanSha256,
@@ -42,8 +45,13 @@ $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 $repo=(Resolve-Path -LiteralPath $RepoRoot).Path
 . (Join-Path $repo 'tools/lib/validation/DirectLibraryStartupMeasurement.ps1')
+. (Join-Path $repo 'tools/lib/validation/LinuxLibraryServerAllocator.ps1')
 function Assert-Session([bool]$Condition,[string]$Message) {
   if(-not $Condition){throw "[mir5-multiplayer-fixture] $Message"}
+}
+$linuxServerAllocatorBinding=$null
+if($PSBoundParameters.ContainsKey('LinuxServerAllocator')){
+  Assert-Session ($null-ne$LinuxServerAllocator-and$IsLinux-and$FixtureCase-ceq'library-paired-browser'-and$null-ne$LinuxPrivateDisplays-and$CollectProcessMemoryObservations-and$CollectProcessLifetimePeaks-and-not$StandaloneIdentityDiscovery-and-not$ComposeOnly) 'allocator control requires the exact Linux paired Library run'
 }
 $useSessionStorage=$LinuxSessionStoragePlanPath -or $LinuxSessionStoragePlanSha256
 $usePreparationStorage=$LinuxPreparationStoragePlanPath -or $LinuxPreparationStoragePlanSha256
@@ -1150,6 +1158,10 @@ $spaceAgeLibrary=($target.PSObject.Properties['space_age_library'] -and $target.
 $privateCreditChecks=($target.PSObject.Properties['private_credit_checks'] -and $target.private_credit_checks -eq $true)
 $positivePrivateStateChecks=($target.PSObject.Properties['positive_private_state_checks'] -and $target.positive_private_state_checks -eq $true)
 $usesLinuxPrivateDisplays=($target.PSObject.Properties['linux_private_displays'] -and $target.linux_private_displays -eq $true)
+if($PSBoundParameters.ContainsKey('LinuxServerAllocator')){
+  Assert-Session ($target.target-ceq'f200'-and$usesLinuxPrivateDisplays) 'allocator control differs from the exact Linux F200 paired target'
+  $linuxServerAllocatorBinding=Get-MIRLinuxLibraryServerAllocatorBinding -Descriptor $LinuxServerAllocator -FixtureCase $FixtureCase -EngineSha256 $target.engine_sha256 -PrivateDisplays $usesLinuxPrivateDisplays -CollectMemory $CollectProcessMemoryObservations -CollectLifetimePeaks $CollectProcessLifetimePeaks
+}
 if($usesLinuxPrivateDisplays){
   Assert-Session ($LinuxPrivateDisplays -is [System.Collections.IDictionary]) 'current Linux Library selection requires two bound private-display plans'
   Assert-Session ($LinuxPrivateDisplays.Keys.Count -eq 6 -and $LinuxPrivateDisplays.Contains('python') -and $LinuxPrivateDisplays.Contains('display_cli') -and $LinuxPrivateDisplays.Contains('display_cli_sha256') -and $LinuxPrivateDisplays.Contains('display_module_sha256') -and $LinuxPrivateDisplays.Contains('checkout') -and $LinuxPrivateDisplays.Contains('roles')) 'current Linux private-display plan shape differs'
@@ -1280,6 +1292,7 @@ $record=[ordered]@{
   standalone_f210=if($standaloneF210){[ordered]@{library_source_revision=$(if($standaloneLibraryFixture.PSObject.Properties['source_revision']){[string]$standaloneLibraryFixture.source_revision}else{$null});fixture_source=$standaloneLibraryFixture.source;fixture_canonical_source=$standaloneLibraryFixture.canonical_source;fixture_members=$standaloneLibraryFixture.members;fixture_source_metadata=$standaloneLibraryFixture.source_metadata;fixture_excluded_canonical_members=$standaloneLibraryFixture.excluded_canonical_members;observer_source_revision=$standaloneObserver.source_revision;observer_source=$standaloneObserver.source;observer_canonical_source=$standaloneObserver.canonical_source;observer_archive_sha256=$standaloneObserver.sha256;observer_members=$standaloneObserver.members;observer_alternate_metadata=$standaloneObserver.alternate_metadata;api_consumer_source_revision=$apiConsumerSourceRevision;private_credit_checks=$privateCreditChecks;steam_identity=$false}}else{$null}
   harness_sha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash
 }
+if($null-ne$linuxServerAllocatorBinding){$record.linux_server_allocator=$linuxServerAllocatorBinding}
 if($useSessionStorage){$record.linux_write_storage=$resources.policy.linux_write_storage}
 try {
   if($null-eq$resources){$resources=New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot (Join-Path $output 'session') -ExpectedPeakMemoryMiB $SessionExpectedPeakMemoryMiB -MaxNewOutputMiB 512 -UseExactOutputRoot}
@@ -1334,6 +1347,7 @@ try {
     $spec.process_memory_observations=$true
   }
   if($CollectProcessLifetimePeaks){$spec.process_memory_lifetime_peaks=$true}
+  if($null-ne$linuxServerAllocatorBinding){$spec.linux_server_allocator=$linuxServerAllocatorBinding}
   $specRoot=$resources.root
   if($useSessionStorage){
     $spec.linux_write_storage=[ordered]@{
@@ -1348,7 +1362,7 @@ try {
   $record.session_spec_sha256=(Get-FileHash -LiteralPath $specPath).Hash
   $pwsh=(Get-Command pwsh -ErrorAction Stop).Source
   $sessionArguments=@('-NoLogo','-NoProfile','-File',(Join-Path $PSScriptRoot 'Invoke-MultiplayerSession.ps1'),'-SpecPath',$specPath)
-  if($useSessionStorage){$sessionArguments+=@('-ExpectedSpecSha256',$record.session_spec_sha256)}
+  if($useSessionStorage -or $null-ne$linuxServerAllocatorBinding){$sessionArguments+=@('-ExpectedSpecSha256',$record.session_spec_sha256)}
   # Every display leaf has a hard 900-second maximum.  The containing session
   # cannot outlive that bound on the Linux route, including its teardown.
   $processArguments=@{Context=$resources;FilePath=$pwsh;Arguments=$sessionArguments;TimeoutSeconds=$(if($StandaloneIdentityDiscovery){220}elseif($usesLinuxPrivateDisplays){900}else{1000})}
@@ -1356,6 +1370,11 @@ try {
   $record.process=Invoke-MIRNativeProbeProcess @processArguments
   $session=Get-Content -LiteralPath (Join-Path $resources.root 'session.json') -Raw|ConvertFrom-Json
   Assert-Session ($session.status -ceq $(if($StandaloneIdentityDiscovery){'passed-private-standalone-identity-discovery'}else{'passed-private-two-client-session'})) 'native client session did not pass'
+  if($null-ne$linuxServerAllocatorBinding){
+    Assert-Session ($null-ne$session.PSObject.Properties['linux_server_allocator']) 'allocated session receipt is absent'
+    $actualAllocator=$session.linux_server_allocator
+    Assert-Session ($actualAllocator.path-ceq$linuxServerAllocatorBinding.path-and$actualAllocator.sha256-ceq$linuxServerAllocatorBinding.sha256-and$actualAllocator.bytes-eq$linuxServerAllocatorBinding.bytes) 'allocated session receipt differs'
+  }
   $record.session=$session
   $record.status=$(if($StandaloneIdentityDiscovery){'passed-private-standalone-identity-discovery-fixture'}else{'passed-private-two-client-fixture'})
 } catch {

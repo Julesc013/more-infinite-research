@@ -325,6 +325,7 @@ class F110F200RunnerControls(unittest.TestCase):
           },$true))
           $versionSelection=@($ast.FindAll({param($n)
             $n -is [Management.Automation.Language.IfStatementAst] -and
+            $n.Clauses[0].Item1.Extent.Text -ceq '$publishedF100Forward' -and
             $n.Clauses[0].Item2.Extent.Text.Contains('$historicalProcessVersion=')
           },$true))
           if($processSelection.Count -ne 1 -or $versionSelection.Count -ne 1){throw 'ambiguous F110 process routing'}

@@ -1,1 +1,1 @@
-{"name":"mir-fixture-mir5-scripted-effects-space-age-removal","version":"0.1.5","title":"Private Space Age removal contribution witness","author":"MIR maintainers","factorio_version":"2.0","dependencies":["base = 2.0.77","? space-age = 2.0.77","more-infinite-research >= 5.0.20047"]}
+{"name":"mir-fixture-mir5-scripted-effects-space-age-removal","version":"0.1.9","title":"Private Space Age removal contribution witness","author":"MIR maintainers","factorio_version":"2.0","dependencies":["base = 2.0.77","? space-age = 2.0.77","more-infinite-research >= 5.0.20058"]}

@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "kind": "stable-anchor-upgrade",
+  "stage": "source",
+  "target": "f110",
+  "factorio_line": "1.1",
+  "engine": {
+    "version": "1.1.110",
+    "sha256": "5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104"
+  },
+  "settings_mode": "Defaults",
+  "mods": [
+    {
+      "name": "base",
+      "version": "1.1.110",
+      "enabled": true
+    },
+    {
+      "name": "more-infinite-research",
+      "version": "5.0.11058",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-stable-anchor-upgrade",
+      "version": "0.3.0",
+      "enabled": true
+    }
+  ],
+  "archive_sha256": {
+    "more-infinite-research_5.0.11058.zip": "9E5A176AEC521481B4B0CF1653225F58C3EB70C20BB2D62FC15489C5561B4797"
+  },
+  "scope": "Actual published 5.0.58 source F110 Bind actual fixture archive hash; preparation only, no native result."
+}

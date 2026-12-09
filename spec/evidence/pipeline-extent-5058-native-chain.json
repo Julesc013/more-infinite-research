@@ -1,0 +1,372 @@
+{
+  "schema": 1,
+  "kind": "MIRPublished5058PipelineExtentNativeChainV1",
+  "status": "passed-four-physical-arms-and-two-native-zero-validity-arms",
+  "source_release": "v5.0.58",
+  "player_tree": "3d54930147743774fb78873898c1ed607c9f857a",
+  "date_local": "2026-12-09",
+  "fixture_path": "tests/fixtures/pipeline-extent-native",
+  "scope": "Exact Base-only modern physical FLUID-01 default/experimental setting with native mixed limiting tank, connected pipeline, real upstream water and consumer recipe production; separate zero native validity is not physical zero meaning. No player change or arbitrary modpack/UI claim.",
+  "r01": {
+    "request": "mir558-pipeline-physical-jules-r01",
+    "fixture_commit": "3d0aa6de8da47b4240a1d243842b249ab0be7722",
+    "runner_commit": "9e1ac4846b439ce887bc59e9d46b483e569320cd",
+    "controller_sha256": "278D9B7A9D768C36EF208BF8C9EB621E6AA90EB827D7874658B124B2645A245C",
+    "packet_sha256": "A7BECCCA3F2322A613007FD2E8C38AEC40726B6CB22ADFFD482354B4DFD55B6D",
+    "policy_sha256": "A5E0941279434BDEE2D4F44539224B1FE13203D15094DD1126F9825627274F07",
+    "result_sha256": "01B2CBB55F0C643B2E7A9757A7BF6D7628DC19D21312390CCFA0EFE8DB6A2CB7",
+    "terminal_sha256": "F370189329C77CF599480DDD64ECB2FAFD06591878C316DBBA8DB21E80036D6D",
+    "terminal": "failed due to fixture-only F210 actor setter; two F200 arms independently passed, F210 experimental unstarted",
+    "invocation": "c3d9385e47e944b18276798bffa92a2c",
+    "verified_pins": 52,
+    "f200": {
+      "engine": "2.0.77",
+      "engine_sha256": "C9AC91D318BDBCCE5AFAAC30D48F4B71DC38AF257712A5D4D4C4FEB625737198",
+      "package_sha256": "CBA44848811453E9D38B21BA41A99DD1CF895E518FF407C1CCA344EDE263903E",
+      "observer_sha256": "723D1E7721449FC26040E5E6629416767BDC20AD79CF8723115846DB662A1F87",
+      "shared_physical": {
+        "initial_extents": [
+          4.77734375,
+          13.77734375,
+          19.77734375
+        ],
+        "final_medium_long_extents": [
+          13.9765625,
+          19.9765625
+        ],
+        "downstream_segments": [
+          2,
+          4,
+          6
+        ],
+        "separate_supply_segments": [
+          1,
+          3,
+          5
+        ],
+        "blocked_endpoints_and_limiter_status": 65,
+        "blocked_supply_water": 4600,
+        "final_status": 1,
+        "final_water_at_consumer": 2,
+        "completion_tick": 1200
+      },
+      "arms": [
+        {
+          "name": "f200-default",
+          "setting": 100,
+          "fixture_version": "0.1.0",
+          "fixture_sha256": "5028EB58EA5081881226F0DE1ECDBCCAE79A3BA4BF01DD62C181082E601807A2",
+          "profile_sha256": "FCD7FF6468960A8E8C8E85DA51D9F995EF3DEC01413220E82C5CC718B27864EB",
+          "result_sha256": "48E1F3CC7D3B35952FC4A813CCCB4175F53D0D4A72DEFA9F800E259F79A4CFFF",
+          "save_sha256": "D79038B309B4C88F54A98A55DEB16162C7427079AE5553D5528AE42BC06574F7",
+          "save_bytes": 491421,
+          "actual_data": {
+            "utility": 32,
+            "implicit_pipe": "omitted/native32",
+            "tank": 12,
+            "machine": 24,
+            "pump_supply": 64
+          },
+          "initial_blocked": [
+            false,
+            true,
+            true
+          ],
+          "initial_gears": [
+            98,
+            0,
+            0
+          ],
+          "initial_consumer_water": [
+            2,
+            0,
+            0
+          ],
+          "recovered_gears": [
+            100,
+            99,
+            99
+          ],
+          "cold_loads": 2
+        },
+        {
+          "name": "f200-experimental",
+          "setting": 150,
+          "fixture_version": "0.1.1",
+          "fixture_sha256": "EF934E220B821D0E8A268A02076F7FADD44870FD5CEA15386C66371F3FE56E7B",
+          "profile_sha256": "22D2B2FFF18F7FE3735E9463D41AA1B5EE76595A134072179A63237625974071",
+          "result_sha256": "24E78AE9B280E26FF8885FA3CEDB49ED86B61763A898513C3AA43903ADFA651C",
+          "save_sha256": "3568E34F5BEF5E40A0E27BA4097D8A49D48A414ED1D9F49B16CC3F17704E1946",
+          "save_bytes": 631456,
+          "actual_data": {
+            "utility": 32,
+            "implicit_pipe": 48,
+            "tank": 18,
+            "machine": 36,
+            "pump_supply": 96
+          },
+          "initial_blocked": [
+            false,
+            false,
+            true
+          ],
+          "initial_gears": [
+            98,
+            98,
+            0
+          ],
+          "initial_consumer_water": [
+            2,
+            2,
+            0
+          ],
+          "recovered_gears": [
+            100,
+            100,
+            99
+          ],
+          "cold_loads": 2
+        }
+      ]
+    },
+    "f210_adverse": {
+      "engine": "2.1.24",
+      "engine_sha256": "062277B9D91F5DF9E655A77E6A94EC0208E668ECFC1C4424EE1B12C9AAAB2DCF",
+      "package_sha256": "15BE14DCF6BF19A123CC5A663E99D3AF1D8F5AAACD3CEB46A05CA92B8879C7E2",
+      "fixture_version": "0.1.0",
+      "fixture_sha256": "6DB21EAA0F96C1B3C07000D063976BFEBFD3CE6327ED976D156567839138CCA6",
+      "profile_sha256": "9A9762F8248AF5D1B2D9480A2FF57337BA18D72123816A582AC53FC9725D8FA4",
+      "native_result_sha256": "A332DD3385AE87B960DF863E6EFE9E41984025D3E6C8AEBB2F3A7A1344D47F22",
+      "seed_sha256": "841295C1AA88F5B814F87719B2D3FE3DA4993CC8ED43596D189144AAA30A6BD1",
+      "seed_bytes": 915098,
+      "diagnostic_log_sha256": "1A1E01F239F6A8131EECE512A9C443791970D410D3B63AC1B4340CAEB18D8E6A",
+      "create_exit": 0,
+      "production_exit": 255,
+      "native_tick": 1200,
+      "diagnostic": "fixture control.lua:213 LuaEntity::active is read only",
+      "actual_data": "default exact literal utility32 implicit nil tank12 consumer24 supply64 and actual selected roster; no completed physical marker/save/cold",
+      "classification": "fixture-only F210 setter, not a current product failure; no inferred physical pass"
+    },
+    "custody": {
+      "archive": "/mnt/files/mir5-native/mir558-pipeline-physical-jules-r01/adverse-mir558-pipeline-physical-jules-r01.zip",
+      "sha256": "A117309C95ADFC5DA359F61D0F8D223A8AA2FB073DB241BED87F4CDD67616992",
+      "bytes": 3314256,
+      "manifest_sha256": "59F3CF6019E9AFD657EABC5B91D58B350283F599F14ABE81E23280C7D682338B",
+      "rehash_files": 111,
+      "canonical_package_refs": 2,
+      "cleanup_receipt_sha256": "3564888D41A8E6648A51CA38C3F698CE6EEE174B61874C1E7A5A5ED2D10F477B",
+      "removed_logical_bytes": 7317639,
+      "home_measured_free_delta": 7700480,
+      "external_retained_logical_bytes": 3317266,
+      "external_measured_allocated_delta": 3670016
+    },
+    "library_restored": true
+  },
+  "r02": {
+    "request": "mir558-pipeline-physical-f210-jules-r02",
+    "fixture_commit": "7edc23398c85335e0034a77548f29433ab649025",
+    "packet_sha256": "C7193619FF053757232E34D2EE30C56D318113D38C79217B6154AA24A766D34D",
+    "policy_sha256": "4A551C8FAE69461699B847520ED106F58962A1D9245E93C2F7CC4A06D1D33893",
+    "scope": "Only F210 two fresh arms, same exact package/engine/settings/geometry/independent oracles; actual documented mutable disabled_by_script instead of read-only active, private fixture0.2.0/0.2.1. Preserve R01 actual F200 identity and failure.",
+    "held_successor_disposition": "Exact R01 adverse sealed and independently reviewed; installed dispatcher explicitly released matching held R02 snapshot under commit 7edc23398 and seal A117...; no direct state mutation or repetition of F200.",
+    "result_sha256": "C33065B1C3F0B5400CC98D63B1E425B287024401FF6866F7344800DB341389CB",
+    "terminal_sha256": "36BB721997B9370C8FF78231B6A29B4913B45D9D88A43B64BBBA65F9D5773CA1",
+    "terminal": "succeeded",
+    "invocation": "1892f156b69d40598ddbc3a018c8bbf9",
+    "verified_pins": 28,
+    "hold_sha256": "780F41DE927A307E899EF8009ABDF7C6E3507915BEE5C1DBAF43B7C8AF7871CA",
+    "held_disposition_sha256": "704FB3E3364EB06010700FFA8C07148613E6A427839154476D2CA5E03B08CA2B",
+    "f210": {
+      "engine": "2.1.24",
+      "engine_sha256": "062277B9D91F5DF9E655A77E6A94EC0208E668ECFC1C4424EE1B12C9AAAB2DCF",
+      "package_sha256": "15BE14DCF6BF19A123CC5A663E99D3AF1D8F5AAACD3CEB46A05CA92B8879C7E2",
+      "observer_sha256": "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0",
+      "shared_physical": {
+        "initial_extents": [
+          4.77734375,
+          13.77734375,
+          19.77734375
+        ],
+        "final_medium_long_extents": [
+          13.9765625,
+          19.9765625
+        ],
+        "downstream_segments": [
+          2,
+          4,
+          6
+        ],
+        "separate_supply_segments": [
+          1,
+          3,
+          5
+        ],
+        "blocked_endpoints_and_limiter_status": 71,
+        "blocked_supply_water": 4600,
+        "final_status": 1,
+        "final_water_at_consumer": 4,
+        "completion_tick": 1200
+      },
+      "arms": [
+        {
+          "name": "f210-default",
+          "setting": 100,
+          "fixture_version": "0.2.0",
+          "fixture_sha256": "1603490F32E3450A41B7B1D0A89A8FB6BC3CDCEF3E60AD6BB948529D73ECBD05",
+          "profile_sha256": "BD08373C7F2CE869CB578BA414F807325617E271CC371F98EB74020A38F7D78B",
+          "result_sha256": "BCB9C2AE8C7120129EDFBDC81F9B3FC744061B2F1C46B52F1D748A56BA3D37BD",
+          "save_sha256": "551E899A17B0724DC918CC97A28FF056D972908ABFAB957F85C2E6920B53C714",
+          "save_bytes": 885092,
+          "actual_data": {
+            "utility": 32,
+            "implicit_pipe": "omitted/native32",
+            "tank": 12,
+            "machine": 24,
+            "pump_supply": 64
+          },
+          "initial_blocked": [
+            false,
+            true,
+            true
+          ],
+          "initial_gears": [
+            95,
+            0,
+            0
+          ],
+          "initial_consumer_water": [
+            3.92284858,
+            0,
+            0
+          ],
+          "recovered_gears": [
+            100,
+            99,
+            99
+          ],
+          "cold_loads": 2
+        },
+        {
+          "name": "f210-experimental",
+          "setting": 150,
+          "fixture_version": "0.2.1",
+          "fixture_sha256": "EAA035B4262F3F9FF8131C3E7317B7D41F85D8499250EB372CB8D8B0B4F486E7",
+          "profile_sha256": "3E4F3E2E457090DDF171D9B04FE96F7837180E872B862E6BE542A4AE3AEA0115",
+          "result_sha256": "A6DF2CA86A9D8FE6398E36AD8A0F40DF8D156E2732AF715F40933DF4C7464D40",
+          "save_sha256": "D1CE7696D6B678DB3256558242D714C9DEEB11CBB29AD724C2897E5510A5D2B7",
+          "save_bytes": 958244,
+          "actual_data": {
+            "utility": 32,
+            "implicit_pipe": 48,
+            "tank": 18,
+            "machine": 36,
+            "pump_supply": 96
+          },
+          "initial_blocked": [
+            false,
+            false,
+            true
+          ],
+          "initial_gears": [
+            95,
+            95,
+            0
+          ],
+          "initial_consumer_water": [
+            3.92284858,
+            3.59331471,
+            0
+          ],
+          "recovered_gears": [
+            100,
+            100,
+            99
+          ],
+          "cold_loads": 2
+        }
+      ]
+    },
+    "library_restored": true,
+    "custody": {
+      "archive": "/mnt/files/mir5-native/mir558-pipeline-physical-f210-jules-r02/verified-mir558-pipeline-physical-f210-jules-r02.zip",
+      "sha256": "16E5D8801A146D89FA397CAAD43814A510446960DE56ABBA53B8E12673FFAEC7",
+      "bytes": 3798306,
+      "manifest_sha256": "030F02EF5B8465691DB848CEC2C33BEB84BAF57EA935EB8FD18E828DE9A54D7B",
+      "rehash_files": 78,
+      "canonical_package_refs": 1,
+      "cleanup_receipt_sha256": "144E9FA201402F4CD26A1E92717FB74409D84063278B856666D1C1264BAC47A0",
+      "removed_logical_bytes": 6201034,
+      "home_measured_free_delta": 6455296,
+      "external_retained_logical_bytes": 3801824,
+      "external_measured_allocated_delta": 4063232
+    }
+  },
+  "limitations": [
+    "Physical gear item counts are actual fluid-consuming native production via upstream pump, not scripted output or direct downstream water assignment; no general recipe/productivity or UI flow claim.",
+    "Cold markers reproduce saved full initial/final dictionaries; actual cold reobserves extent, retained output, topology, not-overextended and actor disabled. Do not claim every current water field freshly remeasured.",
+    "Experimental non100 setting retains explicit support boundary; isolated zero actual validity separate, no physical zero semantics."
+  ],
+  "zero": {
+    "request": "mir558-pipeline-zero-jules-r01",
+    "fixture_commit": "7edc23398c85335e0034a77548f29433ab649025",
+    "packet_sha256": "6D330FD14632ACDEE5E635E8DF2DFA6729791EA272BC5250BFA7DECE8D0E1ABB",
+    "policy_sha256": "27307BADD3B62894D7FF4E7B68A22B6DF07E29E19E9841C2E991095FD05233CB",
+    "result_sha256": "D5DB7066DF530E571A7C80DAE689C999DDC04EDBDA82F6439E38206AD5D0ABB1",
+    "terminal_sha256": "412B8E6BF3FDE0986DF3E005B205084FF85A2570CF7CDC7DED0B2BFD6660EE8E",
+    "terminal": "succeeded",
+    "invocation": "18383a4d23fd49b8b587bdc67ed62d2c",
+    "verified_pins": 34,
+    "fixture_version": "0.2.2",
+    "setting": 150,
+    "actual_data_both": {
+      "utility": 0,
+      "implicit_pipe": 0,
+      "explicit_pipe": 0
+    },
+    "native_marker_both": {
+      "stage": "init",
+      "status": "passed",
+      "mode": "zero",
+      "explicit_zero": true,
+      "inherited_zero": true,
+      "physical_semantics": false
+    },
+    "arms": [
+      {
+        "target": "f200",
+        "engine": "2.0.77",
+        "fixture_sha256": "C0E737E1CA97F4D0C2519F46F884D87098E60536D53275F12CEB6C2EF77BB82B",
+        "profile_sha256": "B2F3CF88947B862521154B7CA20664F7395016D16150C5CD135E7932BD35AF2C",
+        "result_sha256": "413FFE04ED5F1B29987C250198EA6CEB066ECE4CC712BBBE49045C295905AA5D",
+        "raw_create_log_sha256": "61E132DE5A650C56AEC7F1DBC08F928C028092962FB39D93B3E67F24FB9B72EF",
+        "seed_sha256": "CD05C17B904E1563856B4102A9F51E63BAB6F3AA52391F4C9373541E366474BD",
+        "seed_bytes": 483623
+      },
+      {
+        "target": "f210",
+        "engine": "2.1.24",
+        "fixture_sha256": "24D29F1A3ABA9858E853ECD711BA666F72066D75AADE6A44F3BE98632E6371C7",
+        "profile_sha256": "4216BB3BE5091B638822E39031943FC96ACBBF2BC1618177BB9A964E90EB89F2",
+        "result_sha256": "4271F24B6D3D9FBD952EBB69472D1FA9C038986B8C41C43FADF6647F3855AFFD",
+        "raw_create_log_sha256": "7236E599FC57DCE5A8C612A7D0C7C7785E7EF929807EAECE51B339640A555E4B",
+        "seed_sha256": "3F2546E5887887685BBFF7DAD57AE68262B00FE0821C9B835042190917BF1ADB",
+        "seed_bytes": 559435
+      }
+    ],
+    "native_processes": "Two native create exit0, no production or cold; exact roster, two 55-member CRC seed archives; no network/fluid/output/zero operational meaning. Actual isolated implicit and explicit zero native pipe entities placed.",
+    "library_restored": true,
+    "custody": {
+      "archive": "/mnt/files/mir5-native/mir558-pipeline-zero-jules-r01/verified-mir558-pipeline-zero-jules-r01.zip",
+      "sha256": "EFFE3F46C5D7E816D7EBE210E52D85B9651F74CDF5F71126F4B15BFCDB1EA39B",
+      "bytes": 1112164,
+      "manifest_sha256": "13468BC286FEBE1C65289B5F08059325BA32766123E45BD09ECE0FED9AF0C6D2",
+      "rehash_files": 53,
+      "canonical_package_refs": 2,
+      "cleanup_receipt_sha256": "522777D601F6C04AB010E1BEBCF37993C6D4EE844AAF7E2FDA950011E4BFDE46",
+      "removed_logical_bytes": 4250241,
+      "home_measured_free_delta": 4460544,
+      "external_retained_logical_bytes": 1115348,
+      "external_measured_allocated_delta": 1441792
+    }
+  }
+}

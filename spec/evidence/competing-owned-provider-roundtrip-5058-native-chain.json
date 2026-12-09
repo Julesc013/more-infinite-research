@@ -1,0 +1,265 @@
+{
+  "schema": 1,
+  "kind": "MIRCurrentOwnedFixedProviderRoundtripNativeChainV1",
+  "status": "passed-exact-selected-native-route",
+  "date_local": "2026-12-09",
+  "source_release": "v5.0.58",
+  "player_tree": "3d54930147743774fb78873898c1ed607c9f857a",
+  "archive": {
+    "name": "more-infinite-research_5.0.20058.zip",
+    "sha256": "CBA44848811453E9D38B21BA41A99DD1CF895E518FF407C1CCA344EDE263903E",
+    "locator": "/mnt/files/mir5-native/mir558-first-stable-freeze-r01/frozen/more-infinite-research_5.0.20058.zip"
+  },
+  "engine": {
+    "version": "2.0.77",
+    "platform": "linux64-headless",
+    "sha256": "C9AC91D318BDBCCE5AFAAC30D48F4B71DC38AF257712A5D4D4C4FEB625737198",
+    "build": 84539
+  },
+  "profile": {
+    "official_mods": [
+      "base",
+      "elevated-rails",
+      "quality",
+      "space-age"
+    ],
+    "official_version": "2.0.77",
+    "providers": [
+      {
+        "name": "plates-n-circuit-productivity",
+        "version": "0.0.2",
+        "sha256": "E7CC206A847C24E213A0E51568C5A4B00D399F21FF4E84A3A124347D0FF7119F"
+      },
+      {
+        "name": "Science_packs_productivity",
+        "version": "0.0.1",
+        "sha256": "5E77A37884000B0DEBCD690F3489C4E69EA80DA4A924498940C34FD718AF92EC"
+      },
+      {
+        "name": "bioflux-productivity",
+        "version": "0.1.0",
+        "sha256": "84B3A23218E596A4585AD405F8586E18DCA9C8B493EA77CE8EE90584C180F1AE"
+      },
+      {
+        "name": "fish-productivity",
+        "version": "1.0.0",
+        "sha256": "1B19C53C06A0BF0E9FE40C38C8755F3917B6BEECEBD3355439BD65980C45C1FB"
+      }
+    ],
+    "observer_sha256": "723D1E7721449FC26040E5E6629416767BDC20AD79CF8723115846DB662A1F87",
+    "selected_mod_count_by_phase": [
+      11,
+      11,
+      7,
+      11
+    ]
+  },
+  "inputs": {
+    "fixture_commit": "3d0aa6de8da47b4240a1d243842b249ab0be7722",
+    "fixture_path": "tests/fixtures/current-fixed-provider-roundtrip",
+    "runner_commit": "9e1ac4846b439ce887bc59e9d46b483e569320cd",
+    "controller_sha256": "278D9B7A9D768C36EF208BF8C9EB621E6AA90EB827D7874658B124B2645A245C",
+    "packet_sha256": "0F3DC8862B1F9285C38B48A638DB653B967FE57D276D3BCF1850940EBDC68FA0",
+    "policy_sha256": "092E941B5745C585146C608C50A7E409D64E5B6E9B5E7E20F02419800AB60670",
+    "launcher_sha256": "4A6310569A7F790CE9C20D813DF882AE0331ECD3AAB014324FBD8CE6995A1BB0",
+    "pins_independently_verified": 50,
+    "fixture_member_inputs_verified": 24,
+    "source": "Fresh actual .58 established-owned source; no historical .473 reconstruction. Named prerequisites, no blanket grant. Independent unchanged prototype terms checked before bounded fixture acceleration."
+  },
+  "stages": [
+    {
+      "phase": "preferred",
+      "fixture_version": "0.1.0",
+      "fixture_sha256": "E6726D3D6D63ADD49EA53329E5B4B45A2CD74823A4E9693A451E3C722DBDDD86",
+      "profile_sha256": "AB9C6223426BEE71EC2EE4D8A71BCF149F767AA6A63C42F201CA780D6C95DF97",
+      "native_result_sha256": "F80014063AB7D79457DBA9D282C054D6CD868C02C2553D608B61192C1DE786CC",
+      "input_sha256": null,
+      "successor_sha256": "64DF8AD2348429EAECFECF7E4F7847EBD47A5C6349B6855382BD4E00FD3D8540",
+      "successor_bytes": 754543,
+      "actual_mir_labs_cumulative": 2,
+      "actual_provider_labs_cumulative": 0,
+      "mir_bioflux_enabled": true,
+      "four_providers_present": true,
+      "signed_breeding_carrier_levels": [
+        1,
+        1
+      ],
+      "earned_native_effects_decimal": [
+        0.1,
+        0.1,
+        0.1,
+        0.1
+      ],
+      "native_effects_order": [
+        "bioflux",
+        "fish-breeding",
+        "biter-egg",
+        "pentapod-egg"
+      ],
+      "mir_breeding_next_level": 2,
+      "immutable_cold_loads": 2
+    },
+    {
+      "phase": "foreign",
+      "fixture_version": "0.2.0",
+      "fixture_sha256": "3809D24B480CD6FE5967EAFE9D7D90B701E5A5C28C87F112CF984B512D02AFE5",
+      "profile_sha256": "91F14D7600CB89A5CDFEA483E8EC65E0EF1AAFB6E220662F680D0EE265EC61D2",
+      "native_result_sha256": "42DC81BF6A8E817665375AAEED409AAD98FA485D80518E1A395C40DCCAFEAB42",
+      "input_sha256": "64DF8AD2348429EAECFECF7E4F7847EBD47A5C6349B6855382BD4E00FD3D8540",
+      "successor_sha256": "006E8741423CC1C5D2056896B25703B153DB27F8E3BF361EF6963C3B96D0BA90",
+      "successor_bytes": 755891,
+      "actual_mir_labs_cumulative": 3,
+      "actual_provider_labs_cumulative": 2,
+      "mir_bioflux_enabled": false,
+      "four_providers_present": true,
+      "signed_breeding_carrier_levels": [
+        2,
+        1
+      ],
+      "earned_native_effects_decimal": [
+        0.2,
+        0.2,
+        0.2,
+        0.2
+      ],
+      "native_effects_order": [
+        "bioflux",
+        "fish-breeding",
+        "biter-egg",
+        "pentapod-egg"
+      ],
+      "mir_breeding_next_level": 3,
+      "immutable_cold_loads": 2
+    },
+    {
+      "phase": "removed",
+      "fixture_version": "0.3.0",
+      "fixture_sha256": "4D2906D6ED294E96864894DA5FD68B46E99C1E538077A150DECBD4EB24C8D4E3",
+      "profile_sha256": "7E79DD6DDD40550637BAA3787397C996D97275DD810062DDEDE40A55E7BCCFFE",
+      "native_result_sha256": "2AFCE770F5BD9E221F1A8A6A3D78C81C2FAE0B77F9FD808E618287F0198786FB",
+      "input_sha256": "006E8741423CC1C5D2056896B25703B153DB27F8E3BF361EF6963C3B96D0BA90",
+      "successor_sha256": "6317DC2C3DDF849D7A094F9FADA10CC0C64DCF409AF8E21A188A2DEAFDF2CF50",
+      "successor_bytes": 755135,
+      "actual_mir_labs_cumulative": 3,
+      "actual_provider_labs_cumulative": 2,
+      "mir_bioflux_enabled": true,
+      "four_providers_present": false,
+      "signed_breeding_carrier_levels": [
+        1,
+        2
+      ],
+      "earned_native_effects_decimal": [
+        0.1,
+        0.1,
+        0.2,
+        0.2
+      ],
+      "native_effects_order": [
+        "bioflux",
+        "fish-breeding",
+        "biter-egg",
+        "pentapod-egg"
+      ],
+      "mir_breeding_next_level": 3,
+      "immutable_cold_loads": 2
+    },
+    {
+      "phase": "readded",
+      "fixture_version": "0.4.0",
+      "fixture_sha256": "98C82F4D6CF6ECA8B2F0041F5FEDD886DD5C8D73949F13646448666F98C4504C",
+      "profile_sha256": "99BE99088FCFC0D99C140246F5BC8D181F998984E4AF644D2301C9B6FBFF565E",
+      "native_result_sha256": "51AF41AF93167EAFF8F027544EA498A5630DAF0700A095FA55F87696221CB2B0",
+      "input_sha256": "6317DC2C3DDF849D7A094F9FADA10CC0C64DCF409AF8E21A188A2DEAFDF2CF50",
+      "successor_sha256": "18F0362D42DD7314293C0F48FEEFC04D573A9770FE7B95361A6A83CD6CA11536",
+      "successor_bytes": 755882,
+      "actual_mir_labs_cumulative": 3,
+      "actual_provider_labs_cumulative": 2,
+      "mir_bioflux_enabled": false,
+      "four_providers_present": true,
+      "signed_breeding_carrier_levels": [
+        2,
+        1
+      ],
+      "earned_native_effects_decimal": [
+        0.1,
+        0.1,
+        0.2,
+        0.2
+      ],
+      "native_effects_order": [
+        "bioflux",
+        "fish-breeding",
+        "biter-egg",
+        "pentapod-egg"
+      ],
+      "mir_breeding_next_level": 3,
+      "immutable_cold_loads": 2
+    }
+  ],
+  "observations": {
+    "actual_labs": 5,
+    "actual_paid_labs_scope": "Ordinary native lab at accelerated count1/energy60, exact completion and level+1, 100 whole pack items supplied and observed 100 whole items remaining (five/six/six/five/two named science packs). No assertion of measured tool-durability or whole-pack debit, ordinary nonaccelerated price or physical manufacturing.",
+    "payments": [
+      "MIR bioflux level1",
+      "MIR breeding level1",
+      "MIR breeding level2 with provider preference",
+      "provider bioflux level1",
+      "provider fish level1"
+    ],
+    "initial_baseline_zero": true,
+    "mir_bioflux_next_level": 2,
+    "mir_breeding_remains_enabled": true,
+    "retained_foreign_mir_pre_disabled": true,
+    "player_active": {
+      "name": "braking-force-1",
+      "level": 1,
+      "progress_seeded": 0.27,
+      "count": 100,
+      "energy": 1800
+    },
+    "player_follower": {
+      "name": "laser-shooting-speed-1",
+      "level": 1,
+      "saved_seeded": 0.42,
+      "count": 50,
+      "energy": 1800
+    },
+    "detached_braking_saved_seeded": 0.27,
+    "provider_native_opponent": "During foreign preference native electric-circuit L1 .27 and braking follower saved .42, basic plate pre-disabled. On removal provider-specific circuit/basic rows absent; surviving native braking promoted at progress 0 with exact saved .42 retained. Re-added provider-only rows fresh level1/0 enabled, earlier provider bonus .1 not recreated; no assertion of restored disappeared foreign state. The retained MIR native pre-disabled sentinel and unrelated player's active/parked/ordered work never change.",
+    "native_processes": 13,
+    "raw_marker_count": 12,
+    "full_cold_dictionary_equality": "All eight colds match corresponding initial witnesses other than deliberate on_load_read_only flag; exact phase roster in every native log. Four save ZIPs CRC-clean 55 members + level member, three prior input working copies byte-identical.",
+    "direct_library_restored": true,
+    "dependency_payload_bytes_copied": 0,
+    "archive_links_created": 0,
+    "archive_extractions": 0
+  },
+  "dispatch": {
+    "request_id": "mir558-f200-owned-provider-jules-r01",
+    "dispatch_id": "eff23774535a4218aa18f29ce31e02a5",
+    "invocation": "61efcbf5a66c44aab03cabaedafdfaf0",
+    "result_sha256": "0EC46018EEE39836F9D9FDF155CD79F4705A67EB26E40BA3EAEB64427E74FAE9",
+    "terminal_sha256": "674AD1554BA6D59A46704FFD1FB6FF7E355941D835996D736AB56BFA33751E5C",
+    "status": "succeeded",
+    "native_process_exit_scope": "1 natural create0, 4 completed production save/marker termination137, 8 natural cold0, no timeout, dispatcher natural0"
+  },
+  "custody": {
+    "archive": "/mnt/files/mir5-native/mir558-f200-owned-provider-jules-r01/verified-mir558-f200-owned-provider-jules-r01.zip",
+    "archive_bytes": 6250031,
+    "archive_sha256": "50FC0CD03223111D8535CC547F79A92E3861FD7AD5AE0326F33549D1D01FDC7F",
+    "manifest_sha256": "76F993C486D33901F1436E64ACC656D3BB2CF99FA0C0803E4B20B6F2077B91F5",
+    "manifest_members_rehashed": 132,
+    "canonical_external_references": 1,
+    "cleanup_receipt_sha256": "A03663C91710202E44091BC7EFA9E82A671B4954CFE06FBE8012A62E5AFCB12C",
+    "removed_logical_bytes": 9377399,
+    "home_measured_free_delta": 9854976,
+    "external_retained_logical_bytes": 6253301,
+    "external_measured_allocated_delta": 6553600,
+    "retained_dispatcher_originals_reason": "Original result/request/terminal kept for dispatcher reconciliation; exact sealed portable copies. Staged public player copy matched original frozen published bytes and was not duplicated in archive."
+  },
+  "limitations": [
+    "Exact established MIR5 current owner and four named providers on F200 only; no historical first-entry replacement, arbitrary providers, F210 or every foreign prototype restore guarantee.",
+    "Actual accelerated lab completion, not original paid durability amount or production price/timing benchmark.",
+    "Explicitly seeded queue/parked fractions are opposing preserved observations, not lab-earned claims. Provider-only disappearance retained; no inferred foreign rights."
+  ]
+}

@@ -5,12 +5,12 @@ applies_to: "MIR API1.0"
 audience: developer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-11-09
+last_reviewed: 2026-12-08
 ---
 
-# MIR API 1.0 SDK (unreleased)
+# MIR API 1.0 SDK
 
-This is developer material for the [frozen documented MIR API1.0 subset](../spec/evidence/api1-documented-subset-qualification-r01.json), with its recorded inputs and qualification limits. It is not loaded by the player package. The scoped decision reconciles both modern native boundaries, physical/save cases, actual client evidence, exact absence guards and host admission budgets; whole-product stable acceptance and final released-candidate verification remain separate. The [optional-absence native chain](../spec/evidence/api-optional-absence-chain.json) proves CreateOnly loading without MIR, without a save or gameplay claim.
+This is developer material for the [frozen documented MIR API1.0 subset](../spec/evidence/api1-documented-subset-qualification-r01.json), with its recorded inputs and qualification limits. It is not loaded by the player package. The scoped decision reconciles both modern native boundaries, physical/save cases, actual client evidence, exact absence guards and host admission budgets. The [5.0.58 first-stable review](../docs/progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance) records the released product scope. The [optional-absence native chain](../spec/evidence/api-optional-absence-chain.json) proves CreateOnly loading without MIR, without a save or gameplay claim.
 
 The [canonical draft3 qualification](../spec/evidence/api-canonical-native-chain.json) binds the restricted API to exact source `554c5af3`: F200 independent consumers pass actual effects, physical production, save and two cold reloads; F210 independent namespace consumers pass CreateOnly loading. The F200 fixture completes research with native setters, without a laboratory claim. The final aggregate records later modern N1/N2 and client applicability; this older chain keeps its original inputs and limits.
 
@@ -45,7 +45,7 @@ The snapshot exposes native `name`, `force_index`, `researched`, `level`, `enabl
 
 ## Draft target and validation limits
 
-The canonical fixtures use Factorio 2.1 metadata (`base >= 2.1.23`); each `info-f200.json` supplies the exact Factorio 2.0.77 variant while sharing the same Lua consumer. The optional-absence observer has the corresponding `info-f210.json` metadata and accepts only the exact F2002.0.77 or F2102.1.23 four-mod read-only closures. [The F200 selection](../tests/profiles/api-consumers-f200-2077.json) runs required alpha, optional late beta and the physical-production observer together. [Exact native evidence](../spec/evidence/api-consumers-f200-chain.json) at source `86a9babd4462b5967f56bcc57669c22de26474fb` proves immediate data publication, independent detached runtime queries, alpha’s native crafting bonus, 200 then 202 cables from equal 100-plate inputs, save and two cold reloads. Research in that scenario uses native setters, not labs. Joining clients, other modpacks, historical consumer targets and final released API acceptance remain separate. Use disposable test worlds while the product is incomplete.
+The canonical fixtures use Factorio 2.1 metadata (`base >= 2.1.23`); each `info-f200.json` supplies the exact Factorio 2.0.77 variant while sharing the same Lua consumer. The optional-absence observer has the corresponding `info-f210.json` metadata and accepts only the exact F2002.0.77 or F2102.1.23 four-mod read-only closures. [The F200 selection](../tests/profiles/api-consumers-f200-2077.json) runs required alpha, optional late beta and the physical-production observer together. [Exact native evidence](../spec/evidence/api-consumers-f200-chain.json) at source `86a9babd4462b5967f56bcc57669c22de26474fb` proves immediate data publication, independent detached runtime queries, alpha’s native crafting bonus, 200 then 202 cables from equal 100-plate inputs, save and two cold reloads. Research in that scenario uses native setters, not labs. The scoped qualification above records later client observations. This early fixture establishes only its listed profiles and inputs. Use disposable test worlds for companion development.
 
 Run the current host controls with the explicit private Lua 5.2 runtime input:
 

@@ -324,28 +324,30 @@ function M.read_fixed_credit_removal(event, target)
   if type(removal) ~= "table" or removal.old_version == nil or removal.new_version ~= nil then return nil end
   local active = script and script.active_mods
   if not active or active[M.preparation_mod] ~= M.fixed_removal_version then return nil end
-  local function check(ok)
-    if not ok then error("MIR fixed-credit removal preparation is stale or incompatible. Keep the original save and prepare it under the original selection.", 0) end
+  local function check(ok, reason)
+    if not ok then error("MIR fixed-credit removal preparation is stale or incompatible. Keep the original save and prepare it under the original selection. [reason=" .. reason .. "]", 0) end
   end
-  check(target.id == "f200"
-    and event.mod_startup_settings_changed == false and remote and remote.interfaces and remote.interfaces[M.preparation_mod]
-    and remote.interfaces[M.preparation_mod].checkpoint)
+  check(target.id == "f200", "wrong-target")
+  local startup_changed = event.mod_startup_settings_changed
+  check(startup_changed == false, startup_changed == true and "startup-settings-changed" or "startup-settings-unavailable")
+  check(remote and remote.interfaces and remote.interfaces[M.preparation_mod]
+    and remote.interfaces[M.preparation_mod].checkpoint, "missing-helper-interface")
   local saved = remote.call(M.preparation_mod, "checkpoint")
   check(type(saved) == "table" and getmetatable(saved) == nil and saved.schema == 1
-    and saved.purpose == M.fixed_removal_purpose and type(saved.tick) == "number"
-    and game.tick >= saved.tick and game.tick - saved.tick <= 1 and game.tick_paused == true
-    and type(saved.was_paused) == "boolean" and type(saved.forces) == "table" and getmetatable(saved.forces) == nil
-    and type(saved.source_mods) == "table" and getmetatable(saved.source_mods) == nil)
+    and saved.purpose == M.fixed_removal_purpose and type(saved.tick) == "number", "malformed-checkpoint")
+  check(game.tick >= saved.tick and game.tick - saved.tick <= 1 and game.tick_paused == true, "stale-checkpoint")
+  check(type(saved.was_paused) == "boolean" and type(saved.forces) == "table" and getmetatable(saved.forces) == nil
+    and type(saved.source_mods) == "table" and getmetatable(saved.source_mods) == nil, "malformed-checkpoint")
   local original = saved.source_mods
-  check(M.matches_fixed_removal_selection(active, original, true)
-    and active[MIR] == target.distribution_version and original[MIR] == saved.mir
-    and removal.old_version == original["space-age"])
+  check(M.matches_fixed_removal_selection(active, original, true), "selection-changed")
+  check(active[MIR] == target.distribution_version and original[MIR] == saved.mir
+    and removal.old_version == original["space-age"], "identity-changed")
   for name, row in pairs(changes) do
     local previous = name == M.preparation_mod and M.fixed_removal_version or original[name]
     check(previous ~= nil and type(row) == "table" and row.old_version == previous
-      and row.new_version == active[name])
+      and row.new_version == active[name], "unexpected-reported-change")
   end
-  check(saved.mir == active[MIR] or changes[MIR] ~= nil)
+  check(saved.mir == active[MIR] or changes[MIR] ~= nil, "missing-mir-event")
   return saved
 end
 

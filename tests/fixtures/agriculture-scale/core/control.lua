@@ -26,6 +26,7 @@ local ARMS = {
   ["candidate-defaults-mir5-547"] = {name = "candidate-defaults-mir5", version = "5.0.21047", science = PUBLISHED_SCIENCE},
   ["candidate-defaults-mir5-548"] = {name = "candidate-defaults-mir5", version = "5.0.21048", science = PUBLISHED_SCIENCE},
   ["candidate-defaults-mir5-557"] = {name = "candidate-defaults-mir5", version = "5.0.21057", science = PUBLISHED_SCIENCE},
+  ["candidate-defaults-mir5-559"] = {name = "candidate-defaults-mir5", version = "5.0.21059", science = PUBLISHED_SCIENCE},
   ["published-4.7.21002"] = {name = "published-4.7.21002", version = "4.7.21002", science = PUBLISHED_SCIENCE}
 }
 local TIERS = { [1] = true, [32] = true, [128] = true }
@@ -89,6 +90,11 @@ local function authored_arm(name)
     and script.active_mods[ACTIVE] == "0.1.0" then
     return ARMS["candidate-defaults-mir5-557"]
   end
+  if name == "candidate-defaults-mir5" and script.active_mods["more-infinite-research"] == "5.0.21059"
+    and script.active_mods["mir-fixture-mir5-agriculture-scale"] == "0.1.6" and script.active_mods[DEFAULTS] == "0.1.5"
+    and script.active_mods[ACTIVE] == "0.1.0" then
+    return ARMS["candidate-defaults-mir5-559"]
+  end
   return ARMS[name]
 end
 
@@ -99,10 +105,17 @@ local function selected_arm(value)
     fail("active agriculture selector version differs")
   end
   local candidate = script.active_mods[CANDIDATE] == "0.1.0"
-  local defaults = script.active_mods[DEFAULTS] == "0.1.0" or script.active_mods[DEFAULTS] == "0.1.1" or script.active_mods[DEFAULTS] == "0.1.2" or script.active_mods[DEFAULTS] == "0.1.3" or script.active_mods[DEFAULTS] == "0.1.4"
-  local published = script.active_mods[PUBLISHED] == "0.1.0"
+  local defaults = script.active_mods[DEFAULTS] == "0.1.0" or script.active_mods[DEFAULTS] == "0.1.1" or script.active_mods[DEFAULTS] == "0.1.2" or script.active_mods[DEFAULTS] == "0.1.3" or script.active_mods[DEFAULTS] == "0.1.4" or script.active_mods[DEFAULTS] == "0.1.5"
+  local published_version = script.active_mods[PUBLISHED]
+  local published = published_version == "0.1.0" or published_version == "0.1.1"
   local core, mir, defaults_version = script.active_mods["mir-fixture-mir5-agriculture-scale"], script.active_mods["more-infinite-research"], script.active_mods[DEFAULTS]
-  if core == "0.1.2" or core == "0.1.3" or core == "0.1.4" or core == "0.1.5" or defaults_version == "0.1.2" or defaults_version == "0.1.3" or defaults_version == "0.1.4" then
+  if core == "0.1.6" or defaults_version == "0.1.5" or published_version == "0.1.1" or mir == "5.0.21059" then
+    local matched_candidate = core == "0.1.6" and mir == "5.0.21059" and defaults_version == "0.1.5" and published_version == nil
+    local matched_published = core == "0.1.6" and mir == "4.7.21002" and published_version == "0.1.1" and defaults_version == nil
+    if not (paired and active == "0.1.0" and script.active_mods[CANDIDATE] == nil and (matched_candidate or matched_published)) then
+      fail("559 matched agriculture fixture requires exact active identity")
+    end
+  elseif core == "0.1.2" or core == "0.1.3" or core == "0.1.4" or core == "0.1.5" or defaults_version == "0.1.2" or defaults_version == "0.1.3" or defaults_version == "0.1.4" then
     local matched_candidate = (core == "0.1.3" and mir == "5.0.21047" and defaults_version == "0.1.2") or
       (core == "0.1.4" and mir == "5.0.21048" and defaults_version == "0.1.3") or
       (core == "0.1.5" and mir == "5.0.21057" and defaults_version == "0.1.4")

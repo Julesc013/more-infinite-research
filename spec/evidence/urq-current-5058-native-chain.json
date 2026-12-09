@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "kind": "MIRCurrent5058URQNativeCoexistenceChainV1",
+  "status": "passed-exact-single-native-head-public-query-scope",
+  "date_local": "2026-12-09",
+  "source_release": "v5.0.58",
+  "player_tree": "3d54930147743774fb78873898c1ed607c9f857a",
+  "engine": {
+    "version": "2.1.24",
+    "platform": "linux64-headless",
+    "sha256": "062277B9D91F5DF9E655A77E6A94EC0208E668ECFC1C4424EE1B12C9AAAB2DCF"
+  },
+  "archive": {
+    "name": "more-infinite-research_5.0.21058.zip",
+    "sha256": "15BE14DCF6BF19A123CC5A663E99D3AF1D8F5AAACD3CEB46A05CA92B8879C7E2",
+    "locator": "/mnt/files/mir5-native/mir558-first-stable-freeze-r01/frozen/more-infinite-research_5.0.21058.zip"
+  },
+  "profile": {
+    "base": "2.1.24",
+    "provider": {
+      "name": "UltimateResearchQueue2",
+      "version": "2.1.3",
+      "sha256": "7CCA7637BCEBC292D7A132E4D7D50F8565109138B608320D3FB63AC0EA3A4D48"
+    },
+    "dependency": {
+      "name": "flib",
+      "version": "0.17.2",
+      "sha256": "0A48C15DC0FC6C13BB3FE8293BA6CB35A07F3B0F37D37ACB50AB30E32E8E019D"
+    },
+    "observer_sha256": "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0",
+    "fixture": "mir-fixture-current-urq-coexistence 0.2.0",
+    "fixture_sha256": "B620D8FEB02D82A2B14CF979182592EDA76F73299D250DE16F3D61A2C4ED47A3",
+    "profile_sha256": "2E647F02E67D07F247699474697718BE252BAB4BAB67F91AE0F864FFF26F4BFD",
+    "selected_mod_count": 6
+  },
+  "inputs": {
+    "fixture_commit": "7edc23398c85335e0034a77548f29433ab649025",
+    "fixture_path": "tests/fixtures/current-urq-coexistence",
+    "runner_commit": "9e1ac4846b439ce887bc59e9d46b483e569320cd",
+    "controller_sha256": "278D9B7A9D768C36EF208BF8C9EB621E6AA90EB827D7874658B124B2645A245C",
+    "packet_sha256": "3A78C86C44D6DADEA5BA8516015601AD06840F55E7A98623BC78680AC73AFD0F",
+    "policy_sha256": "50488E4DCAABBC0033BBC2850A42E6CFB5E486C8584557C2C494724D66EC9692",
+    "pins_verified": 18,
+    "fixture_members_exact": 3
+  },
+  "witness": {
+    "ordinary_mir_lab_completions": 1,
+    "technology": "recipe-prod-research_gears-1",
+    "prior_declared_terms_independently_verified": "Native gear level1 infinite, original formula 8000*2^(L-1), time60, exact four science/effect; fixture accelerates only that disposable lab count1/energy60",
+    "actual_first_native_and_urq_head_level": 1,
+    "first_whole_pack_each_before": 25,
+    "first_whole_pack_each_after": 24,
+    "earned_native_gear_productivity": 0.10000000149011612,
+    "next_actual_native_and_urq_head_level": 2,
+    "next_effective_count": 1,
+    "next_effective_energy": 60,
+    "next_actual_progress": 0.016666666666666666,
+    "next_whole_pack_each": 24,
+    "foreign_seeded_opponent": "Base weapon speed1 researched, +0.1 bullet/shotgun; independent speed2 level2 saved .37, disabled, unchanged. This seeded unrelated opponent is not an additional ordinary paid completion.",
+    "public_observation": "Actual read-only remote urq.get_queue(force.index) returns same native Gear head/level as force; no private storage, mutation, GUI, disabled native queue or external presentation claim."
+  },
+  "native": {
+    "result_sha256": "8FBB5DC09224C237C0D0EB3530907E81F6B1224696D3E7F8303B86C314102F05",
+    "save_sha256": "13893D64CDB418CE7B1E94743461FA3F01A108A003E082251617C88780D9BEE6",
+    "save_bytes": 839801,
+    "save_members": 55,
+    "crc_and_level_passed": true,
+    "cold_loads": 2,
+    "exact_full_witness_equality": "Both raw cold markers equal the complete native initial witness dictionary, only outer stage changes; save bytes unchanged; all four raw logs exact six-version roster.",
+    "process_exits": "native create0, completed predicate production137, 2 cold0, dispatcher natural0",
+    "library_restored": true
+  },
+  "dispatch": {
+    "request_id": "mir558-f210-urq-jules-r01",
+    "dispatch_id": "ca29859c9ae24ca9b0ea49b148eb048f",
+    "invocation": "77874ddce30848bcbc1097d42ce9f635",
+    "result_sha256": "DB92209F9BA68ECE15EDCB97D0D8E5ECEA548426F18BED38245F0C10BC99A031",
+    "terminal_sha256": "CCF20676590C53E28836491E060CEA38B754D8E908899E487F4922C150C6ED31",
+    "status": "succeeded"
+  },
+  "custody": {
+    "archive": "/mnt/files/mir5-native/mir558-f210-urq-jules-r01/verified-mir558-f210-urq-jules-r01.zip",
+    "archive_sha256": "5973A7EA5B5E6A7D76335A654B686AB89EF646127D5DA945A4729AC604A0A422",
+    "bytes": 1735975,
+    "manifest_sha256": "8521C7D8570EBA6B7CB23167002E52227D698E5F37BFB2AE87AB0CDD27357F93",
+    "rehash_files": 42,
+    "canonical_package_reference": 1,
+    "cleanup_receipt_sha256": "413936440E689F3C782703BFF594459DF1FB126898EF485365155B3BFCE2F1E4",
+    "removed_logical_bytes": 3632278,
+    "home_measured_free_delta": 3780608,
+    "external_retained_logical_bytes": 1739089,
+    "external_measured_allocated_delta": 2097152,
+    "original_dispatcher_reason": "Original result/request/terminal and locator retained for reconciliation; portable sealed copies, canonical external player ZIP reference"
+  },
+  "limitations": [
+    "Exact named current F210 Base six-mod single-head coexistence and public read-only query, no graphical client/multirow queue/third-party presentation integration/general modpack claim.",
+    "Actual ordinary accelerated lab payment and genuine next progress; whole-item observations do not quantify partial durability or original nonaccelerated price/time.",
+    "Different foreign seeded opponent explicitly unrelated; no inferred external ownership/paid migration. External presentation planned in 5.1."
+  ]
+}

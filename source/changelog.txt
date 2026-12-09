@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.59
+Date: 2026-12-09
+
+  Changes:
+
+    - Factorio 2.0 and 2.1: consolidate the signed research-credit range checks while retaining the same preservation and refusal
+      rules.
+    - Factorio 2.0: report the specific incompatible preparation condition when a guarded Space Age removal refuses, without
+      admitting paid or unknown history.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.58
 Date: 2026-12-08
 
