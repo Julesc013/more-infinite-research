@@ -9,6 +9,52 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class NativeFixtureModeControls(unittest.TestCase):
+    def test_559_adopted_seed_handoff_preserves_exact_original_receipts(self):
+        # Execute the real controller's pure JSON handoff and interval guard;
+        # no engine, archive lease, profile activation or output is opened.
+        script = r"""
+$ErrorActionPreference='Stop';Set-StrictMode -Version Latest
+$text=[IO.File]::ReadAllText($env:MIR_TEST_CONTROLLER)
+function Section([string]$First,[string]$Last){
+  $start=$text.IndexOf($First,[StringComparison]::Ordinal)
+  $end=$text.IndexOf($Last,$start,[StringComparison]::Ordinal)
+  if($start-lt0-or$end-le$start){throw 'controller handoff section missing'}
+  [scriptblock]::Create($text.Substring($start,$end-$start))
+}
+function Assert-MIRActiveRuntime([bool]$Condition,[string]$Message){if(-not$Condition){throw $Message}}
+function Reject([string]$Name,[scriptblock]$Action){$caught=$false;try{&$Action|Out-Null}catch{$caught=$true};if(-not$caught){throw "adverse handoff accepted: $Name"}}
+$read=Section '$validated=$preflightOutput[0]' '$sourceTree='
+$interval=Section 'if($adoptedSeeds.Count){' '$lease=$null'
+$ids=@('repair-published','repair-candidate','agriculture-published-1','agriculture-candidate-defaults-1',
+       'agriculture-published-32','agriculture-candidate-defaults-32','agriculture-published-128','agriculture-candidate-defaults-128')
+$pin=[ordered]@{prior_plan=@{sha256=('A'*64)};prior_result=@{sha256=('B'*64)};seal=@{sha256=('C'*64)}}
+$campaign=@{plan=[ordered]@{seed_adoption=$pin};profile_ids=$ids}
+$rows=@(foreach($id in $ids){
+  @{item=@{id='seed-'+$id;status='passed-private-native-active-seed-preparation';
+    result=@{path='original/'+$id+'/result.json';sha256=('D'*64);bytes=1};
+    adopted_from=@{prior_plan_sha256=('A'*64);prior_result_sha256=('B'*64);seal_sha256=('C'*64)}};
+    active_seed=@{path='original/'+$id+'/save.zip';sha256=('E'*64);bytes=1}}
+})
+$packet=@{kind='exact-native-inputs-verified';adopted_seeds=$rows;prior_finished_utc='2026-12-09T02:20:00Z'}
+$preflightOutput=@(($packet|ConvertTo-Json -Depth 10 -Compress))
+. $read
+if($adoptedSeeds.Count-ne8-or$adoptedSeeds['seed-repair-published'].item.result.path-cne'original/repair-published/result.json' -or
+   $adoptedSeeds['seed-repair-published'].item.adopted_from.seal_sha256-cne('C'*64)){throw 'old receipt or provenance changed'}
+$summary=[ordered]@{started_utc='2026-12-09T03:00:00Z'}
+. $interval
+if($summary.seed_adoption.seal.sha256-cne('C'*64)){throw 'adoption provenance not retained'}
+Reject 'overlapping interval' {$summary=[ordered]@{started_utc='2026-12-09T02:19:00Z'};. $interval}
+$packet.adopted_seeds=@($rows[0..6])+@($rows[0]);$preflightOutput=@(($packet|ConvertTo-Json -Depth 10 -Compress))
+Reject 'duplicate seed' {. $read}
+$packet.adopted_seeds=$rows;$preflightOutput=@(($packet|ConvertTo-Json -Depth 10 -Compress))
+$campaign.plan=[ordered]@{}
+Reject 'undeclared adoption' {. $read}
+"""
+        result = subprocess.run(["pwsh", "-NoProfile", "-Command", script], cwd=ROOT,
+                                env=dict(os.environ, MIR_TEST_CONTROLLER=str(ROOT / "tools/Invoke-ActiveRuntimeBenchmark.ps1")),
+                                text=True, capture_output=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
     def test_linux_paired_library_allocator_pin_is_server_only(self):
         script = r"""
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
@@ -81,7 +127,7 @@ $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
 $tokens=$null; $errors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_CONTROLLER,[ref]$tokens,[ref]$errors)
 if($errors.Count){throw 'controller parser refused'}
-foreach($name in @('Assert-MIRActiveRuntime','Read-MIRActiveRuntimeTiming','Read-MIRActiveRuntimeMarker','Assert-MIRActiveRuntimePhysical','Get-MIRActiveRuntimeProfileId','Assert-MIRActiveRuntimeRunOrder')){
+foreach($name in @('Assert-MIRActiveRuntime','Read-MIRActiveRuntimeTiming','Read-MIRActiveRuntimeMarker','Read-MIRActiveRuntimeMarkerPair','Read-MIRActiveRuntimeMarkerChannels','Assert-MIRActiveRuntimePhysical','Get-MIRActiveRuntimeProfileId','Assert-MIRActiveRuntimeRunOrder')){
   $nodes=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.FunctionDefinitionAst]-and$n.Name-ceq$name},$true))
   if($nodes.Count-ne1){throw "expected one controller function: $name"}
   Invoke-Expression $nodes[0].Extent.Text
@@ -100,6 +146,17 @@ Reject {Read-MIRActiveRuntimeTiming ($timingText.Replace('0.500','0.750'))}
 Reject {Read-MIRActiveRuntimeTiming ($timingText.Replace('0.100','1.100'))}
 $repair=[ordered]@{kind='repair-stress';stage='complete';status='passed';witnesses=[ordered]@{total_eligible_walls=1000;first_capacity_walls=256;eligible_overflow_walls=744;initial_changed=256;pending_physical_work=$false;reactivation_changed=8}}
 $markerText='[MIR5_RUNTIME_ACTIVE] '+($repair|ConvertTo-Json -Compress -Depth 10)
+$startRepair=[ordered]@{kind='repair-stress';stage='start';status='pending';witnesses=@{pending_physical_work=$true}}
+$startText='[MIR5_RUNTIME_ACTIVE] '+($startRepair|ConvertTo-Json -Compress)
+$pair=$startText+[char]10+$markerText
+$sanitized=Read-MIRActiveRuntimeMarkerChannels $pair $timingText 'repair-stress'
+if($sanitized.channels.stdout-cne'timing-only'-or$sanitized.channels.native_log-cne'start-complete'){throw 'sanitized stdout channel differs'}
+$both=Read-MIRActiveRuntimeMarkerChannels $pair ($pair+[char]10+$timingText) 'repair-stress'
+if($both.channels.stdout-cne'matching-start-complete'){throw 'matching stdout channel differs'}
+foreach($opponent in @($startText,$markerText,($pair+[char]10+$startText),($pair.Replace('"reactivation_changed":8','"reactivation_changed":7')),($pair+[char]10+'[MIR5_RUNTIME_ACTIVE] malformed'))){
+  Reject {Read-MIRActiveRuntimeMarkerChannels $pair $opponent 'repair-stress'}
+}
+Reject {Read-MIRActiveRuntimeMarkerChannels $markerText $timingText 'repair-stress'}
 $parsed=Read-MIRActiveRuntimeMarker $markerText 'repair-stress' complete
 Assert-MIRActiveRuntimePhysical $parsed 'repair-stress' complete published 0
 Reject {Read-MIRActiveRuntimeMarker ($markerText+[char]10+$markerText) 'repair-stress' complete}

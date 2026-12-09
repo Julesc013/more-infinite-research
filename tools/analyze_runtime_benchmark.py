@@ -1768,6 +1768,18 @@ _LINUX559 = {
 }
 
 
+_LINUX559_R01 = {
+    "case": "mir559-f210-active-linux-jules-r01",
+    "runner": "9eabb51c3d7e40c0ff2c13f9b6aaff07bf6a4a05",
+    "plan": "1CBA6C8A42CBCA7D77F5211481C9C702A873932D4EB4D6844718D86A67B7C2FE",
+    "result": "C9680C0220EA0898021E3D7395B1E887639AA3E147BBAC6FB3908271500CFCAB",
+    "seal": "3CA25422AC4D2E3484A78B1FA2C2D7C7F27A83B08CCEFEECE2FA83B31A9BF6CA",
+    "manifest": "588B6E8B16D483CFCD4090DB9ABA5F57D050AF640C1FC47417855520E62A8C85",
+    "invocation": "2e31a916ba8b43afa0b7386dca90b812",
+    "terminal": "51F7826C3E58320411357BA02CBFA0E09282470BF682EA7F0F987B7CC7D292EE",
+}
+
+
 def _linux_git(repo: Path, *args: str) -> bytes:
     try:
         return subprocess.check_output(["git", "-C", str(repo), *args], stderr=subprocess.DEVNULL)
@@ -1805,6 +1817,24 @@ def _linux_marker(text: str, kind: str, stage: str) -> dict[str, Any]:
     if len(markers) != 1:
         raise RuntimeBenchmarkAnalysisError(f"fresh Linux requires one actual {kind} {stage} marker")
     return markers[0]
+
+
+def _linux_marker_channels(log: str, stdout: str, kind: str) -> tuple[dict[str, Any], dict[str, str]]:
+    def pair(text: str) -> dict[str, Any]:
+        rows = re.findall(r"\[MIR5_RUNTIME_ACTIVE\] (\{[^\r\n]+\})", text)
+        if text.count("[MIR5_RUNTIME_ACTIVE]") != 2 or len(rows) != 2:
+            raise RuntimeBenchmarkAnalysisError("Linux active native marker pair differs")
+        actual = {stage: _linux_marker(text, kind, stage) for stage in ("start", "complete")}
+        ordered = [json.loads(body, object_pairs_hook=_reject_duplicate_object, parse_constant=_reject_nonfinite_constant) for body in rows]
+        _same_json(ordered, [actual["start"], actual["complete"]], "Linux ordered active marker pair")
+        return actual
+
+    actual = pair(log)
+    channel = "timing-only"
+    if "[MIR5_RUNTIME_ACTIVE]" in stdout:
+        _same_json(pair(stdout), actual, "Linux physical stdout/log marker pair")
+        channel = "matching-start-complete"
+    return actual, {"native_log": "start-complete", "stdout": channel, "timing": "stdout"}
 
 
 def _linux_timing(text: str) -> dict[str, float | int]:
@@ -2104,7 +2134,10 @@ def _linux_validate_plan(plan: dict[str, Any], prelaunch: bool = False) -> dict[
         roots[run["id"]] = roles["data"]
     if peaks["home"] < control_peak + library_peak + lease_peak or peaks["external"] < data_peak:
         raise RuntimeBenchmarkAnalysisError("Linux aggregate allocation is smaller than the declared per-run peaks")
-    return {"repo": repo, "commit": commit, "files": paths, "profiles": profiles, "schedule": schedule, "ids": ids, "roots": roots, "lease": lease, "library": parents["library"]}
+    contract = {"repo": repo, "commit": commit, "files": paths, "profiles": profiles, "schedule": schedule, "ids": ids, "roots": roots, "lease": lease, "library": parents["library"]}
+    if "seed_adoption" in plan:
+        contract["seed_adoption"] = _linux_adopt_r01_seeds(plan["seed_adoption"], contract)
+    return contract
 
 
 def _linux_profile_ref(value: Any, expected: dict[str, Any]) -> None:
@@ -2136,7 +2169,10 @@ def _linux_seed(row: dict[str, Any], root: Path, profile: dict[str, Any], contra
     log = Path(row["create"]["log"] if active["kind"] == "repair-stress" else row["active_preparation"]["log"])
     if not log.is_relative_to(root) or not log.is_file():
         raise RuntimeBenchmarkAnalysisError("Linux actual seed preparation log unavailable")
-    log_text = log.read_text(encoding="utf-8-sig", errors="strict")
+    log_body = log.read_bytes()
+    prepared = row["create"] if active["kind"] == "repair-stress" else row["active_preparation"]
+    _expect_hash(hashlib.sha256(log_body).hexdigest().upper(), prepared["log_sha256"], "Linux actual seed preparation log SHA-256")
+    log_text = log_body.decode("utf-8-sig", errors="strict")
     _same_json(marker, _linux_marker(log_text, active["kind"], "prepared"), "Linux actual seed physical marker")
     _linux_observed_roster(log_text, profile["document"])
     _validate_prepared_witness(_marker(marker, "Linux prepared", active["kind"], "prepared", "pending"), active)
@@ -2150,19 +2186,177 @@ def _linux_seed(row: dict[str, Any], root: Path, profile: dict[str, Any], contra
             raise RuntimeBenchmarkAnalysisError("Linux active seed is not a closed native save")
     processes = _array(row.get("process_runs"), "Linux active preparation processes")
     _same(len(processes), 1 if active["kind"] == "repair-stress" else 2, "Linux actual seed process count")
-    end = None
+    start = end = None
+    ledgers = []
     for process in processes:
         _same(process.get("status"), "passed", "Linux actual seed process status")
         ledger = Path(process["ledger"])
         if not ledger.is_relative_to(root) or not ledger.is_file():
             raise RuntimeBenchmarkAnalysisError("Linux active seed resource ledger unavailable")
-        terminal = json.loads(ledger.read_text(encoding="utf-8-sig").splitlines()[-1])
+        lines = ledger.read_text(encoding="utf-8-sig").splitlines()
+        first, terminal = json.loads(lines[0]), json.loads(lines[-1])
         _same(terminal.get("phase"), "completed", "Linux actual seed process terminal")
+        began = _linux_utc(first.get("observed_at"), "Linux seed process first observation")
         instant = _linux_utc(terminal.get("observed_at"), "Linux seed process exit")
-        if end is not None and instant <= end:
-            raise RuntimeBenchmarkAnalysisError("Linux actual seed process terminal order differs")
+        if began >= instant or end is not None and began <= end:
+            raise RuntimeBenchmarkAnalysisError("Linux actual seed process order differs")
+        if start is None:
+            start = began
         end = instant
-    return {"path": path, "sha": seed["sha256"], "size": path.stat().st_size, "marker": marker, "ended": end}
+        ledgers.append(ledger)
+    return {"path": path, "sha": seed["sha256"], "size": path.stat().st_size, "marker": marker, "started": start, "ended": end,
+            "log": log, "ledgers": ledgers}
+
+
+def _linux_sealed_prior_member(sealed: zipfile.ZipFile, records: dict[str, Any], path: Path,
+                               ref: dict[str, Any] | None = None) -> dict[str, Any]:
+    record = _mapping(records.get(str(path)), "Linux R01 sealed raw body")
+    identity = {key: record[key] for key in ("path", "sha256", "bytes")}
+    if ref is not None:
+        _same_json(identity, ref, "Linux R01 sealed raw reference")
+    _same(_linux_ref(identity, "Linux R01 retained raw body"), path, "Linux R01 retained raw locator")
+    member = "bodies/" + record["sha256"]
+    _same(record.get("member"), member, "Linux R01 portable raw body")
+    with sealed.open(member) as stream:
+        _expect_hash(hashlib.file_digest(stream, "sha256").hexdigest().upper(), record["sha256"], "Linux R01 sealed raw SHA-256")
+    _same(sealed.getinfo(member).file_size, record["bytes"], "Linux R01 sealed raw size")
+    return identity
+
+
+def _linux_prior_seed_rows(value: Any, ids: list[str]) -> list[dict[str, Any]]:
+    completed = _array(value, "Linux R01 completed seed rows")
+    _same([r["id"] for r in completed], [r for r in ids if r.startswith("seed-")], "Linux R01 exactly eight passed seeds and no passed timed runs")
+    _same(len(completed), 8, "Linux R01 seed count")
+    for row in completed:
+        _same(row.get("status"), "passed-private-native-active-seed-preparation", "Linux R01 actual passed seed row")
+    return completed
+
+
+def _linux_adopt_r01_seeds(value: Any, contract: dict[str, Any]) -> dict[str, Any]:
+    """Read only the eight completed seed rows of the exact sealed adverse R01.
+
+    No general previous-campaign trust: the three immutable references, old
+    runner and adverse terminal are fixed independent inputs to this retry.
+    """
+    adoption = _mapping(value, "Linux R01 seed adoption")
+    _same(set(adoption), {"prior_plan", "prior_result", "seal"}, "Linux exact R01 adoption references")
+    old = _LINUX559_R01
+    case, repo = old["case"], contract["repo"]
+    prior_plan_path = _linux_ref(adoption["prior_plan"], "Linux R01 plan")
+    prior_result_path = _linux_ref(adoption["prior_result"], "Linux R01 result")
+    seal_path = _linux_ref(adoption["seal"], "Linux R01 adverse seal")
+    for key, digest in (("prior_plan", old["plan"]), ("prior_result", old["result"]), ("seal", old["seal"])):
+        _expect_hash(adoption[key]["sha256"], digest, "Linux exact prior " + key)
+    _same(prior_plan_path, repo / "build/p" / case / "campaign-plan.json", "Linux exact prior plan location")
+    _same(prior_result_path, Path("/home/jules/.local/state/mir/native-dispatch-results") / case / "result.json", "Linux exact original manager result")
+    _same(seal_path, Path("/mnt/files/mir5-native") / case / ("adverse-" + case + ".zip"), "Linux exact prior adverse seal location")
+    prior_plan, _ = _read_json(prior_plan_path, MAX_PLAN_BYTES, "Linux R01 plan")
+    prior, _ = _read_json(prior_result_path, MAX_PLAN_BYTES, "Linux R01 result")
+    _same(prior_plan.get("kind"), "MIR5ActiveRuntimeLinuxCampaignV1", "Linux R01 plan kind")
+    _same(prior_plan.get("runner_commit"), old["runner"], "Linux R01 plan runner")
+    _same(Path(prior_plan["repo_root"]), repo, "Linux R01 repository")
+    _same(_linux_git(repo, "rev-parse", old["runner"] + ":source").decode().strip(), _LINUX559["tree"], "Linux R01 player tree")
+    _same(prior.get("kind"), "MIR5ActiveRuntimeLinuxCampaignResultV1", "Linux R01 result kind")
+    _same(prior.get("status"), "failed", "Linux R01 retained adverse")
+    _same(prior.get("failed_id"), "pilot-repair-published", "Linux R01 first pilot refusal")
+    _same(prior.get("source_head"), old["runner"], "Linux R01 actual runner")
+    _same(prior.get("source_tree"), _LINUX559["tree"], "Linux R01 actual player tree")
+    _same_json(prior.get("campaign_plan"), adoption["prior_plan"], "Linux R01 actual plan binding")
+    _same(prior.get("archive_lease_restored"), True, "Linux R01 restored archive lease")
+    for key in ("performance_acceptance", "release_qualification"):
+        _same(prior.get(key), False, "Linux R01 retained adverse " + key)
+    for key, leaf in (("controller", "tools/Invoke-ActiveRuntimeBenchmark.ps1"), ("analyzer", "tools/analyze_runtime_benchmark.py")):
+        _expect_hash(prior[key]["sha256"], hashlib.sha256(_linux_git(repo, "show", old["runner"] + ":" + leaf)).hexdigest().upper(), "Linux R01 actual committed " + key)
+    began = _linux_utc(prior["started_utc"], "Linux R01 campaign start")
+    ended = _linux_utc(prior["finished_utc"], "Linux R01 campaign finish")
+    _same([r["id"] for r in prior_plan["runs"]], contract["ids"], "Linux R01 original declared run order")
+    completed = _linux_prior_seed_rows(prior.get("completed"), contract["ids"])
+    old_profiles = {r["id"]: r for r in prior_plan["profiles"]}
+    _same(list(old_profiles), list(contract["profiles"]), "Linux R01 exact profile roles")
+    old_fixture_archives = {Path(r["archive"]["path"]).name: r for r in prior_plan["fixture_projections"]}
+    old_runs = {r["id"]: r for r in prior_plan["runs"]}
+    bindings = {"prior_plan_sha256": old["plan"], "prior_result_sha256": old["result"], "seal_sha256": old["seal"]}
+    seeds = {}
+    with zipfile.ZipFile(seal_path) as sealed:
+        if sealed.testzip() is not None:
+            raise RuntimeBenchmarkAnalysisError("Linux R01 adverse seal CRC differs")
+        manifest_body = sealed.read("manifest.json")
+        _expect_hash(hashlib.sha256(manifest_body).hexdigest().upper(), old["manifest"], "Linux R01 sealed manifest")
+        manifest = json.loads(manifest_body, object_pairs_hook=_reject_duplicate_object, parse_constant=_reject_nonfinite_constant)
+        _same(manifest.get("kind"), "MIRDirectTimingCustodyManifestV1", "Linux R01 seal kind")
+        _same(manifest.get("job"), case, "Linux R01 sealed job")
+        _same(manifest.get("invocation"), old["invocation"], "Linux R01 sealed invocation")
+        _same(manifest.get("packet_sha256"), old["plan"], "Linux R01 sealed plan")
+        _same_json(manifest.get("manager_result"), adoption["prior_result"], "Linux R01 sealed manager result")
+        terminal_body = sealed.read("terminal.json")
+        _expect_hash(hashlib.sha256(terminal_body).hexdigest().upper(), old["terminal"], "Linux R01 actual terminal")
+        _expect_hash(manifest.get("terminal_sha256"), old["terminal"], "Linux R01 manifest terminal")
+        terminal = json.loads(terminal_body)
+        _same(terminal.get("_SYSTEMD_USER_UNIT"), "mir-native.service", "Linux R01 failed timing unit")
+        _same(terminal.get("_SYSTEMD_INVOCATION_ID"), old["invocation"], "Linux R01 actual terminal invocation")
+        _same(terminal.get("MESSAGE"), f"MIR_NATIVE_SYSTEMD_EXIT_V1 invocation={old['invocation']} packet={old['plan']} result=exit-code code=exited status=1", "Linux R01 actual adverse terminal")
+        records = {r["path"]: r for r in manifest["records"]}
+        _same(len(records), len(manifest["records"]), "Linux R01 unique sealed paths")
+
+        def bind(path: Path, ref: dict[str, Any] | None = None) -> dict[str, Any]:
+            return _linux_sealed_prior_member(sealed, records, path, ref)
+
+        bind(prior_plan_path, adoption["prior_plan"])
+        bind(prior_result_path, adoption["prior_result"])
+        bind(Path(prior["failed_result"]["path"]), prior["failed_result"])
+        prior_lease_path = Path(prior["archive_lease_restoration"]["path"])
+        bind(prior_lease_path, prior["archive_lease_restoration"])
+        prior_lease = json.loads(prior_lease_path.read_bytes())
+        _same(prior_lease.get("state"), "completed", "Linux R01 original lease restoration")
+        _same({r["file_name"]: r["candidate_sha256"] for r in prior_lease["entries"]}, {r["file_name"]: r["sha256"] for r in prior_plan["archive_lease"]["sources"]}, "Linux R01 original lease archive closure")
+        last = began
+        for item in completed:
+            identifier = item["id"]
+            short = identifier[5:]
+            profile = contract["profiles"][short]
+            old_profile = old_profiles[short]
+            _same(Path(old_profile["profile_path"]), profile["path"], "Linux R01 identical selected profile path")
+            _expect_hash(old_profile["profile_sha256"], profile["sha"], "Linux R01 identical profile SHA")
+            relative = profile["path"].relative_to(repo).as_posix()
+            _expect_hash(hashlib.sha256(_linux_git(repo, "show", old["runner"] + ":" + relative)).hexdigest().upper(), profile["sha"], "Linux R01 committed selected profile")
+            old_external = {}
+            fixture_dirs = []
+            for leaf, sha in profile["external"].items():
+                if leaf.startswith("mir-fixture-"):
+                    old_fixture = old_fixture_archives[leaf]
+                    _expect_hash(old_fixture["archive"]["sha256"], sha, "Linux R01 exact fixture archive")
+                    fixture_dirs.append(old_fixture["directory"])
+                    old_external[leaf] = old_fixture["archive"]["sha256"]
+                else:
+                    old_external[leaf] = _LINUX559["published" if profile["active"]["arm"] == "published" else "candidate"]
+            _same_json(old_external, profile["external"], "Linux R01 identical actual archive closure")
+            _same(sorted(old_profile["fixture_sources"]), sorted(fixture_dirs), "Linux R01 exact fixture selectors")
+            run = old_runs[identifier]
+            storage_path = Path(run["storage_plan_path"])
+            storage_ref = bind(storage_path)
+            _expect_hash(storage_ref["sha256"], run["storage_plan_sha256"], "Linux R01 sealed storage plan")
+            storage = json.loads(storage_path.read_bytes())
+            roles = {r["role"]: Path(r["path"]) for r in storage["roots"]}
+            _same(roles["data"], Path("/mnt/files/mir5-native") / case / "data" / identifier, "Linux R01 exact original seed root")
+            _same(roles["control"], Path(run["control_root"]), "Linux R01 original control root")
+            _same(roles["library"], contract["library"], "Linux R01 exact direct library")
+            root = roles["data"]
+            result_ref = item["result"]
+            _same(item["status"], "passed-private-native-active-seed-preparation", "Linux R01 actual passed seed row")
+            bind(root / "result.json", result_ref)
+            row, _ = _read_json(root / "result.json", 16 * 1024 * 1024, "Linux R01 actual seed")
+            old_contract = dict(contract, commit=old["runner"])
+            seed = _linux_seed(row, root, profile, old_contract)
+            _same(seed["path"], root / "write-data/saves/mir5-native-active.zip", "Linux R01 exact active seed leaf")
+            bind(seed["path"], {"path": str(seed["path"]), "sha256": seed["sha"], "bytes": seed["size"]})
+            bind(seed["log"])
+            for ledger in seed["ledgers"]:
+                bind(ledger)
+            if not last < seed["started"] < seed["ended"] < ended:
+                raise RuntimeBenchmarkAnalysisError("Linux R01 seeds outside original distinct campaign interval")
+            last = seed["ended"]
+            seeds[identifier] = {"item": dict(item, adopted_from=bindings), "seed": seed, "active_seed": row["active_seed"]}
+    return {"bindings": bindings, "references": adoption, "began": began, "ended": ended, "seeds": seeds}
 
 
 def _linux_sample(row: dict[str, Any], identifier: str, expected: dict[str, Any], root: Path, profile: dict[str, Any], seed: dict[str, Any], plan_sha: str, engine: Path, library: Path) -> tuple[dict[str, float], int, datetime, datetime]:
@@ -2217,9 +2411,10 @@ def _linux_sample(row: dict[str, Any], identifier: str, expected: dict[str, Any]
     for name, ref in (("fixture_log", artifacts["fixture_log"]), ("stdout", artifacts["stdout"])):
         _same(markers[name], ref["path"], "Linux physical artifact path")
         _expect_hash(markers[name + "_sha256"], ref["sha256"], "Linux physical artifact SHA-256")
+    native_markers, channels = _linux_marker_channels(log_text, stdout_text, profile["active"]["kind"])
+    _same_json(markers.get("channels"), channels, "Linux actual physical marker channels")
     for stage in ("start", "complete"):
-        _same_json(markers[stage], _linux_marker(log_text, profile["active"]["kind"], stage), "Linux physical engine-log marker")
-        _same_json(markers[stage], _linux_marker(stdout_text, profile["active"]["kind"], stage), "Linux physical stdout marker")
+        _same_json(markers[stage], native_markers[stage], "Linux physical engine-log marker")
     _validate_pilot_witness({"prepared_marker": seed["marker"], "start_marker": markers["start"], "complete_marker": markers["complete"]}, profile["active"])
     timing = _linux_timing(stdout_text)
     _same(row.get("timing"), timing, "Linux independently parsed actual engine timing")
@@ -2262,6 +2457,13 @@ def analyze_linux559(plan: dict[str, Any], plan_sha256: str, result: dict[str, A
     _same(lease.get("state"), "completed", "Linux archive lease completed")
     _same({r["file_name"]: r["candidate_sha256"] for r in lease["entries"]}, {r["file_name"]: r["sha256"] for r in contract["lease"]["sources"]}, "Linux actual lease archive closure")
     began, ended = _linux_utc(result.get("started_utc"), "Linux cohort start"), _linux_utc(result.get("finished_utc"), "Linux cohort finish")
+    adopted = contract.get("seed_adoption")
+    if adopted:
+        _same_json(result.get("seed_adoption"), adopted["references"], "Linux exact adopted seed provenance")
+        if adopted["ended"] >= began:
+            raise RuntimeBenchmarkAnalysisError("Linux R01 prior and R02 fresh campaign intervals overlap")
+    elif "seed_adoption" in result:
+        raise RuntimeBenchmarkAnalysisError("Linux undeclared prior seed adoption")
     completed = _array(result.get("completed"), "Linux campaign completed rows")
     _same([r.get("id") for r in completed], contract["ids"], "Linux exact completed order")
     seeds, pids, captures, scored_rows, measurements = {}, set(), {}, {}, {}
@@ -2269,6 +2471,17 @@ def analyze_linux559(plan: dict[str, Any], plan_sha256: str, result: dict[str, A
     schedule = {row["id"]: row for row in contract["schedule"]}
     for item in completed:
         identifier = item["id"]
+        if identifier.startswith("seed-") and adopted:
+            source = adopted["seeds"][identifier]
+            _same_json(item, source["item"], "Linux R01 original adopted seed receipt")
+            seed = source["seed"]
+            seeds[identifier[5:]] = seed
+            captures[identifier] = {"sha256": item["result"]["sha256"], "active_seed_sha256": seed["sha"],
+                                    "adopted_from": source["item"]["adopted_from"], "original_result_path": item["result"]["path"],
+                                    "original_first_observation_utc": seed["started"].isoformat(), "original_exit_utc": seed["ended"].isoformat()}
+            continue
+        if "adopted_from" in item:
+            raise RuntimeBenchmarkAnalysisError("Linux benchmark or fresh seed incorrectly labelled adopted")
         root = contract["roots"][identifier]
         result_path = _linux_ref(item["result"], "Linux actual run result", root)
         _same(result_path, root / "result.json", "Linux actual run result leaf")
@@ -2277,7 +2490,7 @@ def analyze_linux559(plan: dict[str, Any], plan_sha256: str, result: dict[str, A
         if identifier.startswith("seed-"):
             short = identifier[5:]
             seed = _linux_seed(row, root, contract["profiles"][short], contract)
-            if not last < seed["ended"] < ended:
+            if not last < seed["started"] < seed["ended"] < ended:
                 raise RuntimeBenchmarkAnalysisError("Linux active seed order or campaign interval differs")
             last = seed["ended"]
             seeds[short] = seed
@@ -2308,10 +2521,10 @@ def analyze_linux559(plan: dict[str, Any], plan_sha256: str, result: dict[str, A
         "schema": 1, "kind": "MIR5RuntimeBenchmarkActive559LinuxAnalysisV1", "status": "complete-predeclared-linux559-analysis",
         "raw_plan": {"sha256": plan_sha256, "runner_commit": contract["commit"]}, "raw_result": {"sha256": result_sha256},
         "identity": {"candidate_source": _LINUX559["commit"], "candidate_source_tree": _LINUX559["tree"], "engine": {"version": "2.1.23", "sha256": _LINUX559["engine"]}, "published_archive_sha256": _LINUX559["published"], "candidate_archive_sha256": _LINUX559["candidate"], "candidate_inventory_sha256": _LINUX559["inventory"]},
-        "native_receipts": captures, "schedule": contract["schedule"], "paired_block_differences": pairs, "comparisons": comparisons, "agriculture_128_minus_1": increments,
+        "native_receipts": captures, **({"seed_adoption": adopted["references"]} if adopted else {}), "schedule": contract["schedule"], "paired_block_differences": pairs, "comparisons": comparisons, "agriculture_128_minus_1": increments,
         "analysis_verdict": {"status": "within-predeclared-limits" if all_within else "outside-predeclared-limits", "time_rule": "candidate median <= published median + max(10 percent of published median, 0.25 ms/tick)", "memory_rule": "each candidate median <= published median + max(10 percent of published median, 64 MiB)"},
         "claims": {"native_execution": True, "performance_measurement": True, "performance_comparison": True, "bootstrap": False, "equivalence_claim": False, "universal_performance_claim": False, "release_qualification": False},
-        "limitations": ["Fresh same-host Linux cohort, not a re-label of previous Windows timings.", "Eight seed preparations, eight unscored pilots and 16 warmups are not scored. Actual wait4 lifetime peak, smaps_rollup sampled RSS and private resident plus swap remain separate observations."],
+        "limitations": ["Fresh same-host Linux cohort, not a re-label of previous Windows timings.", ("Eight exact sealed R01 seed preparations were adopted at their original paths and interval; all eight pilots and 68 scheduled children are fresh. Seeds, pilots, and 16 warmups are not scored." if adopted else "Eight fresh seed preparations, eight unscored pilots and 16 warmups are not scored."), "Actual wait4 lifetime peak, smaps_rollup sampled RSS and private resident plus swap remain separate observations."],
     }
 
 

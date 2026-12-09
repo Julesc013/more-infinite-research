@@ -49,6 +49,59 @@ class FreshLinuxRuntimeRawControls(unittest.TestCase):
             with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
                 MODULE._linux_marker(faulty, "repair-stress", "prepared")
 
+    def test_native_marker_channel_accepts_sanitized_stdout_only_with_exact_log_pair(self) -> None:
+        start = {"kind": "repair-stress", "stage": "start", "status": "pending", "witnesses": {"pending_physical_work": True}}
+        complete = {"kind": "repair-stress", "stage": "complete", "status": "passed", "witnesses": {"pending_physical_work": False}}
+        def marker(row):
+            return "[MIR5_RUNTIME_ACTIVE] " + json.dumps(row) + "\n"
+        first, last = marker(start), marker(complete)
+        pair = first + last
+        timing = "Performed 25000 updates in 4425.650 ms\navg: 0.177 ms, min: 0.100 ms, max: 0.900 ms\n"
+        self.assertEqual(MODULE._linux_marker_channels(pair, timing, "repair-stress"),
+                         ({"start": start, "complete": complete}, {"native_log": "start-complete", "stdout": "timing-only", "timing": "stdout"}))
+        self.assertEqual(MODULE._linux_marker_channels(pair, pair + timing, "repair-stress")[1]["stdout"], "matching-start-complete")
+        for stdout in (first, last, pair + first, last + first, pair.replace("false", "true"), pair + "[MIR5_RUNTIME_ACTIVE] malformed"):
+            with self.subTest(stdout=stdout), self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_marker_channels(pair, stdout, "repair-stress")
+        for log in (first, last, last + first, pair + first, pair.replace("repair-stress", "agriculture-scale", 1)):
+            with self.subTest(log=log), self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_marker_channels(log, timing, "repair-stress")
+
+    def test_seed_adoption_requires_exact_eight_seed_rows_no_pilot_or_timing(self) -> None:
+        ids = ["seed-" + row["id"] for row in MODULE._active_rows()] + ["pilot-" + row["id"] for row in MODULE._active_rows()] + [row["id"] for row in MODULE._schedule_template()]
+        seeds = [{"id": name, "status": "passed-private-native-active-seed-preparation"} for name in ids[:8]]
+        self.assertEqual(MODULE._linux_prior_seed_rows(seeds, ids), seeds)
+        for faulty in (seeds[1:], list(reversed(seeds)), seeds + [{"id": ids[8], "status": "observed-not-performance-accepted"}],
+                       [dict(seeds[0], status="failed"), *seeds[1:]], [seeds[0]] * 8):
+            with self.subTest(faulty=faulty), self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_prior_seed_rows(faulty, ids)
+
+    def test_seed_adoption_binds_live_and_sealed_raw_body_no_external_substitute(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            raw = root / "result.json"
+            good = b'{"actual":"native"}'
+            raw.write_bytes(good)
+            ref = {"path": str(raw), "sha256": _hash(good), "bytes": len(good)}
+            member = "bodies/" + ref["sha256"]
+            zipped = root / "seal.zip"
+            with zipfile.ZipFile(zipped, "w") as output:
+                output.writestr(member, good)
+            rows = {str(raw): dict(ref, member=member)}
+            with zipfile.ZipFile(zipped) as sealed:
+                self.assertEqual(MODULE._linux_sealed_prior_member(sealed, rows, raw, ref), ref)
+                for faulty in ({}, {str(raw): dict(ref, canonical=ref)}, {str(raw): dict(ref, member=member, bytes=len(good)+1)}):
+                    with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                        MODULE._linux_sealed_prior_member(sealed, faulty, raw, ref)
+                raw.write_bytes(b'{"actual":"changed"}')
+                with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                    MODULE._linux_sealed_prior_member(sealed, rows, raw, ref)
+            raw.write_bytes(good)
+            with zipfile.ZipFile(zipped, "w") as output:
+                output.writestr(member, b"substitute")
+            with zipfile.ZipFile(zipped) as sealed, self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_sealed_prior_member(sealed, rows, raw, ref)
+
     def test_wait4_child_and_raw_smaps_have_separate_independent_maxima(self) -> None:
         start = "2026-12-09T00:00:00.0000000Z"
         end = "2026-12-09T00:00:01.0000000Z"
