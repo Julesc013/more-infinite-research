@@ -22,7 +22,7 @@ Use the [release cadence](development.md#daily-release-cadence), one coordinator
 
 **Latest public stable and designated final planned 5.0 release: [5.0.59](progress.md#published-5059-final-planned-stable), 18:35:18 AEDT on 9 December 2026.** The [exact final qualification](progress.md#exact-5059-final-stable-qualification-verdict), all 19 anonymous public assets and 21 local delivery files passed; all concrete 5.0 foundation obligations are accepted or explicitly dispositioned within the supported scope. #446 is closed COMPLETED and all five original inactive report trackers have individual NOT_PLANNED dispositions, not claimed original fixes. GitHub returned zero open issues. Preserve the actual 5.0.58 first-stable evidence and 5.0.59 final stable anchor.
 
-**Next train: integrated MIR 5.1.x platform.** The 5.0 agent programme is complete. No 5.1 implementation, version increment, package or release has started. Continue from the actual latest stable 5.0.59 using the [existing dependency-ordered 5.1 plan](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented). Human Mod Portal reconciled delivery and any standing official custody delegation remain separate responsibilities.
+**Next train: integrated MIR 5.1.x platform.** The 5.0 agent programme is complete. No 5.1 implementation, version increment, package or release has started. Continue from the actual latest stable 5.0.59 using the [existing dependency-ordered 5.1 plan](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented). Human Mod Portal upload/reconciliation and any standing official custody delegation remain separate responsibilities.
 
 ### Post-stable work queue
 
