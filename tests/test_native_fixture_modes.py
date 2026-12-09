@@ -197,7 +197,7 @@ function Read-MIRLinuxLibraryServerAllocatorExecutableTarget {
   return [pscustomobject]@{status='observed';target=$value}
 }
 function Get-MIRLinuxLibraryServerAllocatorPostExecDeadline {if($script:expired){[DateTime]::UtcNow.AddMilliseconds(-1)}else{[DateTime]::UtcNow.AddSeconds(1)}}
-$engine=(Get-Item -LiteralPath (Join-Path $PSHOME 'pwsh.exe')).FullName
+$engine=(Get-Item -LiteralPath (Join-Path $PSHOME $(if($IsWindows){'pwsh.exe'}else{'pwsh'}))).FullName
 $descriptor=[ordered]@{path='/usr/lib/x86_64-linux-gnu/libjemalloc.so.2';sha256='51952FFE97354B56197C9B765582023D435CFBE1930B0C03B778BDB5FAA1FFF5';bytes=843416L;scope='all-six'}
 $script:targets=@('unavailable','/usr/bin/taskset',$engine);$script:targetIndex=0;$script:statCalls=0;$script:driftAt=0;$script:expired=$false
 $receipt=Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine

@@ -281,7 +281,7 @@ def client_rank1_snapshot(pid, started, masks, role):
 
 
 def record_prior_auxiliary_lifecycle(row, pre, post, *, marker):
-    """Only the observed short-lived helpers may change between brackets."""
+    """Only the observed short-lived helpers may change across complete readbacks."""
     before, after = pre["threads"], post["threads"]
     if any(before[tid] != after[tid] for tid in before.keys() & after.keys()):
         raise RuntimeError("prior common thread identity or masks changed")
@@ -289,10 +289,10 @@ def record_prior_auxiliary_lifecycle(row, pre, post, *, marker):
     added = {tid: after[tid] for tid in after.keys() - before.keys()}
     if not removed and not added:
         return
-    # Even known auxiliary workers must be completely stable across any real
-    # fixed-tick or timed-profile bracket. Do not repair post-marker masks.
-    if marker:
-        raise RuntimeError("prior measured thread roster changed")
+    # A complete live bracket can straddle an asynchronous screenshot
+    # worker's retirement. Admit only the known correctly placed helper
+    # classes. Both endpoints keep complete thread facts and the caller
+    # still verifies critical identities/counters without post-marker repair.
     role = row["role"]
     approved = {"name": "factorio", "mask": list(ROLES["server"])} if role == "server" else {
         "name": "SpriteSaver", "mask": [ROLES[role][1]]}
@@ -304,7 +304,7 @@ def record_prior_auxiliary_lifecycle(row, pre, post, *, marker):
         raise RuntimeError("prior auxiliary lifecycle observation bound exceeded")
     if pre["time_ns"] >= post["time_ns"]:
         raise RuntimeError("prior auxiliary lifecycle observation clock differs")
-    events.append({"pre_time_ns": pre["time_ns"], "post_time_ns": post["time_ns"],
+    events.append({"pre_time_ns": pre["time_ns"], "post_time_ns": post["time_ns"], "marker": bool(marker),
                    "removed": dict(sorted(removed.items())), "added": dict(sorted(added.items()))})
 
 

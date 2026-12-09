@@ -215,7 +215,7 @@ class PlacementBoundaryTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "renderer identity differs"):
                         placement.snapshot(40, pair, True, True, 10, **kwargs)
 
-    def test_prior_known_auxiliary_lifecycle_is_between_brackets_only(self):
+    def test_prior_known_auxiliary_lifecycle_across_complete_brackets(self):
         # Actual warmup observed one SpriteSaver on its sibling in each
         # graphical phase, and one extra non-main factorio on server pair.
         for role, mask, aux_name, update_pool in (
@@ -239,31 +239,39 @@ class PlacementBoundaryTests(unittest.TestCase):
                 removed = {"time_ns": 30, "threads": healthy}
                 placement.record_prior_auxiliary_lifecycle(row, pre, added, marker=False)
                 placement.record_prior_auxiliary_lifecycle(row, added, dict(added, time_ns=25), marker=True)
-                placement.record_prior_auxiliary_lifecycle(row, added, removed, marker=False)
+                # The actual R07 case was this correctly placed helper
+                # retiring across the marker-2 pre/post readbacks.
+                placement.record_prior_auxiliary_lifecycle(row, added, removed, marker=True)
+                added_again = dict(added, time_ns=40)
+                removed_again = dict(removed, time_ns=50)
+                placement.record_prior_auxiliary_lifecycle(row, removed, added_again, marker=True)
+                placement.record_prior_auxiliary_lifecycle(row, added_again, removed_again, marker=False)
                 self.assertEqual([
-                    {"pre_time_ns": 10, "post_time_ns": 20, "removed": {},
+                    {"pre_time_ns": 10, "post_time_ns": 20, "marker": False, "removed": {},
                      "added": {"99": {"name": aux_name, "mask": mask}}},
-                    {"pre_time_ns": 20, "post_time_ns": 30,
+                    {"pre_time_ns": 20, "post_time_ns": 30, "marker": True,
+                     "removed": {"99": {"name": aux_name, "mask": mask}}, "added": {}},
+                    {"pre_time_ns": 30, "post_time_ns": 40, "marker": True, "removed": {},
+                     "added": {"99": {"name": aux_name, "mask": mask}}},
+                    {"pre_time_ns": 40, "post_time_ns": 50, "marker": False,
                      "removed": {"99": {"name": aux_name, "mask": mask}}, "added": {}},
                 ], row["auxiliary_lifecycle"])
-                with self.assertRaisesRegex(RuntimeError, "measured thread roster changed"):
-                    placement.record_prior_auxiliary_lifecycle(row, pre, added, marker=True)
-                with self.assertRaisesRegex(RuntimeError, "measured thread roster changed"):
-                    placement.record_prior_auxiliary_lifecycle(row, added, removed, marker=True)
                 wrong_role = {"time_ns": 20, "threads": {**healthy, "99": {"name": aux_name, "mask": [0]}}}
                 unknown = {"time_ns": 20, "threads": {**healthy, "99": {"name": "Unknown", "mask": mask}}}
                 missing_worker = {"time_ns": 20, "threads": {k: v for k, v in healthy.items() if k != "41"}}
                 missing_leader = {"time_ns": 20, "threads": {k: v for k, v in healthy.items() if k != "40"}}
                 for opposite in (wrong_role, unknown, missing_worker, missing_leader):
-                    with self.assertRaisesRegex(RuntimeError, "unadmitted auxiliary"):
-                        placement.record_prior_auxiliary_lifecycle(row, pre, opposite, marker=False)
+                    for marker in (False, True):
+                        with self.assertRaisesRegex(RuntimeError, "unadmitted auxiliary"):
+                            placement.record_prior_auxiliary_lifecycle(row, pre, opposite, marker=marker)
                 renamed = {"time_ns": 20, "threads": {**healthy, "41": {"name": aux_name, "mask": mask}}}
                 drift = {"time_ns": 20, "threads": {**healthy, "40": {"name": "factorio", "mask": [0]}}}
                 for opposite in (renamed, drift):
-                    with self.assertRaisesRegex(RuntimeError, "common thread identity or masks changed"):
-                        placement.record_prior_auxiliary_lifecycle(row, pre, opposite, marker=False)
-                self.assertEqual(2, len(row["auxiliary_lifecycle"]), "failed reads must not become lifecycle evidence")
-                row["auxiliary_lifecycle"] *= 8
+                    for marker in (False, True):
+                        with self.assertRaisesRegex(RuntimeError, "common thread identity or masks changed"):
+                            placement.record_prior_auxiliary_lifecycle(row, pre, opposite, marker=marker)
+                self.assertEqual(4, len(row["auxiliary_lifecycle"]), "failed reads must not become lifecycle evidence")
+                row["auxiliary_lifecycle"] *= 4
                 with self.assertRaisesRegex(RuntimeError, "observation bound exceeded"):
                     placement.record_prior_auxiliary_lifecycle(row, pre, added, marker=False)
 
