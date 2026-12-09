@@ -7,10 +7,40 @@ from pathlib import Path
 import time
 
 ROLES = {"server": (1, 5), "client-en": (2, 6), "client-de": (3, 7)}
+UPDATE_POOL = {"server": 1, "client-en": 10, "client-de": 10}
+CLIENT_NAMES = {"client-en": b"MIR5English", "client-de": b"MIR5Deutsch"}
 PROC = Path("/proc")
 MARK = b"[MIR5_LIBRARY_PROFILE] "
 JOIN = b"[MIR5_LIBRARY_PAIRED_BROWSER_JOIN] "
 STAGE = re.compile(rb'\[MIR5_LIBRARY_PAIRED_BROWSER\] [^\r\n]*"stage"\s*:\s*"(restart-ready|completed)"')
+INVOCATION = re.compile(rb'(?m)^[ \t]*[0-9]+\.[0-9]+ [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}; Factorio 2\.0\.77 \(build ')
+
+
+def invocation_body(log_bytes, ordinal):
+    """No-log-rotation retains earlier processes; bind markers to this process.
+
+    A newly observed restart PID can precede its header. Earlier join/profile
+    lines do not make that new process measured or already joined.
+    """
+    starts = list(INVOCATION.finditer(log_bytes))
+    if len(starts) < ordinal:
+        return b""
+    if len(starts) != ordinal:
+        raise RuntimeError("unexpected additional native log invocation")
+    return log_bytes[starts[-1].start():]
+
+
+def sealed_invocation(log_bytes, ordinal):
+    starts = list(INVOCATION.finditer(log_bytes))
+    if len(starts) != 2 or ordinal not in (1, 2):
+        raise RuntimeError("retained native invocation closure differs")
+    return log_bytes[starts[ordinal - 1].start():starts[ordinal].start() if ordinal < 2 else len(log_bytes)]
+
+
+def joined_role(role, own_body, server_body):
+    if role == "server":
+        return JOIN in own_body
+    return re.search(re.escape(JOIN + CLIENT_NAMES[role]) + rb" [0-9]+(?:\r?\n|$)", server_body) is not None
 
 
 def stat(pid):
@@ -30,29 +60,75 @@ def owned(pid, owner, started):
     return False
 
 
-def snapshot(pid, pair, joined, strict):
-    """Bind known actor threads and read back every exact kernel mask."""
+def thread_names(tasks):
+    names = {}
+    for thread in tasks.iterdir():
+        try:
+            names[int(thread.name)] = (thread / "comm").read_text().strip()
+        except (FileNotFoundError, ProcessLookupError):
+            if thread.exists():
+                raise
+    return names
+
+
+def diagnostic(pid):
+    # Bounded, raw pre-mutation identity and affinity observations for the
+    # unscored warmup. Never substitute diagnostics for a measured bracket.
     tasks = PROC / str(pid) / "task"
-    names = {int(t.name): (t / "comm").read_text().strip() for t in tasks.iterdir()}
-    updates = [tid for tid, name in names.items() if name == "GameUpdate"]
-    isolated = joined and len(updates) == 1
-    if strict and not isolated:
-        raise RuntimeError("GameUpdate identity not unique during measured phase")
-    masks = {}
-    for tid, name in names.items():
-        expected = {pair[0] if tid == updates[0] else pair[1]} if isolated else set(pair)
-        actual = os.sched_getaffinity(tid)
-        if actual != expected:
-            if strict:
-                raise RuntimeError("measured thread affinity changed")
-            os.sched_setaffinity(tid, expected)
-        actual = os.sched_getaffinity(tid)
-        if actual != expected:
-            raise RuntimeError("thread affinity readback differs")
-        masks[str(tid)] = {"name": name, "mask": sorted(actual)}
-    if set(names) != {int(t.name) for t in tasks.iterdir()}:
-        raise ProcessLookupError("thread set changed during readback")
-    return isolated, masks
+    rows = {}
+    for tid, name in thread_names(tasks).items():
+        task = tasks / str(tid)
+        try:
+            raw = (task / "stat").read_text()
+            started = int(raw[raw.rindex(")") + 2:].split()[19])
+            status = (task / "status").read_text().splitlines()
+            allowed = next(line.split(":", 1)[1].strip() for line in status if line.startswith("Cpus_allowed_list:"))
+            rows[str(tid)] = {"name": name, "start_ticks": started, "cpus_allowed_list": allowed,
+                              "schedstat": (task / "schedstat").read_text().split()}
+        except (FileNotFoundError, ProcessLookupError):
+            if task.exists():
+                raise
+    return rows
+
+
+def snapshot(pid, pair, joined, strict, expected_updates=1, startup_cpus=None):
+    """Bind all live owned threads and require a complete stable readback.
+
+    Graphical workers may disappear during the enumeration. Retry a bounded
+    observation only for a confirmed exited TID or changed live set; never
+    repair a conflicting mask once profiling has started.
+    """
+    tasks = PROC / str(pid) / "task"
+    for _ in range(4):
+        names = thread_names(tasks)
+        updates = [tid for tid, name in names.items() if name == "GameUpdate"]
+        # This Linux graphical engine exposes a ten-member GameUpdate worker
+        # pool, unlike a single named Windows role. Isolate the complete actual
+        # update pool; selecting one arbitrary TID would not establish where
+        # the fixture action executes. Other actor threads remain on its sibling.
+        isolated = joined and len(updates) == expected_updates
+        if strict and not isolated:
+            raise RuntimeError(f"GameUpdate pool identity differs during measured phase: count={len(updates)}, expected={expected_updates}, joined={joined}")
+        masks = {}
+        for tid, name in names.items():
+            try:
+                expected = {pair[0] if tid in updates else pair[1]} if isolated else set(pair if joined or startup_cpus is None else startup_cpus)
+                actual = os.sched_getaffinity(tid)
+                if actual != expected:
+                    if strict:
+                        raise RuntimeError(f"measured thread affinity changed: {tid} {name} expected={sorted(expected)} actual={sorted(actual)}")
+                    os.sched_setaffinity(tid, expected)
+                actual = os.sched_getaffinity(tid)
+                if actual != expected:
+                    raise RuntimeError(f"thread affinity readback differs: {tid} {name}")
+                masks[str(tid)] = {"name": name, "mask": sorted(actual)}
+            except (FileNotFoundError, ProcessLookupError):
+                if (tasks / str(tid)).exists():
+                    raise
+        current = thread_names(tasks)
+        if current == names and set(masks) == {str(tid) for tid in current}:
+            return isolated, masks
+    raise ProcessLookupError("thread set changed during four bounded readbacks")
 
 
 def monitor(args):
@@ -65,7 +141,7 @@ def monitor(args):
         core = Path(f"/sys/devices/system/cpu/cpu{a}/topology/thread_siblings_list")
         if set(core.read_text().strip().split(",")) != {str(a), str(b)}:
             raise RuntimeError("physical core topology differs")
-    rows, errors = {}, []
+    rows, errors = {}, set()
     boot_epoch = time.time() - float((PROC / "uptime").read_text().split()[0])
     hz = os.sysconf("SC_CLK_TCK")
     args.ready.touch(exist_ok=False)
@@ -76,6 +152,7 @@ def monitor(args):
             if not child.name.isdecimal():
                 continue
             pid = int(child.name)
+            row = None
             try:
                 if child.joinpath("exe").resolve(strict=True) != engine or not owned(pid, args.owner, owner_start):
                     continue
@@ -93,36 +170,49 @@ def monitor(args):
                 if identity not in rows:
                     ordinal = 1 + sum(row["role"] == role for row in rows.values())
                     rows[identity] = {"role": role, "pid": pid, "started": identity[1],
+                                      "ordinal": ordinal,
+                                      "expected_update_pool": UPDATE_POOL[role],
                                       "phase": "initial" if ordinal == 1 else "restart",
-                                      "first": None, "last": None, "markers": 0, "brackets": [], "closed": False}
+                                      "first": None, "last": None, "markers": 0, "brackets": [], "closed": False,
+                                      "preplacement_diagnostic": [], "unstable_snapshots": 0, "last_diagnostic": None}
                 row = rows[identity]
+                if row["closed"]:
+                    continue
                 log = session / role / "factorio-current.log"
                 # Immediately partition new process onto its own core; isolate
                 # only after native join and GameUpdate initialization.
-                log_bytes = (log.read_bytes() if log.exists() and
-                             log.stat().st_mtime >= boot_epoch + identity[1] / hz else b"")
+                retained_log = (log.read_bytes() if log.exists() and
+                                log.stat().st_mtime >= boot_epoch + identity[1] / hz else b"")
+                log_bytes = invocation_body(retained_log, row["ordinal"])
                 observed = log_bytes.count(MARK)
                 expected = 3 if row["phase"] == "initial" else 1
+                if observed > expected:
+                    raise RuntimeError("unexpected additional native profile marker")
                 closure = b"restart-ready" if row["phase"] == "initial" else b"completed"
                 # Native game teardown legitimately removes GameUpdate. Stop
                 # requiring live masks only after the real terminal actor
                 # marker and all expected profiler brackets have been observed.
-                if row["closed"]:
-                    continue
                 if row["markers"] == expected and observed == expected and closure in STAGE.findall(log_bytes):
                     row["closed"] = True
                     continue
-                joined = JOIN in log_bytes
+                server_log = session / "server" / "factorio-current.log"
+                server_body = invocation_body(server_log.read_bytes(), row["ordinal"]) if role != "server" and server_log.exists() else log_bytes
+                joined = joined_role(role, log_bytes, server_body)
                 strict = observed > 0 or row["markers"] > 0
-                isolated, masks = snapshot(pid, ROLES[role], joined, strict)
+                facts = row["preplacement_diagnostic"]
+                moment = time.monotonic_ns()
+                if not facts or joined and row["last"] is None and len(facts) < 16 and moment - facts[-1]["time_ns"] >= 250_000_000:
+                    facts.append({"time_ns": moment, "joined": joined, "observed": observed, "threads": diagnostic(pid)})
+                isolated, masks = snapshot(pid, ROLES[role], joined, strict, UPDATE_POOL[role],
+                                           tuple(range(8)) if role != "server" else None)
                 if isolated:
                     previous = row["last"]
                     current = {"time_ns": time.monotonic_ns(), "threads": masks,
                                "scheduler": {tid: (PROC / str(pid) / "task" / tid / "schedstat").read_text().split()
                                              for tid, data in masks.items() if data["name"] == "GameUpdate"}}
                     if observed > row["markers"]:
-                        if previous is None:
-                            raise RuntimeError("profile marker preceded verified isolation")
+                        if previous is None or current["time_ns"] - previous["time_ns"] > 1_000_000_000 or observed != row["markers"] + 1:
+                            raise RuntimeError("profile marker lacks one timely complete live isolation bracket")
                         if row["first"] is None:
                             row["first"] = previous
                         row["brackets"].append({"from": row["markers"] + 1, "through": observed,
@@ -131,11 +221,32 @@ def monitor(args):
                     row["last"] = current
                 elif observed:
                     raise RuntimeError("profile marker preceded verified isolation")
-            except (FileNotFoundError, ProcessLookupError, PermissionError):
+            except (FileNotFoundError, ProcessLookupError):
+                if row is not None:
+                    row["unstable_snapshots"] += 1
                 continue
             except RuntimeError as exc:
-                errors.append(str(exc))
+                errors.add(f"{row['role']}/{row['phase']}: {exc}" if row else str(exc))
+                if row is not None:
+                    try:
+                        row["last_diagnostic"] = diagnostic(pid)
+                    except (FileNotFoundError, ProcessLookupError):
+                        pass
+            except PermissionError as exc:
+                if row is not None:
+                    errors.add(f"{row['role']}/{row['phase']}: owned thread observation refused: {exc}")
         time.sleep(.05)
+    # The real process can exit between the closure marker and the next poll.
+    # Re-read the exact concatenated invocation segments for closure only;
+    # measured pre/post brackets still have to come from the live process.
+    for row in rows.values():
+        try:
+            body = sealed_invocation((session / row["role"] / "factorio-current.log").read_bytes(), row["ordinal"])
+            count = 3 if row["phase"] == "initial" else 1
+            closure = b"restart-ready" if row["phase"] == "initial" else b"completed"
+            row["closed"] = row["markers"] == count and body.count(MARK) == count and closure in STAGE.findall(body)
+        except (FileNotFoundError, RuntimeError) as exc:
+            errors.add(f"{row['role']}/{row['phase']}: retained closure {exc}")
     # Exactly initial/restart for all three peers, each with a marker and
     # pre/post kernel readbacks. Independent native scorer verifies the markers.
     roles = [r["role"] for r in rows.values()]
@@ -146,7 +257,8 @@ def monitor(args):
                   r["last"]["time_ns"] > r["first"]["time_ns"] for r in rows.values()))
     with args.result.open("x", encoding="utf8") as stream:
         json.dump({"status": "passed" if passed else "failed", "rows": list(rows.values()),
-                   "errors": sorted(set(errors)), "roles": ROLES}, stream, indent=2)
+                   "errors": sorted(errors), "roles": ROLES, "update_pool": UPDATE_POOL,
+                   "placement_scope": "whole native update pool per isolated role logical CPU; no individual executing-TID claim"}, stream, indent=2)
     return 0 if passed else 1
 
 

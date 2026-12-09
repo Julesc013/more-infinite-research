@@ -26,7 +26,7 @@ RESERVE = 3 * 2**30
 STAGE_PEAK = 64 * 2**20
 TERMINAL_PEAK = 64 * 2**20
 RETAINED_CASE_PEAK = 64 * 2**20
-JOB = "mir559-f200-library-matched-jules-r01"
+JOB = "mir559-f200-library-matched-jules-r02"
 SPOOL = Path.home() / ".local/state/mir/cap523-native-dispatch-spool-r01/state"
 
 
@@ -341,6 +341,8 @@ def main():
         "kind": "MIRLibraryMatchedTimingV1", "inputs": packet_pin, "controller": controller_pin,
         "exit_reader": pin(exit_reader), "terminal": str(args.terminal), "data": str(args.data),
         "account": "jules", "controller_cpus": [0, 4], "actor_cpus": {"server": [1, 5], "client-en": [2, 6], "client-de": [3, 7]},
+        "native_update_pool": {"server": 1, "client-en": 10, "client-de": 10},
+        "client_startup_cpus": list(range(8)),
         "renderer_threads": 1, "exclusive": True, "native": False,
     })
     q = shlex.quote
