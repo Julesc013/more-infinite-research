@@ -76,6 +76,24 @@ class FreshLinuxRuntimeRawControls(unittest.TestCase):
             with self.subTest(faulty=faulty), self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
                 MODULE._linux_prior_seed_rows(faulty, ids)
 
+    def test_measurement_adoption_accepts_only_exact_completed_prefix(self) -> None:
+        schedule = MODULE._schedule_template()
+        ids = ["seed-" + r["id"] for r in MODULE._active_rows()] + ["pilot-" + r["id"] for r in MODULE._active_rows()] + [r["id"] for r in schedule]
+        failed = "agriculture-32-warmup-published-1"
+        rows = [{"id": id, "status": "passed-private-native-active-seed-preparation" if n < 8 else "observed-not-performance-accepted"} for n, id in enumerate(ids[:52])]
+        self.assertEqual(ids[52], failed)
+        self.assertEqual(MODULE._linux_prior_measurement_rows(rows, ids, failed), rows)
+        self.assertEqual(sum(r["phase"] == "scored" for r in schedule[:36]), 28)
+        self.assertEqual(sum(r["phase"] == "scored" for r in schedule[36:]), 24)
+        for opponent in (rows[:-1], rows + [{"id": failed, "status": "failed"}],
+                         [*rows[:8], dict(rows[8], adopted_from={}), *rows[9:]],
+                         [*rows[:9], dict(rows[9], status="failed"), *rows[10:]],
+                         rows[:8] + list(reversed(rows[8:]))):
+            with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_prior_measurement_rows(opponent, ids, failed)
+        with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+            MODULE._linux_prior_measurement_rows(rows, ids, "other-failure")
+
     def test_seed_adoption_binds_live_and_sealed_raw_body_no_external_substitute(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()
@@ -129,6 +147,33 @@ class FreshLinuxRuntimeRawControls(unittest.TestCase):
         faulty_process["measured_child_rss"]["exit"]["record"]["maximum_rss_bytes"] = 901
         with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
             MODULE._linux_memory(receipt, memory, faulty_process, engine)
+
+        terminal_memory = copy.deepcopy(memory)
+        for n, sample in enumerate(terminal_memory["observations"], start=1):
+            sample["cycle"] = n
+        terminal = {"phase": "benchmark", "role": "factorio", "pid": 151, "start_ticks": 82, "start_utc": start,
+                    "cycle": 3, "elapsed_monotonic_milliseconds": 510.0, "terminal_state": "Z",
+                    "reason": "linux-private-memory-unreadable", "prior_observation_count": 2, "natural_exit": True,
+                    "completion_elapsed_monotonic_milliseconds": 512.0}
+        terminal_memory["terminal_readback"] = terminal
+        terminal_receipt = dict(receipt, terminal_readback=terminal)
+        terminal_process = copy.deepcopy(process)
+        terminal_process["measured_child_rss"]["sample_callbacks"] = 3
+        self.assertEqual(MODULE._linux_memory(terminal_receipt, terminal_memory, terminal_process, engine)[:4],
+                         (900.0, 820.0, 450.0, 151))
+        for key, wrong in (("pid", 150), ("start_ticks", 80), ("start_utc", end), ("terminal_state", "S"),
+                           ("reason", "unknown"), ("natural_exit", 1), ("natural_exit", False),
+                           ("prior_observation_count", 1), ("cycle", 2), ("cycle", 4), ("elapsed_monotonic_milliseconds", 260.0),
+                           ("completion_elapsed_monotonic_milliseconds", 500.0), ("unknown", "not-admitted")):
+            with self.subTest(key=key, wrong=wrong), self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                invalid = dict(terminal, **{key: wrong})
+                MODULE._linux_memory(dict(receipt, terminal_readback=invalid), dict(terminal_memory, terminal_readback=invalid), terminal_process, engine)
+        with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+            MODULE._linux_memory(terminal_receipt, terminal_memory, process, engine)
+        with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+            MODULE._linux_memory(receipt, terminal_memory, terminal_process, engine)
+        with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+            MODULE._linux_memory(terminal_receipt, memory, terminal_process, engine)
 
 
 def _accepted_pilot_payload() -> bytes:

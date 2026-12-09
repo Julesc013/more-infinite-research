@@ -98,6 +98,12 @@ function Assert-MIRActiveRuntimeRunOrder([object[]]$ProfileIds,[object[]]$Schedu
   $ids=@($ProfileIds|ForEach-Object {'seed-'+$_})+@($ProfileIds|ForEach-Object {'pilot-'+$_})+@($Schedule|ForEach-Object {$_.id})
   Assert-MIRActiveRuntime ($ids.Count-eq84-and$Runs.Count-eq84-and(@($Runs|ForEach-Object {$_.id})-join'|')-ceq($ids-join'|')) 'predeclared execution order differs'
 }
+function Add-MIRActiveRuntimeAdoptedMeasurement($Adopted,$Summary,$Pids) {
+  $raw=Get-MIRActiveRuntimeFile $Adopted.item.result.path
+  Assert-MIRActiveRuntime ($raw.sha256-ceq$Adopted.item.result.sha256-and$raw.bytes-eq$Adopted.item.result.bytes) 'verified R02 adopted measurement changed'
+  Assert-MIRActiveRuntime ($Pids.Add([int]$Adopted.pid)) 'duplicate adopted native process PID'
+  $Summary.completed+=@($Adopted.item)
+}
 function Read-MIRActiveRuntimePlan([string]$Path,[string]$Sha256,[string]$Repo,[object[]]$Schedule) {
   $reference=Get-MIRActiveRuntimeFile $Path
   Assert-MIRActiveRuntime ($reference.sha256-ceq$Sha256.ToUpperInvariant()-and$reference.bytes-le256KB) 'campaign plan identity differs'
@@ -223,6 +229,7 @@ function Invoke-MIRActiveRuntimeObservation($Campaign,$Run,$Schedule,$Seed,$Leas
     $memory=Write-MIROwnedProcessMemoryObservationReceipt -Sampler $sampler -Path $memoryPath
     $memoryRef=Get-MIRActiveRuntimeFile $memoryPath
     $record.memory=$memoryRef
+    if($null-ne$memory.PSObject.Properties['terminal_readback']){$record.memory.terminal_readback=$memory.terminal_readback}
     Assert-MIRActiveRuntime ($memory.status-ceq'complete-observation'-and$memory.observations.Count-gt0-and$null-ne$clock.exit_utc-and$runReceipt.result.exit_code-eq0-and-not$runReceipt.result.timed_out-and-not$runReceipt.result.completion_predicate_observed) 'process/memory observation incomplete'
     $measured=$runReceipt.result.measured_child_rss
     $child=$measured.child.record
@@ -300,7 +307,7 @@ $campaign=Read-MIRActiveRuntimePlan -Path $CampaignPlanPath -Sha256 $CampaignPla
 # Use the independent owner's exact committed projection and allocation check
 # before opening the lease, not only after native output has been produced.
 $python=Get-Command python3 -CommandType Application -ErrorAction Stop | Select-Object -First 1
-$preflight='import json,sys;sys.path.insert(0,sys.argv[1]);from analyze_runtime_benchmark import _linux_validate_plan;from pathlib import Path;c=_linux_validate_plan(json.loads(Path(sys.argv[2]).read_bytes()),prelaunch=True);a=c.get("seed_adoption");print(json.dumps({"kind":"exact-native-inputs-verified","adopted_seeds":[{"item":v["item"],"active_seed":v["active_seed"]} for v in a["seeds"].values()] if a else [],"prior_finished_utc":a["ended"].isoformat() if a else None}))'
+$preflight='import json,sys;sys.path.insert(0,sys.argv[1]);from analyze_runtime_benchmark import _linux_validate_plan;from pathlib import Path;c=_linux_validate_plan(json.loads(Path(sys.argv[2]).read_bytes()),prelaunch=True);a=c.get("seed_adoption");m=c.get("measurement_adoption");print(json.dumps({"kind":"exact-native-inputs-verified","adopted_seeds":[{"item":v["item"],"active_seed":v["active_seed"]} for v in a["seeds"].values()] if a else [],"prior_finished_utc":a["ended"].isoformat() if a else None,"adopted_measurements":[{"item":v["item"],"pid":v["pid"]} for v in m["measurements"].values()] if m else [],"prior_measurements_finished_utc":m["ended"].isoformat() if m else None}))'
 $preflightOutput=@(& $python.Source -B -c $preflight (Split-Path -Parent $analyzer) $CampaignPlanPath)
 Assert-MIRActiveRuntime ($LASTEXITCODE-eq0-and$preflightOutput.Count-eq1) 'independent pre-native input validation failed'
 $validated=$preflightOutput[0]|ConvertFrom-Json -AsHashtable -DateKind String
@@ -313,6 +320,13 @@ if($campaign.plan.Contains('seed_adoption')){
     $adoptedSeeds[$entry.item.id]=$entry
   }
 }else{Assert-MIRActiveRuntime (@($validated.adopted_seeds).Count-eq0) 'undeclared R01 seed adoption'}
+$adoptedMeasurements=[ordered]@{}
+if($campaign.plan.Contains('measurement_adoption')){
+  Assert-MIRActiveRuntime ($adoptedSeeds.Count-eq8-and@($validated.adopted_measurements).Count-eq44) 'independent R02 measurement adoption count differs'
+  $prefix=@($campaign.profile_ids|ForEach-Object {'pilot-'+$_})+@($schedule[0..35]|ForEach-Object {$_.id})
+  Assert-MIRActiveRuntime ((@($validated.adopted_measurements|ForEach-Object {$_.item.id})-join'|')-ceq($prefix-join'|')) 'independent R02 exact measured prefix differs'
+  foreach($entry in $validated.adopted_measurements){$adoptedMeasurements[$entry.item.id]=$entry}
+}else{Assert-MIRActiveRuntime (@($validated.adopted_measurements).Count-eq0) 'undeclared R02 measurement adoption'}
 $sourceTree=(& git -C $repo rev-parse 'HEAD:source')
 Assert-MIRActiveRuntime ($LASTEXITCODE-eq0-and$sourceTree-ceq$campaign.plan.candidate.source_tree) 'execution source tree differs'
 $candidateTree=(& git -C $repo rev-parse ($campaign.plan.candidate.commit+':source'))
@@ -329,6 +343,10 @@ $summary=[ordered]@{kind='MIR5ActiveRuntimeLinuxCampaignResultV1';status='runnin
 if($adoptedSeeds.Count){
   Assert-MIRActiveRuntime ([DateTimeOffset]::Parse($validated.prior_finished_utc)-lt[DateTimeOffset]::Parse($summary.started_utc)) 'adopted seed interval is not before the fresh campaign'
   $summary.seed_adoption=$campaign.plan.seed_adoption
+}
+if($adoptedMeasurements.Count){
+  Assert-MIRActiveRuntime ([DateTimeOffset]::Parse($validated.prior_measurements_finished_utc)-lt[DateTimeOffset]::Parse($summary.started_utc)) 'adopted measured interval is not before the fresh campaign'
+  $summary.measurement_adoption=$campaign.plan.measurement_adoption
 }
 $lease=$null;$failure=$null;$current=$null;$seeds=[ordered]@{};$pids=[Collections.Generic.HashSet[int]]::new()
 try{
@@ -355,6 +373,10 @@ try{
   }
   foreach($id in $campaign.profile_ids){
     $current=$campaign.run_inputs['pilot-'+$id]
+    if($adoptedMeasurements.Contains($current.id)){
+      Add-MIRActiveRuntimeAdoptedMeasurement $adoptedMeasurements[$current.id] $summary $pids
+      continue
+    }
     $first=@($schedule|Where-Object {(Get-MIRActiveRuntimeProfileId $_)-ceq$id})[0]
     $pilot=@{scenario=$first.scenario;tier=$first.tier;arm=$first.arm;phase='pilot';ordinal=$null;block=$null}
     $record=Invoke-MIRActiveRuntimeObservation $campaign $current $pilot $seeds[$id] $lease $repo $engine $engineData $library $engineIdentity
@@ -363,12 +385,16 @@ try{
   }
   foreach($sample in $schedule){
     $current=$campaign.run_inputs[$sample.id]
+    if($adoptedMeasurements.Contains($current.id)){
+      Add-MIRActiveRuntimeAdoptedMeasurement $adoptedMeasurements[$current.id] $summary $pids
+      continue
+    }
     $id=Get-MIRActiveRuntimeProfileId $sample
     $record=Invoke-MIRActiveRuntimeObservation $campaign $current $sample $seeds[$id] $lease $repo $engine $engineData $library $engineIdentity
     Assert-MIRActiveRuntime ($pids.Add($record.memory.actual_pid)) 'duplicate actual process PID'
     $summary.completed+=@{id=$current.id;status=$record.status;result=Get-MIRActiveRuntimeFile (Join-Path $current.data_root 'result.json')}
   }
-  Assert-MIRActiveRuntime ($summary.completed.Count-eq84) 'campaign result cardinality differs'
+  Assert-MIRActiveRuntime ($summary.completed.Count-eq84-and$pids.Count-eq76) 'campaign result or measured process identity cardinality differs'
   $summary.status='observed-not-performance-accepted'
 }catch{
   $failure=$_;$summary.status='failed';$summary.failure=$_.Exception.Message
