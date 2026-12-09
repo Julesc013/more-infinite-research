@@ -35,7 +35,7 @@ $rows=@(foreach($id in $ids){
     adopted_from=@{prior_plan_sha256=('A'*64);prior_result_sha256=('B'*64);seal_sha256=('C'*64)}};
     active_seed=@{path='original/'+$id+'/save.zip';sha256=('E'*64);bytes=1}}
 })
-$packet=@{kind='exact-native-inputs-verified';adopted_seeds=$rows;prior_finished_utc='2026-12-09T02:20:00Z'}
+$packet=@{kind='exact-native-inputs-verified';adopted_seeds=$rows;prior_finished_utc='2026-12-09T02:20:00Z';adopted_measurements=@();prior_measurements_finished_utc=$null}
 $preflightOutput=@(($packet|ConvertTo-Json -Depth 10 -Compress))
 . $read
 if($adoptedSeeds.Count-ne8-or$adoptedSeeds['seed-repair-published'].item.result.path-cne'original/repair-published/result.json' -or
@@ -49,6 +49,21 @@ Reject 'duplicate seed' {. $read}
 $packet.adopted_seeds=$rows;$preflightOutput=@(($packet|ConvertTo-Json -Depth 10 -Compress))
 $campaign.plan=[ordered]@{}
 Reject 'undeclared adoption' {. $read}
+$campaign.plan=[ordered]@{seed_adoption=$pin;measurement_adoption=$pin}
+$schedule=@(1..68|ForEach-Object {@{id="sample-$_"}})
+$prefix=@($ids|ForEach-Object {'pilot-'+$_})+@($schedule[0..35]|ForEach-Object {$_.id})
+$measured=@(foreach($id in $prefix){@{item=@{id=$id;status='observed-not-performance-accepted';result=@{path='original/'+$id+'/result.json';sha256=('D'*64);bytes=1};adopted_from=@{prior_plan_sha256=('A'*64);prior_result_sha256=('B'*64);seal_sha256=('C'*64)}};pid=123}})
+$packet.adopted_measurements=$measured;$packet.prior_measurements_finished_utc='2026-12-09T03:20:00Z'
+$preflightOutput=@(($packet|ConvertTo-Json -Depth 10 -Compress))
+. $read
+if($adoptedMeasurements.Count-ne44-or$adoptedMeasurements[$prefix[-1]].item.result.path-cne('original/'+$prefix[-1]+'/result.json')){throw 'old measured receipt identity changed'}
+$summary=[ordered]@{started_utc='2026-12-09T04:00:00Z'}
+. $interval
+if($summary.measurement_adoption.seal.sha256-cne('C'*64)){throw 'measurement provenance not retained'}
+Reject 'overlapping measured interval' {$summary=[ordered]@{started_utc='2026-12-09T03:19:00Z'};. $interval}
+$packet.adopted_measurements=@($measured[0..42])+@($measured[0])
+$preflightOutput=@(($packet|ConvertTo-Json -Depth 10 -Compress))
+Reject 'wrong measured prefix' {. $read}
 """
         result = subprocess.run(["pwsh", "-NoProfile", "-Command", script], cwd=ROOT,
                                 env=dict(os.environ, MIR_TEST_CONTROLLER=str(ROOT / "tools/Invoke-ActiveRuntimeBenchmark.ps1")),
@@ -127,7 +142,7 @@ $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
 $tokens=$null; $errors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_CONTROLLER,[ref]$tokens,[ref]$errors)
 if($errors.Count){throw 'controller parser refused'}
-foreach($name in @('Assert-MIRActiveRuntime','Read-MIRActiveRuntimeTiming','Read-MIRActiveRuntimeMarker','Read-MIRActiveRuntimeMarkerPair','Read-MIRActiveRuntimeMarkerChannels','Assert-MIRActiveRuntimePhysical','Get-MIRActiveRuntimeProfileId','Assert-MIRActiveRuntimeRunOrder')){
+foreach($name in @('Assert-MIRActiveRuntime','Read-MIRActiveRuntimeTiming','Read-MIRActiveRuntimeMarker','Read-MIRActiveRuntimeMarkerPair','Read-MIRActiveRuntimeMarkerChannels','Assert-MIRActiveRuntimePhysical','Get-MIRActiveRuntimeProfileId','Assert-MIRActiveRuntimeRunOrder','Get-MIRActiveRuntimeFile','Add-MIRActiveRuntimeAdoptedMeasurement')){
   $nodes=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.FunctionDefinitionAst]-and$n.Name-ceq$name},$true))
   if($nodes.Count-ne1){throw "expected one controller function: $name"}
   Invoke-Expression $nodes[0].Extent.Text
@@ -179,6 +194,18 @@ Reject {Assert-MIRActiveRuntimeRunOrder -ProfileIds $profiles -Schedule $schedul
 Reject {Assert-MIRActiveRuntimeRunOrder -ProfileIds $profiles -Schedule $schedule -Runs $runs[0..82]}
 if((Get-MIRActiveRuntimeProfileId @{scenario='repair-active';arm='candidate';tier=0})-cne'repair-candidate'){throw 'repair mapping differs'}
 if((Get-MIRActiveRuntimeProfileId @{scenario='agriculture-active';arm='candidate-defaults';tier=128})-cne'agriculture-candidate-defaults-128'){throw 'agriculture mapping differs'}
+$ref=Get-MIRActiveRuntimeFile (Join-Path $PWD 'tests/profiles/runtime-frozen559-repair-published-f210-2123-linux.json')
+$source=[ordered]@{item=[ordered]@{id='pilot-repair-published';status='observed-not-performance-accepted';result=$ref;adopted_from=@{prior_plan_sha256='original'}};pid=12345}
+$summary=[ordered]@{completed=@()}
+$pids=[Collections.Generic.HashSet[int]]::new()
+Add-MIRActiveRuntimeAdoptedMeasurement $source $summary $pids
+if($summary.completed.Count-ne1-or$summary.completed[0].result.path-cne$ref.path-or$summary.completed[0].adopted_from.prior_plan_sha256-cne'original'){throw 'adoption must retain original receipt identity'}
+Reject {Add-MIRActiveRuntimeAdoptedMeasurement $source $summary $pids}
+$source.pid=12346
+$source.item.result.sha256='incorrect'
+Reject {Add-MIRActiveRuntimeAdoptedMeasurement $source $summary $pids}
+if($summary.completed.Count-ne1-or$pids.Count-ne1){throw 'adverse attempt changed adopted result/pid count'}
+
 """
         result = subprocess.run(["pwsh", "-NoProfile", "-Command", script], cwd=ROOT,
                                 env=dict(os.environ, MIR_TEST_CONTROLLER=str(ROOT / "tools/Invoke-ActiveRuntimeBenchmark.ps1")),

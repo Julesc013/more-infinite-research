@@ -39,6 +39,84 @@ function Read-MIRLinuxOwnedPrivateMemory {
   ConvertFrom-MIRLinuxOwnedPrivateMemory -Lines ([IO.File]::ReadAllLines("/proc/$ProcessId/smaps_rollup")) -IncludeRss:$IncludeRss
 }
 
+function ConvertFrom-MIRLinuxOwnedProcessStat {
+  param([Parameter(Mandatory)][string]$Text,[Parameter(Mandatory)][int]$ProcessId)
+  # Match LinuxResourceObservation.read_proc_stat: comm may contain spaces
+  # or parentheses, and starttime is procfs field 22 (index 19 after comm).
+  $close = $Text.LastIndexOf(')')
+  if ($close -lt 3 -or -not $Text.StartsWith("$ProcessId (",[StringComparison]::Ordinal)) {
+    throw 'linux-owned-process-stat'
+  }
+  $fields = @($Text.Substring($close + 1).Trim() -split '\s+')
+  [long]$ticks = 0
+  if ($fields.Count -le 19 -or $fields[0] -cnotmatch '^[A-Za-z]$' -or
+      $fields[19] -cnotmatch '^[0-9]+$' -or -not [long]::TryParse($fields[19],[ref]$ticks) -or $ticks -le 0) {
+    throw 'linux-owned-process-stat'
+  }
+  return [pscustomobject]@{ pid=$ProcessId; state=[string]$fields[0]; start_ticks=$ticks }
+}
+
+function Read-MIRLinuxOwnedProcessStat {
+  param([Parameter(Mandatory)][int]$ProcessId)
+  # Only a missing procfs path establishes absence. Permission, parse and
+  # other I/O failures are not absence and remain observation failures.
+  try { $text = [IO.File]::ReadAllText("/proc/$ProcessId/stat") }
+  catch [IO.FileNotFoundException] { return [pscustomobject]@{pid=$ProcessId;state='absent';start_ticks=$null} }
+  catch [IO.DirectoryNotFoundException] { return [pscustomobject]@{pid=$ProcessId;state='absent';start_ticks=$null} }
+  catch [IO.IOException] {
+    # A task may vanish after the kernel opened stat (ESRCH). Read it once
+    # more solely to establish terminal state. A second live read never
+    # converts the earlier I/O failure into a valid live sample.
+    $firstFailure = $_
+    try { $text = [IO.File]::ReadAllText("/proc/$ProcessId/stat") }
+    catch [IO.FileNotFoundException] { return [pscustomobject]@{pid=$ProcessId;state='absent';start_ticks=$null} }
+    catch [IO.DirectoryNotFoundException] { return [pscustomobject]@{pid=$ProcessId;state='absent';start_ticks=$null} }
+    $stat = ConvertFrom-MIRLinuxOwnedProcessStat -Text $text -ProcessId $ProcessId
+    if ($stat.state -cin @('Z','X')) { return $stat }
+    throw $firstFailure
+  }
+  ConvertFrom-MIRLinuxOwnedProcessStat -Text $text -ProcessId $ProcessId
+}
+
+function Test-MIRLinuxBenchmarkPrivateMemoryContext {
+  param([Parameter(Mandatory)]$Sampler)
+  return ($Sampler.linux_private_memory -and $null -ne $Sampler.PSObject.Properties['context'] -and
+    $Sampler.context -ceq 'benchmark')
+}
+
+function Get-MIRLinuxOwnedBenchmarkTerminalState {
+  param([Parameter(Mandatory)]$Registration)
+  $stat = Read-MIRLinuxOwnedProcessStat -ProcessId $Registration.pid
+  if ($stat.pid -ne $Registration.pid) { throw 'linux-owned-process-identity' }
+  if ($stat.state -ceq 'absent' -and $null -eq $stat.start_ticks) { return 'absent' }
+  if ($stat.start_ticks -ne $Registration.linux_start_ticks) { throw 'linux-owned-process-identity' }
+  if ($stat.state -cin @('Z','X')) { return $stat.state }
+  return $null
+}
+
+function Set-MIRLinuxBenchmarkTerminalMemoryPending {
+  param(
+    [Parameter(Mandatory)]$Sampler,[Parameter(Mandatory)]$Registration,
+    [Parameter(Mandatory)][ValidateSet('linux-private-memory-unreadable','process-sample-unreadable',
+      'process-exited-before-read','process-exited-after-read')][string]$Reason
+  )
+  if (-not (Test-MIRLinuxBenchmarkPrivateMemoryContext -Sampler $Sampler) -or
+      $Registration.observation_count -lt 1 -or $null -ne $Registration.terminal_pending) { return $false }
+  try { $state = Get-MIRLinuxOwnedBenchmarkTerminalState -Registration $Registration }
+  catch { return $false }
+  if ($null -eq $state) { return $false }
+  # There is only one benchmark slot. Defer this single incomplete final
+  # attempt; never add an invented zero-valued or partial private sample.
+  $Registration.terminal_pending = [ordered]@{
+    phase=[string]$Registration.phase;role=[string]$Registration.role
+    pid=[int]$Registration.pid;start_ticks=[long]$Registration.linux_start_ticks
+    start_utc=[string]$Registration.start_utc;cycle=[int]$Sampler.cycle
+    elapsed_monotonic_milliseconds=[Math]::Round([double]$Sampler.clock.Elapsed.TotalMilliseconds,3)
+    terminal_state=$state;reason=$Reason;prior_observation_count=[int]$Registration.observation_count
+  }
+  return $true
+}
+
 function Get-MIROwnedProcessMemoryAllowedSlots {
   param([Parameter(Mandatory)][ValidateSet('multiplayer', 'benchmark')][string]$Context)
   if ($Context -ceq 'benchmark') {
@@ -139,6 +217,14 @@ function Register-MIROwnedProcessMemoryProcess {
       closed = $false; observation_count = 0
       lifetime_peak_counters = $null
     }
+    if (Test-MIRLinuxBenchmarkPrivateMemoryContext -Sampler $Sampler) {
+      $identity = Read-MIRLinuxOwnedProcessStat -ProcessId $registration.pid
+      if ($identity.pid -ne $registration.pid -or $identity.state -cin @('Z','X','absent') -or
+          $null -eq $identity.start_ticks -or $identity.start_ticks -le 0) { throw 'linux-owned-process-identity' }
+      $registration | Add-Member -NotePropertyName linux_start_ticks -NotePropertyValue ([long]$identity.start_ticks)
+      $registration | Add-Member -NotePropertyName terminal_pending -NotePropertyValue $null
+      $registration | Add-Member -NotePropertyName terminal_readback -NotePropertyValue $null
+    }
     $Sampler.registrations.Add($key, $registration)
     return $registration
   } catch {
@@ -158,6 +244,8 @@ function Add-MIROwnedProcessMemorySample {
   if ($elapsed -lt [double]($Sampler.next_due_monotonic_milliseconds)) { return }
   Set-MIROwnedProcessMemoryNextDue -Sampler $Sampler
   $active = @($Sampler.registrations.Values | Where-Object { -not $_.closed } | Sort-Object phase, role)
+  $terminalContext = Test-MIRLinuxBenchmarkPrivateMemoryContext -Sampler $Sampler
+  if ($terminalContext) { $active = @($active | Where-Object { $null -eq $_.terminal_pending }) }
   if ($active.Count -eq 0) { return }
   if (($Sampler.observations.Count + $active.Count) -gt [int]($Sampler.maximum_observations)) {
     Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'observation-limit'
@@ -167,12 +255,27 @@ function Add-MIROwnedProcessMemorySample {
   foreach ($registration in $active) {
     try {
       $process = $registration.process
-      if ($process.HasExited) { throw 'exited' }
+      if ($process.HasExited) {
+        if ($terminalContext -and (Set-MIRLinuxBenchmarkTerminalMemoryPending -Sampler $Sampler -Registration $registration -Reason 'process-exited-before-read')) { return }
+        throw 'exited'
+      }
       $process.Refresh()
       if ([int]$process.Id -ne [int]$registration.pid -or
           $process.StartTime.ToUniversalTime().ToString('o') -cne [string]$registration.start_utc) {
         Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'process-identity-drift'
         return
+      }
+      if ($terminalContext) {
+        try { $state = Get-MIRLinuxOwnedBenchmarkTerminalState -Registration $registration }
+        catch {
+          Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'process-identity-drift'
+          return
+        }
+        if ($null -ne $state) {
+          if (Set-MIRLinuxBenchmarkTerminalMemoryPending -Sampler $Sampler -Registration $registration -Reason 'process-exited-before-read') { return }
+          Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'process-sample-unreadable'
+          return
+        }
       }
       $observation = [ordered]@{
         cycle = [int]($Sampler.cycle)
@@ -192,14 +295,32 @@ function Add-MIROwnedProcessMemorySample {
           else { $memory = Read-MIRLinuxOwnedPrivateMemory -ProcessId $registration.pid }
         }
         catch {
+          if ($terminalContext -and (Set-MIRLinuxBenchmarkTerminalMemoryPending -Sampler $Sampler -Registration $registration -Reason 'linux-private-memory-unreadable')) { return }
           Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'linux-private-memory-unreadable'
           return
         }
         $readFinished = $Sampler.clock.Elapsed.TotalMilliseconds
         $process.Refresh()
-        if ($process.HasExited -or $process.StartTime.ToUniversalTime().ToString('o') -cne $registration.start_utc) {
+        if ($process.HasExited) {
+          if ($terminalContext -and (Set-MIRLinuxBenchmarkTerminalMemoryPending -Sampler $Sampler -Registration $registration -Reason 'process-exited-after-read')) { return }
           Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'process-identity-drift'
           return
+        }
+        if ($process.StartTime.ToUniversalTime().ToString('o') -cne $registration.start_utc) {
+          Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'process-identity-drift'
+          return
+        }
+        if ($terminalContext) {
+          try { $state = Get-MIRLinuxOwnedBenchmarkTerminalState -Registration $registration }
+          catch {
+            Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'process-identity-drift'
+            return
+          }
+          if ($null -ne $state) {
+            if (Set-MIRLinuxBenchmarkTerminalMemoryPending -Sampler $Sampler -Registration $registration -Reason 'process-exited-after-read') { return }
+            Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'process-identity-drift'
+            return
+          }
         }
         $observation.elapsed_monotonic_milliseconds = [Math]::Round($readFinished, 3)
         $observation.vm_data_bytes = $observation.private_bytes
@@ -212,6 +333,7 @@ function Add-MIROwnedProcessMemorySample {
       $Sampler.observations.Add([pscustomobject]$observation)
       $registration.observation_count++
     } catch {
+      if ($terminalContext -and (Set-MIRLinuxBenchmarkTerminalMemoryPending -Sampler $Sampler -Registration $registration -Reason 'process-sample-unreadable')) { return }
       Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'process-sample-unreadable'
       return
     }
@@ -221,12 +343,30 @@ function Add-MIROwnedProcessMemorySample {
 function Complete-MIROwnedProcessMemoryProcess {
   param([Parameter(Mandatory)]$Sampler,$Registration,[switch]$NaturalExit)
   if ($null -eq $Registration -or $Sampler.closed -or $Registration.closed) { return }
-  if (-not $Sampler.registrations.ContainsKey("$($Registration.phase)/$($Registration.role)")) {
+  $key = "$($Registration.phase)/$($Registration.role)"
+  if (-not $Sampler.registrations.ContainsKey($key) -or
+      ((Test-MIRLinuxBenchmarkPrivateMemoryContext -Sampler $Sampler) -and
+        -not [object]::ReferenceEquals($Sampler.registrations[$key],$Registration))) {
     Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'completion-contract'
     return
   }
   if (-not $NaturalExit) {
     Add-MIROwnedProcessMemorySample -Sampler $Sampler
+  }
+  if ((Test-MIRLinuxBenchmarkPrivateMemoryContext -Sampler $Sampler) -and $null -ne $Registration.terminal_pending) {
+    $state = $null
+    if ($NaturalExit) {
+      try { $state = Get-MIRLinuxOwnedBenchmarkTerminalState -Registration $Registration }
+      catch { $state = $null }
+    }
+    if ($NaturalExit -and $null -ne $state) {
+      $readback = $Registration.terminal_pending
+      $readback.natural_exit = $true
+      $readback.completion_elapsed_monotonic_milliseconds = [Math]::Round([double]$Sampler.clock.Elapsed.TotalMilliseconds,3)
+      $Registration.terminal_readback = [pscustomobject]$readback
+    } else {
+      Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'terminal-readback-unconfirmed'
+    }
   }
   if ($Sampler.include_lifetime_peaks) {
     try {
@@ -323,6 +463,15 @@ function Get-MIROwnedProcessMemoryObservationReceipt {
     if ($Sampler.linux_private_memory) {
       $receipt.sampled_private_measure = $script:MIRLinuxOwnedPrivateMemoryMeasure
       $receipt.sampled_rss_diagnostic_measure = 'smaps_rollup_Rss'
+      foreach ($registration in $Sampler.registrations.Values) {
+        if ($null -ne $registration.terminal_pending -and $null -eq $registration.terminal_readback) {
+          Set-MIROwnedProcessMemoryIncomplete -Sampler $Sampler -Reason 'terminal-readback-unconfirmed'
+        } elseif ($null -ne $registration.terminal_readback) {
+          $receipt.terminal_readback = $registration.terminal_readback
+        }
+      }
+      $receipt.status = if ($Sampler.incomplete) { 'incomplete-observation' } else { 'complete-observation' }
+      $receipt.incomplete_reasons = @($Sampler.incomplete_reasons)
     }
   }
   $bytes = ConvertTo-MIROwnedProcessMemoryObservationBytes -Receipt $receipt

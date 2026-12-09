@@ -610,6 +610,24 @@ Set-StrictMode -Version Latest
 $ctx=New-MIRNativeProbeResourceContext -RepoRoot '{ROOT.as_posix()}' -OutputRoot '{run_root.as_posix()}' -ExpectedPeakMemoryMiB 64 -MaxNewOutputMiB 16 -UseExactOutputRoot
 $script:sampler=New-MIROwnedProcessMemorySampler -Context benchmark -ExpectedSlots @([pscustomobject]@{{phase='benchmark';role='factorio'}}) -LinuxPrivateMemory
 $script:registration=$null
+$script:originalPrivateRead=${{function:Read-MIRLinuxOwnedPrivateMemory}}
+$script:privateReads=0
+function Read-MIRLinuxOwnedPrivateMemory {{
+  param([int]$ProcessId,[switch]$IncludeRss)
+  $script:privateReads++
+  if($script:privateReads-eq2){{
+    # Cause the real child to exit naturally *during* a private read, rather
+    # than guessing when the governor's next sampling deadline will land.
+    $deadline=[DateTime]::UtcNow.AddSeconds(10)
+    do {{
+      $stat=Read-MIRLinuxOwnedProcessStat -ProcessId $ProcessId
+      if($stat.state-cin @('Z','X','absent')){{break}}
+      if([DateTime]::UtcNow-ge$deadline){{throw 'terminal host control did not observe exit'}}
+      Start-Sleep -Milliseconds 10
+    }} while($true)
+  }}
+  & $script:originalPrivateRead -ProcessId $ProcessId -IncludeRss:$IncludeRss
+}}
 $sample={{param($event)
   if($event.natural_exit){{throw 'sample exit'}}
   if($null-eq$script:registration){{$script:registration=Register-MIROwnedProcessMemoryProcess -Sampler $script:sampler -Phase benchmark -Role factorio -Process $event.process}}
@@ -619,7 +637,7 @@ $exit={{param($event)
   if(-not$event.natural_exit-or$null-eq$script:registration-or$event.pid-ne$script:registration.pid){{throw 'exit identity'}}
   Complete-MIROwnedProcessMemoryProcess -Sampler $script:sampler -Registration $script:registration -NaturalExit
 }}
-$run=Invoke-MIRNativeProbeFactorioProcess -Context $ctx -FilePath '{target.as_posix()}' -Arguments @('2') -TimeoutSeconds 20 -SampleMilliseconds 250 -OwnedProcessSampleCallback $sample -OwnedProcessExitCallback $exit -LinuxMeasureChildRss
+$run=Invoke-MIRNativeProbeFactorioProcess -Context $ctx -FilePath '{target.as_posix()}' -Arguments @('3') -TimeoutSeconds 20 -SampleMilliseconds 250 -OwnedProcessSampleCallback $sample -OwnedProcessExitCallback $exit -LinuxMeasureChildRss
 $memory=Get-MIROwnedProcessMemoryObservationReceipt -Sampler $script:sampler
 $m=$run.result.measured_child_rss
 $ledger=@(Get-Content -LiteralPath $run.ledger|ForEach-Object{{$_|ConvertFrom-Json -AsHashtable}}|Where-Object{{$_.Contains('phase')-and$_['phase']-ceq'completed'}})
@@ -671,12 +689,140 @@ $refused=$false;try{{Read-MIR441LinuxMeasuredChildReceipt -Path $opponent -RootI
         self.assertEqual("smaps_rollup_Rss", memory["sampled_rss_diagnostic_measure"])
         self.assertGreaterEqual(len(memory["observations"]), 1)
         self.assertGreaterEqual(measured["sample_callbacks"], len(memory["observations"]))
+        readback = memory["terminal_readback"]
+        self.assertEqual(child["child_pid"], readback["pid"])
+        self.assertEqual(child["child_start_ticks"], readback["start_ticks"])
+        self.assertEqual(len(memory["observations"]), readback["prior_observation_count"])
+        self.assertEqual(memory["observations"][-1]["cycle"] + 1, readback["cycle"])
+        self.assertIn(readback["terminal_state"], ("Z", "X", "absent"))
+        self.assertIn(readback["reason"], ("linux-private-memory-unreadable", "process-exited-after-read", "process-sample-unreadable"))
+        self.assertTrue(readback["natural_exit"])
         for row in memory["observations"]:
             self.assertEqual(child["child_pid"], row["pid"])
             self.assertEqual(row["private_bytes"], row["private_resident_bytes"] + row["private_swap_bytes"])
             self.assertGreater(row["smaps_rss_bytes"], 0)
             self.assertEqual(0, row["smaps_rss_bytes"] % 1024)
         self.assertFalse(list(run_root.glob("temp-*")))
+
+    def test_benchmark_terminal_sample_requires_owned_exit_and_preserves_prior_rows(self) -> None:
+        pwsh = shutil.which("pwsh")
+        if pwsh is None:
+            self.skipTest("PowerShell is unavailable")
+        sampler = ROOT / "tools" / "lib" / "validation" / "OwnedProcessMemorySampler.ps1"
+        script = rf"""
+$ErrorActionPreference='Stop'
+. '{sampler.as_posix()}'
+function Read-MIRLinuxOwnedProcessStat {{
+  param([int]$ProcessId)
+  if($script:statState-ceq'err'){{throw 'malformed-stat'}}
+  return [pscustomobject]@{{pid=$ProcessId;state=$script:statState;start_ticks=$script:ticks}}
+}}
+function Read-MIRLinuxOwnedPrivateMemory {{
+  param([int]$ProcessId,[switch]$IncludeRss)
+  if($script:failRead){{
+    if($script:mode-cin @('z','no-prior','no-callback','non-natural','reuse-on-close','wrong-completion','stock')){{$script:statState='Z'}}
+    if($script:mode-ceq'x'){{$script:statState='X'}}
+    if($script:mode-ceq'absent'){{$script:statState='absent';$script:ticks=$null}}
+    if($script:mode-ceq'reused'){{$script:statState='Z';$script:ticks=445}}
+    if($script:mode-ceq'bad-stat'){{$script:statState='err'}}
+    throw 'unreadable-private-counter'
+  }}
+  $answer=@{{resident=8192L;swap=7168L;rss=10240L}}
+  if($script:mode-ceq'after-read'){{$script:statState='Z'}}
+  return $answer
+}}
+function Invoke-Case([string]$Name) {{
+  $script:mode=$Name;$script:statState='S';$script:ticks=444L;$script:failRead=$false
+  $context=if($Name-ceq'stock'){{'multiplayer'}}else{{'benchmark'}}
+  $phase=if($Name-ceq'stock'){{'initial'}}else{{'benchmark'}}
+  $role=if($Name-ceq'stock'){{'server'}}else{{'factorio'}}
+  $s=New-MIROwnedProcessMemorySampler -Context $context -ExpectedSlots @(@{{phase=$phase;role=$role}})
+  # Host double only: exercise Linux sampler logic on any test platform,
+  # without changing production platform admission or using native Factorio.
+  $s.linux_private_memory=$true
+  $p=[Diagnostics.Process]::GetCurrentProcess()
+  $r=Register-MIROwnedProcessMemoryProcess -Sampler $s -Phase $phase -Role $role -Process $p
+  if($Name-cne'no-prior'){{
+    if($Name-ceq'after-read'){{$script:mode='first-read'}}
+    Add-MIROwnedProcessMemorySample -Sampler $s
+    $script:mode=$Name
+  }}
+  $s.next_due_monotonic_milliseconds=0
+  $script:failRead=$Name-cne'after-read'
+  if($Name-ceq'before-read'){{$script:statState='Z'}}
+  Add-MIROwnedProcessMemorySample -Sampler $s
+  # Repeated callback after the observed terminal boundary must not consume
+  # another cycle or generate an extra row.
+  $s.next_due_monotonic_milliseconds=0
+  if($Name-cin @('z','x','absent','before-read','after-read')){{Add-MIROwnedProcessMemorySample -Sampler $s}}
+  if($Name-ceq'reuse-on-close'){{$script:ticks=445}}
+  if($Name-cne'no-callback'){{
+    if($Name-ceq'wrong-completion'){{$target=$r.PSObject.Copy()}}else{{$target=$r}}
+    Complete-MIROwnedProcessMemoryProcess -Sampler $s -Registration $target -NaturalExit:($Name-cne'non-natural')
+  }}
+  [pscustomobject]@{{receipt=Get-MIROwnedProcessMemoryObservationReceipt -Sampler $s;cycles=$s.cycle}}
+}}
+$fields=@('S') + @(1..18|ForEach-Object{{'0'}}) + @('444')
+$sample='234 (owned) task (name)) '+($fields-join' ')
+$parsed=ConvertFrom-MIRLinuxOwnedProcessStat -Text $sample -ProcessId 234
+$parserOpposition=0
+foreach($bad in @('234 (owned) S 0',('235 (owned) '+($fields-join' ')),('234 (owned) '+(($fields[0..18]+@('bad'))-join' ')))){{
+  try{{ConvertFrom-MIRLinuxOwnedProcessStat -Text $bad -ProcessId 234|Out-Null}}catch{{$parserOpposition++}}
+}}
+$rows=[ordered]@{{}}
+foreach($mode in @('z','x','absent','before-read','after-read','live','reused','bad-stat','no-prior','no-callback','non-natural','reuse-on-close','wrong-completion','stock')){{
+  $rows[$mode]=Invoke-Case $mode
+}}
+[pscustomobject]@{{rows=$rows;parsed=$parsed;parser_opposition=$parserOpposition}}|ConvertTo-Json -Depth 12 -Compress
+"""
+        completed = subprocess.run([pwsh, "-NoProfile", "-NonInteractive", "-Command", script], cwd=ROOT,
+                                   check=False, capture_output=True, text=True, timeout=30)
+        self.assertEqual(0, completed.returncode, completed.stdout + completed.stderr)
+        result = json.loads(completed.stdout)
+        self.assertEqual({"pid": 234, "state": "S", "start_ticks": 444}, result["parsed"])
+        self.assertEqual(3, result["parser_opposition"])
+        rows = result["rows"]
+        for mode, state, reason in (
+            ("z", "Z", "linux-private-memory-unreadable"),
+            ("x", "X", "linux-private-memory-unreadable"),
+            ("absent", "absent", "linux-private-memory-unreadable"),
+            ("before-read", "Z", "process-exited-before-read"),
+            ("after-read", "Z", "process-exited-after-read"),
+        ):
+            with self.subTest(mode=mode):
+                case = rows[mode]
+                receipt = case["receipt"]
+                self.assertEqual("complete-observation", receipt["status"])
+                self.assertEqual([], receipt["incomplete_reasons"])
+                self.assertEqual(1, len(receipt["observations"]))
+                self.assertEqual(2, case["cycles"])
+                row = receipt["observations"][0]
+                terminal = receipt["terminal_readback"]
+                self.assertEqual(set(terminal), {
+                    "phase", "role", "pid", "start_ticks", "start_utc", "cycle", "elapsed_monotonic_milliseconds",
+                    "terminal_state", "reason", "prior_observation_count", "natural_exit",
+                    "completion_elapsed_monotonic_milliseconds",
+                })
+                self.assertEqual(state, terminal["terminal_state"])
+                self.assertEqual(reason, terminal["reason"])
+                self.assertEqual(444, terminal["start_ticks"])
+                self.assertEqual(row["pid"], terminal["pid"])
+                self.assertEqual(row["start_utc"], terminal["start_utc"])
+                self.assertEqual(1, terminal["prior_observation_count"])
+                self.assertEqual(2, terminal["cycle"])
+                self.assertTrue(terminal["natural_exit"])
+                self.assertGreaterEqual(terminal["elapsed_monotonic_milliseconds"], row["elapsed_monotonic_milliseconds"])
+                self.assertGreaterEqual(terminal["completion_elapsed_monotonic_milliseconds"], terminal["elapsed_monotonic_milliseconds"])
+                self.assertEqual(15360, row["private_bytes"])
+                self.assertEqual(10240, row["smaps_rss_bytes"])
+        for mode in ("live", "reused", "bad-stat", "no-prior", "no-callback", "non-natural", "reuse-on-close", "wrong-completion", "stock"):
+            with self.subTest(mode=mode):
+                receipt = rows[mode]["receipt"]
+                self.assertEqual("incomplete-observation", receipt["status"])
+                self.assertNotIn("terminal_readback", receipt)
+                self.assertEqual(0 if mode == "no-prior" else 1, len(receipt["observations"]))
+                self.assertIn("terminal-readback-unconfirmed" if mode in ("no-callback", "non-natural", "reuse-on-close", "wrong-completion")
+                              else "linux-private-memory-unreadable", receipt["incomplete_reasons"])
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux procfs, cgroup v2, and pwsh")
     def test_real_linux_production_monitor_stops_an_orphaned_session_child(self) -> None:
