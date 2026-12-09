@@ -98,6 +98,81 @@ class PlacementBoundaryTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "measured thread affinity changed"):
                     placement.snapshot(40, (2, 6), True, True, 10)
 
+    def test_server_main_not_dormant_named_worker_gets_update_cpu(self):
+        with tempfile.TemporaryDirectory() as directory:
+            proc = Path(directory)
+            names = {40: "factorio", 41: "GameUpdate", 42: "Network", 43: "other"}
+            masks = {tid: {0, 4} for tid in names}
+            for tid, name in names.items():
+                task = proc / "40" / "task" / str(tid)
+                task.mkdir(parents=True)
+                (task / "comm").write_text(name)
+            def assign(tid, mask):
+                masks[tid] = set(mask)
+            with patch.object(placement, "PROC", proc), patch.object(placement.os, "sched_getaffinity", masks.get, create=True), patch.object(placement.os, "sched_setaffinity", assign, create=True):
+                self.assertFalse(placement.snapshot(40, (1, 5), False, False, 1, server_main=True)[0])
+                self.assertTrue(all(mask == {1, 5} for mask in masks.values()))
+                isolated, report = placement.snapshot(40, (1, 5), True, False, 1, server_main=True)
+                self.assertTrue(isolated)
+                self.assertEqual(masks, {40: {1}, 41: {5}, 42: {5}, 43: {5}})
+                self.assertEqual(report["40"], {"name": "factorio", "mask": [1]})
+                self.assertEqual(report["41"], {"name": "GameUpdate", "mask": [5]})
+                self.assertTrue(placement.snapshot(40, (1, 5), True, True, 1, server_main=True)[0])
+                masks[41] = {1}
+                with self.assertRaisesRegex(RuntimeError, "affinity changed"):
+                    placement.snapshot(40, (1, 5), True, True, 1, server_main=True)
+                self.assertEqual(masks[41], {1}, "an after-marker helper drift must not be repaired")
+                masks[41] = {5}
+                main = proc / "40/task/40/comm"
+                main.write_text("other")
+                with self.assertRaisesRegex(RuntimeError, "main TID=PID identity differs"):
+                    placement.snapshot(40, (1, 5), True, True, 1, server_main=True)
+                main.write_text("factorio")
+                (proc / "40/task/42/comm").write_text("GameUpdate")
+                with self.assertRaisesRegex(RuntimeError, "pool identity differs"):
+                    placement.snapshot(40, (1, 5), True, True, 1, server_main=True)
+
+    def test_server_scheduler_bracket_requires_main_runtime_not_named_worker(self):
+        with tempfile.TemporaryDirectory() as directory:
+            proc = Path(directory)
+            masks = {"40": {"name": "factorio", "mask": [1]}, "41": {"name": "GameUpdate", "mask": [5]}}
+            affinity = {40: {1}, 41: {5}}
+            def task(tid, name, started, counters):
+                root = proc / "40" / "task" / str(tid)
+                root.mkdir(parents=True, exist_ok=True)
+                (root / "comm").write_text(name)
+                (root / "stat").write_text(f"{tid} ({name}) " + " ".join(["S"] + ["0"] * 18 + [str(started)]))
+                (root / "schedstat").write_text(" ".join(str(v) for v in counters))
+            task(40, "factorio", 123, (100, 20, 2))
+            task(41, "GameUpdate", 124, (12, 0, 1))
+            with patch.object(placement, "PROC", proc), patch.object(placement.os, "sched_getaffinity", affinity.get, create=True):
+                pre = dict(placement.server_scheduler_snapshot(40, 123, masks), time_ns=1)
+                self.assertEqual(pre["scheduler"], {"40": ["100", "20", "2"]})
+                self.assertEqual(pre["server_named_worker"]["schedstat"], ["12", "0", "1"])
+                task(40, "factorio", 123, (121, 21, 3))
+                post = dict(placement.server_scheduler_snapshot(40, 123, masks), time_ns=2)
+                placement.assert_server_scheduler_progress(pre, post, 40, 123, marker=True)
+                task(41, "GameUpdate", 124, (13, 0, 2))
+                named_only = dict(placement.server_scheduler_snapshot(40, 123, masks), time_ns=3)
+                placement.assert_server_scheduler_progress(post, named_only, 40, 123, marker=False)
+                with self.assertRaisesRegex(RuntimeError, "lacks advancing main runtime"):
+                    placement.assert_server_scheduler_progress(post, named_only, 40, 123, marker=True)
+                task(40, "factorio", 123, (118, 22, 4))
+                backwards = dict(placement.server_scheduler_snapshot(40, 123, masks), time_ns=4)
+                with self.assertRaisesRegex(RuntimeError, "counters moved backwards"):
+                    placement.assert_server_scheduler_progress(named_only, backwards, 40, 123, marker=True)
+                task(40, "factorio", 125, (150, 25, 5))
+                with self.assertRaisesRegex(RuntimeError, "thread identity changed"):
+                    placement.server_scheduler_snapshot(40, 123, masks)
+                task(40, "factorio", 123, (150, 25, 5))
+                task(41, "GameUpdate", 126, (14, 0, 3))
+                drift = dict(placement.server_scheduler_snapshot(40, 123, masks), time_ns=5)
+                with self.assertRaisesRegex(RuntimeError, "thread identity changed across observation"):
+                    placement.assert_server_scheduler_progress(named_only, drift, 40, 123, marker=True)
+                affinity[41] = {1}
+                with self.assertRaisesRegex(RuntimeError, "scheduler thread affinity changed"):
+                    placement.server_scheduler_snapshot(40, 123, masks)
+
     def test_role_pair_then_isolated_update_and_opposing_drift(self):
         with tempfile.TemporaryDirectory() as directory:
             proc = Path(directory)

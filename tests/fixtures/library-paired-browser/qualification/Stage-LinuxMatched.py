@@ -26,11 +26,17 @@ PRIOR_OWNER = "BC8AF7C8B35937441708F94E5A1A18A3E64478A060EA5A70BAF9FE4533CABD99"
 SERVER_ALLOCATOR = {"path": "/usr/lib/x86_64-linux-gnu/libjemalloc.so.2",
                     "sha256": "51952FFE97354B56197C9B765582023D435CFBE1930B0C03B778BDB5FAA1FFF5",
                     "bytes": 843416}
+SERVER_EXECUTION_BASIS = {
+    "archive": "/mnt/files/mir5-native/mir538-aa-search-fix-jules-r02/verified-warmup-and-fixture-refusal.zip",
+    "member": "dispatch-results/01-warmup-published-thread.tsv",
+    "sha256": "7AC6B338DD22A6C0CB6210DB6522EF9F6CE49067EAA856CDC0051DCF4E13478B",
+    "actual_pid_tid": 3519022,
+}
 RESERVE = 3 * 2**30
 STAGE_PEAK = 64 * 2**20
 TERMINAL_PEAK = 64 * 2**20
 RETAINED_CASE_PEAK = 64 * 2**20
-JOB = "mir559-f200-library-matched-jules-r03"
+JOB = "mir559-f200-library-matched-jules-r04"
 SPOOL = Path.home() / ".local/state/mir/cap523-native-dispatch-spool-r01/state"
 
 
@@ -120,7 +126,7 @@ Assert-Pair ($env:LP_NUM_THREADS -ceq '1') 'one software-renderer worker require
       [IO.File]::WriteAllText($stop,'stop')
       Assert-Pair ($monitor.WaitForExit(10000)) 'placement watcher did not close'
     }
-    Assert-Pair ($monitor.ExitCode -eq 0 -and (Get-Content -LiteralPath $placement -Raw | ConvertFrom-Json).status -ceq 'passed') 'actual GameUpdate placement/allocator gate failed'""")
+    Assert-Pair ($monitor.ExitCode -eq 0 -and (Get-Content -LiteralPath $placement -Raw | ConvertFrom-Json).status -ceq 'passed') 'actual role-specific native update placement/allocator gate failed'""")
     body = replace_once(body, "    $session = Join-Path $packet.data \"$($case.id)/session\"", '''    # Each completed case remains available for independent scoring. Account for
     # its actual retained allocation before allowing the next full native case.
     $retention=@(); [int64]$retainedBytes=0
@@ -252,6 +258,10 @@ def main():
             pin(allocator_path) == SERVER_ALLOCATOR, "admitted server allocator differs")
     require(not any(os.environ.get(name) for name in ("LD_PRELOAD", "MALLOC_CONF", "GLIBC_TUNABLES")),
             "inherited allocator control would change the declared cohort")
+    with zipfile.ZipFile(SERVER_EXECUTION_BASIS["archive"]) as archive:
+        actual_thread_trace = archive.read(SERVER_EXECUTION_BASIS["member"])
+    require(hashlib.sha256(actual_thread_trace).hexdigest().upper() == SERVER_EXECUTION_BASIS["sha256"],
+            "prior actual server thread observation differs")
     check(INVENTORY, INVENTORY_SHA)
     inventory = json.loads(INVENTORY.read_bytes())
     require(inventory["source"]["commit"] == SOURCE and inventory["source"]["source_tree"] == TREE and inventory["release"]["tag"] == "v5.0.59", "frozen inventory/source relation differs")
@@ -316,6 +326,7 @@ def main():
     packet["renderer_threads"] = 1
     packet["server_allocator"] = SERVER_ALLOCATOR
     packet["server_allocator_helper"] = pin(repo / "tools/lib/validation/LinuxLibraryServerAllocator.ps1")
+    packet["server_execution_basis"] = SERVER_EXECUTION_BASIS
     packet["placement"] = pin(repo / "tests/fixtures/library-paired-browser/qualification/Observe-LinuxPlacement.py")
     packet["display_cli"] = str(repo / "tools/Invoke-LibraryLinuxDisplay.py")
     packet["display_cli_sha256"] = sha(packet["display_cli"])
@@ -357,7 +368,11 @@ def main():
         "kind": "MIRLibraryMatchedTimingV1", "inputs": packet_pin, "controller": controller_pin,
         "exit_reader": pin(exit_reader), "terminal": str(args.terminal), "data": str(args.data),
         "account": "jules", "controller_cpus": [0, 4], "actor_cpus": {"server": [1, 5], "client-en": [2, 6], "client-de": [3, 7]},
-        "native_update_pool": {"server": 1, "client-en": 10, "client-de": 10},
+        "named_gameupdate_pool": {"server": 1, "client-en": 10, "client-de": 10},
+        "measured_update_placement": {"server": "actual process main TID=PID, comm factorio; named worker stays on sibling",
+                                      "client-en": "all ten named GameUpdate threads",
+                                      "client-de": "all ten named GameUpdate threads"},
+        "server_execution_basis": SERVER_EXECUTION_BASIS,
         "client_startup_cpus": list(range(8)),
         "server_allocator": SERVER_ALLOCATOR,
         "server_allocator_helper": packet["server_allocator_helper"],
