@@ -1,17 +1,3 @@
----
-title: "Contributing to MIR"
-status: current
-applies_to: "MIR development"
-audience: contributor
-doc_type: guide
-owner: mir-maintainers
-last_reviewed: 2026-12-08
-supersedes: []
-superseded_by: []
-source_of_truth_for:
-  - mir-contributor-entrypoint
----
-
 # Contributing
 
 MIR development happens on `dev`. Start with a small fix or improvement, check the affected behavior and open a pull request against `dev`.
