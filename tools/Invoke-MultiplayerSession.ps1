@@ -21,6 +21,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'lib/validation/OwnedProcessMemorySampler.ps1')
+. (Join-Path $PSScriptRoot 'lib/validation/LinuxLibraryServerAllocator.ps1')
 $loopbackRconHelper=(Join-Path $PSScriptRoot 'lib/validation/LoopbackRcon.ps1')
 
 function Assert-Session([bool]$Condition, [string]$Message) {
@@ -218,6 +219,9 @@ function Start-Native([string]$Name, [string[]]$Arguments, [AllowNull()][System.
       Assert-Session ($entry.Key -is [string] -and $entry.Value -is [string]) "$Name environment differs"
       $start.Environment[[string]$entry.Key]=[string]$entry.Value
     }
+  }
+  if($null-ne$linuxServerAllocatorBinding){
+    Set-MIRLinuxLibraryServerAllocatorEnvironment -Environment $start.Environment -Actor $Name -Descriptor $linuxServerAllocatorBinding
   }
   foreach ($argument in $Arguments) { [void]$start.ArgumentList.Add($argument) }
   $process = [Diagnostics.Process]::new(); $process.StartInfo = $start
@@ -1112,6 +1116,12 @@ $linuxPrivateDisplays=$null
 $linuxPairedBrowser = $IsLinux -and $fixtureCase -ceq 'library-paired-browser' -and
   $engineSha -ceq '09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3'
 Assert-Session (-not $linuxPairedBrowser -or $spec.ContainsKey('linux_private_displays')) 'Linux paired Browser requires private displays'
+$linuxServerAllocatorBinding=$null
+if($spec.ContainsKey('linux_server_allocator')){
+  Assert-Session ($ExpectedSpecSha256-and$linuxPairedBrowser-and$spec.linux_server_allocator-is[Collections.IDictionary]-and$spec.ContainsKey('linux_private_displays')-and$spec.linux_private_displays-is[Collections.IDictionary]) 'allocator control requires a pinned exact Linux paired spec'
+  $linuxServerAllocatorBinding=Get-MIRLinuxLibraryServerAllocatorBinding -Descriptor $spec.linux_server_allocator -FixtureCase $fixtureCase -EngineSha256 $engineSha -PrivateDisplays $true -CollectMemory $collectProcessMemoryObservations -CollectLifetimePeaks $collectProcessLifetimePeaks
+}
+
 if($spec.ContainsKey('linux_private_displays')){
   Assert-Session ($linuxPairedBrowser -or
     ($fixtureCase-ceq'library-multiplayer'-and$apiClientConsumers-and-not$standaloneIdentityDiscovery)) 'private displays differ from the current Library route'
@@ -1529,5 +1539,6 @@ finally {
 }
 if ($null -ne $sessionFailure) { throw $sessionFailure }
 # A passing receipt includes successful process shutdown and log draining.
+if($null-ne$linuxServerAllocatorBinding){$result.linux_server_allocator=$linuxServerAllocatorBinding}
 [IO.File]::WriteAllText($sessionPath, ($result | ConvertTo-Json -Depth 10) + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
 $result
