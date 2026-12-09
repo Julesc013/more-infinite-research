@@ -14,23 +14,23 @@ source_of_truth_for:
 
 # MIR5 roadmap
 
-[MIR 5.0.58](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.58) is the first public stable release and remains the public anchor until the next verified delivery. Its [first-stable acceptance and delivery](progress.md#published-5058-first-stable) remains immutable. The [reopened 5.0 programme](progress.md#final-50-release-reopened-after-independent-audit) has now passed the [exact final candidate qualification for 5.0.59](progress.md#exact-5059-final-stable-qualification-verdict); exact checked GitHub/primary delivery and umbrella closure remain before 5.1. Select current assignments in [TODO](todo.md#post-stable-work-queue). The [completion plan](implementation/mir5-completion-plan.md) owns the 16 work packages and [progress](progress.md) records results.
+[MIR 5.0.58](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.58) was the first public stable release; its [first-stable acceptance and delivery](progress.md#published-5058-first-stable) remains immutable. [MIR 5.0.59](progress.md#published-5059-final-planned-stable) is the latest stable and designated final planned 5.0 release: [exact candidate qualification](progress.md#exact-5059-final-stable-qualification-verdict), checked GitHub and primary delivery, individual support dispositions and umbrella closure all passed. **5.1 is the next train.** Select current assignments in [TODO](todo.md#post-stable-work-queue). The [completion plan](implementation/mir5-completion-plan.md) owns the 16 work packages and [progress](progress.md) records results.
 
 ## Milestones
 
-Milestones 0–2 established the programme and qualified first stable. The exact 5.0.59 final candidate has now passed the applicable foundation qualification. Complete its actual checked stable delivery, then the single compatible 5.1 platform train using the existing work packages.
+Milestones 0–2 established the programme and qualified first stable. The exact final 5.0.59 stable has passed the applicable foundation qualification and checked delivery. Proceed with the single compatible 5.1 platform train using the existing work packages.
 
 | Train | Purpose | Release target |
 | --- | --- | --- |
-| 5.0.x foundation | Existing supported preservation, commitments, maintainability and individually dispositioned original reports; the explicitly reopened native gates passed. | Qualified final planned 5.0.59, pending checked public/primary delivery and umbrella closure; preserve .58 as first stable. |
-| 5.1.x (after 5.0) | One compatible platform: shared preservation, declarative families, public infinite-family API/SDK, selected wider interoperability and Library integration. | One integrated first stable minor, with maintenance patches as needed; [concrete first slice](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) reviewed, implementation held until real 5.0 exit. |
+| 5.0.x foundation — complete | Existing supported preservation, commitments, maintainability and individually dispositioned original reports; the explicitly reopened native gates and checked delivery passed. | Final planned stable [5.0.59](progress.md#published-5059-final-planned-stable); preserve .58 as first stable. Human Portal delivery remains separate. |
+| 5.1.x — next | One compatible platform: shared preservation, declarative families, public infinite-family API/SDK, selected wider interoperability and Library integration. | One integrated first stable minor, with maintenance patches as needed; [concrete first slice](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) reviewed and next, not yet implemented. |
 | Later 5.x | Maintain the platform and add independently justified capabilities. | No reserved 5.2, 5.3 or later thematic release. |
 
 Design the trains together and integrate bounded, independently reviewed changes. Do not defer a qualified urgent 5.0 repair until new capabilities are finished.
 
 ### Remainder of 5.0.x
 
-The following finite exit criteria governed the reopened foundation and final release. The [independent audit](progress.md#final-50-release-reopened-after-independent-audit) names the concrete reopened native gates and issue dispositions; the [exact 5.0.59 qualification verdict](progress.md#exact-5059-final-stable-qualification-verdict) records their actual closure and the remaining public delivery boundary. These are not unbounded requirements to test every historic or unadmitted combination before 5.1; neither a release label nor new completion wording substitutes for actual evidence.
+The following finite exit criteria governed the reopened foundation and final release and are retained as its completed supported-scope acceptance contract. The [independent audit](progress.md#final-50-release-reopened-after-independent-audit) names the concrete reopened native gates and issue dispositions; the [exact 5.0.59 qualification verdict](progress.md#exact-5059-final-stable-qualification-verdict) and [verified final publication/primary delivery](progress.md#published-5059-final-planned-stable) record actual closure. Human Portal custody remains distinct. These are not unbounded requirements to test every historic or unadmitted combination before 5.1; neither a release label nor new completion wording substitutes for actual evidence.
 
 | Outcome | Work and owner | Evidence to finish |
 | --- | --- | --- |
