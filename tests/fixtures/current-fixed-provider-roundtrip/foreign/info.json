@@ -1,0 +1,17 @@
+{
+  "name": "mir-fixture-f200-current-fixed-provider-roundtrip",
+  "version": "0.6.0",
+  "title": "Current F200 fixed-provider round trip: foreign",
+  "author": "MIR maintainers",
+  "description": "Private native coexistence and owned-credit continuity fixture for the exact private MIR 5.0.59 candidate.",
+  "factorio_version": "2.0",
+  "dependencies": [
+    "base >= 2.0.77",
+    "space-age = 2.0.77",
+    "more-infinite-research = 5.0.20059",
+    "plates-n-circuit-productivity = 0.0.2",
+    "Science_packs_productivity = 0.0.1",
+    "bioflux-productivity = 0.1.0",
+    "fish-productivity = 1.0.0"
+  ]
+}

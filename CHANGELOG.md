@@ -2,9 +2,18 @@
 
 This is the authoritative product changelog. Each MIR 1–3 master release appears once; reduced backport release logs are omitted. MIR 4 and later use source release versions here, while built packages encode their Factorio edition in the distribution version. Edition-specific changes name their Factorio version; a historical entry does not promise that feature on every engine. GitHub marks prereleases separately; a beta does not establish stable qualification.
 
+**Development documentation — 2026-12-08:** The [post-stable roadmap](docs/roadmap.md), [next assignments](docs/todo.md#post-stable-work-queue) and [maintainer handoff](CONTRIBUTING.md#maintainer-handoff) now cover 5.0.x maintenance, compatible 5.x development and official release custody.
+
 **Development documentation — 2026-11-28:** Adopted the [MIR5 completion plan](docs/implementation/mir5-completion-plan.md), [next-work list](docs/todo.md) and [roadmap](docs/roadmap.md), with architecture, saved-state, API and portable-tooling contracts. These are planning and documentation changes, not released gameplay fixes. Runtime implementation and qualification remain in [progress](docs/progress.md). No source version is consumed and the historical player changelog remains unchanged.
 
 **First stable MIR 5:** The [5.0.58 release notes](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.58) summarize the changes since stable 4.7.3. The entries below retain the complete version-by-version record, including the MIR 5 beta series.
+
+## [5.0.59] - 2026-12-09
+
+### Changes
+
+- Factorio 2.0 and 2.1: consolidate the signed research-credit range checks while retaining the same preservation and refusal rules.
+- Factorio 2.0: report the specific incompatible preparation condition when a guarded Space Age removal refuses, without admitting paid or unknown history.
 
 ## [5.0.58] - 2026-12-08
 

@@ -21,6 +21,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'lib/validation/OwnedProcessMemorySampler.ps1')
+. (Join-Path $PSScriptRoot 'lib/validation/LinuxLibraryServerAllocator.ps1')
 $loopbackRconHelper=(Join-Path $PSScriptRoot 'lib/validation/LoopbackRcon.ps1')
 
 function Assert-Session([bool]$Condition, [string]$Message) {
@@ -207,7 +208,6 @@ function Start-Native([string]$Name, [string[]]$Arguments, [AllowNull()][System.
   $stderr = Resolve-BuildOutput (Join-Path $workroot ("phase-$Name.stderr.log")) "$Name stderr"
   Assert-Session (-not (Test-Path -LiteralPath $stdout) -and -not (Test-Path -LiteralPath $stderr)) "$Name output already exists"
   $start = [Diagnostics.ProcessStartInfo]::new()
-  $start.FileName = $engine
   $start.UseShellExecute = $false
   $start.CreateNoWindow = $true
   $start.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
@@ -219,6 +219,19 @@ function Start-Native([string]$Name, [string[]]$Arguments, [AllowNull()][System.
       $start.Environment[[string]$entry.Key]=[string]$entry.Value
     }
   }
+  if($null-ne$linuxServerAllocatorBinding){
+    Set-MIRLinuxLibraryServerAllocatorEnvironment -Environment $start.Environment -Actor $Name -Descriptor $linuxServerAllocatorBinding
+  }
+  $preExecLaunch=$null
+  if($null-ne$linuxServerAllocatorBinding){
+    $preExecLaunch=Get-MIRLinuxLibraryServerAllocatorPreExecLaunch -Descriptor $linuxServerAllocatorBinding -Actor $Name
+  }
+  if($null-ne$preExecLaunch){
+    $start.FileName=[string]$preExecLaunch.path
+    foreach($argument in @($preExecLaunch.arguments)+@($engine)){[void]$start.ArgumentList.Add([string]$argument)}
+  }else{
+    $start.FileName=$engine
+  }
   foreach ($argument in $Arguments) { [void]$start.ArgumentList.Add($argument) }
   $process = [Diagnostics.Process]::new(); $process.StartInfo = $start
   $streams = [Collections.Generic.List[IO.FileStream]]::new()
@@ -226,6 +239,10 @@ function Start-Native([string]$Name, [string[]]$Arguments, [AllowNull()][System.
   try {
     $started = $process.Start()
     Assert-Session $started "failed to start $Name"
+    $postExecIdentity=$null
+    if($null-ne$preExecLaunch){
+      $postExecIdentity=Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $linuxServerAllocatorBinding -Actor $Name -Process $process -Engine $engine
+    }
     foreach ($path in @($stdout,$stderr)) {
       $streams.Add([IO.File]::Open($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read))
     }
@@ -237,6 +254,7 @@ function Start-Native([string]$Name, [string[]]$Arguments, [AllowNull()][System.
       name=$Name; process=$process; stdout=$stdout; stderr=$stderr
       copy_tasks=$copies; output_streams=$streams.ToArray(); expected_stop=$false; closed=$false; exit_code=$null
     }
+    if($null-ne$postExecIdentity){$record | Add-Member -NotePropertyName allocator_pre_exec -NotePropertyValue $postExecIdentity}
     if ($null -ne $processMemorySampler) {
       $match = [regex]::Match($Name, '^(?:server-(initial|restart)|client-(initial|rejoin|restart)-(en|de))$')
       if (-not $match.Success) {
@@ -1112,6 +1130,12 @@ $linuxPrivateDisplays=$null
 $linuxPairedBrowser = $IsLinux -and $fixtureCase -ceq 'library-paired-browser' -and
   $engineSha -ceq '09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3'
 Assert-Session (-not $linuxPairedBrowser -or $spec.ContainsKey('linux_private_displays')) 'Linux paired Browser requires private displays'
+$linuxServerAllocatorBinding=$null
+if($spec.ContainsKey('linux_server_allocator')){
+  Assert-Session ($ExpectedSpecSha256-and$linuxPairedBrowser-and$spec.linux_server_allocator-is[Collections.IDictionary]-and$spec.ContainsKey('linux_private_displays')-and$spec.linux_private_displays-is[Collections.IDictionary]) 'allocator control requires a pinned exact Linux paired spec'
+  $linuxServerAllocatorBinding=Get-MIRLinuxLibraryServerAllocatorBinding -Descriptor $spec.linux_server_allocator -FixtureCase $fixtureCase -EngineSha256 $engineSha -PrivateDisplays $true -CollectMemory $collectProcessMemoryObservations -CollectLifetimePeaks $collectProcessLifetimePeaks
+}
+
 if($spec.ContainsKey('linux_private_displays')){
   Assert-Session ($linuxPairedBrowser -or
     ($fixtureCase-ceq'library-multiplayer'-and$apiClientConsumers-and-not$standaloneIdentityDiscovery)) 'private displays differ from the current Library route'
@@ -1529,5 +1553,19 @@ finally {
 }
 if ($null -ne $sessionFailure) { throw $sessionFailure }
 # A passing receipt includes successful process shutdown and log draining.
+if($null-ne$linuxServerAllocatorBinding){
+  $result.linux_server_allocator=$linuxServerAllocatorBinding
+  if($linuxServerAllocatorBinding.scope-ceq'all-six'){
+    $launches=@(foreach($record in $records){
+      $identity=$record.PSObject.Properties['allocator_pre_exec']
+      if($null-ne$identity){
+        [ordered]@{actor=[string]$record.name;pid=[int]$identity.Value.pid;start_ticks=[int64]$identity.Value.start_ticks;executable=[string]$identity.Value.executable;cpu_mask=[string]$identity.Value.cpu_mask;exe_read_attempts=[int]$identity.Value.exe_read_attempts;exe_unavailable_count=[int]$identity.Value.exe_unavailable_count}
+      }
+    })
+    $expected=@('server-initial','client-initial-en','client-initial-de','server-restart','client-restart-en','client-restart-de')
+    Assert-Session ($launches.Count-eq6-and(@($launches|ForEach-Object actor)-join'|')-ceq($expected-join'|')) 'all-six allocator launch identity differs'
+    $result.linux_allocator_pre_exec=$launches
+  }
+}
 [IO.File]::WriteAllText($sessionPath, ($result | ConvertTo-Json -Depth 10) + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
 $result

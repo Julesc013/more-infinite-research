@@ -1,6 +1,6 @@
 # MIR contributor instructions
 
-Read [spec/README.md](spec/README.md) and the task-specific contract. [docs/development.md](docs/development.md) owns current commands and coordination; [docs/progress.md](docs/progress.md) records exact evidence and remaining release work. MIR5 is incomplete until its acceptance and publication gates pass.
+Read [spec/README.md](spec/README.md) and the task-specific contract. [docs/development.md](docs/development.md) owns current commands and coordination; [docs/progress.md](docs/progress.md) records exact evidence and remaining release work. [MIR 5.0.58](docs/progress.md#published-5058-first-stable) is the first stable release. Start subsequent patch and minor work from the [post-stable queue](docs/todo.md#post-stable-work-queue).
 
 For the consolidated completion programme, start with [docs/todo.md](docs/todo.md), select one bounded work package from [the completion plan](docs/implementation/mir5-completion-plan.md), and use [the roadmap](docs/roadmap.md) for dependencies. Preserve existing request/continuity IDs; planned architecture or API capabilities are not implemented or qualified merely because their specification is adopted.
 

@@ -33,6 +33,149 @@ def _encode(value: object) -> bytes:
     return (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
 
 
+class FreshLinuxRuntimeRawControls(unittest.TestCase):
+    def test_native_timing_requires_exact_count_arithmetic_and_unique_summary(self) -> None:
+        text = "Performed 25000 updates in 12500 ms\navg: 0.500 ms, min: 0.100 ms, max: 0.900 ms\n"
+        self.assertEqual(MODULE._linux_timing(text)["average_milliseconds_per_tick"], 0.5)
+        for faulty in (text.replace("25000", "24999"), text + text, text.replace("0.500", "0.750"), text.replace("0.100", "1.100")):
+            with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_timing(faulty)
+
+    def test_native_physical_marker_rejects_duplicate_or_nonfinite_json(self) -> None:
+        marker = {"kind": "repair-stress", "stage": "prepared", "status": "pending", "witnesses": {"pending_physical_work": True}}
+        text = "[MIR5_RUNTIME_ACTIVE] " + json.dumps(marker) + "\n"
+        self.assertEqual(MODULE._linux_marker(text, "repair-stress", "prepared"), marker)
+        for faulty in (text + text, text.replace('"status": "pending"', '"status": "passed", "status": "pending"'), text.replace("true", "NaN")):
+            with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_marker(faulty, "repair-stress", "prepared")
+
+    def test_native_marker_channel_accepts_sanitized_stdout_only_with_exact_log_pair(self) -> None:
+        start = {"kind": "repair-stress", "stage": "start", "status": "pending", "witnesses": {"pending_physical_work": True}}
+        complete = {"kind": "repair-stress", "stage": "complete", "status": "passed", "witnesses": {"pending_physical_work": False}}
+        def marker(row):
+            return "[MIR5_RUNTIME_ACTIVE] " + json.dumps(row) + "\n"
+        first, last = marker(start), marker(complete)
+        pair = first + last
+        timing = "Performed 25000 updates in 4425.650 ms\navg: 0.177 ms, min: 0.100 ms, max: 0.900 ms\n"
+        self.assertEqual(MODULE._linux_marker_channels(pair, timing, "repair-stress"),
+                         ({"start": start, "complete": complete}, {"native_log": "start-complete", "stdout": "timing-only", "timing": "stdout"}))
+        self.assertEqual(MODULE._linux_marker_channels(pair, pair + timing, "repair-stress")[1]["stdout"], "matching-start-complete")
+        for stdout in (first, last, pair + first, last + first, pair.replace("false", "true"), pair + "[MIR5_RUNTIME_ACTIVE] malformed"):
+            with self.subTest(stdout=stdout), self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_marker_channels(pair, stdout, "repair-stress")
+        for log in (first, last, last + first, pair + first, pair.replace("repair-stress", "agriculture-scale", 1)):
+            with self.subTest(log=log), self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_marker_channels(log, timing, "repair-stress")
+
+    def test_seed_adoption_requires_exact_eight_seed_rows_no_pilot_or_timing(self) -> None:
+        ids = ["seed-" + row["id"] for row in MODULE._active_rows()] + ["pilot-" + row["id"] for row in MODULE._active_rows()] + [row["id"] for row in MODULE._schedule_template()]
+        seeds = [{"id": name, "status": "passed-private-native-active-seed-preparation"} for name in ids[:8]]
+        self.assertEqual(MODULE._linux_prior_seed_rows(seeds, ids), seeds)
+        for faulty in (seeds[1:], list(reversed(seeds)), seeds + [{"id": ids[8], "status": "observed-not-performance-accepted"}],
+                       [dict(seeds[0], status="failed"), *seeds[1:]], [seeds[0]] * 8):
+            with self.subTest(faulty=faulty), self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_prior_seed_rows(faulty, ids)
+
+    def test_measurement_adoption_accepts_only_exact_completed_prefix(self) -> None:
+        schedule = MODULE._schedule_template()
+        ids = ["seed-" + r["id"] for r in MODULE._active_rows()] + ["pilot-" + r["id"] for r in MODULE._active_rows()] + [r["id"] for r in schedule]
+        failed = "agriculture-32-warmup-published-1"
+        rows = [{"id": id, "status": "passed-private-native-active-seed-preparation" if n < 8 else "observed-not-performance-accepted"} for n, id in enumerate(ids[:52])]
+        self.assertEqual(ids[52], failed)
+        self.assertEqual(MODULE._linux_prior_measurement_rows(rows, ids, failed), rows)
+        self.assertEqual(sum(r["phase"] == "scored" for r in schedule[:36]), 28)
+        self.assertEqual(sum(r["phase"] == "scored" for r in schedule[36:]), 24)
+        for opponent in (rows[:-1], rows + [{"id": failed, "status": "failed"}],
+                         [*rows[:8], dict(rows[8], adopted_from={}), *rows[9:]],
+                         [*rows[:9], dict(rows[9], status="failed"), *rows[10:]],
+                         rows[:8] + list(reversed(rows[8:]))):
+            with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_prior_measurement_rows(opponent, ids, failed)
+        with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+            MODULE._linux_prior_measurement_rows(rows, ids, "other-failure")
+
+    def test_seed_adoption_binds_live_and_sealed_raw_body_no_external_substitute(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            raw = root / "result.json"
+            good = b'{"actual":"native"}'
+            raw.write_bytes(good)
+            ref = {"path": str(raw), "sha256": _hash(good), "bytes": len(good)}
+            member = "bodies/" + ref["sha256"]
+            zipped = root / "seal.zip"
+            with zipfile.ZipFile(zipped, "w") as output:
+                output.writestr(member, good)
+            rows = {str(raw): dict(ref, member=member)}
+            with zipfile.ZipFile(zipped) as sealed:
+                self.assertEqual(MODULE._linux_sealed_prior_member(sealed, rows, raw, ref), ref)
+                for faulty in ({}, {str(raw): dict(ref, canonical=ref)}, {str(raw): dict(ref, member=member, bytes=len(good)+1)}):
+                    with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                        MODULE._linux_sealed_prior_member(sealed, faulty, raw, ref)
+                raw.write_bytes(b'{"actual":"changed"}')
+                with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                    MODULE._linux_sealed_prior_member(sealed, rows, raw, ref)
+            raw.write_bytes(good)
+            with zipfile.ZipFile(zipped, "w") as output:
+                output.writestr(member, b"substitute")
+            with zipfile.ZipFile(zipped) as sealed, self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_sealed_prior_member(sealed, rows, raw, ref)
+
+    def test_wait4_child_and_raw_smaps_have_separate_independent_maxima(self) -> None:
+        start = "2026-12-09T00:00:00.0000000Z"
+        end = "2026-12-09T00:00:01.0000000Z"
+        engine = Path("/example/bin/factorio")
+        child = {"kind": "MIR441LinuxMeasuredChildV1", "root_pid": 150, "root_start_ticks": 80, "session_id": 150, "child_pid": 151, "child_start_ticks": 82}
+        exit_receipt = dict(child, kind="MIR441LinuxMeasuredChildExitV1", exit_status=0, termination_signal=0, maximum_rss_bytes=900)
+
+        def raw(row: dict[str, object]) -> dict[str, object]:
+            payload = _encode(row)
+            return {"record": row, "sha256": _hash(payload), "raw_base64": base64.b64encode(payload).decode()}
+
+        process = {"peak_working_set_bytes": 9000, "measured_child_rss": {"measurement": "linux-wait4-child-ru_maxrss", "executable": str(engine), "child": raw(child), "exit": raw(exit_receipt), "sample_callbacks": 2}}
+        samples = [{"phase": "benchmark", "role": "factorio", "pid": 151, "start_utc": start, "elapsed_monotonic_milliseconds": t, "working_set_bytes": 9999, "vm_data_bytes": 9998, "smaps_rss_bytes": rss, "private_resident_bytes": private, "private_swap_bytes": swap, "private_bytes": private + swap} for t, rss, private, swap in ((10, 820, 220, 12), (260, 810, 400, 50))]
+        memory = {"kind": "MIR5OwnedProcessMemoryObservationV1", "status": "complete-observation", "context": "benchmark", "target_interval_milliseconds": 250, "sampled_private_measure": "smaps_rollup_private_resident_plus_swap", "sampled_rss_diagnostic_measure": "smaps_rollup_Rss", "incomplete_reasons": [], "observations": samples}
+        receipt = {"actual_pid": 151, "start_utc": start, "exit_observed_utc": end, "peak_working_set_bytes": 900, "maximum_sampled_rss_bytes": 820, "maximum_sampled_private_bytes": 450}
+        self.assertEqual(MODULE._linux_memory(receipt, memory, process, engine)[:4], (900.0, 820.0, 450.0, 151))
+        for name, value in (("maximum_sampled_rss_bytes", 9999), ("maximum_sampled_private_bytes", 9998), ("peak_working_set_bytes", 9000), ("actual_pid", 150)):
+            with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux_memory(dict(receipt, **{name: value}), memory, process, engine)
+        faulty = copy.deepcopy(memory)
+        faulty["observations"][1]["private_bytes"] = 400
+        with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+            MODULE._linux_memory(receipt, faulty, process, engine)
+        faulty_process = copy.deepcopy(process)
+        faulty_process["measured_child_rss"]["exit"]["record"]["maximum_rss_bytes"] = 901
+        with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+            MODULE._linux_memory(receipt, memory, faulty_process, engine)
+
+        terminal_memory = copy.deepcopy(memory)
+        for n, sample in enumerate(terminal_memory["observations"], start=1):
+            sample["cycle"] = n
+        terminal = {"phase": "benchmark", "role": "factorio", "pid": 151, "start_ticks": 82, "start_utc": start,
+                    "cycle": 3, "elapsed_monotonic_milliseconds": 510.0, "terminal_state": "Z",
+                    "reason": "linux-private-memory-unreadable", "prior_observation_count": 2, "natural_exit": True,
+                    "completion_elapsed_monotonic_milliseconds": 512.0}
+        terminal_memory["terminal_readback"] = terminal
+        terminal_receipt = dict(receipt, terminal_readback=terminal)
+        terminal_process = copy.deepcopy(process)
+        terminal_process["measured_child_rss"]["sample_callbacks"] = 3
+        self.assertEqual(MODULE._linux_memory(terminal_receipt, terminal_memory, terminal_process, engine)[:4],
+                         (900.0, 820.0, 450.0, 151))
+        for key, wrong in (("pid", 150), ("start_ticks", 80), ("start_utc", end), ("terminal_state", "S"),
+                           ("reason", "unknown"), ("natural_exit", 1), ("natural_exit", False),
+                           ("prior_observation_count", 1), ("cycle", 2), ("cycle", 4), ("elapsed_monotonic_milliseconds", 260.0),
+                           ("completion_elapsed_monotonic_milliseconds", 500.0), ("unknown", "not-admitted")):
+            with self.subTest(key=key, wrong=wrong), self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                invalid = dict(terminal, **{key: wrong})
+                MODULE._linux_memory(dict(receipt, terminal_readback=invalid), dict(terminal_memory, terminal_readback=invalid), terminal_process, engine)
+        with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+            MODULE._linux_memory(terminal_receipt, terminal_memory, process, engine)
+        with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+            MODULE._linux_memory(receipt, terminal_memory, terminal_process, engine)
+        with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+            MODULE._linux_memory(terminal_receipt, memory, terminal_process, engine)
+
+
 def _accepted_pilot_payload() -> bytes:
     capsule = json.loads(gzip.decompress((ROOT / MODULE.ACTIVE_PREREQUISITES_CAPSULE).read_bytes()))
     return next(

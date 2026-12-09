@@ -31,6 +31,7 @@ class NativeCreditRuntimeTests(unittest.TestCase):
           end
           descriptors=kept
           local function start()
+            target.id,target.distribution_version="f200","5.0.20048"
             storage,game={}, {forces={},tick=100,tick_paused=true}
             fixed_credit_scalars={[fish]=.25,[egg]=.25,[copper]=.25}
             prototypes={recipe={[fish]={},[egg]={},[copper]={}}}
@@ -42,8 +43,9 @@ class NativeCreditRuntimeTests(unittest.TestCase):
               ["space-age"]={old_version="2.0.77"},["more-infinite-research"]={old_version="5.0.20047",new_version="5.0.20048"}}}
             local witness={schema=1,purpose="fixed-credit-empty-removal",tick=100,was_paused=false,
               mir="5.0.20047",source_mods=original,forces={}}
+            local calls=0
             remote={interfaces={[helper]={checkpoint=true}},call=function(name,method)
-              assert(name==helper and method=="checkpoint");return witness end}
+              calls=calls+1;assert(name==helper and method=="checkpoint");return witness end}
             for index=1,2 do
               game.forces[index]=make_force(index,nil,nil,nil,{[fish]=.25,[egg]=.25,[copper]=.25})
               witness.forces[index]={[fish]=true,[egg]=true}
@@ -62,7 +64,7 @@ class NativeCreditRuntimeTests(unittest.TestCase):
             end
             fixed_credit_scalars[fish],fixed_credit_scalars[egg]=nil,nil
             prototypes.recipe[fish],prototypes.recipe[egg]=nil,nil
-            return event,witness,prior
+            return event,witness,prior,function()return calls end
           end
           local function before_writes()
             local counts={}
@@ -78,17 +80,37 @@ class NativeCreditRuntimeTests(unittest.TestCase):
               for name,s in pairs(f._states) do assert(counts[index][name]==s.writes.level+s.writes.enabled) end
             end
           end
-          for _,opponent in ipairs({"unprepared","stale","unpaused","settings","extra-mod","wrong-event",
+          local diagnostic={
+            ["wrong-target"]={"wrong-target",0},settings={"startup-settings-changed",0},
+            ["settings-unavailable"]={"startup-settings-unavailable",0},
+            ["settings-invalid"]={"startup-settings-unavailable",0},
+            ["missing-interface"]={"missing-helper-interface",0},
+            ["malformed-header"]={"malformed-checkpoint",1},["malformed-tail"]={"malformed-checkpoint",1},
+            stale={"stale-checkpoint",1},unpaused={"stale-checkpoint",1},
+            ["extra-mod"]={"selection-changed",1},["wrong-event"]={"identity-changed",1},
+            ["unexpected-reported-change"]={"unexpected-reported-change",1},["missing-mir-event"]={"missing-mir-event",1}
+          }
+          local prefix="MIR fixed-credit removal preparation is stale or incompatible. Keep the original save and prepare it under the original selection."
+          for _,opponent in ipairs({"unprepared","wrong-target","stale","unpaused","settings","settings-unavailable","settings-invalid",
+              "missing-interface","malformed-header","malformed-tail","extra-mod","wrong-event","unexpected-reported-change","missing-mir-event",
               "missing-force","extra-force","missing-row","invalid-row","paid-offset","recipe-present",
               "holder-present","main-present","scalar-present","replaced-record"}) do
-            local event,witness,prior=start()
+            local event,witness,prior,calls=start()
             local plan
             if opponent=="unprepared" then script.active_mods[helper]=nil
+            elseif opponent=="wrong-target" then target.id="f210"
             elseif opponent=="stale" then game.tick=102
             elseif opponent=="unpaused" then game.tick_paused=false
             elseif opponent=="settings" then event.mod_startup_settings_changed=true
+            elseif opponent=="settings-unavailable" then event.mod_startup_settings_changed=nil
+            elseif opponent=="settings-invalid" then event.mod_startup_settings_changed=0
+            elseif opponent=="missing-interface" then remote.interfaces[helper].checkpoint=nil
+            elseif opponent=="malformed-header" then witness.schema=2
+            elseif opponent=="malformed-tail" then witness.forces=false
             elseif opponent=="extra-mod" then script.active_mods.extra="1.0.0"
             elseif opponent=="wrong-event" then event.mod_changes["space-age"].old_version="2.0.76"
+            elseif opponent=="unexpected-reported-change" then event.mod_changes.quality={old_version="2.0.76",new_version="2.0.77"}
+            elseif opponent=="missing-mir-event" then event.mod_changes["more-infinite-research"]=nil
             elseif opponent=="missing-force" then witness.forces[2]=nil
             elseif opponent=="extra-force" then witness.forces[3]={}
             elseif opponent=="missing-row" then witness.forces[2][egg]=nil
@@ -105,14 +127,21 @@ class NativeCreditRuntimeTests(unittest.TestCase):
             local counts=before_writes()
             local ok,message=pcall(native_credits.on_configuration_changed,event,plan)
             assert(not ok and tostring(message):find("MIR",1,true),opponent..": "..tostring(message))
+            local expected=diagnostic[opponent]
+            if expected then
+              assert(message==prefix.." [reason="..expected[1].."]",opponent..": "..tostring(message))
+              assert(calls()==expected[2],opponent..": unexpected checkpoint read count")
+            elseif opponent=="unprepared" then assert(calls()==0) end
             unchanged(counts)
           end
-          local event=start()
+          local event,witness,prior,calls=start()
           local counts=before_writes()
           local plan=native_credits.preflight_family_transition(event)
+          assert(calls()==1,"preflight checkpoint read count changed")
           unchanged(counts)
           for _,p in pairs(plan.fixed_credits) do assert(#p.retire==2 and #p.observations==1) end
           native_credits.on_configuration_changed(event,plan)
+          assert(calls()==3,"configuration checkpoint read count changed")
           for _,f in pairs(game.forces) do
             assert(not ledger(f,fish) and not ledger(f,egg) and ledger(f,copper).offset==0)
             for _,recipe in ipairs({fish,egg}) do
@@ -884,6 +913,100 @@ class NativeCreditRuntimeTests(unittest.TestCase):
           end
           descriptors, fixed_credit_scalars = original_descriptors, original_scalars
         ''')
+
+    def test_collected_carrier_range_preflights_configuration_and_unfinished_completion(self):
+        # These are independent synthetic native counts, not attainable lab
+        # runs. Exercise the same one-based domain through two collected-credit
+        # callers, including a valid earlier row before a later refusal.
+        for phase in ("configuration", "completion"):
+            for sign in (-1, 1):
+                for overflow in (False, True):
+                    with self.subTest(phase=phase, sign=sign, overflow=overflow):
+                        self.setUp()
+                        install_native_family_paid_world(self.lua, target="f210")
+                        self.lua.execute(r'''
+                          local phase, sign, overflow = ...
+                          local family = "research_steel"
+                          GROUPS={[family]={{recipe="alternate-steel",change=.17},
+                            {recipe="steel-plate",change=.17}}}
+                          reload_credits()
+                          local rows=native_credit_definitions.collected_descriptors(GROUPS)
+                          local first, last=rows[1],rows[2]
+                          local before_mask, after_mask={},{}
+                          for _, row in ipairs(rows) do
+                            if sign==1 then before_mask[row.key]=true else after_mask[row.key]=true end
+                          end
+                          local force=make_collected_force(1,2,before_mask)
+                          local main, foreign=force.technologies[first.main_id],force.technologies.foreign
+                          local queue=phase=="completion" and {main,foreign} or {foreign}
+                          force.research_queue,force.current_research=queue,queue[1]
+                          -- One signed carrier must encode each completed-level
+                          -- unit plus its initial level of one. Configuration
+                          -- adjusts one unit; a pending completion adds one
+                          -- more. Leave just enough space, or one unit less.
+                          local maximum=UINT32_MAX-1
+                          local start=maximum-(phase=="completion" and 2 or 1)+(overflow and 1 or 0)
+                          local carrier_id=sign==1 and last.positive_id or last.negative_id
+                          advance(force,carrier_id,start+1,false)
+                          native_credits.on_init()
+                          assert(record(force,family,last.recipe).offset==sign*start)
+
+                          set_mask(force,after_mask,phase=="completion")
+                          if phase=="completion" then
+                            native_credits.on_configuration_changed()
+                            assert(record(force,family,first.recipe).offset==sign)
+                            assert(record(force,family,last.recipe).offset==sign*(start+1))
+                            assert(native_credits.needs_research_events())
+                            advance(force,main.name,3,false)
+                          end
+                          local counts={}
+                          for name, state in pairs(force._states) do
+                            counts[name]={state.writes.level,state.writes.enabled}
+                          end
+                          local saved={}
+                          for _, row in ipairs(rows) do
+                            local r=record(force,family,row.recipe)
+                            saved[row.key]={record=r,offset=r.offset,completed=r.completed,
+                              included=r.included,private=r.private,payable=r.payable,pending=r.pending}
+                          end
+                          local ok,message
+                          if phase=="completion" then
+                            ok,message=pcall(native_credits.on_research_finished,{research=main,by_script=false})
+                          else
+                            ok,message=pcall(native_credits.on_configuration_changed)
+                          end
+                          if overflow then
+                            local reason=phase=="completion" and "unfinished credit exceeds native levels"
+                              or "credit exceeds native level range"
+                            assert(not ok and tostring(message):find(reason,1,true),tostring(message))
+                            for name, state in pairs(force._states) do
+                              assert(state.writes.level==counts[name][1] and state.writes.enabled==counts[name][2],
+                                "a range refusal allowed a native write: "..name)
+                            end
+                            for _, row in ipairs(rows) do
+                              local actual, prior=record(force,family,row.recipe),saved[row.key]
+                              assert(actual==prior.record)
+                              for _, field in ipairs({"offset","completed","included","private","payable","pending"}) do
+                                assert(actual[field]==prior[field],"a range refusal changed "..field)
+                              end
+                            end
+                            if phase=="completion" then assert(native_credits.needs_research_events()) end
+                          else
+                            assert(ok,tostring(message))
+                            local r=record(force,family,last.recipe)
+                            assert(r.offset==sign*maximum and r.pending==0)
+                            assert(r.completed==(phase=="completion" and 2 or 1))
+                            assert(force.technologies[carrier_id].level==UINT32_MAX)
+                            assert(not force.technologies[carrier_id].enabled)
+                            assert(record(force,family,first.recipe).offset==sign*(phase=="completion" and 2 or 1))
+                            assert(not native_credits.needs_research_events())
+                          end
+                          local opposite_id=sign==1 and last.negative_id or last.positive_id
+                          assert(force.technologies[opposite_id].level==1 and not force.technologies[opposite_id].enabled)
+                          assert(force.research_queue==queue and force.current_research==queue[1]
+                            and force.research_progress==.42)
+                          no_foreign_write(force)
+                        ''', phase, sign, overflow)
 
     def test_native_force_collection_userdata_is_iterated_at_configuration_boundaries(self):
         self.lua.globals().native_forces = object()

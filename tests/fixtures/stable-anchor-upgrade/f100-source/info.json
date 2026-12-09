@@ -1,0 +1,12 @@
+{
+  "name": "mir-fixture-mir5-stable-anchor-upgrade",
+  "version": "0.1.0",
+  "title": "MIR stable patch anchor F100 source",
+  "author": "MIR maintainers",
+  "description": "Disposable same-engine ordinary research preservation witness.",
+  "factorio_version": "1.0",
+  "dependencies": [
+    "base = 1.0.0",
+    "more-infinite-research = 5.0.10058"
+  ]
+}

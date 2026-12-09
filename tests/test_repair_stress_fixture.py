@@ -501,6 +501,29 @@ end
         expected["dependencies"][-1] = "more-infinite-research = 5.0.21057"
         self.assertEqual(expected, json.loads((FIXTURE / "info-active-frozen-557-f210.json").read_text()))
 
+    def test_559_exact_paired_active_repair_actors(self):
+        guard = self.lua.eval("repair_stress_mode_guard")
+        closure = ("2.1.23",) * 5
+        for mir, fixture in (("5.0.21059", "0.2.5"), ("4.7.21002", "0.1.1")):
+            admitted = guard(str(CONTROL), *closure, mir, fixture, "0.1.0")
+            self.assertIn("runtime setting is not enabled", admitted["message"])
+            for wrong_mir, wrong_fixture, selector in ((mir, fixture, None),
+                    ("5.0.21057", fixture, "0.1.0"), (mir, fixture, "0.2.0")):
+                rejected = guard(str(CONTROL), *closure, wrong_mir, wrong_fixture, selector)
+                self.assertFalse(rejected["ok"])
+                self.assertNotIn("runtime setting is not enabled", rejected["message"])
+            result = self.lua.eval("repair_stress_observer_opponent")(str(CONTROL), "active-start", True, mir, fixture)
+            self.assertTrue(result["ok"], result["message"])
+            self.assertEqual((1000, 128, 128, 744, 0, 1003),
+                             (result["total"], result["player"], result["friendly"], result["overflow"], result["damage_before_load"], result["damage_after_start"]))
+        for old_path, new_path, version, mir in (
+                ("info-active-frozen-557-f210.json", "info-active-frozen-559-f210.json", "0.2.5", "5.0.21059"),
+                ("published/info-f210.json", "published/info-active-frozen-559-f210.json", "0.1.1", "4.7.21002")):
+            expected = json.loads((FIXTURE / old_path).read_text())
+            expected["version"] = version
+            expected["dependencies"][-1] = "more-infinite-research = " + mir
+            self.assertEqual(expected, json.loads((FIXTURE / new_path).read_text()))
+
     def test_510_active_identity_profile_and_pending_physical_work(self):
         guard = self.lua.eval("repair_stress_mode_guard")
         f210 = ("2.1.23",) * 5

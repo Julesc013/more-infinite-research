@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "kind": "f200-braking-creator-cap-foreign-finite-unbound",
+  "target": "f200",
+  "factorio_line": "2.0",
+  "engine": {
+    "version": "2.0.77",
+    "sha256": "C9AC91D318BDBCCE5AFAAC30D48F4B71DC38AF257712A5D4D4C4FEB625737198"
+  },
+  "settings_mode": "Defaults",
+  "mods": [
+    {
+      "name": "base",
+      "version": "2.0.77",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-active-mods-observer",
+      "version": "0.1.0",
+      "enabled": true
+    },
+    {
+      "name": "more-infinite-research",
+      "version": "5.0.20059",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-f200-braking-creator-cap",
+      "version": "0.5.1",
+      "enabled": true
+    }
+  ],
+  "archive_sha256": {
+    "mir-fixture-mir5-active-mods-observer_0.1.0.zip": "723D1E7721449FC26040E5E6629416767BDC20AD79CF8723115846DB662A1F87",
+    "more-infinite-research_5.0.20059.zip": "7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B"
+  },
+  "scope": "Unbound foreign finite, fixture 0.5.1: engine and private MIR archive bound; bind the exact versioned fixture archive before use. Use only the corresponding immediate completed successor-input save (if applicable) and its hash; no native result claimed."
+}

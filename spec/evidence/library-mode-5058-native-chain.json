@@ -1,0 +1,329 @@
+{
+  "schema": 1,
+  "kind": "MIRCurrent5058LibraryTwoClientModeColdChainV1",
+  "status": "passed-exact-two-client-mode-and-hidden-native-queue",
+  "date_local": "2026-12-09",
+  "source_release": "v5.0.58",
+  "player_tree": "3d54930147743774fb78873898c1ed607c9f857a",
+  "engine": {
+    "version": "2.1.24",
+    "platform": "linux64-desktop",
+    "sha256": "1CD21159CB48B92C7258407ECD9D52CFE900F276A52D4DDA9577DCDB27AFC0CF"
+  },
+  "archive": {
+    "name": "more-infinite-research_5.0.21058.zip",
+    "sha256": "15BE14DCF6BF19A123CC5A663E99D3AF1D8F5AAACD3CEB46A05CA92B8879C7E2",
+    "locator": "/mnt/files/mir5-native/mir558-first-stable-freeze-r01/frozen/more-infinite-research_5.0.21058.zip"
+  },
+  "profile": {
+    "settings_mode": "Defaults",
+    "mods": {
+      "base": "2.1.24",
+      "mir-fixture-mir5-active-mods-observer": "0.1.0",
+      "mir-fixture-library-mode-native": "0.1.0",
+      "more-infinite-research": "5.0.21058"
+    },
+    "observer_sha256": "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0",
+    "fixture_sha256": "E5193D98128ECD2D8C3963D4BB65B636D313337E94038980B887FEB89EA554C8",
+    "selected_mod_count": 4
+  },
+  "inputs": {
+    "fixture_path": "tests/fixtures/library-mode-native",
+    "fixture_commit": "2cafc48b3abf9e72996a0d6ef39732d6e498b54f",
+    "runner_commit": "9e1ac4846b439ce887bc59e9d46b483e569320cd",
+    "packet_sha256": "93E87FB34A80AAA9E911C76596D337151B874FE941F2B91633CD4129AEF87C61",
+    "policy_sha256": "01563DF827C6A553685810FD474B2A8E14E2F702FBF2471330C28F24108C253E",
+    "composition_sha256": "75E8BE34A1B77775EB82B006B44527DE17C0F88C70C914C3338B8BEF501A6D0D",
+    "pins_verified": 29,
+    "retained_actor_sha256": "20A27B996E4C11E851347620730FFE0CB8281CB0A64809605578AEE3F6E1A627",
+    "retained_binder_sha256": "6FAA4B2869FC49B5F1F2580E7FB6FABC003BD9E5754A01D95358568A3A6F2F2E",
+    "retained_input_leaf_sha256": "4E737F0D92A040391FDAD76C34B7448C44B26A27B3D09F15F131B899A5B13DCB",
+    "retained_origin_seal_sha256": "46C2E464A0CA068CD8A8B5F5DF2795489A93F97D6B81274314DCDD56BE5F2A0C",
+    "seed": {
+      "origin": "fresh disposable fixture-seeded native research; no lab or prior payment claim",
+      "sha256": "48A740D75957C5161977ED92E3294B8F34EF4AED0B23D5E822FC82883FA9D1CB",
+      "bytes": 805194,
+      "crc_members": 55,
+      "phase_result_sha256": "6822ACD4E312048751F301A6B9B6F138612032CA4057B9E729CF00D7C0F7DF95",
+      "aggregate_result_sha256": "C33839419E5EDA0748687103AB4B2F064495D8EF3F4E813A927E82FACC80B651",
+      "terminal_sha256": "E017194AB05793EC734F49892822C9B3BF1A89C570B0F766D696BC6DBF27BA57",
+      "custody": {
+        "archive": "/mnt/files/mir5-native/mir558-library-mode-seed-jules-r01/verified-mir558-library-mode-seed-jules-r01.zip",
+        "archive_sha256": "E6832141D950BB5A3AEA316FFF013052CF04D31EC00A0BA6F7EC3AEC97A84F9A",
+        "bytes": 829506,
+        "manifest_sha256": "89C7515BEEF7549AFBF27093E5826C07D6961590BC5BFAB7CA020AD16C3E73A8",
+        "rehash_files": 19,
+        "canonical_package_references": 0,
+        "cleanup_receipt_sha256": "41F3B8516EC20E581553FE970E8249036F457ECD8FB38104BC042F6DFB9ED37C",
+        "removed_logical_bytes": 971013,
+        "home_measured_free_delta": 1028096,
+        "external_retained_logical_bytes": 832742,
+        "external_measured_allocated_delta": 46006272,
+        "custody_locator": "/home/jules/.local/state/mir/native-dispatch-results/mir558-library-mode-seed-jules-r01/custody.json"
+      }
+    }
+  },
+  "observations": {
+    "actual_phases": 14,
+    "real_clicks": 8,
+    "real_typed_queries": 2,
+    "real_tab": 1,
+    "reviewed_no_input_skips": 3,
+    "raw_native_observations": 75,
+    "live_capture_png_and_xwd_pairs": 28,
+    "capture_binding": "Each exact PNG capture SHA and pixel-anchor review was independently matched to the actual ordered native input receipt (no synthetic UI). Both All-mode gear queries show the exact technology sprite; selected Finite and Infinite produced distinct lists and both actual restored views reappeared after cold host.",
+    "query": "gear",
+    "world": {
+      "force": "player",
+      "current": "recipe-prod-research_gears-1",
+      "progress": 0.27,
+      "queue": [
+        {
+          "name": "recipe-prod-research_gears-1",
+          "level": 1,
+          "saved": 0,
+          "count": 8000,
+          "energy": 3600
+        }
+      ],
+      "gear_bonus": 0
+    },
+    "availability_rows": 288,
+    "world_canonical_sha256": "CE40AEAE3E1E7AE643C8F2D5FD9C67A3F2BC533D5BBE707B5F778BEF5F186B7B",
+    "raw_frames": {
+      "world-before-input.json": {
+        "sha": "7CDBC892C530FB14A651A37D3866CA9937653505C4CA706943CA2BA1BE4367AA",
+        "world_sha": "CE40AEAE3E1E7AE643C8F2D5FD9C67A3F2BC533D5BBE707B5F778BEF5F186B7B",
+        "views": {},
+        "connected": 2
+      },
+      "configured-modes.json": {
+        "sha": "DC0B6457E52134F658DEAEE2C5A045E550389684D0B7571281AC6A2158CDBD07",
+        "world_sha": "CE40AEAE3E1E7AE643C8F2D5FD9C67A3F2BC533D5BBE707B5F778BEF5F186B7B",
+        "views": {
+          "en": {
+            "player_index": 1,
+            "locale": "en",
+            "force": "player",
+            "mode": 2,
+            "query": "gear",
+            "rows": 0,
+            "selected": 0
+          },
+          "de": {
+            "player_index": 2,
+            "locale": "en",
+            "force": "player",
+            "mode": 3,
+            "query": "gear",
+            "rows": 1,
+            "selected": 1
+          }
+        },
+        "connected": 2
+      },
+      "world-after-restart.json": {
+        "sha": "AA3EDEA319C6B980306B5C0BB93EFAA0683133C7F60CA0D0909A614E5DD168AD",
+        "world_sha": "CE40AEAE3E1E7AE643C8F2D5FD9C67A3F2BC533D5BBE707B5F778BEF5F186B7B",
+        "views": {
+          "en": {
+            "player_index": 1,
+            "locale": "en",
+            "force": "player",
+            "mode": 2,
+            "query": "gear",
+            "rows": 0,
+            "selected": 0
+          },
+          "de": {
+            "player_index": 2,
+            "locale": "en",
+            "force": "player",
+            "mode": 3,
+            "query": "gear",
+            "rows": 1,
+            "selected": 1
+          }
+        },
+        "connected": 2
+      }
+    },
+    "step_observed_sha256": {
+      "step-00-observed.json": "2156242B80A82F65954DCA803EFC2623855586AA7D5A53109C94514DD0477552",
+      "step-01-observed.json": "1A8D4DFB498ADE8E61F6A3B4A680E43109B2776124DF0D023F9E701DE3458D80",
+      "step-02-observed.json": "8852EF9A0604A1DACA24BB1DC3976B3F02DC6415E997BAEC3D3DB45154A9F738",
+      "step-03-observed.json": "91C144A6E19B6F17CDDAD7D60C44A3512F7452B7D95FF7CBD71B63E101E4602F",
+      "step-04-observed.json": "0EE0261DED358FF22ADAF9F6F484CC6BD89BB5FB42B79DEC597BEF7C4302AA2D",
+      "step-05-observed.json": "91F1B45800719B2959792986CECD63E22C3CAC6F2D06A761D219253546A408A3",
+      "step-06-observed.json": "E32390B160CF7067973AE82CAFC9D0F7CA7211F543C0B9BF4CE5EA6B0B69A28A",
+      "step-07-observed.json": "4C5A1FA5DBE023577A1F13761CBB9119208B571FE0A265E4558A7815B841E5AD",
+      "step-08-observed.json": "5A2CDBB7CAEA69B3E615688E0AFD4B0ED6E7000AF25E5FE1EA5B14208E07708B",
+      "step-09-observed.json": "A4172EEC7822A7388DBCC73EA6D355EE7B5A3C1B061DD8A1DB1DC1BE108ACAAA",
+      "step-10-observed.json": "E18C10D904A048CE01157D5E86E238A96A41BE2639DDBD150A75C43B1E863821",
+      "step-11-observed.json": "5C0478BD6BFE57D9149EAD05824FCBDB1FC819C3F69258EADCB26C05E4CA65D2",
+      "step-12-observed.json": "00CAEB62DB5E5221BBEE5F3C6080DF14ACFCD32043346DCE40F45B46805C6C6C",
+      "step-13-observed.json": "377FE8BD26F76D9CDC8C58ECC830B616ECCA990E56A4D3010BC9D03EADB41CC0"
+    },
+    "console_confirmations": {
+      "console-initial-confirmation.json": {
+        "sha": "3CCB8DD2E01EC66208EB2249D383709B463EEDF4A488A22EFFACF960DE46616C",
+        "commands": 2,
+        "replayed": true
+      },
+      "console-restart-confirmation.json": {
+        "sha": "0653BF67BAF7C9E4FDCA493130B55C9D274CDA1FCEB731355C1E7E89915F1D7B",
+        "commands": 1,
+        "replayed": false
+      }
+    }
+  },
+  "native": {
+    "actor_result_sha256": "8EDC8000BC7689F30D8B7CBBE8B4E79AA8367938ED5C344CD5ECE11EB1E2620B",
+    "owner_result_sha256": "21656A270090AEDA0E2FC4FA895398A99029468FFD7D15DD140E19AA0CA5DE97",
+    "status": "observed-exact-5058-two-client-mode-cold-host",
+    "protected_seed_unchanged": true,
+    "named_save": {
+      "sha256": "CD33CCF1E7058D0174B6086F99B042AD0CCA67DCDD53B5983F35107A30163876",
+      "bytes": 1124910,
+      "crc_members": 56,
+      "unchanged_after_final_teardown": true
+    },
+    "restart_launch_copy_identical": true,
+    "restart_working_copy_after_shutdown": {
+      "sha256": "58EA16D78DCEEB3E6EFD6AAFA8D83FC20B6AC3CE4CC332016F7FEAC76A97DAD9",
+      "bytes": 1160011,
+      "crc_verified": true,
+      "origin": "deliberate disposable engine-written working copy"
+    },
+    "actual_named_save_requests": 1,
+    "cold_host_restarts": 1,
+    "actual_loaded_factorio_processes": 6,
+    "loaded_exact_rosters": 6,
+    "initial_server_pid": 3042245,
+    "restarted_server_pid": 3049928,
+    "cleanup_verified": true,
+    "normal_final_process_exits": true,
+    "library_restored": true
+  },
+  "dispatch": {
+    "request_id": "mir558-library-mode-jules-r05",
+    "status": "succeeded",
+    "dispatch_id": "5ac9207cc07c485c84cecdee93b0a810",
+    "invocation": "f4a7407f4bbf472f9aa1368f74af9684",
+    "terminal_sha256": "964534DECF82798AA1EB4648D38B884DE16296E464C0C5F0B4AE72830A5BF5C9"
+  },
+  "adverse_attempts": [
+    {
+      "request_id": "mir558-library-mode-jules-r01",
+      "fixture_commit": "9046aa98c6f64a0ebc624ee557d81af6071a8ac6",
+      "packet_sha256": "1411CCE15124BA82499CF5B8F210A77854269C202E1C3EA644C6430923E60FBE",
+      "result_sha256": "9530D67D63C2B2CD1066E50CB7DD1B1CBEC959D1CB3D464DA360E56BF4E9A61B",
+      "terminal_sha256": "1B5B8D1A20403D6F9395DCFEA2CEB336F843712E0BD93302F00DF37AB8A5D728",
+      "status": "adverse-not-a-player-failure",
+      "observed_reason": "Fresh disposable console prompt; one observer command returned no JSON, and its originally flattened line comment would suppress the observer. Zero input; forced early client stop; owner restored.",
+      "custody": {
+        "archive": "/mnt/files/mir5-native/mir558-library-mode-jules-r01/adverse-mir558-library-mode-jules-r01.zip",
+        "archive_sha256": "8FF2328659A33B05AC828B74E4FB5628DBF3CBD49437383E358EAC4ED52D5C70",
+        "bytes": 1271510,
+        "manifest_sha256": "6E8E8E1E63442667905CFB3D38AF6BE2B4F45CF0AB326C9955554A1B165834CD",
+        "rehash_files": 71,
+        "canonical_package_references": 1,
+        "cleanup_receipt_sha256": "FC75C9294BEDF51522C645F2F69A555B521810567BF5C8BB084607E483915836",
+        "removed_logical_bytes": 4434985,
+        "home_measured_free_delta": 4702208,
+        "external_retained_logical_bytes": 1274453,
+        "external_measured_allocated_delta": 1572864,
+        "custody_locator": "/home/jules/.local/state/mir/native-dispatch-results/mir558-library-mode-jules-r01/custody.json"
+      }
+    },
+    {
+      "request_id": "mir558-library-mode-jules-r02",
+      "fixture_commit": "8efe9f9428934c5ba12636e8b8688163c009d5d1",
+      "packet_sha256": "A8FBD7AC847E54FD9F0652FE7095DE577C1D245F95DB18155464F66D81C851EC",
+      "result_sha256": "D54E48F03E615F1895812D90A7532C9E562F0C7B6DFE4175710DAF9AF12597A6",
+      "terminal_sha256": "C365B0C43E750078669A634A5923F6B8495CAFF8B46AED88AD86DC06EFA9E938",
+      "status": "adverse-not-a-player-failure",
+      "observed_reason": "Actual authenticated first RCON response empty, exact command-attempt and warning appeared only in owned server stdout; one attempt, no UI, bounded adverse teardown; owner restored.",
+      "custody": {
+        "archive": "/mnt/files/mir5-native/mir558-library-mode-jules-r02/adverse-mir558-library-mode-jules-r02.zip",
+        "archive_sha256": "F63CCF5A8A665DA1573E03381AD88F32213BB997EB4586D1CB4D686A7F3A44CC",
+        "bytes": 1274029,
+        "manifest_sha256": "A1B5761533184B8D194342DB2D956C55882C783B34D670DE933E4BC7355891D5",
+        "rehash_files": 71,
+        "canonical_package_references": 1,
+        "cleanup_receipt_sha256": "29E0D81E9DE139B56CFEF4DC52228664559AF2F972E6CCA428B071DBCCFD4D08",
+        "removed_logical_bytes": 4450341,
+        "home_measured_free_delta": 4706304,
+        "external_retained_logical_bytes": 1277170,
+        "external_measured_allocated_delta": 1572864,
+        "custody_locator": "/home/jules/.local/state/mir/native-dispatch-results/mir558-library-mode-jules-r02/custody.json"
+      }
+    },
+    {
+      "request_id": "mir558-library-mode-jules-r03",
+      "fixture_commit": "cc24551f5ee19c246781cdf0763531523ea42b79",
+      "packet_sha256": "55115F1C5F49C415168D847B6ABE943002D440D52DD55C67CC58DC3DF0152941",
+      "result_sha256": "DCD4B123C728A2F237FBCA72CE2001A07D5DC1E22F43892F3067B368C1227334",
+      "terminal_sha256": "679343DC18508CBC7FD8E12B19F3C09E4034744C02B138BB529FF80ADDFA8508",
+      "status": "adverse-not-a-player-failure",
+      "observed_reason": "Fresh console and two-client shared baseline passed; actual point 01 clicked the wrong orange shortcut, no Library view, no further input. Point 02 wait expired, normal verified teardown.",
+      "custody": {
+        "archive": "/mnt/files/mir5-native/mir558-library-mode-jules-r03/adverse-mir558-library-mode-jules-r03.zip",
+        "archive_sha256": "2E242A324C8C2FCD0B57AC16638CAB5AACD5327C93CE28E0BF422312EF16DBCD",
+        "bytes": 19613442,
+        "manifest_sha256": "4F54770AF49412CE2B7429E3962A5946C3B3749E264D02A267664D7F7BF2F81A",
+        "rehash_files": 146,
+        "canonical_package_references": 1,
+        "cleanup_receipt_sha256": "986C5A159993D20CB23C8DAD4F5F286382AAAF93749CAA2801C30BBCE4EAE13E",
+        "removed_logical_bytes": 35064108,
+        "home_measured_free_delta": 35508224,
+        "external_retained_logical_bytes": 19616589,
+        "external_measured_allocated_delta": 19922944,
+        "custody_locator": "/home/jules/.local/state/mir/native-dispatch-results/mir558-library-mode-jules-r03/custody.json"
+      }
+    },
+    {
+      "request_id": "mir558-library-mode-jules-r04",
+      "fixture_commit": "64ea344cb9c3f46c8d4192faf4f0e15cf5b341f3",
+      "packet_sha256": "0A5848A6BCCE009D23E8CDFFD1818168BB3554A9F116AFD302D80E2B6A35AA08",
+      "result_sha256": "D04B709B1749B092F293F6E15BF8136823D12535586CB98B9BECABF37703D649",
+      "terminal_sha256": "A9B428662718561120C7792C90256A1403A4E38A9FEEE335982F30722D2191C4",
+      "status": "adverse-not-a-player-failure",
+      "observed_reason": "Real blue lab shortcut opened English Library and search focus. Actual pinned historical input leaf refused underscore-containing ID before any text input; normal verified teardown; same leaf admitted gear in zero-native preflight.",
+      "custody": {
+        "archive": "/mnt/files/mir5-native/mir558-library-mode-jules-r04/adverse-mir558-library-mode-jules-r04.zip",
+        "archive_sha256": "237E082E4EE5F66B7DACCB31FB0B9E6F641627ADC2F50008775AF227BF82886D",
+        "bytes": 21518507,
+        "manifest_sha256": "E3AFA652F440B26C09846F28B5164039E120C98959921486AA7AF7BFF346CAFC",
+        "rehash_files": 172,
+        "canonical_package_references": 1,
+        "cleanup_receipt_sha256": "1E8615C881CEE9003FB2D8421A820A5D9D679B902CE7F080DAD1BA345AB4BC39",
+        "removed_logical_bytes": 43069672,
+        "home_measured_free_delta": 43577344,
+        "external_retained_logical_bytes": 21521654,
+        "external_measured_allocated_delta": 21889024,
+        "custody_locator": "/home/jules/.local/state/mir/native-dispatch-results/mir558-library-mode-jules-r04/custody.json"
+      }
+    }
+  ],
+  "custody": {
+    "archive": "/mnt/files/mir5-native/mir558-library-mode-jules-r05/verified-mir558-library-mode-jules-r05.zip",
+    "archive_sha256": "4BB9039C348D83EC0B204CA423652252099728BA5D90787F89163C03AFACB097",
+    "bytes": 44429510,
+    "manifest_sha256": "EFE57155160CB1FDE301E928C61212B9AC487FDF875442D7B26272A95708E90F",
+    "rehash_files": 453,
+    "canonical_package_references": 1,
+    "cleanup_receipt_sha256": "D5A8FF7724FC63D6D33A5DF549F8FDF7C9CDE50689FC8EDBE1690AA8D2FFB52B",
+    "removed_logical_bytes": 139300118,
+    "home_measured_free_delta": 140574720,
+    "external_retained_logical_bytes": 44432887,
+    "external_measured_allocated_delta": 44695552,
+    "custody_locator": "/home/jules/.local/state/mir/native-dispatch-results/mir558-library-mode-jules-r05/custody.json"
+  },
+  "limitations": [
+    "Exact F210 Base-only fresh fixture, two distinct real English clients, actual native queued Gear identity, simultaneous modes and one actual cold host restart; no synthetic GUI or claims for another edition, third-party presentation, native lab payment or performance.",
+    "The seed inspected native cost/progress but intentionally fixture-seeded it; earlier separate published native paid-work evidence remains authoritative.",
+    "The four adverse attempts retain their original failed results and distinct launcher/fixture/operator/input-leaf explanations; none establishes a player defect or qualifies a missing phase. Final result has all 14 phases and normal teardown under unchanged product bytes.",
+    "Original exact dispatcher request, result, terminal and held disposition evidence remain in original custody for reconciliation. Canonical published player package references avoid retained execution ZIP duplicates."
+  ]
+}
