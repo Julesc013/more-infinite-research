@@ -9,6 +9,61 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class NativeFixtureModeControls(unittest.TestCase):
+    def test_559_linux_campaign_gate_reads_real_marker_timing_and_schedule_functions(self):
+        # Static PowerShell AST extraction executes only the pure controller
+        # functions. No library, engine, process, output or lease is opened.
+        script = r"""
+$ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
+$tokens=$null; $errors=$null
+$ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_CONTROLLER,[ref]$tokens,[ref]$errors)
+if($errors.Count){throw 'controller parser refused'}
+foreach($name in @('Assert-MIRActiveRuntime','Read-MIRActiveRuntimeTiming','Read-MIRActiveRuntimeMarker','Assert-MIRActiveRuntimePhysical','Get-MIRActiveRuntimeProfileId','Assert-MIRActiveRuntimeRunOrder')){
+  $nodes=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.FunctionDefinitionAst]-and$n.Name-ceq$name},$true))
+  if($nodes.Count-ne1){throw "expected one controller function: $name"}
+  Invoke-Expression $nodes[0].Extent.Text
+}
+function Reject([scriptblock]$Action){
+  $ok=$false
+  try{&$Action | Out-Null}catch{$ok=$true}
+  if(-not$ok){throw 'adverse gate was accepted'}
+}
+$timingText="Performed 25000 updates in 12500.000 ms"+[char]10+"avg: 0.500 ms, min: 0.100 ms, max: 1.000 ms"
+$timing=Read-MIRActiveRuntimeTiming $timingText
+if($timing.updates-ne25000-or$timing.average_milliseconds_per_tick-ne0.5){throw 'timing parse differs'}
+Reject {Read-MIRActiveRuntimeTiming ($timingText.Replace('25000','24999'))}
+Reject {Read-MIRActiveRuntimeTiming ($timingText+[char]10+$timingText)}
+Reject {Read-MIRActiveRuntimeTiming ($timingText.Replace('0.500','0.750'))}
+Reject {Read-MIRActiveRuntimeTiming ($timingText.Replace('0.100','1.100'))}
+$repair=[ordered]@{kind='repair-stress';stage='complete';status='passed';witnesses=[ordered]@{total_eligible_walls=1000;first_capacity_walls=256;eligible_overflow_walls=744;initial_changed=256;pending_physical_work=$false;reactivation_changed=8}}
+$markerText='[MIR5_RUNTIME_ACTIVE] '+($repair|ConvertTo-Json -Compress -Depth 10)
+$parsed=Read-MIRActiveRuntimeMarker $markerText 'repair-stress' complete
+Assert-MIRActiveRuntimePhysical $parsed 'repair-stress' complete published 0
+Reject {Read-MIRActiveRuntimeMarker ($markerText+[char]10+$markerText) 'repair-stress' complete}
+Reject {Read-MIRActiveRuntimeMarker ($markerText.Replace('"status":"passed"','"status":"pending","status":"passed"')) 'repair-stress' complete}
+Reject {Read-MIRActiveRuntimeMarker $markerText 'repair-stress' start}
+$parsed.witnesses.reactivation_changed=7
+Reject {Assert-MIRActiveRuntimePhysical $parsed 'repair-stress' complete published 0}
+$ag=[ordered]@{kind='agriculture-scale';stage='start';status='pending';witnesses=[ordered]@{tier=32;arm='candidate-defaults-mir5';real_lab_agriculture_completions=2;pending_physical_work=$true;native_towers=@{player=32;foreign_zero_research=32};native_planting_events=@{observed=0;expected=64}}}
+Assert-MIRActiveRuntimePhysical $ag 'agriculture-scale' start 'candidate-defaults' 32
+Reject {Assert-MIRActiveRuntimePhysical $ag 'agriculture-scale' start 'published' 32}
+Reject {Assert-MIRActiveRuntimePhysical $ag 'agriculture-scale' start 'candidate-defaults' 128}
+$ag.witnesses.native_planting_events.observed=1
+Reject {Assert-MIRActiveRuntimePhysical $ag 'agriculture-scale' start 'candidate-defaults' 32}
+$profiles=@('repair-published','repair-candidate','agriculture-published-1','agriculture-candidate-defaults-1','agriculture-published-32','agriculture-candidate-defaults-32','agriculture-published-128','agriculture-candidate-defaults-128')
+$schedule=@(1..68|ForEach-Object {@{id="sample-$_"}})
+$runs=@($profiles|ForEach-Object {@{id="seed-$_"}})+@($profiles|ForEach-Object {@{id="pilot-$_"}})+$schedule
+Assert-MIRActiveRuntimeRunOrder -ProfileIds $profiles -Schedule $schedule -Runs $runs
+$wrong=@($runs);$wrong[16]=@{id='replacement'}
+Reject {Assert-MIRActiveRuntimeRunOrder -ProfileIds $profiles -Schedule $schedule -Runs $wrong}
+Reject {Assert-MIRActiveRuntimeRunOrder -ProfileIds $profiles -Schedule $schedule -Runs $runs[0..82]}
+if((Get-MIRActiveRuntimeProfileId @{scenario='repair-active';arm='candidate';tier=0})-cne'repair-candidate'){throw 'repair mapping differs'}
+if((Get-MIRActiveRuntimeProfileId @{scenario='agriculture-active';arm='candidate-defaults';tier=128})-cne'agriculture-candidate-defaults-128'){throw 'agriculture mapping differs'}
+"""
+        result = subprocess.run(["pwsh", "-NoProfile", "-Command", script], cwd=ROOT,
+                                env=dict(os.environ, MIR_TEST_CONTROLLER=str(ROOT / "tools/Invoke-ActiveRuntimeBenchmark.ps1")),
+                                text=True, capture_output=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
     def test_559_linux_profiles_bind_exact_measured_roster(self):
         files = sorted((ROOT / "tests/profiles").glob("runtime-frozen559-*-f210-2123-linux.json"))
         self.assertEqual(8, len(files))
