@@ -95,6 +95,35 @@ function Get-MIRLinuxLibraryServerAllocatorPreExecLaunch {
   return [ordered]@{path=$taskset;arguments=@('-c',$plan.cpu_mask)}
 }
 
+function Read-MIRLinuxLibraryServerAllocatorExecutableTarget {
+  param([Parameter(Mandatory)][int]$ProcessId)
+  # A procfs exe link may vanish transiently during exec.  That observation is
+  # not a substitute for a target: the caller retries it only while the same
+  # owned PID/start tick is still live, and accepts only taskset or Factorio.
+  try {
+    # Construct the literal procfs link rather than resolving it through the
+    # provider first: a provider that already follows the link can make the
+    # eventual regular executable look like an absent link.
+    $target=[IO.FileInfo]::new('/proc/'+[string]$ProcessId+'/exe').ResolveLinkTarget($true)
+    if($null-eq$target){return [pscustomobject]@{status='unavailable';reason='null-target'}}
+    return [pscustomobject]@{status='observed';target=[string]$target.FullName}
+  } catch [System.Management.Automation.ItemNotFoundException] {
+    return [pscustomobject]@{status='unavailable';reason='item-not-found'}
+  } catch [IO.FileNotFoundException] {
+    return [pscustomobject]@{status='unavailable';reason='file-not-found'}
+  } catch [IO.DirectoryNotFoundException] {
+    return [pscustomobject]@{status='unavailable';reason='directory-not-found'}
+  } catch [IO.IOException] {
+    return [pscustomobject]@{status='unavailable';reason='io'}
+  } catch [UnauthorizedAccessException] {
+    throw '[mir5-linux-library-server-allocator-exe-permission]'
+  }
+}
+
+function Get-MIRLinuxLibraryServerAllocatorPostExecDeadline {
+  [DateTime]::UtcNow.AddSeconds(5)
+}
+
 function Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity {
   param([Parameter(Mandatory)][Collections.IDictionary]$Descriptor,[Parameter(Mandatory)][string]$Actor,
         [Parameter(Mandatory)][Diagnostics.Process]$Process,[Parameter(Mandatory)][string]$Engine)
@@ -106,25 +135,30 @@ function Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity {
   # The sampler's procfs parser is shared with the owned-process receipt. A
   # stable start tick proves the originally started taskset PID exec'd into
   # Factorio rather than a later reused PID merely having the right exe path.
-  $initial=Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id
+  try{$initial=Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id}catch{throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
   if($initial.pid-ne$Process.Id-or$initial.state-cin@('Z','X','absent')-or$null-eq$initial.start_ticks){throw '[mir5-linux-library-server-allocator-taskset-exec]'}
-  $deadline=[DateTime]::UtcNow.AddSeconds(5)
+  $deadline=Get-MIRLinuxLibraryServerAllocatorPostExecDeadline;$maximumAttempts=500;$attempts=0;$unavailable=0;$lastUnavailable=$null
   do {
+    if($attempts-ge$maximumAttempts){break}
     if($Process.HasExited){throw '[mir5-linux-library-server-allocator-taskset-exec]'}
-    try {
-      $identity=Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id
-      if($identity.pid-ne$Process.Id-or$identity.state-cin@('Z','X','absent')-or$identity.start_ticks-ne$initial.start_ticks){throw '[mir5-linux-library-server-allocator-taskset-exec]'}
-      $target=[IO.FileInfo]::new('/proc/'+[string]$Process.Id+'/exe').ResolveLinkTarget($true)
-      if($null-ne$target-and$target.FullName-ceq$engineFile.FullName){
-        return [ordered]@{pid=[int]$Process.Id;start_ticks=[int64]$initial.start_ticks;executable=$engineFile.FullName;cpu_mask=$launch.arguments[1]}
+    try{$identity=Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id}catch{throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+    if($identity.pid-ne$Process.Id-or$identity.state-cin@('Z','X','absent')-or$identity.start_ticks-ne$initial.start_ticks){throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+    $attempts++
+    $exe=Read-MIRLinuxLibraryServerAllocatorExecutableTarget -ProcessId $Process.Id
+    if($exe.status-ceq'unavailable'){
+      $unavailable++;$lastUnavailable=[string]$exe.reason
+    }elseif($exe.status-ceq'observed'){
+      $target=[string]$exe.target
+      if($target-ceq$engineFile.FullName){
+        try{$confirmed=Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id}catch{throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+        if($Process.HasExited-or$confirmed.pid-ne$Process.Id-or$confirmed.state-cin@('Z','X','absent')-or$confirmed.start_ticks-ne$initial.start_ticks){throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+        return [ordered]@{pid=[int]$Process.Id;start_ticks=[int64]$initial.start_ticks;executable=$engineFile.FullName;cpu_mask=$launch.arguments[1];exe_read_attempts=$attempts;exe_unavailable_count=$unavailable}
       }
-      if($null-eq$target-or$target.FullName-cne$launch.path){throw '[mir5-linux-library-server-allocator-taskset-exec]'}
-    } catch [IO.IOException] {
-      throw '[mir5-linux-library-server-allocator-taskset-exec]'
-    } catch [UnauthorizedAccessException] {
-      throw '[mir5-linux-library-server-allocator-taskset-exec]'
+      if($target-cne$launch.path){throw ('[mir5-linux-library-server-allocator-taskset-exec-target] '+$target)}
+    }else{
+      throw '[mir5-linux-library-server-allocator-exe-read-protocol]'
     }
     Start-Sleep -Milliseconds 10
   } while([DateTime]::UtcNow-lt$deadline)
-  throw '[mir5-linux-library-server-allocator-taskset-exec]'
+  throw ('[mir5-linux-library-server-allocator-taskset-exec-timeout] attempts='+$attempts+' unavailable='+$unavailable+' last='+$(if($null-eq$lastUnavailable){'none'}else{$lastUnavailable}))
 }
