@@ -1,6 +1,7 @@
 """Focused nonnative controls for the reviewed Linux placement gate."""
 import importlib.util
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -16,6 +17,17 @@ stage_spec.loader.exec_module(stage)
 
 
 class PlacementBoundaryTests(unittest.TestCase):
+    def test_current_matched_stage_uses_frozen_candidate_and_preserves_prior_admission(self):
+        register = (HERE.parent / "candidate-archives.lua").read_text(encoding="utf-8")
+        expected = "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A"
+        self.assertEqual(stage.CANDIDATE, expected)
+        self.assertEqual(stage.CANDIDATE_PATH.name, "more-infinite-research_5.0.20060.zip")
+        self.assertIn(f'{{ version = "5.0.20060", sha256 = "{expected}" }}', register)
+        self.assertIn('{ version = "5.0.20059", sha256 = "7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B" }', register)
+        info = json.loads((HERE.parent / "arm-mir5/info-560.json").read_text(encoding="utf-8"))
+        self.assertIn("more-infinite-research = 5.0.20060", info["dependencies"])
+        self.assertEqual(stage.JOB, "mir560-f200-library-matched-jules-r01")
+
     def test_allocator_helper_pin_precedes_execution_and_refuses_changed_body(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "LinuxLibraryServerAllocator.ps1"

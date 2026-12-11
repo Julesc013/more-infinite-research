@@ -1,6 +1,6 @@
 # Matched Linux Library qualification
 
-This is the private F200 5.0.59 timing rebind, not a completed performance result. It uses the existing paired Browser actor, native multiplayer/observer owner and exact retained independent Linux scoring scripts. It changes no player code, timing action, retained-refresh window, measurement tolerance or archive of an earlier run. The original sealed final .57 symmetric placement controller and scorer bodies are not available here: this is a separately declared same-host comparison with the same acceptance endpoint counts and tolerances, not a byte-identical repetition of that prior final cohort.
+The current private F200 5.0.60 timing rebind uses the same canonical staging owner and exact accepted .59 R08 comparison contract; it is not a completed performance result. It uses the existing paired Browser actor, native multiplayer/observer owner and exact retained independent Linux scoring scripts. Only current candidate package/register/selector and output identities change; no player code, timing action, retained-refresh window, measurement tolerance or earlier archive is altered. The .59 R01–R08 history below remains the record of the prior controls and successful method, not new .60 measurements. The original sealed final .57 symmetric placement controller and scorer bodies are not available here; this Linux comparison retains the same acceptance endpoint counts and tolerances rather than claiming a byte-identical Windows cohort replay.
 
 The exact schedule is two unscored warmups, two published A/A controls, then four alternating published/candidate blocks (12 sessions). The fixed published cold-restart save is used only for the two identical-package controls; both warmups and each scored arm use the existing matched fixed-seed workload and their own ordinary generated restart saves. The unchanged independent scorer requires 32 A/A and 32 candidate endpoints: 12 actual peer UI durations, two save-ready durations, six OS lifetime resident peaks and 12 retained-window private+swap/working-set medians. It retains 26 periodic diagnostic endpoints and six growth comparisons. Practical/relative tolerances remain 5 ms, 0.25 s, 64 MiB and 10%; no extensions. No Linux paged-peak counter is invented. A/A failure stops before scoring. A non-passing comparison status fails the controller rather than being reported as a successful qualification.
 
@@ -30,7 +30,7 @@ From a clean current checkout, set the exact new external data and terminal path
 
 ```sh
 repo=/path/to/qualified/reviewed/checkout
-job=mir559-f200-library-matched-jules-r08
+job=mir560-f200-library-matched-jules-r01
 data="$HOME/.local/state/mir/native-data/$job"
 terminal="$HOME/.local/state/mir/native-dispatch-results/$job"
 stage="$repo/build/p/$job"

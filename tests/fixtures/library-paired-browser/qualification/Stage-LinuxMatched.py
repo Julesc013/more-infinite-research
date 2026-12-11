@@ -1,4 +1,4 @@
-"""Prepare an exact private F200 .59 matched Linux Library cohort; never launch."""
+"""Prepare an exact private F200 .60 matched Linux Library cohort; never launch."""
 import argparse
 import copy
 import hashlib
@@ -15,12 +15,12 @@ PRIOR_FIXED = PRIOR.with_name("mir533-family-selector-scored-gunmetal-r01")
 FIXED = Path("/home/jules/.local/state/mir/qualification/mir523-editor-cold-r02/checkout/build/p/mir-library-fixed-restart-controls-gunmetal-r01")
 BASELINE = "F3943EB4D69CCDAC41BD9F922AD03A5C78F34F22D8E7FA5A88A7A658AB1010B7"
 ENGINE = "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3"
-CANDIDATE = "7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B"
-SOURCE = "a54cf4ae8c6cf59f20b76ff87110fdff40deeaeb"
-TREE = "361e2ab77f0ee20071f4ac0e9e9c9dfd2b3deee4"
-CANDIDATE_PATH = Path("/mnt/files/mir5-native/mir559-foundation-freeze-r01/frozen/more-infinite-research_5.0.20059.zip")
+CANDIDATE = "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A"
+SOURCE = "62c45cc650802f60f77ac7633bdc9771ec2c21ae"
+TREE = "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da"
+CANDIDATE_PATH = Path("/mnt/files/mir5-native/mir560-candidate-freeze-r01/frozen/more-infinite-research_5.0.20060.zip")
 INVENTORY = CANDIDATE_PATH.with_name("MIR5ReleaseAssetInventoryV1.json")
-INVENTORY_SHA = "BE22215C637847AB8A80A299C19EEC52388DF00995A2BB995C9BD5BECE7CE8CB"
+INVENTORY_SHA = "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098"
 FIXED_SAVE = PRIOR_FIXED / "fixed-restart.zip"
 FIXED_SAVE_SHA = "41787E53D918ED07A78566405FCCEA0A151330683631EB077E06183E3FC1C225"
 FIXED_ACTOR = {"path": str(PRIOR_FIXED / "fixtures/paired/control.lua"),
@@ -49,7 +49,7 @@ RESERVE = 3 * 2**30
 STAGE_PEAK = 64 * 2**20
 TERMINAL_PEAK = 64 * 2**20
 RETAINED_CASE_PEAK = 64 * 2**20
-JOB = "mir559-f200-library-matched-jules-r08"
+JOB = "mir560-f200-library-matched-jules-r01"
 SPOOL = Path.home() / ".local/state/mir/cap523-native-dispatch-spool-r01/state"
 
 
@@ -232,7 +232,7 @@ def project_fixture(repo, stage, packet, role, validate_only=False):
                     replacement = fixed_first_open_actor(replacement)
                 body = replacement
             elif role == "arm-mir5":
-                replacement = (fixture / "arm-mir5" / ("info-559.json" if name == "info.json" else "settings-updates-retained.lua")).read_bytes()
+                replacement = (fixture / "arm-mir5" / ("info-560.json" if name == "info.json" else "settings-updates-retained.lua")).read_bytes()
                 require(name == "info.json" or replacement == body, "candidate selector settings differ")
                 body = replacement
             elif role == "arm-published":
@@ -298,9 +298,9 @@ def main():
             "prior actual server thread observation differs")
     check(INVENTORY, INVENTORY_SHA)
     inventory = json.loads(INVENTORY.read_bytes())
-    require(inventory["source"]["commit"] == SOURCE and inventory["source"]["source_tree"] == TREE and inventory["release"]["tag"] == "v5.0.59", "frozen inventory/source relation differs")
+    require(inventory["source"]["commit"] == SOURCE and inventory["source"]["source_tree"] == TREE and inventory["release"]["tag"] == "v5.0.60", "frozen inventory/source relation differs")
     candidate_rows = [row for row in inventory["assets"] if row["target"] == "f200"]
-    require(len(candidate_rows) == 1 and candidate_rows[0]["name"] == CANDIDATE_PATH.name and candidate_rows[0]["version"] == "5.0.20059" and candidate_rows[0]["info"]["version"] == "5.0.20059" and candidate_rows[0]["bytes"] == CANDIDATE_PATH.stat().st_size and candidate_rows[0]["archive_sha256"].upper() == CANDIDATE, "frozen F200 asset relation differs")
+    require(len(candidate_rows) == 1 and candidate_rows[0]["name"] == CANDIDATE_PATH.name and candidate_rows[0]["version"] == "5.0.20060" and candidate_rows[0]["info"]["version"] == "5.0.20060" and candidate_rows[0]["bytes"] == CANDIDATE_PATH.stat().st_size and candidate_rows[0]["archive_sha256"].upper() == CANDIDATE, "frozen F200 asset relation differs")
     require(FIXED_SAVE.stat().st_size == 946031, "fixed restart size differs")
     check(FIXED_SAVE, FIXED_SAVE_SHA)
     for program in packet["readers"].values():
@@ -383,11 +383,11 @@ def main():
     packet["candidate"] = pin(candidate)
     for arm in ("published", "candidate"):
         profile = json.loads(Path(old["profiles"][arm]["path"]).read_bytes())
-        profile["mods"][2]["version"] = "4.7.20002" if arm == "published" else "5.0.20059"
+        profile["mods"][2]["version"] = "4.7.20002" if arm == "published" else "5.0.20060"
         role = "arm-published" if arm == "published" else "arm-mir5"
         archives = [packet[arm], *(packet["fixtures"][r]["archive"] for r in ("paired", "observer", role))]
         profile["archive_sha256"] = {Path(item["path"]).name: item["sha256"] for item in archives}
-        profile["scope"] = "Private .59 matched comparison, not a release or timing result."
+        profile["scope"] = "Private .60 matched comparison, not a release or timing result."
         packet["profiles"][arm] = write(stage / f"profile-{arm}.json", profile)
     for case in packet["schedule"]:
         ident = case["id"]
