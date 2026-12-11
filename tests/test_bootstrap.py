@@ -148,6 +148,9 @@ class BootstrapTests(unittest.TestCase):
                   local seen={}
                   package.preload["runtime.native_continuation_history"]=function()
                     return {
+                      set_established_worker_bridge=function(predicate)
+                        assert(type(predicate)=="function");seen.bridge=true
+                      end,
                       on_init=function(r,c)assert(r==route and c==creators);seen.init=true end,
                       on_load=function()seen.load=true end,
                       is_prepared_family=function()return false end,
@@ -160,6 +163,7 @@ class BootstrapTests(unittest.TestCase):
                         if history_mode=="refusal"then error(cause)end
                         return {marker="history-plan"}
                       end,
+                      authorize_deferred=function(plan)assert(plan.marker=="history-plan");seen.authorized=true;return plan end,
                       apply=function(plan)
                         assert(plan.marker=="history-plan" and lifecycle_calls.configuration.marker=="continuation"
                           and library_calls.configuration.marker=="continuation")
@@ -170,13 +174,14 @@ class BootstrapTests(unittest.TestCase):
                     }
                   end
                   load_control()
+                  assert(seen.bridge)
                   local ok,reason=pcall(handlers.configuration,{marker="continuation",mod_changes={}})
                   assert(seen.preflight)
                   if history_mode=="refusal"then
                     assert(not ok and reason==cause and not seen.applied)
                     assert(lifecycle_calls.configuration==nil and library_calls.configuration==nil and #configuration_order==0)
                   else
-                    assert(ok,tostring(reason));assert(seen.applied)
+                    assert(ok,tostring(reason));assert(seen.authorized and seen.applied)
                     local command=commands.registered["mir-native-continuation-recovery"]
                     assert(command and command.help=="recovery administration")
                     command.callback({parameter="prepare weapon-shooting-speed"});assert(seen.command)

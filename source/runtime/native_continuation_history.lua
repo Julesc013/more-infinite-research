@@ -17,6 +17,11 @@ local historical_contracts = require("compatibility.historical_continuations")
 local M = {key="mir_native_continuation_history"}
 local MIR, MAX = "more-infinite-research", 4294967295
 local EXCLUDED = { ["worker-robots-storage"] = true }
+-- The historical worker engine readers are modern-target-only.  Bootstrap
+-- supplies their exact classification predicate after it has selected the
+-- modern target, keeping this common reader free of a reduced-edition
+-- dependency on the worker checkpoint implementation.
+local established_worker_bridge_predicate
 
 local function fail(reason)
   error("MIR cannot safely change native continuation ownership on this existing save: " .. reason
@@ -178,8 +183,15 @@ local function term(name, creators, modern, saved_name)
   local level, maximum = field(prototype, "level", name), field(prototype, "max_level", name)
   if not integer(level) or not integer(maximum) or maximum < level then fail("invalid native bounds for " .. name) end
   local count, formula = field(prototype, "research_unit_count", name), field(prototype, "research_unit_count_formula", name)
-  if count ~= nil and (not integer(count) or formula ~= nil) then fail("invalid native research count for " .. name) end
-  if count == nil and (type(formula) ~= "string" or formula == "" or #formula > 1024) then
+  -- Runtime prototypes can expose an evaluated number alongside the authored
+  -- formula.  The formula is the durable payable term; never reject it or
+  -- snapshot a level-dependent evaluation as though it were a fixed price.
+  if formula ~= nil then
+    if type(formula) ~= "string" or formula == "" or #formula > 1024 then
+      fail("invalid native research formula for " .. name)
+    end
+    count = nil
+  elseif not integer(count) then
     fail("missing native research count for " .. name)
   end
   local energy = field(prototype, "research_unit_energy", name)
@@ -401,6 +413,31 @@ local function force_rows()
   return rows
 end
 
+local function read_saved_progress(force, technology, name)
+  local selection = script and script.active_mods
+  local base = type(selection) == "table" and selection.base
+  local legacy = type(base) == "string" and base:match("^1%.[01]%.") ~= nil
+  local readable, saved
+  if legacy then
+    -- F100/F110 expose progress through LuaForce.  Probe only that documented
+    -- surface: an absent modern property on an old LuaObject is not evidence
+    -- of unavailable work.
+    readable, saved = pcall(function()
+      local reader = force.get_saved_technology_progress
+      if type(reader) ~= "function" then error("reader unavailable") end
+      return reader(technology)
+    end)
+  else
+    -- Modern engines expose the durable row field directly.  `nil` is the
+    -- documented no-saved-work value on either supported API.
+    readable, saved = pcall(function() return technology.saved_progress end)
+  end
+  if not readable then fail("saved native progress is unavailable: " .. name) end
+  if saved == nil then saved = 0 end
+  if not progress(saved) then fail("invalid native force technology: " .. name) end
+  return saved
+end
+
 local function queue_frame(force)
   local native, reason = queue.validate(field(force, "research_queue", "native queue"), 1000)
   if not native then fail(reason) end
@@ -413,10 +450,9 @@ local function queue_frame(force)
     fail("native current research disagrees with the queue")
   end
   for index, technology in ipairs(native) do
-    local name, level, saved = technology and technology.name, technology and technology.level,
-      technology and technology.saved_progress
-    if saved == nil then saved = 0 end
-    if type(name) ~= "string" or not integer(level) or not progress(saved) then fail("invalid native queued research") end
+    local name, level = technology and technology.name, technology and technology.level
+    if type(name) ~= "string" or not integer(level) then fail("invalid native queued research") end
+    local saved = read_saved_progress(force, technology, name)
     frame.queue[index] = {name=name, level=level, saved=saved}
   end
   return frame
@@ -433,15 +469,14 @@ local function selected_names(snapshot, families)
   return names
 end
 
-local function technology_row(technologies, name, queue_observation, foreign)
+local function technology_row(force, technologies, name, queue_observation, foreign)
   local technology = technologies[name]
   if technology == nil then return nil end
   local queued = 0
   for _, item in ipairs(queue_observation.queue) do if item.name == name then queued = queued + 1 end end
   local level, researched = field(technology, "level", name), field(technology, "researched", name)
-  local saved = field(technology, "saved_progress", name)
-  if saved == nil then saved = 0 end
-  if not integer(level) or type(researched) ~= "boolean" or not progress(saved) then fail("invalid native force technology: " .. name) end
+  local saved = read_saved_progress(force, technology, name)
+  if not integer(level) or type(researched) ~= "boolean" then fail("invalid native force technology: " .. name) end
   local row = {level=level, researched=researched, saved=saved,
     enabled=field(technology, "enabled", name), visible=field(technology, "visible_when_disabled", name),
     queued=queued, current=queue_observation.current and queue_observation.current.name == name or false,
@@ -457,7 +492,7 @@ local function force_frame(force, snapshot, families)
   local queue_observation = queue_frame(force)
   for name in pairs(names) do
     local observed = snapshot.terms[name]
-    local row = technology_row(technologies, name, queue_observation, observed.creator ~= nil and observed.creator ~= MIR)
+    local row = technology_row(force, technologies, name, queue_observation, observed.creator ~= nil and observed.creator ~= MIR)
     if row == nil then fail("native force technology is unavailable: " .. name) end
     rows[name] = row
   end
@@ -473,17 +508,6 @@ local function capture_forces(snapshot, families)
     out[frame.index] = frame
   end
   return out
-end
-
-local function require_empty(frames, snapshot, families)
-  for _, frame in pairs(frames) do
-    for name, row in pairs(frame.rows) do
-      local term = snapshot.terms[name]
-      if row.level ~= term.level or row.researched or row.saved ~= 0 or row.queued ~= 0 or row.current then
-        fail("prepared native continuation has research or queued work: " .. name)
-      end
-    end
-  end
 end
 
 local function families(value, snapshot)
@@ -581,7 +605,7 @@ local function verify_prepared_transition(previous, current, creators)
       else
         local observed = new_term or term(name, creators, old_term.creator ~= nil, true)
         local foreign = observed.creator ~= nil and observed.creator ~= MIR
-        local new_row = technology_row(technologies, name, live_queue, foreign)
+        local new_row = technology_row(force, technologies, name, live_queue, foreign)
         if new_term ~= nil and not equal(old_term, new_term) then
           empty_row(old_row, old_term, name)
           empty_row(new_row, new_term, name)
@@ -694,6 +718,18 @@ local function known_published_routes(snapshot)
   return next(snapshot.routes) ~= nil
 end
 
+local function reduced_nominal_route(snapshot, target_id)
+  if target_id ~= "f100" and target_id ~= "f110" then return false end
+  local contract = historical_contracts.for_target(target_id)
+  for _, row in ipairs(contract.rows) do
+    local prefix = assert(row.id:match("^(.*)%-%d+$"))
+    local route = snapshot.routes[prefix]
+    if route == nil or route.technology ~= row.id or route.level ~= row.level
+        or route.predecessor ~= row.predecessor then return false end
+  end
+  return true
+end
+
 local function adopt_59(event, snapshot)
   local mir = type(event) == "table" and type(event.mod_changes) == "table" and event.mod_changes[MIR]
   return type(mir) == "table" and type(mir.old_version) == "string"
@@ -710,6 +746,37 @@ local function first_install(event)
   local changes = type(event) == "table" and event.mod_changes
   local mir = type(changes) == "table" and changes[MIR]
   return type(mir) == "table" and mir.old_version == nil and mir.new_version == active[MIR]
+end
+
+-- These are not new migration readers.  They name only the two existing
+-- worker-reader boundaries whose own preflight authenticates the predecessor
+-- before any state writer runs.  The history marker is written later, after
+-- that reader has applied, as a present-only current observation.
+local function established_worker_bridge(event)
+  if established_worker_bridge_predicate == nil then return nil end
+  local ok, bridge = pcall(established_worker_bridge_predicate, event)
+  if not ok then fail("established worker bridge classification is unavailable") end
+  if bridge ~= nil and bridge ~= "f110-prepared" and bridge ~= "published473-f200"
+      and bridge ~= "published473-f210" then
+    fail("established worker bridge classification is invalid")
+  end
+  return bridge
+end
+
+function M.set_established_worker_bridge(predicate)
+  if predicate ~= nil and type(predicate) ~= "function" then
+    error("MIR native continuation worker bridge predicate must be callable", 2)
+  end
+  established_worker_bridge_predicate = predicate
+end
+
+local function non_mir_selection_changed(event)
+  local changes = type(event) == "table" and event.mod_changes
+  if type(changes) ~= "table" then return false end
+  for name, change in pairs(changes) do
+    if name ~= MIR and (type(change) ~= "table" or change.old_version ~= change.new_version) then return true end
+  end
+  return false
 end
 
 function M.capture(routes, creators)
@@ -771,9 +838,25 @@ end
 function M.preflight(event, routes, creators)
   local previous = state()
   local current, count = current_snapshot(routes, creators)
+  local bridge = established_worker_bridge(event)
+  -- An established worker reader is the authority for its own old source,
+  -- but it cannot make a newly shifted generic continuation route historical
+  -- evidence.  Defer only a present route that was already in the published
+  -- compact scope.
+  if bridge ~= nil and not known_published_routes(current) then bridge = nil end
+  -- A reduced .60 marker describes F100/F110's historical namespace, not a
+  -- modern route.  Hand its exact engine bridge to the established worker
+  -- reader instead of comparing unlike schemas or treating it as old terms.
+  if bridge ~= nil and previous ~= nil and previous.kind == "current" and previous.snapshot.target ~= nil then
+    if not reduced_nominal_route(previous.snapshot, previous.snapshot.target) then
+      fail("reduced native continuation marker is not a nominal published route")
+    end
+    return {kind="deferred-worker-bridge", bridge=bridge, snapshot=current, known_route=true}
+  end
   if previous == nil then
     if count == 0 then return nil end
     if first_install(event) then return {kind="fresh", snapshot=current} end
+    if bridge ~= nil then return {kind="deferred-worker-bridge", bridge=bridge, snapshot=current, known_route=true} end
     if adopt_59(event, current) then return {kind="adopt", snapshot=current} end
     -- Older supported origins retain their own exact migration readers, but a
     -- marker is seeded only after this same known route has survived an
@@ -782,6 +865,9 @@ function M.preflight(event, routes, creators)
     if admit_known_historical_route(event, current) then return {kind="adopt", snapshot=current} end
     local mir = type(event) == "table" and type(event.mod_changes) == "table"
       and event.mod_changes[MIR]
+    if non_mir_selection_changed(event) then
+      fail("provider selection changed without an authenticated native continuation history")
+    end
     if type(mir) == "table" and type(mir.old_version) == "string" then
       fail("previous native continuation route is unknown or its provider selection changed; first upgrade with the unchanged original selection, then prepare its paused copy")
     end
@@ -811,6 +897,32 @@ function M.preflight(event, routes, creators)
   return {kind="prepared", prior_state=previous, snapshot=current, prepared_families=copy(changed)}
 end
 
+-- Bootstrap invokes this only after the existing worker preflight has
+-- accepted its own exact historical source.  The returned plan writes no
+-- predecessor terms: `apply` records only the destination observation after
+-- every established reader has applied successfully.
+function M.authorize_deferred(plan, worker_plan)
+  if plan == nil or plan.kind ~= "deferred-worker-bridge" then return plan end
+  if plan.known_route ~= true then fail("deferred native continuation route is not a known published scope") end
+  if type(worker_plan) ~= "table" or type(worker_plan.record) ~= "table"
+      or type(worker_plan.record.producer) ~= "table" then
+    fail("established worker bridge did not authenticate the historical source")
+  end
+  local producer = worker_plan.record.producer
+  if plan.bridge == "f110-prepared" then
+    if type(worker_plan.checkpoint) ~= "table" or producer.kind ~= "f110-prepared-default" then
+      fail("prepared F110 worker bridge was not accepted by its established reader")
+    end
+  elseif plan.bridge == "published473-f200" or plan.bridge == "published473-f210" then
+    if producer.kind ~= "published473-default" and producer.kind ~= "published473-idle-default" then
+      fail("published 4.7 worker bridge was not accepted by its established reader")
+    end
+  else
+    fail("unknown deferred native continuation bridge")
+  end
+  return {kind="adopt", snapshot=plan.snapshot}
+end
+
 function M.apply(plan)
   if plan == nil then return end
   if plan.kind == "held" then
@@ -821,7 +933,9 @@ function M.apply(plan)
     return
   end
   if plan.kind ~= "fresh" and plan.kind ~= "adopt" and plan.kind ~= "prepared" and plan.kind ~= "refresh"
-      and plan.kind ~= "reduced-canonical-laser" then fail("invalid native continuation plan") end
+      and plan.kind ~= "reduced-canonical-laser" and plan.kind ~= "reduced-historical-adopt" then
+    fail("invalid native continuation plan")
+  end
   if plan.prior_state ~= nil and durable_state()[M.key] ~= plan.prior_state then fail("stale native continuation preparation") end
   checked_snapshot(plan.snapshot)
   durable_state()[M.key] = {schema=1, kind="current", snapshot=copy(plan.snapshot)}
@@ -953,13 +1067,24 @@ function M.reduced_on_init(target_id)
   durable_state()[M.key] = {schema=1, kind="current", snapshot=snapshot}
 end
 
-local function reduced_nominal_route(snapshot, target_id)
-  local contract = historical_contracts.for_target(target_id)
-  for _, row in ipairs(contract.rows) do
-    local prefix = assert(row.id:match("^(.*)%-%d+$"))
-    local route = snapshot.routes[prefix]
-    if route == nil or route.technology ~= row.id or route.level ~= row.level
-        or route.predecessor ~= row.predecessor then return false end
+local function published_f100_f110_bridge(event, current)
+  if not reduced_nominal_route(current, "f110") or type(event) ~= "table"
+      or event.mod_startup_settings_changed ~= false or type(event.mod_changes) ~= "table" then return false end
+  local change = type(event) == "table" and type(event.mod_changes) == "table" and event.mod_changes[MIR]
+  local active = active_mods()
+  if not (type(change) == "table" and type(change.old_version) == "string"
+    and change.old_version:match("^5%.0%.100%d%d$") ~= nil
+    and change.new_version == active[MIR] and type(active[MIR]) == "string"
+    and active[MIR]:match("^5%.0%.110%d%d$") ~= nil) then return false end
+  -- F100's published upgrade crosses the exact Base 1.0.0 -> 1.1.110
+  -- boundary.  Every other observed selection must be unchanged; a removed
+  -- or newly added provider is not evidence for a no-marker adoption.
+  local base = event.mod_changes.base
+  if type(base) ~= "table" or base.old_version ~= "1.0.0" or base.new_version ~= active.base
+      or active.base ~= "1.1.110" then return false end
+  for name, item in pairs(event.mod_changes) do
+    if name ~= MIR and name ~= "base" and (type(item) ~= "table"
+        or item.old_version ~= item.new_version or item.new_version ~= active[name]) then return false end
   end
   return true
 end
@@ -972,6 +1097,11 @@ function M.reduced_preflight(event, target_id)
     -- existing migration readers remain authoritative; destination absence
     -- is not reclassified as proof of an empty predecessor here.
     if first_install(event) then return {kind="fresh", snapshot=current} end
+    if target_id == "f110" and published_f100_f110_bridge(event, current) then
+      -- Factorio's published migration has already renamed the technology
+      -- before this callback. Record only this post-migration F110 surface.
+      return {kind="reduced-historical-adopt", snapshot=current}
+    end
     -- Do not turn a provider removal into a false nominal history merely
     -- because the destination now contains the old-looking Base/MIR names.
     -- Existing historical migration readers remain in charge of their known

@@ -34,9 +34,40 @@ if target.id == "f200" or target.id == "f210" then
   finite_research_speed_provider_export = required_runtime_export(catalogue, "catalogue", "finite_research_speed_provider")
   native_continuation_routes, native_continuation_creators =
     required_runtime_export(catalogue, "catalogue", "native_continuation_routes")()
-  if native_continuation_routes ~= nil then
-    continuation_history = require("runtime.native_continuation_history")
-  end
+  -- Load even when this destination has no selected native route.  A prior
+  -- saved marker must compare that empty selection during configuration;
+  -- otherwise a provider that removed every family could bypass the guard.
+  continuation_history = require("runtime.native_continuation_history")
+  -- History has no authority to authenticate an older worker source.  Keep
+  -- its small bridge classifier beside the established modern checkpoint
+  -- reader, so reduced targets do not acquire that dependency merely by
+  -- sharing the compact history module.
+  local worker_checkpoint = require("research.worker_storage_checkpoint")
+  local engine_mods = {base=true, ["space-age"]=true, ["elevated-rails"]=true, quality=true, recycler=true}
+  continuation_history.set_established_worker_bridge(function(event)
+    local changes = type(event) == "table" and event.mod_changes
+    local mir = type(changes) == "table" and changes["more-infinite-research"]
+    local active = script and script.active_mods
+    if type(mir) ~= "table" or type(mir.old_version) ~= "string"
+        or type(active) ~= "table" or mir.new_version ~= active["more-infinite-research"] then return nil end
+    for name, change in pairs(changes) do
+      if name ~= "more-infinite-research" and not engine_mods[name]
+          and (type(change) ~= "table" or change.old_version ~= change.new_version) then return nil end
+    end
+    local base = changes.base
+    if worker_checkpoint.matches_engine_upgrade_versions(mir.old_version, active["more-infinite-research"])
+        and type(base) == "table" and base.old_version == worker_checkpoint.source_base
+        and base.new_version == active.base then
+      return "f110-prepared"
+    end
+    if target.id == "f200" and mir.old_version == "4.7.20003" then return "published473-f200" end
+    if target.id == "f210" and mir.old_version == "4.7.20003"
+        and worker_checkpoint.f200_f210_engine_hop(active.base, base, target.minimum_base) then
+      return "published473-f200"
+    end
+    if target.id == "f210" and mir.old_version == "4.7.21003" then return "published473-f210" end
+    return nil
+  end)
   finite_research_speed = require("runtime.finite_research_speed")
   worker_robot_storage = require("runtime.worker_robot_storage")
   for _, name in ipairs({"default_owner_completion_pending_tick", "default_owner_on_completion_tick",
@@ -443,6 +474,13 @@ local function on_configuration_changed(event)
   if worker_robot_storage then
     worker_default_plan, prepared_recipes = worker_robot_storage.default_owner_preflight(event, worker_route, WORKER_DEFAULT_SPLIT,
       se_system_force_plan and se_system_force_plan.worker_storage_bonus, WORKER_EXTERNAL)
+  end
+  -- An exact historical engine bridge is authenticated by the established
+  -- worker reader above.  Only then may the new continuation guard retain a
+  -- present-only destination observation; it never serializes guessed source
+  -- terms from the pre-5.0.60 save.
+  if continuation_history then
+    continuation_plan = continuation_history.authorize_deferred(continuation_plan, worker_default_plan)
   end
   local worker_provider_handover = worker_robot_storage
     and worker_robot_storage.default_owner_delegated(worker_default_plan)

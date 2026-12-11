@@ -82,6 +82,48 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           assert(history.preflight(configured("5.0.21059"),routes,creators)==nil)
         ''')
 
+    def test_dynamic_formula_is_the_durable_term_even_when_runtime_exposes_a_count(self):
+        self.lua.execute(r'''
+          local source=prototypes.technology["weapon-shooting-speed-7"]
+          source.research_unit_count=700
+          source.research_unit_count_formula="700*2^(L-7)"
+          history.on_init(routes,creators)
+          local observed=storage[history.key].snapshot.terms["weapon-shooting-speed-7"]
+          assert(observed.count==nil and observed.formula=="700*2^(L-7)")
+          -- Factorio may expose an evaluated count for the active level next
+          -- to the authored formula. That evaluation is not a fixed term.
+          source.research_unit_count=11200
+          assert(history.preflight(configured("5.0.21059"),routes,creators)==nil)
+        ''')
+
+    def test_legacy_saved_progress_reader_is_required_and_can_report_no_work(self):
+        self.lua.execute(r'''
+          script.active_mods.base="1.1.110"
+          for _,technology in pairs(force.technologies) do technology.saved_progress=nil end
+          force.get_saved_technology_progress=function(technology)
+            assert(technology and technology.name)
+            return technology.name=="weapon-shooting-speed-7" and .25 or nil
+          end
+          history.on_init(routes,creators)
+          local plan=history.prepare(routes,creators,{"weapon-shooting-speed"})
+          local row=plan.state.forces[1].rows["weapon-shooting-speed-7"]
+          assert(row.saved==.25 and plan.state.forces[1].rows["weapon-shooting-speed-6"].saved==0)
+        ''')
+        self.setUp()
+        self.lua.execute(r'''
+          local technology=force.technologies["weapon-shooting-speed-7"]
+          technology.saved_progress=nil
+          setmetatable(technology,{__index=function(_,key)
+            if key=="saved_progress" then error("unavailable") end
+          end})
+          local ok,message=pcall(history.on_init,routes,creators)
+          -- Initialization does not inspect a force row; force-frame capture
+          -- must refuse an unavailable historical saved-progress reader.
+          assert(ok,message)
+          ok,message=pcall(history.prepare,routes,creators,{"weapon-shooting-speed"})
+          assert(not ok and tostring(message):find("saved native progress is unavailable",1,true))
+        ''')
+
     def test_legacy_global_binding_is_durable_when_storage_is_absent(self):
         self.lua.execute(r'''
           global=storage;storage=nil
@@ -325,7 +367,7 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           script.active_mods["factorio-plus"]="2.12.6"
           local current=shifted_weapon()
           local ok,message=pcall(history.preflight,configured("5.0.21059"),current,creators)
-          assert(not ok and tostring(message):find("previous native continuation route is unknown",1,true))
+          assert(not ok and tostring(message):find("provider selection changed",1,true))
         ''')
 
     def test_first_marker_adoption_refuses_a_removed_unknown_provider(self):
@@ -335,6 +377,78 @@ class NativeContinuationHistoryTests(unittest.TestCase):
             ["more-infinite-research"]={old_version="5.0.21059",new_version="5.0.21060"},
             ["factorio-plus"]={old_version="2.12.6",new_version=nil}}}
           local ok,message=pcall(history.preflight,event,routes,creators)
+          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(storage[history.key]==nil)
+        ''')
+
+    def test_existing_marker_refuses_when_a_destination_removes_every_route(self):
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          local saved=storage[history.key]
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local event={mod_startup_settings_changed=false,mod_changes={
+            ["more-infinite-research"]={old_version="5.0.21059",new_version="5.0.21060"},
+            ["factorio-plus"]={old_version="2.12.6",new_version=nil}}}
+          local ok,message=pcall(history.preflight,event,nil,creators)
+          assert(not ok and tostring(message):find("native route",1,true))
+          assert(storage[history.key]==saved)
+        ''')
+
+    def test_exact_worker_bridges_defer_until_the_existing_reader_authenticates_them(self):
+        self.lua.execute(r'''
+          history.set_established_worker_bridge(function(event) return event.bridge end)
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local event={mod_startup_settings_changed=false,bridge="f110-prepared",mod_changes={
+            ["more-infinite-research"]={old_version="5.0.11059",new_version="5.0.21060"},
+            base={old_version="1.1.110",new_version="2.1.24"}}}
+          local deferred=history.preflight(event,routes,creators)
+          assert(deferred.kind=="deferred-worker-bridge" and storage[history.key]==nil)
+          local ok=pcall(history.authorize_deferred,deferred,{record={producer={kind="f110-prepared-default"}}})
+          assert(not ok,"a checkpoint-free F110 bridge cannot claim present terms")
+          local plan=history.authorize_deferred(deferred,{checkpoint={},record={producer={kind="f110-prepared-default"}}})
+          assert(plan.kind=="adopt" and storage[history.key]==nil)
+          history.apply(plan);assert(storage[history.key].kind=="current")
+        ''')
+        for bridge, producer in (("published473-f200", "published473-default"),
+                                 ("published473-f210", "published473-idle-default")):
+            with self.subTest(bridge=bridge):
+                self.setUp()
+                old_version = "4.7.20003" if bridge.endswith("f200") else "4.7.21003"
+                self.lua.execute(r'''
+                  local bridge_kind="__BRIDGE__";local producer_kind="__PRODUCER__";local old_version="__OLD__"
+                  history.set_established_worker_bridge(function() return bridge_kind end)
+                  script.active_mods["more-infinite-research"]="5.0.21060"
+                  local deferred=history.preflight({mod_startup_settings_changed=false,bridge=bridge_kind,mod_changes={
+                    ["more-infinite-research"]={old_version=old_version,new_version="5.0.21060"}}},routes,creators)
+                  assert(deferred.kind=="deferred-worker-bridge")
+                  local plan=history.authorize_deferred(deferred,{record={producer={kind=producer_kind}}})
+                  assert(plan.kind=="adopt")
+                '''.replace("__BRIDGE__", bridge).replace("__PRODUCER__", producer).replace("__OLD__", old_version))
+
+    def test_deferred_worker_bridge_does_not_bypass_a_provider_selection_change(self):
+        self.lua.execute(r'''
+          history.set_established_worker_bridge(function(event)
+            return event.mod_changes["factorio-plus"]==nil and "f110-prepared" or nil
+          end)
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local event={mod_startup_settings_changed=false,mod_changes={
+            ["more-infinite-research"]={old_version="5.0.11059",new_version="5.0.21060"},
+            base={old_version="1.1.110",new_version="2.1.24"},
+            ["factorio-plus"]={old_version="2.12.6",new_version=nil}}}
+          local ok,message=pcall(history.preflight,event,routes,creators)
+          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(storage[history.key]==nil)
+        ''')
+
+    def test_deferred_worker_bridge_refuses_a_new_shifted_native_route(self):
+        self.lua.execute(r'''
+          history.set_established_worker_bridge(function() return "f110-prepared" end)
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local shifted=shifted_weapon()
+          local event={mod_startup_settings_changed=false,mod_changes={
+            ["more-infinite-research"]={old_version="5.0.11059",new_version="5.0.21060"},
+            base={old_version="1.1.110",new_version="2.1.24"}}}
+          local ok,message=pcall(history.preflight,event,shifted,creators)
           assert(not ok and tostring(message):find("provider selection changed",1,true))
           assert(storage[history.key]==nil)
         ''')
@@ -418,6 +532,17 @@ class NativeContinuationHistoryTests(unittest.TestCase):
             ["more-infinite-research"]={old_version="5.0.10059",new_version="5.0.11060"}}},"f110")
           assert(plan.kind=="reduced-canonical-laser")
           history.apply(plan);assert(storage[history.key].snapshot.target=="f110")
+
+          -- Published F100 saves have no .60 marker. The existing F100->F110
+          -- migration remains authoritative; history records only the
+          -- destination surface after it, never an invented F100 term.
+          storage[history.key]=nil
+          install_reduced("f110");script.active_mods.base="1.1.110";script.active_mods["more-infinite-research"]="5.0.11060"
+          local adopted=history.reduced_preflight({mod_startup_settings_changed=false,mod_changes={
+            ["more-infinite-research"]={old_version="5.0.10059",new_version="5.0.11060"},
+            base={old_version="1.0.0",new_version="1.1.110"}}},"f110")
+          assert(adopted.kind=="reduced-historical-adopt")
+          history.apply(adopted);assert(storage[history.key].snapshot.target=="f110")
         ''')
 
     def test_reduced_no_marker_refuses_provider_removal_from_a_5059_origin(self):
@@ -442,6 +567,11 @@ class NativeContinuationHistoryTests(unittest.TestCase):
             ["more-infinite-research"]={old_version="5.0.11059",new_version="5.0.11060"},
             ["factorio-plus"]={old_version="2.12.6",new_version=nil}}}
           local ok,message=pcall(history.reduced_preflight,event,"f110")
+          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(storage[history.key]==nil)
+          local startup_only={mod_startup_settings_changed=true,mod_changes={
+            ["more-infinite-research"]={old_version="5.0.11059",new_version="5.0.11060"}}}
+          ok,message=pcall(history.reduced_preflight,startup_only,"f110")
           assert(not ok and tostring(message):find("provider selection changed",1,true))
           assert(storage[history.key]==nil)
         ''')
