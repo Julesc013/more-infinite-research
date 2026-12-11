@@ -603,11 +603,11 @@ function Get-NativeContinuationFamiliesFixture([string]$Repo,[hashtable]$Profile
     $expectedRows+=@('factorioplus|'+$expected.plus+'|True')
     if($target -ceq 'f210'){$expectedRows+=@('factorioplus-assets-turrets|1.0.0|True','factorioplus-assets-vehicles|1.0.1|True','birdengineer|1.0.2|True','koboldengineer|1.0.2|True','mir-fixture-mir5-active-mods-observer|0.1.0|True')}
   }
-  $expectedRows+=@(('more-infinite-research|'+$expected.mir+'|True'),('mir-fixture-native-continuation-families|0.1.0|True'))
+  $expectedRows+=@(('more-infinite-research|'+$expected.mir+'|True'),('mir-fixture-native-continuation-families|0.1.1|True'))
   $actualRows=@($ProfileRows|ForEach-Object {[string]$_.name+'|'+[string]$_.version+'|'+[string]$_.enabled})
   Assert-Fixture ($actualRows.Count -eq $expectedRows.Count -and (($actualRows -join "`n") -ceq ($expectedRows -join "`n"))) ('native continuation families selected closure differs: expected '+($expectedRows -join ',')+'; actual '+($actualRows -join ','))
   $archives=$Profile.archive_sha256
-  $expectedArchives=[ordered]@{('more-infinite-research_'+$expected.mir+'.zip')=$ExpectedMIRSha256.ToUpperInvariant();'mir-fixture-native-continuation-families_0.1.0.zip'=$null}
+  $expectedArchives=[ordered]@{('more-infinite-research_'+$expected.mir+'.zip')=$ExpectedMIRSha256.ToUpperInvariant();'mir-fixture-native-continuation-families_0.1.1.zip'=$null}
   if($plus.Count -eq 1){
     $expectedArchives['factorioplus_'+$expected.plus+'.zip']=$expected.plus_sha
     if($target -ceq 'f210'){$expectedArchives['factorioplus-assets-turrets_1.0.0.zip']='0B9DB63CE2970564EFB81DFE60F06093C7DBCBAA9B78158B044E315ED8FC3DF1';$expectedArchives['factorioplus-assets-vehicles_1.0.1.zip']='E4FFC13AC7C597A4D831386A19BB901C04C7DF05CEC240B86E0952BC1D05A3FB';$expectedArchives['birdengineer_1.0.2.zip']='8A6C94418E402174BB2F10A5FCF0F1731E99FBB8D083EB807C83164842861E34';$expectedArchives['koboldengineer_1.0.2.zip']='B1C5F0ED6D1A156D55A1EF28917F7ACA0676DFD65FD1B6AB94B5203EC2D7A5F3';$expectedArchives['mir-fixture-mir5-active-mods-observer_0.1.0.zip']='A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0'}
@@ -644,13 +644,13 @@ function Get-NativeContinuationFamiliesFixture([string]$Repo,[hashtable]$Profile
     Assert-Fixture ($LASTEXITCODE -eq 0 -and $expectedBlob -cmatch '^[0-9a-f]{40}$' -and $actualBlob -ceq $expectedBlob) "native continuation families projected raw member differs: $actualName"
   }
   $info=Get-Content -LiteralPath (Join-Path $source 'info.json') -Raw|ConvertFrom-Json -AsHashtable
-  Assert-Fixture ([string]$info.name -ceq 'mir-fixture-native-continuation-families' -and [string]$info.version -ceq '0.1.0' -and
+  Assert-Fixture ([string]$info.name -ceq 'mir-fixture-native-continuation-families' -and [string]$info.version -ceq '0.1.1' -and
     [string]$info.factorio_version -ceq $expected.line -and ((@($info.dependencies) -join "`n") -ceq (('base >= '+$expected.line)+"`n(?) more-infinite-research"))) 'native continuation families fixture metadata differs'
   $effectCategories=@()
   if($plus.Count -eq 1){
     $effectCategories=switch($target){
-      'f100' {@('bullet','shotgun-shell','cannon-shell','rocket','beltfed-bullet')}
-      'f110' {@('bullet','shotgun-shell','cannon-shell','rocket','beltfed-bullet','sniper-shell')}
+      'f100' {@('bullet','shotgun-shell','beltfed-bullet')}
+      'f110' {@('bullet','shotgun-shell','beltfed-bullet','sniper-shell')}
       'f200' {@('bullet','shotgun-shell','beltfed-bullet','sniper-shell')}
       'f210' {@('bullet','shotgun-shell','beltfed-bullet','box-ammo','sniper-shell')}
     }
@@ -691,21 +691,27 @@ function Assert-NativeContinuationFamiliesWitness($Result,$Fixture,[string]$Stag
     $foreignPayment=@($payments|Where-Object {[string]$_.role -ceq 'foreign'})
     Assert-Fixture ($foreignPayment.Count -eq 1 -and [string]$foreignPayment[0].name -ceq 'weapon-shooting-speed-7' -and [int]$foreignPayment[0].price -eq 800 -and @($foreignPayment[0].science).Count -eq 6) "native continuation families $Stage Factorio+ provider terms differ"
     foreach($science in @($foreignPayment[0].science)){Assert-Fixture ([double]$science.consumed -eq 800) "native continuation families $Stage Factorio+ provider science differs"}
-    $vectors=$Result.native_effect_deltas.PSObject.Properties
+    $vectors=@($Result.native_effect_deltas.PSObject.Properties)
     Assert-Fixture ($vectors.Count -eq 1 -and [string]$vectors[0].Name -ceq 'weapon-shooting-speed-8') "native continuation families $Stage Factorio+ native vector identity differs"
     $effects=@($vectors[0].Value)
     Assert-Fixture ($effects.Count -eq $Fixture.effect_categories.Count) "native continuation families $Stage Factorio+ native vector count differs"
     for($index=0;$index -lt $effects.Count;$index++){
-      Assert-Fixture ([string]$effects[$index].type -ceq 'gun-speed' -and [string]$effects[$index].category -ceq [string]$Fixture.effect_categories[$index] -and [Math]::Abs([double]$effects[$index].per_level-.1) -lt .000001 -and $null -ne $effects[$index].before) "native continuation families $Stage Factorio+ native effect differs"
+      Assert-Fixture ([string]$effects[$index].type -ceq 'gun-speed' -and [string]$effects[$index].category -ceq [string]$Fixture.effect_categories[$index] -and [Math]::Abs([double]$effects[$index].per_level-.1) -lt .000001 -and $null -ne $effects[$index].before -and $null -ne $effects[$index].after -and [Math]::Abs([double]$effects[$index].after-[double]$effects[$index].before-.2) -lt .000001) "native continuation families $Stage Factorio+ native effect differs"
     }
   }else{
-    $vectors=$Result.native_effect_deltas.PSObject.Properties
+    $expectedPacks=@('automation-science-pack','chemical-science-pack','logistic-science-pack','military-science-pack','space-science-pack','utility-science-pack')
+    foreach($payment in $payments){
+      $actualPacks=@($payment.science|ForEach-Object {[string]$_.name}|Sort-Object)
+      Assert-Fixture (($actualPacks -join '|') -ceq ($expectedPacks -join '|')) "native continuation families $Stage Factorio+ payment science inventory differs"
+      foreach($science in @($payment.science)){Assert-Fixture ([double]$science.consumed -eq [double]$payment.price) "native continuation families $Stage Factorio+ exact payment differs"}
+    }
+    $vectors=@($Result.native_effect_deltas.PSObject.Properties)
     Assert-Fixture ($vectors.Count -eq 6) "native continuation families $Stage synthetic native vector count differs"
     $legacy=[string]$Fixture.target -in @('f100','f110')
-    $weapon=if($legacy){@('gun-speed|bullet|0.1','gun-speed|shotgun-shell|0.1','gun-speed|cannon-shell|0.1','gun-speed|rocket|0.1')}else{@('gun-speed|bullet|0.1','gun-speed|shotgun-shell|0.1')}
+    $weapon=@('gun-speed|bullet|0.1','gun-speed|shotgun-shell|0.1')
     $inserter=if($legacy){@('inserter-stack-size-bonus||2','stack-inserter-capacity-bonus||4')}else{@('inserter-stack-size-bonus||2','bulk-inserter-capacity-bonus||4')}
     $laserCategory=if($Fixture.target -ceq 'f100'){'laser-turret'}else{'laser'}
-    $researchModifier=if($legacy){'0.6'}else{'0.4'}
+    $researchModifier='0.4'
     $expectedVectors=[ordered]@{
       'braking-force-9'=@('train-braking-force-bonus||0.15')
       'inserter-capacity-bonus-9'=$inserter
@@ -720,7 +726,7 @@ function Assert-NativeContinuationFamiliesWitness($Result,$Fixture,[string]$Stag
       for($index=0;$index -lt $expected.Count;$index++){
         $term=$expected[$index] -split '\|';$effect=$effects[$index]
         $category=if($term[1] -ceq ''){$null}else{$term[1]}
-        Assert-Fixture ([string]$effect.type -ceq $term[0] -and [string]$effect.category -ceq [string]$category -and [Math]::Abs([double]$effect.per_level-[double]$term[2]) -lt .000001 -and $null -ne $effect.before) "native continuation families $Stage synthetic native effect differs: $name/$index"
+        Assert-Fixture ([string]$effect.type -ceq $term[0] -and [string]$effect.category -ceq [string]$category -and [Math]::Abs([double]$effect.per_level-[double]$term[2]) -lt .000001 -and $null -ne $effect.before -and $null -ne $effect.after -and [Math]::Abs([double]$effect.after-[double]$effect.before-2*[double]$term[2]) -lt .000001) "native continuation families $Stage synthetic native effect differs: $name/$index"
       }
     }
   }

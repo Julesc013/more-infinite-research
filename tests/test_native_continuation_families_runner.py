@@ -54,6 +54,42 @@ TARGETS = (
 
 
 class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
+    def test_strict_native_payment_and_effect_witness(self):
+        # Literal independent expectations, not a copied product-generated
+        # formula or a successful-looking count of result objects.
+        script = r'''
+          $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
+          $tokens=$null;$errors=$null
+          $ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_RUNNER,[ref]$tokens,[ref]$errors)
+          if($errors.Count){throw 'runner parse failed'}
+          foreach($name in @('Assert-Fixture','Assert-NativeContinuationFamiliesWitness')){
+            $node=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.FunctionDefinitionAst]-and$n.Name-ceq$name},$true))
+            if($node.Count-ne1){throw 'witness function missing'};Invoke-Expression $node[0].Extent.Text
+          }
+          foreach($target in @('f100','f110','f200','f210')){
+            $cats=switch($target){'f100'{@('bullet','shotgun-shell','beltfed-bullet')}'f210'{@('bullet','shotgun-shell','beltfed-bullet','box-ammo','sniper-shell')}default{@('bullet','shotgun-shell','beltfed-bullet','sniper-shell')}}
+            $representation=if($target-ceq'f210'){'count-excludes-stored'}else{'tool-stack'}
+            $fixture=[pscustomobject]@{factorio_plus=$true;target=$target;effect_categories=$cats}
+            $packs=@('automation-science-pack','logistic-science-pack','chemical-science-pack','military-science-pack','utility-science-pack','space-science-pack')
+            $payments=@(foreach($pair in @(@('weapon-shooting-speed-7','foreign',800),@('weapon-shooting-speed-8','mir-first',1025),@('weapon-shooting-speed-8','mir-second',1537))){
+              [pscustomobject]@{name=$pair[0];role=$pair[1];price=$pair[2];expected_price=$pair[2];science=@(foreach($pack in $packs){[pscustomobject]@{name=$pack;consumed=$pair[2];representation=$representation}})}
+            })
+            $effects=@(foreach($cat in $cats){[pscustomobject]@{type='gun-speed';category=$cat;per_level=.1;before=.25;after=.45}})
+            $w=[pscustomobject]@{target=$target;foreign_lab_completions=1;mir_lab_completions=2;unit_price_checks=3;science_payment_checks=18;queue_empty=$true;force_rows_verified=1;science_representation=$representation;on_load_read_only=$false;two_cold_reload_witness=$false;paid_research=$payments;native_effect_deltas=[pscustomobject]@{'weapon-shooting-speed-8'=$effects}}
+            Assert-NativeContinuationFamiliesWitness $w $fixture 'initial'
+            $w.on_load_read_only=$true;$w.two_cold_reload_witness=$true
+            Assert-NativeContinuationFamiliesWitness $w $fixture 'reload'
+            $payments[1].science[0].consumed=1024
+            $refused=$false;try{Assert-NativeContinuationFamiliesWitness $w $fixture 'reload'}catch{$refused=$true};if(-not$refused){throw 'incorrect native payment accepted'}
+            $payments[1].science[0].consumed=1025;$effects[0].after=.35
+            $refused=$false;try{Assert-NativeContinuationFamiliesWitness $w $fixture 'reload'}catch{$refused=$true};if(-not$refused){throw 'incorrect earned effect accepted'}
+          }
+        '''
+        result = subprocess.run(["pwsh", "-NoLogo", "-NoProfile", "-Command", script], cwd=ROOT,
+                                env=dict(os.environ, MIR_TEST_RUNNER=str(RUNNER)), text=True,
+                                capture_output=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_pinned_synthetic_and_current_factorio_plus_compositions_refuse_opponents(self):
         for label, factorio_plus, expected in TARGETS:
             target = expected["target"]
@@ -84,7 +120,7 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                 mods = [{"name": "base", "version": expected["base"], "enabled": True}]
                 archives = {
                     f"more-infinite-research_{expected['mir']}.zip": "A" * 64,
-                    "mir-fixture-native-continuation-families_0.1.0.zip": "B" * 64,
+                    "mir-fixture-native-continuation-families_0.1.1.zip": "B" * 64,
                 }
                 sources = [str(source)]
                 if factorio_plus:
@@ -107,7 +143,7 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                     sources.append(str(observer))
                 mods += [
                     {"name": "more-infinite-research", "version": expected["mir"], "enabled": True},
-                    {"name": "mir-fixture-native-continuation-families", "version": "0.1.0", "enabled": True},
+                    {"name": "mir-fixture-native-continuation-families", "version": "0.1.1", "enabled": True},
                 ]
                 profile = {
                     "schema": 1, "kind": "native-continuation-families", "target": target,

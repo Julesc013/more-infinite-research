@@ -104,8 +104,8 @@ local function current_target(target) return target == "f200" or target == "f210
 -- These vectors are literals for this fixture. They intentionally do not
 -- inspect a generated technology: the provider has to match its declared
 -- vector and the generated successor has to match the target's independent
--- contract. Historical generated weapon rows retain all admitted categories;
--- only the current constructor applies the dedicated cannon/rocket overlap.
+-- contract. Both selected constructors apply the existing dedicated
+-- cannon/rocket overlap; foreign effects must still remain intact.
 local function expected_provider_effects(row, target)
   if script.active_mods.factorioplus ~= nil then
     local categories = check(FACTORIO_PLUS_WEAPON_VECTORS[script.active_mods.factorioplus],
@@ -131,7 +131,6 @@ end
 local function expected_mir_effects(row, target)
   if script.active_mods.factorioplus ~= nil then
     local provider = expected_provider_effects(row, target)
-    if not current_target(target) then return provider end
     local retained = {}
     for _, effect in ipairs(provider) do
       if effect.ammo_category ~= "cannon-shell" and effect.ammo_category ~= "rocket" then
@@ -141,11 +140,11 @@ local function expected_mir_effects(row, target)
     return retained
   end
   if row.probe == "research" then
-    -- F100/F110 retain the historical default 60% lab effect. F200/F210 use
-    -- the admitted terminal's 40% native effect vector.
-    return {{type="laboratory-speed", modifier=(target == "f100" or target == "f110") and .6 or .4}}
+    -- All adaptive constructors preserve the admitted terminal's 40% native
+    -- vector at the existing default 60%-anchor setting.
+    return {{type="laboratory-speed", modifier=.4}}
   end
-  if row.probe == "weapon" and current_target(target) then
+  if row.probe == "weapon" then
     return weapon_vector({"bullet", "shotgun-shell"})
   end
   return expected_provider_effects(row, target)
@@ -323,7 +322,8 @@ local function native_effect_deltas_json(value)
       effects[#effects + 1] = "{\"type\":\"" .. effect.type .. "\",\"category\":"
         .. (effect.ammo_category and ("\"" .. effect.ammo_category .. "\"") or "null")
         .. ",\"per_level\":" .. tostring(effect.modifier)
-        .. ",\"before\":" .. tostring(expected.before[index]) .. "}"
+        .. ",\"before\":" .. tostring(expected.before[index])
+        .. ",\"after\":" .. tostring(effect_value(game.forces.player, effect)) .. "}"
     end
     rows[#rows + 1] = "\"" .. row.mir .. "\":[" .. table.concat(effects, ",") .. "]"
   end
@@ -372,6 +372,7 @@ local function finish(value)
   result("initial", value)
   check(game.is_multiplayer(), "native fixture requires the runner server")
   game.server_save("mir5-native-complete")
+  loaded, reported = false, true
 end
 
 local function begin_current(value)
@@ -401,7 +402,7 @@ local function begin_mir(value)
 end
 
 local function initialize()
-  check(script.active_mods[FIXTURE] == "0.1.0" and script.active_mods[MIR] ~= nil, "fixture or MIR is absent")
+  check(script.active_mods[FIXTURE] == "0.1.1" and script.active_mods[MIR] ~= nil, "fixture or MIR is absent")
   local target = target_id()
   if not script.active_mods.factorioplus then
     for _, row in ipairs(rows(target)) do

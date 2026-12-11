@@ -1,6 +1,6 @@
 {
   "name": "mir-fixture-native-continuation-families",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "title": "MIR native continuation families fixture",
   "author": "MIR maintainers",
   "description": "Private native fixture for bounded finite continuations; not a player mod.",
