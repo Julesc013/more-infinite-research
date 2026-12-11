@@ -268,6 +268,15 @@ local function recover_error(reason, route, event, state, current, rejected, adv
   refuse(reason .. "; keep the protected original COPY", route)
 end
 
+local function has_configuration_new_forces(value)
+  if value == nil then return false end
+  -- The generic history reader may carry a new-force map while this family
+  -- has no ordinary owner at all. It is deliberately inert in that case;
+  -- validate its shape only at the one owner-transfer consumer below.
+  if type(value) ~= "table" or getmetatable(value) ~= nil then return true end
+  return next(value) ~= nil
+end
+
 -- The configuration event tells us only that some startup setting changed.
 -- Persist this narrow resolved vector with new native-owner records so a
 -- later contract difference can distinguish an actual worker choice from an
@@ -2135,6 +2144,23 @@ end
 function M.plan_default_owner_transfer(event, route, initializing, context)
   context = context or {}
   if type(initializing) ~= "boolean" or route ~= nil then recover_error("default-only transfer context required") end
+  local configuration_new_forces = context.configuration_new_forces
+  local has_configuration_new_forces = false
+  if configuration_new_forces ~= nil then
+    if type(configuration_new_forces) ~= "table" or getmetatable(configuration_new_forces) ~= nil then
+      recover_error("configuration-created default force roster is invalid")
+    end
+    for index, name in pairs(configuration_new_forces) do
+      if not integer(index) or type(name) ~= "string" or name == "" then
+        recover_error("configuration-created default force roster is invalid")
+      end
+      has_configuration_new_forces = true
+    end
+    if has_configuration_new_forces and (context.configuration ~= true or initializing or context.provider_removal
+        or context.created_force ~= nil or context.reset_force ~= nil or context.finished_force ~= nil) then
+      recover_error("configuration-created default force roster is unavailable for this worker transition")
+    end
+  end
   local id, state, owned = recovery.ordinary_default_id, checked_state(), owner_record()
   local removal = context.provider_removal and provider_removal_checkpoint(event, state, owned) or nil
   local checkpoint = storage[engine_checkpoint.key]
@@ -2154,6 +2180,10 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
   end
   local prepared = removal ~= nil or not owned and state and state.schema == 2 and state.kind == "prepared"
     and state.phase == "default" and state.current.kind == "default" or false
+  if has_configuration_new_forces and (removal ~= nil or checkpoint ~= nil or prepared or owned == nil or owned.schema ~= 3
+      or owned and owned.kind ~= "full-default") then
+    recover_error("configuration-created default force roster has no historical worker authority")
+  end
   if prepared and initializing then recover_error("initial default owner cannot consume prepared history") end
   local source_prototype, prototype, contract, current = default_contract(prepared and state or nil, removal)
   if owned and owned.schema == 3 and context.configuration
@@ -2234,7 +2264,7 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
       recover_error("published517 SE paid-worker settlement requires its earned effect")
     end
   end
-  local items, seen, moved = {}, {}, false
+  local items, seen, seen_configuration_new, moved = {}, {}, {}, false
   local local_force
   if not context.configuration and not initializing then
     for _, key in ipairs{"created_force", "reset_force", "finished_force"} do
@@ -2248,6 +2278,13 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     seen[force.index] = true
     local finished = context.finished_force == force.index
     local prior = owned and owned.forces[force.index]
+    local configuration_new = configuration_new_forces and configuration_new_forces[force.index]
+    if configuration_new ~= nil then
+      if configuration_new ~= force.name then
+        recover_error("configuration-created default force identity changed")
+      end
+      seen_configuration_new[force.index] = true
+    end
     if legacy_active and prior and prior.phase == "legacy-completion-pending" then
       -- A local event on another force cannot settle or rewrite this native
       -- callback frame. Retain its exact authenticated debt/rights until the
@@ -2266,7 +2303,14 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
         or finished and context.ordinary_completion == true and prior and prior.phase == "owned"
           and destination.next_level > 5
       local gate = gate_frame(force, source, settle_gate)
+      -- A configuration-created force did not emit MIR's ordinary creation
+      -- callback.  It still has no saved owner row, but only the generic
+      -- prepared-roster reader may nominate its exact live identity. Reuse
+      -- the established pristine new-force path; a force which already has
+      -- an event-created owner row remains an ordinary validation, never a
+      -- reset of its earned or queued work.
       local refresh = context.created_force == force.index or context.reset_force == force.index
+        or configuration_new ~= nil and prior == nil
       -- A scenario can grant both authored aliases before MIR initializes.
       -- on_init also runs on first install in an existing game. Require the
       -- observed map-start tick for an automatic debit of the mirrored level.
@@ -2388,6 +2432,13 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     end
   end
   if local_force and not seen[local_force] then recover_error("default local event force is unavailable") end
+  if configuration_new_forces then
+    for index in pairs(configuration_new_forces) do
+      if not seen_configuration_new[index] then
+        recover_error("configuration-created default force is unavailable")
+      end
+    end
+  end
   if #items == 0 then recover_error("default transfer requires native force frames") end
   if owned then
     for index in pairs(owned.forces) do
@@ -3263,14 +3314,18 @@ local function plan_py_recipe_preparation(saved, event)
   return {source=saved.native_credit_source, transfers=transfers, was_paused=saved.was_paused}
 end
 
-function M.default_owner_preflight(event, route, split_current, planned_bonus, external)
+function M.default_owner_preflight(event, route, split_current, planned_bonus, external, configuration_new_forces)
   local owned = owner_record()
+  local has_new_forces = has_configuration_new_forces(configuration_new_forces)
   if external ~= nil then
     if owned ~= nil then recover_error("generic external worker continuation cannot replace the native default owner") end
     return nil
   end
   local engine_saved = storage[engine_checkpoint.key]
   local prepared = not engine_saved and engine_checkpoint.read_legacy_preparation(event, target)
+  if has_new_forces and (engine_saved or prepared) then
+    recover_error("configuration-created default force roster has no worker checkpoint authority")
+  end
   if (engine_saved or prepared) and not default_active(route, split_current, external) then
     if prepared and not owned and storage[KEY] == nil and storage[REMOVAL_KEY] == nil
         and type(prepared.native_credit_source) == "table"
@@ -3280,6 +3335,7 @@ function M.default_owner_preflight(event, route, split_current, planned_bonus, e
     recover_error("worker engine checkpoint requires the ordinary worker owner")
   end
   if owned and owned.kind == "provider-retired" then
+    if has_new_forces then recover_error("configuration-created default force roster has no retired-provider authority") end
     if route == nil and split_current == true and storage[REMOVAL_KEY] ~= nil then
       return M.plan_default_owner_transfer(event, nil, false, {configuration=true, provider_removal=true})
     end
@@ -3288,14 +3344,24 @@ function M.default_owner_preflight(event, route, split_current, planned_bonus, e
     return plan
   end
   if owned and route ~= nil then
+    if has_new_forces then recover_error("configuration-created default force roster has no provider-handover authority") end
     if split_current ~= true then recover_error("provider handover has no admitted owner data") end
     local plan = plan_provider_handover(event, route)
     provider_plans[plan] = {event=clone(plan.event)}
     return plan
   end
-  if not default_active(route, split_current, external) then return nil end
+  -- This roster is only a bridge for an already authenticated ordinary
+  -- owner whose per-force row is absent because Factorio created the force
+  -- before MIR's event callback. It never establishes first-install or old
+  -- migration authority.
+  if owned == nil then
+    configuration_new_forces, has_new_forces = nil, false
+  end
+  if not default_active(route, split_current, external) then
+    return nil
+  end
   return M.plan_default_owner_transfer(event, route, false,
-    {configuration=true, worker_checkpoint_bonus=planned_bonus})
+    {configuration=true, worker_checkpoint_bonus=planned_bonus, configuration_new_forces=configuration_new_forces})
 end
 
 function M.default_owner_apply(plan)

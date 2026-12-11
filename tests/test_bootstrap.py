@@ -146,6 +146,14 @@ class BootstrapTests(unittest.TestCase):
                   require("runtime.catalogue").native_continuation_routes=function()return route,creators end
                   local cause={boundary="native-continuation-history"}
                   local seen={}
+                  local worker=require("runtime.worker_robot_storage")
+                  local original_worker_preflight=worker.default_owner_preflight
+                  worker.default_owner_preflight=function(event,route,split,bonus,external,new_forces)
+                    assert(new_forces[2]=="new-provider-force" and new_forces[1]==nil)
+                    seen.worker_roster=true
+                    return original_worker_preflight(event,route,split,bonus,external,new_forces)
+                  end
+                  package.preload["runtime.worker_robot_storage"]=function()return worker end
                   package.preload["runtime.native_continuation_history"]=function()
                     return {
                       set_established_worker_bridge=function(predicate)
@@ -155,6 +163,7 @@ class BootstrapTests(unittest.TestCase):
                       on_load=function()seen.load=true end,
                       is_prepared_family=function()return false end,
                       prepared_families=function()return {}end,
+                      prepared_new_forces=function(plan)assert(plan.marker=="history-plan");return {[2]="new-provider-force"}end,
                       preflight=function(event,r,c)
                         assert(event.marker=="continuation" and r==route and c==creators)
                         assert(lifecycle_calls.configuration==nil and library_calls.configuration==nil
@@ -178,10 +187,10 @@ class BootstrapTests(unittest.TestCase):
                   local ok,reason=pcall(handlers.configuration,{marker="continuation",mod_changes={}})
                   assert(seen.preflight)
                   if history_mode=="refusal"then
-                    assert(not ok and reason==cause and not seen.applied)
+                    assert(not ok and reason==cause and not seen.applied and not seen.worker_roster)
                     assert(lifecycle_calls.configuration==nil and library_calls.configuration==nil and #configuration_order==0)
                   else
-                    assert(ok,tostring(reason));assert(seen.authorized and seen.applied)
+                    assert(ok,tostring(reason));assert(seen.authorized and seen.applied and seen.worker_roster)
                     local command=commands.registered["mir-native-continuation-recovery"]
                     assert(command and command.help=="recovery administration")
                     command.callback({parameter="prepare weapon-shooting-speed"});assert(seen.command)

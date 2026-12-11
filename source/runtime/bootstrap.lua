@@ -462,6 +462,8 @@ local function on_configuration_changed(event)
   local continuation_plan = continuation_history
     and continuation_history.preflight(event, native_continuation_routes, native_continuation_creators)
   local continuation_prepared = continuation_history and continuation_history.prepared_families(continuation_plan) or {}
+  local configuration_new_forces = continuation_history and continuation_history.prepared_new_forces(continuation_plan)
+  if configuration_new_forces and next(configuration_new_forces) == nil then configuration_new_forces = nil end
   local se_system_force_plan = se_system_force and se_system_force.preflight(event)
   local cap_plan = lifecycle.preflight(true)
   local changes = event and event.mod_changes
@@ -473,7 +475,7 @@ local function on_configuration_changed(event)
   local worker_default_plan, prepared_recipes
   if worker_robot_storage then
     worker_default_plan, prepared_recipes = worker_robot_storage.default_owner_preflight(event, worker_route, WORKER_DEFAULT_SPLIT,
-      se_system_force_plan and se_system_force_plan.worker_storage_bonus, WORKER_EXTERNAL)
+      se_system_force_plan and se_system_force_plan.worker_storage_bonus, WORKER_EXTERNAL, configuration_new_forces)
   end
   -- An exact historical engine bridge is authenticated by the established
   -- worker reader above.  Only then may the new continuation guard retain a

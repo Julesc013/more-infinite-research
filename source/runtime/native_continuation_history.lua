@@ -649,11 +649,14 @@ local function verify_prepared_transition(previous, current, creators)
   -- force identities and queues are still required above. A genuinely new
   -- force has no previous flags to restore, but it may not stand in for
   -- unobserved invested continuation work; admit only its uninvested rows.
+  local new_forces = {}
   for index, actual in pairs(present) do
     if previous.forces[index] == nil then
       for name, row in pairs(actual.rows) do uninvested_row(row, current.terms[name], actual.name .. "/" .. name) end
+      new_forces[index] = actual.name
     end
   end
+  return new_forces
 end
 
 local function changed_families(previous, current)
@@ -954,13 +957,15 @@ function M.preflight(event, routes, creators)
   same_sources(previous.sources, event)
   local changed = changed_families(previous.snapshot, current)
   if next(changed) == nil then
-    return {kind="held", state=previous, prepared_families={}}
+    return {kind="held", state=previous, prepared_families={},
+      configuration_new_forces=verify_prepared_transition(previous, current, creators)}
   end
   if not contains(previous.families, changed) then
     fail("a changed native continuation family was not prepared in the original copy")
   end
-  verify_prepared_transition(previous, current, creators)
-  return {kind="prepared", prior_state=previous, snapshot=current, prepared_families=copy(changed)}
+  local new_forces = verify_prepared_transition(previous, current, creators)
+  return {kind="prepared", prior_state=previous, snapshot=current, prepared_families=copy(changed),
+    configuration_new_forces=new_forces}
 end
 
 -- Bootstrap invokes this only after the existing worker preflight has
@@ -1013,6 +1018,12 @@ end
 
 function M.prepared_families(plan)
   return plan and plan.kind == "prepared" and copy(plan.prepared_families) or {}
+end
+
+-- Current native force identities observed against the paused prior roster.
+-- Other history owners still authenticate their own pristine new-force terms.
+function M.prepared_new_forces(plan)
+  return plan and (plan.kind == "prepared" or plan.kind == "held") and copy(plan.configuration_new_forces) or {}
 end
 
 -- A loader may only defer an established per-family guard while an explicit
@@ -1203,12 +1214,14 @@ function M.reduced_preflight(event, target_id)
   end
   same_sources(previous.sources, event)
   local changed = changed_families(previous.snapshot, current)
-  if next(changed) == nil then return {kind="held", state=previous, prepared_families={}} end
+  if next(changed) == nil then return {kind="held", state=previous, prepared_families={},
+    configuration_new_forces=verify_prepared_transition(previous, current, nil)} end
   if not contains(previous.families, changed) then
     fail("a changed reduced native continuation family was not prepared in the original copy")
   end
-  verify_prepared_transition(previous, current, nil)
-  return {kind="prepared", prior_state=previous, snapshot=current, prepared_families=copy(changed)}
+  local new_forces = verify_prepared_transition(previous, current, nil)
+  return {kind="prepared", prior_state=previous, snapshot=current, prepared_families=copy(changed),
+    configuration_new_forces=new_forces}
 end
 
 return M

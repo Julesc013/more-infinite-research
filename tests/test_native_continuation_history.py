@@ -278,10 +278,31 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           game.forces[1]=nil;refused("prepared native queue or progress changed");game.forces[1]=force
           local plan=history.preflight(event,current,creators)
           assert(plan.kind=="prepared" and storage[history.key]==source)
+          local roster=history.prepared_new_forces(plan)
+          assert(roster[2]=="new-provider-force" and roster[1]==nil)
+          roster[2]="other";assert(history.prepared_new_forces(plan)[2]=="new-provider-force")
           history.apply(plan)
           assert(game.forces[1]==force and force.research_queue[1]==unrelated and force.research_progress==.42)
           assert(game.forces[2]==new and not seven.enabled and not seven.visible_when_disabled and not eight.enabled)
           assert(storage[history.key].kind=="current" and not game.tick_paused)
+        ''')
+
+    def test_unchanged_prepared_route_can_authenticate_an_uninvested_new_force(self):
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          local event=configured("5.0.21059")
+          assert(next(history.prepared_new_forces(history.preflight(event,routes,creators)))==nil)
+          history.prepare(routes,creators,{"weapon-shooting-speed"})
+          local function row(name,level)
+            return {name=name,level=level,researched=false,saved_progress=0,enabled=true,visible_when_disabled=true}
+          end
+          local six=row("weapon-shooting-speed-6",6);local seven=row("weapon-shooting-speed-7",7)
+          game.forces[2]={valid=true,index=2,name="new-unrelated-provider-force",research_queue={},research_progress=0,
+            technologies={[six.name]=six,[seven.name]=seven}}
+          local plan=history.preflight(event,routes,creators)
+          assert(plan.kind=="held" and next(history.prepared_families(plan))==nil)
+          assert(history.prepared_new_forces(plan)[2]=="new-unrelated-provider-force")
+          history.apply(plan);assert(not game.tick_paused)
         ''')
 
     def test_cancel_restores_the_original_pause_and_does_not_claim_a_changed_family(self):
