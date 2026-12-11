@@ -555,7 +555,7 @@ local function positive_weapon_categories(selection, outputs, values)
       end
     end
   end
-  return categories
+  return categories, generated
 end
 
 -- This intentionally operates only on the one authored continuation we just
@@ -569,22 +569,24 @@ function M.apply_weapon_speed_overlap(selection, outputs, values)
   if mode ~= "only-when-dedicated-tech-enabled" and mode ~= "always" then
     error("MIR invalid weapon-speed overlap mode", 2)
   end
-  local categories = positive_weapon_categories(selection, outputs, values)
-  if next(categories) == nil then return end
-  for index = 1, #outputs do
-    local technology = outputs[index]
-    if technology.name == "weapon-shooting-speed-7" or technology.name == "weapon-shooting-speed-9" then
-      local retained = {}
-      for effect_index = 1, #technology.effects do
-        local effect = technology.effects[effect_index]
-        if not (effect.type == "gun-speed" and categories[effect.ammo_category]) then
-          retained[#retained + 1] = effect
-        end
-      end
-      technology.effects = retained
-      return
+  local continuation_id
+  for _, definition in ipairs(selection.continuations) do
+    if definition.family == "weapon-shooting-speed" then
+      continuation_id = definition.id
+      break
     end
   end
+  if not continuation_id then return end
+  local categories, generated = positive_weapon_categories(selection, outputs, values)
+  local technology = generated[continuation_id]
+  if not technology or next(categories) == nil then return end
+  local retained = {}
+  for _, effect in ipairs(technology.effects) do
+    if not (effect.type == "gun-speed" and categories[effect.ammo_category]) then
+      retained[#retained + 1] = effect
+    end
+  end
+  technology.effects = retained
 end
 
 -- Only owners already admitted for the two authored shared weapon tails can

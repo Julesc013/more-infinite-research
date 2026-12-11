@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: specification
 owner: mir-maintainers
-last_reviewed: 2026-10-25
+last_reviewed: 2026-12-11
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -27,6 +27,10 @@ A direct Factorio 2.0.77 upgrade from MIR 5.0.20003 may use the same empty-worke
 For an admitted external `weapon-shooting-speed-7` or `laser-shooting-speed-8`, count only finite positive native gun-speed coverage from an enabled infinite owner whose unchanged science vector has current authored source support and one accepting lab; a missing or disabled direct prerequisite grants no coverage. Do not discover arbitrary foreign owners or recursively prove their progression. A fully covered dedicated MIR stream retains its historical identity, level boundary, cost and complete earned-effect vector with future research disabled, including across cap relaxation and force/reset boundaries. Partial mixed-category coverage still requires preservation of the covered paid contribution and useful uncovered progression; disabling the entire mixed stream or deleting an earned effect does not satisfy that obligation. Preserve all foreign fields and keep unrelated/internal duplicate protection strict.
 
 A fully covered MIR productivity row retains its native research default and effect vector. Data carries the exact retirement identity to the existing runtime lifecycle. Current, queued and parked research stays payable, and the lifecycle retires the row once that work is finished. A later preference or provider change restores a flag only when the lifecycle recorded its own write. An inherited disabled flag with no recorded writer retains its native state.
+
+### Named finite weapon continuation (5.0.60 required correction, not yet qualified)
+
+A coherent foreign finite terminal of a named admitted weapon family keeps its original identity, effects, science and economics. Use a bounded declared provider route and the shared constructor to emit the immediately following independent native infinite technology. For the [Factorio+ source model](../docs/implementation/mir5060-maintenance.md#identified-ownership-conflict), retain foreign7 and propose MIR8; require the actual current provider archive and final ownership before admitting that profile. Preserve Muria9 and existing Base/infinite-owner behavior. No arbitrary suffix discovery, foreign overwrite, blanket omission or new Generator exception. The overlap rule operates on the admitted authored family identity, never a finite foreign prototype. Use the same bounded finite-chain facts for the actual F100/F110 provider shapes and the reduced constructor; preserve their native cap and bounded API without importing the modern runtime. For F200/F210 data selection, runtime creation custody, cap settings and Library declaration must agree; use the existing native ownership boundary. Unknown or occupied/ambiguous routes require independently reviewed disposition. The [finite transition policy](migrations.md#finite-transition-policy) owns historical paid-work admission.
 
 ## Three binding paths
 

@@ -1271,16 +1271,20 @@ class GeneratorTests(unittest.TestCase):
 
     def test_weapon_speed_overlap_requires_an_enabled_positive_direct_replacement(self):
         self.lua.execute('''
-          local function outputs(value, enabled)
+          local function outputs(value, enabled, selected_id)
             local direct = {name = "recipe-prod-direct-1",
               effects = {{type = "gun-speed", ammo_category = "bullet", modifier = value}}}
             if not enabled then direct.enabled = false end
             return {
               direct,
-              {name = "weapon-shooting-speed-7", effects = {
+              {name = selected_id, effects = {
                 {type = "gun-speed", ammo_category = "bullet", modifier = .4},
                 {type = "gun-speed", ammo_category = "shotgun-shell", modifier = .4},
                 {type = "laboratory-speed", modifier = .1},
+              }},
+              {name = selected_id == "weapon-shooting-speed-7" and "weapon-shooting-speed-9"
+                or "weapon-shooting-speed-7", effects = {
+                {type = "gun-speed", ammo_category = "bullet", modifier = .7},
               }},
             }
           end
@@ -1289,21 +1293,29 @@ class GeneratorTests(unittest.TestCase):
             return {options = {["mir-adjust-vanilla-weapon-speed-techs"] = mode},
               streams = {research_cannon_shooting_speed = {enabled = enabled}}}
           end
-          local rows = outputs(.1, true)
-          modern.apply_weapon_speed_overlap(selection, rows, values("off", true))
-          assert(#rows[2].effects == 3)
-          for _, mode in ipairs({"only-when-dedicated-tech-enabled", "always"}) do
-            rows = outputs(.1, true)
-            modern.apply_weapon_speed_overlap(selection, rows, values(mode, true))
-            assert(#rows[2].effects == 2 and rows[2].effects[1].ammo_category == "shotgun-shell"
-              and rows[2].effects[2].type == "laboratory-speed")
+          for _, id in ipairs({"weapon-shooting-speed-7", "weapon-shooting-speed-8", "weapon-shooting-speed-9"}) do
+            selection.continuations = {{id=id, family="weapon-shooting-speed"}}
+            local rows = outputs(.1, true, id)
+            modern.apply_weapon_speed_overlap(selection, rows, values("off", true))
+            assert(#rows[2].effects == 3)
+            for _, mode in ipairs({"only-when-dedicated-tech-enabled", "always"}) do
+              rows = outputs(.1, true, id)
+              modern.apply_weapon_speed_overlap(selection, rows, values(mode, true))
+              assert(#rows[2].effects == 2 and rows[2].effects[1].ammo_category == "shotgun-shell"
+                and rows[2].effects[2].type == "laboratory-speed")
+              assert(#rows[3].effects == 1 and rows[3].effects[1].modifier == .7)
+            end
+            rows = outputs(.1, false, id)
+            modern.apply_weapon_speed_overlap(selection, rows, values("always", false))
+            assert(#rows[2].effects == 3, "always removed a paid effect without an enabled owner")
+            rows = outputs(0, true, id)
+            modern.apply_weapon_speed_overlap(selection, rows, values("only-when-dedicated-tech-enabled", true))
+            assert(#rows[2].effects == 3, "zero direct effect removed a paid effect")
           end
-          rows = outputs(.1, false)
-          modern.apply_weapon_speed_overlap(selection, rows, values("always", false))
-          assert(#rows[2].effects == 3, "always removed a paid effect without an enabled owner")
-          rows = outputs(0, true)
-          modern.apply_weapon_speed_overlap(selection, rows, values("only-when-dedicated-tech-enabled", true))
-          assert(#rows[2].effects == 3, "zero direct effect removed a paid effect")
+          selection.continuations = {} -- An external continuation has no MIR-owned row.
+          local rows = outputs(.1, true, "weapon-shooting-speed-7")
+          modern.apply_weapon_speed_overlap(selection, rows, values("always", true))
+          assert(#rows[2].effects == 3, "policy changed a row outside its declared continuation")
 
           -- The captured defaults have no overlapping direct category, so the
           -- policy is inert for the exact published Base output.
