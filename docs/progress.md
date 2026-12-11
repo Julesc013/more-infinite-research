@@ -14,6 +14,8 @@ source_of_truth_for:
 
 # MIR 5 release progress
 
+The [exact frozen Factorio 2.0 Bob/Angel responsive-menu comparison](../spec/evidence/mir560-f200-responsive-menu-r01.json) passed all 38 owned graphical launches. MIR-added time fell from 1.769 s to 0.234 s versus published MIR 4.7.3: 86.78% less against the unchanged 50% objective. The upper 95% half-increment contrast was -0.512 s; the A/A spread (.052 s vs .797 s) and control drift (-.017 s vs +.5 s) passed. Raw processes, physical input and results were checked, sealed and read back. Both modern menu gates now pass on the exact candidate; the Library and active-world timing remain distinct.
+
 The [exact frozen Factorio 2.1 Bob/Angel responsive-menu comparison](../spec/evidence/mir560-f210-responsive-menu-r01.json) passed all 38 owned English graphical launches. MIR-added time fell from 3.327 s to 0.446 s versus published MIR 4.7.3: 86.61% less against the unchanged 50% objective. The upper 95% half-increment contrast was -0.928 s; the A/A control (.227 s vs 2.087 s) and stable no-MIR drift (-.222 s vs +.5 s) passed. Each Settings response was verified from an actual owned window, input event and PNG. Prior zero-native staging refusals and unscored calibration are not scored launches.
 
 The [primary-checkout frozen delivery readback](../spec/evidence/mir560-local-frozen-delivery-r01.json) verified all 17 candidate ZIPs, both checksum files and the two player-note files in one governed delivery. An independent ZIP metadata/CRC read checked all 17 roots: only matching Base is required; all 12 Factorio 2.0 and 20 Factorio 2.1 compatibility declarations are hidden optional. Contents are frozen, not published or separately declared release-ready.
