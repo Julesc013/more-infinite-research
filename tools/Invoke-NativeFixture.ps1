@@ -579,6 +579,13 @@ function Get-NativeContinuationFamiliesFixture([string]$Repo,[hashtable]$Profile
   $providerInstall=$ProviderInstallStage -in @('source','successor')
   $fixtureVersion=if($providerInstall){'0.1.3'}else{'0.1.4'}
   $spaceAge=$Profile.Contains('factorio_plus_space_age')
+  # 2.0 exposes the three original official Space Age modules.  Recycler is
+  # a separate official module only on the qualified 2.1 closure.
+  $officialModules=@(switch($target){
+    'f200' {@('elevated-rails','quality','space-age')}
+    'f210' {@('elevated-rails','quality','recycler','space-age')}
+    default {@()}
+  })
   $sourceActor=$ProviderInstallStage -ceq 'source'
   $successorActor=$ProviderInstallStage -ceq 'successor'
   Assert-Fixture ($targets.Contains($target)) 'native continuation families target differs'
@@ -587,7 +594,7 @@ function Get-NativeContinuationFamiliesFixture([string]$Repo,[hashtable]$Profile
   Assert-Fixture ($plus.Count -in @(0,1)) 'native continuation families Factorio+ selection is ambiguous'
   if($spaceAge){
     Assert-Fixture ($Profile.factorio_plus_space_age -is [bool] -and $Profile.factorio_plus_space_age -and
-      $target -ceq 'f210' -and $plus.Count -eq 1 -and -not $providerInstall) 'native continuation families Space Age arm differs'
+      $officialModules.Count -gt 0 -and $plus.Count -eq 1 -and -not $providerInstall) 'native continuation families Space Age arm differs'
   }
   $engineBase=[string]$expected.base
   $engineSha=[string]$expected.engine
@@ -630,7 +637,7 @@ function Get-NativeContinuationFamiliesFixture([string]$Repo,[hashtable]$Profile
   Assert-Fixture ([string]$base.version -ceq $engineBase -and (Get-FixtureSha $Engine) -ceq $engineSha) 'native continuation families selected engine differs'
   $expectedRows=@('base|'+$engineBase+'|True')
   if($spaceAge){
-    foreach($official in @('elevated-rails','quality','recycler','space-age')){
+    foreach($official in $officialModules){
       $meta=Get-Content -LiteralPath (Join-Path $EngineData ($official+'/info.json')) -Raw|ConvertFrom-Json -AsHashtable
       Assert-Fixture ([string]$meta.name -ceq $official -and [string]$meta.version -ceq $engineBase) 'native continuation families official module differs'
       $expectedRows+=($official+'|'+$engineBase+'|True')

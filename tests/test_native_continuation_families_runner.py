@@ -30,6 +30,13 @@ TARGETS = (
         "engine": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
         "mir": "5.0.20060",
     }),
+    ("f200-factorio-plus-space-age", True, {
+        "target": "f200", "line": "2.0", "base": "2.0.77",
+        "engine": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
+        "mir": "5.0.20060", "plus": "2.7.7",
+        "plus_sha": "BB64164466ED51B1D852F97047FA3AEF8FCB40B7E33688CDE46B24F957007C8B",
+        "space_age": True,
+    }),
     ("f210-synthetic-minimum", False, {
         "target": "f210", "line": "2.1", "base": "2.1.23",
         "engine": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA",
@@ -49,21 +56,26 @@ TARGETS = (
         "target": "f210", "line": "2.1", "base": "2.1.25",
         "engine": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
         "mir": "5.0.21060", "plus": "2.12.6",
+        "plus_sha": "3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17",
     }),
     ("f210-factorio-plus-latest", True, {
         "target": "f210", "line": "2.1", "base": "2.1.26",
         "engine": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
         "mir": "5.0.21060", "plus": "2.12.6",
+        "plus_sha": "3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17",
     }),
     ("f210-factorio-plus-minimum", True, {
         "target": "f210", "line": "2.1", "base": "2.1.23",
         "engine": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA",
         "mir": "5.0.21060", "plus": "2.12.6",
+        "plus_sha": "3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17",
     }),
     ("f210-factorio-plus-space-age", True, {
         "target": "f210", "line": "2.1", "base": "2.1.26",
         "engine": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
-        "mir": "5.0.21060", "plus": "2.12.6", "space_age": True,
+        "mir": "5.0.21060", "plus": "2.12.6",
+        "plus_sha": "3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17",
+        "space_age": True,
     }),
 )
 
@@ -142,7 +154,11 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                 engine.write_bytes(b"host admission only")
                 mods = [{"name": "base", "version": expected["base"], "enabled": True}]
                 if expected.get("space_age"):
-                    for name in ("elevated-rails", "quality", "recycler", "space-age"):
+                    official_modules = {
+                        "f200": ("elevated-rails", "quality", "space-age"),
+                        "f210": ("elevated-rails", "quality", "recycler", "space-age"),
+                    }[target]
+                    for name in official_modules:
                         (engine_data / name).mkdir()
                         (engine_data / name / "info.json").write_text(
                             json.dumps({"name": name, "version": expected["base"]}), encoding="utf-8")
@@ -153,23 +169,24 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                 }
                 sources = [str(source)]
                 if factorio_plus:
-                    mods += [
-                        {"name": "factorioplus", "version": "2.12.6", "enabled": True},
-                        {"name": "factorioplus-assets-turrets", "version": "1.0.0", "enabled": True},
-                        {"name": "factorioplus-assets-vehicles", "version": "1.0.1", "enabled": True},
-                        {"name": "birdengineer", "version": "1.0.2", "enabled": True},
-                        {"name": "koboldengineer", "version": "1.0.2", "enabled": True},
-                        {"name": "mir-fixture-mir5-active-mods-observer", "version": "0.1.0", "enabled": True},
-                    ]
-                    archives.update({
-                        "factorioplus_2.12.6.zip": "3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17",
-                        "factorioplus-assets-turrets_1.0.0.zip": "0B9DB63CE2970564EFB81DFE60F06093C7DBCBAA9B78158B044E315ED8FC3DF1",
-                        "factorioplus-assets-vehicles_1.0.1.zip": "E4FFC13AC7C597A4D831386A19BB901C04C7DF05CEC240B86E0952BC1D05A3FB",
-                        "birdengineer_1.0.2.zip": "8A6C94418E402174BB2F10A5FCF0F1731E99FBB8D083EB807C83164842861E34",
-                        "koboldengineer_1.0.2.zip": "B1C5F0ED6D1A156D55A1EF28917F7ACA0676DFD65FD1B6AB94B5203EC2D7A5F3",
-                        "mir-fixture-mir5-active-mods-observer_0.1.0.zip": "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0",
-                    })
-                    sources.append(str(observer))
+                    mods.append({"name": "factorioplus", "version": expected["plus"], "enabled": True})
+                    archives[f"factorioplus_{expected['plus']}.zip"] = expected["plus_sha"]
+                    if target == "f210":
+                        mods += [
+                            {"name": "factorioplus-assets-turrets", "version": "1.0.0", "enabled": True},
+                            {"name": "factorioplus-assets-vehicles", "version": "1.0.1", "enabled": True},
+                            {"name": "birdengineer", "version": "1.0.2", "enabled": True},
+                            {"name": "koboldengineer", "version": "1.0.2", "enabled": True},
+                            {"name": "mir-fixture-mir5-active-mods-observer", "version": "0.1.0", "enabled": True},
+                        ]
+                        archives.update({
+                            "factorioplus-assets-turrets_1.0.0.zip": "0B9DB63CE2970564EFB81DFE60F06093C7DBCBAA9B78158B044E315ED8FC3DF1",
+                            "factorioplus-assets-vehicles_1.0.1.zip": "E4FFC13AC7C597A4D831386A19BB901C04C7DF05CEC240B86E0952BC1D05A3FB",
+                            "birdengineer_1.0.2.zip": "8A6C94418E402174BB2F10A5FCF0F1731E99FBB8D083EB807C83164842861E34",
+                            "koboldengineer_1.0.2.zip": "B1C5F0ED6D1A156D55A1EF28917F7ACA0676DFD65FD1B6AB94B5203EC2D7A5F3",
+                            "mir-fixture-mir5-active-mods-observer_0.1.0.zip": "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0",
+                        })
+                        sources.append(str(observer))
                 mods += [
                     {"name": "more-infinite-research", "version": expected["mir"], "enabled": True},
                     {"name": "mir-fixture-native-continuation-families", "version": "0.1.4", "enabled": True},
@@ -219,6 +236,9 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                     [IO.File]::WriteAllText($official,'{"name":"space-age","version":"0.0.0"}')
                     Refuse {param($p,$x)} 'official module differs'
                     [IO.File]::WriteAllBytes($official,$data)
+                    if($profile.target-ceq'f200'){
+                      Refuse {param($p,$x)$x.mods+=@(@{name='recycler';version=$x.engine.version;enabled=$true});$p.ProfileRows=@($x.mods)} 'selected closure differs'
+                    }
                   }
                   Refuse {param($p,$x)$p.ExpectedMIRSha256=('0'*64)} 'archive hash differs'
                   Refuse {param($p,$x)$p.Sources=@()} 'projected fixture sources differ'
