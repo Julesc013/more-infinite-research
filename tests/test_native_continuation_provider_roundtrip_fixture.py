@@ -97,6 +97,51 @@ class NativeContinuationProviderRoundtripFixtureTests(unittest.TestCase):
                         "/save mir5-native-continuation-prepared", "native continuation recovery preparation changed completed input bytes"):
             self.assertIn(literal, runner)
 
+    def test_post_cold_callback_retains_its_assertion_and_exact_command_sequence(self):
+        # Exercise the actual PowerShell closure, not the native engine/RCON.
+        # The fake transport records only its fixed local test commands.
+        with tempfile.TemporaryDirectory(prefix="mir-continuation-rcon-closure-") as work:
+            work = Path(work)
+            helper, live, prepared = work / "rcon.ps1", work / "log.txt", work / "prepared.zip"
+            helper.write_text(r'''
+              function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands){
+                if($Commands.Count-ne1){throw 'multiple commands'}
+                if($Commands[0]-ceq'/mir-native-continuation-recovery prepare'){
+                  Add-Content -LiteralPath $env:MIR_TEST_LIVE -Value 'MIR native-continuation preparation recorded; the game is paused.'
+                }elseif($Commands[0]-ceq'/save mir5-native-continuation-prepared'){
+                  [IO.File]::WriteAllText($env:MIR_TEST_PREPARED,'test save stand-in')
+                  Add-Content -LiteralPath $env:MIR_TEST_LIVE -Value 'Saving finished'
+                }else{throw 'unexpected command'}
+                return [pscustomobject]@{loopback_only=$true;closed=($env:MIR_TEST_BAD-ne'yes');command_attempts=1;commands=@([pscustomobject]@{complete=$true})}
+              }
+            ''', encoding="utf-8")
+            script = r'''
+              $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
+              $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_RUNNER,[ref]$tokens,[ref]$errors)
+              if($errors.Count){throw 'runner parse differs'}
+              $fn=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.FunctionDefinitionAst]-and$n.Name-ceq'Assert-Fixture'},$true))
+              if($fn.Count-ne1){throw 'assertion helper differs'};Invoke-Expression $fn[0].Extent.Text
+              $assignment=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.AssignmentStatementAst]-and$n.Left.Extent.Text-ceq'$preparationCompletion'},$true))
+              if($assignment.Count-ne1){throw 'recovery callback differs'}
+              $rconPort=1;$rconPassword='transport stand-in';$rconHelper=$env:MIR_TEST_HELPER;$live=$env:MIR_TEST_LIVE;$prepared=$env:MIR_TEST_PREPARED
+              $assertRecovery=${function:Assert-Fixture}
+              $preparation=@{command_sent=$false;save_sent=$false;save_offset=0;prepare_receipt=$null;save_receipt=$null;acknowledgement_timer=$null}
+              Set-Content -LiteralPath $live -Value 'Starting RCON interface'
+              $env:MIR_TEST_BAD='no';Invoke-Expression $assignment[0].Extent.Text
+              if((& $preparationCompletion)-ne$false-or-not$preparation.command_sent-or$preparation.save_sent){throw 'first command stage differs'}
+              if((& $preparationCompletion)-ne$false-or-not$preparation.save_sent){throw 'save command stage differs'}
+              if((& $preparationCompletion)-ne$true-or-not(Test-Path -LiteralPath $prepared)){throw 'completion differs'}
+              $preparation=@{command_sent=$false;save_sent=$false;save_offset=0;prepare_receipt=$null;save_receipt=$null;acknowledgement_timer=$null}
+              Set-Content -LiteralPath $live -Value 'Starting RCON interface';$env:MIR_TEST_BAD='yes';Invoke-Expression $assignment[0].Extent.Text
+              $refused=$false;try{& $preparationCompletion|Out-Null}catch{$refused=$_.Exception.Message.Contains('RCON authentication or command receipt differs')}
+              if(-not$refused-or$preparation.command_sent){throw 'bad receipt accepted'}
+            '''
+            result = subprocess.run(["pwsh", "-NoLogo", "-NoProfile", "-Command", script], cwd=ROOT,
+                                    env=dict(os.environ, MIR_TEST_RUNNER=str(RUNNER), MIR_TEST_HELPER=str(helper),
+                                             MIR_TEST_LIVE=str(live), MIR_TEST_PREPARED=str(prepared)), text=True,
+                                    capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_runner_admits_each_exact_provider_roundtrip_closure(self):
         with tempfile.TemporaryDirectory(prefix="mir-provider-roundtrip-admission-") as work:
             work = Path(work)

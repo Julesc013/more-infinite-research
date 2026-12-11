@@ -1850,6 +1850,7 @@ try{
     $rconHelper=Join-Path $repo 'tools/lib/validation/LoopbackRcon.ps1'
     $recoverySettings=New-ModernFixtureServerSettings $recoveryServer $engineData
     $preparation=@{command_sent=$false;save_sent=$false;save_offset=0;prepare_receipt=$null;save_receipt=$null;acknowledgement_timer=$null}
+    $assertRecovery=${function:Assert-Fixture}
     $preparationCompletion={
       if(-not(Test-Path -LiteralPath $live -PathType Leaf)){return $false}
       $stream=[IO.File]::Open($live,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
@@ -1859,19 +1860,19 @@ try{
       if(-not $preparation.command_sent -and $text.Contains('Starting RCON interface')){
         . $rconHelper
         $preparation.prepare_receipt=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $rconPassword -Commands @('/mir-native-continuation-recovery prepare')
-        Assert-Fixture ($preparation.prepare_receipt.loopback_only -and $preparation.prepare_receipt.closed -and $preparation.prepare_receipt.command_attempts -eq 1 -and $preparation.prepare_receipt.commands.Count -eq 1 -and $preparation.prepare_receipt.commands[0].complete) 'native continuation recovery preparation RCON authentication or command receipt differs'
+        & $assertRecovery ($preparation.prepare_receipt.loopback_only -and $preparation.prepare_receipt.closed -and $preparation.prepare_receipt.command_attempts -eq 1 -and $preparation.prepare_receipt.commands.Count -eq 1 -and $preparation.prepare_receipt.commands[0].complete) 'native continuation recovery preparation RCON authentication or command receipt differs'
         $preparation.command_sent=$true;$preparation.acknowledgement_timer=[Diagnostics.Stopwatch]::StartNew()
         return $false
       }
       if($preparation.command_sent -and -not $preparation.save_sent){
         if(-not $text.Contains('MIR native-continuation preparation recorded; the game is paused.')){
-          Assert-Fixture ($null -ne $preparation.acknowledgement_timer -and $preparation.acknowledgement_timer.Elapsed.TotalSeconds -lt 15) 'native continuation recovery preparation acknowledgement timed out'
+          & $assertRecovery ($null -ne $preparation.acknowledgement_timer -and $preparation.acknowledgement_timer.Elapsed.TotalSeconds -lt 15) 'native continuation recovery preparation acknowledgement timed out'
           return $false
         }
         . $rconHelper
         $preparation.save_offset=$text.Length
         $preparation.save_receipt=Invoke-MIRLoopbackRconCommands -Port $rconPort -Password $rconPassword -Commands @('/save mir5-native-continuation-prepared')
-        Assert-Fixture ($preparation.save_receipt.loopback_only -and $preparation.save_receipt.closed -and $preparation.save_receipt.command_attempts -eq 1 -and $preparation.save_receipt.commands.Count -eq 1 -and $preparation.save_receipt.commands[0].complete) 'native continuation recovery prepared-save RCON receipt differs'
+        & $assertRecovery ($preparation.save_receipt.loopback_only -and $preparation.save_receipt.closed -and $preparation.save_receipt.command_attempts -eq 1 -and $preparation.save_receipt.commands.Count -eq 1 -and $preparation.save_receipt.commands[0].complete) 'native continuation recovery prepared-save RCON receipt differs'
         $preparation.save_sent=$true
         return $false
       }
