@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-11
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -15,6 +15,14 @@ source_of_truth_for:
 # MIR 5 release progress
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
+
+## 5.0.60 maintenance intake and host experiment
+
+On 11 December the maintainer selected [bounded 5.0.60 maintenance](implementation/mir5060-maintenance.md) before 5.1 player work. The [new startup report](https://mods.factorio.com/mod/more-infinite-research/discussion/6b1a04f4e8ce543633b7c16f) names a finite `weapon-shooting-speed-7` conflict suspected to be Factorio+. Initial `dev` `c67746c98c849f30f9467312d4480d276f911910` and `main` `7d9afb08523982c1757f7a1d167f504ba284cd95` carry exactly the .59 released player tree `361e2ab77f0ee20071f4ac0e9e9c9dfd2b3deee4`; the published tag and all prior receipts remain intact. The .59 foundation designation below describes the earlier decision, not closure of the newly reported issue. The attached 5.1 planning amendment has been reconciled with this order; no 5.1 player implementation has started.
+
+The independently sourced [Factorio+ 2.9.6 model](../tests/fixtures/factorioplus-f210-weapon-source-facts.json) reproduced the exact .59 duplicate in three host data-final settings arms with no Generator publication or foreign finite-row mutation. The [data-only experiment](../tests/fixtures/factorioplus-f210-data-only-experiment.patch) emitted one MIR8 with preserved input fields in all three arms; it was reverted from active source and does not implement runtime ownership, provider-transition safety or native qualification. The active independent overlap correction selects the authored continuation instead of literal levels 7/9; its expanded regression failed on old source and passed on the correction (59 Generator and nine Ironclad pipeline tests passed). The detailed [experiment and test record](implementation/mir5060-maintenance.md#verified-host-experiment-and-prepared-change) retains 460 starting host tests, the pinned Lua backend, initial missing sparse fixtures and the subsequent passes. The original 2.12.6 archive, actual exact reporter configuration, paid historical upgrade and whole candidate native results remain missing; no .60 version, freeze, promotion or stable verdict exists. Prior .47 Sandbox and .51 cargo6 repairs retain their proven scopes (see the intake table); do not claim original reporter applicability or weaken the worker guard.
+
+**Public Portal reconciliation:** the 11 December direct public GitHub downloads of all ten .59 editions listed on the Portal matched the published SHA-256 checksums, ZIP CRC and expected root/info version, and their calculated SHA-1 matched the official Portal API metadata. All nine eligible stable editions are listed; experimental F018 .59 was also uploaded, despite the documented GitHub-only eligibility. [Exact metadata/hash comparison](../spec/evidence/mir5059-portal-metadata-readback-20261211.json) retains the observed times and identities. Portal ZIP bodies require authorized access and were not directly downloaded here, so this is metadata-to-public-GitHub-byte verification, not a new Portal-native acceptance. Existing F018 bytes and experimental classification remain untouched; human maintainer to reconcile future eligibility and custody.
 
 ## Published 5.0.59 final planned stable
 

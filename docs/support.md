@@ -5,7 +5,7 @@ applies_to: "MIR players and upgrades"
 audience: player
 doc_type: guide
 owner: mir-maintainers
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-11
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -350,6 +350,8 @@ To make a material's research unlimited, enable it and set its maximum level to 
 ## Support limits
 
 - On Factorio 2.1.23, MIR 5.0.2 can stop at `MIR5 K2SO material catalogue: kr-glass changed` with Krastorio 2: Spaced Out and Crushing Industry. [MIR 5.0.3](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.3) fixes the [reported failure](https://github.com/Julesc013/more-infinite-research/issues/1651) in the tested reduced selection. The reporter's complete 564-name mod selection remains unverified; keep the original save and matching mods/settings when upgrading.
+
+- A [recent Factorio+ startup report](https://mods.factorio.com/mod/more-infinite-research/discussion/6b1a04f4e8ce543633b7c16f) identifies a duplicate `weapon-shooting-speed-7` on the current 5.0 line. A correction is being investigated for 5.0.60; the reporter's exact mod versions and selection are not yet verified. Keep the original save, previous mod versions and startup settings; attach the complete log and selection when reporting the conflict. Do not remove MIR or change paid technology levels as a generic workaround.
 
 - When another mod already provides an infinite native research chain, MIR preserves that research. The Library explains when MIR's settings do not control it. On Factorio 2.1, Muria keeps its finite weapon-speed levels 7 and 8; MIR adds infinite research from level 9.
 

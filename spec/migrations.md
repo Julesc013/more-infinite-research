@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: specification
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-11
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -33,6 +33,8 @@ The [exact F2104.2 metadata correction](evidence/f210-420-exact-info-correction-
 Published F2004.7 did not persist the old competing-productivity preference, and the configuration event reports only whether any startup setting changed. On the first4.7.20000/.20001/.20002/.20003→MIR5 upgrade, an earned named overlap without its own valid MIR5 credit ledger must refuse if startup settings changed and a known provider is current or being removed. Upgrade with startup settings unchanged and save once before changing the preference in a later MIR5 configuration. Ordinary provider-free upgrades are unaffected. The [exact4.7.20002 native chain](evidence/legacy-preference-transition-native-chain.json) verifies refusal and both two-step directions, actual successor labs, earned effects, foreign queue and two cold reloads at its recorded source. The4.7.20003 guard extends the same rule because the inspected4.7.3 hotfix retains the preference-history producers; its opposing host control covers both inclusion states without ledger/native writes on refusal. This source-level guard does not qualify an unpinned4.7.3 archive: exact predecessor bytes and its actual successor save/two-reload route remain required. Other predecessor binaries and provider mixtures retain their affected qualification obligations.
 
 ## Finite transition policy
+
+The [5.0.60 finite weapon repair](../docs/implementation/mir5060-maintenance.md#decisive-work-and-acceptance) requires actual prior native identities and economics. Initial MIR installation into a compatible provider-only save may retain the provider's finite research and add the next owned continuation. Existing MIR saves with a paid or queued infinite continuation require proof of its original identity, terms, ownership and effects before the corresponding successor is admitted. Provider addition, removal, return, version or finite/infinite-route changes with unavailable old rights must refuse before MIR writes, with a protected-original recovery path; qualify genuinely coherent unchanged/empty/prepared cases independently. An equal suffix or destination level is not proof. Preserve actual MIR4.7.3 + provider historical successor identities when authenticated; no invented .59 predecessor with a selection that cannot load. These are required conditions for the pending repair, not completed migration claims.
 
 Record direct, staged, refused, unavailable and unresolved routes against their exact inputs instead of treating every engine/DLC/provider permutation as supported. The maintainer's explicit origin coverage below defines the migration gate; it does not imply arbitrary engine/mod combinations. A later source change needs a consumed-path applicability review and any affected native scenario; unchanged evidence keeps its original name and verdict.
 
