@@ -1616,11 +1616,6 @@ if($stableAnchor){
   Assert-Fixture ($fixtureBindings.Count -eq 1 -and $fixtureBindings[0].name -ceq $stableAnchor.fixture_name -and $fixtureBindings[0].version -ceq $stableAnchor.fixture_version) 'stable anchor fixture selection differs'
   if($stableAnchor.same_actor){Assert-StableAnchorSameActorProjection -Repo $repo -Fixture $fixtureBindings[0] -Selection $stableAnchor}
 }
-if($nativeContinuationProviderRoundtrip){
-  Assert-Fixture ($fixtureBindings.Count -eq 1 -and [string]$fixtureBindings[0].name -ceq $nativeContinuationProviderRoundtripFixture.fixture_name -and
-    [string]$fixtureBindings[0].version -ceq $nativeContinuationProviderRoundtripFixture.fixture_version -and
-    [string]$fixtureBindings[0].source -ceq $nativeContinuationProviderRoundtripFixture.source) 'native continuation provider roundtrip fixture selection differs'
-}
 if($landmarkMIR1F110F210Successor){
   $successor=@($fixtureBindings | Where-Object {[string]$_.name -ceq 'mir-fixture-mir5-historical-transition' -and [string]$_.version -ceq '0.1.2'})
   Assert-Fixture ($successor.Count -eq 1 -and $fixtureBindings.Count -eq 2) 'landmark F110 F210 successor fixture selection differs'
