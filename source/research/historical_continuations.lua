@@ -133,7 +133,7 @@ end
 
 local function formula(row, stream, predecessor_unit, previous_unit)
   -- Historical target outputs retain the engine-visible unit formula form.
-  return "1*(" .. cost.continuation(stream, row.level, predecessor_unit.count, previous_unit.count) .. ")"
+  return "1*(" .. cost.continuation(stream, row.level, predecessor_unit.count, previous_unit.count, row.adaptive_native) .. ")"
 end
 
 

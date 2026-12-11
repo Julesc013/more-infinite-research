@@ -33,6 +33,8 @@ Choose the matching Factorio edition, keep a protected copy of your save, and us
 
 - Choose the package for the Factorio version you actually run. Do not choose another package because its number is larger.
 
+- Only the appropriate Base version is required. Compatibility load-order dependencies are hidden and optional; install another mod only if you want its content. When present, any declared minimum version still applies. See the [compatibility catalogue](../README.md#compatibility-specification) for integrations and support limits.
+
 - MIR 5 and later player ZIP downloads use **MIR x.x.x for Factorio x.x.x (zip)**. The first version is MIR's release; the Factorio version is that archive's declared minimum. Best-effort builds retain the limits below.
 
 | Factorio family | Minimum version | Player-facing scope |

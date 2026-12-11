@@ -130,7 +130,7 @@ local function observation_failure(name, reason)
   fail(name, reason)
 end
 
-local function observed_boundary(observed, evaluate)
+local function observed_boundary(observed, raw, evaluate)
   if type(observed) ~= "table" or type(observed.stages) ~= "table" then
     fail("observation", "missing observed native stages")
   end
@@ -141,11 +141,13 @@ local function observed_boundary(observed, evaluate)
       fail("observation", "invalid observed native stage")
     end
     if stage.max ~= "infinite" and stage.max >= 4 then
-      -- A stage which began before level4 is the explicit foreign boundary;
-      -- its original lower prerequisite may be a non-worker gate. Later
-      -- stages must still name the immediately preceding observed stage.
-      local direct = stage.start < 4 and nil or previous and previous.name
+      -- A range beginning before level4 still follows its actual immediately
+      -- preceding native stage, rather than an invented level3/4 suffix.
+      local direct = previous and previous.name
       continuation_chain.validate_finite_stage(stage.technology, stage.name, stage.start, direct, observation_failure)
+      continuation_chain.validate_direct_gates(stage.technology, stage.start, PREFIX, raw,
+        observation_failure, observed.next ~= nil)
+      if observed.next ~= nil and stage.technology.enabled == false then fail(stage.name, "disabled finite stage") end
       worker_storage_effect(stage.technology, stage.name)
       selected[#selected + 1] = stage
     end
@@ -179,7 +181,7 @@ end
 -- data, never proof of the old 4.7.3 one-level legacy route.
 function M.route_from_observation(observed, raw, evaluate)
   if type(observed) ~= "table" then fail("observation", "invalid native observation") end
-  local finite, facts = observed_boundary(observed, evaluate)
+  local finite, facts = observed_boundary(observed, raw, evaluate)
   if finite == nil then
     -- An earlier infinite owner has no foreign finite level4 boundary for
     -- worker history. Generic external-continuation custody owns that case.

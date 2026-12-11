@@ -107,12 +107,7 @@ function M.boundary(row, observed, raw, evaluate)
     if stage.max ~= "infinite" and (stage == terminal or stage.max >= row.level) then
       chain.validate_finite_stage(stage.technology, stage.name, stage.start, predecessor, fail)
       if stage.technology.enabled == false then fail(stage.name, "disabled finite stage") end
-      for _, name in ipairs(stage.technology.prerequisites or {}) do
-        local level = name:sub(1, #prefix) == prefix and tonumber(name:sub(#prefix + 1))
-        if level and level >= stage.start then fail(stage.name, "forward prerequisite " .. name) end
-        local gate = raw.technology[name]
-        if gate == nil or gate.enabled == false then fail(stage.name, "unavailable prerequisite " .. name) end
-      end
+      chain.validate_direct_gates(stage.technology, stage.start, prefix, raw, fail, true)
     end
     predecessor = stage.name
   end
@@ -150,7 +145,7 @@ function M.adapt(row, observed, raw, evaluate, default_percent, selected_ingredi
   for index, ingredient in ipairs(last.unit.ingredients) do
     row.ingredients[index] = {ingredient[1], ingredient[2]}
   end
-  row.inheritance = inherited
+  row.inheritance, row.adaptive_native = inherited, true
   if row.family == "weapon-shooting-speed" or row.family == "laser-shooting-speed" then
     effects.gun_speed(row, last.effects, default_percent)
   elseif row.family == "braking-force" then

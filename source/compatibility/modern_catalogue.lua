@@ -1358,6 +1358,7 @@ function M.continuations(active_mods, raw, external_continuations, worker_storag
       elseif route and (route.technology ~= row.id or route.predecessor ~= row.predecessor) then
         if worker_facts then
           worker.apply_facts(row, worker_facts, selected_ingredients)
+          row.adaptive_native = true
         else
           policy.adapt(row, observed, raw, helpers and helpers.evaluate_expression, row.defaults.effect_percent, selected_ingredients)
         end

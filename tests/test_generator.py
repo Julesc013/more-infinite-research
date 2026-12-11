@@ -1894,6 +1894,24 @@ class GeneratorTests(unittest.TestCase):
           assert(not pcall(productivity.cost, 100, 0, 1001))
         ''')
 
+    def test_new_shifted_first_price_must_fit_native_research_count(self):
+        self.lua.execute(r'''
+          local costs=require("research.cost")
+          local stream={base_cost=60,linear_increment=0,growth_factor=1}
+          assert(costs.continuation(stream,1000001,800,600,true)=="60")
+          stream.growth_factor=1.5
+          local ok,message=pcall(costs.continuation,stream,1000001,800,600,true)
+          assert(not ok and tostring(message):find("first research price is not payable",1,true))
+          stream.growth_factor=1
+          stream.base_cost=4000000000
+          assert(costs.continuation(stream,8,800,600,true)=="4000000000")
+          stream.base_cost=5000000000
+          ok,message=pcall(costs.continuation,stream,8,800,600,true)
+          assert(not ok and tostring(message):find("first research price is not payable",1,true))
+          -- An old authored formula retains the published representation.
+          assert(costs.continuation(stream,8,800,600)=="5000000000")
+        ''')
+
     def test_continuation_cost_inheritance_uses_the_historical_l1_boundary(self):
         self.lua.execute('''
           local inherited = {base_cost=0, linear_increment=0, growth_factor=3.333333333333}

@@ -684,8 +684,14 @@ $q = $env:MIR_TEST_REQUEST | ConvertFrom-Json
                     ferrum_ordering = "? planet-ferrum"
                     self.assertNotIn(ferrum_ordering, dependencies[target])
                     expected_dependencies.append(ferrum_ordering)
+                # 5.0.60 hides existing optional ordering declarations
+                # consistently. Preserve the historical names, comparators,
+                # versions and order; never make a mod a hard requirement.
+                expected_dependencies = ["(?) " + dep[2:] if dep.startswith("? ") else dep
+                                         for dep in expected_dependencies]
                 self.assertEqual(info["factorio_version"], family)
                 self.assertEqual(info["dependencies"], expected_dependencies)
+                self.assertTrue(all(dep.startswith("(?) ") for dep in info["dependencies"][1:]))
                 self.assertEqual(info["dependencies"][0], "base >= " + minimum)
                 self.assertEqual(info["version"], current_alias(target).distribution_version)
                 self.assertEqual(json.loads(files["info.json"])["version"], info["version"])
@@ -823,7 +829,7 @@ $q = $env:MIR_TEST_REQUEST | ConvertFrom-Json
         source_info = json.loads((ROOT / "source/info.json").read_text())
         _, rows = pack.members(ROOT / "source", target="f210")
         packaged_info = json.loads(dict(rows)["info.json"])
-        expected = {"? recycler >= " + minimum, "? space-age >= " + minimum}
+        expected = {"(?) recycler >= " + minimum, "(?) space-age >= " + minimum}
         for info in (source_info, packaged_info):
             self.assertTrue(expected.issubset(info["dependencies"]))
 

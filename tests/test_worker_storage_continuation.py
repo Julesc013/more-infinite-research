@@ -490,7 +490,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
                 ''')
                 dependencies = (EDITIONS[target]["optional_dependencies"] if target == "f200"
                     else json.loads((ROOT / "source/info.json").read_text())["dependencies"])
-                after_ferrum = "? planet-ferrum" in dependencies
+                after_ferrum = "(?) planet-ferrum" in dependencies
                 if after_ferrum:
                     lua.execute("ferrum_final_lab_patch()")
                 self.pipeline(lua)
@@ -835,7 +835,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
           local range_stage={name=range.name,start=3,max=6,technology=range}
           local observed={stages={first_stage,range_stage},terminal=range_stage,penultimate=first_stage,
             next={id="worker-robots-storage-7",level=7,predecessor=range.name}}
-          local route,facts=worker.route_from_observation(observed,nil,function()error("unexpected formula")end)
+          local route,facts=worker.route_from_observation(observed,{technology={[first.name]=first,[range.name]=range}},function()error("unexpected formula")end)
           assert(route.prior_boundary==3 and route.owned and not route.legacy_compatible
             and #route.finite==1 and route.finite[1].name==range.name and route.finite[1].max_level==6)
           assert(facts.technology==route.technology and facts.predecessor==route.predecessor
@@ -852,7 +852,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
           local ordinary_stage={name=ordinary.name,start=4,max=4,technology=ordinary}
           local ordinary_route=worker.route_from_observation({stages={three_stage,ordinary_stage},terminal=ordinary_stage,
               penultimate=three_stage,
-            next={id="worker-robots-storage-5",level=5,predecessor=ordinary.name}},nil,function()error("unexpected formula")end)
+            next={id="worker-robots-storage-5",level=5,predecessor=ordinary.name}},{technology={[three.name]=three,[ordinary.name]=ordinary}},function()error("unexpected formula")end)
           assert(ordinary_route.prior_boundary==nil and ordinary_route.legacy_compatible)
         ''')
 

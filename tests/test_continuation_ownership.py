@@ -71,7 +71,9 @@ class ContinuationOwnershipTests(unittest.TestCase):
             for family, facts in FAMILIES.items():
                 start = facts[0]
                 expected = (str(start), str(start + 1), str(start + 3), "omit",
-                            "omit", str(start + 3), "refuse", "refuse")
+                            "omit", str(start + 3), "refuse", "refuse", str(start + 2),
+                            "refuse", "refuse", "refuse", "refuse", "refuse", "refuse", "refuse")
+                self.assertEqual(len(SCENARIOS), len(expected))
                 for scenario, wanted in zip(SCENARIOS, expected):
                     with self.subTest(target=target, family=family, scenario=scenario):
                         actual, diagnostic = probe(LuaRuntime, target, targets[target], family,

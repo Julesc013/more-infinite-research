@@ -93,13 +93,22 @@ local function overlaps_root(stage, root)
   return last == "infinite" or integer(last) and last >= root
 end
 
+local function first_unconsumed(index, consumed, root)
+  local first
+  for level, stage in pairs(index.rows) do
+    if not consumed[level] and (level >= root or overlaps_root(stage, root))
+        and (first == nil or level < first) then first = level end
+  end
+  return first
+end
+
 -- Resolve the actual connected interval beginning at a declared existing
 -- root. The caller supplies both facts; this does not infer a root from a
 -- provider or validate the provider's effects, prerequisites or science.
 -- `next` describes MIR's vacant successor; `infinite` names an admitted
 -- existing infinite stage. Any selected identity not consumed by this one
 -- interval is unsafe namespace occupancy and is rejected.
-function M.resolve(index, prefix, expected_root, nominal_level)
+function M.resolve(index, prefix, expected_root, nominal_level, options)
   if type(index) ~= "table" or index.prefix ~= prefix or type(index.rows) ~= "table" then
     error("MIR native continuation has an invalid collected namespace", 2)
   end
@@ -125,20 +134,22 @@ function M.resolve(index, prefix, expected_root, nominal_level)
     local last = maximum(prefix, current)
     current.max = last or "infinite"
     if last == nil then
-      for level in pairs(index.rows) do
-        if not consumed[level] and (level >= expected_root or overlaps_root(index.rows[level], expected_root)) then
-          reject(prefix, "occupied identity after existing infinite stage")
-        end
-      end
+      local extra = first_unconsumed(index, consumed, expected_root)
+      if extra then reject(prefix, "occupied identity after existing infinite stage: " .. prefix .. extra) end
       return {root=root, stages=stages, infinite=current, terminal=stages[#stages - 1],
         penultimate=stages[#stages - 2], predecessor=stages[#stages - 1] and stages[#stages - 1].name}
     end
     local following = index.rows[last + 1]
     if following == nil then
-      for level in pairs(index.rows) do
-        if not consumed[level] and (level >= expected_root or overlaps_root(index.rows[level], expected_root)) then
-          reject(prefix, "unconnected occupied identity " .. prefix .. level)
-        end
+      local extra = first_unconsumed(index, consumed, expected_root)
+      if extra then reject(prefix, "unconnected occupied identity " .. prefix .. extra) end
+      -- Reduced control observes an already-published finite capped
+      -- endpoint; it does not reserve or invent a new vacant successor.
+      if options and options.finite_terminal == true then
+        local terminal, penultimate = stages[#stages], stages[#stages - 1]
+        if terminal.start < nominal_level then reject(prefix, "missing published continuation endpoint") end
+        return {root=root, stages=stages, terminal=terminal, penultimate=penultimate,
+          finite_terminal=terminal, predecessor=penultimate and penultimate.name}
       end
       if last + 1 >= MAX_LEVEL then reject(prefix, "no representable continuation level") end
       if last + 1 < nominal_level then
@@ -205,6 +216,19 @@ local function finite_stage(technology, name, level, predecessor, fail, validate
   end
   array(technology.effects, name .. " effects", fail)
   return last, validate_effects and validate_effects(technology, name, level) or nil
+end
+
+-- Shared direct-gate admission for a newly emitted successor. Do not
+-- recursively traverse foreign prerequisites or manufacture missing rows.
+function M.validate_direct_gates(technology, start, prefix, raw, fail, available)
+  for _, name in ipairs(technology.prerequisites or {}) do
+    local level = name:sub(1, #prefix) == prefix and tonumber(name:sub(#prefix + 1))
+    if level and level >= start then fail(technology.name, "forward prerequisite " .. name) end
+    if available then
+      local gate = raw and raw.technology and raw.technology[name]
+      if gate == nil or gate.enabled == false then fail(technology.name, "unavailable prerequisite " .. name) end
+    end
+  end
 end
 
 M.array = array

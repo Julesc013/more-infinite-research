@@ -192,7 +192,7 @@ end
 
 local function continuation_formula(definition, stream)
   local inheritance = definition.inheritance
-  return cost.continuation(stream, definition.level, inheritance.last_count, inheritance.previous_count)
+  return cost.continuation(stream, definition.level, inheritance.last_count, inheritance.previous_count, definition.adaptive_native)
 end
 
 
