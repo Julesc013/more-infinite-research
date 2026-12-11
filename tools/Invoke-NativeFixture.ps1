@@ -70,15 +70,47 @@ function Get-FixtureSha([string]$Path) {
 }
 function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MIRSha,[string]$InputSave,[string]$InputSha,[int]$FixtureSourceCount,[bool]$ConflictingMode) {
   $targets=@{
-    f100=@{line='1.0';engine='1.0.0';ccc='100';actor=1}
-    f110=@{line='1.1';engine='1.1.110';ccc='110';actor=3}
-    f200=@{line='2.0';engine='2.0.77';ccc='200';actor=5}
-    f210=@{line='2.1';engine='2.1.26';ccc='210';actor=7}
+    f100=@{line='1.0';engine='1.0.0';ccc='100';actor=1;engine_sha='E4BB738FA201F3199AB150F9D782C938643CFD7DC5252D56275A4569750D589B';source_sha='003AB89F9C669FB6F2E7AB897C93EEB56B07EC78E8494719AAE1B9B61695A2D4'}
+    f110=@{line='1.1';engine='1.1.110';ccc='110';actor=3;engine_sha='5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104';source_sha='35BE59E13BDFDE395DA5B862303D9830F0A2F7268DD81F655DB7F4345622CFA6'}
+    f200=@{line='2.0';engine='2.0.77';ccc='200';actor=5;engine_sha='09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3';source_sha='7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B'}
+    f210=@{line='2.1';engine='2.1.26';ccc='210';actor=7;engine_sha='41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D';source_sha='CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426'}
   }
   $target=[string]$Profile['target'];$role=[string]$Profile['stage']
   Assert-Fixture (-not $ConflictingMode -and $FixtureSourceCount -eq 1 -and $Profile['schema'] -eq 1 -and
     $Profile['kind'] -ceq 'stable-anchor-upgrade' -and $target -cin @('f100','f110','f200','f210') -and $role -cin @('source','successor')) 'stable anchor selection differs'
   $row=$targets[$target];$successor=$role -ceq 'successor'
+  $anchor=$Profile['release_anchor']
+  $sameActor=$anchor -is [Collections.IDictionary] -and $anchor['same_actor'] -eq $true
+  if($sameActor){
+    $sourceVersion='5.0.'+$row.ccc+'59';$successorVersion='5.0.'+$row.ccc+'60'
+    $mirVersion=if($successor){$successorVersion}else{$sourceVersion}
+    $fixtureName='mir-fixture-mir5-stable-anchor-upgrade';$fixtureVersion=[string]$anchor['fixture_version']
+    $fixtureArchive=$fixtureName+'_'+$fixtureVersion+'.zip';$mirArchive='more-infinite-research_'+$mirVersion+'.zip'
+    Assert-Fixture ($Profile['factorio_line'] -ceq $row.line -and $Profile['settings_mode'] -ceq 'Defaults' -and
+      $Profile['engine'] -is [Collections.IDictionary] -and [string]$Profile.engine.version -ceq $row.engine -and
+      [string]$Profile.engine.sha256 -ceq $row.engine_sha -and $MIRSha -cmatch '^[A-Fa-f0-9]{64}$') 'same-actor stable anchor engine/settings differ'
+    Assert-Fixture ((-not $successor -and -not $InputSave -and -not $InputSha) -or
+      ($successor -and $InputSave -and $InputSha -cmatch '^[A-Fa-f0-9]{64}$')) 'same-actor stable anchor predecessor binding differs'
+    Assert-Fixture ([string]$anchor['origin_mir'] -ceq $sourceVersion -and [string]$anchor['origin_archive_sha256'] -ceq $row.source_sha -and
+      [string]$anchor['successor_mir'] -ceq $successorVersion -and [string]$anchor['successor_archive_sha256'] -cmatch '^[A-F0-9]{64}$' -and
+      [string]$anchor['fixture_name'] -ceq $fixtureName -and $fixtureVersion -cmatch '^0[.]\d+[.]0$' -and
+      [string]$anchor['fixture_archive_sha256'] -cmatch '^[A-F0-9]{64}$') 'same-actor stable anchor materialization differs'
+    $expectedMIRSha=if($successor){[string]$anchor['successor_archive_sha256']}else{$row.source_sha}
+    $wanted=@{base=$row.engine;'more-infinite-research'=$mirVersion;$fixtureName=$fixtureVersion}
+    Assert-Fixture (@($Profile['mods']).Count -eq 3) 'same-actor stable anchor requires three exact selected mods'
+    foreach($mod in $Profile.mods){
+      Assert-Fixture ($wanted.ContainsKey($mod.name) -and $mod.enabled -eq $true -and $mod.version -ceq $wanted[$mod.name]) 'same-actor stable anchor mod roster differs'
+      $wanted.Remove($mod.name)
+    }
+    $archives=$Profile['archive_sha256']
+    Assert-Fixture ($wanted.Count -eq 0 -and $archives -is [Collections.IDictionary] -and $archives.Count -eq 2 -and
+      [string]$archives[$mirArchive] -ceq $expectedMIRSha -and $MIRSha.ToUpperInvariant() -ceq $expectedMIRSha -and
+      [string]$archives[$fixtureArchive] -ceq [string]$anchor['fixture_archive_sha256']) 'same-actor stable anchor archive authority differs'
+    return [ordered]@{target=$target;role=$role;line=$row.line;engine=$row.engine;engine_sha256=$row.engine_sha;mir=$mirVersion;
+      source_mir=$sourceVersion;successor_mir=$successorVersion;same_actor=$true;fixture_name=$fixtureName;fixture_version=$fixtureVersion;
+      fixture_archive_sha256=[string]$anchor['fixture_archive_sha256'];source_archive_sha256=$row.source_sha;
+      successor_archive_sha256=[string]$anchor['successor_archive_sha256'];protected_input_sha256=$InputSha.ToUpperInvariant();legacy=$target -in @('f100','f110')}
+  }
   Assert-Fixture ($Profile['factorio_line'] -ceq $row.line -and $Profile['settings_mode'] -ceq 'Defaults' -and
     $Profile['engine'] -is [Collections.IDictionary] -and $Profile.engine.version -ceq $row.engine -and
     $Profile.engine.sha256 -cmatch '^[A-F0-9]{64}$' -and $MIRSha -cmatch '^[A-Fa-f0-9]{64}$') 'stable anchor engine/settings differ'
@@ -96,7 +128,48 @@ function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MI
   Assert-Fixture ($wanted.Count -eq 0 -and $archives -is [Collections.IDictionary] -and $archives.Count -eq 2 -and
     $archives['more-infinite-research_'+$mirVersion+'.zip'] -ceq $MIRSha.ToUpperInvariant() -and
     $archives[$fixtureArchive] -cmatch '^[A-F0-9]{64}$') 'stable anchor archive authority differs'
-  [ordered]@{target=$target;role=$role;line=$row.line;engine=$row.engine;mir=$mirVersion;fixture_name=$fixtureName;fixture_version=$fixtureVersion;legacy=$target -in @('f100','f110');protected_input_sha256=$InputSha.ToUpperInvariant()}
+  [ordered]@{target=$target;role=$role;line=$row.line;engine=$row.engine;mir=$mirVersion;same_actor=$false;fixture_name=$fixtureName;fixture_version=$fixtureVersion;legacy=$target -in @('f100','f110');protected_input_sha256=$InputSha.ToUpperInvariant()}
+}
+function Test-StableAnchorRelativePath([string]$Path) {
+  return ($Path -cne '..' -and -not $Path.StartsWith('..'+[IO.Path]::DirectorySeparatorChar) -and
+    $Path -cnotmatch '^[A-Za-z]:' -and -not $Path.StartsWith('\') -and -not $Path.StartsWith('/') -and
+    -not [IO.Path]::IsPathRooted($Path) -and -not [IO.Path]::IsPathFullyQualified($Path))
+}
+function Assert-StableAnchorSameActorProjection([string]$Repo,$Fixture,$Selection) {
+  if(-not $Selection.same_actor){return}
+  $root=(Resolve-Path -LiteralPath $Repo).Path
+  $source=(Resolve-Path -LiteralPath $Fixture.source).Path
+  Assert-Fixture (Test-StableAnchorRelativePath ([IO.Path]::GetRelativePath($root,$source))) 'same-actor stable anchor projection leaves executing checkout'
+  $actor=$Selection.target+'-5960'
+  $canonical=Join-Path $root ('tests/fixtures/stable-anchor-upgrade/'+$actor)
+  $members=[ordered]@{
+    'info.json'=Join-Path $canonical 'info.json'
+    'plan.lua'=Join-Path $canonical 'plan.lua'
+    'control.lua'=Join-Path $root 'tests/fixtures/stable-anchor-upgrade/control.lua'
+    'settings-updates.lua'=Join-Path $root 'tests/fixtures/stable-anchor-upgrade/settings-updates.lua'
+    'data-final-fixes.lua'=Join-Path $root 'tests/fixtures/stable-anchor-upgrade/data-final-fixes.lua'
+  }
+  $actual=@(Get-ChildItem -LiteralPath $source -File -Force|ForEach-Object {$_.Name}|Sort-Object)
+  Assert-Fixture (@(Get-ChildItem -LiteralPath $source -Directory -Force).Count -eq 0 -and $actual.Count -eq $members.Count -and (($actual -join "`n") -ceq (($members.Keys|Sort-Object) -join "`n"))) 'same-actor stable anchor projection membership differs'
+  $head=(& git -C $root rev-parse HEAD).Trim()
+  Assert-Fixture ($LASTEXITCODE -eq 0 -and $head -cmatch '^[0-9a-f]{40}$') 'same-actor stable anchor revision is unavailable'
+  foreach($name in $members.Keys){
+    $expected=(Resolve-Path -LiteralPath $members[$name]).Path
+    $relative=[IO.Path]::GetRelativePath($root,$expected)
+    $expectedBlob=(& git -C $root rev-parse ($head+':'+$relative)).Trim()
+    $actualBlob=(& git hash-object --no-filters (Join-Path $source $name)).Trim()
+    Assert-Fixture ($LASTEXITCODE -eq 0 -and $expectedBlob -cmatch '^[0-9a-f]{40}$' -and $actualBlob -ceq $expectedBlob) "same-actor stable anchor projected raw member differs: $name"
+  }
+  $info=Get-Content -LiteralPath (Join-Path $source 'info.json') -Raw|ConvertFrom-Json -AsHashtable
+  Assert-Fixture ([string]$info.name -ceq $Selection.fixture_name -and [string]$info.version -ceq $Selection.fixture_version -and
+    [string]$info.factorio_version -ceq $Selection.line -and ((@($info.dependencies) -join "`n") -ceq (('base = '+$Selection.engine)+"`n(?) more-infinite-research"))) 'same-actor stable anchor projected metadata differs'
+  $plan=Get-Content -LiteralPath (Join-Path $source 'plan.lua') -Raw
+  foreach($literal in @(
+    'target="'+$Selection.target+'"','engine="'+$Selection.engine+'"','source_mir="'+$Selection.source_mir+'"',
+    'successor_mir="'+$Selection.successor_mir+'"','source_archive_sha256="'+$Selection.source_archive_sha256+'"',
+    'fixture="'+$Selection.fixture_name+'"','version="'+$Selection.fixture_version+'"','same_actor=true')){
+    Assert-Fixture ($plan.Contains($literal)) "same-actor stable anchor plan differs: $literal"
+  }
 }
 function Assert-StableAnchorWitness($Witness,$Selection,[string]$Stage) {
   $successor=$Selection.role -ceq 'successor'
@@ -1362,7 +1435,10 @@ if($f110PublishedCrossSource -or $f110SameEditionSuccessor){
 }
 if($laserTransition){Assert-Fixture ($fixtureBindings.Count -eq 1 -and [string]$fixtureBindings[0].name -ceq $laserFixture.name -and [string]$fixtureBindings[0].version -ceq $laserFixture.version -and [string]$fixtureBindings[0].source -ceq $laserFixture.source) 'laser fixture selection differs'}
 if($publishedF100Forward){Assert-Fixture ($fixtureBindings.Count -eq 1 -and [string]$fixtureBindings[0].name -ceq $publishedF100Fixture.name -and [string]$fixtureBindings[0].version -ceq $publishedF100Fixture.version -and [string]$fixtureBindings[0].source -ceq $publishedF100Fixture.source) 'published F100 forward fixture selection differs'}
-if($stableAnchor){Assert-Fixture ($fixtureBindings.Count -eq 1 -and $fixtureBindings[0].name -ceq $stableAnchor.fixture_name -and $fixtureBindings[0].version -ceq $stableAnchor.fixture_version) 'stable anchor fixture selection differs'}
+if($stableAnchor){
+  Assert-Fixture ($fixtureBindings.Count -eq 1 -and $fixtureBindings[0].name -ceq $stableAnchor.fixture_name -and $fixtureBindings[0].version -ceq $stableAnchor.fixture_version) 'stable anchor fixture selection differs'
+  if($stableAnchor.same_actor){Assert-StableAnchorSameActorProjection -Repo $repo -Fixture $fixtureBindings[0] -Selection $stableAnchor}
+}
 if($landmarkMIR1F110F210Successor){
   $successor=@($fixtureBindings | Where-Object {[string]$_.name -ceq 'mir-fixture-mir5-historical-transition' -and [string]$_.version -ceq '0.1.2'})
   Assert-Fixture ($successor.Count -eq 1 -and $fixtureBindings.Count -eq 2) 'landmark F110 F210 successor fixture selection differs'

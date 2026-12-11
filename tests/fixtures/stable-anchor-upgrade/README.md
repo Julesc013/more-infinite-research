@@ -5,7 +5,7 @@ applies_to: "MIR5 post-stable release tier"
 audience: developer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-12
 supersedes: []
 superseded_by: []
 ---
@@ -28,3 +28,16 @@ Source `Defaults` settings declare native cost base eight, growth two and time o
 The successor configuration callback compares the complete saved source frame before making its own lab or otherwise writing scenario state. It requires the exact source/successor MIR and fixture versions, same engine, earned level/effect, all startup values, source lab and protected work, foreign disabled baseline and queue. The successor uses an ordinary powered lab to finish only the remaining level-two payment; the resulting next displayed level three costs 32, earned mining increment totals +10% over the recorded baseline, the original source lab remains frozen, and the braking queue becomes current without additional completion. The legacy adapters use native queue enabled, saved-progress methods, tool durability and writable lab `active`; F200 uses native `LuaTechnology.saved_progress`, tool quality/durability and script-disable freeze; F210 uses its observed plain-item lab-stored durability accounting. Both roles freeze the actual lab, save on the first actual server tick that passes the complete observation, and each requires two unchanged-byte read-only cold reloads. The marker identifies the role, versions, paid units, native queue/progress, foreign state, startup number and actual science representation; the full compared frame is retained in the saved actor state.
 
 Use `Invoke-NativeFixture.ps1` with `CaseName=stable-anchor-upgrade`, the selected exact profile and one projected fixture. Each source begins fresh; each successor requires the exact independently completed source ZIP and its `InputSavePath/ExpectedInputSaveSha256` and must never receive another edition's save. F100/F110 use the existing historical server/reload process path; F200/F210 use the existing modern path. No new native runner or dependency selection is introduced. This is prepared input and independent host selection only; no real Factorio execution, migration, historical landmark qualification, general modpack behavior, ordinary balance or final release verdict is claimed yet.
+
+## 5.0.59 to 5.0.60 same-actor materialization
+
+The current patch pair uses one fixture actor per engine, rather than treating a no-marker 5.0.59 save as evidence that an actor changed. The projections `f100-5960`, `f110-5960`, `f200-5960` and `f210-5960` each contain one `info.json`/`plan.lua` identity used on both sides. Their control chooses `source` or `successor` only from the exact active MIR version, requires the corresponding `mod_changes` event, and compares the retained paid frame before allowing a successor lab write. The older .58 to .59 source/successor projections remain unchanged historical evidence.
+
+| Edition | Engine binary SHA-256 | Pinned 5.0.59 source SHA-256 | Same actor |
+| --- | --- | --- | --- |
+| F100 | `E4BB738FA201F3199AB150F9D782C938643CFD7DC5252D56275A4569750D589B` | `003AB89F9C669FB6F2E7AB897C93EEB56B07EC78E8494719AAE1B9B61695A2D4` | 0.9.0 |
+| F110 | `5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104` | `35BE59E13BDFDE395DA5B862303D9830F0A2F7268DD81F655DB7F4345622CFA6` | 0.10.0 |
+| F200 | `09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3` | `7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B` | 0.11.0 |
+| F210 | `41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D` | `CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426` | 0.12.0 |
+
+No 5.0.60 package hash is assumed here. At candidate freeze, the staging owner materializes each source/successor profile with a `release_anchor` containing the target, the pinned source version/hash above, the actual frozen 5.0.60 version/hash, and one actual same-actor fixture hash. The runner admits only the selected package hash, exact engine, exact two-version pair and matching actor fields; it does not accept a placeholder or infer a predecessor package from a save.
