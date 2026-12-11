@@ -46,4 +46,8 @@ For a fresh candidate arm, run the existing fixture runner once after the candid
 
 For the current F210 Factorio+ arm, pass both the continuation projection and the retained observer projection in `-FixtureSources`, and pass `-ActiveModsObserver mir-fixture-mir5-active-mods-observer`. For F100/F110, do not pass `-HistoricalTarget`: the named case reads its pinned target and selects the existing historical server/create/load/two-cold-reload protocol itself.
 
+### Earned-provider installation arm
+
+`info-provider-install.json` is a separate private 0.1.3 actor; it leaves the frozen 0.1.2 fresh-run actor and its evidence untouched. Run `native-continuation-provider-install` first with the unchanged F210 Factorio+ closure, the 0.1.3 projection, `-MIRAbsent`, and no input save. It pays the authentic finite `weapon-shooting-speed-7`, records its exact six-pack payment and effect vector, then saves and cold-loads twice. Run the successor with the same actor/archive and provider closure, add only the exact candidate MIR 5.0.21060 ZIP, and pass that source save plus its SHA-256. The actor authenticates the source row before paying two ordinary `weapon-shooting-speed-8` levels and cold-loads twice. This is a controlled installation route, not evidence for provider removal or replacement.
+
 The source projection must contain exactly `info.json` for the selected target, `data-updates.lua` and `control.lua`; for F100/F110/F200 the target-specific metadata source is renamed to projected `info.json`. The runner, not this fixture, owns library staging/restoration, output admission, save custody and the cold reload process.

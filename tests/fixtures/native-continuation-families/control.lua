@@ -2,9 +2,11 @@
 -- Each selected provider is paid first, then its admitted MIR tail completes
 -- two real levels. The controller has no queue/recovery authority.
 local KEY = "mir_native_continuation_families"
-local CASE = "native-continuation-families"
 local FIXTURE = "mir-fixture-native-continuation-families"
 local MIR = "more-infinite-research"
+local FRESH_ACTOR, PROVIDER_INSTALL_ACTOR = "0.1.2", "0.1.3"
+local CASE = script.active_mods[FIXTURE] == PROVIDER_INSTALL_ACTOR
+  and "native-continuation-provider-install" or "native-continuation-families"
 local loaded, reported = false, false
 local administrative_grants = {}
 
@@ -328,6 +330,26 @@ local function assert_saved(value, stage)
     stage .. " lost recorded ordinary payments")
 end
 
+-- The 0.1.3 provider-install source intentionally has no MIR prototype yet.
+-- Record and recheck the earned Factorio+ stage in the same actor state before
+-- the successor path is allowed to start its first MIR lab payment.
+local function assert_provider_source(value, stage)
+  local force, row = game.forces.player, check(value.rows[1], "source lacks provider row")
+  local provider = technology(force, row.provider)
+  check(current_queue_empty(force), stage .. " retained a research queue")
+  check(provider.researched and provider.enabled ~= false, stage .. " lost paid foreign provider " .. row.provider)
+  check(provider.research_unit_count == expected_price(row, "foreign"),
+    stage .. " changed paid foreign price " .. row.provider)
+  exact_effect_vector(provider, expected_provider_effects(row, value.target),
+    stage .. " changed paid foreign effects " .. row.provider)
+  check(value.foreign_completions == 1 and value.mir_completions == 0 and #value.payments == 1,
+    stage .. " changed paid foreign research record")
+  local payment = value.payments[1]
+  check(payment.role == "foreign" and payment.name == row.provider and payment.price == expected_price(row, "foreign"),
+    stage .. " changed recorded foreign payment")
+  earned_effect_vector(force, value.provider_expected, 1, stage .. " changed paid foreign effects")
+end
+
 local function native_effect_deltas_json(value)
   local rows = {}
   for _, row in ipairs(value.rows) do
@@ -343,6 +365,19 @@ local function native_effect_deltas_json(value)
     rows[#rows + 1] = "\"" .. row.mir .. "\":[" .. table.concat(effects, ",") .. "]"
   end
   return "{" .. table.concat(rows, ",") .. "}"
+end
+
+local function source_effect_deltas_json(value)
+  local row, expected = check(value.rows[1], "source lacks row"), check(value.provider_expected, "source lacks effects")
+  local effects = {}
+  for index, effect in ipairs(expected.effects) do
+    effects[#effects + 1] = "{\"type\":\"" .. effect.type .. "\",\"category\":"
+      .. (effect.ammo_category and ("\"" .. effect.ammo_category .. "\"") or "null")
+      .. ",\"per_level\":" .. tostring(effect.modifier)
+      .. ",\"before\":" .. tostring(expected.before[index])
+      .. ",\"after\":" .. tostring(effect_value(game.forces.player, effect)) .. "}"
+  end
+  return "{\"" .. row.provider .. "\":[" .. table.concat(effects, ",") .. "]}"
 end
 
 local function payments_json(value)
@@ -366,6 +401,8 @@ local function result(stage, value)
     .. "\"stage\":\"" .. stage .. "\","
     .. "\"status\":\"passed\","
     .. "\"target\":\"" .. value.target .. "\","
+    .. "\"provider_install_stage\":\"" .. (value.install_stage or "fresh") .. "\","
+    .. "\"source_provider_retained\":" .. tostring(value.source_provider_retained == true) .. ","
     .. "\"foreign_lab_completions\":" .. tostring(value.foreign_completions) .. ","
     .. "\"mir_lab_completions\":" .. tostring(value.mir_completions) .. ","
     .. "\"unit_price_checks\":" .. tostring(value.unit_price_checks) .. ","
@@ -373,10 +410,22 @@ local function result(stage, value)
     .. "\"queue_empty\":true,"
     .. "\"force_rows_verified\":" .. tostring(#value.rows) .. ","
     .. "\"science_representation\":\"" .. value.science_representation .. "\","
-    .. "\"native_effect_deltas\":" .. native_effect_deltas_json(value) .. ","
+    .. "\"native_effect_deltas\":"
+    .. (value.install_stage == "source" and source_effect_deltas_json(value) or native_effect_deltas_json(value)) .. ","
     .. "\"paid_research\":" .. payments_json(value) .. ","
     .. "\"two_cold_reload_witness\":" .. tostring(stage == "reload") .. ","
     .. "\"on_load_read_only\":" .. tostring(stage == "reload") .. "}")
+end
+
+local function finish_source(value)
+  check(value.index == 1, "provider-install source completed out of order")
+  value.lab.energy = 0
+  value.phase = "source-saved"
+  assert_provider_source(value, "initial")
+  result("initial", value)
+  check(game.is_multiplayer(), "native fixture requires the runner server")
+  game.server_save("mir5-native-complete")
+  loaded, reported = false, true
 end
 
 local function finish(value)
@@ -393,10 +442,13 @@ end
 local function begin_current(value)
   local row, force = value.rows[value.index], game.forces.player
   value.current = row
-  local provider, mir = technology(force, row.provider), technology(force, row.mir)
+  local provider = technology(force, row.provider)
   check(provider.level == tonumber(row.provider:match("(%d+)$")), "foreign finite provider level differs " .. row.provider)
   exact_effect_vector(provider, expected_provider_effects(row, value.target), "foreign provider " .. row.provider)
-  check(mir.level == row.level and not mir.researched, "MIR successor identity differs " .. row.mir)
+  if value.install_stage ~= "source" then
+    local mir = technology(force, row.mir)
+    check(mir.level == row.level and not mir.researched, "MIR successor identity differs " .. row.mir)
+  end
   unlock_direct(force, provider)
   value.provider_expected = observe_effects(force, expected_provider_effects(row, value.target))
   value.phase = "foreign"
@@ -417,7 +469,13 @@ local function begin_mir(value)
 end
 
 local function initialize()
-  check(script.active_mods[FIXTURE] == "0.1.2" and script.active_mods[MIR] ~= nil, "fixture or MIR is absent")
+  local actor = script.active_mods[FIXTURE]
+  check(actor == FRESH_ACTOR or actor == PROVIDER_INSTALL_ACTOR, "fixture actor differs")
+  check(not (actor == PROVIDER_INSTALL_ACTOR and script.active_mods[MIR] ~= nil),
+    "provider-install successor must use its earned source save")
+  check(actor == PROVIDER_INSTALL_ACTOR or script.active_mods[MIR] ~= nil, "fixture or MIR is absent")
+  check(actor ~= PROVIDER_INSTALL_ACTOR or script.active_mods.factorioplus ~= nil,
+    "provider-install source requires Factorio+")
   local target = target_id()
   if not script.active_mods.factorioplus then
     for _, row in ipairs(rows(target)) do
@@ -431,6 +489,7 @@ local function initialize()
   local surface, force = game.surfaces[1], game.forces.player
   local lab = check(surface.create_entity{name="mir-native-continuation-families-lab", position={0, 0}, force=force}, "could not create ordinary lab")
   set_state({target=target, rows=rows(target), index=1, phase="new", lab=lab, expected={}, payments={},
+    install_stage=actor == PROVIDER_INSTALL_ACTOR and "source" or nil,
     foreign_completions=0, mir_completions=0, unit_price_checks=0, science_payment_checks=0,
     science_representation=target == "f210" and "count-excludes-stored" or "tool-stack", deadline=game.tick+108000})
   begin_current(state())
@@ -438,6 +497,21 @@ end
 
 script.on_init(initialize)
 script.on_load(function() loaded, reported = true, false end)
+
+script.on_configuration_changed(function()
+  local value = state()
+  if value == nil or value.install_stage ~= "source" or script.active_mods[MIR] == nil then return end
+  check(script.active_mods[FIXTURE] == PROVIDER_INSTALL_ACTOR and value.phase == "source-saved",
+    "provider-install successor source state differs")
+  assert_provider_source(value, "successor")
+  local row = check(value.rows[1], "provider-install successor lacks row")
+  local mir = technology(game.forces.player, row.mir)
+  check(mir.level == row.level and not mir.researched and mir.enabled ~= false,
+    "provider-install successor MIR identity differs " .. row.mir)
+  value.install_stage, value.source_provider_retained = "successor", true
+  value.current = row
+  begin_mir(value)
+end)
 
 script.on_event(defines.events.on_research_finished, function(event)
   local value = state()
@@ -466,7 +540,8 @@ local function settle(value)
   if value.phase == "foreign-settled" then
     check(technology(force, row.provider).researched, "foreign research did not complete")
     earned_effect_vector(force, value.provider_expected, 1, "foreign " .. row.provider)
-    settle_payment(value); value.foreign_completions = value.foreign_completions + 1; begin_mir(value)
+    settle_payment(value); value.foreign_completions = value.foreign_completions + 1
+    if value.install_stage == "source" then finish_source(value) else begin_mir(value) end
   elseif value.phase == "mir-first-settled" then
     local current = technology(game.forces.player, row.mir)
     local expected = value.expected[row.mir]
@@ -488,6 +563,10 @@ end
 script.on_event(defines.events.on_tick, function()
   local value = state()
   if value == nil then return end
+  if value.phase == "source-saved" then
+    if loaded and not reported then assert_provider_source(value, "cold"); result("reload", value); reported = true end
+    return
+  end
   if value.phase == "saved" then
     if loaded and not reported then assert_saved(value, "cold"); result("reload", value); reported = true end
     return

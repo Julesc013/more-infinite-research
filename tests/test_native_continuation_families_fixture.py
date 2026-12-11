@@ -62,6 +62,18 @@ class NativeContinuationFamiliesFixtureTests(unittest.TestCase):
                 self.assertEqual(item["factorio_version"], line)
                 self.assertIn("(?) more-infinite-research", item["dependencies"])
 
+    def test_private_factorio_plus_install_actor_is_separate_from_frozen_fresh_actor(self):
+        source = json.loads((FIXTURE / "info-provider-install.json").read_text(encoding="utf-8"))
+        frozen = json.loads((FIXTURE / "info.json").read_text(encoding="utf-8"))
+        self.assertEqual(frozen["version"], "0.1.2")
+        self.assertEqual(source["name"], frozen["name"])
+        self.assertEqual(source["version"], "0.1.3")
+        self.assertEqual(source["factorio_version"], "2.1")
+        self.assertEqual(source["dependencies"], ["base >= 2.1.25", "(?) more-infinite-research"])
+        control = (FIXTURE / "control.lua").read_text(encoding="utf-8")
+        self.assertIn('FRESH_ACTOR, PROVIDER_INSTALL_ACTOR = "0.1.2", "0.1.3"', control)
+        self.assertIn('"provider-install successor must use its earned source save"', control)
+
     def test_data_updates_provider_constructs_six_independent_finite_stages_on_old_and_new_prefixes(self):
         expected = {
             "1.0.0": {
