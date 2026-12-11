@@ -1,0 +1,107 @@
+{
+  "kind": "MIR560LocalDeliveryReadbackV1",
+  "status": "frozen-candidate-verified-not-published",
+  "package_source_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "player_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "exact_docs_commit": "4d940eeb4b96770ca4537f9a03c60fb6e84f6504",
+  "inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "retained_inventory_locator": "gunmetal:/mnt/files/mir5-native/mir560-candidate-freeze-r01/frozen/MIR5ReleaseAssetInventoryV1.json",
+  "delivery_path": "C:\\Projects\\Factorio\\more-infinite-research\\dist\\v5.0.60",
+  "delivered_bytes": 11919690,
+  "paths": {
+    "more-infinite-research_5.0.00660.zip": {
+      "bytes": 145336,
+      "sha256": "088D34DB96F7B5799689C9CE680B8BEB87B3BCA900DC9E64905D46D2B3A76280"
+    },
+    "more-infinite-research_5.0.00760.zip": {
+      "bytes": 145336,
+      "sha256": "C6FF390993B874C6E56E623550265AB4DF3EA34C4C42E5836EE3954F984DC956"
+    },
+    "more-infinite-research_5.0.00860.zip": {
+      "bytes": 145335,
+      "sha256": "961E362F860C65F680B5B0B55AC86758596DE3AEFCA5C2B4A82D7A125EE7830E"
+    },
+    "more-infinite-research_5.0.00960.zip": {
+      "bytes": 145336,
+      "sha256": "A860BCD92916CAF7C36E1FEAF47696AD0815A1EDC5FD404CA8BA2BBC2096C93B"
+    },
+    "more-infinite-research_5.0.01060.zip": {
+      "bytes": 145336,
+      "sha256": "1418C93C9721031FB228C11CEB4A9549ABA8983BD8B9FAE3EC42FE79EE7B74CA"
+    },
+    "more-infinite-research_5.0.01160.zip": {
+      "bytes": 145338,
+      "sha256": "224D0EFD574D9AF1811953F1CE67021A0DC3CEFABD1582D39C4435B57078356D"
+    },
+    "more-infinite-research_5.0.01260.zip": {
+      "bytes": 145339,
+      "sha256": "B40921B0B7ABB2B6B0F19A92C8DEF5277B0CEA717CB72B41DA87D4CD4BB5B0D1"
+    },
+    "more-infinite-research_5.0.01360.zip": {
+      "bytes": 998307,
+      "sha256": "1EED72C8DA2C2FFACD87A8CB36DFFF37CB105E3A34E8B2F12A210AF9756B91BC"
+    },
+    "more-infinite-research_5.0.01460.zip": {
+      "bytes": 998310,
+      "sha256": "3A20949BE82F12D156C0582A615FD60A400BC8754CBCE645720FD6D846B37225"
+    },
+    "more-infinite-research_5.0.01560.zip": {
+      "bytes": 998309,
+      "sha256": "AD7870FB0B1924929FBFF1EE9E2C05881D4AC2EB46608D0D1B61B35180DD9638"
+    },
+    "more-infinite-research_5.0.01660.zip": {
+      "bytes": 998309,
+      "sha256": "6E0F2274879AF81CDAFFA2A53D2E632ADFD4123DB2DD1CE57F916C85CB5275C5"
+    },
+    "more-infinite-research_5.0.01760.zip": {
+      "bytes": 998311,
+      "sha256": "D4BE8CDF98BF8BF02520408680DE52D3F58F27A5276A5ABE76E7CFF12A5D0D37"
+    },
+    "more-infinite-research_5.0.01860.zip": {
+      "bytes": 998310,
+      "sha256": "7284612DCD2A39C08921C70E75F420C5D7B9305232332AD45274B24E3B749CCE"
+    },
+    "more-infinite-research_5.0.10060.zip": {
+      "bytes": 998303,
+      "sha256": "D1F41E67DF439403C8DAF1A117FEF2B19335FD695FBD5CA3F7AC05D082D28A64"
+    },
+    "more-infinite-research_5.0.11060.zip": {
+      "bytes": 1008470,
+      "sha256": "00C415ECCEF5613561480EB416C4045E73FFCB3BB4483CED406CC4DBB94EDB10"
+    },
+    "more-infinite-research_5.0.20060.zip": {
+      "bytes": 1449615,
+      "sha256": "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A"
+    },
+    "more-infinite-research_5.0.21060.zip": {
+      "bytes": 1450051,
+      "sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50"
+    },
+    "SHA256SUMS-early.txt": {
+      "bytes": 721,
+      "sha256": "C9159533E2CCE904A59BA7730AEFDC9BA14D033818F41BB539E180C25EAF9716"
+    },
+    "SHA256SUMS.txt": {
+      "bytes": 1030,
+      "sha256": "E8A97C0F6A5319205D65EA7F82F0ED91FD07E1B156BA02A9A9A6E526DA51D513"
+    },
+    "release-notes.md": {
+      "bytes": 2122,
+      "sha256": "24DA2429D957FB7BD9498A0598E9274DE60CA5E91373107D341767CE63AF5D7D"
+    },
+    "upload-text.txt": {
+      "bytes": 2166,
+      "sha256": "A9A2E697DE00ED0299EBD44A4D6DB41D4A6438162C7079F110FADF061D9E6667"
+    }
+  },
+  "schema": 1,
+  "local_docs_equal_authored_body": true,
+  "checksum_lists_cover_zip_inventory": true,
+  "delivery_storage": {
+    "allocated_volume": "C:",
+    "asset_and_notes_logical_bytes": 11919690,
+    "custody": "Delivery deliberately retained. The freeze's single authoritative package-construction inventory remains at its named locator.",
+    "first_batch_asset_logical_bytes": 11915402,
+    "second_batch_notes_logical_bytes": 4288
+  }
+}
