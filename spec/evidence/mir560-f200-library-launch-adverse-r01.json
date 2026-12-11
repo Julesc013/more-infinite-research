@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "kind": "MIR560LibraryPairedTechnicalAdverseV1",
+  "status": "failed-no-scoring",
+  "execution_commit": "cad0887759165fa9f62e3e369e190a9e3bccd987",
+  "candidate_archive_sha256": "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A",
+  "invocation": "f2f23d7c7cbb4b5d95fb136d6300f2ab",
+  "packet_sha256": "122C4E60752A4A6D14F0C3B5B32757F95138E794255B0EF7E2CE2780F89D4DDC",
+  "manager_result_sha256": "D71D215A55CE1C8F8EEADF1BB4FB510D5AD15ADBEB73D71577CA260A9E30CCA0",
+  "actual_warmups_passed": 2,
+  "identical_package_control_started": 1,
+  "scored_candidate_sessions": 0,
+  "failure": "The published-vs-published control refused its own PowerShell image before the launched child reached taskset and the expected Factorio executable. Exact same-owner fork-to-exec handling is corrected in a later distinct cohort; no adjustment to placement, actor, thresholds or measurements. Archive activation restores before the terminal exit, and no product pass/failure is inferred from the interrupted A/A gate.",
+  "custody": {
+    "path": "/mnt/files/mir5-native/mir560-f200-library-matched-jules-r01/adverse-mir560-f200-library-matched-jules-r01.zip",
+    "sha256": "A37F05554B46A7CA6530977B16966701F0D37689FF5A73C654C0C7A7D01B410E",
+    "manifest_sha256": "31262412E160094A0DB136DA9A6E0097E3D58FDF7592E00FADE2CEB447A286DC",
+    "bytes": 44024241,
+    "indexed_paths": 665,
+    "logical_retired_bytes": 72288420,
+    "free_change_bytes": {
+      "/home": 75923456,
+      "/mnt/files": -44171264
+    }
+  }
+}
