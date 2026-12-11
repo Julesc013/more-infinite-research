@@ -828,7 +828,7 @@ function Get-NativeContinuationProviderRoundtripFixture([string]$Repo,[hashtable
   Assert-Fixture ($Sources.Count -eq 2 -and $candidates.Count -eq 1 -and $observers.Count -eq 1 -and $candidates[0] -cne $observers[0]) 'native continuation provider roundtrip fixture/observer sources differ'
   $root=(Resolve-Path -LiteralPath $Repo).Path;$source=$candidates[0]
   Assert-Fixture (Test-NativeContinuationFamiliesRelativePath ([IO.Path]::GetRelativePath($root,$source))) 'native continuation provider roundtrip projection leaves executing checkout'
-  $members=@('README.md','control.lua','data-final-fixes.lua','info.json','plan.lua','settings-updates.lua')
+  $members=@('control.lua','data-final-fixes.lua','info.json','plan.lua','settings-updates.lua')
   $actual=@(Get-ChildItem -LiteralPath $source -File -Force|ForEach-Object {$_.Name}|Sort-Object)
   Assert-Fixture (@(Get-ChildItem -LiteralPath $source -Directory -Force).Count -eq 0 -and $actual.Count -eq $members.Count -and (($actual -join "`n") -ceq (($members|Sort-Object) -join "`n"))) 'native continuation provider roundtrip projection members differ'
   $head=(& git -C $root rev-parse HEAD).Trim();Assert-Fixture ($LASTEXITCODE -eq 0 -and $head -cmatch '^[0-9a-f]{40}$') 'native continuation provider roundtrip revision is unavailable'
@@ -1524,7 +1524,7 @@ if($nativeContinuationProviderRoundtrip){
 }
 $nativeContinuationRecoveryPrepare=[bool]$NativeContinuationRecoveryPrepare
 if($nativeContinuationRecoveryPrepare){
-  Assert-Fixture (($nativeContinuationFamilies -or $nativeContinuationProviderRoundtrip) -and -not $historicalProcess -and -not $CreateOnly -and
+  Assert-Fixture (($nativeContinuationFamilies -or $nativeContinuationProviderRoundtrip -or ($nativeContinuationProviderInstall -and $installSuccessor)) -and -not $historicalProcess -and -not $CreateOnly -and
     -not $activeSeed -and -not $MIRAbsent) 'native continuation recovery preparation is limited to the current continuation witnesses'
 }
 $stableAnchor=$null

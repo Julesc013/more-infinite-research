@@ -105,7 +105,7 @@ class NativeContinuationProviderRoundtripFixtureTests(unittest.TestCase):
             shutil.copytree(FIXTURE, canonical)
             projection = repo / "build/projected-roundtrip"
             projection.mkdir(parents=True)
-            for name in ("README.md", "control.lua", "data-final-fixes.lua", "info.json", "plan.lua", "settings-updates.lua"):
+            for name in ("control.lua", "data-final-fixes.lua", "info.json", "plan.lua", "settings-updates.lua"):
                 shutil.copyfile(canonical / name, projection / name)
             observer = repo / "build/projected-observer"
             shutil.copytree(OBSERVER, observer)
