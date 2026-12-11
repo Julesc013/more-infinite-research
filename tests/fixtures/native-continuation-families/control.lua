@@ -4,7 +4,7 @@
 local KEY = "mir_native_continuation_families"
 local FIXTURE = "mir-fixture-native-continuation-families"
 local MIR = "more-infinite-research"
-local FRESH_ACTOR, PROVIDER_INSTALL_ACTOR = "0.1.2", "0.1.3"
+local FRESH_ACTOR, PROVIDER_INSTALL_ACTOR = "0.1.4", "0.1.3"
 local CASE = script.active_mods[FIXTURE] == PROVIDER_INSTALL_ACTOR
   and "native-continuation-provider-install" or "native-continuation-families"
 local loaded, reported = false, false

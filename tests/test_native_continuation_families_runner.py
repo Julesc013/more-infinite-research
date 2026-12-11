@@ -50,6 +50,11 @@ TARGETS = (
         "engine": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
         "mir": "5.0.21060", "plus": "2.12.6",
     }),
+    ("f210-factorio-plus-latest", True, {
+        "target": "f210", "line": "2.1", "base": "2.1.26",
+        "engine": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
+        "mir": "5.0.21060", "plus": "2.12.6",
+    }),
 )
 
 
@@ -128,7 +133,7 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                 mods = [{"name": "base", "version": expected["base"], "enabled": True}]
                 archives = {
                     f"more-infinite-research_{expected['mir']}.zip": "A" * 64,
-                    "mir-fixture-native-continuation-families_0.1.2.zip": "B" * 64,
+                    "mir-fixture-native-continuation-families_0.1.4.zip": "B" * 64,
                 }
                 sources = [str(source)]
                 if factorio_plus:
@@ -151,7 +156,7 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                     sources.append(str(observer))
                 mods += [
                     {"name": "more-infinite-research", "version": expected["mir"], "enabled": True},
-                    {"name": "mir-fixture-native-continuation-families", "version": "0.1.2", "enabled": True},
+                    {"name": "mir-fixture-native-continuation-families", "version": "0.1.4", "enabled": True},
                 ]
                 profile = {
                     "schema": 1, "kind": "native-continuation-families", "target": target,

@@ -577,7 +577,7 @@ function Get-NativeContinuationFamiliesFixture([string]$Repo,[hashtable]$Profile
   }
   $target=[string]$Profile.target
   $providerInstall=$ProviderInstallStage -in @('source','successor')
-  $fixtureVersion=if($providerInstall){'0.1.3'}else{'0.1.2'}
+  $fixtureVersion=if($providerInstall){'0.1.3'}else{'0.1.4'}
   $sourceActor=$ProviderInstallStage -ceq 'source'
   $successorActor=$ProviderInstallStage -ceq 'successor'
   Assert-Fixture ($targets.Contains($target)) 'native continuation families target differs'
@@ -587,8 +587,21 @@ function Get-NativeContinuationFamiliesFixture([string]$Repo,[hashtable]$Profile
   $engineBase=[string]$expected.base
   $engineSha=[string]$expected.engine
   if($target -ceq 'f210' -and $plus.Count -eq 1){
-    $engineBase=[string]$expected.plus_base
-    $engineSha=[string]$expected.plus_engine
+    # The earned-provider install uses its one sealed 2.1.25 source tuple.
+    # The fresh authenticated Factorio+ leg also admits the exact latest
+    # engine tuple; never treat a different engine digest as equivalent.
+    if($providerInstall){
+      $engineBase=[string]$expected.plus_base
+      $engineSha=[string]$expected.plus_engine
+    }else{
+      $profileVersion=[string]$Profile.engine.version
+      $profileSha=[string]$Profile.engine.sha256
+      $plusMatch=($profileVersion -ceq [string]$expected.plus_base -and $profileSha -ceq [string]$expected.plus_engine) -or
+        ($profileVersion -ceq [string]$expected.base -and $profileSha -ceq [string]$expected.engine)
+      Assert-Fixture $plusMatch 'native continuation families authentic F210 engine differs'
+      $engineBase=$profileVersion
+      $engineSha=$profileSha
+    }
   }elseif($target -ceq 'f210'){
     $profileVersion=[string]$Profile.engine.version
     $profileSha=[string]$Profile.engine.sha256
