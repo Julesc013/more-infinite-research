@@ -61,6 +61,24 @@ FINITE_SPEED_INPUT = r'''
 
 
 class ContinuationOwnershipTests(unittest.TestCase):
+    def test_settings_enumeration_does_not_load_the_native_chain_resolution_policy(self):
+        for provider in (False, True):
+            with self.subTest(factorio_plus=provider):
+                lua = LuaRuntime(unpack_returned_tuples=True)
+                lua.globals().player_root = (ROOT / "source").as_posix()
+                lua.globals().provider = provider
+                lua.execute(r'''
+                  package.path=player_root.."/?.lua;"..player_root.."/?/init.lua";package.cpath=""
+                  mods=provider and {factorioplus="2.12.6"} or {}
+                  for _,name in ipairs{"compatibility.native_continuations", "compatibility.native_continuation_chain",
+                      "compatibility.native_continuation_effects"} do
+                    package.preload[name]=function() error("settings imported native data-stage policy: "..name) end
+                  end
+                  local seen={}
+                  for _,row in ipairs(require("research.settings").prototypes()) do seen[row.name]=true end
+                  assert(seen["mir-cost-base-weapon-shooting-speed"] and seen["ips-cost-base-research_character_mining_speed"])
+                ''')
+
     def test_complete_native_interval_admission_on_four_engine_targets(self):
         from generator_world import FAMILIES, read_generator_fixture_inputs
         from probe_native_continuation_boundaries import SCENARIOS, probe
