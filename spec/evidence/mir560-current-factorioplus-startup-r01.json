@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "kind": "MIR560CurrentFactorioPlusNativeStartupDiagnosticV1",
+  "observed_local_date": "2026-12-12",
+  "source_commit": "f624e427e0007277c32ff815ccf279e41443a897",
+  "execution_commit": "67de6c4333fea30d98ff744892d47bdbd2ae25dc",
+  "source_and_tools_equal_between_commits": true,
+  "engine": {
+    "version": "2.1.25",
+    "sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544"
+  },
+  "profile": "tests/profiles/factorio-plus-2126-base-f210-2125.json",
+  "archive_intake": {
+    "method": "Maintainer downloaded official Portal archives; SHA-1 compared with official Portal metadata and SHA-256 checked on both canonical direct-library destinations. Two machine copies serve local archive custody and the exclusive native Linux execution lane.",
+    "portal_sha1": {
+      "factorioplus_2.12.6.zip": "F96F5A49FCF3D4C9D67B16AF5738F1E908ABC381",
+      "factorioplus-assets-turrets_1.0.0.zip": "C4A5C8A95EA6E18BCF7D896FAB60CE881D724CCD",
+      "factorioplus-assets-vehicles_1.0.1.zip": "D3F3814F08D8DF1E3CC2752B5E97F72C61F043E6"
+    },
+    "new_direct_library_bytes": 335316674
+  },
+  "batch": {
+    "request": "mir560-factorioplus-current-r01",
+    "packet_sha256": "D7D5EEA62F0895A965A38B4CFCF099FB16F3A488C1ACB6226D28565AF0C19A8D",
+    "status": "passed",
+    "library_controls_restored": true,
+    "provider_only": {
+      "status": "completed-data-stage-observation-only",
+      "raw_sha256": "17BA074605BDC7BB2AE5315AA7121E61BB009483A9007DA32854F2EE686A6A85"
+    },
+    "published_59": {
+      "archive_sha256": "CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426",
+      "status": "expected-refusal",
+      "diagnostic": "MIR technology preflight: duplicate technology weapon-shooting-speed-7 already exists in data.raw.technology (max_level=single)"
+    },
+    "private_repair": {
+      "archive_sha256": "B0F367A3D017E6048B62789B8A724D3C1F4C76A4022994E543F6B8CC7EB206EA",
+      "status": "completed-data-stage-observation-only",
+      "raw_sha256": "523A3E5FC2592F91165000303581EA57938CE14C161FFB9B1AFD110652F93F25",
+      "retained_package_reference": "mir560-native-continuation-startup-r01.json"
+    }
+  },
+  "comparison": {
+    "finite_native_rows": 37,
+    "changed_native_finite_rows": 0,
+    "provider7_categories": [
+      "bullet",
+      "shotgun-shell",
+      "cannon-shell",
+      "rocket",
+      "beltfed-bullet",
+      "box-ammo",
+      "sniper-shell"
+    ],
+    "mir8_categories": [
+      "bullet",
+      "shotgun-shell",
+      "beltfed-bullet",
+      "box-ammo",
+      "sniper-shell"
+    ],
+    "modifier_each": 0.1,
+    "provider7_count": 800,
+    "provider7_time": 60,
+    "mir8_formula": "1025.15625*1.5^(L-8)",
+    "mir8_time": 120,
+    "same_six_one_unit_science_ingredients": true,
+    "mir8_first": 8,
+    "mir8_maximum": "infinite"
+  },
+  "archive": {
+    "locator": "/mnt/files/mir5-native/mir560-factorioplus-current-r01/verified-current-factorioplus-startup-r01.zip",
+    "sha256": "E2A22EF8D2F2E5E27F67A003F14A88ED13C384CD166A9EA0CE126993EAB0BE19",
+    "bytes": 2364246,
+    "original_files_verified": 50,
+    "unique_archive_file_bodies": 39,
+    "external_package_duplicate_references": 3,
+    "inventory_member": "origin-inventory.json",
+    "comparison_member": "external/comparison.json"
+  },
+  "cleanup": {
+    "all_owned_roots_absent": true,
+    "owned_logical_bytes_retired": 58780189,
+    "measured_free_space_change_bytes": {
+      "/home": 2932736,
+      "/mnt/files": 58064896
+    }
+  },
+  "limitations": "Exact current Factorio+ Base profile, authentic startup plus native data; no reporter save/version/complete mod selection, labs, control-stage state, actual prior paid work, cross-engine or final frozen .60 package acceptance yet.",
+  "native_gameplay": false,
+  "release_qualification": false
+}
