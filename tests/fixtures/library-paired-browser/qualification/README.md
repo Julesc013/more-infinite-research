@@ -22,6 +22,8 @@ R06 stopped before any profiling at the actual third native launch's post-exec h
 
 R07 completed the actual entire native published warmup and all six post-exec readbacks (five first-attempt and one second-attempt). The remaining observer refusal was specific to the broad initial client marker brackets: both last healthy snapshots include exactly one correctly placed `SpriteSaver` (EN6/DE7); the adverse readback lacks only that worker, all other names and masks identical. Actual prior accepted lifecycle receipts in this same run already show screenshot-worker additions and retirements. A screenshot worker can finish asynchronously across the broad subsequent marker bracket; the earlier independently reviewed protocol required complete pre/post masks, not a permanently identical auxiliary roster. R08 keeps **both complete verified bracket endpoints**, every common TID/name/mask, unchanged critical update/main/renderer/leader identities and counter checks, and no post-marker mutation. It observes and records only the already admitted correctly placed named auxiliary lifecycle transitions even when they straddle a marker; tag each such observation with its bracket status and exact pre/post facts. Unknown identity/mask/lifecycle changes still refuse. No measurement action, input, allocator, reader, schedule, threshold or A/A requirement changes. Retain R07's actual adverse gate; the new full run must itself pass.
 
+The 5.0.60 R01 cohort completed both actual native warmups and stopped in the first published-vs-published control, before A/A scoring. Its owner read the exact child PID in the fork-to-exec window as the live PowerShell caller's image, prior to observing taskset or the Factorio executable. R02 gives only that authenticated direct child the existing bounded time to reach the expected executable. It uses new output identities, replays the full 12-session schedule, and changes no candidate, actor, allocator, CPU placement, sampled endpoint or threshold.
+
 ## Execution
 
 Use the selected exclusive authorized Linux timing lane only, with no other native or build work. The stage program hashes the exact retained prior packet, owner, scoring programs, original fixture archives, graphical engine, published baseline, private frozen candidate and fixed restart; validates the changed registered selector/projection and current free-space allowance; then creates only a new job-owned stage. No native process or library activation is launched by staging. Keep original save inputs read-only and preserve all failure receipts.
@@ -30,7 +32,7 @@ From a clean current checkout, set the exact new external data and terminal path
 
 ```sh
 repo=/path/to/qualified/reviewed/checkout
-job=mir560-f200-library-matched-jules-r01
+job=mir560-f200-library-matched-jules-r02
 data="$HOME/.local/state/mir/native-data/$job"
 terminal="$HOME/.local/state/mir/native-dispatch-results/$job"
 stage="$repo/build/p/$job"

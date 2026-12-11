@@ -45,6 +45,7 @@ class FreshLinuxRuntimeRawControls(unittest.TestCase):
                 mod["version"] = "0.2.6"
         del actual["archive_sha256"]["more-infinite-research_5.0.21059.zip"]
         actual["archive_sha256"]["more-infinite-research_5.0.21060.zip"] = "A" * 64
+        actual["archive_sha256"]["mir-fixture-mir5-repair-stress_0.2.6.zip"] = "B" * 64
         MODULE._linux_assert_fresh_profile(prior, actual, "A" * 64)
         changed = copy.deepcopy(actual)
         changed["mods"][1]["enabled"] = False
@@ -58,6 +59,41 @@ class FreshLinuxRuntimeRawControls(unittest.TestCase):
         changed["archive_sha256"]["mir-fixture-mir5-active-mods-observer_0.1.0.zip"] = "B" * 64
         with self.assertRaisesRegex(MODULE.RuntimeBenchmarkAnalysisError, "unchanged archive pin"):
             MODULE._linux_assert_fresh_profile(prior, changed, "A" * 64)
+
+    def test_fresh_agriculture_requires_the_same_new_core_on_both_arms(self) -> None:
+        for arm in ("published", "candidate-defaults"):
+            source = ROOT / f"tests/profiles/runtime-frozen559-agriculture-{arm}-32-f210-2123-linux.json"
+            prior = json.loads(source.read_text(encoding="utf-8"))
+            actual = copy.deepcopy(prior)
+            versioned = {"mir-fixture-mir5-agriculture-scale": ("0.1.6", "0.1.7", "B")}
+            if arm == "candidate-defaults":
+                versioned["more-infinite-research"] = ("5.0.21059", "5.0.21060", "A")
+                versioned["mir-fixture-mir5-agriculture-scale-arm-candidate-defaults"] = ("0.1.5", "0.1.6", "C")
+            for mod in actual["mods"]:
+                if mod["name"] in versioned:
+                    old, new, token = versioned[mod["name"]]
+                    self.assertEqual(mod["version"], old)
+                    mod["version"] = new
+                    actual["archive_sha256"].pop(f'{mod["name"]}_{old}.zip', None)
+                    actual["archive_sha256"][f'{mod["name"]}_{new}.zip'] = token * 64
+                elif mod["name"] == "mir-fixture-mir5-agriculture-scale-arm-published":
+                    actual["archive_sha256"][f'{mod["name"]}_{mod["version"]}.zip'] = "E" * 64
+            MODULE._linux_assert_fresh_profile(prior, actual, "A" * 64)
+            actual["archive_sha256"]["mir-fixture-mir5-agriculture-scale_0.1.6.zip"] = "D" * 64
+            with self.assertRaisesRegex(MODULE.RuntimeBenchmarkAnalysisError, "exact archive pin names"):
+                MODULE._linux_assert_fresh_profile(prior, actual, "A" * 64)
+
+    def test_only_published_repair_can_use_the_exact_retained_control_commit(self) -> None:
+        archive = "mir-fixture-mir5-repair-stress_0.1.1.zip"
+        retained = "cad0887759165fa9f62e3e369e190a9e3bccd987"
+        entry = {"retained_source_commit": retained}
+        choose = MODULE._linux_projected_fixture_commit
+        self.assertEqual(choose(entry, archive, "1" * 40, True), retained)
+        self.assertEqual(choose({}, archive, "1" * 40, False), "1" * 40)
+        with self.assertRaisesRegex(MODULE.RuntimeBenchmarkAnalysisError, "exact retained published repair"):
+            choose({}, archive, "1" * 40, True)
+        with self.assertRaisesRegex(MODULE.RuntimeBenchmarkAnalysisError, "unexpected retained fixture"):
+            choose(entry, "mir-fixture-mir5-repair-stress_0.2.6.zip", "1" * 40, True)
 
     def test_fresh_560_binding_requires_frozen_candidate_and_matching_fixture_tree(self) -> None:
         with self.assertRaisesRegex(MODULE.RuntimeBenchmarkAnalysisError, "cannot adopt"):

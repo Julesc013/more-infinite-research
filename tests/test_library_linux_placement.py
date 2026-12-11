@@ -26,7 +26,7 @@ class PlacementBoundaryTests(unittest.TestCase):
         self.assertIn('{ version = "5.0.20059", sha256 = "7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B" }', register)
         info = json.loads((HERE.parent / "arm-mir5/info-560.json").read_text(encoding="utf-8"))
         self.assertIn("more-infinite-research = 5.0.20060", info["dependencies"])
-        self.assertEqual(stage.JOB, "mir560-f200-library-matched-jules-r01")
+        self.assertEqual(stage.JOB, "mir560-f200-library-matched-jules-r02")
 
     def test_allocator_helper_pin_precedes_execution_and_refuses_changed_body(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -41,7 +41,8 @@ class PlacementBoundaryTests(unittest.TestCase):
         verify = "Require-Hash $packet.server_allocator_helper.path $packet.server_allocator_helper.sha256"
         self.assertLess(source.index(verify), source.index(". $packet.server_allocator_helper.path"))
         self.assertIn('packet["server_allocator_helper"] = pin(repo /', source)
-        self.assertIn('pin(exit_reader), SERVER_ALLOCATOR, packet["server_allocator_helper"]', source)
+        self.assertIn('packet["owned_process_stat_reader"] = pin(repo /', source)
+        self.assertIn('packet["server_allocator_helper"], packet["owned_process_stat_reader"]', source)
 
     def test_exact_prior_fixed_first_open_actor_projection(self):
         canonical = (HERE.parent / "control.lua").read_bytes()

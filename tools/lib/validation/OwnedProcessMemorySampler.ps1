@@ -40,7 +40,7 @@ function Read-MIRLinuxOwnedPrivateMemory {
 }
 
 function ConvertFrom-MIRLinuxOwnedProcessStat {
-  param([Parameter(Mandatory)][string]$Text,[Parameter(Mandatory)][int]$ProcessId)
+  param([Parameter(Mandatory)][string]$Text,[Parameter(Mandatory)][int]$ProcessId,[switch]$IncludeParentProcessId)
   # Match LinuxResourceObservation.read_proc_stat: comm may contain spaces
   # or parentheses, and starttime is procfs field 22 (index 19 after comm).
   $close = $Text.LastIndexOf(')')
@@ -53,29 +53,48 @@ function ConvertFrom-MIRLinuxOwnedProcessStat {
       $fields[19] -cnotmatch '^[0-9]+$' -or -not [long]::TryParse($fields[19],[ref]$ticks) -or $ticks -le 0) {
     throw 'linux-owned-process-stat'
   }
+  if($IncludeParentProcessId){
+    [long]$parent=0
+    if($fields.Count-le1-or$fields[1]-cnotmatch '^[0-9]+$'-or-not [long]::TryParse($fields[1],[ref]$parent)-or$parent-le0){
+      throw 'linux-owned-process-stat'
+    }
+    return [pscustomobject]@{ pid=$ProcessId; state=[string]$fields[0]; parent_pid=$parent; start_ticks=$ticks }
+  }
   return [pscustomobject]@{ pid=$ProcessId; state=[string]$fields[0]; start_ticks=$ticks }
 }
 
 function Read-MIRLinuxOwnedProcessStat {
-  param([Parameter(Mandatory)][int]$ProcessId)
+  param([Parameter(Mandatory)][int]$ProcessId,[switch]$IncludeParentProcessId)
   # Only a missing procfs path establishes absence. Permission, parse and
   # other I/O failures are not absence and remain observation failures.
   try { $text = [IO.File]::ReadAllText("/proc/$ProcessId/stat") }
-  catch [IO.FileNotFoundException] { return [pscustomobject]@{pid=$ProcessId;state='absent';start_ticks=$null} }
-  catch [IO.DirectoryNotFoundException] { return [pscustomobject]@{pid=$ProcessId;state='absent';start_ticks=$null} }
+  catch [IO.FileNotFoundException] {
+    if($IncludeParentProcessId){return [pscustomobject]@{pid=$ProcessId;state='absent';parent_pid=$null;start_ticks=$null}}
+    return [pscustomobject]@{pid=$ProcessId;state='absent';start_ticks=$null}
+  }
+  catch [IO.DirectoryNotFoundException] {
+    if($IncludeParentProcessId){return [pscustomobject]@{pid=$ProcessId;state='absent';parent_pid=$null;start_ticks=$null}}
+    return [pscustomobject]@{pid=$ProcessId;state='absent';start_ticks=$null}
+  }
   catch [IO.IOException] {
     # A task may vanish after the kernel opened stat (ESRCH). Read it once
     # more solely to establish terminal state. A second live read never
     # converts the earlier I/O failure into a valid live sample.
     $firstFailure = $_
     try { $text = [IO.File]::ReadAllText("/proc/$ProcessId/stat") }
-    catch [IO.FileNotFoundException] { return [pscustomobject]@{pid=$ProcessId;state='absent';start_ticks=$null} }
-    catch [IO.DirectoryNotFoundException] { return [pscustomobject]@{pid=$ProcessId;state='absent';start_ticks=$null} }
-    $stat = ConvertFrom-MIRLinuxOwnedProcessStat -Text $text -ProcessId $ProcessId
+    catch [IO.FileNotFoundException] {
+      if($IncludeParentProcessId){return [pscustomobject]@{pid=$ProcessId;state='absent';parent_pid=$null;start_ticks=$null}}
+      return [pscustomobject]@{pid=$ProcessId;state='absent';start_ticks=$null}
+    }
+    catch [IO.DirectoryNotFoundException] {
+      if($IncludeParentProcessId){return [pscustomobject]@{pid=$ProcessId;state='absent';parent_pid=$null;start_ticks=$null}}
+      return [pscustomobject]@{pid=$ProcessId;state='absent';start_ticks=$null}
+    }
+    $stat = ConvertFrom-MIRLinuxOwnedProcessStat -Text $text -ProcessId $ProcessId -IncludeParentProcessId:$IncludeParentProcessId
     if ($stat.state -cin @('Z','X')) { return $stat }
     throw $firstFailure
   }
-  ConvertFrom-MIRLinuxOwnedProcessStat -Text $text -ProcessId $ProcessId
+  ConvertFrom-MIRLinuxOwnedProcessStat -Text $text -ProcessId $ProcessId -IncludeParentProcessId:$IncludeParentProcessId
 }
 
 function Test-MIRLinuxBenchmarkPrivateMemoryContext {

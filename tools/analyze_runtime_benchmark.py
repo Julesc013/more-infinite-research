@@ -2006,10 +2006,11 @@ def _linux_observed_roster(text: str, profile: dict[str, Any]) -> list[str]:
 
 
 def _linux_assert_fresh_profile(prior: dict[str, Any], actual: dict[str, Any], candidate_sha: str) -> None:
-    """Only the candidate version and its two versioned fixture identities may change."""
+    """Only the candidate, its versioned actors and the common agriculture core may change."""
     aliases = {
         ("more-infinite-research", "5.0.21059"): "5.0.21060",
         ("mir-fixture-mir5-repair-stress", "0.2.5"): "0.2.6",
+        ("mir-fixture-mir5-agriculture-scale", "0.1.6"): "0.1.7",
         ("mir-fixture-mir5-agriculture-scale-arm-candidate-defaults", "0.1.5"): "0.1.6",
     }
     expected_mods = [
@@ -2021,11 +2022,31 @@ def _linux_assert_fresh_profile(prior: dict[str, Any], actual: dict[str, Any], c
                {k: v for k, v in prior.items() if k not in ("mods", "archive_sha256", "scope")},
                "Linux fresh profile unchanged settings/metadata")
     archives = _mapping(actual.get("archive_sha256"), "Linux fresh archive pins")
+    renamed = {f"{name}_{version}.zip": f"{name}_{new}.zip"
+               for (name, version), new in aliases.items()}
+    # Prior profiles omit leased, generated fixture ZIPs; fresh profiles pin
+    # every selected fixture and product ZIP via their actual projections too.
+    expected_archives = {f'{mod["name"]}_{mod["version"]}.zip' for mod in expected_mods
+                         if mod["enabled"] and (mod["name"] == "more-infinite-research" or mod["name"].startswith("mir-fixture-"))}
+    _same(set(archives), expected_archives,
+          "Linux fresh exact archive pin names")
     for leaf, digest in prior["archive_sha256"].items():
         if leaf == "more-infinite-research_5.0.21059.zip":
             _expect_hash(archives.get("more-infinite-research_5.0.21060.zip"), candidate_sha, "Linux fresh candidate profile pin")
-        elif leaf not in ("mir-fixture-mir5-repair-stress_0.2.5.zip", "mir-fixture-mir5-agriculture-scale-arm-candidate-defaults_0.1.5.zip"):
+        elif leaf not in renamed:
             _expect_hash(archives.get(leaf), digest, "Linux fresh unchanged archive pin")
+
+
+def _linux_projected_fixture_commit(entry: dict[str, Any], archive_name: str, fixture_commit: str, fresh: bool) -> str:
+    # The known-good published repair arm keeps its original shared control bytes.
+    # Never project the new candidate selector under that old archive identity.
+    if fresh and archive_name == "mir-fixture-mir5-repair-stress_0.1.1.zip":
+        retained = "cad0887759165fa9f62e3e369e190a9e3bccd987"
+        _same(entry.get("retained_source_commit"), retained, "Linux exact retained published repair fixture")
+        return retained
+    if "retained_source_commit" in entry:
+        raise RuntimeBenchmarkAnalysisError("Linux unexpected retained fixture source")
+    return fixture_commit
 
 
 def _linux_validate_bound_plan(plan: dict[str, Any], prelaunch: bool, fresh: bool) -> dict[str, Any]:
@@ -2097,13 +2118,14 @@ def _linux_validate_bound_plan(plan: dict[str, Any], prelaunch: bool, fresh: boo
         archive = _linux_ref(entry.get("archive"), "Linux fixture archive")
         if archive.name in fixtures:
             raise RuntimeBenchmarkAnalysisError("duplicate Linux fixture archive identity")
+        projection_commit = _linux_projected_fixture_commit(entry, archive.name, fixture_commit, fresh)
         files: dict[str, bytes] = {}
         for member in _array(entry.get("members"), "Linux projected raw Git members"):
             relative = _string(member.get("path"), "projected file")
             source = _string(member.get("source"), "committed fixture source")
             if Path(relative).is_absolute() or ".." in Path(relative).parts or relative in files or not source.startswith("tests/fixtures/") or ".." in Path(source).parts:
                 raise RuntimeBenchmarkAnalysisError("Linux fixture member escaped or duplicated")
-            raw = _linux_git(repo, "show", fixture_commit + ":" + source)
+            raw = _linux_git(repo, "show", projection_commit + ":" + source)
             if fresh:
                 _expect_hash(member.get("raw_git_sha256"), hashlib.sha256(raw).hexdigest().upper(), "Linux bound raw Git pin")
             _verified_file(str(directory / relative), hashlib.sha256(raw).hexdigest().upper(), "projected fixture member", len(raw))

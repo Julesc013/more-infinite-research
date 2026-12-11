@@ -58,6 +58,7 @@ local function mode()
   if f210 and mir == "5.0.21048" and fixture == "0.2.3" and selected_active == "0.1.0" then return "f210-mir5-5.0.21048", "repair-stress-f210", true end
   if f210 and mir == "5.0.21057" and fixture == "0.2.4" and selected_active == "0.1.0" then return "f210-mir5-5.0.21057", "repair-stress-f210", true end
   if f210 and mir == "5.0.21059" and fixture == "0.2.5" and selected_active == "0.1.0" then return "f210-mir5-5.0.21059", "repair-stress-f210", true end
+  if f210 and mir == "5.0.21060" and fixture == "0.2.6" and selected_active == "0.1.0" then return "f210-mir5-5.0.21060", "repair-stress-f210", true end
   if f210 and mir == "4.7.21002" and fixture == "0.1.1" and selected_active == "0.1.0" then return "f210-published-4.7.21002", "repair-stress-f210", true end
   fail("fixture requires target-matched published or MIR5 identity")
 end

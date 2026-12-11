@@ -49,7 +49,7 @@ RESERVE = 3 * 2**30
 STAGE_PEAK = 64 * 2**20
 TERMINAL_PEAK = 64 * 2**20
 RETAINED_CASE_PEAK = 64 * 2**20
-JOB = "mir560-f200-library-matched-jules-r01"
+JOB = "mir560-f200-library-matched-jules-r02"
 SPOOL = Path.home() / ".local/state/mir/cap523-native-dispatch-spool-r01/state"
 
 
@@ -362,6 +362,7 @@ def main():
     packet["renderer_threads"] = 1
     packet["server_allocator"] = SERVER_ALLOCATOR
     packet["server_allocator_helper"] = pin(repo / "tools/lib/validation/LinuxLibraryServerAllocator.ps1")
+    packet["owned_process_stat_reader"] = pin(repo / "tools/lib/validation/OwnedProcessMemorySampler.ps1")
     packet["server_execution_basis"] = SERVER_EXECUTION_BASIS
     packet["placement"] = pin(repo / "tests/fixtures/library-paired-browser/qualification/Observe-LinuxPlacement.py")
     packet["display_cli"] = str(repo / "tools/Invoke-LibraryLinuxDisplay.py")
@@ -416,11 +417,15 @@ def main():
         "client_startup_cpus": list(range(8)),
         "server_allocator": SERVER_ALLOCATOR,
         "server_allocator_helper": packet["server_allocator_helper"],
+        "owned_process_stat_reader": packet["owned_process_stat_reader"],
         "allocator_scope": "all six native server/client lifetimes; stock helper and display environments",
         "renderer_threads": 1, "exclusive": True, "native": False,
     })
     q = shlex.quote
-    hashes = "\n".join(item["sha256"] + "  " + item["path"] for item in (policy, controller_pin, packet_pin, pin(exit_reader), SERVER_ALLOCATOR, packet["server_allocator_helper"], packet["fixed_first_open_actor"], packet["calibration_restart"], packet["prior_actor_owner"]))
+    launch_inputs = (policy, controller_pin, packet_pin, pin(exit_reader), SERVER_ALLOCATOR,
+                     packet["server_allocator_helper"], packet["owned_process_stat_reader"],
+                     packet["fixed_first_open_actor"], packet["calibration_restart"], packet["prior_actor_owner"])
+    hashes = "\n".join(item["sha256"] + "  " + item["path"] for item in launch_inputs)
     launch = """#!/usr/bin/bash
 set -euo pipefail
 test "$(id -un)" = jules
