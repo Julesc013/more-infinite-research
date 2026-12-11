@@ -55,6 +55,28 @@ def native_chain_world(target):
     return rows
 
 
+def complete_native_chain_subset(raw, target):
+    """Supply ordinary chain scaffolding in a focused, sparse HOST world.
+
+    Older portable profile facts deliberately project only named technology
+    fields. Keep every captured field exact; fill only absent model fields.
+    Do not use this helper to project an actual native capture or a boundary
+    fixture testing missing or disconnected provider rows.
+    """
+    technologies = raw.setdefault("technology", {})
+    for name, model in native_chain_world(target).items():
+        stage = technologies.setdefault(name, {})
+        for field, value in model.items():
+            if field == "unit" and isinstance(stage.get(field), dict):
+                for term, default in value.items():
+                    if term == "count" and "count_formula" in stage[field]:
+                        continue
+                    stage[field].setdefault(term, deepcopy(default))
+            else:
+                stage.setdefault(field, deepcopy(value))
+    return raw
+
+
 def install_native_chain_world(lua, target="f210"):
     lua.globals().native_chain_template = lua_table(lua, native_chain_world(target))
     lua.execute('''
