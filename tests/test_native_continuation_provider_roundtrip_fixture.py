@@ -3,13 +3,16 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "native-continuation-provider-roundtrip"
+OBSERVER = ROOT / "tests" / "fixtures" / "active-mods-observer"
 RUNNER = ROOT / "tools" / "Invoke-NativeFixture.ps1"
 
 
@@ -93,6 +96,96 @@ class NativeContinuationProviderRoundtripFixtureTests(unittest.TestCase):
                         "/mir-native-continuation-recovery prepare", "MIR native-continuation preparation recorded; the game is paused.",
                         "/save mir5-native-continuation-prepared", "native continuation recovery preparation changed completed input bytes"):
             self.assertIn(literal, runner)
+
+    def test_runner_admits_each_exact_provider_roundtrip_closure(self):
+        with tempfile.TemporaryDirectory(prefix="mir-provider-roundtrip-admission-") as work:
+            work = Path(work)
+            repo = work / "repo"
+            canonical = repo / "tests/fixtures/native-continuation-provider-roundtrip"
+            shutil.copytree(FIXTURE, canonical)
+            projection = repo / "build/projected-roundtrip"
+            projection.mkdir(parents=True)
+            for name in ("README.md", "control.lua", "data-final-fixes.lua", "info.json", "plan.lua", "settings-updates.lua"):
+                shutil.copyfile(canonical / name, projection / name)
+            observer = repo / "build/projected-observer"
+            shutil.copytree(OBSERVER, observer)
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "fixture@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "MIR fixture"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "tests/fixtures/native-continuation-provider-roundtrip"], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "fixture source"], check=True)
+            engine_data = work / "engine/data"
+            (engine_data / "base").mkdir(parents=True)
+            (engine_data / "base/info.json").write_text(json.dumps({"version": "2.1.25"}), encoding="utf-8")
+            engine = work / "factorio"
+            engine.write_bytes(b"roundtrip admission only")
+            source_save = work / "source.zip"
+            source_save.write_bytes(b"roundtrip predecessor")
+            closure = [
+                {"name": "base", "version": "2.1.25", "enabled": True},
+                {"name": "more-infinite-research", "version": "5.0.21060", "enabled": True},
+            ]
+            provider = [
+                {"name": "factorioplus", "version": "2.12.6", "enabled": True},
+                {"name": "factorioplus-assets-turrets", "version": "1.0.0", "enabled": True},
+                {"name": "factorioplus-assets-vehicles", "version": "1.0.1", "enabled": True},
+                {"name": "birdengineer", "version": "1.0.2", "enabled": True},
+                {"name": "koboldengineer", "version": "1.0.2", "enabled": True},
+            ]
+            suffix = [
+                {"name": "mir-fixture-mir5-active-mods-observer", "version": "0.1.0", "enabled": True},
+                {"name": "mir-fixture-native-continuation-provider-roundtrip", "version": "0.1.0", "enabled": True},
+            ]
+            archives = {
+                "more-infinite-research_5.0.21060.zip": "A" * 64,
+                "mir-fixture-mir5-active-mods-observer_0.1.0.zip": "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0",
+                "mir-fixture-native-continuation-provider-roundtrip_0.1.0.zip": "B" * 64,
+            }
+            provider_archives = {
+                "factorioplus_2.12.6.zip": "3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17",
+                "factorioplus-assets-turrets_1.0.0.zip": "0B9DB63CE2970564EFB81DFE60F06093C7DBCBAA9B78158B044E315ED8FC3DF1",
+                "factorioplus-assets-vehicles_1.0.1.zip": "E4FFC13AC7C597A4D831386A19BB901C04C7DF05CEC240B86E0952BC1D05A3FB",
+                "birdengineer_1.0.2.zip": "8A6C94418E402174BB2F10A5FCF0F1731E99FBB8D083EB807C83164842861E34",
+                "koboldengineer_1.0.2.zip": "B1C5F0ED6D1A156D55A1EF28917F7ACA0676DFD65FD1B6AB94B5203EC2D7A5F3",
+            }
+            profiles = {}
+            for stage in ("source", "added", "removed", "return"):
+                enabled_provider = stage in {"added", "return"}
+                profiles[stage] = {
+                    "schema": 1, "kind": "native-continuation-provider-roundtrip", "stage": stage,
+                    "target": "f210", "factorio_line": "2.1", "settings_mode": "Defaults",
+                    "engine": {"version": "2.1.25", "sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544"},
+                    "mods": closure + (provider if enabled_provider else []) + suffix,
+                    "archive_sha256": {**archives, **(provider_archives if enabled_provider else {})},
+                }
+                (work / f"{stage}.json").write_text(json.dumps(profiles[stage]), encoding="utf-8")
+            script = r'''
+              $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
+              $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_RUNNER,[ref]$tokens,[ref]$errors)
+              if($errors.Count){throw ($errors|Out-String)}
+              foreach($name in @('Assert-Fixture','Get-FixtureSha','Test-NativeContinuationFamiliesRelativePath','Get-NativeContinuationProviderRoundtripFixture')){
+                $node=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.FunctionDefinitionAst]-and$n.Name-ceq$name},$true));if($node.Count-ne1){throw "missing $name"};Invoke-Expression $node[0].Extent.Text
+              }
+              function Get-FixtureSha([string]$Path){if((Resolve-Path -LiteralPath $Path).Path-ceq(Resolve-Path -LiteralPath $env:MIR_TEST_ENGINE).Path){return $env:MIR_TEST_ENGINE_SHA};return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToUpperInvariant()}
+              $common=@{Repo=$env:MIR_TEST_REPO;Sources=@($env:MIR_TEST_SOURCE,$env:MIR_TEST_OBSERVER);EngineData=$env:MIR_TEST_ENGINE_DATA;Engine=$env:MIR_TEST_ENGINE;ExpectedMIRSha256=('A'*64)}
+              foreach($stage in @('source','added','removed','return')){
+                $profile=Get-Content -LiteralPath (Join-Path $env:MIR_TEST_PROFILES ($stage+'.json')) -Raw|ConvertFrom-Json -AsHashtable
+                $input=if($stage-ceq'source'){''}else{$env:MIR_TEST_SAVE};$hash=if($stage-ceq'source'){''}else{('C'*64)}
+                $actual=Get-NativeContinuationProviderRoundtripFixture @common -Profile $profile -ProfileRows @($profile.mods) -InputSave $input -InputSha $hash
+                if($actual.stage-cne$stage){throw ('wrong stage '+$stage)}
+              }
+              $profile=Get-Content -LiteralPath (Join-Path $env:MIR_TEST_PROFILES 'added.json') -Raw|ConvertFrom-Json -AsHashtable
+              $profile.mods[2].enabled=$false;$rejected=$false
+              try{Get-NativeContinuationProviderRoundtripFixture @common -Profile $profile -ProfileRows @($profile.mods) -InputSave $env:MIR_TEST_SAVE -InputSha ('C'*64)|Out-Null}catch{$rejected=$_.Exception.Message.Contains('selected closure differs')}
+              if(-not$rejected){throw 'changed provider selection admitted'}
+            '''
+            env = dict(os.environ, MIR_TEST_RUNNER=str(RUNNER), MIR_TEST_REPO=str(repo), MIR_TEST_SOURCE=str(projection),
+                       MIR_TEST_OBSERVER=str(observer), MIR_TEST_ENGINE_DATA=str(engine_data), MIR_TEST_ENGINE=str(engine),
+                       MIR_TEST_ENGINE_SHA="63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+                       MIR_TEST_PROFILES=str(work), MIR_TEST_SAVE=str(source_save))
+            result = subprocess.run(["pwsh", "-NoLogo", "-NoProfile", "-Command", script], cwd=ROOT,
+                                    env=env, text=True, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

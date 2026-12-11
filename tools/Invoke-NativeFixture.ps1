@@ -797,9 +797,9 @@ function Get-NativeContinuationProviderRoundtripFixture([string]$Repo,[hashtable
   Assert-Fixture ((($stage -ceq 'source') -and -not $InputSave -and -not $InputSha) -or
     (($stage -in @('added','removed','return')) -and $InputSave -and $InputSha -cmatch '^[A-Fa-f0-9]{64}$')) 'native continuation provider roundtrip predecessor binding differs'
   $observerName='mir-fixture-mir5-active-mods-observer';$observerVersion='0.1.0';$observerSha='A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0'
-  $expectedRows=@('base|'+$engineVersion+'|True','more-infinite-research|'+$mirVersion+'|True')
+  $expectedRows=@(('base|'+$engineVersion+'|True'),('more-infinite-research|'+$mirVersion+'|True'))
   if($provider){$expectedRows+=@('factorioplus|2.12.6|True','factorioplus-assets-turrets|1.0.0|True','factorioplus-assets-vehicles|1.0.1|True','birdengineer|1.0.2|True','koboldengineer|1.0.2|True')}
-  $expectedRows+=@($observerName+'|'+$observerVersion+'|True',$fixtureName+'|'+$fixtureVersion+'|True')
+  $expectedRows+=@(($observerName+'|'+$observerVersion+'|True'),($fixtureName+'|'+$fixtureVersion+'|True'))
   $actualRows=@($ProfileRows|ForEach-Object {[string]$_.name+'|'+[string]$_.version+'|'+[string]$_.enabled})
   Assert-Fixture ($actualRows.Count -eq $expectedRows.Count -and (($actualRows -join "`n") -ceq ($expectedRows -join "`n"))) 'native continuation provider roundtrip selected closure differs'
   $archives=$Profile.archive_sha256
