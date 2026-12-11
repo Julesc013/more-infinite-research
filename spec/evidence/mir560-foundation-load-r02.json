@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "kind": "MIR560FoundationIIIExactLoadV1",
+  "observed_local_date": "2026-12-12",
+  "status": "passed",
+  "execution_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "player_source_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "candidate_archive_sha256": "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A",
+  "candidate_inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "engine_version": "2.0.77",
+  "case": "mir560-f200-foundation-load-jules-r02",
+  "packet_sha256": "C3FEE90D10D6FDEF52CD0896071113F9CE8B7739476F624062E20D76582E7C4F",
+  "compose_packet_sha256": "158188B20C37619F1E82AC89BDD3D25B255C7272917A70FAB7988178376A200D",
+  "invocation": "de44d46db0eb43dcad684dde6841067b",
+  "exact_protected_save_sha256": "EAF0BF0877955312C7DE9E1309D6462535464FF2FDFEA7EF60BEE5CD18A04CDA",
+  "score": {
+    "native_scored_schedule_launches": 27,
+    "native_initial_composition_launches": 3,
+    "matched_blocks": 6,
+    "aa_differences_seconds": [
+      0.104,
+      0.01,
+      0.136
+    ],
+    "aa_passed": true,
+    "added_load_seconds": {
+      "mean": 0.004833333333333335,
+      "lower": -0.1318858862843715,
+      "upper": 0.14155255295103816,
+      "required_upper_bound": 0.5
+    },
+    "peak_rss_change_mib": {
+      "mean": -76.93880208333333,
+      "lower": -107.15123624920795,
+      "upper": -46.7263679174587,
+      "required_upper_bound": 512
+    },
+    "passed": true
+  },
+  "custody": {
+    "path": "/mnt/files/mir5-native/mir560-f200-foundation-load-jules-r02/verified-mir560-f200-foundation-load-jules-r02.zip",
+    "sha256": "A2B838DE3D4A2E78B73A43A5195412D406E983ADB030B208A8E1E01CA15DD8E7",
+    "manifest_sha256": "45C465EE560BDFDAC8EA481377E1F392CF9D2CC24D3855EF249F29428F0E0B44",
+    "terminal_sha256": "F172FD3E4CCB185F00588B122245E6D7D1C263719B62BCB5183495E78331392D",
+    "indexed_files": 1576,
+    "stored_unique_bodies": 186,
+    "externally_retained_protected_body_refs": 1,
+    "archive_bytes": 1099355,
+    "retained_manager_sha256": "EB510F5BF13127836DF891BBB832F876338EB908311116C946B4374969DD60F6",
+    "observed_cleanup_home_bytes_reclaimed": 157896704
+  },
+  "prior_zero_native_adverse": {
+    "path": "/mnt/files/mir5-native/mir560-f200-foundation-load-jules-r01/adverse-mir560-f200-foundation-load-jules-r01.zip",
+    "sha256": "0300D8B749C6D8F77E6B8D872B1DCF29C6AACAB976C37D0629EC761F317946BB",
+    "reason": "The first materializer retained the previous control/data paths in its packet despite creating a current storage plan. The runner correctly refused the old control checkout before Factorio launched. R02 explicitly bound both packet and plan roots; measurement schedule and thresholds were unchanged."
+  },
+  "scope": "Actual governed F200 cached-save load and sampled peak process working set, not the separate steady-update performance or full release qualification."
+}
