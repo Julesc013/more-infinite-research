@@ -17,7 +17,7 @@ MIR 5.0.60 fixes a startup conflict with Factorio+ and other mods that extend na
 ## Changes since 5.0.59
 
 - Factorio 1.0, 1.1, 2.0 and 2.1: continue valid research chains for braking force, inserter capacity, laser and weapon shooting speed, laboratory research speed, and robot cargo from the correct native successor.
-- Fix the duplicate `weapon-shooting-speed-7` startup error with Factorio+. Tested Factorio+ 0.1.1, 0.2.99, 2.7.7 and 2.12.6 with their respective Factorio versions, including 2.12.6 on 2.1.25 and 2.1.26.
+- Fix the duplicate `weapon-shooting-speed-7` startup error with Factorio+. Tested Factorio+ 0.1.1, 0.2.99, 2.7.7 and 2.12.6 with their respective Factorio versions, including 2.12.6 on 2.1.23, 2.1.25 and 2.1.26 (Base), and on 2.1.26 with Space Age.
 - Preserve supported earned and paid research, foreign ownership and research settings. The administrator preparation command protects later changes to the mod selection; unsupported invested or unknown research is refused rather than guessed.
 - Compatibility-only dependencies are hidden and optional; only the matching Base version is required.
 
