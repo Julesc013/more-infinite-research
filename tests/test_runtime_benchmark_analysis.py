@@ -34,6 +34,67 @@ def _encode(value: object) -> bytes:
 
 
 class FreshLinuxRuntimeRawControls(unittest.TestCase):
+    def test_fresh_profile_only_changes_candidate_and_versioned_actor(self) -> None:
+        source = ROOT / "tests/profiles/runtime-frozen559-repair-candidate-f210-2123-linux.json"
+        prior = json.loads(source.read_text(encoding="utf-8"))
+        actual = copy.deepcopy(prior)
+        for mod in actual["mods"]:
+            if mod["name"] == "more-infinite-research":
+                mod["version"] = "5.0.21060"
+            elif mod["name"] == "mir-fixture-mir5-repair-stress":
+                mod["version"] = "0.2.6"
+        del actual["archive_sha256"]["more-infinite-research_5.0.21059.zip"]
+        actual["archive_sha256"]["more-infinite-research_5.0.21060.zip"] = "A" * 64
+        MODULE._linux_assert_fresh_profile(prior, actual, "A" * 64)
+        changed = copy.deepcopy(actual)
+        changed["mods"][1]["enabled"] = False
+        with self.assertRaisesRegex(MODULE.RuntimeBenchmarkAnalysisError, "unchanged selection"):
+            MODULE._linux_assert_fresh_profile(prior, changed, "A" * 64)
+        changed = copy.deepcopy(actual)
+        changed["settings_mode"] = "Modded"
+        with self.assertRaisesRegex(MODULE.RuntimeBenchmarkAnalysisError, "unchanged settings"):
+            MODULE._linux_assert_fresh_profile(prior, changed, "A" * 64)
+        changed = copy.deepcopy(actual)
+        changed["archive_sha256"]["mir-fixture-mir5-active-mods-observer_0.1.0.zip"] = "B" * 64
+        with self.assertRaisesRegex(MODULE.RuntimeBenchmarkAnalysisError, "unchanged archive pin"):
+            MODULE._linux_assert_fresh_profile(prior, changed, "A" * 64)
+
+    def test_fresh_560_binding_requires_frozen_candidate_and_matching_fixture_tree(self) -> None:
+        with self.assertRaisesRegex(MODULE.RuntimeBenchmarkAnalysisError, "cannot adopt"):
+            MODULE._linux_validate_plan560({
+                "schema": 1,
+                "kind": "MIR5ActiveRuntimeLinuxCampaignV1",
+                "cohort": "frozen560-linux",
+                "seed_adoption": {"never": "allowed"},
+            })
+        with tempfile.TemporaryDirectory(prefix="mir-active-560-binding-") as directory:
+            root = Path(directory)
+            repo = root / "repo"
+            (repo / "source").mkdir(parents=True)
+            (repo / "source" / "marker.lua").write_text("return true\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture"], check=True)
+            commit = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+            tree = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD:source"], text=True).strip()
+            candidate = {"commit": commit, "source_tree": tree, "version": "5.0.21060", "sha256": "A" * 64}
+            binding = {"schema": 1, "kind": "MIR5ActiveRuntimeCandidateBindingV1", "status": "frozen-inputs-not-executed",
+                       "cohort": "frozen560-linux", "fixture_commit": commit, "candidate": candidate}
+            path = root / "binding.json"
+            path.write_bytes(_encode(binding))
+            reference = {"path": str(path), "sha256": _hash(path.read_bytes()), "bytes": path.stat().st_size}
+            plan = {"candidate_binding": reference, "candidate": candidate}
+            actual, selected, selected_path = MODULE._linux560_binding(plan, repo, commit)
+            self.assertEqual(actual, binding)
+            self.assertEqual(selected, candidate)
+            self.assertEqual(selected_path, path)
+            broken = copy.deepcopy(binding)
+            broken["fixture_commit"] = "0" * 40
+            path.write_bytes(_encode(broken))
+            plan["candidate_binding"] = {"path": str(path), "sha256": _hash(path.read_bytes()), "bytes": path.stat().st_size}
+            with self.assertRaises(MODULE.RuntimeBenchmarkAnalysisError):
+                MODULE._linux560_binding(plan, repo, commit)
+
     def test_native_timing_requires_exact_count_arithmetic_and_unique_summary(self) -> None:
         text = "Performed 25000 updates in 12500 ms\navg: 0.500 ms, min: 0.100 ms, max: 0.900 ms\n"
         self.assertEqual(MODULE._linux_timing(text)["average_milliseconds_per_tick"], 0.5)

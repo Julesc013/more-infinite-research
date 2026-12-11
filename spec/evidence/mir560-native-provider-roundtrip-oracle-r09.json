@@ -2,7 +2,7 @@
   "schema": 1,
   "kind": "MIR560PreparedProviderRoundtripOracleAdverseV1",
   "date": "2026-12-12",
-  "execution_commit": "3e92b31a2d7f40fcc30f998f468c8fcafd897778",
+  "execution_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
   "player_archive_sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
   "private_actor_version": "0.1.3",
   "source_result_sha256": "8CE4A76BD38A78C3F739FC79D23285484A2A430E5D48BF624E3CFFE7E769E436",

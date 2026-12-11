@@ -950,17 +950,24 @@ function Assert-ActiveFixtureSelection([string]$Kind,[object[]]$ProfileRows,[obj
   # Retain independent admission of the earlier, immutable fixture tuples below.
   $baseRows=@($ProfileRows|Where-Object {[string]$_.name-ceq$baseFixture-and[bool]$_.enabled})
   $mirVersion=[string]$MirRows[0].version
-  $newRepair=$Kind-ceq'repair-stress'-and(@($baseRows|Where-Object {[string]$_.version-cin@('0.1.1','0.2.5')}).Count-gt0-or$mirVersion-ceq'5.0.21059')
-  $newAgriculture=$Kind-ceq'agriculture-scale'-and(@($baseRows|Where-Object {[string]$_.version-ceq'0.1.6'}).Count-gt0-or$mirVersion-ceq'5.0.21059'-or@($ProfileRows|Where-Object {[bool]$_.enabled-and(([string]$_.name-ceq($baseFixture+'-arm-published')-and[string]$_.version-ceq'0.1.1')-or([string]$_.name-ceq($baseFixture+'-arm-candidate-defaults')-and[string]$_.version-ceq'0.1.5'))}).Count-gt0)
+  $newRepair=$Kind-ceq'repair-stress'-and(@($baseRows|Where-Object {[string]$_.version-cin@('0.1.1','0.2.5','0.2.6')}).Count-gt0-or$mirVersion-cin@('5.0.21059','5.0.21060'))
+  $activeAgricultureArms=@($ProfileRows|Where-Object {
+    if(-not[bool]$_.enabled){return $false}
+    $name=[string]$_.name
+    $version=[string]$_.version
+    ($name-ceq($baseFixture+'-arm-published')-and$version-ceq'0.1.1')-or
+      ($name-ceq($baseFixture+'-arm-candidate-defaults')-and$version-cin@('0.1.5','0.1.6'))
+  })
+  $newAgriculture=$Kind-ceq'agriculture-scale'-and(@($baseRows|Where-Object {[string]$_.version-ceq'0.1.6'}).Count-gt0-or$mirVersion-cin@('5.0.21059','5.0.21060')-or$activeAgricultureArms.Count-gt0)
   if($newRepair-or$newAgriculture){
-    Assert-Fixture ($mirVersion-cin@('4.7.21002','5.0.21059')) '559 active seed MIR role differs'
-    $expected=if($newRepair){if($mirVersion-ceq'4.7.21002'){'0.1.1'}else{'0.2.5'}}else{'0.1.6'}
-    Assert-Fixture ($baseRows.Count-eq1-and[string]$baseRows[0].version-ceq$expected) '559 active seed core differs'
+    Assert-Fixture ($mirVersion-cin@('4.7.21002','5.0.21059','5.0.21060')) 'active seed MIR role differs'
+    $expected=if($newRepair){if($mirVersion-ceq'4.7.21002'){'0.1.1'}elseif($mirVersion-ceq'5.0.21060'){'0.2.6'}else{'0.2.5'}}else{'0.1.6'}
+    Assert-Fixture ($baseRows.Count-eq1-and[string]$baseRows[0].version-ceq$expected) 'active seed core differs'
     if($newAgriculture){
       $armRows=@($ProfileRows|Where-Object {[bool]$_.enabled-and([string]$_.name).StartsWith($baseFixture+'-arm-',[StringComparison]::Ordinal)})
       $armName=if($mirVersion-ceq'4.7.21002'){$baseFixture+'-arm-published'}else{$baseFixture+'-arm-candidate-defaults'}
-      $armVersion=if($mirVersion-ceq'4.7.21002'){'0.1.1'}else{'0.1.5'}
-      Assert-Fixture ($armRows.Count-eq1-and[string]$armRows[0].name-ceq$armName-and[string]$armRows[0].version-ceq$armVersion) '559 active agriculture arm differs'
+      $armVersion=if($mirVersion-ceq'4.7.21002'){'0.1.1'}elseif($mirVersion-ceq'5.0.21060'){'0.1.6'}else{'0.1.5'}
+      Assert-Fixture ($armRows.Count-eq1-and[string]$armRows[0].name-ceq$armName-and[string]$armRows[0].version-ceq$armVersion) 'active agriculture arm differs'
       Assert-Fixture (@($ProfileRows|Where-Object {[bool]$_.enabled-and[string]$_.name-ceq($baseFixture+'-paired')-and[string]$_.version-ceq'0.1.0'}).Count-eq1) '559 active agriculture paired selector differs'
       $tierRows=@($ProfileRows|Where-Object {[bool]$_.enabled-and([string]$_.name).StartsWith($baseFixture+'-matched-tier-',[StringComparison]::Ordinal)})
       Assert-Fixture ($tierRows.Count-eq1-and[string]$tierRows[0].name-cin@(($baseFixture+'-matched-tier-1'),($baseFixture+'-matched-tier-32'),($baseFixture+'-matched-tier-128'))-and[string]$tierRows[0].version-ceq'0.1.0') '559 active agriculture tier differs'

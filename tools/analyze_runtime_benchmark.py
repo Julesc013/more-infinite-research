@@ -2005,7 +2005,30 @@ def _linux_observed_roster(text: str, profile: dict[str, Any]) -> list[str]:
     return expected
 
 
-def _linux_validate_plan(plan: dict[str, Any], prelaunch: bool = False) -> dict[str, Any]:
+def _linux_assert_fresh_profile(prior: dict[str, Any], actual: dict[str, Any], candidate_sha: str) -> None:
+    """Only the candidate version and its two versioned fixture identities may change."""
+    aliases = {
+        ("more-infinite-research", "5.0.21059"): "5.0.21060",
+        ("mir-fixture-mir5-repair-stress", "0.2.5"): "0.2.6",
+        ("mir-fixture-mir5-agriculture-scale-arm-candidate-defaults", "0.1.5"): "0.1.6",
+    }
+    expected_mods = [
+        {**mod, "version": aliases.get((mod["name"], mod["version"]), mod["version"])}
+        for mod in prior["mods"]
+    ]
+    _same_json(actual.get("mods"), expected_mods, "Linux fresh profile unchanged selection")
+    _same_json({k: v for k, v in actual.items() if k not in ("mods", "archive_sha256", "scope")},
+               {k: v for k, v in prior.items() if k not in ("mods", "archive_sha256", "scope")},
+               "Linux fresh profile unchanged settings/metadata")
+    archives = _mapping(actual.get("archive_sha256"), "Linux fresh archive pins")
+    for leaf, digest in prior["archive_sha256"].items():
+        if leaf == "more-infinite-research_5.0.21059.zip":
+            _expect_hash(archives.get("more-infinite-research_5.0.21060.zip"), candidate_sha, "Linux fresh candidate profile pin")
+        elif leaf not in ("mir-fixture-mir5-repair-stress_0.2.5.zip", "mir-fixture-mir5-agriculture-scale-arm-candidate-defaults_0.1.5.zip"):
+            _expect_hash(archives.get(leaf), digest, "Linux fresh unchanged archive pin")
+
+
+def _linux_validate_bound_plan(plan: dict[str, Any], prelaunch: bool, fresh: bool) -> dict[str, Any]:
     _same(plan.get("schema"), 1, "Linux plan schema")
     _same(plan.get("kind"), "MIR5ActiveRuntimeLinuxCampaignV1", "Linux plan kind")
     repo = Path(_string(plan.get("repo_root"), "Linux repository"))
@@ -2013,23 +2036,53 @@ def _linux_validate_plan(plan: dict[str, Any], prelaunch: bool = False) -> dict[
     if not repo.is_absolute() or repo.resolve() != repo or not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise RuntimeBenchmarkAnalysisError("Linux repository or runner commit differs")
     _same(_linux_git(repo, "rev-parse", "HEAD").decode().strip(), commit, "Linux actual runner commit")
-    _same(_linux_git(repo, "rev-parse", commit + ":source").decode().strip(), _LINUX559["tree"], "Linux runner player tree")
     candidate, published, engine = (_mapping(plan.get(name), "Linux " + name) for name in ("candidate", "published", "engine"))
+    fixture_commit = commit
+    binding = None
+    binding_path = None
+    if fresh:
+        _same(plan.get("cohort"), "frozen560-linux", "Linux fresh candidate cohort")
+        if "seed_adoption" in plan or "measurement_adoption" in plan:
+            raise RuntimeBenchmarkAnalysisError("Linux .60 fresh cohort cannot adopt .59 seeds or measurements")
+        binding, candidate, binding_path = _linux560_binding(plan, repo, commit)
+        fixture_commit = _string(binding.get("fixture_commit"), "Linux fixture commit")
+        _same_json(binding.get("published"), published, "Linux bound published")
+        _same_json(binding.get("engine"), engine, "Linux bound engine")
+        _same_json(plan.get("fixture_projections"), binding.get("fixture_projections"), "Linux bound projections")
+        _same_json(plan.get("profiles"), binding.get("profiles"), "Linux bound profiles")
+        identity = {**_LINUX559, "commit": candidate["commit"], "tree": candidate["source_tree"],
+                    "candidate": _sha256(candidate.get("sha256"), "Linux candidate hash"),
+                    "inventory": _sha256(candidate.get("inventory_sha256"), "Linux inventory hash")}
+    else:
+        identity = _LINUX559
+    _same(_linux_git(repo, "rev-parse", commit + ":source").decode().strip(), identity["tree"], "Linux runner player tree")
     for name, actual, expected in (
-        ("source commit", candidate.get("commit"), _LINUX559["commit"]), ("source tree", candidate.get("source_tree"), _LINUX559["tree"]),
-        ("candidate version", candidate.get("version"), "5.0.21059"), ("published version", published.get("version"), "4.7.21002"), ("engine version", engine.get("version"), "2.1.23"),
+        ("source commit", candidate.get("commit"), identity["commit"]), ("source tree", candidate.get("source_tree"), identity["tree"]),
+        ("candidate version", candidate.get("version"), "5.0.21060" if fresh else "5.0.21059"),
+        ("published version", published.get("version"), "4.7.21002"), ("engine version", engine.get("version"), "2.1.23"),
     ):
         _same(actual, expected, "Linux " + name)
-    _same(_linux_git(repo, "rev-parse", _LINUX559["commit"] + ":source").decode().strip(), _LINUX559["tree"], "Linux candidate committed tree")
+    _same(_linux_git(repo, "rev-parse", identity["commit"] + ":source").decode().strip(), identity["tree"], "Linux candidate committed tree")
     paths = {}
     for name, row in (("candidate", candidate), ("published", published), ("engine", engine)):
-        _expect_hash(row.get("sha256"), _LINUX559[name], name + " frozen bytes")
-        paths[name] = _verified_file(row.get("path"), _LINUX559[name], name)
+        _expect_hash(row.get("sha256"), identity[name], name + " frozen bytes")
+        paths[name] = _verified_file(row.get("path"), identity[name], name)
     if paths["engine"].resolve() != paths["engine"]:
         raise RuntimeBenchmarkAnalysisError("Linux exact engine path differs")
-    _expect_hash(candidate.get("inventory_sha256"), _LINUX559["inventory"], "Linux frozen release inventory")
-    inventory_path = _verified_file(candidate.get("inventory_path"), _LINUX559["inventory"], "Linux release inventory")
+    _expect_hash(candidate.get("inventory_sha256"), identity["inventory"], "Linux frozen release inventory")
+    inventory_path = _verified_file(candidate.get("inventory_path"), identity["inventory"], "Linux release inventory")
     paths["inventory"] = inventory_path
+    if fresh:
+        _same(_linux_ref(_mapping(binding.get("inventory"), "Linux binding inventory"), "Linux frozen inventory"), inventory_path, "Linux bound inventory path")
+        _expect_hash(binding["inventory"]["sha256"], identity["inventory"], "Linux bound inventory digest")
+        inventory_json, _ = _read_json(inventory_path, MAX_PLAN_BYTES, "Linux frozen inventory")
+        _same(inventory_json.get("kind"), "MIR5ReleaseAssetInventoryV1", "Linux inventory kind")
+        _same(inventory_json.get("source", {}).get("commit"), identity["commit"], "Linux inventory source commit")
+        _same(inventory_json.get("source", {}).get("source_tree"), identity["tree"], "Linux inventory source tree")
+        assets = [row for row in _array(inventory_json.get("assets"), "Linux inventory assets")
+                  if row.get("name") == paths["candidate"].name and row.get("target") == "f210"]
+        if len(assets) != 1 or assets[0].get("archive_sha256", "").upper() != identity["candidate"] or assets[0].get("bytes") != paths["candidate"].stat().st_size:
+            raise RuntimeBenchmarkAnalysisError("Linux inventory candidate asset differs")
     analyzer = repo / "tools/analyze_runtime_benchmark.py"
     _expect_hash(plan.get("analyzer_sha256"), hashlib.sha256(_linux_git(repo, "show", commit + ":tools/analyze_runtime_benchmark.py")).hexdigest().upper(), "Linux committed analyzer")
     _verified_file(str(analyzer), plan["analyzer_sha256"], "executed Linux analyzer")
@@ -2050,7 +2103,9 @@ def _linux_validate_plan(plan: dict[str, Any], prelaunch: bool = False) -> dict[
             source = _string(member.get("source"), "committed fixture source")
             if Path(relative).is_absolute() or ".." in Path(relative).parts or relative in files or not source.startswith("tests/fixtures/") or ".." in Path(source).parts:
                 raise RuntimeBenchmarkAnalysisError("Linux fixture member escaped or duplicated")
-            raw = _linux_git(repo, "show", commit + ":" + source)
+            raw = _linux_git(repo, "show", fixture_commit + ":" + source)
+            if fresh:
+                _expect_hash(member.get("raw_git_sha256"), hashlib.sha256(raw).hexdigest().upper(), "Linux bound raw Git pin")
             _verified_file(str(directory / relative), hashlib.sha256(raw).hexdigest().upper(), "projected fixture member", len(raw))
             files[relative] = raw
         if set(files) != {p.relative_to(directory).as_posix() for p in directory.rglob("*") if p.is_file()} or "info.json" not in files:
@@ -2072,7 +2127,7 @@ def _linux_validate_plan(plan: dict[str, Any], prelaunch: bool = False) -> dict[
     _same(len(lease_sources), 6, "Linux lease source count")
     for row in lease_sources:
         leaf = _string(row.get("file_name"), "Linux lease archive leaf")
-        expected = _LINUX559["candidate"] if leaf == paths["candidate"].name else fixtures[leaf][1] if leaf in fixtures else None
+        expected = identity["candidate"] if leaf == paths["candidate"].name else fixtures[leaf][1] if leaf in fixtures else None
         if expected is None:
             raise RuntimeBenchmarkAnalysisError("Linux unbound lease archive")
         _expect_hash(row.get("sha256"), expected, "Linux leased archive")
@@ -2088,14 +2143,22 @@ def _linux_validate_plan(plan: dict[str, Any], prelaunch: bool = False) -> dict[
     for row, active in zip(profile_rows, shape, strict=True):
         identifier = active["id"]
         relative = f"tests/profiles/runtime-frozen559-{identifier}-f210-2123-linux.json"
-        expected_path = repo / relative
-        _same(Path(row["profile_path"]), expected_path, "Linux committed profile path")
-        sha = hashlib.sha256(_linux_git(repo, "show", commit + ":" + relative)).hexdigest().upper()
-        _expect_hash(row.get("profile_sha256"), sha, "Linux committed profile SHA-256")
-        _verified_file(str(expected_path), sha, "Linux executed profile")
-        profile, _ = _read_json(expected_path, MAX_PLAN_BYTES, "Linux profile")
+        if fresh:
+            profile_ref = _mapping(row.get("profile"), "Linux bound profile")
+            expected_path = _linux_ref(profile_ref, "Linux bound profile")
+            sha = profile_ref["sha256"]
+            profile, _ = _read_json(expected_path, MAX_PLAN_BYTES, "Linux bound profile")
+            prior = json.loads(_linux_git(repo, "show", commit + ":" + relative))
+            _linux_assert_fresh_profile(prior, profile, identity["candidate"])
+        else:
+            expected_path = repo / relative
+            _same(Path(row["profile_path"]), expected_path, "Linux committed profile path")
+            sha = hashlib.sha256(_linux_git(repo, "show", commit + ":" + relative)).hexdigest().upper()
+            _expect_hash(row.get("profile_sha256"), sha, "Linux committed profile SHA-256")
+            _verified_file(str(expected_path), sha, "Linux executed profile")
+            profile, _ = _read_json(expected_path, MAX_PLAN_BYTES, "Linux profile")
         _same(profile.get("settings_mode"), "Defaults", "Linux matched default settings")
-        _same(profile["engine"], {"version": "2.1.23", "sha256": _LINUX559["engine"]}, "Linux profile engine")
+        _same(profile["engine"], {"version": "2.1.23", "sha256": identity["engine"]}, "Linux profile engine")
         external = {}
         fixture_dirs = []
         for mod in profile["mods"]:
@@ -2103,7 +2166,7 @@ def _linux_validate_plan(plan: dict[str, Any], prelaunch: bool = False) -> dict[
                 continue
             leaf = f'{mod["name"]}_{mod["version"]}.zip'
             if mod["name"] == "more-infinite-research":
-                expected = _LINUX559["published" if active["arm"] == "published" else "candidate"]
+                expected = identity["published" if active["arm"] == "published" else "candidate"]
                 _expect_hash(profile["archive_sha256"].get(leaf), expected, "Linux profile MIR")
                 external[leaf] = expected
             elif mod["name"].startswith("mir-fixture-"):
@@ -2177,7 +2240,9 @@ def _linux_validate_plan(plan: dict[str, Any], prelaunch: bool = False) -> dict[
         roots[run["id"]] = roles["data"]
     if peaks["home"] < control_peak + library_peak + lease_peak or peaks["external"] < data_peak:
         raise RuntimeBenchmarkAnalysisError("Linux aggregate allocation is smaller than the declared per-run peaks")
-    contract = {"repo": repo, "commit": commit, "files": paths, "profiles": profiles, "schedule": schedule, "ids": ids, "roots": roots, "lease": lease, "library": parents["library"]}
+    contract = {"repo": repo, "commit": commit, "files": paths, "profiles": profiles, "schedule": schedule, "ids": ids, "roots": roots, "lease": lease, "library": parents["library"], "identity": identity, "cohort": "frozen560-linux" if fresh else "frozen559-linux"}
+    if fresh:
+        contract["binding"] = {"path": binding_path, "sha256": plan["candidate_binding"]["sha256"]}
     if "seed_adoption" in plan:
         contract["seed_adoption"] = _linux_adopt_r01_seeds(plan["seed_adoption"], contract)
     if "measurement_adoption" in plan:
@@ -2187,17 +2252,54 @@ def _linux_validate_plan(plan: dict[str, Any], prelaunch: bool = False) -> dict[
     return contract
 
 
+def _linux560_binding(plan: dict[str, Any], repo: Path, commit: str) -> tuple[dict[str, Any], dict[str, Any], Path]:
+    """Validate the final-candidate record before a fresh .60 process exists."""
+    reference = _mapping(plan.get("candidate_binding"), "Linux .60 candidate binding reference")
+    binding_path = _linux_ref(reference, "Linux .60 candidate binding")
+    binding, _ = _read_json(binding_path, MAX_PLAN_BYTES, "Linux .60 candidate binding")
+    _same(binding.get("schema"), 1, "Linux .60 candidate binding schema")
+    _same(binding.get("kind"), "MIR5ActiveRuntimeCandidateBindingV1", "Linux .60 candidate binding kind")
+    _same(binding.get("status"), "frozen-inputs-not-executed", "Linux .60 candidate binding status")
+    _same(binding.get("cohort"), "frozen560-linux", "Linux .60 candidate binding cohort")
+    fixture_commit = _string(binding.get("fixture_commit"), "Linux .60 fixture commit")
+    if re.fullmatch(r"[0-9a-f]{40}", fixture_commit) is None:
+        raise RuntimeBenchmarkAnalysisError("Linux .60 fixture commit differs")
+    candidate = _mapping(plan.get("candidate"), "Linux .60 candidate")
+    _same_json(binding.get("candidate"), candidate, "Linux .60 binding candidate")
+    tree = _string(candidate.get("source_tree"), "Linux .60 candidate source tree")
+    _same(_linux_git(repo, "rev-parse", commit + ":source").decode().strip(), tree, "Linux .60 runner player tree")
+    _same(_linux_git(repo, "rev-parse", _string(candidate.get("commit"), "Linux .60 candidate commit") + ":source").decode().strip(), tree, "Linux .60 candidate committed tree")
+    _same(_linux_git(repo, "rev-parse", fixture_commit + ":source").decode().strip(), tree, "Linux .60 fixture/player tree")
+    return binding, candidate, binding_path
+
+
+def _linux_validate_plan559(plan: dict[str, Any], prelaunch: bool = False) -> dict[str, Any]:
+    return _linux_validate_bound_plan(plan, prelaunch, fresh=False)
+
+
+def _linux_validate_plan560(plan: dict[str, Any], prelaunch: bool = False) -> dict[str, Any]:
+    if "seed_adoption" in plan or "measurement_adoption" in plan:
+        raise RuntimeBenchmarkAnalysisError("Linux .60 fresh cohort cannot adopt .59 seeds or measurements")
+    return _linux_validate_bound_plan(plan, prelaunch, fresh=True)
+
+
+def _linux_validate_plan(plan: dict[str, Any], prelaunch: bool = False) -> dict[str, Any]:
+    if plan.get("cohort") == "frozen560-linux":
+        return _linux_validate_plan560(plan, prelaunch)
+    return _linux_validate_plan559(plan, prelaunch)
+
+
 def _linux_profile_ref(value: Any, expected: dict[str, Any]) -> None:
     reference = _mapping(value, "Linux observed profile")
     _same(Path(reference.get("path", "")), expected["path"], "Linux observed profile path")
     _expect_hash(reference.get("sha256"), expected["sha"], "Linux observed profile digest")
 
 
-def _linux_check_engine(row: Any, path: Path) -> None:
+def _linux_check_engine(row: Any, path: Path, identity: dict[str, Any] | None = None) -> None:
     engine = _mapping(row, "Linux observed engine")
     _same(engine.get("base_version"), "2.1.23", "Linux observed engine version")
     _same(Path(engine.get("path", "")), path, "Linux observed engine path")
-    _expect_hash(engine.get("sha256"), _LINUX559["engine"], "Linux observed engine SHA-256")
+    _expect_hash(engine.get("sha256"), (identity or _LINUX559)["engine"], "Linux observed engine SHA-256")
 
 
 def _linux_seed(row: dict[str, Any], root: Path, profile: dict[str, Any], contract: dict[str, Any]) -> dict[str, Any]:
@@ -2208,10 +2310,11 @@ def _linux_seed(row: dict[str, Any], root: Path, profile: dict[str, Any], contra
     _same(row.get("release_qualification"), False, "Linux seed release flag")
     _same(row.get("observation"), "native-active-save-preparation-only", "Linux separate physical seed preparation")
     _linux_profile_ref(row.get("profile"), profile)
-    _linux_check_engine(row.get("engine"), contract["files"]["engine"])
+    _linux_check_engine(row.get("engine"), contract["files"]["engine"], contract.get("identity"))
     _linux_roster(row.get("library_control_restoration"), profile["document"], profile["sha"], profile["external"], contract["files"]["engine"])
     active = profile["active"]
-    _expect_hash(row["mir_archive"]["sha256"], _LINUX559["published" if active["arm"] == "published" else "candidate"], "Linux seed MIR SHA-256")
+    identity = contract.get("identity", _LINUX559)
+    _expect_hash(row["mir_archive"]["sha256"], identity["published" if active["arm"] == "published" else "candidate"], "Linux seed MIR SHA-256")
     marker = row["active_preparation"]["marker"]
     log = Path(row["create"]["log"] if active["kind"] == "repair-stress" else row["active_preparation"]["log"])
     if not log.is_relative_to(root) or not log.is_file():
@@ -2530,7 +2633,7 @@ def _linux_adopt_r02_measurements(value: Any, contract: dict[str, Any]) -> dict[
     return {"bindings": bindings, "references": adoption, "began": began, "ended": ended, "measurements": measurements}
 
 
-def _linux_sample(row: dict[str, Any], identifier: str, expected: dict[str, Any], root: Path, profile: dict[str, Any], seed: dict[str, Any], plan_sha: str, engine: Path, library: Path) -> tuple[dict[str, float], int, datetime, datetime]:
+def _linux_sample(row: dict[str, Any], identifier: str, expected: dict[str, Any], root: Path, profile: dict[str, Any], seed: dict[str, Any], plan_sha: str, engine: Path, library: Path, identity: dict[str, Any] | None = None) -> tuple[dict[str, float], int, datetime, datetime]:
     _same(row.get("kind"), "MIR5ActiveRuntimeLinuxObservationV1", "Linux observation kind")
     _same(row.get("id"), identifier, "Linux observation id")
     _same(row.get("status"), "observed-not-performance-accepted", "Linux observation status")
@@ -2541,7 +2644,7 @@ def _linux_sample(row: dict[str, Any], identifier: str, expected: dict[str, Any]
     for name in ("performance_acceptance", "release_qualification"):
         _same(row.get(name), False, "Linux observation " + name)
     _linux_profile_ref(row.get("profile"), profile)
-    _linux_check_engine(row.get("engine"), engine)
+    _linux_check_engine(row.get("engine"), engine, identity)
     _same(row.get("archives"), profile["external"], "Linux actual external archives")
     _linux_roster(row.get("library_control_restoration"), profile["document"], profile["sha"], profile["external"], engine)
     _same(row.get("settings_mode"), "Defaults", "Linux default settings")
@@ -2610,12 +2713,14 @@ def _linux_sample(row: dict[str, Any], identifier: str, expected: dict[str, Any]
 
 def analyze_linux559(plan: dict[str, Any], plan_sha256: str, result: dict[str, Any], result_sha256: str) -> dict[str, Any]:
     contract = _linux_validate_plan(plan)
+    identity = contract.get("identity", _LINUX559)
+    cohort = contract.get("cohort", "frozen559-linux")
     _same(result.get("kind"), "MIR5ActiveRuntimeLinuxCampaignResultV1", "Linux campaign result kind")
     _same(result.get("status"), "observed-not-performance-accepted", "Linux complete campaign status")
     _expect_hash(result["campaign_plan"]["sha256"], plan_sha256, "Linux completed plan SHA-256")
     _linux_ref(result["campaign_plan"], "Linux retained plan")
     _same(result.get("source_head"), contract["commit"], "Linux executed runner commit")
-    _same(result.get("source_tree"), _LINUX559["tree"], "Linux executed player tree")
+    _same(result.get("source_tree"), identity["tree"], "Linux executed player tree")
     for key, leaf in (("controller", "tools/Invoke-ActiveRuntimeBenchmark.ps1"), ("analyzer", "tools/analyze_runtime_benchmark.py")):
         path = _linux_ref(result[key], "Linux executed " + key)
         _same(path, contract["repo"] / leaf, "Linux executed " + key + " path")
@@ -2686,7 +2791,7 @@ def analyze_linux559(plan: dict[str, Any], plan_sha256: str, result: dict[str, A
                 captures[identifier] = {"sha256": item["result"]["sha256"], "active_seed_sha256": seed["sha"]}
                 continue
             expected, short = _linux_expected_sample(contract, identifier)
-            metrics, pid, start, finish = _linux_sample(row, identifier, expected, root, contract["profiles"][short], seeds[short], plan_sha256, contract["files"]["engine"], contract["library"])
+            metrics, pid, start, finish = _linux_sample(row, identifier, expected, root, contract["profiles"][short], seeds[short], plan_sha256, contract["files"]["engine"], contract["library"], identity)
             if pid in pids or not last < start < finish < ended:
                 raise RuntimeBenchmarkAnalysisError("Linux native identity duplicated or timed process order overlaps")
             pids.add(pid)
@@ -2700,10 +2805,11 @@ def analyze_linux559(plan: dict[str, Any], plan_sha256: str, result: dict[str, A
             scored_rows[identifier] = metrics
     _same(len(pids), 76, "Linux actual pilots and scheduled child identities")
     pairs, comparisons, increments, all_within = _score_measurements(measurements, scored_rows, contract["schedule"])
+    revision = "560" if cohort == "frozen560-linux" else "559"
     return {
-        "schema": 1, "kind": "MIR5RuntimeBenchmarkActive559LinuxAnalysisV1", "status": "complete-predeclared-linux559-analysis",
+        "schema": 1, "kind": f"MIR5RuntimeBenchmarkActive{revision}LinuxAnalysisV1", "status": f"complete-predeclared-linux{revision}-analysis",
         "raw_plan": {"sha256": plan_sha256, "runner_commit": contract["commit"]}, "raw_result": {"sha256": result_sha256},
-        "identity": {"candidate_source": _LINUX559["commit"], "candidate_source_tree": _LINUX559["tree"], "engine": {"version": "2.1.23", "sha256": _LINUX559["engine"]}, "published_archive_sha256": _LINUX559["published"], "candidate_archive_sha256": _LINUX559["candidate"], "candidate_inventory_sha256": _LINUX559["inventory"]},
+        "identity": {"candidate_source": identity["commit"], "candidate_source_tree": identity["tree"], "engine": {"version": "2.1.23", "sha256": identity["engine"]}, "published_archive_sha256": identity["published"], "candidate_archive_sha256": identity["candidate"], "candidate_inventory_sha256": identity["inventory"]},
         "native_receipts": captures, **({"seed_adoption": adopted["references"]} if adopted else {}),
         **({"measurement_adoption": measured_adoption["references"]} if measured_adoption else {}), "schedule": contract["schedule"], "paired_block_differences": pairs, "comparisons": comparisons, "agriculture_128_minus_1": increments,
         "analysis_verdict": {"status": "within-predeclared-limits" if all_within else "outside-predeclared-limits", "time_rule": "candidate median <= published median + max(10 percent of published median, 0.25 ms/tick)", "memory_rule": "each candidate median <= published median + max(10 percent of published median, 64 MiB)"},

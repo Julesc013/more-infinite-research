@@ -360,20 +360,24 @@ if($summary.completed.Count-ne1-or$pids.Count-ne1){throw 'adverse attempt change
         add("repair-stress", "4.7.21002", "0.1.1")
         add("repair-stress", "5.0.21059", "0.2.5")
         add("repair-stress", "5.0.21059", "0.2.4", accepted=False)
+        add("repair-stress", "5.0.21060", "0.2.6")
+        add("repair-stress", "5.0.21060", "0.2.5", accepted=False)
         add("repair-stress", "5.0.21057", "0.2.5", accepted=False)
         add("repair-stress", "4.7.21002", "0.1.1", active=None, accepted=False)
         for tier in (1, 32, 128):
             add("agriculture-scale", "4.7.21002", "0.1.6", arm="0.1.1", tier=tier)
             add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.5", tier=tier)
+            add("agriculture-scale", "5.0.21060", "0.1.6", arm="0.1.6", tier=tier)
             add("agriculture-scale", "4.7.21002", "0.1.6", arm="0.1.0", tier=tier, accepted=False)
             add("agriculture-scale", "5.0.21059", "0.1.5", arm="0.1.5", tier=tier, accepted=False)
+            add("agriculture-scale", "5.0.21060", "0.1.6", arm="0.1.5", tier=tier, accepted=False)
         add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.4", tier=1, accepted=False)
         add("agriculture-scale", "4.7.21002", "0.1.5", arm="0.1.1", tier=1, accepted=False)
         add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.5", tier=1, active=None, accepted=False)
         add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.5", tier=2, accepted=False)
         add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.5", tier=1, accepted=False)
         cases[-1]["rows"] = [r for r in cases[-1]["rows"] if not r["name"].endswith("-paired")]
-        self.assertEqual(42, len(cases))
+        self.assertEqual(50, len(cases))
         script = r'''
 $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
 $tokens=$null; $errors=$null

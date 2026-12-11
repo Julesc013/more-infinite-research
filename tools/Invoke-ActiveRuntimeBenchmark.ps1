@@ -104,11 +104,58 @@ function Add-MIRActiveRuntimeAdoptedMeasurement($Adopted,$Summary,$Pids) {
   Assert-MIRActiveRuntime ($Pids.Add([int]$Adopted.pid)) 'duplicate adopted native process PID'
   $Summary.completed+=@($Adopted.item)
 }
+function Read-MIRActiveRuntime560Plan($Plan,$Reference,[string]$Repo,[object[]]$Schedule) {
+  Assert-MIRActiveRuntime (-not$Plan.Contains('seed_adoption')-and-not$Plan.Contains('measurement_adoption')) 'fresh .60 cohort cannot adopt .59 results'
+  Assert-MIRActiveRuntime ($Plan.cohort-ceq'frozen560-linux'-and$Plan.candidate.version-ceq'5.0.21060'-and$Plan.published.version-ceq'4.7.21002') 'fresh .60 cohort identity differs'
+  $bindingRef=Get-MIRActiveRuntimeFile $Plan.candidate_binding.path
+  Assert-MIRActiveRuntime ($bindingRef.sha256-ceq$Plan.candidate_binding.sha256-and$bindingRef.bytes-eq$Plan.candidate_binding.bytes) 'fresh .60 candidate binding differs'
+  $binding=Get-Content -LiteralPath $bindingRef.path -Raw|ConvertFrom-Json -AsHashtable
+  Assert-MIRActiveRuntime ($binding.schema-eq1-and$binding.kind-ceq'MIR5ActiveRuntimeCandidateBindingV1'-and$binding.status-ceq'frozen-inputs-not-executed'-and$binding.cohort-ceq'frozen560-linux') 'fresh .60 candidate binding identity differs'
+  Assert-MIRActiveRuntime (($binding.candidate|ConvertTo-Json -Compress)-ceq($Plan.candidate|ConvertTo-Json -Compress)-and($binding.published|ConvertTo-Json -Compress)-ceq($Plan.published|ConvertTo-Json -Compress)-and($binding.engine|ConvertTo-Json -Compress)-ceq($Plan.engine|ConvertTo-Json -Compress)) 'fresh .60 bound archive identity differs'
+  Assert-MIRActiveRuntime (($binding.profiles|ConvertTo-Json -Depth 12 -Compress)-ceq($Plan.profiles|ConvertTo-Json -Depth 12 -Compress)-and($binding.fixture_projections|ConvertTo-Json -Depth 20 -Compress)-ceq($Plan.fixture_projections|ConvertTo-Json -Depth 20 -Compress)) 'fresh .60 bound projection differs'
+  $profileIds=@('repair-published','repair-candidate')+@(foreach($tier in @(1,32,128)){foreach($arm in @('published','candidate-defaults')){"agriculture-$arm-$tier"}})
+  Assert-MIRActiveRuntime (@($Plan.profiles).Count-eq8)
+  $profiles=[ordered]@{}
+  foreach($id in $profileIds){
+    $row=@($Plan.profiles|Where-Object id -CEQ $id)
+    Assert-MIRActiveRuntime ($row.Count-eq1) "fresh .60 profile identity differs: $id"
+    $profile=Get-MIRActiveRuntimeFile $row[0].profile.path
+    Assert-MIRActiveRuntime ($profile.sha256-ceq$row[0].profile.sha256-and$profile.bytes-eq$row[0].profile.bytes) "fresh .60 profile hash differs: $id"
+    $selection=Get-Content -LiteralPath $profile.path -Raw|ConvertFrom-Json -AsHashtable
+    Assert-MIRActiveRuntime ($selection.settings_mode-ceq'Defaults'-and$selection.engine.version-ceq'2.1.23'-and$selection.engine.sha256-ceq$Plan.engine.sha256) "fresh .60 profile selection differs: $id"
+    $mir=@($selection.mods|Where-Object {$_.enabled-and$_.name-ceq'more-infinite-research'})
+    Assert-MIRActiveRuntime ($mir.Count-eq1-and$mir[0].version-ceq$(if($id.Contains('published')){'4.7.21002'}else{'5.0.21060'})) "fresh .60 selected MIR differs: $id"
+    $expected=@($selection.mods|Where-Object {$_.enabled-and$_.name.StartsWith('mir-fixture-',[StringComparison]::Ordinal)}|ForEach-Object {"$($_.name)@$($_.version)"}|Sort-Object)
+    $actual=@(foreach($source in $row[0].fixture_sources){$info=Get-Content -LiteralPath (Join-Path (Resolve-Path -LiteralPath $source).Path 'info.json') -Raw|ConvertFrom-Json -AsHashtable;"$($info.name)@$($info.version)"})
+    $actual=@($actual|Sort-Object)
+    Assert-MIRActiveRuntime (($actual-join'|')-ceq($expected-join'|')) "fresh .60 fixture source selection differs: $id"
+    $profiles[$id]=@{definition=$selection;profile=$profile;fixture_sources=@($row[0].fixture_sources)}
+  }
+  Assert-MIRActiveRuntimeRunOrder -ProfileIds $profileIds -Schedule $Schedule -Runs @($Plan.runs)
+  $runInputs=[ordered]@{};$roots=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+  foreach($run in $Plan.runs){
+    $storageRef=Get-MIRActiveRuntimeFile $run.storage_plan_path
+    Assert-MIRActiveRuntime ($storageRef.sha256-ceq$run.storage_plan_sha256-and$storageRef.bytes-le16KB) "fresh .60 storage plan identity differs: $($run.id)"
+    $storage=Get-Content -LiteralPath $storageRef.path -Raw|ConvertFrom-Json -AsHashtable
+    $data=@($storage.roots|Where-Object role -CEQ 'data');$control=@($storage.roots|Where-Object role -CEQ 'control')
+    Assert-MIRActiveRuntime ($data.Count-eq1-and$control.Count-eq1-and$control[0].path-ceq$run.control_root) 'fresh .60 storage roles differ'
+    foreach($path in @($run.control_root,$data[0].path)){
+      $full=[IO.Path]::GetFullPath($path).TrimEnd([IO.Path]::DirectorySeparatorChar)
+      Assert-MIRActiveRuntime ([IO.Path]::IsPathFullyQualified($path)-and$full-ceq$path-and(-not(Test-Path -LiteralPath $path)-or@(Get-ChildItem -LiteralPath $path -Force).Count-eq0)-and$roots.Add($full)) 'fresh .60 output root differs'
+    }
+    $runInputs[$run.id]=@{id=$run.id;control_root=$run.control_root;data_root=$data[0].path;storage_plan_path=$storageRef.path;storage_plan_sha256=$storageRef.sha256}
+  }
+  $lease=$Plan.archive_lease
+  Assert-MIRActiveRuntime (@($lease.sources).Count-eq6-and@($lease.sources|Where-Object {$_.file_name-ceq([IO.Path]::GetFileName($Plan.candidate.path))}).Count-eq1) 'fresh .60 archive lease differs'
+  foreach($source in $lease.sources){$ref=Get-MIRActiveRuntimeFile $source.source_path;Assert-MIRActiveRuntime ($ref.sha256-ceq$source.sha256-and$ref.path-ceq(Join-Path $lease.root $source.file_name)) 'fresh .60 lease source differs'}
+  [ordered]@{plan=$Plan;reference=$Reference;profiles=$profiles;run_inputs=$runInputs;profile_ids=$profileIds}
+}
 function Read-MIRActiveRuntimePlan([string]$Path,[string]$Sha256,[string]$Repo,[object[]]$Schedule) {
   $reference=Get-MIRActiveRuntimeFile $Path
   Assert-MIRActiveRuntime ($reference.sha256-ceq$Sha256.ToUpperInvariant()-and$reference.bytes-le256KB) 'campaign plan identity differs'
   $plan=Get-Content -LiteralPath $reference.path -Raw | ConvertFrom-Json -AsHashtable
   Assert-MIRActiveRuntime ($plan.schema-eq1-and$plan.kind-ceq'MIR5ActiveRuntimeLinuxCampaignV1') 'campaign kind differs'
+  if($plan.cohort-ceq'frozen560-linux'){return Read-MIRActiveRuntime560Plan $plan $reference $Repo $Schedule}
   Assert-MIRActiveRuntime ($plan.candidate.commit-ceq'a54cf4ae8c6cf59f20b76ff87110fdff40deeaeb'-and$plan.candidate.source_tree-ceq'361e2ab77f0ee20071f4ac0e9e9c9dfd2b3deee4'-and$plan.candidate.version-ceq'5.0.21059'-and$plan.candidate.sha256-ceq'CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426') 'candidate freeze differs'
   Assert-MIRActiveRuntime ($plan.published.version-ceq'4.7.21002'-and$plan.published.sha256-ceq'A4BB8F47232C689B267EF434F557187A8795C47280FA464169DE917FB579517F'-and$plan.engine.version-ceq'2.1.23'-and$plan.engine.sha256-ceq'D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA') 'published/engine freeze differs'
   $profiles=[ordered]@{}
