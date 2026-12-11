@@ -137,7 +137,8 @@ function M.f200_direct_hop_candidate(declaration)
   local binding = type(declaration) == "table" and declaration.legacy_binding or nil
   local source = type(binding) == "table" and binding.source or nil
   local operation = type(binding) == "table" and binding.operation or nil
-  if type(declaration) == "table" and declaration.ownership_kind == "authored_generated"
+  if type(declaration) == "table" and not declaration.legacy_history_excluded
+      and declaration.ownership_kind == "authored_generated"
       and bounded_string(declaration.id) and bounded_string(declaration.cap_setting)
       and ((source == "generated-stream" and operation == "emit")
         or (source == "base-continuation" and operation == "emit_base_extension")) then

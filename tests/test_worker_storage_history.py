@@ -226,6 +226,40 @@ class WorkerStorageHistoryTests(unittest.TestCase):
           history.apply(plan);assert(storage.mir_worker_storage_route==plan)
         ''')
 
+    def test_generic_earlier_infinite_is_external_only_and_cold_loads_exactly(self):
+        self.lua.execute(r'''
+          local name="worker-robots-storage-3"
+          local external=history.generic_external({technology=name,level=3,predecessor="worker-robots-storage-2",
+            owned=false,finite={}}, {[name]="foreign-infinite"})
+          local plan=history.preflight(upgrade(nil),nil,nil,external)
+          assert(plan.recovery and storage.mir_worker_storage_route==nil)
+          history.apply(plan)
+          local saved=storage.mir_worker_storage_route
+          assert(saved.schema==2 and saved.kind=="route" and saved.current.kind=="external"
+            and saved.current.technology==name and saved.current.level==3 and saved.current.provider=="foreign-infinite")
+          for i=1,2 do history.on_load(nil,external);assert(storage.mir_worker_storage_route==saved) end
+          local repeat_plan=history.preflight(upgrade("5.0.21008"),nil,nil,external)
+          assert(repeat_plan.recovery and repeat_plan.state==saved and storage.mir_worker_storage_route==saved)
+          local canonical=history.generic_external({technology="worker-robots-storage-4",level=4,
+            predecessor="worker-robots-storage-3",owned=false,finite={}},
+            {["worker-robots-storage-4"]="foreign-infinite"})
+          assert(canonical.level==4 and canonical.provider=="foreign-infinite")
+        ''')
+
+    def test_generic_external_cannot_replace_an_existing_worker_route(self):
+        self.lua.execute(r'''
+          local name="worker-robots-storage-3"
+          local external=history.generic_external({technology=name,level=3,predecessor="worker-robots-storage-2",
+            owned=false,finite={}}, {[name]="foreign-infinite"})
+          local saved={schema=2,kind="route",current={kind="default"}}
+          storage.mir_worker_storage_route=saved
+          local writes=0
+          setmetatable(storage,{__newindex=function(_,key,value)writes=writes+1;rawset(storage,key,value)end})
+          local ok,message=pcall(history.preflight,upgrade("5.0.21008"),nil,nil,external)
+          assert(not ok and tostring(message):find("unprepared worker route changed",1,true))
+          assert(writes==0 and storage.mir_worker_storage_route==saved)
+        ''')
+
     def test_changed_endpoint_creator_ownership_and_removal_refuse_without_writes(self):
         self.lua.execute(r'''
           history.on_init(route(9));local saved=storage.mir_worker_storage_route

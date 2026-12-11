@@ -395,7 +395,8 @@ local _, fixed_native_credit_scalars = require("research.native_credit_definitio
   technologies, data.raw, values, require("platform.target"), native_credit_groups)
 native_adoption_patch = modern and require("research.native_adoption").plan(
   data.raw, native_owner_targets, withheld_native_owners, native_credit_groups, fixed_native_credit_scalars,
-  modern_selection.worker_storage, worker_default_available or nil, competing_retirements)
+  modern_selection.worker_storage, worker_default_available or nil, competing_retirements,
+  modern_selection.native_continuation_routes)
 if galore_sulfur_retired then
   if not native_adoption_patch then error("MIR Galore missing private admission facts", 0) end
   native_adoption_patch.galore_sulfur_retired = true

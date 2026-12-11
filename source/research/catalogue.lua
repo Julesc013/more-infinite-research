@@ -195,7 +195,8 @@ local function py_material_rows()
   return rows
 end
 
-local function static_rows(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage, worker_default_split)
+local function static_rows(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage,
+    worker_default_split, native_routes)
   runtime_private_credit_ids = copy(INTERNAL_CREDIT_IDS)
   local rows = {generated_row(GEAR_ID, "research_gears", "p[research_gears]",
     "technology-name.more-infinite-research.research_gears", "iron-gear-wheel")}
@@ -212,21 +213,41 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
   local selected
   if ordinary_profile or k2_base_profile or k2so_profile then
     selected = modern_catalogue.select(active_mods, nil, withheld_native_owners)
-    if finite_research_speed then
+    if native_routes ~= nil then
+      local retained, consumed = {}, {}
+      for _, continuation in ipairs(selected.continuations) do
+        local route = native_routes[continuation.family]
+        if route == nil then error("MIR missing selected continuation " .. continuation.family, 2) end
+        consumed[continuation.family] = true
+        if route.owned then
+          local old_identity = continuation.id == route.technology and continuation.predecessor == route.predecessor
+            or continuation.family == "research-speed" and finite_research_speed
+            or continuation.family == "worker-robots-storage" and worker_storage ~= nil
+              and worker_storage.finite[1].name == "worker-robots-storage-4"
+          continuation.id, continuation.level, continuation.predecessor = route.technology, route.level, route.predecessor
+          continuation.new_native_identity = not old_identity
+          retained[#retained + 1] = continuation
+        end
+      end
+      for family in pairs(native_routes) do
+        if not consumed[family] then error("MIR unexpected selected continuation " .. family, 2) end
+      end
+      selected.continuations = retained
+    elseif finite_research_speed then
       for _, continuation in ipairs(selected.continuations) do
         if continuation.id == "research-speed-7" then
           require("compatibility.modern_catalogue.finite_research_speed").use_identity(continuation)
         end
       end
     end
-    if worker_storage ~= nil then
+    if native_routes == nil and worker_storage ~= nil then
       for _, continuation in ipairs(selected.continuations) do
         if continuation.family == "worker-robots-storage" then
           require("compatibility.worker_robot_storage").use_identity(continuation, worker_storage)
         end
       end
     end
-    if existing_technology_prototypes ~= nil then
+    if native_routes == nil and existing_technology_prototypes ~= nil then
       selected.continuations = modern_catalogue.omit_existing_continuations(
         selected.continuations, existing_technology_prototypes, worker_storage)
     end
@@ -270,7 +291,8 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
       native_order=continuation.order or "", setting="mir-enable-" .. continuation.setting_key,
       cap_setting="mir-max-level-" .. continuation.setting_key, settings=continuation_settings(continuation.setting_key),
       locale_key=locale_key(continuation.localised_name), ownership_kind="authored_generated",
-      legacy_binding=historical_binding(continuation.source, continuation.operation)}
+      legacy_binding=historical_binding(continuation.source, continuation.operation),
+      legacy_history_excluded=continuation.new_native_identity or nil}
     rows[#rows + 1] = row
     if worker_default_split and continuation.id == "worker-robots-storage-4" and worker_storage == nil then
       row.fixed_maximum = 4
@@ -339,8 +361,10 @@ local runtime_rows_withheld
 local runtime_rows_finite_research_speed
 local runtime_rows_worker_storage
 local runtime_rows_worker_default_split
+local runtime_rows_native_routes
 
-local function prepare_rows(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage, worker_default_split)
+local function prepare_rows(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage,
+    worker_default_split, native_routes)
   if worker_default_split ~= nil and type(worker_default_split) ~= "boolean" then
     error("MIR catalogue worker default split must be boolean", 3)
   end
@@ -352,23 +376,26 @@ local function prepare_rows(existing_technology_prototypes, withheld_native_owne
   if runtime_rows == nil or runtime_rows_source ~= existing_technology_prototypes
       or runtime_rows_withheld ~= withheld_native_owners
       or runtime_rows_finite_research_speed ~= finite_research_speed
-      or runtime_rows_worker_storage ~= worker_storage or runtime_rows_worker_default_split ~= worker_default_split then
+      or runtime_rows_worker_storage ~= worker_storage or runtime_rows_worker_default_split ~= worker_default_split
+      or runtime_rows_native_routes ~= native_routes then
     runtime_rows_source = existing_technology_prototypes
     runtime_rows_withheld = withheld_native_owners
     runtime_rows_finite_research_speed = finite_research_speed
     runtime_rows_worker_storage = worker_storage
     runtime_rows_worker_default_split = worker_default_split
-    runtime_rows = static_rows(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage, worker_default_split)
+    runtime_rows_native_routes = native_routes
+    runtime_rows = static_rows(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage,
+      worker_default_split, native_routes)
   end
   return runtime_rows
 end
 
-function M.prepare(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage, worker_default_split)
-  prepare_rows(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage, worker_default_split)
+function M.prepare(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage, worker_default_split, native_routes)
+  prepare_rows(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage, worker_default_split, native_routes)
 end
 
-function M.declared(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage, worker_default_split)
-  local rows = prepare_rows(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage, worker_default_split)
+function M.declared(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage, worker_default_split, native_routes)
+  local rows = prepare_rows(existing_technology_prototypes, withheld_native_owners, finite_research_speed, worker_storage, worker_default_split, native_routes)
   local out = {}
   for index = 1, #rows do out[index] = copy(rows[index]) end
   return out

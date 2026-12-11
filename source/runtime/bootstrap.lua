@@ -26,11 +26,14 @@ required_runtime_export(lifecycle, "caps", "preflight")
 local worker_storage_route_export
 local worker_default_split_export
 local finite_research_speed_provider_export
+local native_continuation_routes, native_continuation_creators
 local finite_research_speed, worker_robot_storage = false, false
 if target.id == "f200" or target.id == "f210" then
   worker_storage_route_export = required_runtime_export(catalogue, "catalogue", "worker_storage_route")
   worker_default_split_export = required_runtime_export(catalogue, "catalogue", "worker_default_split")
   finite_research_speed_provider_export = required_runtime_export(catalogue, "catalogue", "finite_research_speed_provider")
+  native_continuation_routes, native_continuation_creators =
+    required_runtime_export(catalogue, "catalogue", "native_continuation_routes")()
   finite_research_speed = require("runtime.finite_research_speed")
   worker_robot_storage = require("runtime.worker_robot_storage")
   for _, name in ipairs({"default_owner_completion_pending_tick", "default_owner_on_completion_tick",
@@ -45,6 +48,13 @@ local function worker_storage_route()
   return worker_storage_route_export()
 end
 local WORKER_DEFAULT_SPLIT = worker_robot_storage and worker_default_split_export() or false
+local WORKER_EXTERNAL
+if worker_robot_storage and not worker_storage_route() and native_continuation_routes then
+  local route = native_continuation_routes["worker-robots-storage"]
+  if route and not route.owned then
+    WORKER_EXTERNAL = worker_robot_storage.generic_external(route, native_continuation_creators)
+  end
+end
 local function worker_storage_mutating(event)
   return worker_robot_storage and worker_robot_storage.default_owner_mutating(event) or false
 end
@@ -373,8 +383,8 @@ local function on_init()
   local cap_plan = lifecycle.preflight(false)
   if worker_robot_storage then
     local route = worker_storage_route()
-    worker_robot_storage.on_init(route)
-    worker_robot_storage.default_owner_on_init(route, WORKER_DEFAULT_SPLIT)
+    worker_robot_storage.on_init(route, WORKER_EXTERNAL)
+    worker_robot_storage.default_owner_on_init(route, WORKER_DEFAULT_SPLIT, WORKER_EXTERNAL)
   end
   if finite_research_speed then finite_research_speed.on_init(finite_research_speed_provider()) end
   initialize_imersite()
@@ -416,7 +426,7 @@ local function on_configuration_changed(event)
   local worker_default_plan, prepared_recipes
   if worker_robot_storage then
     worker_default_plan, prepared_recipes = worker_robot_storage.default_owner_preflight(event, worker_route, WORKER_DEFAULT_SPLIT,
-      se_system_force_plan and se_system_force_plan.worker_storage_bonus)
+      se_system_force_plan and se_system_force_plan.worker_storage_bonus, WORKER_EXTERNAL)
   end
   local worker_provider_handover = worker_robot_storage
     and worker_robot_storage.default_owner_delegated(worker_default_plan)
@@ -424,7 +434,7 @@ local function on_configuration_changed(event)
   -- The default-owner plan authenticates and consumes this complete prepared
   -- witness. Do not issue a second legacy plan that could reinstall its quota.
   local worker_storage_plan = not worker_prepared_default and worker_robot_storage and worker_robot_storage.preflight(event, worker_route,
-    worker_provider_handover and worker_default_plan or nil)
+    worker_provider_handover and worker_default_plan or nil, WORKER_EXTERNAL)
   local worker_default_caps = lifecycle.preflight_worker_storage_split_caps(worker_default_plan)
   if (target.id == "f200" or target.id == "f210") and type(secretas) == "table"
       and ((secretas.old_version ~= nil) ~= (secretas.new_version ~= nil))
@@ -539,7 +549,7 @@ end
 
 local function on_load()
   if worker_robot_storage then
-    worker_robot_storage.on_load(worker_storage_route())
+    worker_robot_storage.on_load(worker_storage_route(), WORKER_EXTERNAL)
     worker_robot_storage.default_owner_on_load(WORKER_DEFAULT_SPLIT)
   end
   if finite_research_speed then finite_research_speed.on_load(finite_research_speed_provider()) end

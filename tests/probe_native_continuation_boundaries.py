@@ -11,26 +11,11 @@ from pathlib import Path
 import sys
 
 import test_historical_continuations as historical
-from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
+from generator_world import (FAMILIES, build_generator_world, lua_table, native_chain_rows, plain_lua,
+                             read_generator_fixture_inputs)
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Independent ordinary provider models. Their effects and economics are
-# synthetic inputs; they are not captures of actual provider archives.
-FAMILIES = {
-    "braking-force": (8, 650, 550, 60, [{"type": "train-braking-force-bonus", "modifier": .15}]),
-    "inserter-capacity-bonus": (8, 600, 400, 30, [
-        {"type": "inserter-stack-size-bonus", "modifier": 1},
-        {"type": "bulk-inserter-capacity-bonus", "modifier": 2},
-    ]),
-    "laser-shooting-speed": (8, 450, 350, 60, [{"type": "gun-speed", "ammo_category": "laser", "modifier": .5}]),
-    "research-speed": (7, 500, 500, 30, [{"type": "laboratory-speed", "modifier": .4}]),
-    "weapon-shooting-speed": (7, 600, 500, 60, [
-        {"type": "gun-speed", "ammo_category": "bullet", "modifier": .1},
-        {"type": "gun-speed", "ammo_category": "shotgun-shell", "modifier": .1},
-    ]),
-    "worker-robots-storage": (4, 450, 300, 60, [{"type": "worker-robot-storage", "modifier": 2}]),
-}
 SCENARIOS = (
     "baseline", "finite-at-slot", "preceding-range", "preceding-infinite",
     "infinite-at-slot", "earlier-merged", "disconnected", "interior-overlap",
@@ -38,25 +23,8 @@ SCENARIOS = (
 
 
 def input_rows(family, target, scenario):
-    start, last, previous, time, effects = FAMILIES[family]
-    prefix = family
-    effects = deepcopy(effects)
-    if family == "laser-shooting-speed" and target == "f100":
-        prefix = "laser-turret-speed"
-        effects[0]["ammo_category"] = "laser-turret"
-    if family == "inserter-capacity-bonus" and target in {"f100", "f110"}:
-        effects[1]["type"] = "stack-inserter-capacity-bonus"
-    rows = {}
-    for level in range(1, start):
-        name = f"{prefix}-{level}"
-        count = last if level == start - 1 else previous if level == start - 2 else level * 50
-        rows[name] = {
-            "type": "technology", "name": name, "upgrade": True,
-            "icon": "__base__/fake.png", "icon_size": 64,
-            "effects": deepcopy(effects),
-            "unit": {"count": count, "time": time, "ingredients": [["automation-science-pack", 1]]},
-            "prerequisites": [] if level == 1 else [f"{prefix}-{level - 1}"],
-        }
+    prefix, start, rows = native_chain_rows(family, target)
+    _, last, _, _, _ = FAMILIES[family]
     anchor = rows[f"{prefix}-{start - 1}"]
     if scenario in {"finite-at-slot", "infinite-at-slot"}:
         name = f"{prefix}-{start}"

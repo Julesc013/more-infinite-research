@@ -1,8 +1,9 @@
--- Construction for the exact historical base-continuation subsets. This
--- module follows only the selected target's compact named contract; it never
--- enumerates a prototype family or promotes a foreign continuation.
+-- Construction for the historical base-continuation subsets. The 1.0/1.1
+-- selectors use the shared native interval reader; earlier targets retain
+-- their compact exact contracts.
 local contracts = require("compatibility.historical_continuations")
 local cost = require("research.cost")
+local continuation_effects = require("research.continuation_effects")
 
 local M = {}
 
@@ -67,33 +68,43 @@ local function preflight_source(row, raw)
   if raw and raw.technology and raw.technology[row.id] ~= nil then
     error("MIR historical continuation identity is already owned: " .. row.id, 3)
   end
-  local predecessor, previous = raw_technology(raw, row.predecessor), raw_technology(raw, row.previous)
-  if predecessor.max_level == "infinite" then
-    error("MIR historical continuation refuses infinite predecessor " .. row.predecessor, 3)
-  end
-  if previous.max_level == "infinite" then
-    error("MIR historical continuation refuses infinite predecessor " .. row.previous, 3)
-  end
-  -- The full-state snapshots resolve finite levels, but the corresponding
-  -- base data-stage records omit max_level.  Admit that native default while
-  -- rejecting an explicit foreign or infinite replacement.
-  if not row.numeric then
-    fixed_boundary(predecessor, row.level - 1, row.id)
-    fixed_boundary(previous, row.level - 2, row.id)
-  end
-  local predecessor_unit, previous_unit = named_unit(predecessor, row.predecessor), named_unit(previous, row.previous)
-  if predecessor_unit.count ~= row.expected_predecessor_count
-      or previous_unit.count ~= row.expected_previous_count then
-    error("MIR historical continuation has unexpected source costs for " .. row.id, 3)
-  end
-  if predecessor.order ~= row.order then
-    error("MIR historical continuation has unexpected source order for " .. row.id, 3)
+  local predecessor = raw_technology(raw, row.predecessor)
+  local predecessor_unit, previous_unit
+  if row.inheritance then
+    -- Shared interval admission established the actual native boundary and
+    -- its two costs, including a terminal range. Keep the legacy constructor's
+    -- named presentation and publication checks for that detached row.
+    predecessor_unit = {count=row.inheritance.last_count, time=row.inheritance.research_time}
+    previous_unit = {count=row.inheritance.previous_count}
+    row.order = predecessor.order or row.order
+  else
+    local previous = raw_technology(raw, row.previous)
+    if predecessor.max_level == "infinite" then
+      error("MIR historical continuation refuses infinite predecessor " .. row.predecessor, 3)
+    end
+    if previous.max_level == "infinite" then
+      error("MIR historical continuation refuses infinite predecessor " .. row.previous, 3)
+    end
+    -- The full-state snapshots resolve finite levels, while the original
+    -- Base data records omit max_level on ordinary single levels.
+    if not row.numeric then
+      fixed_boundary(predecessor, row.level - 1, row.id)
+      fixed_boundary(previous, row.level - 2, row.id)
+    end
+    predecessor_unit, previous_unit = named_unit(predecessor, row.predecessor), named_unit(previous, row.previous)
+    if predecessor_unit.count ~= row.expected_predecessor_count
+        or previous_unit.count ~= row.expected_previous_count then
+      error("MIR historical continuation has unexpected source costs for " .. row.id, 3)
+    end
+    if predecessor.order ~= row.order then
+      error("MIR historical continuation has unexpected source order for " .. row.id, 3)
+    end
   end
   local has_icon = type(predecessor.icon) == "string" and predecessor.icon ~= ""
     or type(predecessor.icons) == "table" and #predecessor.icons > 0
   if not has_icon then error("MIR historical continuation has no source icon for " .. row.id, 3) end
   for _, name in ipairs(row.prerequisites) do raw_technology(raw, name) end
-  for _, ingredient in ipairs(row.science) do raw_science(raw, ingredient[1]) end
+  for _, ingredient in ipairs(row.ingredients or row.science) do raw_science(raw, ingredient[1]) end
   return predecessor, predecessor_unit, previous_unit
 end
 
@@ -125,17 +136,6 @@ local function formula(row, stream, predecessor_unit, previous_unit)
   return "1*(" .. cost.continuation(stream, row.level, predecessor_unit.count, previous_unit.count) .. ")"
 end
 
-local function effects(row, stream)
-  local out = {}
-  for index, authored in ipairs(row.effects) do
-    local modifier = stream.effect_percent * authored.scale
-    if not authored.absolute then modifier = modifier / 100 end
-    local effect = {type=authored.type, modifier=modifier}
-    if authored.ammo_category then effect.ammo_category = authored.ammo_category end
-    out[index] = effect
-  end
-  return out
-end
 
 local function ingredients(science)
   local out = {}
@@ -157,7 +157,7 @@ local function numeric_technology(row, raw)
   local predecessor = preflight_source(row, raw)
   local output = {
     type="technology", name=row.id, order=row.order, prerequisites=copy(row.prerequisites),
-    effects=effects(row, {effect_percent=4}),
+    effects=continuation_effects.build(row, {effect_percent=4}),
     unit={count=row.unit_count, time=row.research_time, ingredients=ingredients(row.science)},
   }
   -- F013/F014 contain no base continuation controls. Keep their observed
@@ -188,9 +188,9 @@ local function configured_technology(row, values, raw, contract)
   end
   local output = {
     type="technology", name=row.id, order=row.order, prerequisites=copy(row.prerequisites),
-    effects=effects(row, stream), level=row.level, upgrade=true, max_level=maximum,
+    effects=continuation_effects.build(row, stream), level=row.level, upgrade=true, max_level=maximum,
     unit={count_formula=formula(row, stream, predecessor_unit, previous_unit),
-      time=research_time, ingredients=ingredients(row.science)},
+      time=research_time, ingredients=ingredients(row.ingredients or row.science)},
   }
   if contract.hidden ~= nil then output.hidden = contract.hidden end
   if contract.visible_when_disabled ~= nil then output.visible_when_disabled = contract.visible_when_disabled end
@@ -199,9 +199,29 @@ local function configured_technology(row, values, raw, contract)
   return output
 end
 
-function M.technologies(target, values, raw)
+function M.technologies(target, values, raw, native_routes)
   local contract = contracts.for_target(target)
   local out = {}
+  if target == "f100" or target == "f110" then
+    local policy = require("compatibility.native_continuations")
+    local defaults = require("research.historical_direct_settings").resolve(target, {}).base_extensions
+    local inventory = policy.collect(contract.rows, raw)
+    for _, row in ipairs(contract.rows) do
+      local observed = policy.observe(row, inventory)
+      local route = policy.route(row, observed)
+      if route.owned then
+        if route.technology ~= row.id or route.predecessor ~= row.predecessor then
+          policy.adapt(row, observed, raw, helpers and helpers.evaluate_expression,
+            defaults[row.family].effect_percent, row.science)
+        end
+        out[#out + 1] = configured_technology(row, values, raw, contract)
+      else
+        policy.admit_infinite(row, route, observed.infinite.technology)
+      end
+      if native_routes ~= nil then native_routes[row.family] = route end
+    end
+    return out
+  end
   for _, row in ipairs(contract.rows) do
     out[#out + 1] = contract.numeric
       and numeric_technology(row, raw)

@@ -50,26 +50,8 @@ function M.weapon_continuation(row, raw)
   if type(last.effects) ~= "table" or #last.effects == 0 or #last.effects > 32 then
     error("MIR Muria weapon continuation requires bounded gun-speed effects", 2)
   end
-  local effects, categories = {}, {}
-  for _, effect in ipairs(last.effects) do
-    if type(effect) ~= "table" or effect.type ~= "gun-speed" or type(effect.ammo_category) ~= "string"
-        or effect.ammo_category == "" or categories[effect.ammo_category] or not positive(effect.modifier) then
-      error("MIR Muria weapon continuation has unsupported gun-speed effects", 2)
-    end
-    categories[effect.ammo_category] = true
-    effects[#effects + 1] = {type="gun-speed", ammo_category=effect.ammo_category, scale=effect.modifier / .4}
-  end
-  if not categories.bullet or not categories["shotgun-shell"] then
-    error("MIR Muria weapon continuation lacks native bullet/shotgun effects", 2)
-  end
-  -- Keep the already admitted named Ironclad/category additions if the finite
-  -- Muria tail does not carry them; never duplicate an existing category.
-  for _, effect in ipairs(row.effects) do
-    if effect.ammo_category and not categories[effect.ammo_category] then
-      effects[#effects + 1], categories[effect.ammo_category] = effect, true
-    end
-  end
-  row.effects = effects
+  require("compatibility.native_continuation_effects").gun_speed(row, last.effects, 40,
+    function(reason) error("MIR Muria weapon continuation " .. reason, 2) end)
 end
 
 return M

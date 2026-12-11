@@ -2,7 +2,7 @@
 -- identities and creators only. Changed same-name finite prototypes can discard
 -- levels/work before Lua; recovery therefore requires explicit pre-change custody.
 local M = {}
-local KEY, MIR = "mir_worker_storage_route", "more-infinite-research"
+local KEY, MIR, PREFIX = "mir_worker_storage_route", "more-infinite-research", "worker-robots-storage-"
 local engine_checkpoint = require("research.worker_storage_checkpoint")
 local native_queue = require("research.native_research_queue")
 local target = require("platform.target")
@@ -38,6 +38,20 @@ local function provider(value)
   return type(value) == "string" and value ~= "" and value ~= MIR
 end
 
+-- The generic continuation transport has already checked the data-stage
+-- interval against live prototype custody. It is not a worker finite route:
+-- an earlier infinite owns the family, and grants MIR no debit, handover or
+-- legacy authority.
+function M.generic_external(route, creators)
+  if route == nil then return nil end
+  if type(route) ~= "table" or route.owned ~= false or not integer(route.level)
+      or route.technology ~= PREFIX .. route.level or type(route.finite) ~= "table"
+      or #route.finite ~= 0 or type(creators) ~= "table" or not provider(creators[route.technology]) then
+    refuse("invalid generic external worker continuation")
+  end
+  return {technology=route.technology, level=route.level, provider=creators[route.technology]}
+end
+
 local function checked(value)
   if value == nil then return nil end
   if type(value) ~= "table" or value.schema ~= 1 or type(value.route) ~= "table" then
@@ -55,9 +69,12 @@ local function checked(value)
   end
   for key in pairs(route) do
     if key ~= "technology" and key ~= "level" and key ~= "predecessor" and key ~= "owned"
-        and key ~= "provider" and key ~= "finite" and key ~= "legacy_compatible" then
+        and key ~= "provider" and key ~= "finite" and key ~= "legacy_compatible" and key ~= "prior_boundary" then
       refuse("unknown saved continuation field", route)
     end
+  end
+  if route.prior_boundary ~= nil and (not integer(route.prior_boundary) or route.prior_boundary >= 4) then
+    refuse("invalid saved prior finite boundary", route)
   end
   if route.legacy_compatible ~= nil and type(route.legacy_compatible) ~= "boolean" then
     refuse("invalid legacy compatibility fact", route)
@@ -68,7 +85,7 @@ local function checked(value)
     count = count + 1
   end
   if count ~= #route.finite then refuse("sparse finite chain", route) end
-  local next_level, predecessor = 4, nil
+  local next_level, predecessor = route.prior_boundary or 4, nil
   for _, stage in ipairs(route.finite) do
     if type(stage) ~= "table" or stage.name ~= "worker-robots-storage-" .. next_level
         or not integer(stage.max_level) or stage.max_level < next_level or not provider(stage.provider) then
@@ -81,13 +98,19 @@ local function checked(value)
     end
     next_level, predecessor = stage.max_level + 1, stage.name
   end
+  if route.prior_boundary ~= nil and route.finite[1].max_level < 4 then
+    refuse("saved prior finite boundary does not cross worker level4", route)
+  end
+  if route.prior_boundary ~= nil and route.legacy_compatible == true then
+    refuse("saved prior finite boundary has no legacy compatibility proof", route)
+  end
   if next_level ~= route.level or predecessor ~= route.predecessor then refuse("invalid saved endpoint", route) end
   return route
 end
 
 local function copy(route)
   local out = {technology=route.technology, level=route.level, predecessor=route.predecessor,
-    owned=route.owned, provider=route.provider, finite={}}
+    owned=route.owned, provider=route.provider, prior_boundary=route.prior_boundary, finite={}}
   for index, stage in ipairs(route.finite) do
     out.finite[index] = {name=stage.name, max_level=stage.max_level, provider=stage.provider}
   end
@@ -96,7 +119,7 @@ end
 
 local function same(left, right)
   if left == nil or right == nil then return left == right end
-  for _, key in ipairs({"technology", "level", "predecessor", "owned", "provider"}) do
+  for _, key in ipairs({"technology", "level", "predecessor", "owned", "provider", "prior_boundary"}) do
     if left[key] ~= right[key] then return false end
   end
   if #left.finite ~= #right.finite then return false end
@@ -331,35 +354,48 @@ local function native_prototype(name)
   return prototypes.technology[name]
 end
 
-local function fact(route)
+local function fact(route, external)
+  if external ~= nil then
+    if route ~= nil or type(external) ~= "table" or not integer(external.level)
+        or external.technology ~= PREFIX .. external.level or not provider(external.provider) then
+      recover_error("invalid generic external worker continuation")
+    end
+    return {kind="external", technology=external.technology, level=external.level, provider=external.provider}
+  end
   if route ~= nil then checked({schema=1, route=route}); return {kind="finite", route=copy(route)} end
   local technology = native_prototype(recovery.canonical)
   if technology == nil then return {kind="absent"} end
   if technology.level == 4 and technology.max_level == 4294967295 then
     local owner = creator(recovery.canonical)
     if owner == MIR then return {kind="default"} end
-    if provider(owner) then return {kind="external", provider=owner} end
+    if provider(owner) then return {kind="external", technology=recovery.canonical, level=4, provider=owner} end
   end
   return nil
 end
 
 local function checked_fact(value)
   if type(value) ~= "table" then recover_error("missing explicit current route") end
-  fields(value, {kind=true, route=true, provider=true})
+  fields(value, {kind=true, route=true, provider=true, technology=true, level=true})
   if value.kind == "finite" then
     if value.provider ~= nil then recover_error("invalid finite route fields") end
     checked({schema=1, route=value.route})
   elseif value.kind == "external" then
-    if not provider(value.provider) or value.route ~= nil then recover_error("invalid external route") end
+    if not provider(value.provider) or value.route ~= nil
+        or value.technology == nil and value.level ~= nil
+        or value.technology ~= nil and (type(value.technology) ~= "string" or not integer(value.level)
+          or value.technology ~= PREFIX .. value.level) then recover_error("invalid external route") end
   elseif value.kind ~= "default" and value.kind ~= "absent" then recover_error("invalid explicit route kind")
-  elseif value.provider ~= nil or value.route ~= nil then recover_error("invalid default/absent route fields") end
+  elseif value.provider ~= nil or value.route ~= nil or value.technology ~= nil or value.level ~= nil then
+    recover_error("invalid default/absent route fields")
+  end
   return value
 end
 
 local function same_fact(left, right)
   if not left or not right or left.kind ~= right.kind then return false end
   if left.kind == "finite" then return same(left.route, right.route) end
-  return left.provider == right.provider
+  return left.provider == right.provider and (left.technology == nil or right.technology == nil
+    or left.technology == right.technology and left.level == right.level)
 end
 
 local function checked_state()
@@ -622,11 +658,11 @@ local function unchanged_unrecorded_secretas(event, route)
   return true
 end
 
-function M.preflight(event, route, owner_plan)
+function M.preflight(event, route, owner_plan, external)
   if owner_plan ~= nil then return delegated_provider_preflight(event, route, owner_plan) end
   local state = checked_state()
   if state and state.schema == 2 then
-    local current = fact(route)
+    local current = fact(route, external)
     if state.kind == "prepared" then
       local configuration = type(event) == "table" and type(event.mod_startup_settings_changed) == "boolean"
         and type(event.mod_changes) == "table"
@@ -647,6 +683,9 @@ function M.preflight(event, route, owner_plan)
       recover_error("unprepared worker route changed", route, event, state, current)
     end
     return {recovery=true, state=state, empty=empty_private()}
+  end
+  if state == nil and external ~= nil then
+    return {recovery=true, state={schema=2, kind="route", current=fact(nil, external)}, empty=empty_private()}
   end
   local plan
   if state == nil and unchanged_unrecorded_secretas(event or {}, route) then
@@ -689,19 +728,27 @@ function M.apply(plan)
   else legacy_apply(plan); reconnect(storage[KEY]) end
 end
 
-function M.on_init(route)
+function M.on_init(route, external)
   if storage[KEY] ~= nil then recover_error("unexpected initial worker history") end
   local empty = empty_private()
-  local current = fact(route)
+  local current = fact(route, external)
   if route then legacy_init(route)
   elseif current then storage[KEY] = {schema=2, kind="route", current=current} end
   for _, item in ipairs(empty) do item.technology.enabled, item.technology.visible_when_disabled = false, false end
   reconnect(storage[KEY])
 end
 
-function M.on_load()
+function M.on_load(route, external)
   -- No game access, force/prototype changes or changed-route decision here.
-  reconnect(checked_state())
+  local state = checked_state()
+  -- Ordinary finite-route comparison deliberately remains a configuration
+  -- event decision. A generic external has no MIR work to recover, so its
+  -- exact endpoint/provider marker is safe to check on a cold load.
+  if external ~= nil and state and state.schema == 2 and state.kind == "route"
+      and not same_fact(state.current, fact(route, external)) then
+    recover_error("worker continuation changed while loading", route, nil, state, fact(route, external))
+  end
+  reconnect(state)
 end
 
 function M.plan_prepared(plan) return plan and plan.recovery and plan.state and plan.state.kind == "prepared" or false end
@@ -3182,15 +3229,19 @@ local function apply_retired_gate_settlement(plan)
   return true
 end
 
-local function default_active(route, split_current)
+local function default_active(route, split_current, external)
   local state = owner_record()
+  if external ~= nil then
+    if state ~= nil then recover_error("generic external worker continuation cannot replace the native default owner") end
+    return false
+  end
   if not state and (split_current ~= true or route ~= nil) then return false end
   if split_current ~= true or route ~= nil then recover_error("native default owner provider/unavailable transition is not implemented") end
   return true
 end
 
-function M.default_owner_on_init(route, split_current)
-  if not default_active(route, split_current) then return false end
+function M.default_owner_on_init(route, split_current, external)
+  if not default_active(route, split_current, external) then return false end
   return M.apply_default_owner_transfer(M.plan_default_owner_transfer(nil, route, true))
 end
 
@@ -3212,11 +3263,15 @@ local function plan_py_recipe_preparation(saved, event)
   return {source=saved.native_credit_source, transfers=transfers, was_paused=saved.was_paused}
 end
 
-function M.default_owner_preflight(event, route, split_current, planned_bonus)
+function M.default_owner_preflight(event, route, split_current, planned_bonus, external)
   local owned = owner_record()
+  if external ~= nil then
+    if owned ~= nil then recover_error("generic external worker continuation cannot replace the native default owner") end
+    return nil
+  end
   local engine_saved = storage[engine_checkpoint.key]
   local prepared = not engine_saved and engine_checkpoint.read_legacy_preparation(event, target)
-  if (engine_saved or prepared) and not default_active(route, split_current) then
+  if (engine_saved or prepared) and not default_active(route, split_current, external) then
     if prepared and not owned and storage[KEY] == nil and storage[REMOVAL_KEY] == nil
         and type(prepared.native_credit_source) == "table"
         and engine_checkpoint.legacy_preparation_profile(prepared.source_mods) == "published472-py-coal" then
@@ -3238,7 +3293,7 @@ function M.default_owner_preflight(event, route, split_current, planned_bonus)
     provider_plans[plan] = {event=clone(plan.event)}
     return plan
   end
-  if not default_active(route, split_current) then return nil end
+  if not default_active(route, split_current, external) then return nil end
   return M.plan_default_owner_transfer(event, route, false,
     {configuration=true, worker_checkpoint_bonus=planned_bonus})
 end

@@ -17,8 +17,14 @@ function M.apply()
   local startup = type(current_settings) == "table" and current_settings.startup or nil
   local values = historical_settings.resolve(target.id, startup)
   local technologies = historical_direct.technologies(target.id, values, stage.raw)
-  local continuations = historical_continuations.technologies(target.id, values, stage.raw)
+  local routes = {}
+  local continuations = historical_continuations.technologies(target.id, values, stage.raw, routes)
   for index = 1, #continuations do technologies[#technologies + 1] = continuations[index] end
+  local weapon = routes["weapon-shooting-speed"]
+  if weapon and weapon.owned then
+    require("research.continuation_effects").apply_weapon_overlap(
+      weapon.technology, technologies, historical_direct.contract(target.id).emitted, values)
+  end
   require("research.science").apply_family(technologies, nil, {
     options=values.options, raw=stage.raw, target=target, mods=rawget(_G, "mods"), log=rawget(_G, "log"),
   })

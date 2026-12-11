@@ -47,6 +47,10 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
         group = case.lua.globals().data.raw["mod-data"]
         record = group[MOD_DATA] if group is not None else None
         metadata = data_fixture.plain(record.data) if record is not None else {"schema": 1, "owners": {}}
+        self.observed_finite_rows = {
+            stage["name"]: data_fixture.plain(case.lua.globals().data.raw.technology[stage["name"]])
+            for route in metadata.get("continuations", {}).values() for stage in route["finite"]
+        }
         return before, case.owner_rows(), metadata
 
     def runtime(self, owners, metadata, *, enabled=True, emitted_mir_rows=None):
@@ -103,10 +107,11 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
             technologies[name] = technology
         lua.globals().mir_created = lua_table(lua, {
             name: True for name in emitted})
+        lua.globals().native_finite = lua_table(lua, {name: True for name in self.observed_finite_rows})
         lua.execute('''
           function native_history(kind,name)
-            assert(kind=="technology" and mir_created[name],"unexpected creation-history query")
-            return {created="more-infinite-research"}
+            assert(kind=="technology" and (mir_created[name] or native_finite[name]),"unexpected creation-history query")
+            return {created=mir_created[name] and "more-infinite-research" or "base"}
           end
         ''')
         lua.globals().world = lua.globals().force(41, technologies, lua.table(), None, 0)
@@ -119,6 +124,14 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
         native_prototypes = lua.table()
         for name, technology in technologies.items():
             native_prototypes[name] = technology.prototype
+        for name, row in self.observed_finite_rows.items():
+            prototype = deepcopy(row)
+            level = int(name.rsplit("-", 1)[1])
+            prototype.setdefault("level", level)
+            prototype.setdefault("max_level", level)
+            prototype["prerequisites"] = {prerequisite: {"name": prerequisite}
+                                           for prerequisite in prototype.get("prerequisites", [])}
+            native_prototypes[name] = lua_table(lua, prototype)
         lua.globals().emitted_native_prototypes = native_prototypes
         lua.globals().native_data = lua_table(lua, {MOD_DATA: {"data": metadata}})
         return lua
@@ -159,10 +172,10 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
                 else:
                     lua.globals().world.technologies["recipe-prod-research_steel-1"] = None
                 if invalid in ("missing-history", "foreign-creator"):
-                    # Global loss now fails at the earlier worker split
-                    # custody boundary. The paid-only opponents above still
-                    # independently reach the original native-family guard.
-                    expected_refusal = "MIR worker default requires its authored native owner and first-level debit"
+                    # The transported continuation role now rejects global
+                    # creator loss before paid-family custody. The other
+                    # opponents still exercise the paid-family guard.
+                    expected_refusal = "MIR native continuation ownership changed"
                 with self.assertRaisesRegex(LuaError, expected_refusal):
                     self.boot(lua, 2)
                     lua.globals().handlers.init()
