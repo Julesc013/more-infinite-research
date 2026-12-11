@@ -22,7 +22,7 @@ Milestones 0–2 established the programme and qualified first stable. The exact
 
 | Train | Purpose | Release target |
 | --- | --- | --- |
-| 5.0.x foundation — bounded maintenance reopened | Retain accepted foundation and correct the named finite native continuation conflict, preserving saved rights. | [5.0.60 maintenance plan](implementation/mir5060-maintenance.md); .59 remains released stable until the exact corrected candidate passes. Preserve .58 as first stable. |
+| 5.0.x foundation — bounded maintenance reopened | Retain the accepted foundation and correct the shared native continuation interval and ownership mechanism across the six existing families, preserving saved rights. | [5.0.60 maintenance plan](implementation/mir5060-maintenance.md); keep .59 stable until qualified .60 receives the maintainer's GO and delivery. Preserve .58 as first stable. |
 | 5.1.x — after qualified .60 | One compatible platform: shared preservation, declarative families, public infinite-family API/SDK, selected wider interoperability and Library integration. | One integrated first stable minor, with maintenance patches as needed; [concrete first slice](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) reviewed and next, not yet implemented. |
 | Later 5.x | Maintain the platform and add independently justified capabilities. | No reserved 5.2, 5.3 or later thematic release. |
 
