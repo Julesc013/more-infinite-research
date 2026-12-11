@@ -509,17 +509,17 @@ class WorkerNativeOwnerDataTests(unittest.TestCase):
             self.assertIsNone(lua.globals().data.raw.technology["mir-worker-storage-prepared-paid-4"])
 
     def test_unavailable_default_contract_is_not_admitted_as_split(self):
-        _, lua = self.pipeline(rows=worker_pipeline.finite_chain(5),
-            before='data.raw.technology["worker-robots-storage-2"]=nil')
-        expected = expected_private_worker_row("automation-science-pack")
-        expected["prerequisites"] = []  # This scaffold serializes empty Lua arrays as lists.
-        self.assertEqual(expected, plain_lua(
-            lua.globals().data.raw.technology["mir-worker-storage-preservation-4"]))
-        lua.execute('''
-          assert(data.raw["mod-data"]["more-infinite-research-native-adoptions"].data.worker_default_split==nil)
-          assert(data.raw.technology["mir-worker-storage-default-4"]==nil)
-          assert(data.raw.technology["mir-worker-storage-head-4"]==nil)
-        ''')
+        # Removing level2 while retaining level3 is not an unavailable
+        # default-holder variation: it is an occupied, disconnected native
+        # namespace. The shared collector must refuse before publication.
+        worker_pipeline.LuaRuntime = LuaRuntime
+        case = worker_pipeline.WorkerStorageContinuationTests()
+        lua = case.stage(worker_pipeline.finite_chain(5))
+        lua.execute('data.raw.technology["worker-robots-storage-2"]=nil')
+        with self.assertRaisesRegex(Exception,
+                                    r"unconnected occupied identity worker-robots-storage-3"):
+            case.pipeline(lua)
+        lua.execute('assert(data.writes==0 and data.emitted==nil)')
 
     def test_science_policy_applies_to_tail_but_never_bookkeeping_gate(self):
         for target in ("f200", "f210"):
@@ -575,23 +575,33 @@ class WorkerNativeOwnerDataTests(unittest.TestCase):
         ''')
 
     def test_runtime_split_fact_cannot_admit_missing_or_foreign_identity(self):
+        expected = {
+            "missing": "MIR worker default requires its authored native owner and first-level debit",
+            "foreign": "MIR worker default requires its authored native owner and first-level debit",
+            "wrong-level": "MIR worker default requires its authored native owner and first-level debit",
+            "wrong-bound": "MIR worker default requires its authored native owner and first-level debit",
+            "missing-source": "MIR native continuation ownership changed for worker-robots-storage (worker-robots-storage-4)",
+            "foreign-source": "MIR native continuation ownership changed for worker-robots-storage (worker-robots-storage-4)",
+        }
         for mode in ("missing", "foreign", "wrong-level", "wrong-bound", "missing-source", "foreign-source"):
             with self.subTest(mode=mode):
                 case, lua = self.pipeline()
                 self.runtime_catalogue(case, lua)
                 lua.globals().mode = mode
+                lua.globals().expected_error = expected[mode]
                 lua.execute('''
                   local id="mir-worker-storage-default-4"
                   if mode=="missing"then native_prototypes[id]=nil
                   elseif mode=="wrong-level"then native_prototypes[id].level=5
                   elseif mode=="wrong-bound"then native_prototypes[id].max_level=5
                   elseif mode=="missing-source"then native_prototypes["worker-robots-storage-4"]=nil
-                  else prototypes.get_history=function(kind,name)
+                  else local prior=prototypes.get_history;prototypes.get_history=function(kind,name)
                     local foreign=mode=="foreign" and id or "worker-robots-storage-4"
-                    return {created=name==foreign and "foreign" or "more-infinite-research"}
+                    if name==foreign then return {created="foreign"} end
+                    return prior(kind,name)
                   end end
                   local ok,message=pcall(parse_worker_catalogue)
-                  assert(not ok and tostring(message):find("MIR worker default",1,true))
+                  assert(not ok and tostring(message)==expected_error,tostring(message))
                 ''')
 
 

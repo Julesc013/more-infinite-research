@@ -293,9 +293,10 @@ class BobAngelF200CombinedProfileTests(unittest.TestCase):
     def test_named_provider_selector_bypasses_only_the_recognized_legacy_constructors(self):
         lua = self.lua()
         active = lua.table_from(self.mods)
+        raw = lua_value(lua, deepcopy(self.context["raw"]))
         combined = lua.eval("function(mods) return require('compatibility.bob_angel_f200_combined_profile').select(mods) end")
         self.assertEqual(combined(active), "space-age-bobtech")
-        selection = plain(lua.eval("function(mods) return require('compatibility.modern_catalogue').select(mods, {}) end")(active))
+        selection = plain(lua.eval("function(mods, raw) return require('compatibility.modern_catalogue').select(mods, raw) end")(active, raw))
         self.assertEqual(selection["profile"], "bob-angel-space-age-bobtech-f200")
         self.assertFalse(selection["bob_angel"])
         self.assertFalse(selection["bob_warfare"])
@@ -328,13 +329,18 @@ class BobAngelF200CombinedProfileTests(unittest.TestCase):
 
         # The normal catalogue refuses the incomplete Space Age Bob Warfare
         # profile above. Stub only those independent legacy refusals long
-        # enough to observe the continuation filter: absent Bob Logistics
-        # must not suppress its two native-owned tails.
+        # enough to observe the continuation filter. Model Bob Logistics'
+        # data-stage absence as well as its missing active-mod entry: retaining
+        # its infinite inserter prototype here would correctly make the shared
+        # reader preserve that foreign owner rather than emit a duplicate.
+        missing_logistics_raw = deepcopy(self.context["raw"])
+        del missing_logistics_raw["technology"]["inserter-capacity-bonus-8"]
+        del missing_logistics_raw["technology"]["bob-infinite-worker-robots-storage-4"]
         lua.execute("package.loaded['compatibility.bob_angel_profile']={applies=function() return false end};"
                     "package.loaded['compatibility.bob_warfare_profile']={applies=function() return false end}")
         incomplete_continuations = {row["id"] for row in plain(lua.eval(
-            "function(mods) return require('compatibility.modern_catalogue').continuations(mods, {}) end"
-        )(lua.table_from(missing_logistics)))}
+            "function(mods, raw) return require('compatibility.modern_catalogue').continuations(mods, raw) end"
+        )(lua.table_from(missing_logistics), lua_value(lua, missing_logistics_raw)))}
         self.assertIn("inserter-capacity-bonus-8", incomplete_continuations)
         self.assertIn("worker-robots-storage-4", incomplete_continuations)
 

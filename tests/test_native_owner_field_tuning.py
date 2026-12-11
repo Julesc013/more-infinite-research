@@ -176,6 +176,16 @@ class NativeOwnerFieldTuningTests(unittest.TestCase):
                 case.pipeline()
                 metadata = data_fixture.plain(case.lua.globals().data.raw["mod-data"][cap_fixture.MOD_DATA].data)
                 harness = cap_fixture.NativeOwnerCapAdoptionTests()
+                # Control must receive every finite provider term selected by
+                # the same preceding data stage, not only MIR's paid rows.
+                # The runtime ownership reader verifies those finite terms
+                # before accepting the continuation transport.
+                harness.observed_finite_rows = {
+                    stage["name"]: data_fixture.plain(
+                        case.lua.globals().data.raw.technology[stage["name"]])
+                    for route in metadata.get("continuations", {}).values()
+                    for stage in route["finite"]
+                }
                 lua = harness.runtime(case.owner_rows(), metadata,
                                       emitted_mir_rows=harness.emitted_mir_technologies(case))
                 harness.boot(lua, 2)

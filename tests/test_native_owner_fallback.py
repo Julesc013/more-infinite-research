@@ -166,16 +166,35 @@ class NativeOwnerFallbackTests(unittest.TestCase):
                   prototypes={technology={},mod_data={}}
                   local private=data.raw["mod-data"]["more-infinite-research-native-adoptions"]
                   prototypes.mod_data[private.name]={data=private.data}
-                  -- The real data stage also emitted these MIR-owned rows.
-                  -- Carry their exact native initial bounds into control.
+                  -- Project the complete selected route from the same data
+                  -- stage: finite providers remain foreign, while the
+                  -- emitted successor carries MIR creation custody.
+                  local creators={}
+                  local function project(name,creator)
+                    local row=assert(data.raw.technology[name],"missing selected native prototype "..name)
+                    local prerequisites={}
+                    for _,prerequisite in ipairs(row.prerequisites or {}) do
+                      prerequisites[prerequisite]={name=prerequisite}
+                    end
+                    local level=row.level or tonumber(name:match("%-(%d+)$"))
+                    prototypes.technology[name]={level=level,
+                      max_level=row.max_level=="infinite"and 4294967295 or row.max_level or level,
+                      prerequisites=prerequisites}
+                    creators[name]=creator
+                  end
+                  local continuations=assert(private.data.continuations,"missing selected native continuation facts")
+                  for _,route in pairs(continuations) do
+                    for _,stage in ipairs(route.finite) do project(stage.name,"base") end
+                    project(route.technology,route.owned and "more-infinite-research" or "base")
+                  end
+                  -- The real data stage also emitted these MIR-owned worker
+                  -- split rows, which are outside a single continuation route.
                   for _,name in ipairs({"worker-robots-storage-4","mir-worker-storage-default-4","mir-worker-storage-head-4"}) do
-                    local row=assert(data.raw.technology[name],"missing emitted worker prototype")
-                    prototypes.technology[name]={level=row.level or tonumber(name:match("%-(%d+)$")),
-                      max_level=row.max_level=="infinite"and 4294967295 or row.max_level}
+                    project(name,"more-infinite-research")
                   end
                   prototypes.get_history=function(kind,name)
-                    assert(kind=="technology"and prototypes.technology[name],"unproved creation history")
-                    return{created="more-infinite-research"}
+                    assert(kind=="technology"and creators[name],"unproved creation history")
+                    return{created=creators[name]}
                   end
                   -- Factorio parses control in a fresh Lua state. The host
                   -- harness has already imported this module in settings.

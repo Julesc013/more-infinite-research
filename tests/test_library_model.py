@@ -1649,8 +1649,11 @@ class LibraryModelTests(unittest.TestCase):
             self.assertNotIn(forbidden, availability)
         self.assertIn('require("compatibility.modern_catalogue")', catalogue)
         for forbidden in ('require("research.generator")', 'require("research.modern")',
-                          'require("research.settings")', "data.raw", "game.", "storage."):
+                          'require("research.settings")', "data.raw"):
             self.assertNotIn(forbidden, catalogue)
+        # Match actual host-global identifiers, not pure local route names
+        # such as worker_storage.finite.
+        self.assertNotRegex(catalogue, r"(?<![\w_])(?:game|storage)\.")
 
 
 if __name__ == "__main__":
