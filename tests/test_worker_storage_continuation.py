@@ -478,6 +478,47 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         for name, expected in inputs.items():
             self.assertEqual(expected, plain_lua(lua.globals().data.raw.technology[name]))
 
+    def test_large_finite_range_reads_only_connected_prototypes_and_boundary_costs(self):
+        inputs = finite_chain()
+        stage = inputs["worker-robots-storage-4"]
+        stage["max_level"] = 1_000_003
+        del stage["unit"]["count"]
+        stage["unit"]["count_formula"] = "2*L"
+        lua = self.stage(inputs)
+        lua.execute('''
+          local technologies = data.raw.technology
+          local expected = {
+            ["worker-robots-storage-3"]=true, ["worker-robots-storage-4"]=true,
+            ["worker-robots-storage-1000004"]=true,
+          }
+          observed, evaluated = {}, {}
+          local index = setmetatable({}, {
+            __index = function(_, name)
+              assert(expected[name], "unexpected technology lookup " .. name)
+              observed[name] = true
+              return technologies[name]
+            end,
+            __pairs = function() error("enumerated all technologies") end,
+            __newindex = function() error("changed the provider index") end,
+          })
+          local function evaluate(formula, values)
+            assert(formula == "2*L" and values.L == values.l)
+            evaluated[#evaluated+1] = values.L
+            return 2 * values.L
+          end
+          local row = {}
+          route = require("compatibility.worker_robot_storage").adapt(row, {technology=index},
+            function() error("unexpected infinite owner") end, evaluate)
+          inheritance = row.inheritance
+        ''')
+        result = lua.globals()
+        self.assertEqual("worker-robots-storage-1000004", result.route.technology)
+        self.assertEqual(1, len(result.route.finite))
+        self.assertEqual({3, 4, 1_000_004}, {int(name.rsplit("-", 1)[1]) for name in result.observed})
+        self.assertCountEqual([1_000_003, 1_000_002], plain_lua(result.evaluated))
+        self.assertEqual((2_000_006, 2_000_004), (result.inheritance.last_count, result.inheritance.previous_count))
+        self.assertEqual(stage, plain_lua(result.data.raw.technology["worker-robots-storage-4"]))
+
     def test_foreign_infinite_after_finite_stages_is_retained_without_duplicate_bonus(self):
         inputs = finite_chain(6)
         inputs["worker-robots-storage-6"]["max_level"] = "infinite"
