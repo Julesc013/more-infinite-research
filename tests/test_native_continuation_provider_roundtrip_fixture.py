@@ -39,7 +39,7 @@ class NativeContinuationProviderRoundtripFixtureTests(unittest.TestCase):
     def test_metadata_and_data_stage_observe_both_real_identity_routes(self):
         info = json.loads((FIXTURE / "info.json").read_text(encoding="utf-8"))
         self.assertEqual(info["name"], "mir-fixture-native-continuation-provider-roundtrip")
-        self.assertEqual(info["version"], "0.1.3")
+        self.assertEqual(info["version"], "0.1.4")
         self.assertEqual(info["factorio_version"], "2.1")
         self.assertEqual(info["dependencies"], ["base >= 2.1.25", "more-infinite-research = 5.0.21060", "(?) factorioplus"])
         for provider in (False, True):
@@ -69,6 +69,27 @@ class NativeContinuationProviderRoundtripFixtureTests(unittest.TestCase):
                         "recipe-prod-research_character_crafting_speed-1", "mining_science", "force.add_research(direct)",
                         "game.server_save(\"mir5-native-complete\")", "on_load_read_only"):
             self.assertIn(literal, text)
+
+    def test_retained_frame_comparison_is_directional_for_a_new_provider_force(self):
+        source = (FIXTURE / "control.lua").read_text(encoding="utf-8")
+        self.assertEqual(source.count("same_retained(state.frame,frame(state))"), 2)
+        chunks = [source[source.index(first):source.index(last)] for first, last in (
+            ("local function close", "local function state_table"),
+            ("local function same(left,right)", "local function provider_present"),
+            ("local function same_retained", "local function mark"),
+        )]
+        lua = LuaRuntime(unpack_returned_tuples=True)
+        lua.execute("\n".join(chunks) + r'''
+          local function frame(index)
+            return {level=2,price=16,paid=4,bonus=.05,current={names={"mining","crafting"},progress=.25},
+              science={{consumed=12}},foreign={disabled=true,parked=.27},abandonment={index=index}}
+          end
+          local before,added,removed=frame(0),frame(5),frame(5)
+          assert(same_retained(before,added) and same_retained(added,removed))
+          assert(not same_retained(added,before),"a prior force may not disappear")
+          removed.current.progress=.24;assert(not same_retained(added,removed))
+          removed=frame(6);assert(not same_retained(added,removed),"a prior force may not be reindexed")
+        ''')
 
     def test_runner_witness_and_post_cold_rcon_preparation_are_strict(self):
         script = r'''
@@ -181,12 +202,12 @@ class NativeContinuationProviderRoundtripFixtureTests(unittest.TestCase):
             ]
             suffix = [
                 {"name": "mir-fixture-mir5-active-mods-observer", "version": "0.1.0", "enabled": True},
-                {"name": "mir-fixture-native-continuation-provider-roundtrip", "version": "0.1.3", "enabled": True},
+                {"name": "mir-fixture-native-continuation-provider-roundtrip", "version": "0.1.4", "enabled": True},
             ]
             archives = {
                 "more-infinite-research_5.0.21060.zip": "A" * 64,
                 "mir-fixture-mir5-active-mods-observer_0.1.0.zip": "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0",
-                "mir-fixture-native-continuation-provider-roundtrip_0.1.3.zip": "B" * 64,
+                "mir-fixture-native-continuation-provider-roundtrip_0.1.4.zip": "B" * 64,
             }
             provider_archives = {
                 "factorioplus_2.12.6.zip": "3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17",

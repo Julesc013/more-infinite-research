@@ -5,7 +5,9 @@ This is a host-only independent tuple/projection check, not a Factorio pass.
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -183,7 +185,7 @@ foreach($target in @('f100','f110','f200','f210')){
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
 $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_RUNNER,[ref]$tokens,[ref]$errors)
 if($errors.Count){throw 'runner parse failed'}
-foreach($name in @('Assert-Fixture','Get-StableAnchorSelection')){
+foreach($name in @('Assert-Fixture','Get-StableAnchorSelection','Test-StableAnchorRelativePath','Assert-StableAnchorSameActorProjection')){
  $node=@($ast.FindAll({param($n)$n-is[Management.Automation.Language.FunctionDefinitionAst]-and$n.Name-ceq$name},$true))
  if($node.Count-ne1){throw 'same-actor stable anchor function absent'}
  Invoke-Expression $node[0].Extent.Text
@@ -199,6 +201,14 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
   $input=if($successor){'protected.zip'}else{''};$inputSha=if($successor){'D'*64}else{''};$selectedHash=$p.archive_sha256['more-infinite-research_'+$mir+'.zip']
   $selection=Get-StableAnchorSelection $p $selectedHash $input $inputSha 1 $false
   if(-not $selection.same_actor -or $selection.mir-cne$mir -or $selection.fixture_version-cne$case.fixture_version -or $selection.engine_sha256-cne$case.engine_sha){throw 'wrong same-actor admission'}
+  $projected=Join-Path $env:MIR_TEST_REPO ('build/actor/'+$case.target)
+  $binding=[pscustomobject]@{source=$projected;sha256=$fixtureHash}
+  Assert-StableAnchorSameActorProjection -Repo $env:MIR_TEST_REPO -Fixture $binding -Selection $selection
+  $member=Join-Path $projected 'plan.lua';$body=[IO.File]::ReadAllBytes($member)
+  [IO.File]::AppendAllText($member,"`n-- changed projection")
+  $refused=$false;try{Assert-StableAnchorSameActorProjection -Repo $env:MIR_TEST_REPO -Fixture $binding -Selection $selection}catch{$refused=$_.Exception.Message.Contains('projected raw member differs')}
+  [IO.File]::WriteAllBytes($member,$body)
+  if(-not$refused){throw 'same-actor accepted changed raw projection'}
   $opponents=@('origin-hash','fixture-hash','engine-hash','same-actor','fixture-version','mir','archive','input')
   if($successor){$opponents+=@('candidate-hash')}
   foreach($opponent in $opponents){
@@ -220,9 +230,26 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
  }
 }
 '''
-        result = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", script],
-                                env=dict(os.environ, MIR_TEST_RUNNER=str(ROOT / "tools/Invoke-NativeFixture.ps1"),
-                                         MIR_TEST_SAME_ACTORS=json.dumps(cases)), text=True, capture_output=True)
+        with tempfile.TemporaryDirectory(prefix="mir-stable-anchor-projection-") as work:
+            repo = Path(work) / "repo"
+            canonical = repo / "tests/fixtures/stable-anchor-upgrade"
+            shutil.copytree(FIXTURE, canonical)
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "core.autocrlf", "false"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "fixture@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "MIR fixture"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "tests/fixtures/stable-anchor-upgrade"], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "exact fixture source"], check=True)
+            for case in cases:
+                target = case["target"]
+                projection = repo / "build/actor" / target
+                projection.mkdir(parents=True)
+                for name in ("info.json", "plan.lua", "control.lua", "settings-updates.lua", "data-final-fixes.lua"):
+                    parent = canonical / f"{target}-5960" if name in ("info.json", "plan.lua") else canonical
+                    shutil.copyfile(parent / name, projection / name)
+            result = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", script],
+                                    env=dict(os.environ, MIR_TEST_RUNNER=str(ROOT / "tools/Invoke-NativeFixture.ps1"),
+                                             MIR_TEST_REPO=str(repo), MIR_TEST_SAME_ACTORS=json.dumps(cases)), text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 

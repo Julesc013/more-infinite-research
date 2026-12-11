@@ -119,10 +119,10 @@ local function frame(state)
   return {route=route,level=direct.level,price=direct.research_unit_count,paid=paid,current=current,bonus=force.manual_mining_speed_modifier,science=mining_science(state,paid),abandonment=abandonment_frame(),
     foreign={disabled=foreign_direct.enabled==false,hidden=foreign_direct.visible_when_disabled==false,saved=saved(foreign_direct),queue=foreign_queue}}
 end
-local function same_retained(left,right)
-  return left.level==right.level and left.price==right.price and close(left.paid,right.paid) and close(left.bonus,right.bonus)
-    and same(left.current,right.current) and same(left.science,right.science) and same(left.foreign,right.foreign)
-    and (left.abandonment.index==0 or left.abandonment.index==right.abandonment.index)
+local function same_retained(before,after)
+  return before.level==after.level and before.price==after.price and close(before.paid,after.paid) and close(before.bonus,after.bonus)
+    and same(before.current,after.current) and same(before.science,after.science) and same(before.foreign,after.foreign)
+    and (before.abandonment.index==0 or before.abandonment.index==after.abandonment.index)
 end
 local function mark(stage,state)
   local value=frame(state)
@@ -166,7 +166,7 @@ script.on_configuration_changed(function(event)
   if next_route=="added" or next_route=="return" then check(changed and changed.old_version==nil and changed.new_version=="2.12.6","Factorio+ add event differs")
   else check(changed and changed.old_version=="2.12.6" and changed.new_version==nil,"Factorio+ removal event differs") end
   check(changes[MIR]==nil and changes[FIXTURE]==nil,"MIR or fixture identity changed during provider transition")
-  check(state.complete and same_retained(frame(state),state.frame),"provider transition changed retained state before observation")
+  check(state.complete and same_retained(state.frame,frame(state)),"provider transition changed retained state before observation")
   state.route=next_route;state.transition_pending=true;loaded,reported=false
 end)
 script.on_load(function() local state=get_state();loaded=state and state.complete or false;reported=false end)
@@ -179,7 +179,7 @@ script.on_event(defines.events.on_tick,function()
   local state=check(get_state(),"missing fixture state")
   if state.complete then
     if state.transition_pending then
-      check(same_retained(frame(state),state.frame),"provider transition changed retained state");state.frame=frame(state);state.transition_pending=false;save(state,"initial")
+      check(same_retained(state.frame,frame(state)),"provider transition changed retained state");state.frame=frame(state);state.transition_pending=false;save(state,"initial")
     elseif loaded and not reported then check(same(frame(state),state.frame),"cold read changed retained state");mark("reload",state);reported=true end
     return
   end

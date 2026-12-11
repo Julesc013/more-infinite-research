@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "kind": "MIR560PreparedProviderRoundtripOracleAdverseV1",
+  "date": "2026-12-12",
+  "execution_commit": "3e92b31a2d7f40fcc30f998f468c8fcafd897778",
+  "player_archive_sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
+  "private_actor_version": "0.1.3",
+  "source_result_sha256": "8CE4A76BD38A78C3F739FC79D23285484A2A430E5D48BF624E3CFFE7E769E436",
+  "added_result_sha256": "FC0418B4C7E60B3B7AF689BCBCA533C0887878F530D3E7FB9E851603ED0579D0",
+  "source_status": "passed-private-native-fixture",
+  "added_status": "failed-private-native-fixture",
+  "diagnostic": "provider transition changed retained state before observation",
+  "finding": "MIR's configuration, including generic and worker ownership and native credits, completed. The actor compared current versus previous in the wrong order: its directional new-force predicate admitted absent-to-present only when the previous frame was first. Correct both call sites and version the actor; keep the same player archive and repeat the full roundtrip. The failure is not a successful provider transition.",
+  "seal": {
+    "path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r09/adverse-mir560-provider-roundtrip-r09.zip",
+    "sha256": "E5B01051E627402FFBF6CA8A239A57638ED317B20446646E782687CADCF32766",
+    "bytes": 1970828,
+    "indexed_original_files": 123,
+    "distinct_archived_bodies": 105,
+    "canonical_references": 2
+  },
+  "observed_free_bytes_delta": {"home": 1601536, "evidence_volume": 20840448},
+  "removed_and_return_not_run": true,
+  "native_roundtrip_qualified": false
+}

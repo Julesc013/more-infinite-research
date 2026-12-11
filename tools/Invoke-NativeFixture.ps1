@@ -159,7 +159,7 @@ function Assert-StableAnchorSameActorProjection([string]$Repo,$Fixture,$Selectio
   Assert-Fixture ($LASTEXITCODE -eq 0 -and $head -cmatch '^[0-9a-f]{40}$') 'same-actor stable anchor revision is unavailable'
   foreach($name in $members.Keys){
     $expected=(Resolve-Path -LiteralPath $members[$name]).Path
-    $relative=[IO.Path]::GetRelativePath($root,$expected)
+    $relative=([IO.Path]::GetRelativePath($root,$expected)).Replace('\','/')
     $expectedBlob=(& git -C $root rev-parse ($head+':'+$relative)).Trim()
     $actualBlob=(& git hash-object --no-filters (Join-Path $source $name)).Trim()
     Assert-Fixture ($LASTEXITCODE -eq 0 -and $expectedBlob -cmatch '^[0-9a-f]{40}$' -and $actualBlob -ceq $expectedBlob) "same-actor stable anchor projected raw member differs: $name"
@@ -169,9 +169,9 @@ function Assert-StableAnchorSameActorProjection([string]$Repo,$Fixture,$Selectio
     [string]$info.factorio_version -ceq $Selection.line -and ((@($info.dependencies) -join "`n") -ceq (('base = '+$Selection.engine)+"`n(?) more-infinite-research"))) 'same-actor stable anchor projected metadata differs'
   $plan=Get-Content -LiteralPath (Join-Path $source 'plan.lua') -Raw
   foreach($literal in @(
-    'target="'+$Selection.target+'"','engine="'+$Selection.engine+'"','source_mir="'+$Selection.source_mir+'"',
-    'successor_mir="'+$Selection.successor_mir+'"','source_archive_sha256="'+$Selection.source_archive_sha256+'"',
-    'fixture="'+$Selection.fixture_name+'"','version="'+$Selection.fixture_version+'"','same_actor=true')){
+    ('target="'+$Selection.target+'"'),('engine="'+$Selection.engine+'"'),('source_mir="'+$Selection.source_mir+'"'),
+    ('successor_mir="'+$Selection.successor_mir+'"'),('source_archive_sha256="'+$Selection.source_archive_sha256+'"'),
+    ('fixture="'+$Selection.fixture_name+'"'),('version="'+$Selection.fixture_version+'"'),'same_actor=true')){
     Assert-Fixture ($plan.Contains($literal)) "same-actor stable anchor plan differs: $literal"
   }
 }
@@ -783,7 +783,7 @@ function Assert-NativeContinuationFamiliesWitness($Result,$Fixture,[string]$Stag
 function Get-NativeContinuationProviderRoundtripFixture([string]$Repo,[hashtable]$Profile,[object[]]$ProfileRows,[string[]]$Sources,
   [string]$EngineData,[string]$Engine,[string]$ExpectedMIRSha256,[string]$InputSave,[string]$InputSha) {
   $engineVersion='2.1.25';$engineSha='63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544'
-  $mirVersion='5.0.21060';$fixtureName='mir-fixture-native-continuation-provider-roundtrip';$fixtureVersion='0.1.3'
+  $mirVersion='5.0.21060';$fixtureName='mir-fixture-native-continuation-provider-roundtrip';$fixtureVersion='0.1.4'
   $stage=[string]$Profile.stage
   Assert-Fixture ($ExpectedMIRSha256 -cmatch '^[A-Fa-f0-9]{64}$' -and $Profile.schema -eq 1 -and
     [string]$Profile.kind -ceq 'native-continuation-provider-roundtrip' -and [string]$Profile.target -ceq 'f210' -and
