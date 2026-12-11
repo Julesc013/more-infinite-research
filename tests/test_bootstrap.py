@@ -134,6 +134,56 @@ class BootstrapTests(unittest.TestCase):
                   end
                 ''')
 
+    def test_current_continuation_history_preflights_before_writers_and_applies_last(self):
+        for mode in ("success", "refusal"):
+            with self.subTest(mode=mode):
+                self.setUp()
+                self.lua.globals().history_mode = mode
+                self.lua.execute(r'''
+                  install_modules(true,true,true,true)
+                  install_runtime(nil,{["space-age"]="2.1.23"})
+                  local route={marker="current-native-routes"};local creators={marker="creation-custody"}
+                  require("runtime.catalogue").native_continuation_routes=function()return route,creators end
+                  local cause={boundary="native-continuation-history"}
+                  local seen={}
+                  package.preload["runtime.native_continuation_history"]=function()
+                    return {
+                      on_init=function(r,c)assert(r==route and c==creators);seen.init=true end,
+                      on_load=function()seen.load=true end,
+                      is_prepared_family=function()return false end,
+                      prepared_families=function()return {}end,
+                      preflight=function(event,r,c)
+                        assert(event.marker=="continuation" and r==route and c==creators)
+                        assert(lifecycle_calls.configuration==nil and library_calls.configuration==nil
+                          and #configuration_order==0)
+                        seen.preflight=true
+                        if history_mode=="refusal"then error(cause)end
+                        return {marker="history-plan"}
+                      end,
+                      apply=function(plan)
+                        assert(plan.marker=="history-plan" and lifecycle_calls.configuration.marker=="continuation"
+                          and library_calls.configuration.marker=="continuation")
+                        seen.applied=true
+                      end,
+                      command_help="recovery administration",
+                      command=function(cmd, prepare)assert(type(prepare)=="function");seen.command=true end
+                    }
+                  end
+                  load_control()
+                  local ok,reason=pcall(handlers.configuration,{marker="continuation",mod_changes={}})
+                  assert(seen.preflight)
+                  if history_mode=="refusal"then
+                    assert(not ok and reason==cause and not seen.applied)
+                    assert(lifecycle_calls.configuration==nil and library_calls.configuration==nil and #configuration_order==0)
+                  else
+                    assert(ok,tostring(reason));assert(seen.applied)
+                    local command=commands.registered["mir-native-continuation-recovery"]
+                    assert(command and command.help=="recovery administration")
+                    command.callback({parameter="prepare weapon-shooting-speed"});assert(seen.command)
+                    handlers.load();assert(seen.load)
+                  end
+                ''')
+
     def test_cap_admission_preflight_failure_precedes_other_lifecycle_writers(self):
         for callback in ("init", "configuration"):
             with self.subTest(callback=callback):

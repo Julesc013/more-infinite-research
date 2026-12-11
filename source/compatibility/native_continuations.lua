@@ -37,7 +37,9 @@ function M.route(row, observed)
   local route = {technology=endpoint.id, level=endpoint.level, predecessor=endpoint.predecessor,
     owned=owner == nil, finite={}}
   for _, stage in ipairs(observed.stages) do
-    if stage.max ~= "infinite" and (stage == observed.terminal or stage.max >= row.level - 1) then
+    if stage.max ~= "infinite" then
+      -- Saved-route admission must see earlier occupied paid stages too:
+      -- a provider can change one while retaining the same terminal name.
       route.finite[#route.finite + 1] = {name=stage.name, max_level=stage.max}
     end
   end

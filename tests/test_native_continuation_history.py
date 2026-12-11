@@ -1,0 +1,457 @@
+"""Host controls for compact native-continuation history; not native save evidence."""
+import argparse
+from pathlib import Path
+import sys
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+WORLD = r'''
+  package.path=player_root.."/?.lua;"..player_root.."/?/init.lua";package.cpath=""
+  storage={}
+  script={active_mods={base="2.1.24",["more-infinite-research"]="5.0.21059"}}
+  local function effects(kind, modifier, category)
+    local row={type=kind,modifier=modifier};if category then row.ammo_category=category end;return {row}
+  end
+  local function prototype(name,level,maximum,kind,modifier,category,count)
+    return {name=name,level=level,max_level=maximum,research_unit_count=count or 100,
+      enabled=true,visible_when_disabled=true,hidden=false,ignore_tech_cost_multiplier=false,
+      research_unit_energy=60,research_unit_ingredients={{name="automation-science-pack",amount=1}},
+      effects=effects(kind,modifier,category),prerequisites={}}
+  end
+  local function technology(name,level)
+    return {name=name,level=level,researched=false,saved_progress=0,enabled=true,visible_when_disabled=true}
+  end
+  creators={
+    ["weapon-shooting-speed-6"]="base", ["weapon-shooting-speed-7"]="more-infinite-research",
+    ["research-speed-6"]="base", ["research-speed-7"]="more-infinite-research"}
+  prototypes={technology={
+    ["weapon-shooting-speed-6"]=prototype("weapon-shooting-speed-6",6,6,"gun-speed",.1,"bullet",600),
+    ["weapon-shooting-speed-7"]=prototype("weapon-shooting-speed-7",7,4294967295,"gun-speed",.1,"bullet",700),
+    ["research-speed-6"]=prototype("research-speed-6",6,6,"laboratory-speed",.1,nil,500),
+    ["research-speed-7"]=prototype("research-speed-7",7,4294967295,"laboratory-speed",.1,nil,600)}}
+  prototypes.technology["weapon-shooting-speed-7"].prerequisites["weapon-shooting-speed-6"]={name="weapon-shooting-speed-6"}
+  prototypes.technology["research-speed-7"].prerequisites["research-speed-6"]={name="research-speed-6"}
+  force={valid=true,index=1,name="player",research_queue={},current_research=nil,research_progress=0,
+    technologies={
+      ["weapon-shooting-speed-6"]=technology("weapon-shooting-speed-6",6),
+      ["weapon-shooting-speed-7"]=technology("weapon-shooting-speed-7",7),
+      ["research-speed-6"]=technology("research-speed-6",6),
+      ["research-speed-7"]=technology("research-speed-7",7)}}
+  game={tick=700,tick_paused=false,ticks_to_run=0,forces={[1]=force},technology_prototypes=prototypes.technology}
+  routes={
+    ["weapon-shooting-speed"]={technology="weapon-shooting-speed-7",level=7,predecessor="weapon-shooting-speed-6",owned=true,
+      finite={{name="weapon-shooting-speed-6",max_level=6}}},
+    ["research-speed"]={technology="research-speed-7",level=7,predecessor="research-speed-6",owned=true,
+      finite={{name="research-speed-6",max_level=6}}}}
+  history=require("runtime.native_continuation_history")
+
+  function configured(old, changed)
+    return {mod_startup_settings_changed=changed==true,mod_changes={
+      ["more-infinite-research"]={old_version=old,new_version=script.active_mods["more-infinite-research"]}}}
+  end
+
+  function shifted_weapon()
+    creators["weapon-shooting-speed-7"]="factorio-plus";creators["weapon-shooting-speed-8"]="more-infinite-research"
+    prototypes.technology["weapon-shooting-speed-7"]=prototype("weapon-shooting-speed-7",7,7,"gun-speed",.25,"bullet",710)
+    prototypes.technology["weapon-shooting-speed-8"]=prototype("weapon-shooting-speed-8",8,4294967295,"gun-speed",.25,"bullet",800)
+    prototypes.technology["weapon-shooting-speed-8"].prerequisites["weapon-shooting-speed-7"]={name="weapon-shooting-speed-7"}
+    force.technologies["weapon-shooting-speed-8"]=technology("weapon-shooting-speed-8",8)
+    return { ["weapon-shooting-speed"]={technology="weapon-shooting-speed-8",level=8,
+      predecessor="weapon-shooting-speed-7",owned=true,finite={{name="weapon-shooting-speed-7",max_level=7}}},
+      ["research-speed"]=routes["research-speed"]}
+  end
+'''
+
+
+class NativeContinuationHistoryTests(unittest.TestCase):
+    def setUp(self):
+        self.lua = LuaRuntime(unpack_returned_tuples=True)
+        self.lua.globals().player_root = (ROOT / "source").as_posix()
+        self.lua.execute(WORLD)
+
+    def test_initial_snapshot_accepts_exact_terms_and_cold_load_is_read_only(self):
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          local saved=storage[history.key]
+          assert(saved.kind=="current" and saved.snapshot.terms["weapon-shooting-speed-7"].count==700)
+          assert(saved.snapshot.terms["weapon-shooting-speed-7"].effects[1].ammo_category=="bullet")
+          for _=1,2 do history.on_load();assert(storage[history.key]==saved) end
+          assert(history.preflight(configured("5.0.21059"),routes,creators)==nil)
+        ''')
+
+    def test_legacy_global_binding_is_durable_when_storage_is_absent(self):
+        self.lua.execute(r'''
+          global=storage;storage=nil
+          history.on_init(routes,creators)
+          local saved=global[history.key]
+          assert(saved.kind=="current")
+          history.on_load();assert(global[history.key]==saved)
+        ''')
+
+    def test_changed_provider_terms_refuse_before_any_history_write(self):
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          local saved,writes=storage[history.key],0
+          setmetatable(storage,{__newindex=function(table,key,value)writes=writes+1;rawset(table,key,value)end})
+          prototypes.technology["weapon-shooting-speed-6"].effects[1].modifier=.2
+          local ok,message=pcall(history.preflight,configured("5.0.21059"),routes,creators)
+          assert(not ok and tostring(message):find("effect, science, or research cost changed",1,true))
+          assert(storage[history.key]==saved and writes==0)
+        ''')
+
+    def test_modern_optional_technology_flags_are_terms_when_the_engine_exposes_them(self):
+        self.lua.execute(r'''
+          local source=prototypes.technology["weapon-shooting-speed-7"]
+          source.enabled=true;source.visible_when_disabled=true;source.hidden=false;source.ignore_tech_cost_multiplier=false
+          history.on_init(routes,creators)
+          source.hidden=true
+          local ok,message=pcall(history.preflight,configured("5.0.21059"),routes,creators)
+          assert(not ok and tostring(message):find("effect, science, or research cost changed",1,true))
+        ''')
+
+    def test_earlier_paid_stage_terms_cannot_change_behind_the_same_terminal(self):
+        self.lua.execute(r'''
+          local shifted=shifted_weapon()
+          script.active_mods["factorio-plus"]="1.0.0"
+          local route=shifted["weapon-shooting-speed"]
+          local finite={}
+          for level=1,7 do
+            local name="weapon-shooting-speed-"..level
+            if not prototypes.technology[name] then
+              prototypes.technology[name]={name=name,level=level,max_level=level,
+                enabled=true,visible_when_disabled=true,hidden=false,
+                research_unit_count=100,research_unit_energy=60,
+                research_unit_ingredients={{name="automation-science-pack",amount=1}},
+                effects={{type="gun-speed",ammo_category="bullet",modifier=.1}},prerequisites={}}
+              force.technologies[name]={name=name,level=level,researched=false,saved_progress=0,
+                enabled=true,visible_when_disabled=true}
+              creators[name]=level==4 and "factorio-plus" or "base"
+            end
+            finite[level]={name=name,max_level=level}
+          end
+          route.finite=finite
+          history.on_init(shifted,creators)
+          local earlier=force.technologies["weapon-shooting-speed-4"]
+          earlier.researched=true;earlier.enabled=false
+          assert(history.preflight(configured("5.0.21059"),shifted,creators)==nil)
+          local prior=storage[history.key]
+          prototypes.technology["weapon-shooting-speed-4"].effects[1].modifier=.2
+          local ok,message=pcall(history.preflight,configured("5.0.21059"),shifted,creators)
+          assert(not ok and tostring(message):find("changed without an authenticated empty preparation",1,true))
+          assert(storage[history.key]==prior and earlier.researched and not earlier.enabled)
+        ''')
+
+    def test_preparation_uses_native_indexable_collections_not_plain_table_identity(self):
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          local actual_type=type
+          type=function(value)
+            if value==game.forces or value==force.technologies then return "userdata" end
+            return actual_type(value)
+          end
+          local plan=history.prepare(routes,creators,{"weapon-shooting-speed"})
+          assert(plan.kind=="prepared" and game.tick_paused)
+          history.cancel();assert(not game.tick_paused)
+          type=actual_type
+        ''')
+
+    def test_empty_foreign_provider_with_nondefault_flags_cannot_be_retired(self):
+        self.lua.execute(r'''
+          local old_prototype=prototypes.technology["weapon-shooting-speed-7"]
+          local shifted=shifted_weapon()
+          script.active_mods["factorio-plus"]="1.0.0"
+          history.on_init(shifted,creators)
+          local foreign=force.technologies["weapon-shooting-speed-7"]
+          foreign.enabled=false;foreign.visible_when_disabled=false
+          history.prepare(shifted,creators,{"weapon-shooting-speed"})
+          local original=storage[history.key]
+          -- Engine selection removes the foreign finite7 and public MIR8;
+          -- its nominal7 is again created by MIR. The old flags are rights,
+          -- even though the old technology never received a science unit.
+          prototypes.technology["weapon-shooting-speed-7"]=old_prototype
+          prototypes.technology["weapon-shooting-speed-8"]=nil
+          creators["weapon-shooting-speed-7"]="more-infinite-research"
+          creators["weapon-shooting-speed-8"]=nil
+          force.technologies["weapon-shooting-speed-8"]=nil
+          foreign.enabled=true;foreign.visible_when_disabled=true
+          script.active_mods["factorio-plus"]=nil
+          local event=configured("5.0.21059")
+          event.mod_changes["factorio-plus"]={old_version="1.0.0",new_version=nil}
+          local ok,message=pcall(history.preflight,event,routes,creators)
+          assert(not ok and tostring(message):find("non-default or unknown force flags",1,true),tostring(message))
+          assert(storage[history.key]==original and game.tick_paused)
+        ''')
+
+    def test_preparation_authenticates_empty_original_and_returns_only_prepared_family(self):
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          local prepared=history.prepare(routes,creators,{"weapon-shooting-speed"})
+          assert(game.tick_paused and prepared.prepared_families["weapon-shooting-speed"]
+            and not prepared.prepared_families["research-speed"])
+          local source=storage[history.key]
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local current=shifted_weapon()
+          local plan=history.preflight(configured("5.0.21059"),current,creators)
+          assert(plan.kind=="prepared" and plan.prepared_families["weapon-shooting-speed"])
+          assert(storage[history.key]==source)
+          history.apply(plan)
+          assert(storage[history.key].kind=="current" and storage[history.key].snapshot.routes["weapon-shooting-speed"].level==8
+            and game.tick_paused==false)
+        ''')
+
+    def test_cancel_restores_the_original_pause_and_does_not_claim_a_changed_family(self):
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          history.prepare(routes,creators,{"weapon-shooting-speed"})
+          assert(history.is_prepared_family("weapon-shooting-speed") and not history.is_prepared_family("research-speed"))
+          history.cancel()
+          assert(storage[history.key].kind=="current" and game.tick_paused==false
+            and not history.is_prepared_family("weapon-shooting-speed"))
+          assert(next(history.prepared_families({kind="held",prepared_families={"weapon-shooting-speed"}}))==nil)
+        ''')
+
+    def test_shared_recovery_command_authenticates_parses_and_catches_before_writing(self):
+        self.lua.execute(r'''
+          local messages={};local player={valid=true,admin=true,print=function(message)messages[#messages+1]=message end}
+          game.get_player=function(index)return index==1 and player or nil end
+          history.on_init(routes,creators)
+          assert(history.command({player_index=1,parameter="prepare weapon-shooting-speed, research-speed"},function(selected)
+            assert(#selected==2 and selected[1]=="weapon-shooting-speed" and selected[2]=="research-speed")
+            return history.prepare(routes,creators,selected)
+          end))
+          assert(game.tick_paused and history.is_prepared_family("weapon-shooting-speed"))
+          assert(history.command({player_index=1,parameter="cancel"},function()error("cancel must not prepare")end))
+          assert(not game.tick_paused and storage[history.key].kind=="current")
+          local saved=storage[history.key]
+          assert(not history.command({player_index=1,parameter="prepare weapon-shooting-speed"},function()error("adverse source")end))
+          assert(storage[history.key]==saved and messages[#messages]:find("refused",1,true))
+          player.admin=false
+          assert(not history.command({player_index=1,parameter="prepare"},function()error("untrusted caller")end))
+          assert(storage[history.key]==saved and messages[#messages]:find("administrator",1,true))
+        ''')
+
+    def test_preparation_preserves_completed_retained_finite_rows_and_rejects_drift_or_new_work(self):
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          local finite=force.technologies["weapon-shooting-speed-6"]
+          finite.researched=true;finite.level=6;finite.enabled=false;finite.visible_when_disabled=false
+          history.prepare(routes,creators,{"weapon-shooting-speed"})
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local current=shifted_weapon()
+          local plan=history.preflight(configured("5.0.21059"),current,creators)
+          assert(plan.kind=="prepared")
+        ''')
+        self.setUp()
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          local finite=force.technologies["weapon-shooting-speed-6"]
+          finite.researched=true;finite.level=6;finite.enabled=false;finite.visible_when_disabled=false
+          history.prepare(routes,creators,{"weapon-shooting-speed"})
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local current=shifted_weapon();finite.enabled=true
+          local ok,message=pcall(history.preflight,configured("5.0.21059"),current,creators)
+          assert(not ok and tostring(message):find("retained native continuation state changed",1,true))
+        ''')
+        self.setUp()
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          history.prepare(routes,creators,{"weapon-shooting-speed"})
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local current=shifted_weapon();force.technologies["weapon-shooting-speed-8"].level=9
+          local ok,message=pcall(history.preflight,configured("5.0.21059"),current,creators)
+          assert(not ok and tostring(message):find("has research or queued work",1,true))
+        ''')
+
+    def test_preparation_records_paid_old_rows_but_refuses_to_replace_them(self):
+        for case in ("level", "queued"):
+            with self.subTest(case=case):
+                self.lua = LuaRuntime(unpack_returned_tuples=True)
+                self.lua.globals().player_root = (ROOT / "source").as_posix()
+                self.lua.execute(WORLD)
+                if case == "level":
+                    self.lua.execute('force.technologies["weapon-shooting-speed-7"].level=8')
+                else:
+                    self.lua.execute(r'''
+                      force.research_queue={force.technologies["weapon-shooting-speed-7"]}
+                      force.current_research=force.technologies["weapon-shooting-speed-7"]
+                    ''')
+                self.lua.execute(r'''
+                  history.on_init(routes,creators)
+                  local prepared=history.prepare(routes,creators,{"weapon-shooting-speed"})
+                  assert(storage[history.key]==prepared.state and game.tick_paused)
+                  script.active_mods["more-infinite-research"]="5.0.21060"
+                  local current=shifted_weapon()
+                  local ok,message=pcall(history.preflight,configured("5.0.21059"),current,creators)
+                  assert(not ok and tostring(message):find("has research or queued work",1,true))
+                  assert(storage[history.key]==prepared.state)
+                ''')
+
+    def test_preparation_rejects_a_queue_or_clock_change_after_pause(self):
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          history.prepare(routes,creators,{"weapon-shooting-speed"})
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local current=shifted_weapon()
+          game.tick=701
+          local ok,message=pcall(history.preflight,configured("5.0.21059"),current,creators)
+          assert(not ok and tostring(message):find("was stepped",1,true))
+        ''')
+        self.setUp()
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          history.prepare(routes,creators,{"weapon-shooting-speed"})
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local current=shifted_weapon()
+          local other={name="unrelated",level=1,saved_progress=0}
+          force.research_queue={other};force.current_research=other
+          local ok,message=pcall(history.preflight,configured("5.0.21059"),current,creators)
+          assert(not ok and tostring(message):find("queue or progress changed",1,true))
+        ''')
+
+    def test_exact_5059_scope_is_adopted_once_but_shifted_scope_is_not(self):
+        self.lua.execute(r'''
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local plan=history.preflight(configured("5.0.21059"),routes,creators)
+          assert(plan.kind=="adopt" and storage[history.key]==nil)
+          history.apply(plan)
+          assert(storage[history.key].kind=="current")
+        ''')
+        self.setUp()
+        self.lua.execute(r'''
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          script.active_mods["factorio-plus"]="2.12.6"
+          local current=shifted_weapon()
+          local ok,message=pcall(history.preflight,configured("5.0.21059"),current,creators)
+          assert(not ok and tostring(message):find("previous native continuation route is unknown",1,true))
+        ''')
+
+    def test_first_marker_adoption_refuses_a_removed_unknown_provider(self):
+        self.lua.execute(r'''
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local event={mod_startup_settings_changed=false,mod_changes={
+            ["more-infinite-research"]={old_version="5.0.21059",new_version="5.0.21060"},
+            ["factorio-plus"]={old_version="2.12.6",new_version=nil}}}
+          local ok,message=pcall(history.preflight,event,routes,creators)
+          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(storage[history.key]==nil)
+        ''')
+
+    def test_reduced_routes_observe_actual_shifted_endpoint_and_finite_cap(self):
+        self.lua.execute(r'''
+          function install_reduced(id, shifted)
+            local rows=require("compatibility.historical_continuations").for_target(id).rows
+            prototypes.technology={};force.technologies={};force.research_queue={};force.current_research=nil;force.research_progress=0
+            local function technology_row(name,level)
+              return {name=name,level=level,researched=false,saved_progress=0,enabled=true,visible_when_disabled=true}
+            end
+            for _,row in ipairs(rows) do
+              local laser=row.id:match("^laser")
+              local category=laser and (id=="f100" and "laser-turret" or "laser") or row.family=="weapon-shooting-speed" and "bullet" or nil
+              local effect={type=laser and "gun-speed" or row.family=="research-speed" and "laboratory-speed" or "train-braking-force-bonus",modifier=.1}
+              if category then effect.ammo_category=category end
+              local prefix=assert(row.id:match("^(.*%-)%d+$"))
+              local endpoint=shifted and row.family=="weapon-shooting-speed" and row.level+1 or row.level
+              for level=1,endpoint do
+                local name=level==row.level and row.id or prefix..level
+                local maximum=level
+                if level==endpoint then maximum=12 end
+                local prerequisites={}
+                if level>1 then prerequisites[prefix..(level-1)]={name=prefix..(level-1)} end
+                local stage_effect=effect
+                if shifted and row.family=="weapon-shooting-speed" and level>=row.level then
+                  stage_effect={type="gun-speed",ammo_category="bullet",modifier=.25}
+                end
+                prototypes.technology[name]={name=name,level=level,max_level=maximum,research_unit_count=100,
+                  research_unit_energy=60,research_unit_ingredients={{name="automation-science-pack",amount=1}},
+                  effects={stage_effect},prerequisites=prerequisites}
+                force.technologies[name]=technology_row(name,level)
+              end
+            end
+          end
+          install_reduced("f110",true);script.active_mods["more-infinite-research"]="5.0.11060"
+          history.reduced_on_init("f110")
+          local route=storage[history.key].snapshot.routes["weapon-shooting-speed"]
+          assert(route.technology=="weapon-shooting-speed-8" and route.level==8
+            and route.predecessor=="weapon-shooting-speed-7")
+          assert(route.finite[#route.finite].name=="weapon-shooting-speed-7"
+            and route.finite[#route.finite].max_level==7)
+          assert(storage[history.key].snapshot.terms["weapon-shooting-speed-8"].max_level==12)
+          assert(history.reduced_preflight(configured("5.0.11060"),"f110")==nil)
+        ''')
+
+    def test_reduced_f100_marker_allows_only_the_canonical_f110_laser_rename(self):
+        self.lua.execute(r'''
+          -- `install_reduced` is intentionally a complete direct-prefix
+          -- model: the runtime reader must see every actual finite stage.
+          function install_reduced(id)
+            local rows=require("compatibility.historical_continuations").for_target(id).rows
+            prototypes.technology={};force.technologies={};force.research_queue={};force.current_research=nil;force.research_progress=0
+            local function technology_row(name,level)
+              return {name=name,level=level,researched=false,saved_progress=0,enabled=true,visible_when_disabled=true}
+            end
+            for _,row in ipairs(rows) do
+              local prefix=assert(row.id:match("^(.*%-)%d+$"))
+              local laser=row.id:match("^laser")
+              local category=laser and (id=="f100" and "laser-turret" or "laser") or row.family=="weapon-shooting-speed" and "bullet" or nil
+              local effect={type=laser and "gun-speed" or row.family=="research-speed" and "laboratory-speed" or "train-braking-force-bonus",modifier=.1}
+              if category then effect.ammo_category=category end
+              for level=1,row.level do
+                local name=level==row.level and row.id or prefix..level
+                local prerequisites={}
+                if level>1 then prerequisites[prefix..(level-1)]={name=prefix..(level-1)} end
+                prototypes.technology[name]={name=name,level=level,max_level=level==row.level and 12 or level,
+                  research_unit_count=100,research_unit_energy=60,
+                  research_unit_ingredients={{name="automation-science-pack",amount=1}},effects={effect},prerequisites=prerequisites}
+                force.technologies[name]=technology_row(name,level)
+              end
+            end
+          end
+          install_reduced("f100");script.active_mods["more-infinite-research"]="5.0.10059"
+          history.reduced_on_init("f100")
+          force.technologies["laser-turret-speed-8"].level=9;force.technologies["laser-turret-speed-8"].researched=true
+          install_reduced("f110");force.technologies["laser-shooting-speed-8"].level=9;force.technologies["laser-shooting-speed-8"].researched=true
+          script.active_mods["more-infinite-research"]="5.0.11060"
+          local plan=history.reduced_preflight({mod_startup_settings_changed=false,mod_changes={
+            ["more-infinite-research"]={old_version="5.0.10059",new_version="5.0.11060"}}},"f110")
+          assert(plan.kind=="reduced-canonical-laser")
+          history.apply(plan);assert(storage[history.key].snapshot.target=="f110")
+        ''')
+
+    def test_reduced_no_marker_refuses_provider_removal_from_a_5059_origin(self):
+        self.lua.execute(r'''
+          -- A small nominal surface is enough here: the point is that a
+          -- removed provider is never converted into a no-marker admission.
+          local rows=require("compatibility.historical_continuations").for_target("f110").rows
+          prototypes.technology={}
+          for _,row in ipairs(rows) do
+            local prefix=assert(row.id:match("^(.*%-)%d+$"))
+            for level=1,row.level do
+              local name=level==row.level and row.id or prefix..level
+              local prerequisites={}
+              if level>1 then prerequisites[prefix..(level-1)]={name=prefix..(level-1)} end
+              prototypes.technology[name]={name=name,level=level,max_level=level==row.level and 12 or level,
+                research_unit_count=100,research_unit_energy=60,research_unit_ingredients={{name="automation-science-pack",amount=1}},
+                effects={{type="train-braking-force-bonus",modifier=.1}},prerequisites=prerequisites}
+            end
+          end
+          script.active_mods["more-infinite-research"]="5.0.11060"
+          local event={mod_startup_settings_changed=false,mod_changes={
+            ["more-infinite-research"]={old_version="5.0.11059",new_version="5.0.11060"},
+            ["factorio-plus"]={old_version="2.12.6",new_version=nil}}}
+          local ok,message=pcall(history.reduced_preflight,event,"f110")
+          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(storage[history.key]==nil)
+        ''')
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lua-runtime-dir", type=Path, required=True)
+    args = parser.parse_args()
+    sys.path.insert(0, str(args.lua_runtime_dir.resolve(strict=True)))
+    from lupa.lua52 import LuaRuntime
+    raise SystemExit(not unittest.TextTestRunner(verbosity=2).run(
+        unittest.defaultTestLoader.loadTestsFromTestCase(NativeContinuationHistoryTests)).wasSuccessful())

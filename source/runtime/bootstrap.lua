@@ -26,7 +26,7 @@ required_runtime_export(lifecycle, "caps", "preflight")
 local worker_storage_route_export
 local worker_default_split_export
 local finite_research_speed_provider_export
-local native_continuation_routes, native_continuation_creators
+local native_continuation_routes, native_continuation_creators, continuation_history
 local finite_research_speed, worker_robot_storage = false, false
 if target.id == "f200" or target.id == "f210" then
   worker_storage_route_export = required_runtime_export(catalogue, "catalogue", "worker_storage_route")
@@ -34,6 +34,9 @@ if target.id == "f200" or target.id == "f210" then
   finite_research_speed_provider_export = required_runtime_export(catalogue, "catalogue", "finite_research_speed_provider")
   native_continuation_routes, native_continuation_creators =
     required_runtime_export(catalogue, "catalogue", "native_continuation_routes")()
+  if native_continuation_routes ~= nil then
+    continuation_history = require("runtime.native_continuation_history")
+  end
   finite_research_speed = require("runtime.finite_research_speed")
   worker_robot_storage = require("runtime.worker_robot_storage")
   for _, name in ipairs({"default_owner_completion_pending_tick", "default_owner_on_completion_tick",
@@ -369,6 +372,13 @@ local function add_command()
     commands.add_command("mir-diagnostics-export", {"mir-command.diagnostics-export"},
       function(command) diagnostics.export(command and command.player_index) end)
   end
+  if continuation_history then
+    commands.add_command("mir-native-continuation-recovery", continuation_history.command_help, function(command)
+      return continuation_history.command(command, function(selected)
+        return continuation_history.prepare(native_continuation_routes, native_continuation_creators, selected)
+      end)
+    end)
+  end
   if worker_robot_storage then
     commands.add_command("mir-worker-storage-recovery", worker_robot_storage.command_help, function(command)
       if worker_robot_storage.command(command, worker_storage_route()) then
@@ -381,6 +391,7 @@ end
 local function on_init()
   local native_credit_plan = native_credits and native_credits.preflight_family_transition(nil, true)
   local cap_plan = lifecycle.preflight(false)
+  if continuation_history then continuation_history.on_init(native_continuation_routes, native_continuation_creators) end
   if worker_robot_storage then
     local route = worker_storage_route()
     worker_robot_storage.on_init(route, WORKER_EXTERNAL)
@@ -415,6 +426,11 @@ local function discard_absent_competing_productivity_state()
 end
 
 local function on_configuration_changed(event)
+  -- Current route custody is descriptive; authorize any changed saved route
+  -- before lifecycle, worker, native credit, Library or cap state is written.
+  local continuation_plan = continuation_history
+    and continuation_history.preflight(event, native_continuation_routes, native_continuation_creators)
+  local continuation_prepared = continuation_history and continuation_history.prepared_families(continuation_plan) or {}
   local se_system_force_plan = se_system_force and se_system_force.preflight(event)
   local cap_plan = lifecycle.preflight(true)
   local changes = event and event.mod_changes
@@ -446,7 +462,8 @@ local function on_configuration_changed(event)
   end
   if target.id == "f210" and type(muria) == "table"
       and ((muria.old_version ~= nil) ~= (muria.new_version ~= nil))
-      and (mir == nil or mir.old_version ~= nil) then
+      and (mir == nil or mir.old_version ~= nil)
+      and not continuation_prepared["weapon-shooting-speed"] then
     -- Finite foreign7/8 and MIR's infinite7/9 have different earned-effect
     -- identities. After native prototype migration, old levels cannot be
     -- inferred safely. Refuse before MIR writes state; keep the original save.
@@ -454,15 +471,22 @@ local function on_configuration_changed(event)
   end
   if target.id == "f210" and type(electronic_locomotives) == "table"
       and ((electronic_locomotives.old_version ~= nil) ~= (electronic_locomotives.new_version ~= nil))
-      and (mir == nil or mir.old_version ~= nil) then
+      and (mir == nil or mir.old_version ~= nil)
+      and not continuation_prepared["braking-force"] then
     error("MIR cannot safely add or remove Electronic_Locomotives on an existing MIR save; restore the previous mod selection and original save", 2)
   end
   -- The first published-MIR4 preference transition has no durable old setting.
   -- This preflight must run before any lifecycle reconciler can write a level,
   -- ownership record, queue state, or disablement flag.
   local family_credit_plan
-  local finite_speed_plan = finite_research_speed
-    and finite_research_speed.preflight(event, finite_research_speed_provider())
+  local finite_speed_plan
+  if finite_research_speed then
+    if continuation_prepared["research-speed"] then
+      finite_speed_plan = finite_research_speed.preflight_prepared(finite_research_speed_provider())
+    else
+      finite_speed_plan = finite_research_speed.preflight(event, finite_research_speed_provider())
+    end
+  end
   if native_credits then
     native_credits.preflight_legacy_preference_transition(event, relevant_competing_provider_transition(event))
     local prepared_source, recipe_transfers
@@ -545,14 +569,19 @@ local function on_configuration_changed(event)
   if diagnostics then diagnostics.startup("MIR configuration change") end
   if prepared_recipes then game.tick_paused = prepared_recipes.was_paused end
   if family_credit_plan and family_credit_plan.fixed_removal then game.tick_paused = family_credit_plan.fixed_removal.was_paused end
+  if continuation_history then continuation_history.apply(continuation_plan) end
 end
 
 local function on_load()
+  if continuation_history then continuation_history.on_load() end
   if worker_robot_storage then
     worker_robot_storage.on_load(worker_storage_route(), WORKER_EXTERNAL)
     worker_robot_storage.default_owner_on_load(WORKER_DEFAULT_SPLIT)
   end
-  if finite_research_speed then finite_research_speed.on_load(finite_research_speed_provider()) end
+  if finite_research_speed and not (continuation_history
+      and continuation_history.is_prepared_family("research-speed")) then
+    finite_research_speed.on_load(finite_research_speed_provider())
+  end
   lifecycle.on_load()
   if native_credits then native_credits.on_load() end
   if native_gun_credits then native_gun_credits.on_load() end

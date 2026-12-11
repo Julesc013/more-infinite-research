@@ -39,7 +39,8 @@ function M.copy(value, families)
       local start = type(stage) == "table" and type(stage.name) == "string"
         and stage.name:sub(1, #prefix) == prefix and tonumber(stage.name:sub(#prefix + 1))
       if not integer(start) or getmetatable(stage) ~= nil or stage.name ~= prefix .. start or not integer(stage.max_level)
-          or stage.max_level < start or next_level ~= nil and start ~= next_level then
+          or stage.max_level < start or index == 1 and start ~= 1
+          or next_level ~= nil and start ~= next_level then
         fail(family, "invalid finite interval")
       end
       for key in pairs(stage) do
@@ -49,7 +50,7 @@ function M.copy(value, families)
       previous, next_level = stage.name, stage.max_level + 1
     end
     if route.predecessor ~= previous or next_level ~= nil and route.level ~= next_level
-        or route.owned and previous == nil then fail(family, "disconnected continuation") end
+        or previous == nil and (route.owned or route.level ~= 1) then fail(family, "disconnected continuation") end
     out[family] = {technology=route.technology, level=route.level, predecessor=previous,
       owned=route.owned, finite=finite}
   end

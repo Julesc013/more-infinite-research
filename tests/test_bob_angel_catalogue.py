@@ -139,7 +139,8 @@ class BobAngelCatalogueTests(unittest.TestCase):
             predecessor = f"{family}-{level - 1}"
             expected_routes[family] = {"technology": f"{family}-{level}", "level": level,
                 "predecessor": predecessor, "owned": True,
-                "finite": [{"name": predecessor, "max_level": level - 1}]}
+                "finite": [{"name": f"{family}-{native}", "max_level": native}
+                           for native in range(1, level)]}
         cls.expected_complete_data["mod-data"] = {"more-infinite-research-native-adoptions": {
             "type": "mod-data", "name": "more-infinite-research-native-adoptions",
             "data": {"schema": 2, "owners": {}, "withheld": {}, "credits": families,

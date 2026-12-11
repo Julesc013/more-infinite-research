@@ -129,6 +129,13 @@ class NativeOwnerCapAdoptionTests(unittest.TestCase):
             level = int(name.rsplit("-", 1)[1])
             prototype.setdefault("level", level)
             prototype.setdefault("max_level", level)
+            unit = prototype["unit"]
+            prototype["research_unit_count"] = unit.get("count")
+            prototype["research_unit_count_formula"] = unit.get("count_formula")
+            prototype["research_unit_energy"] = unit["time"] * 60
+            prototype["research_unit_ingredients"] = [
+                {"name": ingredient[0], "amount": ingredient[1]}
+                for ingredient in unit["ingredients"]]
             prototype["prerequisites"] = {prerequisite: {"name": prerequisite}
                                            for prerequisite in prototype.get("prerequisites", [])}
             native_prototypes[name] = lua_table(lua, prototype)

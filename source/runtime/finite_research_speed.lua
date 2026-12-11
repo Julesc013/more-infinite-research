@@ -122,8 +122,20 @@ function M.preflight(event, provider)
   return {schema=1,technology="research-speed-8",predecessor="research-speed-7",provider=provider}
 end
 
+-- The shared history controller has already authenticated a paused, empty
+-- changed research-speed route and the retained native work. Reconcile the
+-- old exact finite7 marker only at that admitted transition.
+function M.preflight_prepared(provider)
+  recorded()
+  return {prepared=true, value=provider and
+    {schema=1,technology="research-speed-8",predecessor="research-speed-7",provider=provider} or nil}
+end
+
 function M.apply(plan)
-  if plan ~= nil then storage[KEY] = plan end
+  if plan ~= nil then
+    if plan.prepared == true then storage[KEY] = plan.value
+    else storage[KEY] = plan end
+  end
 end
 
 function M.on_init(provider)
