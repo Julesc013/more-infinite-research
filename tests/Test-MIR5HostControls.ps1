@@ -216,6 +216,7 @@ $controls = @(
   [ordered]@{path='tests/test_f110_f200_runner.py';lua=$false},
   [ordered]@{path='tests/test_f100_f110_laser_runner.py';lua=$false},
   [ordered]@{path='tests/test_native_continuation_families_runner.py';lua=$false},
+  [ordered]@{path='tests/test_f200_braking_creator_cap_replay60_fixture.py';lua=$false},
   [ordered]@{path='tests/test_published_f100_forward_runner.py';lua=$false},
   [ordered]@{path='tests/test_native_fixture_modes.py';lua=$false},
   [ordered]@{path='tests/test_stable_anchor_upgrade.py';lua=$false},

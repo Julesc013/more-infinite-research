@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "kind": "MIRF200BrakingCreatorCapReplay60FixtureV1",
+  "candidate": {
+    "target": "f200",
+    "version": "5.0.20060"
+  },
+  "shared_members": {
+    "fixture_control.lua": "tests/fixtures/f200-braking-creator-cap/fixture_control.lua",
+    "fixture_data.lua": "tests/fixtures/f200-braking-creator-cap/fixture_data.lua"
+  },
+  "phases": [
+    {
+      "name": "mir-source",
+      "topology": "mir",
+      "stage": "source",
+      "cap": 0,
+      "version": "0.1.2",
+      "predecessor_version": null
+    },
+    {
+      "name": "mir-finite",
+      "topology": "mir",
+      "stage": "finite",
+      "cap": 10,
+      "version": "0.2.2",
+      "predecessor_version": "0.1.2"
+    },
+    {
+      "name": "mir-relaxed",
+      "topology": "mir",
+      "stage": "relaxed",
+      "cap": 0,
+      "version": "0.3.2",
+      "predecessor_version": "0.2.2"
+    },
+    {
+      "name": "foreign-source",
+      "topology": "foreign",
+      "stage": "source",
+      "cap": 0,
+      "version": "0.4.2",
+      "predecessor_version": null
+    },
+    {
+      "name": "foreign-finite",
+      "topology": "foreign",
+      "stage": "finite",
+      "cap": 10,
+      "version": "0.5.2",
+      "predecessor_version": "0.4.2"
+    },
+    {
+      "name": "foreign-relaxed",
+      "topology": "foreign",
+      "stage": "relaxed",
+      "cap": 0,
+      "version": "0.6.2",
+      "predecessor_version": "0.5.2"
+    }
+  ]
+}
