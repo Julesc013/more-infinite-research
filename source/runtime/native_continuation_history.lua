@@ -324,8 +324,10 @@ local function reduced_snapshot(target_id)
       finite[number] = {name=stage.name, max_level=stage.max}
     end
     local previous = observed.stages[#observed.stages - 1]
+    -- Reduced engines expose no creation-history API. The observed endpoint
+    -- conveys its interval and terms, not a positive MIR ownership right.
     routes[anchor.family] = {technology=endpoint.name, level=endpoint.start,
-      predecessor=previous and previous.name or nil, owned=previous ~= nil, finite=finite}
+      predecessor=previous and previous.name or nil, owned=false, finite=finite}
   end
   local snapshot, count = route_snapshot(routes, nil, false, true, true)
   if count ~= 6 then fail("incomplete reduced native continuation scope") end
@@ -577,6 +579,17 @@ local function empty_row(row, term, label)
   end
 end
 
+local function bound_only_change(before, after)
+  if before.max_level == after.max_level then return false end
+  for key, value in pairs(before) do
+    if key ~= "max_level" and not equal(value, after[key]) then return false end
+  end
+  for key in pairs(after) do
+    if key ~= "max_level" and before[key] == nil then return false end
+  end
+  return true
+end
+
 local function selected_current_families(previous, current)
   local result = {}
   for family in pairs(previous.families) do
@@ -607,8 +620,15 @@ local function verify_prepared_transition(previous, current, creators)
         local foreign = observed.creator ~= nil and observed.creator ~= MIR
         local new_row = technology_row(force, technologies, name, live_queue, foreign)
         if new_term ~= nil and not equal(old_term, new_term) then
-          empty_row(old_row, old_term, name)
-          empty_row(new_row, new_term, name)
+          -- A same-identity cap change does not replace paid research when
+          -- its entire native economics/effect contract is unchanged and
+          -- the prepared original proves the retained row itself is exact.
+          -- A clamped or otherwise changed native row still refuses.
+          if not (bound_only_change(old_term, new_term) and equal(old_row, new_row)
+              and new_row.level <= new_term.max_level) then
+            empty_row(old_row, old_term, name)
+            empty_row(new_row, new_term, name)
+          end
         elseif not equal(old_term, observed) then
           empty_row(old_row, old_term, name)
           empty_row(new_row, observed, name)
@@ -647,6 +667,15 @@ local function contains(all, wanted)
   return true
 end
 
+local function non_mir_selection_changed(event)
+  local changes = type(event) == "table" and event.mod_changes
+  if type(changes) ~= "table" then return false end
+  for name, change in pairs(changes) do
+    if name ~= MIR and (type(change) ~= "table" or change.old_version ~= change.new_version) then return true end
+  end
+  return false
+end
+
 -- MIR's ordinary settings/cap policy remains owned by the established
 -- lifecycle controller.  This guard may refresh its *MIR-owned endpoint*
 -- observation after that controller has admitted the configuration, but it
@@ -654,7 +683,7 @@ end
 -- event.  Identity, route and all foreign terms therefore stay exact.
 local function mir_only_tuning(event, previous, current)
   if type(event) ~= "table" or event.mod_startup_settings_changed ~= true
-      or not equal(previous.routes, current.routes) then return false end
+      or non_mir_selection_changed(event) or not equal(previous.routes, current.routes) then return false end
   local endpoints = {}
   for _, route in pairs(current.routes) do endpoints[route.technology] = true end
   for name, observed in pairs(current.terms) do
@@ -663,6 +692,27 @@ local function mir_only_tuning(event, previous, current)
     if not (endpoints[name] and before.creator == MIR and observed.creator == MIR) and not equal(before, observed) then
       return false
     end
+  end
+  for name in pairs(previous.terms) do if current.terms[name] == nil then return false end end
+  return true
+end
+
+-- Historical editions implement their limit in the native prototype rather
+-- than the modern runtime cap owner. Increasing a same-identity boundary
+-- cannot remove any former level. A lower bound (or changed economics or
+-- effects) needs an original paused observation instead of trusting a
+-- potentially clamped destination. Neither case infers foreign ownership.
+local function reduced_limit_extension(event, previous, current)
+  if type(event) ~= "table" or event.mod_startup_settings_changed ~= true
+      or non_mir_selection_changed(event) or previous.target ~= current.target
+      or not equal(previous.routes, current.routes) then return false end
+  local endpoints = {}
+  for _, route in pairs(current.routes) do endpoints[route.technology] = true end
+  for name, observed in pairs(current.terms) do
+    local before = previous.terms[name]
+    if before == nil then return false end
+    if not equal(before, observed) and not (endpoints[name]
+        and observed.max_level > before.max_level and bound_only_change(before, observed)) then return false end
   end
   for name in pairs(previous.terms) do if current.terms[name] == nil then return false end end
   return true
@@ -700,9 +750,12 @@ local function known_59_route(family, route)
   -- existing scopes.  A new shifted namespace is intentionally not adopted.
   if family == "research-speed" and route.technology == "research-speed-8" and route.level == 8
       and route.predecessor == "research-speed-7" then return true end
-  if family == "braking-force" and route.technology == "braking-force-12" and route.level == 12
+  local active = active_mods()
+  if family == "braking-force" and active.Electronic_Locomotives ~= nil
+      and route.technology == "braking-force-12" and route.level == 12
       and route.predecessor and route.predecessor:match("^braking%-force%-%d+$") then return true end
-  if family == "weapon-shooting-speed" and route.technology == "weapon-shooting-speed-9" and route.level == 9
+  if family == "weapon-shooting-speed" and active.Muria ~= nil
+      and route.technology == "weapon-shooting-speed-9" and route.level == 9
       and route.predecessor and route.predecessor:match("^weapon%-shooting%-speed%-%d+$") then return true end
   return false
 end
@@ -730,22 +783,31 @@ local function reduced_nominal_route(snapshot, target_id)
   return true
 end
 
-local function adopt_59(event, snapshot)
-  local mir = type(event) == "table" and type(event.mod_changes) == "table" and event.mod_changes[MIR]
-  return type(mir) == "table" and type(mir.old_version) == "string"
-    and mir.old_version:match("^5%.0%.2[01]0?59$") ~= nil
-    and unchanged_non_mir_selection(event) and known_published_routes(snapshot)
+local function predates_generic_history(version)
+  if type(version) ~= "string" then return false end
+  if version:match("^[1-4]%.%d+%.%d+$") then return true end
+  local edition, patch = version:match("^5%.0%.(%d%d%d)(%d%d)$")
+  return edition ~= nil and tonumber(patch) < 60
 end
 
 local function admit_known_historical_route(event, snapshot)
-  return unchanged_non_mir_selection(event) and known_published_routes(snapshot)
+  local mir = type(event) == "table" and type(event.mod_changes) == "table" and event.mod_changes[MIR]
+  return type(mir) == "table" and predates_generic_history(mir.old_version)
+    and unchanged_non_mir_selection(event) and known_published_routes(snapshot)
 end
 
 local function first_install(event)
   local active = active_mods()
   local changes = type(event) == "table" and event.mod_changes
   local mir = type(changes) == "table" and changes[MIR]
-  return type(mir) == "table" and mir.old_version == nil and mir.new_version == active[MIR]
+  if type(mir) ~= "table" or mir.old_version ~= nil or mir.new_version ~= active[MIR] then return false end
+  -- First installation into a retained provider save is safe; simultaneously
+  -- removing or replacing a previous provider does not prove its old rights.
+  for name, change in pairs(changes) do
+    if name ~= MIR and (type(change) ~= "table" or change.old_version ~= nil
+        and change.old_version ~= change.new_version) then return false end
+  end
+  return true
 end
 
 -- These are not new migration readers.  They name only the two existing
@@ -768,15 +830,6 @@ function M.set_established_worker_bridge(predicate)
     error("MIR native continuation worker bridge predicate must be callable", 2)
   end
   established_worker_bridge_predicate = predicate
-end
-
-local function non_mir_selection_changed(event)
-  local changes = type(event) == "table" and event.mod_changes
-  if type(changes) ~= "table" then return false end
-  for name, change in pairs(changes) do
-    if name ~= MIR and (type(change) ~= "table" or change.old_version ~= change.new_version) then return true end
-  end
-  return false
 end
 
 function M.capture(routes, creators)
@@ -857,7 +910,6 @@ function M.preflight(event, routes, creators)
     if count == 0 then return nil end
     if first_install(event) then return {kind="fresh", snapshot=current} end
     if bridge ~= nil then return {kind="deferred-worker-bridge", bridge=bridge, snapshot=current, known_route=true} end
-    if adopt_59(event, current) then return {kind="adopt", snapshot=current} end
     -- Older supported origins retain their own exact migration readers, but a
     -- marker is seeded only after this same known route has survived an
     -- unchanged non-MIR selection.  A shifted current route cannot be used
@@ -974,6 +1026,7 @@ local function command_message(command, message)
   local index = command and command.player_index
   local player = current_game and type(current_game.get_player) == "function" and index and current_game.get_player(index)
   if player and type(player.print) == "function" then player.print(message)
+  elseif type(log) == "function" then log("[MIR native continuation recovery] " .. message)
   elseif current_game and type(current_game.print) == "function" then current_game.print(message) end
 end
 
@@ -1073,7 +1126,7 @@ local function published_f100_f110_bridge(event, current)
   local change = type(event) == "table" and type(event.mod_changes) == "table" and event.mod_changes[MIR]
   local active = active_mods()
   if not (type(change) == "table" and type(change.old_version) == "string"
-    and change.old_version:match("^5%.0%.100%d%d$") ~= nil
+    and change.old_version:match("^5%.0%.100%d%d$") ~= nil and predates_generic_history(change.old_version)
     and change.new_version == active[MIR] and type(active[MIR]) == "string"
     and active[MIR]:match("^5%.0%.110%d%d$") ~= nil) then return false end
   -- F100's published upgrade crosses the exact Base 1.0.0 -> 1.1.110
@@ -1107,10 +1160,11 @@ function M.reduced_preflight(event, target_id)
     -- Existing historical migration readers remain in charge of their known
     -- routes; this marker is added only once that route is still nominal and
     -- every non-MIR selection is unchanged.
-    if reduced_nominal_route(current, target_id) and unchanged_non_mir_selection(event) then
+    local mir = type(event) == "table" and type(event.mod_changes) == "table" and event.mod_changes[MIR]
+    if type(mir) == "table" and predates_generic_history(mir.old_version)
+        and reduced_nominal_route(current, target_id) and unchanged_non_mir_selection(event) then
       return {kind="adopt", snapshot=current}
     end
-    local mir = type(event) == "table" and type(event.mod_changes) == "table" and event.mod_changes[MIR]
     if type(mir) == "table" and type(mir.old_version) == "string" then
       fail("previous reduced native route is unknown or its provider selection changed; first prepare the unchanged paused original copy")
     end
@@ -1120,6 +1174,9 @@ function M.reduced_preflight(event, target_id)
     if equal(previous.snapshot, current) then return nil end
     if canonical_f100_f110(previous.snapshot, current, event) then
       return {kind="reduced-canonical-laser", snapshot=current}
+    end
+    if reduced_limit_extension(event, previous.snapshot, current) then
+      return {kind="refresh", snapshot=current}
     end
     fail("reduced native route, effect, science, or research cost changed without an authenticated empty preparation")
   end

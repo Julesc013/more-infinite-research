@@ -273,6 +273,13 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           player.admin=false
           assert(not history.command({player_index=1,parameter="prepare"},function()error("untrusted caller")end))
           assert(storage[history.key]==saved and messages[#messages]:find("administrator",1,true))
+          local server_log={};log=function(message)server_log[#server_log+1]=message end
+          assert(history.command({parameter="prepare weapon-shooting-speed"},function(selected)
+            return history.prepare(routes,creators,selected)
+          end))
+          assert(game.tick_paused and server_log[#server_log]:find("preparation recorded; the game is paused",1,true))
+          assert(history.command({parameter="cancel"},function()error("cancel must not prepare")end))
+          assert(not game.tick_paused and server_log[#server_log]:find("cancelled",1,true))
         ''')
 
     def test_preparation_preserves_completed_retained_finite_rows_and_rejects_drift_or_new_work(self):
@@ -356,6 +363,8 @@ class NativeContinuationHistoryTests(unittest.TestCase):
     def test_exact_5059_scope_is_adopted_once_but_shifted_scope_is_not(self):
         self.lua.execute(r'''
           script.active_mods["more-infinite-research"]="5.0.21060"
+          local ok,message=pcall(history.preflight,configured("5.0.21060"),routes,creators)
+          assert(not ok and tostring(message):find("previous native continuation route is unknown",1,true))
           local plan=history.preflight(configured("5.0.21059"),routes,creators)
           assert(plan.kind=="adopt" and storage[history.key]==nil)
           history.apply(plan)
@@ -379,6 +388,31 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           local ok,message=pcall(history.preflight,event,routes,creators)
           assert(not ok and tostring(message):find("provider selection changed",1,true))
           assert(storage[history.key]==nil)
+        ''')
+
+    def test_first_install_is_not_authority_for_simultaneous_provider_replacement(self):
+        self.lua.execute(r'''
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          local event={mod_startup_settings_changed=false,mod_changes={
+            ["more-infinite-research"]={new_version="5.0.21060"},
+            ["foreign-research"]={old_version="1.2.3"}}}
+          local ok,message=pcall(history.preflight,event,routes,creators)
+          assert(not ok and tostring(message):find("provider selection changed",1,true),tostring(message))
+          assert(storage[history.key]==nil)
+          event.mod_changes["foreign-research"]=nil
+          assert(history.preflight(event,routes,creators).kind=="fresh")
+        ''')
+
+    def test_intentional_mir_tuning_cannot_hide_a_changed_external_mod_version(self):
+        self.lua.execute(r'''
+          history.on_init(routes,creators)
+          prototypes.technology["weapon-shooting-speed-7"].research_unit_count=710
+          local event={mod_startup_settings_changed=true,mod_changes={}}
+          assert(history.preflight(event,routes,creators).kind=="refresh")
+          event.mod_changes["foreign-editor"]={old_version="1.0.0",new_version="1.0.1"}
+          script.active_mods["foreign-editor"]="1.0.1"
+          local ok,message=pcall(history.preflight,event,routes,creators)
+          assert(not ok and tostring(message):find("without an authenticated",1,true))
         ''')
 
     def test_existing_marker_refuses_when_a_destination_removes_every_route(self):
@@ -488,12 +522,36 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           install_reduced("f110",true);script.active_mods["more-infinite-research"]="5.0.11060"
           history.reduced_on_init("f110")
           local route=storage[history.key].snapshot.routes["weapon-shooting-speed"]
-          assert(route.technology=="weapon-shooting-speed-8" and route.level==8
+          assert(route.technology=="weapon-shooting-speed-8" and route.level==8 and route.owned==false
             and route.predecessor=="weapon-shooting-speed-7")
           assert(route.finite[#route.finite].name=="weapon-shooting-speed-7"
             and route.finite[#route.finite].max_level==7)
           assert(storage[history.key].snapshot.terms["weapon-shooting-speed-8"].max_level==12)
           assert(history.reduced_preflight(configured("5.0.11060"),"f110")==nil)
+
+          -- A same-name extension cannot retire a paid level. A reduction
+          -- needs the paused source frame and the actual retained row.
+          script.active_mods.base="1.1.110"
+          force.get_saved_technology_progress=function(technology)return technology.saved_progress end
+          local native=prototypes.technology["weapon-shooting-speed-8"]
+          local actual=force.technologies["weapon-shooting-speed-8"]
+          actual.level=10;actual.saved_progress=.25
+          local event={mod_startup_settings_changed=true,mod_changes={}}
+          native.max_level=14
+          local extension=history.reduced_preflight(event,"f110")
+          assert(extension.kind=="refresh");history.apply(extension)
+          native.max_level=12
+          local ok,message=pcall(history.reduced_preflight,event,"f110")
+          assert(not ok and tostring(message):find("without an authenticated",1,true))
+          native.max_level=14;history.reduced_prepare("f110",{"weapon-shooting-speed"})
+          native.max_level=12
+          local preserved=history.reduced_preflight(event,"f110")
+          assert(preserved.kind=="prepared");history.apply(preserved)
+          assert(not game.tick_paused and actual.level==10 and actual.saved_progress==.25)
+          history.reduced_prepare("f110",{"weapon-shooting-speed"})
+          native.max_level=9;actual.level=9 -- native clamping is not preserved work
+          ok,message=pcall(history.reduced_preflight,event,"f110")
+          assert(not ok and tostring(message):find("has research or queued work",1,true),tostring(message))
         ''')
 
     def test_reduced_f100_marker_allows_only_the_canonical_f110_laser_rename(self):
