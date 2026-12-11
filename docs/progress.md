@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-09
+last_reviewed: 2026-12-11
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -15,6 +15,25 @@ source_of_truth_for:
 # MIR 5 release progress
 
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
+
+## Factorio Plus startup reproduction on 5.0.59
+
+On 10 December 2026 Superman3710 reported a startup failure on `weapon-shooting-speed-7` and suspected Factorio+. On 11 December the released MIR 5.0.21059 ZIP reproduced the diagnostic and stack locations in a real headless Factorio 2.1.26 process with Factorio+ 2.9.5, birdengineer 1.0.2 and koboldengineer 1.0.2, default startup settings and Base. Factorio+ loaded its data and updates before MIR's final fixes. The process exited 1 at `data-final-fixes.lua:468` through `research/generator.lua:43` and `:62`. The Generator reports `max_level=single` when the colliding prototype omits its maximum. The post gives no exact engine, MIR or Factorio+ version, full mod selection, settings or save. [Original Portal discussion](https://mods.factorio.com/mod/more-infinite-research/discussion/6b1a04f4e8ce543633b7c16f) · [Released MIR](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.59) · [5.0.60 work plan](todo.md#5060-weapon-speed-hotfix)
+
+The [exact native profile](../tests/profiles/factorio-plus-295-base-f210-2126.json) pins the engine and three provider archives. Supply the MIR ZIP separately to the prototype capture, SHA-256 `CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426`. The native log SHA-256 is `F9F77357FEE37A88BD6E4BD3B6EBAB0E61DA762D10ED54EC103B9697F787EFDF`, and the result is `19ECF302BCC64177958D114801B6A7273F6AD90078CE29A289CD9FF589AC26F2`. The retained archive on Gunmetal is `/mnt/files/mir5-native/mir560-factorioplus-295-startup-jules-r02/verified-factorioplus-295-startup-adverse-r01-r02.zip`, SHA-256 `03F8E25F7CAE3608A4D6A5A893F44C6172B3F712D69B787E43A15522B1DD3C5D` (46,576 bytes, 20 verified members). R01 stopped before launch on a library path alias. R02 used the canonical path. The library controls were restored, and cleanup recovered 1,437,696 bytes on the home volume and 3,407,872 on the evidence volume by measured free-space change.
+
+An in-memory host experiment used the Lua modules from each checksum-verified **published** MIR ZIP. It read the single finite level 7 table from the corresponding Factorio+ archive's `technology.lua`, substituting only its icon helper where present. Modern editions ran the actual selector, constructor and Generator against the colliding row. Reduced editions used the existing historical host fixture's other Base inputs and the released historical constructor. Removing 7 restored selection of MIR's usual 7. On modern editions a compatible infinite occupant in the same host fixture made MIR yield. Only the 2.1.26 / 2.9.5 pair above has a native result in this experiment.
+
+| Factorio | Factorio+ ZIP version and SHA-256 | Effects at finite 7 | Released 5.0.59 host result |
+| --- | --- | --- | --- |
+| 1.0 | 0.1.1 · `F784BD957645C85A4C9AB1EA616B364D6CA11C20E2BBAE9072EF78038879E254` | Five | Historical constructor rejects the owned identity |
+| 1.1 | 0.2.99 · `7CDBCE5480E8A8C404BBEEC3C1708CA73364CA79B5EF533512F44FAB9B080485` | Six | Historical constructor rejects the owned identity |
+| 2.0 | 2.7.7 · `BB64164466ED51B1D852F97047FA3AEF8FCB40B7E33688CDE46B24F957007C8B` | Six | Generator rejects the duplicate before publication |
+| 2.1 | 2.9.5 · `5A456F351ADABE9FD926685EE1E08569857D45B28E73BCE157325E03C65B12C7` | Six | Generator rejects the duplicate before publication |
+
+All four provider ZIPs matched the Portal's SHA-1. Their finite 7 costs 800 units of six science packs at 60 seconds per unit. Each category gains 10%. Version 0.1.1 has bullet, shotgun-shell, cannon-shell, rocket and beltfed-bullet. The other three add sniper-shell and a direct space-science-pack prerequisite. The provider's public GitHub revision identifies itself as 2.9.6 and shows that same six-category finite 7. On 11 December the Portal listed 2.12.6 for Factorio 2.1, SHA-1 `f96f5a49fcf3d4c9d67b16af5738f1e908abc381`. That release also requires `factorioplus-assets-turrets` and `factorioplus-assets-vehicles`. Its ZIP was absent from the two inspected direct libraries. The current Portal version and the reporter's installation have separate outstanding verdicts. [Upstream finite technology](https://github.com/FishyB/FactorioPlus/blob/153da228f8f5d1e183e0f81340ddb02962810791/technology.lua#L5053-L5110) · [Upstream version](https://github.com/FishyB/FactorioPlus/blob/153da228f8f5d1e183e0f81340ddb02962810791/info.json) · [Portal release metadata](https://mods.factorio.com/api/mods/factorioplus/full)
+
+A second released-code host experiment tested the proposed rename in isolation. Given the same six categories and enabled positive dedicated cannon and rocket streams, the default overlap policy removed those two categories from a MIR row named 7 or 9. It left all six on a row named 8. This would allow a duplicate source of bonuses if the repair changed only the suffix. MIR 4.7.3 selected the next level after the observed finite terminal, which offers a testable explanation for an older working combination. A protected historical save is needed to establish that installation's paid terms. The existing host controls passed all 91 tests on Lupa 2.6 / Lua 5.2 (59 Generator, 25 continuation ownership, seven historical). [Released overlap rule](https://github.com/Julesc013/more-infinite-research/blob/v5.0.59/source/research/modern.lua#L564-L586) · [4.7.3 selection](https://github.com/Julesc013/more-infinite-research/blob/v4.7.3/source/prototypes/mir/planner/base_continuations/plan.lua#L69-L124)
 
 ## Published 5.0.59 final planned stable
 
