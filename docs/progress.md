@@ -14,6 +14,8 @@ source_of_truth_for:
 
 # MIR 5 release progress
 
+The 5.0.60 prepared native provider roundtrip has an actual adverse record: [R01–R07](../spec/evidence/mir560-native-provider-roundtrip-adverse-r01-r07.json). R07's real Base/MIR source earned a native mining level and partial paid work, preserved its separate disabled/parked/queued force frame through two cold loads, and ran the actual administrator preparation/save command. Factorio+ addition then refused before publishing a new history because its initialization creates the `abandonments` force. The earlier dispatch/controller and fixture failures are retained, not counted as successful gameplay. The bounded correction requires all prior force/queue observations to remain exact while allowing only uninvested continuation rows on a new force; the current native addition/removal/return replay remains required.
+
 The [completion plan](implementation/mir5-completion-plan.md) defines the consolidated 16 work packages; [TODO](todo.md) selects next actions and [roadmap](roadmap.md) orders stable completion and compatible 5.x development. This page owns current execution and exact evidence. Existing request and continuity IDs retain their decisions, and a planned capability is not implemented or qualified merely because its specification is adopted.
 
 ## Current Factorio Plus startup repair on 2.1.25

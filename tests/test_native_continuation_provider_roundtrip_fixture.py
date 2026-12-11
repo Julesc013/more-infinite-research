@@ -39,7 +39,7 @@ class NativeContinuationProviderRoundtripFixtureTests(unittest.TestCase):
     def test_metadata_and_data_stage_observe_both_real_identity_routes(self):
         info = json.loads((FIXTURE / "info.json").read_text(encoding="utf-8"))
         self.assertEqual(info["name"], "mir-fixture-native-continuation-provider-roundtrip")
-        self.assertEqual(info["version"], "0.1.2")
+        self.assertEqual(info["version"], "0.1.3")
         self.assertEqual(info["factorio_version"], "2.1")
         self.assertEqual(info["dependencies"], ["base >= 2.1.25", "more-infinite-research = 5.0.21060", "(?) factorioplus"])
         for provider in (False, True):
@@ -83,6 +83,8 @@ class NativeContinuationProviderRoundtripFixtureTests(unittest.TestCase):
             $fixture=[pscustomobject]@{target='f210';stage=$tuple[0];provider=$tuple[1]}
             $science=@([pscustomobject]@{name='military-science-pack';supplied=32;consumed=12;remaining=20;representation='count-excludes-stored'},[pscustomobject]@{name='utility-science-pack';supplied=32;consumed=12;remaining=20;representation='count-includes-stored'})
             $w=[pscustomobject]@{target='f210';route=$tuple[0];provider_present=$tuple[1];canonical_weapon='weapon-shooting-speed-7';mir_weapon=$tuple[2];weapon_7_owner=$tuple[4];weapon_7_max_level=$tuple[3];weapon_rows_unresearched=$true;unrelated_research='recipe-prod-research_character_mining_speed-1';unrelated_level=2;unrelated_next_price=16;unrelated_paid_units=4;current_research='recipe-prod-research_character_mining_speed-1';research_queue=@('recipe-prod-research_character_mining_speed-1','recipe-prod-research_character_crafting_speed-1');foreign_disabled=$true;foreign_hidden=$true;foreign_saved_progress=.27;foreign_current_research='recipe-prod-research_character_crafting_speed-1';foreign_queue_progress=.42;mining_science=$science;on_load_read_only=$false;two_cold_reload_witness=$false}
+            $forceIndex=if($tuple[0]-ceq'source'){0}else{5}
+            $w|Add-Member -NotePropertyMembers @{abandonment_force_index=$forceIndex;abandonment_weapon_rows_uninvested=$true;abandonment_weapon7_enabled=$true;abandonment_weapon7_visible=$false;abandonment_weapon8_enabled=$false;abandonment_weapon8_visible=$false}
             Assert-NativeContinuationProviderRoundtripWitness $w $fixture 'initial'
             $w.on_load_read_only=$true;$w.two_cold_reload_witness=$true;Assert-NativeContinuationProviderRoundtripWitness $w $fixture 'reload'
             $w.weapon_rows_unresearched=$false;$refused=$false;try{Assert-NativeContinuationProviderRoundtripWitness $w $fixture 'reload'}catch{$refused=$true};if(-not$refused){throw 'weapon grant was accepted'}
@@ -179,12 +181,12 @@ class NativeContinuationProviderRoundtripFixtureTests(unittest.TestCase):
             ]
             suffix = [
                 {"name": "mir-fixture-mir5-active-mods-observer", "version": "0.1.0", "enabled": True},
-                {"name": "mir-fixture-native-continuation-provider-roundtrip", "version": "0.1.2", "enabled": True},
+                {"name": "mir-fixture-native-continuation-provider-roundtrip", "version": "0.1.3", "enabled": True},
             ]
             archives = {
                 "more-infinite-research_5.0.21060.zip": "A" * 64,
                 "mir-fixture-mir5-active-mods-observer_0.1.0.zip": "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0",
-                "mir-fixture-native-continuation-provider-roundtrip_0.1.2.zip": "B" * 64,
+                "mir-fixture-native-continuation-provider-roundtrip_0.1.3.zip": "B" * 64,
             }
             provider_archives = {
                 "factorioplus_2.12.6.zip": "3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17",

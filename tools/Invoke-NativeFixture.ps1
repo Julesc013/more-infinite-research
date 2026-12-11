@@ -783,7 +783,7 @@ function Assert-NativeContinuationFamiliesWitness($Result,$Fixture,[string]$Stag
 function Get-NativeContinuationProviderRoundtripFixture([string]$Repo,[hashtable]$Profile,[object[]]$ProfileRows,[string[]]$Sources,
   [string]$EngineData,[string]$Engine,[string]$ExpectedMIRSha256,[string]$InputSave,[string]$InputSha) {
   $engineVersion='2.1.25';$engineSha='63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544'
-  $mirVersion='5.0.21060';$fixtureName='mir-fixture-native-continuation-provider-roundtrip';$fixtureVersion='0.1.2'
+  $mirVersion='5.0.21060';$fixtureName='mir-fixture-native-continuation-provider-roundtrip';$fixtureVersion='0.1.3'
   $stage=[string]$Profile.stage
   Assert-Fixture ($ExpectedMIRSha256 -cmatch '^[A-Fa-f0-9]{64}$' -and $Profile.schema -eq 1 -and
     [string]$Profile.kind -ceq 'native-continuation-provider-roundtrip' -and [string]$Profile.target -ceq 'f210' -and
@@ -858,6 +858,11 @@ function Assert-NativeContinuationProviderRoundtripWitness($Result,$Fixture,[str
     [bool]$Result.foreign_disabled -and [bool]$Result.foreign_hidden -and [math]::Abs([double]$Result.foreign_saved_progress-.27) -lt .000001 -and
     [string]$Result.foreign_current_research -ceq 'recipe-prod-research_character_crafting_speed-1' -and [math]::Abs([double]$Result.foreign_queue_progress-.42) -lt .000001 -and
     [bool]$Result.on_load_read_only -eq ($Stage -ceq 'reload') -and [bool]$Result.two_cold_reload_witness -eq ($Stage -ceq 'reload')) "native continuation provider roundtrip $Stage witness differs"
+  Assert-Fixture ((($Fixture.stage -ceq 'source' -and [int]$Result.abandonment_force_index -eq 0) -or
+      ($Fixture.stage -cne 'source' -and [int]$Result.abandonment_force_index -gt 0)) -and
+    $Result.abandonment_weapon_rows_uninvested -eq $true -and $Result.abandonment_weapon7_enabled -is [bool] -and
+    $Result.abandonment_weapon7_visible -is [bool] -and $Result.abandonment_weapon8_enabled -is [bool] -and
+    $Result.abandonment_weapon8_visible -is [bool]) "native continuation provider roundtrip $Stage abandonment-force witness differs"
   $science=@($Result.mining_science)
   Assert-Fixture ($science.Count -eq 2) "native continuation provider roundtrip $Stage mining science rows differ"
   foreach($name in @('military-science-pack','utility-science-pack')){

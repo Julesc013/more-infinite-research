@@ -10,6 +10,8 @@ Date: 2026-12-12
       science and effects.
     - Share native continuation selection for braking, inserters, laser and weapon shooting speed, laboratory research speed and
       robot cargo.
+    - Guard changes to invested native research identities and provide an administrator preparation command for safe compatible mod
+      transitions.
 
   Changes:
 

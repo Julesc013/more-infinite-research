@@ -554,7 +554,6 @@ local function same_prepared_queues(saved, snapshot, selected)
       fail("prepared native queue or progress changed")
     end
   end
-  for index in pairs(present) do if saved[index] == nil then fail("native force changed after preparation") end end
   return present
 end
 
@@ -565,10 +564,14 @@ local function force_by_identity(index, name)
   return nil
 end
 
-local function empty_row(row, term, label)
+local function uninvested_row(row, term, label)
   if row == nil or row.level ~= term.level or row.researched or row.saved ~= 0 or row.queued ~= 0 or row.current then
     fail("prepared native continuation has research or queued work: " .. label)
   end
+end
+
+local function empty_row(row, term, label)
+  uninvested_row(row, term, label)
   -- Empty research is not proof of empty ownership. A force-specific
   -- disablement/visibility right must not disappear with an old identity.
   local flags = term.flags or {}
@@ -639,6 +642,16 @@ local function verify_prepared_transition(previous, current, creators)
     end
     for name, new_row in pairs(actual.rows) do
       if saved_force.rows[name] == nil then empty_row(new_row, current.terms[name], name) end
+    end
+  end
+  -- A provider can create a new force during the paused configuration
+  -- callback (Factorio+ creates its abandonment force). All preceding
+  -- force identities and queues are still required above. A genuinely new
+  -- force has no previous flags to restore, but it may not stand in for
+  -- unobserved invested continuation work; admit only its uninvested rows.
+  for index, actual in pairs(present) do
+    if previous.forces[index] == nil then
+      for name, row in pairs(actual.rows) do uninvested_row(row, current.terms[name], actual.name .. "/" .. name) end
     end
   end
 end

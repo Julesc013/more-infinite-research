@@ -73,6 +73,20 @@ local function weapon_route(force)
   check(seven.prototype.max_level==MAX_LEVEL and seven.level==7 and eight==nil and not seven.researched,"canonical route differs or granted weapon research")
   return {canonical="weapon-shooting-speed-7",mir="",maximum=MAX_LEVEL,owner=MIR}
 end
+local function abandonment_frame()
+  local f=game.forces["abandonments"]
+  if not f then
+    check(not provider_present(),"Factorio+ did not create its abandonment force")
+    return {index=0,seven_enabled=false,seven_visible=false,eight_enabled=false,eight_visible=false}
+  end
+  weapon_route(f)
+  local seven=tech(f,"weapon-shooting-speed-7")
+  local eight=f.technologies["weapon-shooting-speed-8"]
+  local q=queue(f)
+  check(q.current=="" and #q.names==0 and q.progress==0 and saved(seven)==0 and (not eight or saved(eight)==0),"abandonment force has continuation work")
+  return {index=f.index,seven_enabled=seven.enabled,seven_visible=seven.visible_when_disabled,
+    eight_enabled=eight~=nil and eight.enabled or false,eight_visible=eight~=nil and eight.visible_when_disabled or false}
+end
 local function mining_science(state,paid)
   local input=inventory(state.lab);local expected=8+paid;local rows={}
   for _,name in ipairs{"military-science-pack","utility-science-pack"} do
@@ -102,18 +116,22 @@ local function frame(state)
   -- subsequent observation establish that the real lab has stopped.
   check(state.lab and state.lab.valid and state.lab.disabled_by_script==true,"unrelated paid lab is not disabled")
   local paid=16*current.progress
-  return {route=route,level=direct.level,price=direct.research_unit_count,paid=paid,current=current,bonus=force.manual_mining_speed_modifier,science=mining_science(state,paid),
+  return {route=route,level=direct.level,price=direct.research_unit_count,paid=paid,current=current,bonus=force.manual_mining_speed_modifier,science=mining_science(state,paid),abandonment=abandonment_frame(),
     foreign={disabled=foreign_direct.enabled==false,hidden=foreign_direct.visible_when_disabled==false,saved=saved(foreign_direct),queue=foreign_queue}}
 end
 local function same_retained(left,right)
   return left.level==right.level and left.price==right.price and close(left.paid,right.paid) and close(left.bonus,right.bonus)
     and same(left.current,right.current) and same(left.science,right.science) and same(left.foreign,right.foreign)
+    and (left.abandonment.index==0 or left.abandonment.index==right.abandonment.index)
 end
 local function mark(stage,state)
   local value=frame(state)
   log('[MIR5_NATIVE_FIXTURE] RESULT {"case":"'..CASE..'","stage":"'..stage..'","status":"passed","target":"'..plan.target..'","route":"'..state.route..'",'
     ..'"provider_present":'..tostring(provider_present())..',"canonical_weapon":"'..value.route.canonical..'","mir_weapon":"'..value.route.mir..'","weapon_7_owner":"'..value.route.owner..'",'
     ..'"weapon_7_max_level":'..value.route.maximum..',"weapon_rows_unresearched":true,'
+    ..'"abandonment_force_index":'..value.abandonment.index..',"abandonment_weapon_rows_uninvested":true,'
+    ..'"abandonment_weapon7_enabled":'..tostring(value.abandonment.seven_enabled)..',"abandonment_weapon7_visible":'..tostring(value.abandonment.seven_visible)..','
+    ..'"abandonment_weapon8_enabled":'..tostring(value.abandonment.eight_enabled)..',"abandonment_weapon8_visible":'..tostring(value.abandonment.eight_visible)..','
     ..'"unrelated_research":"'..DIRECT..'","unrelated_level":'..value.level..',"unrelated_next_price":'..value.price..',"unrelated_paid_units":'..value.paid..','
     ..'"current_research":"'..value.current.current..'","research_queue":["'..value.current.names[1]..'","'..value.current.names[2]..'"],'
     ..'"foreign_disabled":'..tostring(value.foreign.disabled)..',"foreign_hidden":'..tostring(value.foreign.hidden)..',"foreign_saved_progress":'..value.foreign.saved..','

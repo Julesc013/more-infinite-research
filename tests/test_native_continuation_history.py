@@ -244,6 +244,46 @@ class NativeContinuationHistoryTests(unittest.TestCase):
             and game.tick_paused==false)
         ''')
 
+    def test_prepared_provider_addition_admits_only_uninvested_new_forces(self):
+        self.lua.execute(r'''
+          local unrelated=force.technologies["research-speed-6"]
+          force.research_queue={unrelated};force.current_research=unrelated;force.research_progress=.42
+          history.on_init(routes,creators)
+          history.prepare(routes,creators,{"weapon-shooting-speed"})
+          local source=storage[history.key]
+          script.active_mods["more-infinite-research"]="5.0.21060"
+          script.active_mods["factorio-plus"]="2.12.6"
+          local current=shifted_weapon()
+          local event=configured("5.0.21059")
+          event.mod_changes["factorio-plus"]={new_version="2.12.6"}
+          local function row(name,level)
+            return {name=name,level=level,researched=false,saved_progress=0,enabled=false,visible_when_disabled=false}
+          end
+          local seven=row("weapon-shooting-speed-7",7);local eight=row("weapon-shooting-speed-8",8)
+          local new={valid=true,index=2,name="new-provider-force",research_queue={},research_progress=0,
+            technologies={[seven.name]=seven,[eight.name]=eight}}
+          game.forces[2]=new
+          local function refused(message)
+            local ok,error=pcall(history.preflight,event,current,creators)
+            assert(not ok and tostring(error):find(message,1,true),tostring(error))
+            assert(storage[history.key]==source and game.tick_paused)
+          end
+          eight.level=9;refused("has research or queued work: new-provider-force/weapon-shooting-speed-8");eight.level=8
+          seven.researched=true;refused("has research or queued work: new-provider-force/weapon-shooting-speed-7");seven.researched=false
+          eight.saved_progress=.25;refused("has research or queued work: new-provider-force/weapon-shooting-speed-8");eight.saved_progress=0
+          new.research_queue={eight};new.current_research=eight
+          refused("has research or queued work: new-provider-force/weapon-shooting-speed-8")
+          new.research_queue={};new.current_research=nil
+          force.name="changed-prior-force";refused("prepared native queue or progress changed");force.name="player"
+          game.forces[1]=nil;refused("prepared native queue or progress changed");game.forces[1]=force
+          local plan=history.preflight(event,current,creators)
+          assert(plan.kind=="prepared" and storage[history.key]==source)
+          history.apply(plan)
+          assert(game.forces[1]==force and force.research_queue[1]==unrelated and force.research_progress==.42)
+          assert(game.forces[2]==new and not seven.enabled and not seven.visible_when_disabled and not eight.enabled)
+          assert(storage[history.key].kind=="current" and not game.tick_paused)
+        ''')
+
     def test_cancel_restores_the_original_pause_and_does_not_claim_a_changed_family(self):
         self.lua.execute(r'''
           history.on_init(routes,creators)
