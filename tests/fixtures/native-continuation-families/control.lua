@@ -70,10 +70,15 @@ end
 local function exact_effect_vector(value, expected, label)
   local actual = technology_effects(value)
   check(#actual == #expected, label .. " native effect count differs")
-  for index, effect in ipairs(expected) do
-    local observed = actual[index]
-    check(observed and observed.type == effect.type and observed.ammo_category == effect.ammo_category
-      and close(observed.modifier, effect.modifier), label .. " native effect vector differs at " .. index)
+  local observed = {}
+  for _, effect in ipairs(actual) do
+    local key = effect_key(effect)
+    check(not observed[key], label .. " repeated effect " .. key)
+    observed[key] = effect.modifier
+  end
+  for _, effect in ipairs(expected) do
+    local key = effect_key(effect)
+    check(close(observed[key], effect.modifier), label .. " native effect vector differs " .. key)
   end
 end
 
@@ -146,19 +151,15 @@ local function expected_mir_effects(row, target)
   return expected_provider_effects(row, target)
 end
 
--- Prices are independent native integer expectations. The detached default
--- formulas include fractional coefficients (for example 1025.15625 for the
--- first level-eight gun/lab continuation); Factorio exposes their native
--- research_unit_count with its integral floor. The controller compares that
--- native value before feeding each actual lab payment.
-local MIR_PRICES = {
-  braking={1148, 1531}, inserter={3048291, 10160961}, laser={1537, 2306},
-  research={1025, 1537}, storage={1012, 1518}, weapon={1025, 1537},
-}
+-- Independent native integer prices. Synthetic rows use the real configured
+-- base8/growth1/linear8/time1 (see settings-updates); the authentic provider
+-- retains the default 1025.15625 coefficient and 1.5 growth, with native
+-- research_unit_count exposed as its integral price.
+local MIR_PRICES = {synthetic={8, 16}, authentic={1025, 1537}}
 
 local function expected_price(row, role)
   if role == "foreign" then return script.active_mods.factorioplus ~= nil and 800 or 4 end
-  local prices = check(MIR_PRICES[row.probe], "missing MIR native price " .. tostring(row.probe))
+  local prices = script.active_mods.factorioplus and MIR_PRICES.authentic or MIR_PRICES.synthetic
   if role == "mir-first" then return prices[1] end
   if role == "mir-second" then return prices[2] end
   fail("unknown payment role " .. tostring(role))
@@ -196,7 +197,6 @@ local function science_inputs(value)
 end
 
 local function start(force, value)
-  unlock_direct(force, value)
   value.enabled = true
   check(not value.researched, "fixture target was pre-researched " .. value.name)
   local queued
@@ -215,6 +215,15 @@ local function begin_payment(value, role, research, expected_price)
     inputs=science_inputs(research), supplied={}}
   for _, input in ipairs(value.payment.inputs) do value.payment.supplied[input.name] = 0 end
   start(game.forces.player, research)
+end
+
+local function observe_effects(force, effects)
+  local before = {}
+  for index, effect in ipairs(effects) do
+    check(type(effect.modifier) == "number" and effect.modifier > 0, "invalid native effect " .. effect_key(effect))
+    before[index] = effect_value(force, effect)
+  end
+  return {effects=effects, before=before}
 end
 
 local function feed(value)
@@ -372,6 +381,8 @@ local function begin_current(value)
   check(provider.level == tonumber(row.provider:match("(%d+)$")), "foreign finite provider level differs " .. row.provider)
   exact_effect_vector(provider, expected_provider_effects(row, value.target), "foreign provider " .. row.provider)
   check(mir.level == row.level and not mir.researched, "MIR successor identity differs " .. row.mir)
+  unlock_direct(force, provider)
+  value.provider_expected = observe_effects(force, expected_provider_effects(row, value.target))
   value.phase = "foreign"
   begin_payment(value, "foreign", provider, expected_price(row, "foreign"))
 end
@@ -384,13 +395,7 @@ local function begin_mir(value)
   local effects = expected_mir_effects(row, value.target)
   check(#effects > 0, "MIR successor has no retained native effect vector " .. row.mir)
   exact_effect_vector(mir, effects, "MIR successor " .. row.mir)
-  local before = {}
-  for index, effect in ipairs(effects) do
-    check(type(effect.modifier) == "number" and effect.modifier > 0,
-      "MIR successor has invalid native effect " .. effect_key(effect))
-    before[index] = effect_value(force, effect)
-  end
-  value.expected[row.mir] = {effects=effects, before=before}
+  value.expected[row.mir] = observe_effects(force, effects)
   value.phase = "mir-first"
   begin_payment(value, "mir-first", mir, expected_price(row, "mir-first"))
 end
@@ -398,6 +403,15 @@ end
 local function initialize()
   check(script.active_mods[FIXTURE] == "0.1.0" and script.active_mods[MIR] ~= nil, "fixture or MIR is absent")
   local target = target_id()
+  if not script.active_mods.factorioplus then
+    for _, row in ipairs(rows(target)) do
+      for name, wanted in pairs{["cost-base"]=8, ["cost-growth"]=1,
+          ["cost-linear-increment"]=8, ["research-time"]=1} do
+        local selected = check(settings.startup["mir-" .. name .. "-" .. row.family], "missing synthetic setting")
+        check(selected.value == wanted, "synthetic native price setting differs " .. row.family)
+      end
+    end
+  end
   local surface, force = game.surfaces[1], game.forces.player
   local lab = check(surface.create_entity{name="mir-native-continuation-families-lab", position={0, 0}, force=force}, "could not create ordinary lab")
   set_state({target=target, rows=rows(target), index=1, phase="new", lab=lab, expected={}, payments={},
@@ -413,27 +427,41 @@ script.on_event(defines.events.on_research_finished, function(event)
   local value = state()
   if value == nil or event.research == nil or event.research.force ~= game.forces.player then return end
   local row = value.current
-  check(event.by_script == false, "research did not complete in an ordinary lab")
-  if value.phase == "foreign" then
-    check(event.research.name == row.provider, "unexpected foreign research completion")
+  check((not current_target(value.target) and event.by_script ~= true) or event.by_script == false,
+    "research did not complete in an ordinary lab")
+  local expected = value.phase == "foreign" and row.provider or row.mir
+  check(event.research.name == expected and (value.phase == "foreign" or value.phase == "mir-first"
+    or value.phase == "mir-second"), "unexpected ordinary completion " .. event.research.name)
+  -- Observe completed native state on the next tick, after Factorio has
+  -- settled the queue, bonus and final science debit; never clear/requeue
+  -- an inventory from inside its completion callback.
+  value.phase = value.phase .. "-settled"
+end)
+
+local function settle(value)
+  local row, force = value.current, game.forces.player
+  check(current_queue_empty(force), "native queue did not settle")
+  if value.phase == "foreign-settled" then
+    check(technology(force, row.provider).researched, "foreign research did not complete")
+    earned_effect_vector(force, value.provider_expected, 1, "foreign " .. row.provider)
     settle_payment(value); value.foreign_completions = value.foreign_completions + 1; begin_mir(value)
-  elseif value.phase == "mir-first" then
+  elseif value.phase == "mir-first-settled" then
     local current = technology(game.forces.player, row.mir)
     local expected = value.expected[row.mir]
-    check(event.research.name == row.mir and current.level == row.level + 1,
+    check(current.level == row.level + 1,
       "first MIR level differs " .. row.mir)
     earned_effect_vector(game.forces.player, expected, 1, "first " .. row.mir)
     settle_payment(value); value.mir_completions = value.mir_completions + 1
     value.phase = "mir-second"; begin_payment(value, "mir-second", current, expected_price(row, "mir-second"))
-  elseif value.phase == "mir-second" then
+  elseif value.phase == "mir-second-settled" then
     local current, expected = technology(game.forces.player, row.mir), value.expected[row.mir]
-    check(event.research.name == row.mir and current.level == row.level + 2 and not current.researched,
+    check(current.level == row.level + 2 and not current.researched,
       "second MIR level differs " .. row.mir)
     earned_effect_vector(game.forces.player, expected, 2, "second " .. row.mir)
     settle_payment(value); value.mir_completions = value.mir_completions + 1; value.index = value.index + 1
     if value.index > #value.rows then finish(value) else begin_current(value) end
   else fail("unexpected research completion phase " .. tostring(value.phase)) end
-end)
+end
 
 script.on_event(defines.events.on_tick, function()
   local value = state()
@@ -443,5 +471,6 @@ script.on_event(defines.events.on_tick, function()
     return
   end
   check(game.tick <= value.deadline, "ordinary laboratory deadline")
+  if value.phase:match("%-settled$") then settle(value); return end
   feed(value)
 end)

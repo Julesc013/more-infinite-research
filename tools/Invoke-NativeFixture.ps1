@@ -559,11 +559,11 @@ function Get-NativeContinuationFamiliesFixture([string]$Repo,[hashtable]$Profile
   $source=$candidates[0]
   Assert-Fixture (Test-NativeContinuationFamiliesRelativePath ([IO.Path]::GetRelativePath($root,$source))) 'native continuation families projection leaves executing checkout'
   $actual=@(Get-ChildItem -LiteralPath $source -File -Force|ForEach-Object {$_.Name}|Sort-Object)
-  Assert-Fixture (@(Get-ChildItem -LiteralPath $source -Directory -Force).Count -eq 0 -and $actual.Count -eq 3 -and (($actual -join "`n") -ceq (('control.lua','data-updates.lua','info.json') -join "`n"))) 'native continuation families projection members differ'
+  Assert-Fixture (@(Get-ChildItem -LiteralPath $source -Directory -Force).Count -eq 0 -and $actual.Count -eq 4 -and (($actual -join "`n") -ceq (('control.lua','data-updates.lua','info.json','settings-updates.lua') -join "`n"))) 'native continuation families projection members differ'
   $head=(& git -C $root rev-parse HEAD).Trim()
   Assert-Fixture ($LASTEXITCODE -eq 0 -and $head -cmatch '^[0-9a-f]{40}$') 'native continuation families fixture revision is unavailable'
   $targetInfo=if($target -ceq 'f210'){'info.json'}else{'info-'+$target+'.json'}
-  $sourceFiles=@{'info.json'=$targetInfo;'data-updates.lua'='data-updates.lua';'control.lua'='control.lua'}
+  $sourceFiles=@{'info.json'=$targetInfo;'data-updates.lua'='data-updates.lua';'control.lua'='control.lua';'settings-updates.lua'='settings-updates.lua'}
   foreach($actualName in $sourceFiles.Keys){
     $relative='tests/fixtures/native-continuation-families/'+$sourceFiles[$actualName]
     $expectedBlob=(& git -C $root rev-parse ($head+':'+$relative)).Trim()
@@ -603,12 +603,12 @@ function Assert-NativeContinuationFamiliesWitness($Result,$Fixture,[string]$Stag
   $expectedPayments=if($Fixture.factorio_plus){@(
     'weapon-shooting-speed-7|foreign|800','weapon-shooting-speed-8|mir-first|1025','weapon-shooting-speed-8|mir-second|1537'
   )}else{@(
-    'braking-force-8|foreign|4','braking-force-9|mir-first|1148','braking-force-9|mir-second|1531',
-    'inserter-capacity-bonus-8|foreign|4','inserter-capacity-bonus-9|mir-first|3048291','inserter-capacity-bonus-9|mir-second|10160961',
-    ($laser+'-8|foreign|4'),($laser+'-9|mir-first|1537'),($laser+'-9|mir-second|2306'),
-    'research-speed-7|foreign|4','research-speed-8|mir-first|1025','research-speed-8|mir-second|1537',
-    'worker-robots-storage-4|foreign|4','worker-robots-storage-5|mir-first|1012','worker-robots-storage-5|mir-second|1518',
-    'weapon-shooting-speed-7|foreign|4','weapon-shooting-speed-8|mir-first|1025','weapon-shooting-speed-8|mir-second|1537'
+    'braking-force-8|foreign|4','braking-force-9|mir-first|8','braking-force-9|mir-second|16',
+    'inserter-capacity-bonus-8|foreign|4','inserter-capacity-bonus-9|mir-first|8','inserter-capacity-bonus-9|mir-second|16',
+    ($laser+'-8|foreign|4'),($laser+'-9|mir-first|8'),($laser+'-9|mir-second|16'),
+    'research-speed-7|foreign|4','research-speed-8|mir-first|8','research-speed-8|mir-second|16',
+    'worker-robots-storage-4|foreign|4','worker-robots-storage-5|mir-first|8','worker-robots-storage-5|mir-second|16',
+    'weapon-shooting-speed-7|foreign|4','weapon-shooting-speed-8|mir-first|8','weapon-shooting-speed-8|mir-second|16'
   )}
   for($index=0;$index -lt $expectedPayments.Count;$index++){
     $term=$expectedPayments[$index] -split '\|';$payment=$payments[$index]

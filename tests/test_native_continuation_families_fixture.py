@@ -95,13 +95,38 @@ class NativeContinuationFamiliesFixtureTests(unittest.TestCase):
                     self.assertEqual(row.prerequisites[1], name.rsplit("-", 1)[0] + "-" + str(int(name.rsplit("-", 1)[1]) - 1))
                     observed = [(effect.type, effect.ammo_category, effect.modifier) for effect in row.effects.values()]
                     self.assertEqual(observed, vector)
-                self.assertEqual(raw.lab["mir-native-continuation-families-lab"].researching_speed, 14400)
+                self.assertEqual(raw.lab["mir-native-continuation-families-lab"].researching_speed, 60)
 
     def test_factorio_plus_arm_adds_only_the_lab_and_cannot_mask_upstream_rows(self):
         raw = self._data_world("2.1.26", factorio_plus=True).globals().fixture_raw
         self.assertEqual(raw.technology["weapon-shooting-speed-7"].unit.count, 800)
         self.assertIsNone(raw.technology["braking-force-8"])
         self.assertEqual(raw.lab["mir-native-continuation-families-lab"].researching_speed, 14400)
+
+    def test_only_synthetic_arms_select_existing_bounded_native_prices(self):
+        for authentic in (False, True):
+            lua = LuaRuntime(unpack_returned_tuples=True)
+            lua.globals().path = (FIXTURE / "settings-updates.lua").as_posix()
+            lua.globals().authentic = authentic
+            count = lua.execute(r'''
+              mods=authentic and {factorioplus="2.12.6"} or {}
+              data={raw={["int-setting"]={},["double-setting"]={}}}
+              local count=0
+              local families={"braking-force","inserter-capacity-bonus","laser-shooting-speed",
+                "research-speed","weapon-shooting-speed","worker-robots-storage"}
+              local fields={{"int-setting","cost-base",8},{"int-setting","cost-linear-increment",8},
+                {"double-setting","cost-growth",1},{"int-setting","research-time",1}}
+              for _,family in ipairs(families) do for _,v in ipairs(fields) do
+                data.raw[v[1]]["mir-"..v[2].."-"..family]={minimum_value=0,maximum_value=1000,default_value=99}
+              end end
+              assert(loadfile(path))()
+              for _,family in ipairs(families) do for _,v in ipairs(fields) do
+                assert(data.raw[v[1]]["mir-"..v[2].."-"..family].default_value==(authentic and 99 or v[3]))
+                count=count+1
+              end end
+              return count
+            ''')
+            self.assertEqual(count, 24)
 
     def test_control_is_parseable_without_a_native_global_or_game_read(self):
         lua = LuaRuntime(unpack_returned_tuples=True)
@@ -120,7 +145,7 @@ class NativeContinuationFamiliesFixtureTests(unittest.TestCase):
             self.assertIn(f'["{version}"]={{{categories}}}', control)
         self.assertIn('exact_effect_vector(provider, expected_provider_effects(row, value.target)', control)
         self.assertIn('local MIR_PRICES = {', control)
-        self.assertIn('research_unit_count with its integral floor', control)
+        self.assertIn('synthetic={8, 16}, authentic={1025, 1537}', control)
         self.assertIn('\\"native_effect_deltas\\"', control)
         self.assertIn('\\"paid_research\\"', control)
 

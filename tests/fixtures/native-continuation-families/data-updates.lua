@@ -61,6 +61,6 @@ end
 
 local lab = table.deepcopy(assert(data.raw.lab.lab, "native continuation fixture requires lab"))
 lab.name, lab.researching_speed, lab.energy_source, lab.energy_usage =
-  "mir-native-continuation-families-lab", 14400, {type="void"}, "1W"
+  "mir-native-continuation-families-lab", factorio_plus and 14400 or 60, {type="void"}, "1W"
 emitted[#emitted + 1] = lab
 data:extend(emitted)

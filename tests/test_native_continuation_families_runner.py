@@ -65,7 +65,7 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                 source = repo / "build" / "projected-continuation"
                 source.mkdir(parents=True)
                 shutil.copyfile(canonical / ("info.json" if target == "f210" else f"info-{target}.json"), source / "info.json")
-                for name in ("data-updates.lua", "control.lua"):
+                for name in ("data-updates.lua", "control.lua", "settings-updates.lua"):
                     shutil.copyfile(canonical / name, source / name)
                 observer = None
                 if target == "f210":
