@@ -482,6 +482,176 @@ function Read-FixtureResult([string]$Text,[string]$Stage) {
   Assert-Fixture ($rows.Count -eq 1 -and $rows[0].status -ceq 'passed') "missing unique passed $Stage witness for $CaseName"
   $rows[0]
 }
+
+function Test-NativeContinuationFamiliesRelativePath([string]$Path) {
+  return ($Path -cne '..' -and -not $Path.StartsWith('..'+[IO.Path]::DirectorySeparatorChar) -and
+    $Path -cnotmatch '^[A-Za-z]:' -and -not $Path.StartsWith('\') -and -not $Path.StartsWith('/') -and
+    -not [IO.Path]::IsPathRooted($Path) -and -not [IO.Path]::IsPathFullyQualified($Path))
+}
+
+function Get-NativeContinuationFamiliesFixture([string]$Repo,[hashtable]$Profile,[object[]]$ProfileRows,[string[]]$Sources,
+  [string]$EngineData,[string]$Engine,[string]$ExpectedMIRSha256) {
+  $targets=[ordered]@{
+    f100=@{line='1.0';base='1.0.0';engine='E4BB738FA201F3199AB150F9D782C938643CFD7DC5252D56275A4569750D589B';mir='5.0.10060';plus='0.1.1';plus_sha='F784BD957645C85A4C9AB1EA616B364D6CA11C20E2BBAE9072EF78038879E254'}
+    f110=@{line='1.1';base='1.1.110';engine='5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104';mir='5.0.11060';plus='0.2.99';plus_sha='7CDBCE5480E8A8C404BBEEC3C1708CA73364CA79B5EF533512F44FAB9B080485'}
+    f200=@{line='2.0';base='2.0.77';engine='09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3';mir='5.0.20060';plus='2.7.7';plus_sha='BB64164466ED51B1D852F97047FA3AEF8FCB40B7E33688CDE46B24F957007C8B'}
+    f210=@{line='2.1';base='2.1.26';engine='41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D';mir='5.0.21060';plus='2.12.6';plus_sha='3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17';plus_base='2.1.25';plus_engine='63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544';synthetic_min_base='2.1.23';synthetic_min_engine='D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA';synthetic_stable_base='2.1.25';synthetic_stable_engine='63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544'}
+  }
+  $target=[string]$Profile.target
+  Assert-Fixture ($targets.Contains($target)) 'native continuation families target differs'
+  $expected=$targets[$target]
+  $plus=@($ProfileRows|Where-Object {$_.name -ceq 'factorioplus' -and $_.enabled})
+  Assert-Fixture ($plus.Count -in @(0,1)) 'native continuation families Factorio+ selection is ambiguous'
+  $engineBase=[string]$expected.base
+  $engineSha=[string]$expected.engine
+  if($target -ceq 'f210' -and $plus.Count -eq 1){
+    $engineBase=[string]$expected.plus_base
+    $engineSha=[string]$expected.plus_engine
+  }elseif($target -ceq 'f210'){
+    $profileVersion=[string]$Profile.engine.version
+    $profileSha=[string]$Profile.engine.sha256
+    $syntheticMatch=($profileVersion -ceq [string]$expected.base -and $profileSha -ceq [string]$expected.engine) -or
+      ($profileVersion -ceq [string]$expected.synthetic_min_base -and $profileSha -ceq [string]$expected.synthetic_min_engine) -or
+      ($profileVersion -ceq [string]$expected.synthetic_stable_base -and $profileSha -ceq [string]$expected.synthetic_stable_engine)
+    Assert-Fixture $syntheticMatch 'native continuation families synthetic F210 engine differs'
+    $engineBase=$profileVersion
+    $engineSha=$profileSha
+  }
+  Assert-Fixture ($ExpectedMIRSha256 -cmatch '^[A-Fa-f0-9]{64}$' -and $Profile.schema -eq 1 -and
+    [string]$Profile.kind -ceq 'native-continuation-families' -and [string]$Profile.factorio_line -ceq $expected.line -and
+    [string]$Profile.settings_mode -ceq 'Defaults') 'native continuation families profile metadata differs'
+  Assert-Fixture ($Profile.engine -is [Collections.IDictionary] -and [string]$Profile.engine.version -ceq $engineBase -and
+    [string]$Profile.engine.sha256 -ceq $engineSha) 'native continuation families profile engine differs'
+  $base=Get-Content -LiteralPath (Join-Path $EngineData 'base/info.json') -Raw|ConvertFrom-Json -AsHashtable
+  Assert-Fixture ([string]$base.version -ceq $engineBase -and (Get-FixtureSha $Engine) -ceq $engineSha) 'native continuation families selected engine differs'
+  $expectedRows=@('base|'+$engineBase+'|True')
+  if($plus.Count -eq 1){
+    Assert-Fixture ([string]$plus[0].version -ceq $expected.plus) 'native continuation families Factorio+ version differs'
+    $expectedRows+=@('factorioplus|'+$expected.plus+'|True')
+    if($target -ceq 'f210'){$expectedRows+=@('factorioplus-assets-turrets|1.0.0|True','factorioplus-assets-vehicles|1.0.1|True','birdengineer|1.0.2|True','koboldengineer|1.0.2|True','mir-fixture-mir5-active-mods-observer|0.1.0|True')}
+  }
+  $expectedRows+=@(('more-infinite-research|'+$expected.mir+'|True'),('mir-fixture-native-continuation-families|0.1.0|True'))
+  $actualRows=@($ProfileRows|ForEach-Object {[string]$_.name+'|'+[string]$_.version+'|'+[string]$_.enabled})
+  Assert-Fixture ($actualRows.Count -eq $expectedRows.Count -and (($actualRows -join "`n") -ceq ($expectedRows -join "`n"))) ('native continuation families selected closure differs: expected '+($expectedRows -join ',')+'; actual '+($actualRows -join ','))
+  $archives=$Profile.archive_sha256
+  $expectedArchives=[ordered]@{('more-infinite-research_'+$expected.mir+'.zip')=$ExpectedMIRSha256.ToUpperInvariant();'mir-fixture-native-continuation-families_0.1.0.zip'=$null}
+  if($plus.Count -eq 1){
+    $expectedArchives['factorioplus_'+$expected.plus+'.zip']=$expected.plus_sha
+    if($target -ceq 'f210'){$expectedArchives['factorioplus-assets-turrets_1.0.0.zip']='0B9DB63CE2970564EFB81DFE60F06093C7DBCBAA9B78158B044E315ED8FC3DF1';$expectedArchives['factorioplus-assets-vehicles_1.0.1.zip']='E4FFC13AC7C597A4D831386A19BB901C04C7DF05CEC240B86E0952BC1D05A3FB';$expectedArchives['birdengineer_1.0.2.zip']='8A6C94418E402174BB2F10A5FCF0F1731E99FBB8D083EB807C83164842861E34';$expectedArchives['koboldengineer_1.0.2.zip']='B1C5F0ED6D1A156D55A1EF28917F7ACA0676DFD65FD1B6AB94B5203EC2D7A5F3';$expectedArchives['mir-fixture-mir5-active-mods-observer_0.1.0.zip']='A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0'}
+  }
+  Assert-Fixture ($archives -is [Collections.IDictionary] -and $archives.Count -eq $expectedArchives.Count) 'native continuation families archive inventory differs'
+  foreach($name in $expectedArchives.Keys){
+    $actual=[string]$archives[$name]
+    if($expectedArchives[$name] -eq $null){Assert-Fixture ($actual -cmatch '^[A-F0-9]{64}$') 'native continuation families fixture archive hash differs'}
+    else{Assert-Fixture ($actual -ceq [string]$expectedArchives[$name]) "native continuation families archive hash differs: $name"}
+  }
+  $candidates=@($Sources|ForEach-Object {
+    $path=(Resolve-Path -LiteralPath $_).Path
+    $infoPath=Join-Path $path 'info.json'
+    if(Test-Path -LiteralPath $infoPath -PathType Leaf){
+      $info=Get-Content -LiteralPath $infoPath -Raw|ConvertFrom-Json -AsHashtable
+      if([string]$info.name -ceq 'mir-fixture-native-continuation-families'){$path}
+    }
+  })
+  $expectedSourceCount=if($target -ceq 'f210' -and $plus.Count -eq 1){2}else{1}
+  Assert-Fixture ($Sources.Count -eq $expectedSourceCount -and $candidates.Count -eq 1) 'native continuation families projected fixture sources differ'
+  $root=(Resolve-Path -LiteralPath $Repo).Path
+  $source=$candidates[0]
+  Assert-Fixture (Test-NativeContinuationFamiliesRelativePath ([IO.Path]::GetRelativePath($root,$source))) 'native continuation families projection leaves executing checkout'
+  $actual=@(Get-ChildItem -LiteralPath $source -File -Force|ForEach-Object {$_.Name}|Sort-Object)
+  Assert-Fixture (@(Get-ChildItem -LiteralPath $source -Directory -Force).Count -eq 0 -and $actual.Count -eq 3 -and (($actual -join "`n") -ceq (('control.lua','data-updates.lua','info.json') -join "`n"))) 'native continuation families projection members differ'
+  $head=(& git -C $root rev-parse HEAD).Trim()
+  Assert-Fixture ($LASTEXITCODE -eq 0 -and $head -cmatch '^[0-9a-f]{40}$') 'native continuation families fixture revision is unavailable'
+  $targetInfo=if($target -ceq 'f210'){'info.json'}else{'info-'+$target+'.json'}
+  $sourceFiles=@{'info.json'=$targetInfo;'data-updates.lua'='data-updates.lua';'control.lua'='control.lua'}
+  foreach($actualName in $sourceFiles.Keys){
+    $relative='tests/fixtures/native-continuation-families/'+$sourceFiles[$actualName]
+    $expectedBlob=(& git -C $root rev-parse ($head+':'+$relative)).Trim()
+    $actualBlob=(& git hash-object --no-filters (Join-Path $source $actualName)).Trim()
+    Assert-Fixture ($LASTEXITCODE -eq 0 -and $expectedBlob -cmatch '^[0-9a-f]{40}$' -and $actualBlob -ceq $expectedBlob) "native continuation families projected raw member differs: $actualName"
+  }
+  $info=Get-Content -LiteralPath (Join-Path $source 'info.json') -Raw|ConvertFrom-Json -AsHashtable
+  Assert-Fixture ([string]$info.name -ceq 'mir-fixture-native-continuation-families' -and [string]$info.version -ceq '0.1.0' -and
+    [string]$info.factorio_version -ceq $expected.line -and ((@($info.dependencies) -join "`n") -ceq (('base >= '+$expected.line)+"`n(?) more-infinite-research"))) 'native continuation families fixture metadata differs'
+  $effectCategories=@()
+  if($plus.Count -eq 1){
+    $effectCategories=switch($target){
+      'f100' {@('bullet','shotgun-shell','cannon-shell','rocket','beltfed-bullet')}
+      'f110' {@('bullet','shotgun-shell','cannon-shell','rocket','beltfed-bullet','sniper-shell')}
+      'f200' {@('bullet','shotgun-shell','beltfed-bullet','sniper-shell')}
+      'f210' {@('bullet','shotgun-shell','beltfed-bullet','box-ammo','sniper-shell')}
+    }
+  }
+  [pscustomobject]@{target=$target;line=$expected.line;legacy=($target -in @('f100','f110'));factorio_plus=($plus.Count -eq 1);source=$source;mir_version=$expected.mir;effect_categories=$effectCategories}
+}
+
+function Assert-NativeContinuationFamiliesWitness($Result,$Fixture,[string]$Stage) {
+  $rows=if($Fixture.factorio_plus){1}else{6};$foreign=$rows;$mir=$rows*2
+  $representations=if($Fixture.target -ceq 'f210'){@('count-excludes-stored','count-includes-stored')}else{@('tool-stack')}
+  Assert-Fixture ($null -ne $Result -and $Stage -in @('initial','reload') -and [string]$Result.target -ceq $Fixture.target -and
+    [int]$Result.foreign_lab_completions -eq $foreign -and [int]$Result.mir_lab_completions -eq $mir -and
+    [int]$Result.unit_price_checks -eq ($foreign+$mir) -and [int]$Result.science_payment_checks -ge ($foreign+$mir) -and
+    [bool]$Result.queue_empty -and [int]$Result.force_rows_verified -eq $rows -and [string]$Result.science_representation -in $representations -and
+    [bool]$Result.on_load_read_only -eq ($Stage -ceq 'reload') -and [bool]$Result.two_cold_reload_witness -eq ($Stage -ceq 'reload')) "native continuation families $Stage witness differs"
+  $payments=@($Result.paid_research)
+  Assert-Fixture ($payments.Count -eq ($foreign+$mir)) "native continuation families $Stage paid-research rows differ"
+  foreach($payment in $payments){
+    Assert-Fixture ([string]$payment.name -match '^[a-z0-9-]+$' -and [string]$payment.role -in @('foreign','mir-first','mir-second') -and [int]$payment.price -gt 0 -and [int]$payment.expected_price -eq [int]$payment.price -and @($payment.science).Count -gt 0) "native continuation families $Stage paid-research terms differ"
+    foreach($science in @($payment.science)){Assert-Fixture ([string]$science.name -match '^[a-z0-9-]+$' -and [double]$science.consumed -gt 0 -and [string]$science.representation -in $representations) "native continuation families $Stage consumed-science differs"}
+  }
+  $laser=if($Fixture.target -ceq 'f100'){'laser-turret-speed'}else{'laser-shooting-speed'}
+  $expectedPayments=if($Fixture.factorio_plus){@(
+    'weapon-shooting-speed-7|foreign|800','weapon-shooting-speed-8|mir-first|1025','weapon-shooting-speed-8|mir-second|1537'
+  )}else{@(
+    'braking-force-8|foreign|4','braking-force-9|mir-first|1148','braking-force-9|mir-second|1531',
+    'inserter-capacity-bonus-8|foreign|4','inserter-capacity-bonus-9|mir-first|3048291','inserter-capacity-bonus-9|mir-second|10160961',
+    ($laser+'-8|foreign|4'),($laser+'-9|mir-first|1537'),($laser+'-9|mir-second|2306'),
+    'research-speed-7|foreign|4','research-speed-8|mir-first|1025','research-speed-8|mir-second|1537',
+    'worker-robots-storage-4|foreign|4','worker-robots-storage-5|mir-first|1012','worker-robots-storage-5|mir-second|1518',
+    'weapon-shooting-speed-7|foreign|4','weapon-shooting-speed-8|mir-first|1025','weapon-shooting-speed-8|mir-second|1537'
+  )}
+  for($index=0;$index -lt $expectedPayments.Count;$index++){
+    $term=$expectedPayments[$index] -split '\|';$payment=$payments[$index]
+    Assert-Fixture ([string]$payment.name -ceq $term[0] -and [string]$payment.role -ceq $term[1] -and [int]$payment.price -eq [int]$term[2]) "native continuation families $Stage exact payment differs"
+  }
+  if($Fixture.factorio_plus){
+    $foreignPayment=@($payments|Where-Object {[string]$_.role -ceq 'foreign'})
+    Assert-Fixture ($foreignPayment.Count -eq 1 -and [string]$foreignPayment[0].name -ceq 'weapon-shooting-speed-7' -and [int]$foreignPayment[0].price -eq 800 -and @($foreignPayment[0].science).Count -eq 6) "native continuation families $Stage Factorio+ provider terms differ"
+    foreach($science in @($foreignPayment[0].science)){Assert-Fixture ([double]$science.consumed -eq 800) "native continuation families $Stage Factorio+ provider science differs"}
+    $vectors=$Result.native_effect_deltas.PSObject.Properties
+    Assert-Fixture ($vectors.Count -eq 1 -and [string]$vectors[0].Name -ceq 'weapon-shooting-speed-8') "native continuation families $Stage Factorio+ native vector identity differs"
+    $effects=@($vectors[0].Value)
+    Assert-Fixture ($effects.Count -eq $Fixture.effect_categories.Count) "native continuation families $Stage Factorio+ native vector count differs"
+    for($index=0;$index -lt $effects.Count;$index++){
+      Assert-Fixture ([string]$effects[$index].type -ceq 'gun-speed' -and [string]$effects[$index].category -ceq [string]$Fixture.effect_categories[$index] -and [Math]::Abs([double]$effects[$index].per_level-.1) -lt .000001 -and $null -ne $effects[$index].before) "native continuation families $Stage Factorio+ native effect differs"
+    }
+  }else{
+    $vectors=$Result.native_effect_deltas.PSObject.Properties
+    Assert-Fixture ($vectors.Count -eq 6) "native continuation families $Stage synthetic native vector count differs"
+    $legacy=[string]$Fixture.target -in @('f100','f110')
+    $weapon=if($legacy){@('gun-speed|bullet|0.1','gun-speed|shotgun-shell|0.1','gun-speed|cannon-shell|0.1','gun-speed|rocket|0.1')}else{@('gun-speed|bullet|0.1','gun-speed|shotgun-shell|0.1')}
+    $inserter=if($legacy){@('inserter-stack-size-bonus||2','stack-inserter-capacity-bonus||4')}else{@('inserter-stack-size-bonus||2','bulk-inserter-capacity-bonus||4')}
+    $laserCategory=if($Fixture.target -ceq 'f100'){'laser-turret'}else{'laser'}
+    $researchModifier=if($legacy){'0.6'}else{'0.4'}
+    $expectedVectors=[ordered]@{
+      'braking-force-9'=@('train-braking-force-bonus||0.15')
+      'inserter-capacity-bonus-9'=$inserter
+      'research-speed-8'=@('laboratory-speed||'+$researchModifier)
+      'worker-robots-storage-5'=@('worker-robot-storage||1')
+      'weapon-shooting-speed-8'=$weapon
+    }
+    $expectedVectors[$laser+'-9']=@('gun-speed|'+$laserCategory+'|0.5')
+    foreach($name in $expectedVectors.Keys){
+      $effects=@($Result.native_effect_deltas.$name);$expected=@($expectedVectors[$name])
+      Assert-Fixture ($effects.Count -eq $expected.Count) "native continuation families $Stage synthetic native vector count differs: $name"
+      for($index=0;$index -lt $expected.Count;$index++){
+        $term=$expected[$index] -split '\|';$effect=$effects[$index]
+        $category=if($term[1] -ceq ''){$null}else{$term[1]}
+        Assert-Fixture ([string]$effect.type -ceq $term[0] -and [string]$effect.category -ceq [string]$category -and [Math]::Abs([double]$effect.per_level-[double]$term[2]) -lt .000001 -and $null -ne $effect.before) "native continuation families $Stage synthetic native effect differs: $name/$index"
+      }
+    }
+  }
+}
 function Assert-LandmarkMIR1SourceWitness($Result,$Fixture,[string]$Stage) {
   Assert-Fixture ($null -ne $Result -and $Fixture.landmark_mir1_source -and $Fixture.stage -ceq 'published' -and $Stage -in @('initial','reload')) 'landmark MIR1 source witness declaration differs'
   $direct=[string]$Fixture.definition.direct
@@ -1096,6 +1266,17 @@ Import-Module $identityModule -Force
 . (Join-Path $repo 'tools/lib/validation/DirectLibraryStartupMeasurement.ps1')
 $profile=(Resolve-Path -LiteralPath $ProfilePath).Path
 $profileDefinition=Get-Content -LiteralPath $profile -Raw | ConvertFrom-Json -AsHashtable
+$rows=@($profileDefinition.mods)
+$nativeContinuationFamilies=$CaseName -ceq 'native-continuation-families'
+$nativeContinuationFixture=$null
+if($nativeContinuationFamilies){
+  Assert-Fixture (-not $historical -and -not $historicalLoad -and -not $historicalTransition -and -not $f110PublishedCrossSource -and -not $f110SameEditionSuccessor -and -not $landmarkMIR1F110F210Successor -and -not $laserTransition -and -not $publishedF100Forward -and -not $CreateOnly -and -not $activeSeed -and -not $ActiveSeedKind -and -not $MIRAbsent -and -not $InputSavePath -and -not $ExpectedInputSaveSha256 -and -not $SettingsPath -and -not $SettingsSha256 -and $ConsumerMarkers.Count -eq 0 -and -not $HistoricalFixtureMetadataPath -and -not $HistoricalTransitionFixtureMetadataPath) 'native continuation families permits only its fresh defaults protocol'
+  $nativeContinuationFixture=Get-NativeContinuationFamiliesFixture -Repo $repo -Profile $profileDefinition -ProfileRows $rows -Sources $FixtureSources -EngineData $engineData -Engine $engine -ExpectedMIRSha256 $ExpectedMIRArchiveSha256
+  if($nativeContinuationFixture.factorio_plus -and $nativeContinuationFixture.target -ceq 'f210'){
+    Assert-Fixture ($activeModsObserverName -ceq 'mir-fixture-mir5-active-mods-observer') 'native continuation families current Factorio+ run requires its active-mods observer'
+  }else{Assert-Fixture ([string]::IsNullOrWhiteSpace($activeModsObserverName)) 'native continuation families observer selection differs'}
+  if($nativeContinuationFixture.legacy){$historicalProcess=$true;$historicalProcessVersion=$nativeContinuationFixture.line}
+}
 $stableAnchor=$null
 if($CaseName -ceq 'stable-anchor-upgrade'){
   $conflictingAnchorMode=$historicalProcess -or $historicalTransition -or $landmarkMIR1F110F210Successor -or $publishedF100Forward -or
@@ -1110,7 +1291,6 @@ if($historicalTransition -and $historicalFixture.landmark_mir1_source){
     [string]$profileDefinition.factorio_line -ceq [string]$historicalFixture.factorio_version -and
     $selectedSettings.SettingsMode -ceq 'File') 'landmark MIR1 source profile differs'
 }
-$rows=@($profileDefinition.mods)
 if($historicalLoad){Assert-HistoricalLoadOnlyProfile -Profile $profileDefinition -Rows $rows -Target $historicalFixture -MIRSha256 $ExpectedMIRArchiveSha256}
 $publishedF100Fixture=$null
 if($publishedF100Forward){
@@ -1204,6 +1384,7 @@ $record=[ordered]@{
   profile=@{path=$profile;sha256=Get-FixtureSha $profile};fixtures=$fixtureInputs
   historical_target=if($historical){@{id=$historicalFixture.target;metadata_path=$historicalFixture.path;metadata_sha256=$historicalFixture.sha256;factorio_version=$historicalFixture.factorio_version;minimum_base=$historicalFixture.minimum_base;mir_version=if($historicalLoad){[string]$mirRows[0].version}else{$historicalFixture.mir_version}}}else{$null}
   historical_transition=if($historicalTransition){@{stage=$HistoricalTransitionStage;published_archive_sha256=[string]$historicalFixture.definition.published_archive_sha256;predecessor_mir_version=[string]$historicalFixture.definition.published_mir_version;successor_mir_version=$historicalFixture.successor_mir_version}}else{$null}
+  native_continuation_families=if($nativeContinuationFamilies){@{target=$nativeContinuationFixture.target;factorio_line=$nativeContinuationFixture.line;factorio_plus=[bool]$nativeContinuationFixture.factorio_plus;legacy_process=[bool]$nativeContinuationFixture.legacy;fixture_source=$nativeContinuationFixture.source;mir_version=$nativeContinuationFixture.mir_version}}else{$null}
   mir_archive=if($MIRAbsent){$null}else{@{path=$mir[0].path;sha256=$ExpectedMIRArchiveSha256.ToUpperInvariant()}}
   observation=if($historicalLoad){'historical-native-base-mir-create-load-only'}elseif($CreateOnly){'native-create-runtime-load-only'}elseif($activeSeed){'native-active-save-preparation-only'}else{'native-fixture-production-and-two-cold-reloads'}
   max_new_output_mib=$MaxNewOutputMiB
@@ -1337,6 +1518,7 @@ try{
     if($landmarkMIR1F110F210Successor -and -not $text.Contains('[MIR5_NATIVE_FIXTURE] RESULT {"case":"landmark-mir1-f110-f210-successor","stage":"initial"')){return $false}
     if($laserTransition -and -not $text.Contains('[MIR5_NATIVE_FIXTURE] RESULT {"case":"f100-f110-laser-transition","stage":"initial","role":"'+$F100F110LaserStage+'"')){return $false}
     if($publishedF100Forward -and -not $text.Contains('[MIR5_NATIVE_FIXTURE] RESULT {"case":"published-f100-forward","stage":"initial","role":"'+$publishedF100Fixture.role+'","target":"'+$publishedF100Fixture.target+'"')){return $false}
+    if($nativeContinuationFamilies -and -not $text.Contains('[MIR5_NATIVE_FIXTURE] RESULT {"case":"native-continuation-families","stage":"initial","status":"passed","target":"'+$nativeContinuationFixture.target+'"')){return $false}
     if($historicalProcess){return & $historicalSaveComplete $complete}
     return (Test-Path -LiteralPath $complete -PathType Leaf) -and $text.Contains('Saving finished')
   }.GetNewClosure()
@@ -1353,6 +1535,7 @@ try{
   }
   $record.production.consumers=Read-ConsumerResults ([IO.File]::ReadAllText($record.production.log)) $ProductionConsumerStage
   $record.initial=Read-FixtureResult ([IO.File]::ReadAllText($record.production.log)) 'initial'
+  if($nativeContinuationFamilies){Assert-NativeContinuationFamiliesWitness $record.initial $nativeContinuationFixture 'initial'}
   if($stableAnchor){Assert-StableAnchorWitness $record.initial $stableAnchor 'initial'}
   if($publishedF100Forward){Assert-PublishedF100ForwardWitness $record.initial $publishedF100Fixture 'initial'}
   if($laserTransition){Assert-Fixture ([string]$record.initial.role -ceq $F100F110LaserStage) 'laser initial role differs'}
@@ -1373,15 +1556,17 @@ try{
         $reader=[IO.StreamReader]::new($stream)
         try{$text=$reader.ReadToEnd()}finally{$reader.Dispose();$stream.Dispose()}
         if([regex]::IsMatch($text,'(?im)^\s*\d+[.]\d+\s+Error\b|^Error while running event\b|\bException at tick\b|\bnon-recoverable error\b|^stack traceback:$')){throw 'fatal native historical reload diagnostic'}
-        $reloadCase=if($f110PublishedCrossSource -or $f110SameEditionSuccessor){'f110-f200-transition'}elseif($laserTransition){'f100-f110-laser-transition'}elseif($historicalTransition){'historical-transition'}elseif($stableAnchor){'stable-anchor-upgrade'}else{'historical-native'}
+        $reloadCase=if($nativeContinuationFamilies){'native-continuation-families'}elseif($f110PublishedCrossSource -or $f110SameEditionSuccessor){'f110-f200-transition'}elseif($laserTransition){'f100-f110-laser-transition'}elseif($historicalTransition){'historical-transition'}elseif($stableAnchor){'stable-anchor-upgrade'}else{'historical-native'}
         $reloadTransition=if($historicalTransition){',"transition_stage":"'+$HistoricalTransitionStage+'"'}else{''}
         $reloadForward=''
         if($publishedF100Forward){$reloadCase='published-f100-forward';$reloadForward=',"role":"'+$publishedF100Fixture.role+'","target":"'+$publishedF100Fixture.target+'"'}
+        if($nativeContinuationFamilies){return $text.Contains('[MIR5_NATIVE_FIXTURE] RESULT {"case":"native-continuation-families","stage":"reload","status":"passed","target":"'+$nativeContinuationFixture.target+'"')}
         return $text.Contains('[MIR5_NATIVE_FIXTURE] RESULT {"case":"'+$reloadCase+'","stage":"reload"'+$reloadTransition+$reloadForward)
       }.GetNewClosure()
     }
     $stage=Invoke-FixtureStage ('reload-'+$ordinal) $reloadArguments $reloadCompletion
     $result=Read-FixtureResult ([IO.File]::ReadAllText($stage.log)) 'reload'
+    if($nativeContinuationFamilies){Assert-NativeContinuationFamiliesWitness $result $nativeContinuationFixture 'reload'}
     if($stableAnchor){Assert-StableAnchorWitness $result $stableAnchor 'reload'}
     if($publishedF100Forward){Assert-PublishedF100ForwardWitness $result $publishedF100Fixture 'reload'}
     if($laserTransition){Assert-Fixture ([string]$result.role -ceq $F100F110LaserStage) 'laser reload role differs'}
