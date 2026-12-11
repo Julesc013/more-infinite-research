@@ -1,6 +1,6 @@
 {
   "name": "mir-fixture-native-continuation-provider-roundtrip",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "title": "MIR native continuation provider roundtrip fixture",
   "author": "MIR maintainers",
   "description": "Private Factorio+ add/remove/return continuation fixture; not a player mod.",

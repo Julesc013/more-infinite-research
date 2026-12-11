@@ -783,7 +783,7 @@ function Assert-NativeContinuationFamiliesWitness($Result,$Fixture,[string]$Stag
 function Get-NativeContinuationProviderRoundtripFixture([string]$Repo,[hashtable]$Profile,[object[]]$ProfileRows,[string[]]$Sources,
   [string]$EngineData,[string]$Engine,[string]$ExpectedMIRSha256,[string]$InputSave,[string]$InputSha) {
   $engineVersion='2.1.25';$engineSha='63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544'
-  $mirVersion='5.0.21060';$fixtureName='mir-fixture-native-continuation-provider-roundtrip';$fixtureVersion='0.1.1'
+  $mirVersion='5.0.21060';$fixtureName='mir-fixture-native-continuation-provider-roundtrip';$fixtureVersion='0.1.2'
   $stage=[string]$Profile.stage
   Assert-Fixture ($ExpectedMIRSha256 -cmatch '^[A-Fa-f0-9]{64}$' -and $Profile.schema -eq 1 -and
     [string]$Profile.kind -ceq 'native-continuation-provider-roundtrip' -and [string]$Profile.target -ceq 'f210' -and

@@ -97,7 +97,10 @@ local function frame(state)
   check(close(force.manual_mining_speed_modifier,state.baseline+.05),"unrelated paid mining effect differs")
   check(foreign_direct.enabled==false and foreign_direct.visible_when_disabled==false and close(saved(foreign_direct),.27),"foreign disabled research differs")
   check(foreign_queue.current==PROBE and #foreign_queue.names==1 and foreign_queue.names[1]==PROBE and close(foreign_queue.progress,.42),"foreign queued research differs")
-  check(state.lab and state.lab.valid and state.lab.disabled_by_script and state.lab.energy==0,"unrelated paid lab changed")
+  -- This actor's lab has a void energy source, not an electric buffer. Its
+  -- disabled flag plus the exact paid progress and science debit at every
+  -- subsequent observation establish that the real lab has stopped.
+  check(state.lab and state.lab.valid and state.lab.disabled_by_script==true,"unrelated paid lab is not disabled")
   local paid=16*current.progress
   return {route=route,level=direct.level,price=direct.research_unit_count,paid=paid,current=current,bonus=force.manual_mining_speed_modifier,science=mining_science(state,paid),
     foreign={disabled=foreign_direct.enabled==false,hidden=foreign_direct.visible_when_disabled==false,saved=saved(foreign_direct),queue=foreign_queue}}
@@ -171,6 +174,8 @@ script.on_event(defines.events.on_tick,function()
   elseif state.phase=="partial" then
     if force.research_progress<.25 then power(state.lab);return end
     freeze(state.lab);check(force.add_research(tech(force,PROBE)),"could not queue unrelated tail research")
+    state.phase="settle"
+  elseif state.phase=="settle" then
     state.frame=frame(state);save(state,"initial")
   else check(false,"unknown fixture phase") end
 end)

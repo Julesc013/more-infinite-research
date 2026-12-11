@@ -39,7 +39,7 @@ class NativeContinuationProviderRoundtripFixtureTests(unittest.TestCase):
     def test_metadata_and_data_stage_observe_both_real_identity_routes(self):
         info = json.loads((FIXTURE / "info.json").read_text(encoding="utf-8"))
         self.assertEqual(info["name"], "mir-fixture-native-continuation-provider-roundtrip")
-        self.assertEqual(info["version"], "0.1.1")
+        self.assertEqual(info["version"], "0.1.2")
         self.assertEqual(info["factorio_version"], "2.1")
         self.assertEqual(info["dependencies"], ["base >= 2.1.25", "more-infinite-research = 5.0.21060", "(?) factorioplus"])
         for provider in (False, True):
@@ -134,12 +134,12 @@ class NativeContinuationProviderRoundtripFixtureTests(unittest.TestCase):
             ]
             suffix = [
                 {"name": "mir-fixture-mir5-active-mods-observer", "version": "0.1.0", "enabled": True},
-                {"name": "mir-fixture-native-continuation-provider-roundtrip", "version": "0.1.1", "enabled": True},
+                {"name": "mir-fixture-native-continuation-provider-roundtrip", "version": "0.1.2", "enabled": True},
             ]
             archives = {
                 "more-infinite-research_5.0.21060.zip": "A" * 64,
                 "mir-fixture-mir5-active-mods-observer_0.1.0.zip": "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0",
-                "mir-fixture-native-continuation-provider-roundtrip_0.1.1.zip": "B" * 64,
+                "mir-fixture-native-continuation-provider-roundtrip_0.1.2.zip": "B" * 64,
             }
             provider_archives = {
                 "factorioplus_2.12.6.zip": "3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17",
