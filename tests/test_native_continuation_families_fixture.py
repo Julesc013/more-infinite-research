@@ -58,7 +58,7 @@ class NativeContinuationFamiliesFixtureTests(unittest.TestCase):
             with self.subTest(name=name):
                 item = json.loads((FIXTURE / name).read_text(encoding="utf-8"))
                 self.assertEqual(item["name"], "mir-fixture-native-continuation-families")
-                self.assertEqual(item["version"], "0.1.1")
+                self.assertEqual(item["version"], "0.1.2")
                 self.assertEqual(item["factorio_version"], line)
                 self.assertIn("(?) more-infinite-research", item["dependencies"])
 

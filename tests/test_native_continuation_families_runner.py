@@ -120,7 +120,7 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                 mods = [{"name": "base", "version": expected["base"], "enabled": True}]
                 archives = {
                     f"more-infinite-research_{expected['mir']}.zip": "A" * 64,
-                    "mir-fixture-native-continuation-families_0.1.1.zip": "B" * 64,
+                    "mir-fixture-native-continuation-families_0.1.2.zip": "B" * 64,
                 }
                 sources = [str(source)]
                 if factorio_plus:
@@ -143,7 +143,7 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                     sources.append(str(observer))
                 mods += [
                     {"name": "more-infinite-research", "version": expected["mir"], "enabled": True},
-                    {"name": "mir-fixture-native-continuation-families", "version": "0.1.1", "enabled": True},
+                    {"name": "mir-fixture-native-continuation-families", "version": "0.1.2", "enabled": True},
                 ]
                 profile = {
                     "schema": 1, "kind": "native-continuation-families", "target": target,

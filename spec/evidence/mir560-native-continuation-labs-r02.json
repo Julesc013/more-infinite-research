@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "kind": "MIR560NativeContinuationLabsResultV1",
+  "observed_local_date": "2026-12-12",
+  "player_source_commit": "1e76381312181a3fa7a4edfb88d0177a415105b6",
+  "execution_commit": "58d544c182ed229e5d2fbf97c438261cdc95c287",
+  "request": "mir560-continuation-labs-r02",
+  "packet_sha256": "B431AA49D9B8DF2743707B09BAD0078F7364A044CC613131FDFA3D523DA23810",
+  "terminal_sha256": "6A880886F5E47FA4E6CEDA7DB36F1646356E4E648951196C2657A8E2DC89A1F0",
+  "owner_sha256": "260B07E914E548AB2F12C575372E110B838527F27DF4C8BA2354834761B88596",
+  "aggregate_status": "failed-with-one-complete-arm",
+  "f210_authentic": {
+    "result_status": "passed-private-native-fixture",
+    "result_sha256": "058D99CEFB9CF91B54F16A43440E3969E0F18027CC45C5D4CB28BA7FAB2B7B98",
+    "engine_version": "2.1.25",
+    "factorio_plus_version": "2.12.6",
+    "player_archive_sha256": "09D6A495BFCE77B43E98179CED2CA6387C4466B6FAF3528BA62909842828F118",
+    "fixture_version": "0.1.1",
+    "fixture_archive_sha256": "211235BA0F35B74DC11A215B1199E2A8D6899DA48A3EF9D544604104F46E6C92",
+    "ordinary_lab_completions": ["weapon-shooting-speed-7", "weapon-shooting-speed-8", "weapon-shooting-speed-8"],
+    "native_unit_prices": [800, 1025, 1537],
+    "paid_science_checks": 18,
+    "native_effects_before_after": {
+      "bullet": [0.2, 0.4], "shotgun-shell": [0.2, 0.4], "beltfed-bullet": [0.1, 0.3],
+      "box-ammo": [0.2, 0.4], "sniper-shell": [0.2, 0.4]
+    },
+    "completed_save_member": "external/f210-authentic/run/write-data/saves/mir5-native-complete.zip",
+    "completed_save_sha256": "AC6806D73318B4AF4D32BF3E56A30F1EA5B4C8C4EA510694FA9328F9F65BBD2A",
+    "independent_cold_reloads": 2,
+    "both_cold_save_readbacks_byte_identical": true
+  },
+  "f100_authentic": {
+    "result_sha256": "4B35E802BB53E52D99CA0318CD421BADA6714BEF336001470082A0D62CB3062B",
+    "native_status": "create-passed; provider-completed; first MIR successor level and native effect passed; debit assertion refused",
+    "diagnostic": "legacy science representation differs automation-science-pack",
+    "next": "Limit laboratory supply to the observed payable bank and report actual debit divergence rather than assume old accelerated-lab final-tick behaviour."
+  },
+  "f100_synthetic": {
+    "result_sha256": "37DF611E4015E74E51EB1D5376E2AE2B0AFCB5F770AB7E847BA02F4B41F6A6C8",
+    "native_status": "create-passed; fixture failed during explicit prerequisite grant callback",
+    "diagnostic": "research did not complete in an ordinary lab; native stack leads through LuaTechnology researched setter and unlock_direct"
+  },
+  "f210_minimum_synthetic": {
+    "result_sha256": "0725FBFEE650BF97FF4AD4101DB1E97FA9178831805F3F22B7E6ECA15326EEDD",
+    "native_status": "create-passed; fixture failed during explicit prerequisite grant callback",
+    "diagnostic": "research did not complete in an ordinary lab"
+  },
+  "seal": {
+    "path": "/mnt/files/mir5-native/mir560-continuation-labs-r02/adverse-mir560-continuation-labs-r02.zip",
+    "sha256": "A3D6568DEC799C9662E055F8FB6C58E84184BABF1807CA7A0BD678935864AC9C",
+    "bytes": 4504418,
+    "original_files": 112,
+    "unique_archived_bodies": 81,
+    "retained_player_refs": 4,
+    "verified_library_controls_and_leases_restored": true
+  },
+  "logical_bytes_retired": 10851335,
+  "observed_free_bytes_change": {"/home": 5189632, "/mnt/files": 10747904},
+  "release_qualification": false
+}

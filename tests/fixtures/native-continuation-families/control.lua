@@ -6,6 +6,7 @@ local CASE = "native-continuation-families"
 local FIXTURE = "mir-fixture-native-continuation-families"
 local MIR = "more-infinite-research"
 local loaded, reported = false, false
+local administrative_grants = {}
 
 local function fail(message) error("[mir-native-continuation-families] " .. message) end
 local function check(value, message) if not value then fail(message) end return value end
@@ -52,7 +53,15 @@ end
 local function unlock_direct(force, value, retained)
   for _, raw in pairs(value.prerequisites or {}) do
     local prerequisite = prerequisite_technology(force, raw)
-    if prerequisite.name ~= retained then prerequisite.enabled, prerequisite.researched = true, true end
+    if prerequisite.name ~= retained then
+      prerequisite.enabled = true
+      if not prerequisite.researched then
+        -- Native engines may emit by_script completion callbacks for these
+        -- explicitly named prerequisites. They are not paid test subjects.
+        administrative_grants[prerequisite.name] = true
+        prerequisite.researched = true
+      end
+    end
   end
 end
 
@@ -228,8 +237,13 @@ end
 local function feed(value)
   local inventory = check(value.lab.get_inventory(defines.inventory.lab_input), "lab input inventory is absent")
   for _, input in ipairs(value.payment.inputs) do
-    if inventory.get_item_count(input.name) < 64 then
-      local accepted = inventory.insert{name=input.name, count=256}
+    local remaining = value.payment.price * input.amount - value.payment.supplied[input.name]
+    if remaining > 0 and inventory.get_item_count(input.name) < 64 then
+      -- Older engines can spend another fraction in the finishing lab tick.
+      -- Supply at most the exposed payable integer price, and observe that
+      -- actual completion consumes precisely that bank rather than an
+      -- accidental surplus from the accelerated fixture.
+      local accepted = inventory.insert{name=input.name, count=math.min(remaining, 256)}
       check(type(accepted) == "number" and accepted > 0, "ordinary lab rejected " .. input.name)
       value.payment.supplied[input.name] = value.payment.supplied[input.name] + accepted
     end
@@ -265,7 +279,8 @@ local function remaining_science(input, value, inventory, supplied, expected)
       units = units + stack.count - 1 + stack.durability / maximum
     end
   end
-  check(close(supplied - units, expected), "legacy science representation differs " .. input.name)
+  check(close(supplied - units, expected), "legacy science representation differs " .. input.name
+    .. " supplied=" .. supplied .. " remaining=" .. units .. " expected=" .. expected)
   return units, "tool-stack"
 end
 
@@ -402,7 +417,7 @@ local function begin_mir(value)
 end
 
 local function initialize()
-  check(script.active_mods[FIXTURE] == "0.1.1" and script.active_mods[MIR] ~= nil, "fixture or MIR is absent")
+  check(script.active_mods[FIXTURE] == "0.1.2" and script.active_mods[MIR] ~= nil, "fixture or MIR is absent")
   local target = target_id()
   if not script.active_mods.factorioplus then
     for _, row in ipairs(rows(target)) do
@@ -428,9 +443,15 @@ script.on_event(defines.events.on_research_finished, function(event)
   local value = state()
   if value == nil or event.research == nil or event.research.force ~= game.forces.player then return end
   local row = value.current
+  local expected = value.phase == "foreign" and row.provider or row.mir
+  if event.research.name ~= expected then
+    check(administrative_grants[event.research.name] and event.by_script ~= false,
+      "unexpected non-target completion " .. event.research.name)
+    administrative_grants[event.research.name] = nil
+    return
+  end
   check((not current_target(value.target) and event.by_script ~= true) or event.by_script == false,
     "research did not complete in an ordinary lab")
-  local expected = value.phase == "foreign" and row.provider or row.mir
   check(event.research.name == expected and (value.phase == "foreign" or value.phase == "mir-first"
     or value.phase == "mir-second"), "unexpected ordinary completion " .. event.research.name)
   -- Observe completed native state on the next tick, after Factorio has

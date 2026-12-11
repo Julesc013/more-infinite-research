@@ -19,6 +19,7 @@ $controls = @(
   [ordered]@{path='tests/test_continuation_ownership.py';lua=$true},
   [ordered]@{path='tests/test_native_continuation_history.py';lua=$true},
   [ordered]@{path='tests/test_native_continuation_families_fixture.py';lua=$true},
+  [ordered]@{path='tests/test_native_continuation_provider_roundtrip_fixture.py';lua=$true},
   [ordered]@{path='tests/test_native_research_speed_finite_fixture.py';lua=$true},
   [ordered]@{path='tests/test_secretas_continuation.py';lua=$true},
   [ordered]@{path='tests/test_worker_storage_continuation.py';lua=$true},
