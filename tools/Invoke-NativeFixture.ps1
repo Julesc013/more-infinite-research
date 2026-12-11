@@ -578,12 +578,17 @@ function Get-NativeContinuationFamiliesFixture([string]$Repo,[hashtable]$Profile
   $target=[string]$Profile.target
   $providerInstall=$ProviderInstallStage -in @('source','successor')
   $fixtureVersion=if($providerInstall){'0.1.3'}else{'0.1.4'}
+  $spaceAge=$Profile.Contains('factorio_plus_space_age')
   $sourceActor=$ProviderInstallStage -ceq 'source'
   $successorActor=$ProviderInstallStage -ceq 'successor'
   Assert-Fixture ($targets.Contains($target)) 'native continuation families target differs'
   $expected=$targets[$target]
   $plus=@($ProfileRows|Where-Object {$_.name -ceq 'factorioplus' -and $_.enabled})
   Assert-Fixture ($plus.Count -in @(0,1)) 'native continuation families Factorio+ selection is ambiguous'
+  if($spaceAge){
+    Assert-Fixture ($Profile.factorio_plus_space_age -is [bool] -and $Profile.factorio_plus_space_age -and
+      $target -ceq 'f210' -and $plus.Count -eq 1 -and -not $providerInstall) 'native continuation families Space Age arm differs'
+  }
   $engineBase=[string]$expected.base
   $engineSha=[string]$expected.engine
   if($target -ceq 'f210' -and $plus.Count -eq 1){
@@ -597,7 +602,8 @@ function Get-NativeContinuationFamiliesFixture([string]$Repo,[hashtable]$Profile
       $profileVersion=[string]$Profile.engine.version
       $profileSha=[string]$Profile.engine.sha256
       $plusMatch=($profileVersion -ceq [string]$expected.plus_base -and $profileSha -ceq [string]$expected.plus_engine) -or
-        ($profileVersion -ceq [string]$expected.base -and $profileSha -ceq [string]$expected.engine)
+        ($profileVersion -ceq [string]$expected.base -and $profileSha -ceq [string]$expected.engine) -or
+        ($profileVersion -ceq [string]$expected.synthetic_min_base -and $profileSha -ceq [string]$expected.synthetic_min_engine)
       Assert-Fixture $plusMatch 'native continuation families authentic F210 engine differs'
       $engineBase=$profileVersion
       $engineSha=$profileSha
@@ -623,6 +629,13 @@ function Get-NativeContinuationFamiliesFixture([string]$Repo,[hashtable]$Profile
   $base=Get-Content -LiteralPath (Join-Path $EngineData 'base/info.json') -Raw|ConvertFrom-Json -AsHashtable
   Assert-Fixture ([string]$base.version -ceq $engineBase -and (Get-FixtureSha $Engine) -ceq $engineSha) 'native continuation families selected engine differs'
   $expectedRows=@('base|'+$engineBase+'|True')
+  if($spaceAge){
+    foreach($official in @('elevated-rails','quality','recycler','space-age')){
+      $meta=Get-Content -LiteralPath (Join-Path $EngineData ($official+'/info.json')) -Raw|ConvertFrom-Json -AsHashtable
+      Assert-Fixture ([string]$meta.name -ceq $official -and [string]$meta.version -ceq $engineBase) 'native continuation families official module differs'
+      $expectedRows+=($official+'|'+$engineBase+'|True')
+    }
+  }
   if($plus.Count -eq 1){
     Assert-Fixture ([string]$plus[0].version -ceq $expected.plus) 'native continuation families Factorio+ version differs'
     $expectedRows+=@('factorioplus|'+$expected.plus+'|True')

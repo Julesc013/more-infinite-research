@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "kind": "MIR560StableEditionSmokeV1",
+  "observed_local_date": "2026-12-12",
+  "player_source_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "player_source_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "candidate_inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "execution_commit": "d32274bcfca7e6815527145da2120e6245971011",
+  "request": "mir560-stable-edition-smoke-r02",
+  "packet_sha256": "283E82AF241C7174B68871D4C2B9928849004D26793C586D9EF36FD3994DBA7D",
+  "terminal_sha256": "0010D1A736C65B722A1C7DE4B007BDD68AE5D8111E4C4C871CA3648FA2872935",
+  "owner_sha256": "7D8ED4AB5DE8ACD565CEBC04D69511331D2A33D54B2350C46F10FDFC3E069DE5",
+  "status": "passed",
+  "legs": [
+    {
+      "case": "f013-base",
+      "engine_version": "0.13.20",
+      "engine_sha256": "3D649641992F113031743924A918C958ACC0CECC0BDF0304AAD9673EBE80A16E",
+      "player_sha256": "1EED72C8DA2C2FFACD87A8CB36DFFF37CB105E3A34E8B2F12A210AF9756B91BC",
+      "profile_sha256": "94957428030E048EDEA515A49A852B3DF7FE287FC25A9B2B2584CE2850FA1265",
+      "result_sha256": "339736701B0F05658613304784AFCAC017EC2CABB203E5F55DCEFAAEBF867126",
+      "status": "passed-private-native-runtime-load-only",
+      "actual_native_processes": 1
+    },
+    {
+      "case": "f014-base",
+      "engine_version": "0.14.23",
+      "engine_sha256": "8E63B07C6E6B15D05FC2FB3D26DDB8CC46B83F47781C97951D18651F8BF86D51",
+      "player_sha256": "3A20949BE82F12D156C0582A615FD60A400BC8754CBCE645720FD6D846B37225",
+      "profile_sha256": "306C5D7B798C945F5BA381D989B67277FEB9FC86A8287161701286F976112518",
+      "result_sha256": "F8712A41F853DCE5D9EA3BC209EA0EC35533A4A1B60170025DAE4164C3E2872F",
+      "status": "passed-private-native-runtime-load-only",
+      "actual_native_processes": 1
+    },
+    {
+      "case": "f015-base",
+      "engine_version": "0.15.40",
+      "engine_sha256": "FFDB94E70A83251ED3343E0E047A4C126807D7267EB6CA2D89B9A6E2F44A1273",
+      "player_sha256": "AD7870FB0B1924929FBFF1EE9E2C05881D4AC2EB46608D0D1B61B35180DD9638",
+      "profile_sha256": "562CACFD07C0EFD888654E1F4F08CB788D4B96F318887729C202A2065D1F2038",
+      "result_sha256": "41098D12FCDC6F4301958D0E056B177A0EBD718113EE1B67C79E9FB4906515F0",
+      "status": "passed-private-native-runtime-load-only",
+      "actual_native_processes": 1
+    },
+    {
+      "case": "f016-base",
+      "engine_version": "0.16.51",
+      "engine_sha256": "D89EBF129C9682453C4392BB8D11E3E2AB34F0A969604041F2632FDAD9DE43FD",
+      "player_sha256": "6E0F2274879AF81CDAFFA2A53D2E632ADFD4123DB2DD1CE57F916C85CB5275C5",
+      "profile_sha256": "46BF22403D9E15137A741B70A777781E0C63FC59CB0E1322DD31070BE72EF8D8",
+      "result_sha256": "C8D8056179DACB4F69A7E0EE1F91B19909F4C5FADBAFD5883D26F28C81A7825A",
+      "status": "passed-private-native-runtime-load-only",
+      "actual_native_processes": 1
+    },
+    {
+      "case": "f017-base",
+      "engine_version": "0.17.79",
+      "engine_sha256": "D5C1C716EAFAECEB1CE64F0AC7B2191F5E9E11521B802DE11276FCBCD26C499C",
+      "player_sha256": "D4BE8CDF98BF8BF02520408680DE52D3F58F27A5276A5ABE76E7CFF12A5D0D37",
+      "profile_sha256": "8926C088099A73F153F22A3D2D066A94AA04F7F093A6F44F86D39E70DE55E904",
+      "result_sha256": "36C4F13E58D2AE82D16386692CD35FCE626D398B27F09D1AA1FA128AC70CA927",
+      "status": "passed-private-native-runtime-load-only",
+      "actual_native_processes": 1
+    },
+    {
+      "case": "f210-space-age-minimum",
+      "engine_version": "2.1.23",
+      "engine_sha256": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA",
+      "player_sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
+      "profile_sha256": "5D637CA3926E5C910AB49F1060A1CD2730740082FF79D3BB46C0D8EC485C0AED",
+      "result_sha256": "AEC57A3B9488BBCF914B5E21754235D097FC2F0A3CE6A50F979DB2D6988260B5",
+      "status": "passed-private-native-runtime-load-only",
+      "actual_native_processes": 1
+    }
+  ],
+  "seal": {
+    "path": "/mnt/files/mir5-native/mir560-stable-edition-smoke-r02/verified-mir560-stable-edition-smoke-r02.zip",
+    "sha256": "5D095F2F8432D77754ACBA25C70C8AEB52622BAA1862BC03010284E1BBC3BD0F",
+    "bytes": 4552576,
+    "indexed_original_files": 106,
+    "unique_archived_bodies": 77,
+    "canonical_references": 6
+  },
+  "scope": "Fresh native startup/map-load observations, not historical save conversion or ordinary lab payment.",
+  "logical_scratch_retired": 11722199,
+  "observed_free_bytes_delta": {
+    "home": 6664192,
+    "evidence_volume": 9961472
+  }
+}

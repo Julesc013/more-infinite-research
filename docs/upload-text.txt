@@ -1,17 +1,18 @@
-MIR 5.0.59
+MIR 5.0.60
 Channel: GitHub stable release.
 
-MIR 5.0.59 is the designated final planned stable release of the MIR 5.0 foundation. It focuses on safe continuation of already earned and paid research and clearer recovery guidance.
+MIR 5.0.60 fixes a startup conflict with Factorio+ and other mods that extend native research chains, preserving the original research instead of replacing it.
 
-## Changes since 5.0.58
+## Changes since 5.0.59
 
-- Factorio 2.0 and 2.1: consolidate the signed research-credit checks without changing the rules for preserving earned bonuses, paid work or foreign-mod research.
-- Factorio 2.0: give a more specific reason when a guarded Space Age removal cannot safely continue. The guard still refuses unknown or invested research that cannot be protected; do not bypass it.
-- The supported upgrade paths include native research completion and cold reloads. Unsupported or unprovided mod configurations remain subject to the documented support limits.
+- Factorio 1.0, 1.1, 2.0 and 2.1: continue valid research chains for braking force, inserter capacity, laser and weapon shooting speed, laboratory research speed, and robot cargo from the correct native successor.
+- Fix the duplicate `weapon-shooting-speed-7` startup error with Factorio+. Tested Factorio+ 0.1.1, 0.2.99, 2.7.7 and 2.12.6 with their respective Factorio versions, including 2.12.6 on 2.1.25 and 2.1.26.
+- Preserve supported earned and paid research, foreign ownership and research settings. The administrator preparation command protects later changes to the mod selection; unsupported invested or unknown research is refused rather than guessed.
+- Compatibility-only dependencies are hidden and optional; only the matching Base version is required.
 
 ## Upgrade and installation
 
-Back up your save and keep the original mod versions and startup settings available. Choose the archive for your actual Factorio version. Existing MIR 5.0.58 users can upgrade within Factorio 1.0, 1.1, 2.0 and 2.1; the [support and upgrade guide](https://github.com/Julesc013/more-infinite-research/blob/v5.0.59/docs/support.md) describes tested historical and prepared transitions, including when to keep the original environment before removing mods.
+Back up your save and keep the original mod versions and startup settings. Upgrade MIR alone before changing other installed mods. If you later add or remove a mod that extends native research, follow the [prepared upgrade procedure](https://github.com/Julesc013/more-infinite-research/blob/v5.0.60/docs/support.md#changing-mod-extended-native-research). Do not bypass a preservation refusal.
 
 | Factorio | Minimum |
 | --- | --- |
@@ -20,6 +21,6 @@ Back up your save and keep the original mod versions and startup settings availa
 | 1.1 / 1.0 | 1.1.110 / 1.0.0 |
 | 0.17 / 0.16 / 0.15 / 0.14 / 0.13 | 0.17.79 / 0.16.51 / 0.15.40 / 0.14.23 / 0.13.20 |
 
-Older editions have reduced capabilities. Separate GitHub-only historical builds remain experimental or best-effort; see the [edition details](https://github.com/Julesc013/more-infinite-research/blob/v5.0.59/docs/support.md#mir5-editions).
+Older editions have reduced capabilities. Separate GitHub-only historical builds remain experimental or best-effort; see the [edition details](https://github.com/Julesc013/more-infinite-research/blob/v5.0.60/docs/support.md#mir5-editions).
 
-[Changelog](https://github.com/Julesc013/more-infinite-research/blob/v5.0.59/CHANGELOG.md) · [Support and upgrades](https://github.com/Julesc013/more-infinite-research/blob/v5.0.59/docs/support.md) · [Mod Portal](https://mods.factorio.com/mod/more-infinite-research)
+[Changelog](https://github.com/Julesc013/more-infinite-research/blob/v5.0.60/CHANGELOG.md) · [Support and upgrades](https://github.com/Julesc013/more-infinite-research/blob/v5.0.60/docs/support.md) · [Mod Portal](https://mods.factorio.com/mod/more-infinite-research)

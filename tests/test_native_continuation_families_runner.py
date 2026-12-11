@@ -55,6 +55,16 @@ TARGETS = (
         "engine": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
         "mir": "5.0.21060", "plus": "2.12.6",
     }),
+    ("f210-factorio-plus-minimum", True, {
+        "target": "f210", "line": "2.1", "base": "2.1.23",
+        "engine": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA",
+        "mir": "5.0.21060", "plus": "2.12.6",
+    }),
+    ("f210-factorio-plus-space-age", True, {
+        "target": "f210", "line": "2.1", "base": "2.1.26",
+        "engine": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
+        "mir": "5.0.21060", "plus": "2.12.6", "space_age": True,
+    }),
 )
 
 
@@ -131,6 +141,12 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                 engine = work / "factorio"
                 engine.write_bytes(b"host admission only")
                 mods = [{"name": "base", "version": expected["base"], "enabled": True}]
+                if expected.get("space_age"):
+                    for name in ("elevated-rails", "quality", "recycler", "space-age"):
+                        (engine_data / name).mkdir()
+                        (engine_data / name / "info.json").write_text(
+                            json.dumps({"name": name, "version": expected["base"]}), encoding="utf-8")
+                        mods.append({"name": name, "version": expected["base"], "enabled": True})
                 archives = {
                     f"more-infinite-research_{expected['mir']}.zip": "A" * 64,
                     "mir-fixture-native-continuation-families_0.1.4.zip": "B" * 64,
@@ -164,6 +180,8 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                     "engine": {"version": expected["base"], "sha256": expected["engine"]},
                     "mods": mods, "archive_sha256": archives,
                 }
+                if expected.get("space_age"):
+                    profile["factorio_plus_space_age"] = True
                 profile_path = work / "profile.json"
                 profile_path.write_text(json.dumps(profile), encoding="utf-8")
                 script = r'''
@@ -193,6 +211,15 @@ class NativeContinuationFamiliesRunnerTests(unittest.TestCase):
                     if(-not $rejected){throw ('opponent admitted or failed for wrong reason: '+$Message)}
                   }
                   Refuse {param($p,$x)$x.kind='other'} 'profile metadata differs'
+                  Refuse {param($p,$x)$x.factorio_plus_space_age='true'} 'Space Age arm differs'
+                  if($profile.Contains('factorio_plus_space_age')){
+                    Refuse {param($p,$x)$x.Remove('factorio_plus_space_age')} 'selected closure differs'
+                    $official=Join-Path $env:MIR_TEST_ENGINE_DATA 'space-age/info.json'
+                    $data=[IO.File]::ReadAllBytes($official)
+                    [IO.File]::WriteAllText($official,'{"name":"space-age","version":"0.0.0"}')
+                    Refuse {param($p,$x)} 'official module differs'
+                    [IO.File]::WriteAllBytes($official,$data)
+                  }
                   Refuse {param($p,$x)$p.ExpectedMIRSha256=('0'*64)} 'archive hash differs'
                   Refuse {param($p,$x)$p.Sources=@()} 'projected fixture sources differ'
                   Refuse {param($p,$x)$x.mods[0].version='0.0.0';$p.ProfileRows=@($x.mods)} 'selected closure differs'
