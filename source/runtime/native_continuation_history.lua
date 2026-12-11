@@ -801,11 +801,12 @@ local function first_install(event)
   local changes = type(event) == "table" and event.mod_changes
   local mir = type(changes) == "table" and changes[MIR]
   if type(mir) ~= "table" or mir.old_version ~= nil or mir.new_version ~= active[MIR] then return false end
-  -- First installation into a retained provider save is safe; simultaneously
-  -- removing or replacing a previous provider does not prove its old rights.
+  -- First installation into an unchanged provider save is safe. A simultaneous
+  -- addition can change already-paid Base/foreign terms just as a removal or
+  -- update can; no MIR marker exists to authenticate the previous definitions.
   for name, change in pairs(changes) do
-    if name ~= MIR and (type(change) ~= "table" or change.old_version ~= nil
-        and change.old_version ~= change.new_version) then return false end
+    if name ~= MIR and (type(change) ~= "table" or change.old_version ~= change.new_version
+        or change.new_version ~= active[name]) then return false end
   end
   return true
 end
@@ -1167,6 +1168,9 @@ function M.reduced_preflight(event, target_id)
     end
     if type(mir) == "table" and type(mir.old_version) == "string" then
       fail("previous reduced native route is unknown or its provider selection changed; first prepare the unchanged paused original copy")
+    end
+    if non_mir_selection_changed(event) then
+      fail("provider selection changed without an authenticated reduced native continuation history; install MIR with the original selection first")
     end
     return nil
   end

@@ -390,13 +390,18 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           assert(storage[history.key]==nil)
         ''')
 
-    def test_first_install_is_not_authority_for_simultaneous_provider_replacement(self):
+    def test_first_install_is_not_authority_for_simultaneous_provider_change(self):
         self.lua.execute(r'''
           script.active_mods["more-infinite-research"]="5.0.21060"
           local event={mod_startup_settings_changed=false,mod_changes={
             ["more-infinite-research"]={new_version="5.0.21060"},
             ["foreign-research"]={old_version="1.2.3"}}}
           local ok,message=pcall(history.preflight,event,routes,creators)
+          assert(not ok and tostring(message):find("provider selection changed",1,true),tostring(message))
+          assert(storage[history.key]==nil)
+          event.mod_changes["foreign-research"]={new_version="1.2.3"}
+          script.active_mods["foreign-research"]="1.2.3"
+          ok,message=pcall(history.preflight,event,routes,creators)
           assert(not ok and tostring(message):find("provider selection changed",1,true),tostring(message))
           assert(storage[history.key]==nil)
           event.mod_changes["foreign-research"]=nil
@@ -632,6 +637,16 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           ok,message=pcall(history.reduced_preflight,startup_only,"f110")
           assert(not ok and tostring(message):find("provider selection changed",1,true))
           assert(storage[history.key]==nil)
+          event.mod_changes["more-infinite-research"].old_version=nil
+          ok,message=pcall(history.reduced_preflight,event,"f110")
+          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          event.mod_changes["factorio-plus"]={new_version="2.12.6"}
+          script.active_mods["factorio-plus"]="2.12.6"
+          ok,message=pcall(history.reduced_preflight,event,"f110")
+          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(storage[history.key]==nil)
+          event.mod_changes["factorio-plus"]=nil
+          assert(history.reduced_preflight(event,"f110").kind=="fresh")
         ''')
 
 
