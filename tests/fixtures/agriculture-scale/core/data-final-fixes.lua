@@ -26,11 +26,16 @@ local function descriptor()
   local active = mods and mods[ACTIVE]
   assert(active == nil or active == "0.1.0", "agriculture active fixture selector version differs")
   local candidate = mods and mods[CANDIDATE] == "0.1.0"
-  local defaults = mods and (mods[DEFAULTS] == "0.1.0" or mods[DEFAULTS] == "0.1.1" or mods[DEFAULTS] == "0.1.2" or mods[DEFAULTS] == "0.1.3" or mods[DEFAULTS] == "0.1.4" or mods[DEFAULTS] == "0.1.5")
+  local defaults = mods and (mods[DEFAULTS] == "0.1.0" or mods[DEFAULTS] == "0.1.1" or mods[DEFAULTS] == "0.1.2" or mods[DEFAULTS] == "0.1.3" or mods[DEFAULTS] == "0.1.4" or mods[DEFAULTS] == "0.1.5" or mods[DEFAULTS] == "0.1.6")
   local published_version = mods and mods[PUBLISHED]
   local published = published_version == "0.1.0" or published_version == "0.1.1"
   local core, mir, defaults_version = mods and mods["mir-fixture-mir5-agriculture-scale"], mods and mods["more-infinite-research"], mods and mods[DEFAULTS]
-  if mods and (core == "0.1.6" or defaults_version == "0.1.5" or published_version == "0.1.1" or mir == "5.0.21059") then
+  if mods and (core == "0.1.7" or defaults_version == "0.1.6" or mir == "5.0.21060") then
+    local matched_candidate = core == "0.1.7" and mir == "5.0.21060" and defaults_version == "0.1.6" and published_version == nil
+    local matched_published = core == "0.1.7" and mir == "4.7.21002" and published_version == "0.1.1" and defaults_version == nil
+    assert(paired and active == "0.1.0" and mods[CANDIDATE] == nil and (matched_candidate or matched_published),
+      "560 matched agriculture fixture requires exact active identity")
+  elseif mods and (core == "0.1.6" or defaults_version == "0.1.5" or published_version == "0.1.1" or mir == "5.0.21059") then
     local matched_candidate = core == "0.1.6" and mir == "5.0.21059" and defaults_version == "0.1.5" and published_version == nil
     local matched_published = core == "0.1.6" and mir == "4.7.21002" and published_version == "0.1.1" and defaults_version == nil
     assert(paired and active == "0.1.0" and mods[CANDIDATE] == nil and (matched_candidate or matched_published),

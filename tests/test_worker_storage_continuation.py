@@ -107,14 +107,35 @@ class WorkerStorageContinuationTests(unittest.TestCase):
 
     def runtime(self, lua):
         lua.execute('''
-          native_prototypes={}
+          native_prototypes,native_creators={},{}
+          local mir,provider="more-infinite-research","unnamed-planet-provider"
+          local emitted,finite_routes,endpoint_routes,worker_finite={},{},{},{}
+          for _,row in ipairs(data.emitted or {})do emitted[row.name]=true end
+          local transport=data.raw["mod-data"]["more-infinite-research-native-adoptions"].data
+          for _,route in pairs(transport.continuations or {})do
+            endpoint_routes[route.technology]=route.owned and mir or provider
+            for _,stage in ipairs(route.finite)do finite_routes[stage.name]=provider end
+          end
+          for _,stage in ipairs(transport.worker_storage and transport.worker_storage.finite or {})do
+            worker_finite[stage.name]=true
+          end
+          local prefixes={"braking-force-","inserter-capacity-bonus-","laser-shooting-speed-",
+            "research-speed-","weapon-shooting-speed-","worker-robots-storage-"}
           for name,row in pairs(data.raw.technology)do
-            if name:match("^worker%-robots%-storage%-%d+$") or name=="mir-worker-storage-default-4"
-                or name=="mir-worker-storage-head-4" then
+            local selected=name=="mir-worker-storage-default-4"
+                or name=="mir-worker-storage-head-4"
+            for _,prefix in ipairs(prefixes)do
+              if name:match("^"..prefix:gsub("%-","%%-").."%d+$")then selected=true end
+            end
+            if selected then
               local level=tonumber(name:match("(%d+)$")) or 1
+              local prerequisites={}
+              for _,prerequisite in ipairs(row.prerequisites or {})do prerequisites[prerequisite]=true end
               native_prototypes[name]={name=name,level=level,enabled=row.enabled~=false,
                 max_level=row.max_level=="infinite" and 4294967295 or row.max_level or level,
-                effects=row.effects,prerequisites=row.prerequisites}
+                effects=row.effects,prerequisites=prerequisites}
+              native_creators[name]=emitted[name] and mir or endpoint_routes[name] or finite_routes[name]
+                or foreign_rows[name] and provider or mir
             end
           end
           script={active_mods=mods}
@@ -124,7 +145,10 @@ class WorkerStorageContinuationTests(unittest.TestCase):
               data=data.raw["mod-data"]["more-infinite-research-native-adoptions"].data}},
             get_history=function(kind,name)
               assert(kind=="technology");history_reads[name]=(history_reads[name]or 0)+1
-              return {created=foreign_rows[name] and "unnamed-planet-provider" or "more-infinite-research",
+              local created
+              if worker_finite[name] then created=foreign_rows[name] and provider or mir
+              else created=foreign_rows[name] and provider or native_creators[name] or mir end
+              return {created=created,
                 changed={"science-spread"}}
             end}
           function parse_worker_catalogue()
@@ -297,7 +321,15 @@ class WorkerStorageContinuationTests(unittest.TestCase):
     def test_finite_route_missing_default_input_keeps_only_an_uninvested_holder(self):
         inputs = finite_chain(5)
         lua = self.stage(inputs)
-        lua.execute('data.raw.technology["worker-robots-storage-2"]=nil')
+        lua.execute('''
+          -- A provider may validly replace worker1..2 with one finite range.
+          -- Keep level2 absent without creating a disconnected namespace.
+          data.raw.technology["worker-robots-storage-2"]=nil
+          data.raw.technology["worker-robots-storage-1"]={type="technology",name="worker-robots-storage-1",
+            max_level=2,prerequisites={"automation-science-pack"},effects={{type="worker-robot-storage",modifier=1}},
+            unit={count=150,time=60,ingredients={{"automation-science-pack",1}}}}
+          data.raw.technology["worker-robots-storage-3"].prerequisites={"worker-robots-storage-1"}
+        ''')
         self.pipeline(lua)
         holder = plain_lua(lua.globals().data.raw.technology["mir-worker-storage-preservation-4"])
         wanted = expected_private_worker_row("automation-science-pack")
@@ -306,6 +338,13 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         self.assertEqual(1, lua.globals().data.writes)
         for name, row in inputs.items():
             self.assertEqual(row, plain_lua(lua.globals().data.raw.technology[name]))
+
+    def test_disconnected_worker_namespace_refuses_before_any_mir_publication(self):
+        lua = self.stage(finite_chain())
+        lua.execute('data.raw.technology["worker-robots-storage-2"]=nil')
+        with self.assertRaisesRegex(LuaError, "missing native chain|unconnected occupied identity"):
+            self.pipeline(lua)
+        self.assertEqual(0, lua.globals().data.writes)
 
     def test_finite_recovery_keeps_default_contract_with_each_engine_science_item_kind(self):
         # Installed Core2.0.77 item.lua declares these packs as tools;
@@ -451,7 +490,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
                 ''')
                 dependencies = (EDITIONS[target]["optional_dependencies"] if target == "f200"
                     else json.loads((ROOT / "source/info.json").read_text())["dependencies"])
-                after_ferrum = "? planet-ferrum" in dependencies
+                after_ferrum = "(?) planet-ferrum" in dependencies
                 if after_ferrum:
                     lua.execute("ferrum_final_lab_patch()")
                 self.pipeline(lua)
@@ -725,6 +764,96 @@ class WorkerStorageContinuationTests(unittest.TestCase):
           stage.raw.technology[row.name]={max_level=9}
           ok,message=pcall(generator.install,{row},stage)
           assert(not ok and message:find("already exists in data.raw.technology (max_level=9)",1,true) and writes==0)
+        ''')
+
+    def test_shared_reader_collects_once_and_resolves_a_real_range_tail(self):
+        lua = LuaRuntime(unpack_returned_tuples=True)
+        lua.globals().source_root = (ROOT / "source").as_posix()
+        lua.execute('''
+          package.path=source_root.."/?.lua;"..source_root.."/?/init.lua"
+          local reader=require("compatibility.native_continuation_chain")
+          local function tech(name,maximum)return {type="technology",name=name,max_level=maximum}end
+          local raw={
+            ["weapon-shooting-speed-6"]=tech("weapon-shooting-speed-6",6),
+            ["weapon-shooting-speed-7"]=tech("weapon-shooting-speed-7",9), unrelated=tech("unrelated",1),
+          }
+          local pairs_calls=0
+          local rows=setmetatable({}, {__pairs=function()pairs_calls=pairs_calls+1;return next,raw,nil end})
+          local index=reader.collect(rows,{"weapon-shooting-speed-"})
+          local observed=reader.resolve(index["weapon-shooting-speed-"],"weapon-shooting-speed-",6,7)
+          assert(pairs_calls==1)
+          assert(observed.root.name=="weapon-shooting-speed-6" and observed.root.max==6)
+          assert(observed.terminal.name=="weapon-shooting-speed-7" and observed.terminal.max==9)
+          assert(observed.penultimate.name=="weapon-shooting-speed-6")
+          assert(observed.next.id=="weapon-shooting-speed-10" and observed.next.level==10)
+        ''')
+
+    def test_shared_reader_refuses_unsafe_occupancy_and_checks_root_economics(self):
+        lua = LuaRuntime(unpack_returned_tuples=True)
+        lua.globals().source_root = (ROOT / "source").as_posix()
+        lua.execute('''
+          package.path=source_root.."/?.lua;"..source_root.."/?/init.lua"
+          local reader=require("compatibility.native_continuation_chain")
+          local function tech(name,maximum)return {type="technology",name=name,max_level=maximum}end
+          local function selected(rows)
+            local index=reader.collect(rows,{["weapon-shooting-speed-"]=true})
+            return reader.resolve(index["weapon-shooting-speed-"],"weapon-shooting-speed-",6,7)
+          end
+          local function refused(rows,fragment)
+            local ok,message=pcall(selected,rows)
+            assert(not ok and tostring(message):find(fragment,1,true),tostring(message))
+          end
+          refused({["weapon-shooting-speed-5"]=tech("weapon-shooting-speed-5",8)},"missing expected root")
+          refused({["weapon-shooting-speed-6"]=tech("weapon-shooting-speed-6",9),
+            ["weapon-shooting-speed-8"]=tech("weapon-shooting-speed-8",8)},"unconnected occupied identity")
+          refused({["weapon-shooting-speed-6"]=tech("weapon-shooting-speed-6",6),
+            ["weapon-shooting-speed-7"]=tech("weapon-shooting-speed-7","infinite"),
+            ["weapon-shooting-speed-8"]=tech("weapon-shooting-speed-8",8)},"occupied identity after existing infinite stage")
+          local root={type="technology",name="weapon-shooting-speed-6",max_level=8,
+            prerequisites={"military-science-pack"},effects={},
+            unit={count_formula="2*L",time=30,ingredients={{"automation-science-pack",1}}}}
+          assert(reader.validate_finite_stage(root,root.name,6,nil,function(name,reason)error(name..":"..reason)end)==8)
+          assert(reader.count_at(root,8,function(formula,values)
+            assert(formula=="2*L" and values.L==values.l);return 2*values.L
+          end,function(name,reason)error(name..":"..reason)end)==16)
+        ''')
+
+    def test_prior_boundary_route_is_explicit_nonlegacy_and_builds_from_observed_facts(self):
+        lua = LuaRuntime(unpack_returned_tuples=True)
+        lua.globals().source_root = (ROOT / "source").as_posix()
+        lua.execute('''
+          package.path=source_root.."/?.lua;"..source_root.."/?/init.lua"
+          local worker=require("compatibility.worker_robot_storage")
+          local function finite(name,maximum,prerequisites,count,effects)
+            return {type="technology",name=name,max_level=maximum,prerequisites=prerequisites,
+              effects=effects or {{type="worker-robot-storage",modifier=2}},
+              unit={count=count,time=30,ingredients={{"automation-science-pack",1}}}}
+          end
+          local first=finite("worker-robots-storage-1",2,{"automation-science-pack"},100)
+          local range=finite("worker-robots-storage-3",6,{"worker-robots-storage-1"},200)
+          local first_stage={name=first.name,start=1,max=2,technology=first}
+          local range_stage={name=range.name,start=3,max=6,technology=range}
+          local observed={stages={first_stage,range_stage},terminal=range_stage,penultimate=first_stage,
+            next={id="worker-robots-storage-7",level=7,predecessor=range.name}}
+          local route,facts=worker.route_from_observation(observed,{technology={[first.name]=first,[range.name]=range}},function()error("unexpected formula")end)
+          assert(route.prior_boundary==3 and route.owned and not route.legacy_compatible
+            and #route.finite==1 and route.finite[1].name==range.name and route.finite[1].max_level==6)
+          assert(facts.technology==route.technology and facts.predecessor==route.predecessor
+            and facts.last_count==200 and facts.previous_count==200)
+          local row={};worker.apply_facts(row,facts)
+          assert(row.id=="worker-robots-storage-7" and row.level==7 and row.predecessor==range.name
+            and row.effects[1].scale==2)
+          assert(worker.copy_route(route).prior_boundary==3)
+          route.legacy_compatible=true
+          assert(not pcall(worker.copy_route,route))
+          local ordinary=finite("worker-robots-storage-4",4,{"worker-robots-storage-3"},300)
+          local three=finite("worker-robots-storage-3",3,{"automation-science-pack"},200)
+          local three_stage={name=three.name,start=3,max=3,technology=three}
+          local ordinary_stage={name=ordinary.name,start=4,max=4,technology=ordinary}
+          local ordinary_route=worker.route_from_observation({stages={three_stage,ordinary_stage},terminal=ordinary_stage,
+              penultimate=three_stage,
+            next={id="worker-robots-storage-5",level=5,predecessor=ordinary.name}},{technology={[three.name]=three,[ordinary.name]=ordinary}},function()error("unexpected formula")end)
+          assert(ordinary_route.prior_boundary==nil and ordinary_route.legacy_compatible)
         ''')
 
 

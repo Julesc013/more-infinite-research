@@ -1,6 +1,7 @@
 """Complete Bob/Angel default publication against independent native references."""
 import argparse
 from copy import deepcopy
+from generator_world import complete_native_chain_subset
 import hashlib
 import json
 from pathlib import Path
@@ -131,9 +132,19 @@ class BobAngelCatalogueTests(unittest.TestCase):
         for _family, main_id, recipe in NATIVE_CREDIT_DESCRIPTORS:
             if main_id in cls.expected_data["technology"] and recipe in cls.inputs["raw"]["recipe"]:
                 fixed_credits[recipe] = NATIVE_CREDIT_DEFAULT_SCALAR
+        expected_routes = {}
+        for family, level in (("braking-force", 8), ("inserter-capacity-bonus", 8),
+                              ("laser-shooting-speed", 8), ("research-speed", 7),
+                              ("weapon-shooting-speed", 7), ("worker-robots-storage", 4)):
+            predecessor = f"{family}-{level - 1}"
+            expected_routes[family] = {"technology": f"{family}-{level}", "level": level,
+                "predecessor": predecessor, "owned": True,
+                "finite": [{"name": f"{family}-{native}", "max_level": native}
+                           for native in range(1, level)]}
         cls.expected_complete_data["mod-data"] = {"more-infinite-research-native-adoptions": {
             "type": "mod-data", "name": "more-infinite-research-native-adoptions",
-            "data": {"schema": 1, "owners": {}, "withheld": {}, "credits": families,
+            "data": {"schema": 2, "owners": {}, "withheld": {}, "credits": families,
+                     "continuations": expected_routes,
                      "fixed_credits": fixed_credits},
         }}
         cls.mods = {row["name"]: row["version"] for row in json.loads(
@@ -143,7 +154,7 @@ class BobAngelCatalogueTests(unittest.TestCase):
         lua = LuaRuntime(unpack_returned_tuples=True)
         lua.globals().player_root = (ROOT / "source").as_posix()
         lua.globals().mods = _lua_value(lua, self.mods)
-        raw = deepcopy(self.inputs["raw"] if raw is None else raw)
+        raw = complete_native_chain_subset(deepcopy(self.inputs["raw"] if raw is None else raw), "f200")
         for name, recipe in raw["recipe"].items():
             recipe.setdefault("type", "recipe")
             recipe.setdefault("name", name)
@@ -181,6 +192,7 @@ class BobAngelCatalogueTests(unittest.TestCase):
 
     def assert_foreign_input_unchanged(self, lua, raw):
         actual = _plain(lua, lua.globals().data.raw)
+        raw = _plain(lua, _lua_value(lua, complete_native_chain_subset(deepcopy(raw), "f200")))
         for kind, rows in raw.items():
             for name, row in rows.items():
                 row = deepcopy(row)

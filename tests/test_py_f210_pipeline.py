@@ -74,6 +74,9 @@ class PyF210PipelineTests(unittest.TestCase):
         lua = LuaRuntime(unpack_returned_tuples=True)
         lua.globals().player_root = SOURCE_ROOT.as_posix()
         raw = deepcopy(context["raw"])
+        for name, technology in raw["technology"].items():
+            technology.setdefault("type", "technology")
+            technology.setdefault("name", name)
         for name, recipe in raw["recipe"].items():
             recipe.setdefault("type", "recipe")
             recipe.setdefault("name", name)
@@ -110,6 +113,9 @@ class PyF210PipelineTests(unittest.TestCase):
     def stage_failure(self, case, mutate):
         context = self.context["cases"][case]
         raw = deepcopy(context["raw"])
+        for name, technology in raw["technology"].items():
+            technology.setdefault("type", "technology")
+            technology.setdefault("name", name)
         mutate(raw)
         lua = LuaRuntime(unpack_returned_tuples=True)
         lua.globals().player_root = SOURCE_ROOT.as_posix()

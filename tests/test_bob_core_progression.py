@@ -34,6 +34,42 @@ def _plain(value):
     return {key: _plain(item) for key, item in items.items()}
 
 
+def _native_continuation_baseline():
+    """Complete unrelated finite roots needed before Bob Core's named gate.
+
+    This is structural host input only: it supplies every selected numbered
+    namespace with native identity, direct predecessor, effects, and payable
+    unit fields. Individual tests still alter only the captured named-science
+    boundary they are meant to diagnose.
+    """
+    families = (
+        ("braking-force", 7, [{"type": "train-braking-force-bonus", "modifier": .1}]),
+        ("inserter-capacity-bonus", 7, [
+            {"type": "inserter-stack-size-bonus", "modifier": 1},
+            {"type": "bulk-inserter-capacity-bonus", "modifier": 1},
+        ]),
+        ("laser-shooting-speed", 7, [{"type": "gun-speed", "ammo_category": "laser", "modifier": .1}]),
+        ("research-speed", 6, [{"type": "laboratory-speed", "modifier": .1}]),
+        ("weapon-shooting-speed", 6, [
+            {"type": "gun-speed", "ammo_category": "bullet", "modifier": .1},
+            {"type": "gun-speed", "ammo_category": "shotgun-shell", "modifier": .1},
+        ]),
+        ("worker-robots-storage", 3, [{"type": "worker-robot-storage", "modifier": 1}]),
+    )
+    rows = {}
+    for family, terminal, effects in families:
+        for level in range(1, terminal + 1):
+            name = f"{family}-{level}"
+            rows[name] = {
+                "type": "technology", "name": name, "level": level, "max_level": level,
+                "prerequisites": [] if level == 1 else [f"{family}-{level - 1}"],
+                "effects": deepcopy(effects),
+                "unit": {"count": 100 * level, "time": 60,
+                         "ingredients": [["automation-science-pack", 1]]},
+            }
+    return rows
+
+
 class BobCoreProgressionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -64,6 +100,10 @@ class BobCoreProgressionTests(unittest.TestCase):
 
     def raw_fixture(self):
         science = self.facts["advanced_logistic_science"]
+        technology = _native_continuation_baseline()
+        technology[science["owner"]["name"]] = {
+            "effects": [{"type": "unlock-recipe", "recipe": science["owner"]["unlock_recipe"]}],
+        }
         return _lua_value(self.lua, {
             "item": {science["name"]: {}},
             "recipe": {
@@ -76,11 +116,7 @@ class BobCoreProgressionTests(unittest.TestCase):
                 "ice-platform": {},
                 "space-platform-foundation": {},
             },
-            "technology": {
-                science["owner"]["name"]: {
-                    "effects": [{"type": "unlock-recipe", "recipe": science["owner"]["unlock_recipe"]}],
-                },
-            },
+            "technology": technology,
         })
 
     def selection(self):

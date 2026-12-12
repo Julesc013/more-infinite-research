@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "kind": "MIR560F200LibraryEnglishOwnershipWitnessV1",
+  "status": "passed-with-actual-english-image-review",
+  "execution_commit": "4d721335871e9782510a4dc323faacbbb7ca4d3e",
+  "player_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "candidate_sha256": "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A",
+  "engine": "Factorio 2.0.77, separate headless server and English graphical client per arm",
+  "packet_sha256": "AF89ECB839C643ED0D69539D23C3FDF6D177F7ED7E3F3CDD8BB56E283C126B41",
+  "invocation": "6b21c05c3a53408096e13b2632307c4e",
+  "aggregate_result_sha256": "20F572889FFFD99D62ECFBF7ED48E80E0C4BB3B444C754B64AC3F1F0C8BAB03E",
+  "human_readback_sha256": "544186F4042A670814CBB9E8F35A9B850CF31384FF5D1AA66E6AB8BBBE800928",
+  "native_client_sessions": 2,
+  "locale": "en",
+  "separate_engine_launches": 4,
+  "geometry": [
+    1280,
+    720
+  ],
+  "owned_capture_input_events": 0,
+  "owned_capture_focus_changes": 0,
+  "observations": {
+    "foreign": {
+      "visible_caption": "Another mod provides this research. MIR's settings do not change it.",
+      "capture_sha256": "AEC8F2812C2497C3C0F00E185E5D9F0A4E0D636DA0ABB27EF4D1B5C2CD292D8A",
+      "native_phase_sha256": "F4F6D8AAF233D4C744F62C5DB3E5797A0BCFD3E9B65A132B76E2FF9ED3C57A69"
+    },
+    "mir": {
+      "visible_caption": null,
+      "capture_sha256": "09782BE93E7E28150204BBEC3BBEBB64F8E1C920465253726B0DE85A6E83F42B",
+      "native_phase_sha256": "C3E513861AB33A6FD4FE04433B05B0B7A37B730A1E24EF3314CF340F5DEC1C21"
+    }
+  },
+  "unchanged_authoritative_state_per_arm": "Identical force research, flags, paid work and queue before Browser.open, after opening and after read-only capture. Original actor flags reserve visual judgment to separate review.",
+  "previous_adverse": "Actual prior witness capture failed on a test-only assumption that the verified engine path string had a FileInfo.FullName field. The successful revision passes the already pinned path directly and uses the existing actual X11 window finder; `952ED6A49A7B31438BD0ABE74D7292BDBADB5CA92E8156537FF8C65AB21FA81F` remains a separate adverse seal.",
+  "custody": {
+    "archive": "/mnt/files/mir5-native/mir560-library-owner-f200-jules-r06/verified-mir560-library-owner-f200-jules-r06.zip",
+    "sha256": "0F7B34677A3C91C6284458714FB7F890D2E66D3AA20A7186D5441CFB6421BDE0",
+    "bytes": 8357396,
+    "indexed_paths": 286,
+    "terminal_sha256": "6330A1C0D1514AF4E5E4D64FBF9D66A7C0238389C85BB7B990F5802FB01263C7",
+    "net_free_space_bytes": {
+      "/home": 27287552,
+      "/mnt/files": -8519680
+    }
+  }
+}

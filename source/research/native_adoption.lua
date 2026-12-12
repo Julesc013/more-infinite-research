@@ -6,6 +6,7 @@
 -- These pure dependencies are also used by control-stage callers after parsing.
 local native_credit_definitions = require("research.native_credit_definitions")
 local worker_robot_storage = require("compatibility.worker_robot_storage")
+local continuation_routes = require("research.native_continuation_routes")
 local M = {prototype_name="more-infinite-research-native-adoptions"}
 
 local NATIVE_FAMILIES = native_credit_definitions.public_owner_families()
@@ -84,7 +85,13 @@ local function competing_rows(value)
   if next(out) ~= nil then return out end
 end
 
-function M.plan(raw, targets, withheld, credits, fixed_credits, worker_storage, worker_default_split, competing_retirements)
+local function current_routes(value)
+  if value == nil then return nil end
+  return continuation_routes.copy(value, require("compatibility.modern_catalogue").continuation_families())
+end
+
+function M.plan(raw, targets, withheld, credits, fixed_credits, worker_storage, worker_default_split, competing_retirements,
+    native_routes)
   if worker_default_split ~= nil and type(worker_default_split) ~= "boolean" then fail("invalid worker default split") end
   local retired = competing_rows(competing_retirements)
   local owners = {}
@@ -102,11 +109,12 @@ function M.plan(raw, targets, withheld, credits, fixed_credits, worker_storage, 
   local fixed_credit_scalars = M.fixed_credit_scalars(fixed_credits)
   local worker_route = worker_storage ~= nil
     and worker_robot_storage.copy_route(worker_storage) or nil
+  local routes = current_routes(native_routes)
   for name in pairs(withheld_settings) do
     if owners[name] ~= nil then fail("native owner is both adopted and withheld") end
   end
   if next(owners) == nil and next(withheld_settings) == nil and next(credit_groups) == nil and next(fixed_credit_scalars) == nil
-      and worker_route == nil and worker_default_split == nil and retired == nil then return nil end
+      and worker_route == nil and worker_default_split == nil and retired == nil and routes == nil then return nil end
   local prototype = raw["mod-data"] and raw["mod-data"][M.prototype_name]
   if type(prototype) ~= "table" or prototype.type ~= "mod-data" or prototype.name ~= M.prototype_name
       or type(prototype.data) ~= "table" or prototype.data.schema ~= 1
@@ -128,7 +136,7 @@ function M.plan(raw, targets, withheld, credits, fixed_credits, worker_storage, 
   end
   return {prototype=prototype, owners=owners, withheld=withheld_settings, credits=credit_groups,
     fixed_credits=fixed_credit_scalars, worker_storage=worker_route, worker_default_split=worker_default_split,
-    competing_retirements=retired}
+    competing_retirements=retired, continuations=routes}
 end
 
 function M.apply(patch)
@@ -140,6 +148,10 @@ function M.apply(patch)
     patch.prototype.data.worker_storage = patch.worker_storage
     patch.prototype.data.worker_default_split = patch.worker_default_split
     patch.prototype.data.competing_retirements = patch.competing_retirements
+    if patch.continuations ~= nil then
+      patch.prototype.data.schema = 2
+      patch.prototype.data.continuations = patch.continuations
+    end
     if patch.galore_sulfur_retired ~= nil then
       patch.prototype.data.galore_sulfur_retired = patch.galore_sulfur_retired
     end
@@ -149,13 +161,14 @@ end
 -- Called once by the control adapter with the one named LuaModData.data and
 -- the authored native definitions. No force or recipe collection is inspected.
 function M.read(value, definitions, admission_facts)
-  if type(value) ~= "table" or value.schema ~= 1 or type(value.owners) ~= "table" then
+  if type(value) ~= "table" or (value.schema ~= 1 and value.schema ~= 2)
+      or type(value.owners) ~= "table" or (value.schema == 2) ~= (value.continuations ~= nil) then
     fail("invalid control data")
   end
   for key in pairs(value) do
     if key ~= "schema" and key ~= "owners" and key ~= "withheld" and key ~= "credits" and key ~= "fixed_credits"
         and key ~= "galore_sulfur_retired" and key ~= "worker_storage" and key ~= "worker_default_split"
-        and key ~= "competing_retirements" then fail("unknown control field") end
+        and key ~= "competing_retirements" and key ~= "continuations" then fail("unknown control field") end
   end
   if value.galore_sulfur_retired ~= nil and type(value.galore_sulfur_retired) ~= "boolean" then
     fail("invalid named Galore retirement")
@@ -196,11 +209,13 @@ function M.read(value, definitions, admission_facts)
   local worker_storage = value.worker_storage ~= nil
     and worker_robot_storage.copy_route(value.worker_storage) or nil
   local retired = competing_rows(value.competing_retirements)
+  local routes = current_routes(value.continuations)
   if admission_facts ~= nil then
     admission_facts.competing_retirements = retired
     admission_facts.galore_sulfur_retired = value.galore_sulfur_retired == true
     admission_facts.worker_storage = worker_storage
     admission_facts.worker_default_split = value.worker_default_split == true
+    admission_facts.continuations = routes
   end
   return out, withheld, credits, fixed_credits
 end

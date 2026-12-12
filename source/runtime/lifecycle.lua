@@ -129,7 +129,11 @@ end
 local RESTORATION_BY_ID = {}
 local RESTORATION_DECLARATIONS = catalogue_export("restoration_only")()
 local LEGACY_RESTORATION_DECLARATIONS = {}
-for index, declaration in ipairs(DECLARATIONS) do LEGACY_RESTORATION_DECLARATIONS[index] = declaration end
+for _, declaration in ipairs(DECLARATIONS) do
+  if not declaration.legacy_history_excluded then
+    LEGACY_RESTORATION_DECLARATIONS[#LEGACY_RESTORATION_DECLARATIONS + 1] = declaration
+  end
+end
 for _, declaration in ipairs(RESTORATION_DECLARATIONS) do
   RESTORATION_BY_ID[declaration.id] = {declaration=declaration}
   LEGACY_RESTORATION_DECLARATIONS[#LEGACY_RESTORATION_DECLARATIONS + 1] = declaration
@@ -937,7 +941,7 @@ local function legacy_candidates(force, worker_name, direct_f200_hop, observed)
       -- remain in the enabled branch and are not deferred here.
       admitted = true
     end
-    if admitted then
+    if admitted and not row.declaration.legacy_history_excluded then
       local candidate
       if direct_f200_hop then
         candidate = legacy_caps.f200_direct_hop_candidate(row.declaration)

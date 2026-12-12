@@ -202,10 +202,31 @@ class NativeFamilyProductTargetTests(unittest.TestCase):
           local collector=require("compatibility.product_targets");local real=collector.collect
           collector_calls=0
           collector.collect=function(...) collector_calls=collector_calls+1;return real(...) end
-          setmetatable(data.raw.technology,{__pairs=function() error("foreign technology traversal") end})
+          -- Continuation admission has one bounded pass over technology keys
+          -- for its selected numbered namespaces. It must neither reread the
+          -- collection nor dereference an unrelated foreign value.
+          technology_key_passes,foreign_reads,foreign_writes=0,0,0
+          data.raw.technology["unrelated-foreign-technology"]=setmetatable({}, {
+            __index=function(_,key)
+              foreign_reads=foreign_reads+1
+              error("unexpected unrelated foreign read "..tostring(key))
+            end,
+            __newindex=function(_,key)
+              foreign_writes=foreign_writes+1
+              error("unexpected unrelated foreign write "..tostring(key))
+            end,
+          })
+          setmetatable(data.raw.technology,{__pairs=function(rows)
+            technology_key_passes=technology_key_passes+1
+            assert(technology_key_passes==1,"technology keys collected more than once")
+            return next,rows,nil
+          end})
         ''')
         self.world.pipeline()
         self.assertEqual(1, self.world.lua.globals().collector_calls)
+        self.assertEqual(1, self.world.lua.globals().technology_key_passes)
+        self.assertEqual(0, self.world.lua.globals().foreign_reads)
+        self.assertEqual(0, self.world.lua.globals().foreign_writes)
         self.assertEqual([.1], self.world.changes("research_low_density_structure", "multi-native"))
         self.assertEqual([], self.world.changes("research_steel", "multi-native"))
         copper = plain(self.world.lua.globals().data.raw.technology["recipe-prod-research_copper-1"].effects)

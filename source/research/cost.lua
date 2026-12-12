@@ -38,7 +38,7 @@ end
 -- base coefficient belongs to L=1; a zero setting inherits that coefficient
 -- from the finite predecessor.  This remains separate from `cost`, whose
 -- native model starts at L=1 without a predecessor.
-function M.continuation(stream, first_level, predecessor_count, previous_count)
+function M.continuation(stream, first_level, predecessor_count, previous_count, require_payable)
   assert(type(stream) == "table", "MIR continuation stream is required")
   assert(finite(first_level) and first_level == math.floor(first_level) and first_level >= 2,
     "MIR invalid continuation first level")
@@ -56,7 +56,15 @@ function M.continuation(stream, first_level, predecessor_count, previous_count)
 
   local legacy_base = legacy_six(base)
   local legacy_growth, growth_text = legacy_six(growth)
-  local first_text = number_text(legacy_base * (legacy_growth ^ (first_level - 1)))
+  local first_count = legacy_base * (legacy_growth ^ (first_level - 1))
+  -- A newly selected successor may begin far beyond the authored tier.
+  -- Native research_unit_count is a uint32; do not silently publish a new
+  -- first level whose requested price cannot be represented. Existing
+  -- authored/named economics retain the historical formatting contract.
+  if require_payable and (not finite(first_count) or first_count < 1 or first_count > 4294967295) then
+    error("MIR native continuation first research price is not payable; reduce its base cost or growth setting", 2)
+  end
+  local first_text = number_text(first_count)
   if legacy_growth == 1 then
     if increment == 0 then return first_text end
     return first_text .. "+" .. number_text(increment) .. "*(L-" .. first_level .. ")"

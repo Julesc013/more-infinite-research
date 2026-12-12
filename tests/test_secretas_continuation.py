@@ -79,6 +79,8 @@ class SecretasContinuationTests(unittest.TestCase):
               effects={{type="worker-robot-storage",modifier=1}},
               unit={count=450,time=60,ingredients={{"automation-science-pack",1}}}}
           for name,row in pairs(finite_rows) do data.raw.technology[name]=row end
+          data.raw.technology["planet-discovery-secretas"] =
+            {type="technology", name="planet-discovery-secretas", enabled=true}
           data.raw.tool["golden-science-pack"]={}
           data.raw.lab.fixture.inputs[#data.raw.lab.fixture.inputs+1]="golden-science-pack"
           function data:extend(rows)
@@ -172,7 +174,16 @@ class SecretasContinuationTests(unittest.TestCase):
                 inputs[name] = deepcopy(inputs.get(name, inputs["worker-robots-storage-8"]))
                 inputs[name].update(name=name, max_level="infinite", level=level,
                                     prerequisites=["worker-robots-storage-" + str(level - 1)])
+                if level < 8:
+                    adverse = self.stage(target_id, inputs)
+                    with self.assertRaises(LuaError):
+                        self.pipeline(adverse)
+                    self.assertEqual(0, adverse.globals().data.writes)
+                for later in range(level + 1, 10):
+                    inputs.pop("worker-robots-storage-" + str(later), None)
                 lua = self.stage(target_id, inputs)
+                for later in range(level + 1, 10):
+                    lua.globals().data.raw.technology["worker-robots-storage-" + str(later)] = None
                 self.pipeline(lua)
                 self.assertEqual(inputs[name], plain_lua(lua.globals().data.raw.technology[name]))
                 if level != 9:

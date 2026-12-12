@@ -1394,14 +1394,22 @@ class GeneratorTests(unittest.TestCase):
                   self.raw[row.type] = self.raw[row.type] or {}; self.raw[row.type][row.name] = row
                 end
               end
-              dofile(data_final_path)
-              assert(data.writes == 1, "changed publication count")
+              local ok, message = pcall(dofile, data_final_path)
+              assert(not ok and tostring(message):find("weapon-shooting-speed-99",1,true) and data.writes == 0)
               for name, row in pairs(rows) do
                 assert(data.raw.technology[name] == row, "replaced foreign prototype " .. name)
                 local original = references[name]
                 assert(row.effects == original.effects and row.unit == original.unit
                   and row.prerequisites == original.prerequisites, "replaced foreign fields " .. name)
                 same(originals[name], row, "foreign " .. name)
+              end
+              data.raw.technology["weapon-shooting-speed-99"] = nil
+              dofile(data_final_path)
+              assert(data.writes == 1, "changed publication count")
+              for _, level in ipairs({5,6}) do
+                local name = "weapon-shooting-speed-" .. level
+                assert(data.raw.technology[name] == rows[name])
+                same(originals[name], rows[name], "finite " .. name)
               end
             end
           end
@@ -1567,7 +1575,7 @@ class GeneratorTests(unittest.TestCase):
             and emitted["research-speed-7"], "collision handling dropped unrelated continuations")
 
           local py_mods = {pycoalprocessing="3.0.44", pyalienlife="3.0.67", pyhightech="3.0.19"}
-          local py_selection = modern_catalogue.select(py_mods, {technology={[foreign.name]=foreign}})
+          local py_selection = modern_catalogue.select(py_mods, {technology=native_technology_world({[foreign.name]=foreign})})
           local py_rows = {}; for _, row in ipairs(py_selection.continuations) do py_rows[row.id] = row end
           assert(py_rows[foreign.name] == nil and py_rows["research-speed-7"]
             and py_rows["research-speed-7"].order == "autotech-[000848]-[research-speed-6]",
@@ -1578,16 +1586,15 @@ class GeneratorTests(unittest.TestCase):
             effects={{type="train-braking-force-bonus", modifier=.15}},
             unit={count_formula="1000*2^(L-8)",time=60,ingredients={{"automation-science-pack",1}}}}
           local warfare_rows = modern_catalogue.continuations({bobwarfare="1.2.0"},
-            {technology={[warfare_foreign.name]=warfare_foreign}})
+            {technology=native_technology_world({[warfare_foreign.name]=warfare_foreign})})
           local warfare_by_id = {}; for _, row in ipairs(warfare_rows) do warfare_by_id[row.id] = row end
           assert(warfare_by_id[warfare_foreign.name] == nil and warfare_by_id["laser-shooting-speed-8"],
             "a colliding Bob Warfare override refused or dropped unrelated continuations")
 
           local other_foreign = {type="technology", name="research-speed-7", marker="unexpected collision"}
-          local other_selection = modern_catalogue.select({}, {technology={[other_foreign.name]=other_foreign}})
-          local other_generated = modern.technologies(other_selection, config.resolve(defaults()))
-          local other_ok, other_error = pcall(generator.install, other_generated, {raw={technology={[other_foreign.name]=other_foreign}}})
-          assert(not other_ok and tostring(other_error):find("duplicate technology research%-speed%-7"),
+          local other_ok, other_error = pcall(modern_catalogue.select, {},
+            {technology=native_technology_world({[other_foreign.name]=other_foreign})})
+          assert(not other_ok and tostring(other_error):find("research%-speed%-7"),
             "an unapproved continuation collision no longer fails closed")
 
           script = {active_mods={base="2.1.23"}}
@@ -1885,6 +1892,24 @@ class GeneratorTests(unittest.TestCase):
           assert(not pcall(productivity.cost, 100, 0, math.huge))
           assert(not pcall(productivity.cost, 0/0, 0, 2))
           assert(not pcall(productivity.cost, 100, 0, 1001))
+        ''')
+
+    def test_new_shifted_first_price_must_fit_native_research_count(self):
+        self.lua.execute(r'''
+          local costs=require("research.cost")
+          local stream={base_cost=60,linear_increment=0,growth_factor=1}
+          assert(costs.continuation(stream,1000001,800,600,true)=="60")
+          stream.growth_factor=1.5
+          local ok,message=pcall(costs.continuation,stream,1000001,800,600,true)
+          assert(not ok and tostring(message):find("first research price is not payable",1,true))
+          stream.growth_factor=1
+          stream.base_cost=4000000000
+          assert(costs.continuation(stream,8,800,600,true)=="4000000000")
+          stream.base_cost=5000000000
+          ok,message=pcall(costs.continuation,stream,8,800,600,true)
+          assert(not ok and tostring(message):find("first research price is not payable",1,true))
+          -- An old authored formula retains the published representation.
+          assert(costs.continuation(stream,8,800,600)=="5000000000")
         ''')
 
     def test_continuation_cost_inheritance_uses_the_historical_l1_boundary(self):

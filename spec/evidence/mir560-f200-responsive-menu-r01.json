@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "kind": "MIR560F200ResponsiveMenuQualificationV1",
+  "status": "passed",
+  "execution_commit": "cad0887759165fa9f62e3e369e190a9e3bccd987",
+  "package_source_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "player_source_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "candidate_archive_sha256": "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A",
+  "candidate_inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "engine": "Factorio 2.0.77, graphical",
+  "profile": "Pinned Bob/Angel profile and physical Settings endpoint; exact engine, settings, selected archive and actor pins are in the sealed timing packet and result.",
+  "packet_sha256": "F82C54ED8FA148CC4015595F3D03D6BB2D44370F45D6DD6852B864454D0F54D5",
+  "raw_plan_sha256": "24AF3B16829C8713E1A680A4709A115C1B8A4AEBA08C1CE067B6E025A65B4CC6",
+  "invocation": "7c18e0c413de4bd9939fe491e4bcaeac",
+  "real_launches": 38,
+  "scored_blocks": 8,
+  "total_time_means_seconds": {
+    "no_mir": 14.371391425375,
+    "published_47": 16.14021180825,
+    "replay": 14.53083149025,
+    "candidate": 14.605143184500001
+  },
+  "mir_added_mean_seconds": {
+    "published_47": 1.7688203828749998,
+    "candidate": 0.23375175912500024
+  },
+  "mir_added_time_reduction_percent": 86.7848787028864,
+  "required_reduction_percent": 50,
+  "half_increment_upper_95_seconds": -0.5121185584754766,
+  "aa_difference_seconds": 0.051830566000001355,
+  "aa_limit_seconds": 0.7968129345,
+  "control_drift_seconds": -0.017183187749999718,
+  "control_drift_limit_seconds": 0.5,
+  "exact_independent_score_sha256": "9EFEFE9CE49FFCB2F69A3C49820FED00F89A3A7572A111097357D726D28AC333",
+  "independent_readback": "The original scoring helper requires the pinned checkout as its working directory. A first reader call from the login root failed to find the existing analysis module; running the same unchanged helper against the same result from the checkout passed. No engine rerun, discarded sample or threshold change.",
+  "custody": {
+    "path": "/mnt/files/mir5-native/mir560-f200-menu-timing-r01/verified-mir560-f200-menu-timing-r01.zip",
+    "sha256": "2985B3968B61A178A0623D19A429C71F3C3A4BDA78CFE9719A1A05866B7DA4C4",
+    "manifest_sha256": "924CBA0F8D58359CCA86A3BB1F9A73E83266BB787006DC8CB02120FB075C5B7F",
+    "terminal_sha256": "56111D0009211EBDDB1BDA0E2BDBBD684A9786C46D581C34D4096C30A60CF0BD",
+    "actual_manager_result_sha256": "1B68ED358E570913A9A056B98E59BCD8AC4388EE29BBBEEDB981C596F5CDFE57",
+    "bytes": 117630385,
+    "indexed_paths": 528,
+    "stored_unique_bodies": 299,
+    "observed_free_space_change_during_verified_cleanup": {
+      "/home": 3399680,
+      "/mnt/files": 187957248
+    }
+  },
+  "scope": "This is a real pre-save menu measurement for the pinned F200 selection. It does not establish active-world or Library performance or a universal startup improvement."
+}

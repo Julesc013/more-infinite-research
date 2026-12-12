@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "kind": "MIR560F210ActiveRuntimeFixtureAdverseV1",
+  "status": "failed-no-scoring",
+  "execution_commit": "cad0887759165fa9f62e3e369e190a9e3bccd987",
+  "candidate_sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
+  "packet_sha256": "2A4DEFEFAD0C13D1C3393279B7AB076A7EF0655B46C9D4D11479D6470920E039",
+  "invocation": "132deb1e612d4da6bd83dd977ff22df4",
+  "owner_result_sha256": "05A2209CFCE1E5108B659467494616CA7341BC1189FA20F317177687D33A2C01",
+  "published_actual_seed_sha256": "91C3148AC23FC0431AEB4F01AD4469D78A234F4213E1F3ABB508F7A35FC62765",
+  "candidate_failed_actual_seed_sha256": "FD672A26977D0A0362411FE17BA26A42FA57280BCC301D28E51D0CE0C84D0E81",
+  "failure_boundary": "After exact 5.0.21060 and fixture 0.2.6 data-stage load, the private repair fixture on_init matched only the older .59 actor tuple. Controller stops before pilot or measured processes. The corrected tracked tools explicitly bind selected data and runtime actors and preserve the historical published repair control; the original failure is retained separately.",
+  "custody": {
+    "path": "/mnt/files/mir5-native/mir560-f210-active-linux-jules-r01/adverse-mir560-f210-active-linux-jules-r01.zip",
+    "sha256": "0275AB8534DE3A4A8F2EDD525816562E5DA388D7E4B35B6F9A38206920A6A73D",
+    "manifest_sha256": "15110DD6578BD03F96FE471C5BB20E3047AF7456B1D1B93BEABCE1ADF3BC5E1F",
+    "bytes": 1036649,
+    "indexed_paths": 162,
+    "logical_retired_bytes": 3005471,
+    "net_free_space": {
+      "/home": 2330624,
+      "/mnt/files": 2752512
+    }
+  }
+}

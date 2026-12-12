@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "kind": "MIR560PreparedProviderRoundtripWorkerAdverseV1",
+  "date": "2026-12-12",
+  "execution_commit": "915d945e6fcb4eae261a07162c7868d0eefde344",
+  "player_archive_sha256": "A266CC139C2608E3233570EAA657C303FC4D72ABB354F79DF52A207B4272DC8F",
+  "private_actor_version": "0.1.3",
+  "private_actor_archive_sha256": "A035DA65018A0926C178780C14722C09432775980B21FF398A78AFBA5E3D9235",
+  "source_result_sha256": "F08AA84B06C9F69DB535670453AEF1AC2C6BC7B16C46CEE6403C0CCD87ED124B",
+  "source_prepared_sha256": "A0A806821FAA103392B8EDB0DE09E815017A3E849594CE8A2B442D31332F0161",
+  "source_status": "passed-private-native-fixture",
+  "added_result_sha256": "8CDD08344E7F1FC478D0FA93321471072CC3D9E2FF7F44DEA01BB5876531EF8F",
+  "added_status": "failed",
+  "native_diagnostic": "MIR worker storage history: default force history is missing; keep the protected original COPY; restore the previous mod selection and original save [MIR-WORKER-HISTORY technology=unobserved]",
+  "invariant": "The new generic paused-roster preflight passed; the established default worker owner then refused its missing new-force record before configuration apply. A foreign mod's on_init can create a force before MIR's ordinary on_force_created callback is able to initialize this owner. Carry only the authenticated newly appearing identities forward and reuse the worker owner's existing pristine created-force transfer. An ordinary missing prior record without that proof remains refused.",
+  "seal": {
+    "path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r08/adverse-mir560-provider-roundtrip-r08.zip",
+    "sha256": "2114865359647F0087A4CE7C14BACD3C151522F72B9ED925958E1E261601DECC",
+    "bytes": 1862021,
+    "indexed_original_files": 125,
+    "distinct_archived_bodies": 106,
+    "canonical_references": 2,
+    "terminal_sha256": "777435C211112CBB1B7BB5A3F94A0AE07FCD6B32F1E6E503DAA9D67B0B5FC7"
+  },
+  "owned_logical_bytes_retired": 5165587,
+  "observed_free_bytes_delta": {"home": 1597440, "evidence_volume": 20447232},
+  "removed_and_return_not_run": true,
+  "native_roundtrip_qualified": false
+}

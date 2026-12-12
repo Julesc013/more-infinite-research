@@ -6,6 +6,7 @@ import gzip
 import json
 from pathlib import Path
 from catalogue_presentation import expected_base_presentation_rows
+from generator_world import complete_native_chain_subset
 from historical_sources import MIR5_SETTINGS_CAPTURE, read_captured_source, read_published_source
 from repository_paths import reference_path
 import sys
@@ -201,7 +202,7 @@ class K2BaseCatalogueTests(unittest.TestCase):
             raw["technology"][previous["name"]] = {
                 "unit": {"count": previous["count"], "time": previous["time"]},
             }
-        return raw
+        return complete_native_chain_subset(raw, "f200")
 
     def _f210_pipeline_raw(self, case):
         """Portable F210 K2 input: retained general rows plus captured K2 facts."""
@@ -209,7 +210,7 @@ class K2BaseCatalogueTests(unittest.TestCase):
             # The SE catalogue has its own complete upstream-only context.
             # The older K2Base subset cannot represent its exact recipe vectors.
             with gzip.open(ROOT / "tests/fixtures/space-exploration-f210-upstream-context.json.gz", "rt", encoding="utf-8") as stream:
-                return json.load(stream)["cases"]["k2se"]["raw"]
+                return complete_native_chain_subset(json.load(stream)["cases"]["k2se"]["raw"], "f210")
         raw = self._captured_raw_subset()
         gear = self.f210_facts["gear"]
         raw["recipe"][gear["recipe"]] = {

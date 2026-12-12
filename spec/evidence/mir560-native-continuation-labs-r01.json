@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "kind": "MIR560NativeContinuationLabsDiagnosticV1",
+  "observed_local_date": "2026-12-12",
+  "source_commit": "1e76381312181a3fa7a4edfb88d0177a415105b6",
+  "request": "mir560-continuation-labs-r01",
+  "packet_sha256": "61540A972CDFAEBC0CDE28C5ADA5ADAC07186F5AFEFFD67A3951BCA4D80B5B0A",
+  "terminal_sha256": "C74A5E918129F8D25BF921E3BA6F0FFDD37663CCDE28C426D3C6703F1F13D482",
+  "owner_sha256": "F5276D66E4BFC7FA169BD0F76501EAB341ECD00BE7F5E10BEB0D7A56DCDB8354",
+  "native_processes": 4,
+  "cold_reloads_attempted": 0,
+  "legs": {
+    "f210-authentic": {
+      "engine_version": "2.1.25",
+      "factorio_plus_version": "2.12.6",
+      "candidate_sha256": "09D6A495BFCE77B43E98179CED2CA6387C4466B6FAF3528BA62909842828F118",
+      "fixture_sha256": "475A44E29182732E09815D7063F5ED12008A157360B83081CF2A006136509BF4",
+      "native_result_sha256": "B0354F394247DA86704C328EA62DABB725285CC68724DE9CF5A75AA4D1311959",
+      "native_create": "passed",
+      "ordinary_lab_initial": "passed",
+      "ordinary_foreign_completions": 1,
+      "ordinary_mir_completions": 2,
+      "native_prices": [800, 1025, 1537],
+      "science_payment_checks": 18,
+      "native_categories": ["bullet", "shotgun-shell", "beltfed-bullet", "box-ammo", "sniper-shell"],
+      "runner_failure": "Strict-mode .Count on PSObject.Properties before cold launch. Extra reload marker from same initial process is not independent cold evidence."
+    },
+    "f100-authentic": {
+      "engine_version": "1.0.0",
+      "factorio_plus_version": "0.1.1",
+      "candidate_sha256": "F412D4761E51139E3EC8AECB8AE0FE6A0FF44F2C53934B382845627F4AAC8425",
+      "fixture_sha256": "8703FC4EF27960E10A59DE7F95B195415BD4C5C3D42E8E6513AD6AA91C4BAABC",
+      "native_result_sha256": "EACD8C36315BCE716803AFF98A594500BA58887994CDF9F175F7900E2C3297F8",
+      "native_create": "passed",
+      "ordinary_provider_lab": "completed; fixture reached MIR successor effect admission",
+      "fixture_failure": "MIR successor weapon-shooting-speed-8 native effect count differs. Fixture incorrectly expected no dedicated cannon/rocket overlap on reduced editions; actual reduced data path invokes the same overlap owner and the existing target-adapter opponent establishes its intended semantics."
+    }
+  },
+  "fixture_correction": "Private successor fixture 0.1.1 observes settled native effects and exact pack payment on all affected editions; fixes reduced expected overlap, strict property enumeration and initial-only marker. Preserve the actual 0.1.0 input and adverse rather than change its bytes or retroactively score cold reloads.",
+  "seal": {
+    "path": "/mnt/files/mir5-native/mir560-continuation-labs-r01/adverse-mir560-continuation-labs-r01.zip",
+    "sha256": "76000059FA7D5E3EF226830A6601B012F1FFDB1F5E86B4F31BA931B3616A6B18",
+    "bytes": 3242631,
+    "original_files": 121,
+    "unique_archived_bodies": 101,
+    "retained_player_bytes_and_record_refs": 4,
+    "library_controls_and_leases_restored": true
+  },
+  "logical_bytes_retired": 7412984,
+  "observed_free_bytes_change": {"/home": 2662400, "/mnt/files": 19529728},
+  "release_qualification": false
+}

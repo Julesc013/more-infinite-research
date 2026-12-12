@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "kind": "MIR560F200FactorioPlusSpaceAgeNativeV1",
+  "status": "passed",
+  "execution_commit": "4d721335871e9782510a4dc323faacbbb7ca4d3e",
+  "player_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "candidate_sha256": "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A",
+  "engine": {
+    "version": "2.0.77",
+    "sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3"
+  },
+  "factorio_plus": {
+    "version": "2.7.7",
+    "sha256": "BB64164466ED51B1D852F97047FA3AEF8FCB40B7E33688CDE46B24F957007C8B"
+  },
+  "official_modules": [
+    "elevated-rails",
+    "quality",
+    "space-age"
+  ],
+  "fixture": {
+    "version": "0.1.4",
+    "sha256": "7C508A510B561D7EA4A181D74BA29D057E73BADDCD32046499D3DBC787D52C22"
+  },
+  "profile_sha256": "375205D203FD988FEC5E677B927092B51838A38448BF28FA6AEC85EB3A32632E",
+  "packet_sha256": "18E6C44A4F0128A861FFF5109ACF67102C20501D7C051C7565DC7AA3BD524BEC",
+  "invocation": "2f0d8385f5d34307b746700260c70824",
+  "native_result_sha256": "880C14A074B16BB35D84E67958ACF303AF4E4A3C6BD7D8542C5AC868778FFFC8",
+  "manager_result_sha256": "6424CB061A85ACD7290609F684A15E2CC1EA37DC9EF67C4FB08B84ECD3666EA2",
+  "native_processes": 4,
+  "ordinary_completions": {
+    "foreign": 1,
+    "mir": 2
+  },
+  "physical_paid_unit_totals_per_pack": [
+    800,
+    1025,
+    1537
+  ],
+  "science_payment_checks": 18,
+  "native_bonus_per_mir_level": 0.1,
+  "native_effect_categories": [
+    "bullet",
+    "shotgun-shell",
+    "beltfed-bullet",
+    "sniper-shell"
+  ],
+  "independent_immutable_cold_reloads": 2,
+  "cold_save_sha256": "0F057398F2CB66090FB2DB11ADB93AD8901764BF247F754EF9868488A8BF1AA6",
+  "prior_prelaunch_refusal": {
+    "native_processes": 0,
+    "reason": "The first disposable plan allocated 152 MiB against its 128-MiB owner limit. Restore and seal both archive controls; R02 uses the established 16+96+16-MiB split with the original limit and reserve, same exact profile and player bytes.",
+    "sha256": "3DC43B25AD5D52AE5EB8FBDA4ABC9236861BC7880180C2BAABD9C0D325C87E1F"
+  },
+  "custody": {
+    "archive": "/mnt/files/mir5-native/mir560-f200-factorio-plus-space-age-r02/verified-mir560-f200-factorio-plus-space-age-r02.zip",
+    "sha256": "20EBB4BC32CE5390BE3113B45D69A492C455B13101BE56229EF13A38A30EEA27",
+    "terminal_sha256": "83ED70F21830CC9D974DB6CD68C262A6DEC3B40D45D4B9AEE7E6893E90B231D8",
+    "bytes": 1604044,
+    "indexed_files": 44,
+    "library_controls_restored": true,
+    "net_free_space_bytes": {
+      "/home": 3915776,
+      "/mnt/files": -1835008
+    }
+  }
+}

@@ -6,6 +6,14 @@ local runtime_api = require("api.v1.runtime")
 local M = {}
 local INTERFACE = "more-infinite-research.api.v1"
 
+local function add_recovery_command(history)
+  local current_commands = rawget(_G, "commands")
+  if current_commands == nil or type(current_commands.add_command) ~= "function" then return end
+  current_commands.add_command("mir-native-continuation-recovery", history.command_help, function(command)
+    return history.command(command, function(selected) return history.reduced_prepare(target.id, selected) end)
+  end)
+end
+
 function M.apply()
   if target.reduced ~= true then error("MIR reduced control adapter requires a reduced target", 2) end
   local current_remote = rawget(_G, "remote")
@@ -33,6 +41,25 @@ function M.apply()
     get_research=runtime_api.get_research,
   })
   if not registered then error("MIR reduced control adapter could not register API: " .. tostring(message), 2) end
+
+  -- Only the two historical research-level targets own the six shared native
+  -- continuation families.  Their compact history reader observes those
+  -- exact names at lifecycle boundaries; it installs no tick handler and does
+  -- not replace the independently qualified F100 -> F110 laser migration.
+  if (target.id == "f100" or target.id == "f110") and script ~= nil then
+    local history = require("runtime.native_continuation_history")
+    if type(script.on_init) == "function" then
+      script.on_init(function() history.reduced_on_init(target.id) end)
+    end
+    if type(script.on_configuration_changed) == "function" then
+      script.on_configuration_changed(function(event)
+        local plan = history.reduced_preflight(event, target.id)
+        history.apply(plan)
+      end)
+    end
+    if type(script.on_load) == "function" then script.on_load(history.on_load) end
+    add_recovery_command(history)
+  end
 end
 
 return M

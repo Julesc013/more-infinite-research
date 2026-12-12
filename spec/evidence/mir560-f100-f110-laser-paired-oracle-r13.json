@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "kind": "MIR560F100F110LaserPaidNativeOraclePairV1",
+  "status": "passed",
+  "execution_commit": "4d721335871e9782510a4dc323faacbbb7ca4d3e",
+  "player_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "source_save_sha256": "C03D54E9EA984B9B58CA50EBE9A432D7D9092C497046669B1971E70B600BA72A",
+  "source_package": {
+    "version": "5.0.10059",
+    "sha256": "003AB89F9C669FB6F2E7AB897C93EEB56B07EC78E8494719AAE1B9B61695A2D4",
+    "engine": "1.0.0"
+  },
+  "target_engine": {
+    "version": "1.1.110",
+    "sha256": "5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104"
+  },
+  "native_observations": {
+    "initial_laser": "laser-shooting-speed-8",
+    "initial_level": 9,
+    "initial_paid_fraction": 0.42,
+    "initial_earned_bonus": 2.21,
+    "after_level": 10,
+    "after_earned_bonus": 2.22,
+    "unrelated_next": {
+      "research": "braking-force-1",
+      "progress": 0
+    },
+    "both_initial_and_settled_force_snapshots_equal": true,
+    "paid_native_units_per_science_pack": 0.5844444444444434,
+    "scientific_comparison_precision": 0.000001,
+    "packs": [
+      "automation-science-pack",
+      "chemical-science-pack",
+      "logistic-science-pack",
+      "military-science-pack",
+      "utility-science-pack"
+    ],
+    "cold_reloads_per_arm": 2,
+    "independent_identical_bytes_per_arm": true
+  },
+  "published_oracle": {
+    "version": "5.0.11059",
+    "sha256": "35BE59E13BDFDE395DA5B862303D9830F0A2F7268DD81F655DB7F4345622CFA6",
+    "packet_sha256": "036E0345F806A043B0A970C55E35BAAC6B0A58776515BAFC31CDECB9B423F6A8",
+    "invocation": "6614d0163f3e46889ed2bad088c83491",
+    "result_sha256": "B4CCC0C2A254A617CA88059A0F1E04283757F02FBC2EA20896F645826B57F6E7",
+    "seal_path": "/mnt/files/mir5-native/mir560-f100-f110-laser-oracle-r13/verified-mir560-f100-f110-laser-oracle-r13.zip",
+    "seal_sha256": "20813698F6CFCFBF0442FE28A4BC93EADD6ACB9680E77628B50072A681593159",
+    "terminal_sha256": "A3B82F096A4F931CEEC135DF1800F80973FE0675BEA22F8352F2C5FCFBFA3E73",
+    "paths": 158,
+    "archive_bytes": 3562166,
+    "net_free_bytes": {
+      "/home": 12632064,
+      "/mnt/files": -3801088
+    }
+  },
+  "candidate": {
+    "version": "5.0.11060",
+    "sha256": "00C415ECCEF5613561480EB416C4045E73FFCB3BB4483CED406CC4DBB94EDB10",
+    "packet_sha256": "057302C8707E42961E432BBD1FB4FFE8ECD568293F78B0B191470A440BC94C8F",
+    "invocation": "e9b1cce60a174d3fafc9001b014de449",
+    "result_sha256": "FEBF7B8747306893C1282ACFD62C23E584BC900443FCFD984D56C96772341D14",
+    "successor_sha256": "678586BCFF64C06D98F1784CE76B1591BE699AB1B4389AEEE964B04159CF8545",
+    "seal_path": "/mnt/files/mir5-native/mir560-f100-f110-laser-candidate-r13/verified-mir560-f100-f110-laser-candidate-r13.zip",
+    "seal_sha256": "601622FFD8807D3AC4E48FBC10CEA02DA2C63563CD13C749E965A8C12C4DBA58",
+    "terminal_sha256": "6E2772E756B08C29BC45E668D4E0BF85AE6F2F7BC60EF1B8C708AAD96529D103",
+    "paths": 159,
+    "archive_bytes": 2611926,
+    "net_free_bytes": {
+      "/home": 12759040,
+      "/mnt/files": -2752512
+    }
+  },
+  "prior_adverse": "R12 had exact preserved queue/level frames and no next braking work, but a literal half-tick science oracle gave no acceptable lab debit. Its seal BE0AC75175F264F94DAA89F1CDB4126D21CE229BDF760C737C582D05C453522D remains adverse. The new expected debit was measured independently on the actual released .59 against the same original save, not inferred from or adjusted to the .60 output.",
+  "scope": "The authenticated published level-8 laser rename route; not a direct upgrade guarantee for arbitrary mod-renamed or invested shifted identities."
+}

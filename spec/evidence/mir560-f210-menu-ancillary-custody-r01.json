@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "kind": "MIR560F210ResponsiveMenuInputCustodyV1",
+  "status": "verified-archived-before-retirement",
+  "confirmed_complete_raw_prototype_parity_sha256": "815AE4A9E0D4F57F1D1980235B093FC8CB7837102070B9095F8F42553E196A3C",
+  "seals": [
+    {
+      "id": "mir560-f210-menu-cal-main-r02",
+      "path": "/mnt/files/mir5-native/mir560-f210-menu-cal-main-r02/verified-mir560-f210-menu-cal-main-r02.zip",
+      "sha256": "30E18891F06A37965198AB48BA7AD6846A279D01928BBD708F6A41E2A2B892D7",
+      "bytes": 1699576,
+      "indexed_paths": 44
+    },
+    {
+      "id": "mir560-f210-menu-cal-main-r03",
+      "path": "/mnt/files/mir5-native/mir560-f210-menu-cal-main-r03/verified-mir560-f210-menu-cal-main-r03.zip",
+      "sha256": "04EA0CD137F6D9155952485CDA9945720B5518B38BD53DEB0E40797067A2BB07",
+      "bytes": 2737692,
+      "indexed_paths": 30
+    },
+    {
+      "id": "mir560-f210-menu-cal-settings-r03",
+      "path": "/mnt/files/mir5-native/mir560-f210-menu-cal-settings-r03/verified-mir560-f210-menu-cal-settings-r03.zip",
+      "sha256": "35D8260AE797E4A9453270E11775B639DA9709D65DC7EA1D83E7AA1E859CF35D",
+      "bytes": 4526780,
+      "indexed_paths": 31
+    },
+    {
+      "id": "mir560-f210-menu-captures-r02",
+      "path": "/mnt/files/mir5-native/mir560-f210-menu-captures-r02/verified-mir560-f210-menu-captures-r02.zip",
+      "sha256": "E77E3DD08DB8274391A5E090FEA60E99CEDC3238FE3ADFD380FED0CC2F5AC3CB",
+      "bytes": 15218118,
+      "indexed_paths": 79
+    }
+  ],
+  "observed_net_free_space_bytes": {
+    "/home": 25841664,
+    "/mnt/files": 259129344
+  },
+  "limit": "Ancillary actual calibration and source-data bodies for the separately scored 38-launch profile. Early R02 splash is retained unscored; accurate R03 English main and Settings frames retain their exact original view and hashes. Raw external captures are included in their verified archive before scratch deletion."
+}

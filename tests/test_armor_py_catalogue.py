@@ -1,6 +1,7 @@
 """Captured F200 armor/Py authoring and bounded collector checks; no native claim."""
 import argparse
 from copy import deepcopy
+from generator_world import complete_native_chain_subset
 import json
 from pathlib import Path
 import sys
@@ -228,7 +229,7 @@ class ArmorPyCatalogueTests(unittest.TestCase):
         runtime = LuaRuntime(unpack_returned_tuples=True)
         runtime.globals().player_root = PLAYER.as_posix()
         runtime.globals().mods = _lua_value(runtime, active)
-        runtime.globals().fixture_raw = _lua_value(runtime, raw or self._raw(identifier))
+        runtime.globals().fixture_raw = _lua_value(runtime, complete_native_chain_subset(deepcopy(raw or self._raw(identifier)), "f200"))
         runtime.globals().fixture_values = _lua_value(runtime, values)
         runtime.execute(r'''
           package.path = player_root .. "/?.lua;" .. player_root .. "/?/init.lua"

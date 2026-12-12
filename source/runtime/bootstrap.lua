@@ -26,11 +26,48 @@ required_runtime_export(lifecycle, "caps", "preflight")
 local worker_storage_route_export
 local worker_default_split_export
 local finite_research_speed_provider_export
+local native_continuation_routes, native_continuation_creators, continuation_history
 local finite_research_speed, worker_robot_storage = false, false
 if target.id == "f200" or target.id == "f210" then
   worker_storage_route_export = required_runtime_export(catalogue, "catalogue", "worker_storage_route")
   worker_default_split_export = required_runtime_export(catalogue, "catalogue", "worker_default_split")
   finite_research_speed_provider_export = required_runtime_export(catalogue, "catalogue", "finite_research_speed_provider")
+  native_continuation_routes, native_continuation_creators =
+    required_runtime_export(catalogue, "catalogue", "native_continuation_routes")()
+  -- Load even when this destination has no selected native route.  A prior
+  -- saved marker must compare that empty selection during configuration;
+  -- otherwise a provider that removed every family could bypass the guard.
+  continuation_history = require("runtime.native_continuation_history")
+  -- History has no authority to authenticate an older worker source.  Keep
+  -- its small bridge classifier beside the established modern checkpoint
+  -- reader, so reduced targets do not acquire that dependency merely by
+  -- sharing the compact history module.
+  local worker_checkpoint = require("research.worker_storage_checkpoint")
+  local engine_mods = {base=true, ["space-age"]=true, ["elevated-rails"]=true, quality=true, recycler=true}
+  continuation_history.set_established_worker_bridge(function(event)
+    local changes = type(event) == "table" and event.mod_changes
+    local mir = type(changes) == "table" and changes["more-infinite-research"]
+    local active = script and script.active_mods
+    if type(mir) ~= "table" or type(mir.old_version) ~= "string"
+        or type(active) ~= "table" or mir.new_version ~= active["more-infinite-research"] then return nil end
+    for name, change in pairs(changes) do
+      if name ~= "more-infinite-research" and not engine_mods[name]
+          and (type(change) ~= "table" or change.old_version ~= change.new_version) then return nil end
+    end
+    local base = changes.base
+    if worker_checkpoint.matches_engine_upgrade_versions(mir.old_version, active["more-infinite-research"])
+        and type(base) == "table" and base.old_version == worker_checkpoint.source_base
+        and base.new_version == active.base then
+      return "f110-prepared"
+    end
+    if target.id == "f200" and mir.old_version == "4.7.20003" then return "published473-f200" end
+    if target.id == "f210" and mir.old_version == "4.7.20003"
+        and worker_checkpoint.f200_f210_engine_hop(active.base, base, target.minimum_base) then
+      return "published473-f200"
+    end
+    if target.id == "f210" and mir.old_version == "4.7.21003" then return "published473-f210" end
+    return nil
+  end)
   finite_research_speed = require("runtime.finite_research_speed")
   worker_robot_storage = require("runtime.worker_robot_storage")
   for _, name in ipairs({"default_owner_completion_pending_tick", "default_owner_on_completion_tick",
@@ -45,6 +82,13 @@ local function worker_storage_route()
   return worker_storage_route_export()
 end
 local WORKER_DEFAULT_SPLIT = worker_robot_storage and worker_default_split_export() or false
+local WORKER_EXTERNAL
+if worker_robot_storage and not worker_storage_route() and native_continuation_routes then
+  local route = native_continuation_routes["worker-robots-storage"]
+  if route and not route.owned then
+    WORKER_EXTERNAL = worker_robot_storage.generic_external(route, native_continuation_creators)
+  end
+end
 local function worker_storage_mutating(event)
   return worker_robot_storage and worker_robot_storage.default_owner_mutating(event) or false
 end
@@ -359,6 +403,13 @@ local function add_command()
     commands.add_command("mir-diagnostics-export", {"mir-command.diagnostics-export"},
       function(command) diagnostics.export(command and command.player_index) end)
   end
+  if continuation_history then
+    commands.add_command("mir-native-continuation-recovery", continuation_history.command_help, function(command)
+      return continuation_history.command(command, function(selected)
+        return continuation_history.prepare(native_continuation_routes, native_continuation_creators, selected)
+      end)
+    end)
+  end
   if worker_robot_storage then
     commands.add_command("mir-worker-storage-recovery", worker_robot_storage.command_help, function(command)
       if worker_robot_storage.command(command, worker_storage_route()) then
@@ -371,10 +422,11 @@ end
 local function on_init()
   local native_credit_plan = native_credits and native_credits.preflight_family_transition(nil, true)
   local cap_plan = lifecycle.preflight(false)
+  if continuation_history then continuation_history.on_init(native_continuation_routes, native_continuation_creators) end
   if worker_robot_storage then
     local route = worker_storage_route()
-    worker_robot_storage.on_init(route)
-    worker_robot_storage.default_owner_on_init(route, WORKER_DEFAULT_SPLIT)
+    worker_robot_storage.on_init(route, WORKER_EXTERNAL)
+    worker_robot_storage.default_owner_on_init(route, WORKER_DEFAULT_SPLIT, WORKER_EXTERNAL)
   end
   if finite_research_speed then finite_research_speed.on_init(finite_research_speed_provider()) end
   initialize_imersite()
@@ -405,6 +457,13 @@ local function discard_absent_competing_productivity_state()
 end
 
 local function on_configuration_changed(event)
+  -- Current route custody is descriptive; authorize any changed saved route
+  -- before lifecycle, worker, native credit, Library or cap state is written.
+  local continuation_plan = continuation_history
+    and continuation_history.preflight(event, native_continuation_routes, native_continuation_creators)
+  local continuation_prepared = continuation_history and continuation_history.prepared_families(continuation_plan) or {}
+  local configuration_new_forces = continuation_history and continuation_history.prepared_new_forces(continuation_plan)
+  if configuration_new_forces and next(configuration_new_forces) == nil then configuration_new_forces = nil end
   local se_system_force_plan = se_system_force and se_system_force.preflight(event)
   local cap_plan = lifecycle.preflight(true)
   local changes = event and event.mod_changes
@@ -416,7 +475,14 @@ local function on_configuration_changed(event)
   local worker_default_plan, prepared_recipes
   if worker_robot_storage then
     worker_default_plan, prepared_recipes = worker_robot_storage.default_owner_preflight(event, worker_route, WORKER_DEFAULT_SPLIT,
-      se_system_force_plan and se_system_force_plan.worker_storage_bonus)
+      se_system_force_plan and se_system_force_plan.worker_storage_bonus, WORKER_EXTERNAL, configuration_new_forces)
+  end
+  -- An exact historical engine bridge is authenticated by the established
+  -- worker reader above.  Only then may the new continuation guard retain a
+  -- present-only destination observation; it never serializes guessed source
+  -- terms from the pre-5.0.60 save.
+  if continuation_history then
+    continuation_plan = continuation_history.authorize_deferred(continuation_plan, worker_default_plan)
   end
   local worker_provider_handover = worker_robot_storage
     and worker_robot_storage.default_owner_delegated(worker_default_plan)
@@ -424,7 +490,7 @@ local function on_configuration_changed(event)
   -- The default-owner plan authenticates and consumes this complete prepared
   -- witness. Do not issue a second legacy plan that could reinstall its quota.
   local worker_storage_plan = not worker_prepared_default and worker_robot_storage and worker_robot_storage.preflight(event, worker_route,
-    worker_provider_handover and worker_default_plan or nil)
+    worker_provider_handover and worker_default_plan or nil, WORKER_EXTERNAL)
   local worker_default_caps = lifecycle.preflight_worker_storage_split_caps(worker_default_plan)
   if (target.id == "f200" or target.id == "f210") and type(secretas) == "table"
       and ((secretas.old_version ~= nil) ~= (secretas.new_version ~= nil))
@@ -436,7 +502,8 @@ local function on_configuration_changed(event)
   end
   if target.id == "f210" and type(muria) == "table"
       and ((muria.old_version ~= nil) ~= (muria.new_version ~= nil))
-      and (mir == nil or mir.old_version ~= nil) then
+      and (mir == nil or mir.old_version ~= nil)
+      and not continuation_prepared["weapon-shooting-speed"] then
     -- Finite foreign7/8 and MIR's infinite7/9 have different earned-effect
     -- identities. After native prototype migration, old levels cannot be
     -- inferred safely. Refuse before MIR writes state; keep the original save.
@@ -444,15 +511,22 @@ local function on_configuration_changed(event)
   end
   if target.id == "f210" and type(electronic_locomotives) == "table"
       and ((electronic_locomotives.old_version ~= nil) ~= (electronic_locomotives.new_version ~= nil))
-      and (mir == nil or mir.old_version ~= nil) then
+      and (mir == nil or mir.old_version ~= nil)
+      and not continuation_prepared["braking-force"] then
     error("MIR cannot safely add or remove Electronic_Locomotives on an existing MIR save; restore the previous mod selection and original save", 2)
   end
   -- The first published-MIR4 preference transition has no durable old setting.
   -- This preflight must run before any lifecycle reconciler can write a level,
   -- ownership record, queue state, or disablement flag.
   local family_credit_plan
-  local finite_speed_plan = finite_research_speed
-    and finite_research_speed.preflight(event, finite_research_speed_provider())
+  local finite_speed_plan
+  if finite_research_speed then
+    if continuation_prepared["research-speed"] then
+      finite_speed_plan = finite_research_speed.preflight_prepared(finite_research_speed_provider())
+    else
+      finite_speed_plan = finite_research_speed.preflight(event, finite_research_speed_provider())
+    end
+  end
   if native_credits then
     native_credits.preflight_legacy_preference_transition(event, relevant_competing_provider_transition(event))
     local prepared_source, recipe_transfers
@@ -535,14 +609,19 @@ local function on_configuration_changed(event)
   if diagnostics then diagnostics.startup("MIR configuration change") end
   if prepared_recipes then game.tick_paused = prepared_recipes.was_paused end
   if family_credit_plan and family_credit_plan.fixed_removal then game.tick_paused = family_credit_plan.fixed_removal.was_paused end
+  if continuation_history then continuation_history.apply(continuation_plan) end
 end
 
 local function on_load()
+  if continuation_history then continuation_history.on_load() end
   if worker_robot_storage then
-    worker_robot_storage.on_load(worker_storage_route())
+    worker_robot_storage.on_load(worker_storage_route(), WORKER_EXTERNAL)
     worker_robot_storage.default_owner_on_load(WORKER_DEFAULT_SPLIT)
   end
-  if finite_research_speed then finite_research_speed.on_load(finite_research_speed_provider()) end
+  if finite_research_speed and not (continuation_history
+      and continuation_history.is_prepared_family("research-speed")) then
+    finite_research_speed.on_load(finite_research_speed_provider())
+  end
   lifecycle.on_load()
   if native_credits then native_credits.on_load() end
   if native_gun_credits then native_gun_credits.on_load() end

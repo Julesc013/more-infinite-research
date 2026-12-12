@@ -19,6 +19,8 @@ local native_credit_groups
 local native_credit_scalars
 local finite_research_speed_provider
 local worker_storage
+local native_routes
+local native_route_creators = {}
 local manufacturing_definitions = {}
 local admission_facts = {}
 if modern_target then
@@ -29,6 +31,7 @@ if modern_target then
     native_adoptions, withheld_native_owners, native_credit_groups, native_credit_scalars = native_adoption.read(adopted.data,
       native_owner_definitions, admission_facts)
     worker_storage = admission_facts.worker_storage
+    native_routes = admission_facts.continuations
     if admission_facts.competing_retirements then
       require("compatibility.competing_productivity").validate_retirements(admission_facts.competing_retirements,
         script and script.active_mods, target)
@@ -43,7 +46,16 @@ if modern_target then
   if live_technologies ~= nil then
     foreign_technology_prototypes = {}
     local creators = {}
-    local names = modern.continuation_names(script and script.active_mods)
+    local names = {}
+    if native_routes ~= nil then
+      for _, route in pairs(native_routes) do
+        for _, stage in ipairs(route.finite) do names[#names + 1] = stage.name end
+        names[#names + 1] = route.technology
+      end
+      table.sort(names)
+    else
+      names = modern.continuation_names(script and script.active_mods)
+    end
     local manufacturing = require("compatibility.automatic_productivity").manufacturing_routes(target.id)
     for _, route in ipairs(manufacturing) do
       if live_technologies[route.id] ~= nil then names[#names + 1] = route.id end
@@ -76,11 +88,32 @@ if modern_target then
           -- The exact Muria adapter's ninth level is not one of the six
           -- yieldable shared tails. Unexpected final custody must refuse,
           -- rather than admitting an unowned row to MIR's cap catalogue.
-          if name == "weapon-shooting-speed-9" then
+          if native_routes == nil and name == "weapon-shooting-speed-9" then
             error("MIR runtime catalogue requires MIR creation custody for weapon-shooting-speed-9", 2)
           end
           foreign_technology_prototypes[name] = existing
         end
+      end
+    end
+    if native_routes ~= nil then
+      for family, route in pairs(native_routes) do
+        for _, stage in ipairs(route.finite) do
+          local technology, creator = live_technologies[stage.name], creators[stage.name]
+          if technology == nil or technology.level ~= tonumber(stage.name:match("%-(%d+)$"))
+              or technology.max_level ~= stage.max_level or creator == nil or creator == "more-infinite-research" then
+            error("MIR native continuation finite custody changed for " .. stage.name, 2)
+          end
+          native_route_creators[stage.name] = creator
+        end
+        local technology, creator = live_technologies[route.technology], creators[route.technology]
+        if technology == nil or technology.level ~= route.level or technology.max_level ~= 4294967295
+            or creator == nil or (creator == "more-infinite-research") ~= route.owned then
+          error("MIR native continuation ownership changed for " .. family .. " (" .. route.technology .. ")", 2)
+        end
+        if route.predecessor ~= nil and (technology.prerequisites == nil or technology.prerequisites[route.predecessor] == nil) then
+          error("MIR native continuation predecessor changed for " .. route.technology, 2)
+        end
+        native_route_creators[route.technology] = creator
       end
     end
     for _, route in ipairs(manufacturing) do
@@ -124,11 +157,13 @@ if modern_target then
     end
     local seven = live_technologies["research-speed-7"]
     local eight = live_technologies["research-speed-8"]
-    if foreign_technology_prototypes["research-speed-7"] ~= nil and seven.max_level == 7
+    if native_routes == nil and foreign_technology_prototypes["research-speed-7"] ~= nil and seven.max_level == 7
         and (eight == nil or eight.max_level ~= 4294967295) then
       error("MIR finite research-speed route requires its infinite eighth continuation", 2)
     end
-    if creators["research-speed-8"] == "more-infinite-research" then
+    if creators["research-speed-8"] == "more-infinite-research"
+        and (native_routes == nil or native_routes["research-speed"]
+          and native_routes["research-speed"].predecessor == "research-speed-7") then
       local provider = creators["research-speed-7"]
       if seven == nil or seven.max_level ~= 7 or eight.max_level ~= 4294967295
           or provider == nil or provider == "more-infinite-research" then
@@ -136,7 +171,7 @@ if modern_target then
       end
       finite_research_speed_provider = provider
     end
-    if modern.has_secretas(script and script.active_mods)
+    if native_routes == nil and modern.has_secretas(script and script.active_mods)
         and live_technologies["worker-robots-storage-9"] == nil then
       -- Data-stage admission may yield to a qualified earlier infinite stage.
       -- Record the delegated setting identity only when MIR9 is absent: a
@@ -148,7 +183,7 @@ if modern_target then
         end
       end
     end
-    if modern.has_electronic_locomotives(script and script.active_mods) then
+    if native_routes == nil and modern.has_electronic_locomotives(script and script.active_mods) then
       local id = "braking-force-12"
       local twelve = live_technologies[id]
       if twelve == nil then
@@ -169,6 +204,9 @@ if modern_target then
   end
   if worker_storage ~= nil and live_technologies == nil then
     error("MIR worker robot storage: missing admitted technology prototypes", 2)
+  end
+  if native_routes ~= nil and live_technologies == nil then
+    error("MIR native continuation requires admitted technology prototypes", 2)
   end
   if admission_facts.worker_default_split and live_technologies == nil then
     error("MIR worker default split requires native technology prototypes", 2)
@@ -205,11 +243,11 @@ end
 -- Factorio freezes imports for callbacks. Later callers receive detached rows
 -- from the pure catalogue's cache.
 catalogue.prepare(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
-  admission_facts.worker_default_split)
+  admission_facts.worker_default_split, native_routes)
 
 function M.declared()
   local rows = catalogue.declared(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
-    admission_facts.worker_default_split)
+    admission_facts.worker_default_split, native_routes)
   for _, definition in ipairs(manufacturing_definitions) do
     rows[#rows + 1] = catalogue.generated_definition_row(definition)
   end
@@ -256,9 +294,16 @@ function M.internal_credit_ids()
 end
 
 function M.externally_supplied_continuation(name)
+  local family = type(name) == "string" and name:match("^(.*)%-%d+$")
+  local route = family and native_routes and native_routes[family]
+  if route then return not route.owned end
   if name == "research-speed-7" and finite_research_speed_provider ~= nil then return false end
   if name == "worker-robots-storage-4" and worker_storage ~= nil then return not worker_storage.owned end
   return foreign_technology_prototypes ~= nil and foreign_technology_prototypes[name] ~= nil
+end
+
+function M.native_continuation_routes()
+  return native_routes, native_route_creators
 end
 
 function M.finite_research_speed_provider()
@@ -269,7 +314,7 @@ function M.worker_storage_route()
   if worker_storage == nil then return nil end
   local route = {technology=worker_storage.technology, level=worker_storage.level,
     predecessor=worker_storage.predecessor, owned=worker_storage.owned, provider=worker_storage.provider,
-    legacy_compatible=worker_storage.legacy_compatible, finite={}}
+    legacy_compatible=worker_storage.legacy_compatible, prior_boundary=worker_storage.prior_boundary, finite={}}
   for index, stage in ipairs(worker_storage.finite) do
     route.finite[index] = {name=stage.name, max_level=stage.max_level, provider=stage.provider}
   end

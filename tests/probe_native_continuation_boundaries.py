@@ -11,52 +11,22 @@ from pathlib import Path
 import sys
 
 import test_historical_continuations as historical
-from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
+from generator_world import (FAMILIES, build_generator_world, lua_table, native_chain_rows, plain_lua,
+                             read_generator_fixture_inputs)
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Independent ordinary provider models. Their effects and economics are
-# synthetic inputs; they are not captures of actual provider archives.
-FAMILIES = {
-    "braking-force": (8, 650, 550, 60, [{"type": "train-braking-force-bonus", "modifier": .15}]),
-    "inserter-capacity-bonus": (8, 600, 400, 30, [
-        {"type": "inserter-stack-size-bonus", "modifier": 1},
-        {"type": "bulk-inserter-capacity-bonus", "modifier": 2},
-    ]),
-    "laser-shooting-speed": (8, 450, 350, 60, [{"type": "gun-speed", "ammo_category": "laser", "modifier": .5}]),
-    "research-speed": (7, 500, 500, 30, [{"type": "laboratory-speed", "modifier": .4}]),
-    "weapon-shooting-speed": (7, 600, 500, 60, [
-        {"type": "gun-speed", "ammo_category": "bullet", "modifier": .1},
-        {"type": "gun-speed", "ammo_category": "shotgun-shell", "modifier": .1},
-    ]),
-    "worker-robots-storage": (4, 450, 300, 60, [{"type": "worker-robot-storage", "modifier": 2}]),
-}
 SCENARIOS = (
     "baseline", "finite-at-slot", "preceding-range", "preceding-infinite",
     "infinite-at-slot", "earlier-merged", "disconnected", "interior-overlap",
+    "multi-stage", "numeric-alias", "missing-root", "after-infinite",
+    "wrong-anchor", "forward-prerequisite", "short-chain", "exhausted",
 )
 
 
 def input_rows(family, target, scenario):
-    start, last, previous, time, effects = FAMILIES[family]
-    prefix = family
-    effects = deepcopy(effects)
-    if family == "laser-shooting-speed" and target == "f100":
-        prefix = "laser-turret-speed"
-        effects[0]["ammo_category"] = "laser-turret"
-    if family == "inserter-capacity-bonus" and target in {"f100", "f110"}:
-        effects[1]["type"] = "stack-inserter-capacity-bonus"
-    rows = {}
-    for level in range(1, start):
-        name = f"{prefix}-{level}"
-        count = last if level == start - 1 else previous if level == start - 2 else level * 50
-        rows[name] = {
-            "type": "technology", "name": name, "upgrade": True,
-            "icon": "__base__/fake.png", "icon_size": 64,
-            "effects": deepcopy(effects),
-            "unit": {"count": count, "time": time, "ingredients": [["automation-science-pack", 1]]},
-            "prerequisites": [] if level == 1 else [f"{prefix}-{level - 1}"],
-        }
+    prefix, start, rows = native_chain_rows(family, target)
+    _, last, _, _, _ = FAMILIES[family]
     anchor = rows[f"{prefix}-{start - 1}"]
     if scenario in {"finite-at-slot", "infinite-at-slot"}:
         name = f"{prefix}-{start}"
@@ -82,6 +52,30 @@ def input_rows(family, target, scenario):
         name = f"{prefix}-{start + 2}"
         rows[name] = deepcopy(anchor)
         rows[name].update(name=name, prerequisites=[f"{prefix}-{start + 1}"])
+    elif scenario in {"multi-stage", "wrong-anchor", "forward-prerequisite", "numeric-alias", "after-infinite"}:
+        name = f"{prefix}-{start}"
+        if scenario == "numeric-alias":
+            name = f"{prefix}-0{start}"
+        rows[name] = deepcopy(anchor)
+        rows[name].update(name=name, prerequisites=[anchor["name"]])
+        rows[name]["unit"]["count"] = last + 200
+        if scenario == "multi-stage":
+            following = f"{prefix}-{start + 1}"
+            rows[following] = deepcopy(rows[name])
+            rows[following].update(name=following, prerequisites=[name])
+            rows[following]["unit"]["count"] = last + 400
+        elif scenario == "wrong-anchor":
+            rows[name]["prerequisites"] = ["automation-science-pack"]
+        elif scenario == "forward-prerequisite":
+            rows[name]["prerequisites"].append(f"{prefix}-{start + 1}")
+        elif scenario == "after-infinite":
+            anchor["max_level"] = "infinite"
+    elif scenario == "missing-root":
+        del rows[f"{prefix}-1"]
+    elif scenario == "short-chain":
+        del rows[anchor["name"]]
+    elif scenario == "exhausted":
+        anchor["max_level"] = 4294967294
     return prefix, start, rows
 
 
@@ -137,8 +131,11 @@ def probe(runtime, target_id, target, family, scenario, science, material):
         ''')
     lua.execute('''
       for name,row in pairs(foreign_rows)do data.raw.technology[name]=row end
-      local predecessor=prefix.."-"..(first_level-1)
-      if not foreign_rows[predecessor] then data.raw.technology[predecessor]=nil end
+      local boundary=prefix.."-"
+      for name in pairs(data.raw.technology)do
+        if name:sub(1,#boundary)==boundary and name:sub(#boundary+1):match("^%d+$")
+            and foreign_rows[name]==nil then data.raw.technology[name]=nil end
+      end
     ''')
     before = {name: plain_lua(state.data.raw.technology[name]) for name in rows}
     lua.execute("ok,message=pcall(publish)")

@@ -1,9 +1,98 @@
 """Explicit data-stage Lua worlds; assertions and frozen expectations stay with tests."""
 import json
+from copy import deepcopy
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Independent ordinary provider models. Their effects and economics are
+# synthetic inputs; they are not captures of actual provider archives.
+FAMILIES = {
+    "braking-force": (8, 650, 550, 60, [{"type": "train-braking-force-bonus", "modifier": .15}]),
+    "inserter-capacity-bonus": (8, 600, 400, 30, [
+        {"type": "inserter-stack-size-bonus", "modifier": 1},
+        {"type": "bulk-inserter-capacity-bonus", "modifier": 2},
+    ]),
+    "laser-shooting-speed": (8, 450, 350, 60, [{"type": "gun-speed", "ammo_category": "laser", "modifier": .5}]),
+    "research-speed": (7, 500, 500, 30, [{"type": "laboratory-speed", "modifier": .4}]),
+    "weapon-shooting-speed": (7, 600, 500, 60, [
+        {"type": "gun-speed", "ammo_category": "bullet", "modifier": .1},
+        {"type": "gun-speed", "ammo_category": "shotgun-shell", "modifier": .1},
+    ]),
+    "worker-robots-storage": (4, 450, 300, 60, [{"type": "worker-robot-storage", "modifier": 2}]),
+}
+
+
+def native_chain_rows(family, target):
+    start, last, previous, time, effects = FAMILIES[family]
+    prefix = family
+    effects = deepcopy(effects)
+    if family == "laser-shooting-speed" and target == "f100":
+        prefix = "laser-turret-speed"
+        effects[0]["ammo_category"] = "laser-turret"
+    if family == "inserter-capacity-bonus" and target in {"f100", "f110"}:
+        effects[1]["type"] = "stack-inserter-capacity-bonus"
+    rows = {}
+    for level in range(1, start):
+        name = f"{prefix}-{level}"
+        count = last if level == start - 1 else previous if level == start - 2 else level * 50
+        rows[name] = {
+            "type": "technology", "name": name, "upgrade": True,
+            "icon": "__base__/fake.png", "icon_size": 64,
+            "effects": deepcopy(effects),
+            "unit": {"count": count, "time": time, "ingredients": [["automation-science-pack", 1]]},
+            "prerequisites": [] if level == 1 else [f"{prefix}-{level - 1}"],
+        }
+    return prefix, start, rows
+
+
+def native_chain_world(target):
+    rows = {}
+    for family in FAMILIES:
+        _, _, ordinary = native_chain_rows(family, target)
+        rows.update(ordinary)
+    return rows
+
+
+def complete_native_chain_subset(raw, target):
+    """Supply ordinary chain scaffolding in a focused, sparse HOST world.
+
+    Older portable profile facts deliberately project only named technology
+    fields. Keep every captured field exact; fill only absent model fields.
+    Do not use this helper to project an actual native capture or a boundary
+    fixture testing missing or disconnected provider rows.
+    """
+    technologies = raw.setdefault("technology", {})
+    for name, model in native_chain_world(target).items():
+        stage = technologies.setdefault(name, {})
+        for field, value in model.items():
+            if field == "unit" and isinstance(stage.get(field), dict):
+                for term, default in value.items():
+                    if term == "count" and "count_formula" in stage[field]:
+                        continue
+                    stage[field].setdefault(term, deepcopy(default))
+            else:
+                stage.setdefault(field, deepcopy(value))
+    return raw
+
+
+def install_native_chain_world(lua, target="f210"):
+    lua.globals().native_chain_template = lua_table(lua, native_chain_world(target))
+    lua.execute('''
+      function native_technology_world(overrides)
+        local function copy(value)
+          if type(value) ~= "table" then return value end
+          local out = {}
+          for key, child in pairs(value) do out[key] = copy(child) end
+          return out
+        end
+        local technologies = copy(native_chain_template)
+        for name, row in pairs(overrides or {}) do technologies[name] = row end
+        return technologies
+      end
+    ''')
+
 
 def _current_k2so_material_facts(material_facts):
     """Return only named raw rows independently captured for the three additions."""
@@ -170,6 +259,14 @@ def build_generator_world(runtime_factory, *, source_root, science_sources, mate
             if modern_catalogue.is_k2so(active_mods) then
               recipes["kr-iron-gear-wheel-from-enriched-iron"] = {}; recipes["kr-iron-gear-wheel-from-iron-ore"] = {}
             end
+            -- Independent native root/terminal models fill the otherwise
+            -- empty native slots in the synthetic host world.
+            local target = require("platform.target")
+            for name,row in pairs(native_chain_worlds[target.id] or native_chain_worlds.f210) do
+              if technologies[name] == nil or next(technologies[name]) == nil then
+                technologies[name] = source_copy(row)
+              end
+            end
             local profile = active_mods and active_mods["space-age"] and "space-age-f210" or "base-f210"
             local sources = source_worlds[profile].raw
             for name, row in pairs(sources.recipe) do recipes[name] = source_copy(row) end
@@ -231,6 +328,10 @@ def build_generator_world(runtime_factory, *, source_root, science_sources, mate
           end
         ''')
     lua.globals().data_final_path = (source_root / "data-final-fixes.lua").as_posix()
+    lua.globals().native_chain_worlds = lua_table(lua, {
+        target: native_chain_world(target) for target in ("f200", "f210", "f100", "f110")
+    })
+    install_native_chain_world(lua)
     lua.globals().source_worlds = lua_table(lua, science_sources)
     lua.globals().k2so_material_native = lua_table(lua, material_native)
     return lua

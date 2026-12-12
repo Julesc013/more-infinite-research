@@ -524,6 +524,37 @@ end
             expected["dependencies"][-1] = "more-infinite-research = " + mir
             self.assertEqual(expected, json.loads((FIXTURE / new_path).read_text()))
 
+    def test_560_active_repair_actor_requires_the_exact_new_tuple(self):
+        guard = self.lua.eval("repair_stress_mode_guard")
+        closure = ("2.1.23",) * 5
+        admitted = guard(str(CONTROL), *closure, "5.0.21060", "0.2.6", "0.1.0")
+        self.assertIn("runtime setting is not enabled", admitted["message"])
+        for mir, fixture, selector in (
+            ("5.0.21059", "0.2.6", "0.1.0"),
+            ("5.0.21060", "0.2.5", "0.1.0"),
+            ("5.0.21060", "0.2.6", None),
+            ("5.0.21060", "0.2.6", "0.2.0"),
+        ):
+            with self.subTest(mir=mir, fixture=fixture, selector=selector):
+                rejected = guard(str(CONTROL), *closure, mir, fixture, selector)
+                self.assertFalse(rejected["ok"])
+                self.assertNotIn("runtime setting is not enabled", rejected["message"])
+
+        result = self.lua.eval("repair_stress_observer_opponent")(str(CONTROL), "active-start", True,
+                                                                     "5.0.21060", "0.2.6")
+        self.assertTrue(result["ok"], result["message"])
+        self.assertEqual((1000, 128, 128, 744, 0, 1003),
+                         (result["total"], result["player"], result["friendly"], result["overflow"],
+                          result["damage_before_load"], result["damage_after_start"]))
+        reports = [result["reports"][i] for i in range(1, len(result["reports"]) + 1)]
+        self.assertEqual(["prepared", "start"], [row["stage"] for row in reports])
+        self.assertTrue(reports[-1]["witnesses"]["pending_physical_work"])
+
+        expected = json.loads((FIXTURE / "info-active-frozen-559-f210.json").read_text())
+        expected["version"] = "0.2.6"
+        expected["dependencies"][-1] = "more-infinite-research = 5.0.21060"
+        self.assertEqual(expected, json.loads((FIXTURE / "info-active-frozen-560-f210.json").read_text()))
+
     def test_510_active_identity_profile_and_pending_physical_work(self):
         guard = self.lua.eval("repair_stress_mode_guard")
         f210 = ("2.1.23",) * 5

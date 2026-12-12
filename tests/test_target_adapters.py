@@ -8,6 +8,7 @@ import unittest
 import zipfile
 
 from mir_test_versions import current_alias
+from generator_world import lua_table, native_chain_world
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_API = "__more-infinite-research__.api.v1.data"
@@ -20,6 +21,9 @@ class TargetAdapterTests(unittest.TestCase):
     def setUp(self):
         self.lua = LuaRuntime(unpack_returned_tuples=True)
         self.lua.globals().player_root = (ROOT / "source").as_posix()
+        self.lua.globals().native_chains = lua_table(self.lua, {
+            target: native_chain_world(target) for target in ("f100", "f110")
+        })
         self.lua.execute(r'''
           package.path = player_root .. "/?.lua;" .. player_root .. "/?/init.lua"
           package.cpath = ""
@@ -123,6 +127,21 @@ class TargetAdapterTests(unittest.TestCase):
                 unit={count=row.expected_previous_count, time=time},
                 max_level=continuation.numeric and nil or row.level - 2}
             end
+            -- Complete only the ordinary native intervals omitted by this
+            -- focused historical adapter fixture; retain its explicit terms.
+            local function clone(value)
+              if type(value) ~= "table" then return value end
+              local out = {}; for key, child in pairs(value) do out[key] = clone(child) end
+              return out
+            end
+            for name, model in pairs(native_chains[id] or {}) do
+              local row = raw.technology[name] or {}
+              for key, value in pairs(model) do
+                if row[key] == nil then row[key] = clone(value) end
+              end
+              if row.unit.ingredients == nil then row.unit.ingredients = clone(model.unit.ingredients) end
+              raw.technology[name] = row
+            end
             local lab_inputs = {}
             for name in pairs(raw.tool) do lab_inputs[#lab_inputs + 1] = name end
             table.sort(lab_inputs)
@@ -203,6 +222,41 @@ class TargetAdapterTests(unittest.TestCase):
             if data.raw.technology[name] then continuations = continuations + 1 end
           end
           assert(continuations == 6)
+        ''')
+
+    def test_reduced_provider_weapon_successor_uses_actual_positive_dedicated_overlap(self):
+        self.lua.execute(r'''
+          for _, id in ipairs({"f100", "f110"}) do
+            for _, mode in ipairs({"only-when-dedicated-tech-enabled", "off"}) do
+              data = historical_stage(id)
+              local seven = {
+                type="technology", name="weapon-shooting-speed-7",
+                icon="test/icon.png", icon_size=64, order="foreign-weapon-7",
+                prerequisites={"weapon-shooting-speed-6"},
+                unit={count=800, time=60, ingredients={{"automation-science-pack",1}}},
+                effects={
+                  {type="gun-speed",ammo_category="bullet",modifier=.1},
+                  {type="gun-speed",ammo_category="shotgun-shell",modifier=.1},
+                  {type="gun-speed",ammo_category="cannon-shell",modifier=.1},
+                  {type="gun-speed",ammo_category="rocket",modifier=.1}
+                }
+              }
+              data.raw.technology[seven.name]=seven
+              settings={startup={["mir-adjust-vanilla-weapon-speed-techs"]={value=mode}}}
+              load_adapter("data-final-fixes",target(id,true,false)).apply()
+              assert(data.writes==1 and data.raw.technology[seven.name]==seven and #seven.effects==4)
+              local eight=data.raw.technology["weapon-shooting-speed-8"]
+              assert(eight and eight.level==8 and eight.max_level=="infinite")
+              local categories={}
+              for _, effect in ipairs(eight.effects) do
+                assert(math.abs(effect.modifier-.1)<1e-9)
+                categories[effect.ammo_category]=true
+              end
+              assert(categories.bullet and categories["shotgun-shell"])
+              assert((categories["cannon-shell"]==true)==(mode=="off"))
+              assert((categories.rocket==true)==(mode=="off"))
+            end
+          end
         ''')
 
     def test_reduced_final_fixes_retains_f018_laser_identity_through_f100(self):

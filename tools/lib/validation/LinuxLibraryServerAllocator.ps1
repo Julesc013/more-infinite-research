@@ -124,6 +124,27 @@ function Get-MIRLinuxLibraryServerAllocatorPostExecDeadline {
   [DateTime]::UtcNow.AddSeconds(5)
 }
 
+function Get-MIRLinuxLibraryServerAllocatorOwnerIdentity {
+  # The Process.Start caller is the only process whose image may appear during
+  # the fork/exec window.  Capture its live procfs identity rather than
+  # admitting a basename or a configured PowerShell path.
+  [int]$ownerProcessId=$PID
+  try{$owner=Read-MIRLinuxOwnedProcessStat -ProcessId $ownerProcessId}catch{throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+  if($owner.pid-ne$ownerProcessId-or$owner.state-cin@('Z','X','absent')-or$null-eq$owner.start_ticks-or$owner.start_ticks-le0){
+    throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'
+  }
+  return [ordered]@{pid=$ownerProcessId;start_ticks=[int64]$owner.start_ticks}
+}
+
+function Assert-MIRLinuxLibraryServerAllocatorSameOwnerIdentity {
+  param([Parameter(Mandatory)][Collections.IDictionary]$Expected)
+  $current=Get-MIRLinuxLibraryServerAllocatorOwnerIdentity
+  if($current.pid-ne$Expected.pid-or$current.start_ticks-ne$Expected.start_ticks){
+    throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'
+  }
+  return $current
+}
+
 function Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity {
   param([Parameter(Mandatory)][Collections.IDictionary]$Descriptor,[Parameter(Mandatory)][string]$Actor,
         [Parameter(Mandatory)][Diagnostics.Process]$Process,[Parameter(Mandatory)][string]$Engine)
@@ -135,14 +156,17 @@ function Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity {
   # The sampler's procfs parser is shared with the owned-process receipt. A
   # stable start tick proves the originally started taskset PID exec'd into
   # Factorio rather than a later reused PID merely having the right exe path.
-  try{$initial=Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id}catch{throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
-  if($initial.pid-ne$Process.Id-or$initial.state-cin@('Z','X','absent')-or$null-eq$initial.start_ticks){throw '[mir5-linux-library-server-allocator-taskset-exec]'}
-  $deadline=Get-MIRLinuxLibraryServerAllocatorPostExecDeadline;$maximumAttempts=500;$attempts=0;$unavailable=0;$lastUnavailable=$null
+  try{$initial=Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id -IncludeParentProcessId}catch{throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+  if($initial.pid-ne$Process.Id-or$initial.state-cin@('Z','X','absent')-or$null-eq$initial.start_ticks-or$null-eq$initial.parent_pid){throw '[mir5-linux-library-server-allocator-taskset-exec]'}
+  $owner=Get-MIRLinuxLibraryServerAllocatorOwnerIdentity
+  # A Process.Start result must identify its child, never the allocator itself.
+  if($owner.pid-eq$Process.Id){throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+  $deadline=Get-MIRLinuxLibraryServerAllocatorPostExecDeadline;$maximumAttempts=500;$attempts=0;$unavailable=0;$lastUnavailable=$null;$tasksetObserved=$false
   do {
     if($attempts-ge$maximumAttempts){break}
     if($Process.HasExited){throw '[mir5-linux-library-server-allocator-taskset-exec]'}
-    try{$identity=Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id}catch{throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
-    if($identity.pid-ne$Process.Id-or$identity.state-cin@('Z','X','absent')-or$identity.start_ticks-ne$initial.start_ticks){throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+    try{$identity=Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id -IncludeParentProcessId}catch{throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+    if($identity.pid-ne$Process.Id-or$identity.state-cin@('Z','X','absent')-or$identity.start_ticks-ne$initial.start_ticks-or$null-eq$identity.parent_pid){throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
     $attempts++
     $exe=Read-MIRLinuxLibraryServerAllocatorExecutableTarget -ProcessId $Process.Id
     if($exe.status-ceq'unavailable'){
@@ -150,11 +174,28 @@ function Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity {
     }elseif($exe.status-ceq'observed'){
       $target=[string]$exe.target
       if($target-ceq$engineFile.FullName){
-        try{$confirmed=Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id}catch{throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
-        if($Process.HasExited-or$confirmed.pid-ne$Process.Id-or$confirmed.state-cin@('Z','X','absent')-or$confirmed.start_ticks-ne$initial.start_ticks){throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+        try{$confirmed=Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id -IncludeParentProcessId}catch{throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+        if($Process.HasExited-or$confirmed.pid-ne$Process.Id-or$confirmed.state-cin@('Z','X','absent')-or$confirmed.start_ticks-ne$initial.start_ticks-or$null-eq$confirmed.parent_pid){throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
         return [ordered]@{pid=[int]$Process.Id;start_ticks=[int64]$initial.start_ticks;executable=$engineFile.FullName;cpu_mask=$launch.arguments[1];exe_read_attempts=$attempts;exe_unavailable_count=$unavailable}
       }
-      if($target-cne$launch.path){throw ('[mir5-linux-library-server-allocator-taskset-exec-target] '+$target)}
+      if($target-ceq$launch.path){
+        $tasksetObserved=$true
+      }elseif($tasksetObserved){
+        # Once taskset has been observed, a return to the allocator image is
+        # not a pending fork: it is a reversed or replaced launch identity.
+        throw ('[mir5-linux-library-server-allocator-taskset-exec-reversal] '+$target)
+      }else{
+        Assert-MIRLinuxLibraryServerAllocatorSameOwnerIdentity -Expected $owner|Out-Null
+        $ownerExecutable=Read-MIRLinuxLibraryServerAllocatorExecutableTarget -ProcessId ([int]$owner.pid)
+        if($ownerExecutable.status-cne'observed'){
+          throw ('[mir5-linux-library-server-allocator-owner-exe] '+[string]$ownerExecutable.reason)
+        }
+        if($target-cne[string]$ownerExecutable.target){throw ('[mir5-linux-library-server-allocator-taskset-exec-target] '+$target)}
+        if($identity.parent_pid-ne$owner.pid){throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+        # The known Process.Start child retains the same PID/start tick from
+        # $initial; only its direct allocator parent and exact live image are
+        # admitted here.  The next accepted state is taskset or Factorio.
+      }
     }else{
       throw '[mir5-linux-library-server-allocator-exe-read-protocol]'
     }
