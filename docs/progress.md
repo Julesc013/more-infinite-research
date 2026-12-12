@@ -46,6 +46,8 @@ The [four-arm Factorio+ replay](../spec/evidence/mir560-audit-factorio-plus-four
 
 The [English Library witness](../spec/evidence/mir560-audit-library-recovery-r01.json) left the same real Factorio 2.0.77 client and selected rocket detail open while a server administrator ran the recovery command. The before and after screens show the disabled status changed to ordinary prerequisites. The selected enable flag was the sole observed force-state change. Cost, time, level, queued work, earned effects and the hidden foreign owner stayed intact. The native 2.1.25 command witness covers its own engine without making a 2.1.25 display claim.
 
+The [revised physical performance readback](../spec/evidence/mir560-audit-physical-performance-r03.json) records the completed Foundation III load time, peak RSS and steady-update checks, the Factorio 2.0 Bob/Angel Settings comparison, and the new exact Factorio 2.1 Settings input capture. Each gate uses the retained workload and calibration. The Factorio 2.1 physical Settings, paired Library timing and retained memory, and active runtime schedules continue.
+
 The request and continuity ledgers retain all 87 requests and 17 subjects and show no delta against the public stable for this audit. Issue #446 remains completed. #1806, #1942, #1944, #1959 and #1961 retain their precise incomplete-original dispositions. The reproduced collision remains tied to the existing Portal discussion. The active repository checks still require branch policy, host controls, verification plan and native tooling controls. GitHub's read-only branch settings reported no applied dev rules, so project-required checks remain distinct from GitHub enforcement.
 
 ### Revised candidate audit scope
