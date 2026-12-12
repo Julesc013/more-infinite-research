@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-12
+last_reviewed: 2026-12-13
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -20,9 +20,9 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 Use the [release cadence](development.md#daily-release-cadence), one coordinator, one active native assignment and at most one pending. At the 18:00 Australia/Sydney checkpoint (and the named next decision), record the open gate, owner, smallest decisive action and its verified outcome. A separately qualified patch can ship while independent maintenance or extension work continues.
 
-**Latest public stable: [5.0.59](progress.md#published-5059-final-planned-stable), 18:35:18 AEDT on 9 December 2026.** Its [published qualification](progress.md#exact-5059-final-stable-qualification-verdict) verified all 19 public assets and 21 local delivery files. #446 is closed COMPLETED and all five original inactive report trackers have individual NOT_PLANNED dispositions, not claimed original fixes. Preserve the actual 5.0.58 first-stable and 5.0.59 qualification evidence.
+**Latest public stable is [5.0.60](progress.md#published-5060-final-planned-stable), published at 05:12:26 AEDT on 13 December 2026.** GitHub delivery and all 21 local files are verified. #446 was closed as completed. The five inactive original reports retain their individual missing-input dispositions and may resume if new evidence arrives. Preserve the earlier 5.0.58 and 5.0.59 release evidence.
 
-**Next action: deliver the qualified [MIR 5.0.60 candidate](progress.md#5060-qualification-reopened-by-the-december-audit).** The revised candidate passed the routine and planned final-5.0 scopes on its exact packages. Complete the checked dev and main readback, verify the publication inventory against the tested asset bytes, and publish under the maintainer's authorization. Start 5.1 after verified delivery.
+**Next development milestone is 5.1.** Start with the protected paid-research comparison below using the public 5.0.60 baseline. The 5.0 line remains available for a credible supported regression.
 
 ### Post-stable work queue
 
@@ -30,12 +30,11 @@ Use one coordinator, one reusable checkout and one admitted native lane. Select 
 
 | Next unit | Owner and first action | Required closure |
 | --- | --- | --- |
-| **WP-03/06/07/08/15 — 5.0.60 delivery** | Use the [qualification record](progress.md#5060-qualification-reopened-by-the-december-audit) and [checked release procedure](development.md#github-publication-after-a-reviewed-verdict). | Verified stable GitHub delivery and primary checkout custody of the exact qualified assets. |
-| **WP-05/06 — first 5.1 compatible record/ownership slice, after .60** | Start with the [paid-work comparison](implementation/mir5-completion-plan.md#first-paid-work-comparison). Authenticate the newly qualified stable 5.0 archive and a protected save, record independent expectations, then run affected host controls on unchanged code. | Record which calculation can be shared and any counterexample. Preserve producer and owner identity, original prices and progress, levels, queue order and foreign work. Exercise actual native payment and two cold loads on the private minor build. Track exact-release qualification separately. |
+| **WP-05/06 — first 5.1 compatible record and ownership slice** | Start with the [paid-work comparison](implementation/mir5-completion-plan.md#first-paid-work-comparison). Authenticate the public 5.0.60 archive and a protected save, record independent expectations, then run affected host controls on unchanged code. | Record which calculation can be shared and any counterexample. Preserve producer and owner identity, original prices and progress, levels, queue order and foreign work. Exercise actual native payment and two cold loads on the private minor build. Track exact-release qualification separately. |
 | Following 5.1 dependency order | After the first slice, proceed through the selected ordinary BZ declaration/provider pair, independent public native infinite-family consumer and second declaration, prepared competing-provider replacement and read-only URQ Library integration in the [completion plan](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented). | Integrated compatible platform; public API 1.0 consumer and optional-absence continuity, ordinary native gameplay and module responsibilities demonstrated. Each work package retains its own acceptance. |
 | Minor qualification and release | Follow the [stable-only decision](roadmap.md#compatible-5x-evolution) and [first stable matrix](../spec/migrations.md#release-tier-upgrade-matrix). Update the source list after every intervening 5.0 release. | Keep 5.1 internal until [all integrated criteria](implementation/mir5-completion-plan.md#first-public-510-decision) pass. Preserve the normal checked publication, anonymous hash verification and primary delivery. |
 | Standing 5.0 support | If a credible reproducible supported defect emerges, reactivate its own incident or branch a bounded compatible repair from the applicable public stable tag. The original unavailable configurations remain explicitly unverified under [report resolution](../spec/verification.md#report-resolution). | Do not reopen unrelated completed gates or claim silence as a fix. Qualify/document the actual affected scope and ship a repair only when warranted. |
-| Human Portal and custody | The [11 December public metadata comparison](progress.md#5060-maintenance-intake-and-host-experiment) matched all nine eligible .59 ZIPs and also observed the experimental 0.18 ZIP on the Portal. Maintainer reconciles that discrepancy and any official release-deputy/custody roles, and handles .60 delivery when qualified. | Keep experimental classification and future Portal eligibility explicit; the observed .59 listing is not a new support guarantee. |
+| Human Portal and custody | The maintainer delivers the nine eligible ZIPs from [verified 5.0.60](progress.md#published-5060-final-planned-stable) and reconciles the earlier 0.18 Portal listing. Official release-deputy and custody training remain human responsibilities. | Verify Portal delivery against the GitHub hashes and keep experimental editions GitHub-only. |
 
 <a id="5060-weapon-speed-hotfix"></a>
 

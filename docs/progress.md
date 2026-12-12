@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-12
+last_reviewed: 2026-12-13
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -13,6 +13,16 @@ source_of_truth_for:
 ---
 
 # MIR 5 release progress
+
+## Published 5.0.60 final planned stable
+
+**[MIR 5.0.60](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.60) is the final planned stable MIR 5.0 release.** GitHub published it at 05:12:26 AEDT on 13 December 2026 and identifies it as latest stable, release ID `479709049`. The supported 5.0 foundation work is complete. The [first 5.1 slice](implementation/mir5-completion-plan.md#first-paid-work-comparison) follows from this public anchor.
+
+The [qualification PR](https://github.com/Julesc013/more-infinite-research/pull/3288) merged as `d6fc7c0ad2e4181261a18c7ff12f26612f5db2ec` and the [promotion PR](https://github.com/Julesc013/more-infinite-research/pull/3289) brought the same entire tree to `main` at `f670c650c1e37825e50f2ae7cdd4ec9a6703648f`. The canonical annotated tag points to that commit. Local verification and GitHub both verified its SSH signature. The player tree is `45cc9dad470d5dd4ecd9e306bf486cde3f5b177c`. CI passed on both PRs and both merged commits.
+
+The publication inventory SHA-256 is `FAB8EFE9FCCEBF0582A1E91E9DCC4DB7E69BCEA624AA34ABCE8CE8877C227FF8`. It binds the complete promoted Git tree. The release builder and separate verifier matched each of the 19 public assets byte for byte with the [native qualification inventory](../spec/evidence/mir560-audit-package-r03.json). An authenticated draft readback and anonymous public readback verified all 17 ZIPs and both checksum files. All 21 local files, including matching notes and upload text, are in `dist/v5.0.60` on the primary checkout. The anonymous readback record under `build/qualification/mir560-audit-r03/publication/public-readback` has SHA-256 `373EE64017DF5D68BF3370F8A33B71BFBE7B917ACF70570C699F4BD6FCEA6A88`. The first private freeze is preserved with its original hashes in developer custody.
+
+The qualified scope covers nine stable editions. The maintainer handles Portal delivery of these exact eligible ZIPs. Factorio 0.18 and the seven separate early builds remain GitHub-only. The Factorio+ reporter's exact setup is still unavailable, and the [upgrade guide](support.md#changing-mod-extended-native-research) retains the refusal for unsupported invested or unknown provider removal.
 
 ## 5.0.60 qualification reopened by the December audit
 
