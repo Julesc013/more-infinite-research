@@ -13,6 +13,54 @@ class LifecycleTests(unittest.TestCase):
     def setUp(self):
         self.lua = build_lifecycle_world(LuaRuntime, source_root=ROOT / "source")
 
+    def test_admin_restore_changes_only_one_eligible_dedicated_weapon_flag(self):
+        self.lua.execute(r"""
+          local id="recipe-prod-research_rocket_shooting_speed-1"
+          local active=technology("unrelated-current",1,true)
+          local rocket=technology(id,2,false)
+          rocket.prototype.effects={{type="gun-speed",ammo_category="rocket",modifier=.1}}
+          rocket.saved_progress=.27
+          local foreign=technology("weapon-shooting-speed-7",8,false)
+          local other=technology(id,1,false)
+          local a=force(1,{[id]=rocket,[foreign.name]=foreign,[active.name]=active},{active,active},active,.42)
+          local b=force(2,{[id]=other})
+          local queues=a.research_queue
+          local function start(mods,cap)
+            boot({player=a,other=b},0,"",nil,nil,0,mods,nil,
+              {["ips-max-level-research_rocket_shooting_speed"]=cap})
+            prototypes.get_history=function(kind,name)
+              assert(kind=="technology" and name==id)
+              return {created="more-infinite-research"}
+            end
+            return require("runtime.lifecycle").restore_dedicated_weapon_research
+          end
+          local restore=start({},0)
+          assert(not pcall(restore,a,foreign.name) and not pcall(restore,a,"recipe-prod-research_electric_shooting_speed-1"))
+          assert(not pcall(restore,nil,id))
+          rocket.prototype.enabled=false
+          assert(not pcall(restore,a,id) and rocket.enabled==false)
+          rocket.prototype.enabled=true
+          prototypes.get_history=function()return {created="another-mod"}end
+          assert(not pcall(restore,a,id) and rocket.enabled==false)
+          restore=start({},1)
+          assert(not pcall(restore,a,id) and rocket.enabled==false)
+          restore=start({discovery_tree="0.0.1"},0)
+          assert(not pcall(restore,a,id) and rocket.enabled==false)
+          restore=start({},0)
+          local cap_state={schema=1,owned_disabled={[1]={[id]={disabled=false}}}}
+          storage.mir_caps=cap_state
+          assert(not pcall(restore,a,id) and storage.mir_caps==cap_state and rocket.enabled==false)
+          storage.mir_caps=nil
+          rocket.prototype.effects[1].ammo_category="cannon-shell"
+          assert(not pcall(restore,a,id) and rocket.enabled==false)
+          rocket.prototype.effects[1].ammo_category="rocket"
+          assert(restore(a,id)==true and restore(a,id)==false)
+          assert(rocket.enabled and rocket.level==2 and rocket.saved_progress==.27 and not rocket.researched
+            and not rocket.visible_when_disabled and other.enabled==false and foreign.enabled==false)
+          assert(a.current_research==active and a.research_queue==queues and a.research_progress==.42 and a.cancelled==0)
+          assert(storage.mir_caps==nil,"manual restoration allocated cap authority")
+        """)
+
     def test_nested_queue_start_keeps_cap_rights_attached_through_relaxation(self):
         self.lua.execute('''
           local name = "recipe-prod-research_gears-1"

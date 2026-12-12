@@ -15,6 +15,7 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 - Factorio 1.0, 1.1, 2.0 and 2.1: continue valid mod-extended native research chains without replacing occupied finite technologies.
 - Fix the weapon shooting speed startup collision reported with Factorio+. Use the admitted successor identity and its native science and effects.
 - Factorio 2.0 and 2.1: keep dedicated weapon speed research when hidden or cancelling foreign effects provide no clear replacement.
+- Add an administrator command to restore one eligible rocket, cannon or flamethrower research option on an existing force.
 - Share native continuation selection for braking, inserters, laser and weapon shooting speed, laboratory research speed and robot cargo.
 - Guard changes to invested native research identities and provide an administrator preparation command for safe compatible mod transitions.
 

@@ -6,6 +6,8 @@ local legacy_caps = require("runtime.legacy_caps")
 local native_owners = require("research.native_owners")
 local cap_admission = require("runtime.cap_admission")
 local catalogue = require("runtime.catalogue")
+local dedicated_weapon_family = require("research.continuation_effects").dedicated_weapon_family
+local direct_definition = require("research.native_direct_definitions").definition
 local COMPETING_RETIREMENTS = catalogue.competing_retirements and catalogue.competing_retirements()
 local DISCOVERY_TREE = script and script.active_mods and script.active_mods.discovery_tree ~= nil
 local platform_target = require("platform.target")
@@ -455,6 +457,47 @@ local function authored_generated_prototype_state(force, row)
     return technology, false, true
   end
   return technology, enabled
+end
+
+-- The old save has no record of who disabled this flag. An administrator
+-- can explicitly restore one currently eligible MIR row without applying a
+-- generic migration, changing research terms, or acquiring a cap right.
+function M.restore_dedicated_weapon_research(force, name)
+  if DISCOVERY_TREE then error("Discovery Tree controls research availability for this selection", 2) end
+  if not valid_force(force) then error("unknown force", 2) end
+  local row = STATIC_GENERATED_BY_ID[name]
+  if not row or not dedicated_weapon_family(row.family) or row.family == "research_electric_shooting_speed" then
+    error("select an enabled MIR dedicated rocket, cannon or flamethrower technology", 2)
+  end
+  local technology, enabled = authored_generated_prototype_state(force, row)
+  if not technology or not enabled or technology.prototype.hidden == true
+      or type(technology.enabled) ~= "boolean" then
+    error("current research settings or compatibility do not make this technology available", 2)
+  end
+  local history = prototypes and type(prototypes.get_history) == "function"
+    and prototypes.get_history("technology", name)
+  if type(history) ~= "table" or history.created ~= "more-infinite-research" then
+    error("MIR creation of this technology is not verified", 2)
+  end
+  local level = technology.level
+  if not nonnegative_integer(level) or level < 1 or technology.researched == true
+      or row.limit > 0 and level > row.limit then
+    error("research is complete or its next level is outside the configured cap", 2)
+  end
+  local current = existing_state()
+  local records = current and current.owned_disabled[force.index]
+  if records and records[name] ~= nil then error("an existing cap record controls this technology", 2) end
+  local effects = technology.prototype.effects or {}
+  local effect = #effects == 1 and effects[1]
+  local authored_effect = direct_definition(row.family).effects[1]
+  if not effect or effect.type ~= "gun-speed" or effect.ammo_category ~= authored_effect.ammo_category
+      or type(effect.modifier) ~= "number"
+      or not (effect.modifier > 0 and effect.modifier < math.huge) then
+    error("current technology does not have one positive native weapon speed effect", 2)
+  end
+  if technology.enabled then return false end
+  technology.enabled = true
+  return true
 end
 
 local function queued_competing_names(force)

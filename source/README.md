@@ -21,7 +21,7 @@ The startup path is: effective configuration and selected integrations → autho
 | Public integration API | [api/v1/data.lua](api/v1/data.lua), [api/v1/runtime.lua](api/v1/runtime.lua), and the [API guide](../docs/api.md) |
 | Save migrations, translations or release history | `migrations/`, `locale/`, and the authored [root changelog](../CHANGELOG.md), which generates `changelog.txt` |
 
-The [architecture guide](../docs/architecture.md#where-to-change-a-feature) explains the current module boundaries, saved-state owners and planned Library move. Its destination paths are a move plan; the table above points to files that exist now.
+The [architecture guide](../docs/architecture.md#where-to-change-a-feature) explains the current module boundaries and saved-state owners. For a mod-extended numbered chain, start with [interval observation](compatibility/native_continuation_chain.lua), [owner admission](compatibility/native_continuations.lua), and [saved terms](runtime/native_continuation_history.lua).
 
 ## Make a change
 

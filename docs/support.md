@@ -279,6 +279,16 @@ If either transition refuses, keep the corresponding pre-change save and its pre
 
 - MIR separates electric and Tesla contributions when an admitted owner covers one category of their shared research. Published 5.0.4 introduced this preservation behavior. The later development replay checked earned contributions, queue and paid fractions under its recorded settings. Different prices, science or mod selections need their own verification. Keep the protected original and its matching settings if the old paid category selection cannot be established. [Published changelog](../CHANGELOG.md) · [Recorded replay](progress.md#development-electric-and-tesla-credit-replay-2026-11-30)
 
+### Restoring a dedicated weapon option
+
+Factorio can retain a disabled research flag when you update an existing save, even when MIR now considers the technology available. On a backup copy with the original mod selection and startup settings, an administrator can restore one eligible MIR rocket, cannon or flamethrower option for a named force. Run the command with the technology ID and the force name. For example, the default force is usually `player`.
+
+```
+/mir-native-continuation-recovery restore-dedicated recipe-prod-research_rocket_shooting_speed-1 player
+```
+
+This changes the selected availability flag only. It preserves completed levels, modifiers, queued or unfinished work and other forces. The command refuses externally created research, current hidden or disabled prototypes, an existing cap record, an exhausted cap, active native preparation and Discovery Tree-controlled availability. Electric and Tesla research continue to use their own paid-effect handling. If a known provider owns availability for the force, leave its flags alone and follow its recovery instructions. Check that the intended option is available before continuing and reopen the Research Library if necessary.
+
 ### Changing mod-extended native research
 
 The 5.0.60 candidate preserves valid finite research from other mods on Factorio 1.0, 1.1, 2.0 and 2.1 and selects the next connected level for MIR. Use the procedure that matches your save.

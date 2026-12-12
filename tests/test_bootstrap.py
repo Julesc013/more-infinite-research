@@ -178,8 +178,11 @@ class BootstrapTests(unittest.TestCase):
                           and library_calls.configuration.marker=="continuation")
                         seen.applied=true
                       end,
-                      command_help="recovery administration",
-                      command=function(cmd, prepare)assert(type(prepare)=="function");seen.command=true end
+                      modern_command_help="recovery administration",
+                      command=function(cmd, prepare, restore)
+                        assert(type(prepare)=="function" and type(restore)=="function")
+                        seen.command=true
+                      end
                     }
                   end
                   load_control()
