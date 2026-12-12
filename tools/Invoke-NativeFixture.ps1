@@ -89,6 +89,16 @@ function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MI
     $sourceVersion='5.0.'+$row.ccc+'59';$successorVersion='5.0.'+$row.ccc+'60'
     $mirVersion=if($successor){$successorVersion}else{$sourceVersion}
     $fixtureName='mir-fixture-mir5-stable-anchor-upgrade';$fixtureVersion=[string]$anchor['fixture_version']
+    $projection=$target+'-5960'
+    # The rolling 5.0.59 -> 5.0.60 check also needs the stable 2.1.25
+    # distribution. Keep the earlier 2.1.26 actor and its receipts intact.
+    if($target -ceq 'f210' -and $Profile['engine'] -is [Collections.IDictionary] -and
+        [string]$Profile.engine.version -ceq '2.1.25'){
+      $row.engine='2.1.25'
+      $row.engine_sha='63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544'
+      $projection='f210-5960-2125'
+      Assert-Fixture ($fixtureVersion -ceq '0.13.0') 'same-actor stable 2.1.25 fixture version differs'
+    }
     $fixtureArchive=$fixtureName+'_'+$fixtureVersion+'.zip';$mirArchive='more-infinite-research_'+$mirVersion+'.zip'
     Assert-Fixture ($Profile['factorio_line'] -ceq $row.line -and $Profile['settings_mode'] -ceq 'Defaults' -and
       $Profile['engine'] -is [Collections.IDictionary] -and [string]$Profile.engine.version -ceq $row.engine -and
@@ -111,7 +121,7 @@ function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MI
       [string]$archives[$mirArchive] -ceq $expectedMIRSha -and $MIRSha.ToUpperInvariant() -ceq $expectedMIRSha -and
       [string]$archives[$fixtureArchive] -ceq [string]$anchor['fixture_archive_sha256']) 'same-actor stable anchor archive authority differs'
     return [ordered]@{target=$target;role=$role;line=$row.line;engine=$row.engine;engine_sha256=$row.engine_sha;mir=$mirVersion;
-      source_mir=$sourceVersion;successor_mir=$successorVersion;same_actor=$true;fixture_name=$fixtureName;fixture_version=$fixtureVersion;
+      source_mir=$sourceVersion;successor_mir=$successorVersion;same_actor=$true;fixture_name=$fixtureName;fixture_version=$fixtureVersion;projection=$projection;
       fixture_archive_sha256=[string]$anchor['fixture_archive_sha256'];source_archive_sha256=$row.source_sha;
       successor_archive_sha256=[string]$anchor['successor_archive_sha256'];protected_input_sha256=$InputSha.ToUpperInvariant();legacy=$target -in @('f100','f110')}
   }
@@ -144,8 +154,7 @@ function Assert-StableAnchorSameActorProjection([string]$Repo,$Fixture,$Selectio
   $root=(Resolve-Path -LiteralPath $Repo).Path
   $source=(Resolve-Path -LiteralPath $Fixture.source).Path
   Assert-Fixture (Test-StableAnchorRelativePath ([IO.Path]::GetRelativePath($root,$source))) 'same-actor stable anchor projection leaves executing checkout'
-  $actor=$Selection.target+'-5960'
-  $canonical=Join-Path $root ('tests/fixtures/stable-anchor-upgrade/'+$actor)
+  $canonical=Join-Path $root ('tests/fixtures/stable-anchor-upgrade/'+$Selection.projection)
   $members=[ordered]@{
     'info.json'=Join-Path $canonical 'info.json'
     'plan.lua'=Join-Path $canonical 'plan.lua'

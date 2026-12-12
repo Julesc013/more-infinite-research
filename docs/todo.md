@@ -102,6 +102,8 @@ The [q117 Base and q118 Space Age native results](progress.md#protected-ironclad
 
 The [English-only visual review of published 5.0.45](progress.md#english-5045-visual-review) is collected: 70 current PNGs, all Library tabs and the Not added view, profile exports, widths, and native startup sampled through the bottom. The maintainer can inspect the local gallery at `C:/Downloads/MIR5-UI-review-2026-12-05/index.html`. Aero 15X owns the next bounded UI work: prioritize the cost/science detail above the fold at small sizes, the scrolled-off-screen export result, and clearer grouping and terminology for startup/Other options; follow with native read-only queue status and empty/availability-state presentation. Keep the exact existing settings identities and native research authority. The [bounded export visibility correction #3102](progress.md#english-export-visibility-native-comparison) passed all four physical before/after comparisons and exact export-body equality on Factorio 2.1.24, then merged `c71192802e648e4bc8366b9915505f6139200fa6`. Sixteen verified English comparison images are linked from the local gallery. Carry the affected client/timing evidence to the next exact freeze; Complete the remaining accepted layout/usability findings before stable; a separately qualified beta need not wait for unrelated polish.
 
+<a id="black-glass-next-native-job"></a>
+
 ### Black Glass preparation custody
 
 The 5.0.33 upgrade tests use Gunmetal. Retain the [Windows Foundry preparation inputs](progress.md#local-preparation-of-the-protected-foundry-save), including the protected save, original mod archives and admission receipt, as compatibility evidence.

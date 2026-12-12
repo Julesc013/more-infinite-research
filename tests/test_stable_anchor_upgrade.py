@@ -29,14 +29,16 @@ FACTS = {
              "CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426"),
 }
 SAME_ACTOR_FACTS = {
-    "f100": ("1.0.0", "E4BB738FA201F3199AB150F9D782C938643CFD7DC5252D56275A4569750D589B",
+    "f100-5960": ("1.0.0", "E4BB738FA201F3199AB150F9D782C938643CFD7DC5252D56275A4569750D589B",
              "003AB89F9C669FB6F2E7AB897C93EEB56B07EC78E8494719AAE1B9B61695A2D4", "0.9.0"),
-    "f110": ("1.1.110", "5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104",
+    "f110-5960": ("1.1.110", "5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104",
              "35BE59E13BDFDE395DA5B862303D9830F0A2F7268DD81F655DB7F4345622CFA6", "0.10.0"),
-    "f200": ("2.0.77", "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
+    "f200-5960": ("2.0.77", "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
              "7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B", "0.11.0"),
-    "f210": ("2.1.26", "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
+    "f210-5960": ("2.1.26", "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
              "CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426", "0.12.0"),
+    "f210-5960-2125": ("2.1.25", "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+                       "CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426", "0.13.0"),
 }
 
 
@@ -112,7 +114,7 @@ foreach($target in @('f100','f110','f200','f210')){
         self.assertEqual({p.name for p in FIXTURE.glob("*.lua")},
                          {"control.lua", "settings-updates.lua", "data-final-fixes.lua"})
         expected_roles = ({f"{target}-{stage}" for target in FACTS for stage in ("source", "successor")}
-                          | {f"{target}-5960" for target in SAME_ACTOR_FACTS})
+                          | set(SAME_ACTOR_FACTS))
         self.assertEqual({p.name for p in FIXTURE.iterdir() if p.is_dir()}, expected_roles)
         for p in FIXTURE.iterdir():
             if p.is_dir():
@@ -153,11 +155,12 @@ foreach($target in @('f100','f110','f200','f210')){
 
     def test_same_actor_5960_projection_pins_the_origin_and_defers_only_candidate_materialization(self):
         versions = set()
-        for target, (engine, engine_sha, source_sha, version) in SAME_ACTOR_FACTS.items():
-            with self.subTest(target=target):
+        for projection, (engine, engine_sha, source_sha, version) in SAME_ACTOR_FACTS.items():
+            target = projection.split("-", 1)[0]
+            with self.subTest(projection=projection):
                 line = ".".join(engine.split(".")[:2])
                 origin, successor = f"5.0.{target[1:]}59", f"5.0.{target[1:]}60"
-                directory = FIXTURE / f"{target}-5960"
+                directory = FIXTURE / projection
                 info = json.loads((directory / "info.json").read_text(encoding="utf-8"))
                 self.assertEqual((info["name"], info["version"], info["factorio_version"]), (NAME, version, line))
                 self.assertEqual(info["dependencies"], [f"base = {engine}", "(?) more-infinite-research"])
@@ -169,7 +172,7 @@ foreach($target in @('f100','f110','f200','f210')){
                 self.assertRegex(engine_sha, r"^[0-9A-F]{64}$")
                 self.assertNotIn(version, versions)
                 versions.add(version)
-        self.assertEqual(len(versions), 4)
+        self.assertEqual(len(versions), 5)
         control = (FIXTURE / "control.lua").read_text(encoding="utf-8")
         self.assertIn("if plan.same_actor then", control)
         self.assertIn("same actor changed across the stable patch", control)
@@ -177,8 +180,10 @@ foreach($target in @('f100','f110','f200','f210')){
 
     def test_runner_materializes_only_the_exact_5960_same_actor_pair(self):
         cases = []
-        for target, (engine, engine_sha, source_sha, version) in SAME_ACTOR_FACTS.items():
-            cases.append({"target": target, "engine": engine, "engine_sha": engine_sha, "source_sha": source_sha,
+        for projection, (engine, engine_sha, source_sha, version) in SAME_ACTOR_FACTS.items():
+            target = projection.split("-", 1)[0]
+            cases.append({"target": target, "projection": projection, "engine": engine,
+                          "engine_sha": engine_sha, "source_sha": source_sha,
                           "fixture_version": version, "source_mir": f"5.0.{target[1:]}59",
                           "successor_mir": f"5.0.{target[1:]}60"})
         script = r'''
@@ -200,8 +205,8 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
   $p.archive_sha256['more-infinite-research_'+$mir+'.zip']=if($successor){$candidate}else{$case.source_sha};$p.archive_sha256[$fixture+'_'+$case.fixture_version+'.zip']=$fixtureHash
   $input=if($successor){'protected.zip'}else{''};$inputSha=if($successor){'D'*64}else{''};$selectedHash=$p.archive_sha256['more-infinite-research_'+$mir+'.zip']
   $selection=Get-StableAnchorSelection $p $selectedHash $input $inputSha 1 $false
-  if(-not $selection.same_actor -or $selection.mir-cne$mir -or $selection.fixture_version-cne$case.fixture_version -or $selection.engine_sha256-cne$case.engine_sha){throw 'wrong same-actor admission'}
-  $projected=Join-Path $env:MIR_TEST_REPO ('build/actor/'+$case.target)
+  if(-not $selection.same_actor -or $selection.mir-cne$mir -or $selection.fixture_version-cne$case.fixture_version -or $selection.engine_sha256-cne$case.engine_sha -or $selection.projection-cne$case.projection){throw 'wrong same-actor admission'}
+  $projected=Join-Path $env:MIR_TEST_REPO ('build/actor/'+$case.projection)
   $binding=[pscustomobject]@{source=$projected;sha256=$fixtureHash}
   Assert-StableAnchorSameActorProjection -Repo $env:MIR_TEST_REPO -Fixture $binding -Selection $selection
   $member=Join-Path $projected 'plan.lua';$body=[IO.File]::ReadAllBytes($member)
@@ -211,6 +216,7 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
   if(-not$refused){throw 'same-actor accepted changed raw projection'}
   $opponents=@('origin-hash','fixture-hash','engine-hash','same-actor','fixture-version','mir','archive','input')
   if($successor){$opponents+=@('candidate-hash')}
+  if($case.engine-ceq'2.1.25'){$opponents+=@('older-fixture')}
   foreach($opponent in $opponents){
    $bad=($p|ConvertTo-Json -Depth 12)|ConvertFrom-Json -AsHashtable;$badHash=$selectedHash;$badInput=$input;$badInputSha=$inputSha
    switch($opponent){
@@ -220,6 +226,12 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
     engine-hash {$bad.engine.sha256='A'*64}
     same-actor {$bad.release_anchor.same_actor=$false}
     fixture-version {$bad.release_anchor.fixture_version='0.99.0'}
+    older-fixture {
+     $bad.release_anchor.fixture_version='0.12.0'
+     $bad.mods[2].version='0.12.0'
+     $bad.archive_sha256.Remove($fixture+'_0.13.0.zip')
+     $bad.archive_sha256[$fixture+'_0.12.0.zip']=$fixtureHash
+    }
     mir {$bad.mods[1].version='5.0.99999'}
     archive {$badHash='A'*64}
     input {if($successor){$badInput='';$badInputSha=''}else{$badInput='protected.zip';$badInputSha='D'*64}}
@@ -241,11 +253,10 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
             subprocess.run(["git", "-C", str(repo), "add", "tests/fixtures/stable-anchor-upgrade"], check=True)
             subprocess.run(["git", "-C", str(repo), "commit", "-qm", "exact fixture source"], check=True)
             for case in cases:
-                target = case["target"]
-                projection = repo / "build/actor" / target
+                projection = repo / "build/actor" / case["projection"]
                 projection.mkdir(parents=True)
                 for name in ("info.json", "plan.lua", "control.lua", "settings-updates.lua", "data-final-fixes.lua"):
-                    parent = canonical / f"{target}-5960" if name in ("info.json", "plan.lua") else canonical
+                    parent = canonical / case["projection"] if name in ("info.json", "plan.lua") else canonical
                     shutil.copyfile(parent / name, projection / name)
             result = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", script],
                                     env=dict(os.environ, MIR_TEST_RUNNER=str(ROOT / "tools/Invoke-NativeFixture.ps1"),

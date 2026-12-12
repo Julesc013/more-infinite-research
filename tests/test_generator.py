@@ -1596,6 +1596,16 @@ class GeneratorTests(unittest.TestCase):
             "full coverage lost its retained paid vector")
           holders=require("research.native_gun_credit_definitions").technologies(full,row)
           assert(holders[2].effects[1].modifier==0 and holders[4].effects[1].modifier==0)
+          row.effects=effects
+          row.enabled=nil
+          owner.hidden=true
+          full=modern.retain_external_weapon_coverage(selection,{row},context)
+          assert(row.enabled~=false and #row.effects==2 and full.effects==effects,
+            "hidden owner withheld an ordinary electric or Tesla category")
+          holders=require("research.native_gun_credit_definitions").technologies(full,row)
+          assert(holders[1].effects[1].modifier==.1 and holders[2].effects[1].modifier==-.1
+            and holders[3].effects[1].modifier==.1 and holders[4].effects[1].modifier==-.1,
+            "restored ordinary categories lost the matched signed paid carriers")
         ''')
 
     def test_existing_native_continuation_identity_is_preserved_without_mir_collision(self):
