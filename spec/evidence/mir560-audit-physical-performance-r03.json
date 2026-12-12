@@ -94,10 +94,33 @@
       "archive": "gunmetal:/mnt/files/mir5-native/mir560-audit-f210-menu-capture-r03/verified-mir560-audit-f210-menu-capture-r03.zip",
       "archive_sha256": "46ECB93036EF331B432743CC4A49CE8A75F8F32019B6A698375A16A3E8B0693F",
       "result_sha256": "A9AE6BB9504F9CBE8D99A3B58B9B775C4BD9E3B8EDC14D358FB950A19CAC522F"
+    },
+    {
+      "status": "passed",
+      "case": "factorio-2.1-bob-angel-settings",
+      "candidate_sha256": "A2C77314D8A498A48261FD7A7C5C714DBD72ED210162455E4EB508D819FB45B1",
+      "engine_version": "2.1.24",
+      "native_scheduled_launches": 38,
+      "matched_blocks": 8,
+      "baseline_mir_added_seconds": 3.12285,
+      "candidate_mir_added_seconds": 0.31152,
+      "reduction_percent": 90.0244,
+      "reduction_gate_percent": 50,
+      "objective_upper_seconds": -0.90816,
+      "calibration_difference_seconds": 0.31053,
+      "calibration_limit_seconds": 2.09580,
+      "late_control_drift_seconds": 0.21117,
+      "late_control_drift_limit_seconds": 0.5,
+      "packet_sha256": "C4AB38625A0F08BB61B71C54C2A81AEEC79A8480504661779657983B5DC6B9D8",
+      "archive": "gunmetal:/mnt/files/mir5-native/mir560-audit-f210-menu-timing-r03/verified-mir560-audit-f210-menu-timing-r03.zip",
+      "archive_sha256": "C03399D6E1AF01A1280AB21A486319757C320461AA8AB0D66F96BBB5D1FE4C98",
+      "indexed_paths": 536,
+      "independent_score_sha256": "60730025F58FD45E19E25B98D4EDA2DE2BA71D61A846635FCB593EA5946E9F8D",
+      "reclaimed_home_bytes": 2023424,
+      "reclaimed_external_bytes": 196870144
     }
   ],
   "pending": [
-    "Factorio 2.1 Bob/Angel Settings comparison",
     "Factorio 2.0 paired Library timing and retained memory",
     "Factorio 2.1 active repair and agriculture timing and memory"
   ],
