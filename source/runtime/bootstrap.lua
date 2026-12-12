@@ -404,10 +404,20 @@ local function add_command()
       function(command) diagnostics.export(command and command.player_index) end)
   end
   if continuation_history then
-    commands.add_command("mir-native-continuation-recovery", continuation_history.command_help, function(command)
-      return continuation_history.command(command, function(selected)
+    commands.add_command("mir-native-continuation-recovery", continuation_history.modern_command_help, function(command)
+      local changed_force
+      local result = continuation_history.command(command, function(selected)
         return continuation_history.prepare(native_continuation_routes, native_continuation_creators, selected)
+      end, function(name, force_name)
+        local force = game and game.forces and game.forces[force_name]
+        local changed = lifecycle.restore_dedicated_weapon_research(force, name)
+        if changed then changed_force = force end
+        return changed
       end)
+      if changed_force and library_events_scheduled then
+        reconcile_translations(library.on_native_state_changed({force=changed_force}))
+      end
+      return result
     end)
   end
   if worker_robot_storage then

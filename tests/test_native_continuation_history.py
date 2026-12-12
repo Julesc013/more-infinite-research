@@ -343,6 +343,35 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           assert(not game.tick_paused and server_log[#server_log]:find("cancelled",1,true))
         ''')
 
+    def test_restore_dedicated_command_requires_admin_force_and_no_active_preparation(self):
+        self.lua.execute(r"""
+          local logged,calls={},0
+          local player={valid=true,admin=false,print=function(msg)logged[#logged+1]=msg end}
+          game.get_player=function(index)return index==1 and player or nil end
+          log=function(msg)logged[#logged+1]=msg end
+          local function unexpected()error("prepare called")end
+          local function restore(id,force_name)
+            assert(id=="recipe-prod-research_rocket_shooting_speed-1" and force_name=="test force")
+            calls=calls+1
+            return true
+          end
+          history.on_init(routes,creators)
+          local parameters="restore-dedicated recipe-prod-research_rocket_shooting_speed-1 test force"
+          local event={player_index=1,parameter=parameters}
+          assert(not history.command(event,unexpected,restore) and calls==0)
+          player.admin=true
+          assert(not history.command({parameter="restore-dedicated tech"},unexpected,restore) and calls==0)
+          assert(not history.command(event,unexpected) and calls==0,"reduced edition accepted restore")
+          history.prepare(routes,creators,{"weapon-shooting-speed"})
+          assert(not history.command(event,unexpected,restore) and calls==0)
+          assert(game.tick_paused and history.is_prepared_family("weapon-shooting-speed"))
+          history.cancel()
+          local unchanged=storage[history.key]
+          assert(history.command(event,unexpected,restore) and calls==1)
+          assert(history.command({parameter=parameters},unexpected,restore) and calls==2)
+          assert(storage[history.key]==unchanged and logged[#logged]:find("MIR restored",1,true))
+        """)
+
     def test_preparation_preserves_completed_retained_finite_rows_and_rejects_drift_or_new_work(self):
         self.lua.execute(r'''
           history.on_init(routes,creators)

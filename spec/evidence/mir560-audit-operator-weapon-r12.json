@@ -1,0 +1,325 @@
+{
+  "schema": 1,
+  "kind": "MIR560DedicatedRecoveryRconWitnessV1",
+  "observed_local_date": "2026-12-12",
+  "source_release": "v5.0.59",
+  "engine_version": "2.1.25",
+  "source_checkpoint_archive": "gunmetal:/mnt/files/mir5-native/mir560-external-weapon-audit-r10/verified-mir560-external-weapon-audit-r10.zip",
+  "source_checkpoint_archive_sha256": "E5D64367898CA80649240BF50ED3866357FC38347C5CDDAEFCC38CD239AA85B4",
+  "revised_source_commit": "b276cd9b07db9050f908bfa809de0005a96b349e",
+  "revised_source_tree": "45cc9dad470d5dd4ecd9e306bf486cde3f5b177c",
+  "revised_inventory_sha256": "DBC68CD62B6C31282EFB0DBF8356C25CEF05747806E75D23CFBC3AB64388644C",
+  "revised_f210_sha256": "A2C77314D8A498A48261FD7A7C5C714DBD72ED210162455E4EB508D819FB45B1",
+  "archive": "gunmetal:/mnt/files/mir5-native/mir560-external-weapon-audit-r12/verified-mir560-external-weapon-audit-r12.zip",
+  "archive_sha256": "FC61AA4A5947816D1CACB5DC6E16352486E805C67493EFCDE4841A3235B124E5",
+  "bytes": 2645953,
+  "terminal_status": "succeeded",
+  "packet_sha256": "7F422A17E735ADC989B7CA1A89B0D5EBFB65F1BF621D69AF188E0746F021E236",
+  "indexed_paths": 73,
+  "arms": [
+    {
+      "arm": "f210-hidden-owner",
+      "result_sha256": "6D0D61DA52CD9072C40E465A293B3C7E634BAA9003930C6B702DA91E7E90352D",
+      "engine_sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+      "protected_source": {
+        "dedicated_prototype_enabled": false,
+        "current_research": "",
+        "current_fraction": 0,
+        "queue_rows": {},
+        "dedicated_saved_progress": 0,
+        "owner_enabled": true,
+        "owner_hidden": true,
+        "owner_level": 8,
+        "dedicated_enabled": false,
+        "dedicated_hidden": false,
+        "dedicated_level": 1,
+        "gate_enabled": false,
+        "gate_hidden": false,
+        "gate_researched": false,
+        "rocket_modifier": "1.4000000000000002",
+        "rocket_effects": [
+          "0.1"
+        ]
+      },
+      "changed_prototype_before_command": {
+        "dedicated_prototype_enabled": true,
+        "current_research": "",
+        "current_fraction": 0,
+        "queue_rows": {},
+        "dedicated_saved_progress": 0,
+        "owner_enabled": true,
+        "owner_hidden": true,
+        "owner_level": 8,
+        "dedicated_enabled": false,
+        "dedicated_hidden": false,
+        "dedicated_level": 1,
+        "gate_enabled": false,
+        "gate_hidden": false,
+        "gate_researched": false,
+        "rocket_modifier": "1.4000000000000002",
+        "rocket_effects": [
+          "0.1"
+        ]
+      },
+      "after_refusal": {
+        "dedicated_prototype_enabled": true,
+        "current_research": "",
+        "current_fraction": 0,
+        "queue_rows": {},
+        "dedicated_saved_progress": 0,
+        "owner_enabled": true,
+        "owner_hidden": true,
+        "owner_level": 8,
+        "dedicated_enabled": false,
+        "dedicated_hidden": false,
+        "dedicated_level": 1,
+        "gate_enabled": false,
+        "gate_hidden": false,
+        "gate_researched": false,
+        "rocket_modifier": "1.4000000000000002",
+        "rocket_effects": [
+          "0.1"
+        ]
+      },
+      "after_restore": {
+        "dedicated_prototype_enabled": true,
+        "current_research": "",
+        "current_fraction": 0,
+        "queue_rows": {},
+        "dedicated_saved_progress": 0,
+        "owner_enabled": true,
+        "owner_hidden": true,
+        "owner_level": 8,
+        "dedicated_enabled": true,
+        "dedicated_hidden": false,
+        "dedicated_level": 1,
+        "gate_enabled": false,
+        "gate_hidden": false,
+        "gate_researched": false,
+        "rocket_modifier": "1.4000000000000002",
+        "rocket_effects": [
+          "0.1"
+        ]
+      },
+      "final": {
+        "dedicated_prototype_enabled": true,
+        "current_research": "",
+        "current_fraction": 0,
+        "queue_rows": {},
+        "dedicated_saved_progress": 0,
+        "owner_enabled": true,
+        "owner_hidden": true,
+        "owner_level": 8,
+        "dedicated_enabled": true,
+        "dedicated_hidden": false,
+        "dedicated_level": 2,
+        "gate_enabled": false,
+        "gate_hidden": false,
+        "gate_researched": false,
+        "rocket_modifier": "1.5000000000000002",
+        "rocket_effects": [
+          "0.1"
+        ]
+      },
+      "labs": [
+        {
+          "technology": "weapon-shooting-speed-7",
+          "phase": "owner",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 8,
+          "rocket_delta": "0.10000000000000009"
+        },
+        {
+          "technology": "recipe-prod-research_rocket_shooting_speed-1",
+          "phase": "dedicated",
+          "price": 60,
+          "supplied": {
+            "automation-science-pack": 60,
+            "logistic-science-pack": 60,
+            "military-science-pack": 60,
+            "chemical-science-pack": 60,
+            "production-science-pack": 60
+          },
+          "after_level": 2,
+          "rocket_delta": "0.10000000000000009"
+        }
+      ],
+      "cold_sha256": [
+        "32E3B47E13C2FEE35D345FD16BB5260EA19A4B6AECE8AAD9FD8B25C71A8432C7",
+        "32E3B47E13C2FEE35D345FD16BB5260EA19A4B6AECE8AAD9FD8B25C71A8432C7"
+      ]
+    },
+    {
+      "arm": "f210-mixed-a",
+      "result_sha256": "428664AFEBAC640DDB46DB3C9594A6508DCFAA02AD57B43A1A839EBA53BC107D",
+      "engine_sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+      "protected_source": {
+        "dedicated_prototype_enabled": true,
+        "current_research": "recipe-prod-research_rocket_shooting_speed-1",
+        "current_fraction": 0.3203703703703712,
+        "queue_rows": [
+          "recipe-prod-research_rocket_shooting_speed-1"
+        ],
+        "dedicated_saved_progress": 0,
+        "owner_enabled": true,
+        "owner_hidden": false,
+        "owner_level": 8,
+        "dedicated_enabled": true,
+        "dedicated_hidden": false,
+        "dedicated_level": 2,
+        "gate_enabled": false,
+        "gate_hidden": false,
+        "gate_researched": false,
+        "rocket_modifier": "1.4000000000000004",
+        "rocket_effects": [
+          "0.1",
+          "0.4",
+          "-0.5"
+        ]
+      },
+      "changed_prototype_before_command": {
+        "dedicated_prototype_enabled": true,
+        "current_research": "recipe-prod-research_rocket_shooting_speed-1",
+        "current_fraction": 0.3203703703703712,
+        "queue_rows": [
+          "recipe-prod-research_rocket_shooting_speed-1"
+        ],
+        "dedicated_saved_progress": 0,
+        "owner_enabled": true,
+        "owner_hidden": false,
+        "owner_level": 8,
+        "dedicated_enabled": true,
+        "dedicated_hidden": false,
+        "dedicated_level": 2,
+        "gate_enabled": false,
+        "gate_hidden": false,
+        "gate_researched": false,
+        "rocket_modifier": "1.4000000000000004",
+        "rocket_effects": [
+          "0.1",
+          "0.4",
+          "-0.5"
+        ]
+      },
+      "after_refusal": {
+        "dedicated_prototype_enabled": true,
+        "current_research": "recipe-prod-research_rocket_shooting_speed-1",
+        "current_fraction": 0.3203703703703712,
+        "queue_rows": [
+          "recipe-prod-research_rocket_shooting_speed-1"
+        ],
+        "dedicated_saved_progress": 0,
+        "owner_enabled": true,
+        "owner_hidden": false,
+        "owner_level": 8,
+        "dedicated_enabled": true,
+        "dedicated_hidden": false,
+        "dedicated_level": 2,
+        "gate_enabled": false,
+        "gate_hidden": false,
+        "gate_researched": false,
+        "rocket_modifier": "1.4000000000000004",
+        "rocket_effects": [
+          "0.1",
+          "0.4",
+          "-0.5"
+        ]
+      },
+      "after_restore": {
+        "dedicated_prototype_enabled": true,
+        "current_research": "recipe-prod-research_rocket_shooting_speed-1",
+        "current_fraction": 0.3203703703703712,
+        "queue_rows": [
+          "recipe-prod-research_rocket_shooting_speed-1"
+        ],
+        "dedicated_saved_progress": 0,
+        "owner_enabled": true,
+        "owner_hidden": false,
+        "owner_level": 8,
+        "dedicated_enabled": true,
+        "dedicated_hidden": false,
+        "dedicated_level": 2,
+        "gate_enabled": false,
+        "gate_hidden": false,
+        "gate_researched": false,
+        "rocket_modifier": "1.4000000000000004",
+        "rocket_effects": [
+          "0.1",
+          "0.4",
+          "-0.5"
+        ]
+      },
+      "final": {
+        "dedicated_prototype_enabled": true,
+        "current_research": "",
+        "current_fraction": 0,
+        "queue_rows": {},
+        "dedicated_saved_progress": 0,
+        "owner_enabled": true,
+        "owner_hidden": false,
+        "owner_level": 8,
+        "dedicated_enabled": true,
+        "dedicated_hidden": false,
+        "dedicated_level": 3,
+        "gate_enabled": false,
+        "gate_hidden": false,
+        "gate_researched": false,
+        "rocket_modifier": "1.5000000000000004",
+        "rocket_effects": [
+          "0.1",
+          "0.4",
+          "-0.5"
+        ]
+      },
+      "labs": [
+        {
+          "technology": "weapon-shooting-speed-7",
+          "phase": "owner",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 8,
+          "rocket_delta": "2.2204460492503131e-16"
+        },
+        {
+          "technology": "recipe-prod-research_rocket_shooting_speed-1",
+          "phase": "dedicated",
+          "price": 60,
+          "supplied": {
+            "automation-science-pack": 60,
+            "logistic-science-pack": 60,
+            "military-science-pack": 60,
+            "chemical-science-pack": 60,
+            "production-science-pack": 60
+          },
+          "after_level": 2,
+          "rocket_delta": "0.10000000000000009"
+        },
+        {
+          "technology": "recipe-prod-research_rocket_shooting_speed-1",
+          "phase": "resumed-dedicated",
+          "price": 90,
+          "supplied": {
+            "automation-science-pack": 90,
+            "logistic-science-pack": 90,
+            "military-science-pack": 90,
+            "chemical-science-pack": 90,
+            "production-science-pack": 90
+          },
+          "after_level": 3,
+          "rocket_delta": "0.10000000000000009"
+        }
+      ],
+      "cold_sha256": [
+        "AFA2EB072AA291B6766A041594C59A8F10A9B98B71DBD338F26D17FE3224713D",
+        "AFA2EB072AA291B6766A041594C59A8F10A9B98B71DBD338F26D17FE3224713D"
+      ]
+    }
+  ],
+  "witness": "Authenticated real loopback RCON, with wrong technology and force refused. The hidden-arm flag changed solely from false to true. The paid opposing arm retained its active fraction and queue before resuming. Both earned the expected rocket contribution and passed two cold loads each.",
+  "limit": "The fixture reports price and science supplied. It does not independently measure remaining inventory debit for the partially paid level. No graphical client or unrelated provider claim."
+}

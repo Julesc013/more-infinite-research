@@ -1418,9 +1418,10 @@ class GeneratorTests(unittest.TestCase):
 
     def _weapon_coverage_world(self):
         self.lua.execute('''
-          function weapon_coverage_case(rocket, cannon, enabled, ingredients, blocked, mode, debug, prefer)
+          function weapon_coverage_case(rocket, cannon, enabled, ingredients, blocked, mode, debug, prefer, visibility)
             local messages={}
-            mods={base="2.1.23"}; settings={startup=defaults()}; helpers=nil
+            local target=require("platform.target")
+            mods={base=target.minimum_base}; settings={startup=defaults()}; helpers=nil
             log=function(message)messages[#messages+1]=message end
             settings.startup["mir-debug-generation-report"].value=debug==true
             settings.startup["mir-prefer-this-mod-for-competing-techs"].value=prefer==true
@@ -1428,17 +1429,20 @@ class GeneratorTests(unittest.TestCase):
             data=full_world(mods)
             local unit={count=100,time=30,ingredients={{"automation-science-pack",1}}}
             local prerequisite={type="technology",name="weapon-shooting-speed-6",enabled=not blocked,
-              prerequisites={},effects={},unit=unit}
+              hidden=visibility=="gate",prerequisites={},effects={},unit=unit}
             data.raw.technology[prerequisite.name]=prerequisite
             data.raw.recipe["automation-science-pack"]={type="recipe",name="automation-science-pack",enabled=true,
               ingredients={},results={{type="item",name="automation-science-pack",amount=1}}}
             local foreign={type="technology",name="weapon-shooting-speed-7",level=7,max_level="infinite",enabled=enabled,
               icon="__base__/graphics/technology/weapon-shooting-speed-3.png",icon_size=256,
               prerequisites={prerequisite.name},unit={count=100,time=30,ingredients=ingredients or unit.ingredients},
+              hidden=visibility=="owner",
               effects={{type="gun-speed",ammo_category="bullet",modifier=.4},
                 {type="gun-speed",ammo_category="shotgun-shell",modifier=.4},
-                {type="gun-speed",ammo_category="rocket",modifier=rocket},
                 {type="gun-speed",ammo_category="cannon-shell",modifier=cannon}}}
+            for _, modifier in ipairs(type(rocket)=="table" and rocket or {rocket}) do
+              foreign.effects[#foreign.effects+1]={type="gun-speed",ammo_category="rocket",modifier=modifier}
+            end
             data.raw.technology[foreign.name]=foreign
             local function serialize(value)
               if type(value)~="table" then return tostring(value) end
@@ -1498,6 +1502,52 @@ class GeneratorTests(unittest.TestCase):
           data=nil
         ''')
 
+    def _both_weapon_coverage_targets(self, checks):
+        for target_id, engine in (("f200", "2.0.77"), ("f210", "2.1.23")):
+            with self.subTest(target=target_id):
+                self.setUp()
+                self.lua.globals().coverage_target = target_id
+                self.lua.globals().coverage_engine = engine
+                self.lua.execute("""
+                  local target=require("platform.target")
+                  target.id,target.factorio_version,target.minimum_base=
+                    coverage_target,coverage_engine:match("^(%d+%.%d+)"),coverage_engine
+                  target.cargo_research,target.receiver_limits=coverage_target=="f210",coverage_target=="f210"
+                  target.recipe_probability=coverage_target=="f210" and "independent_probability" or "probability"
+                  target.distribution_version=target.distribution_version:gsub("210",coverage_target:sub(2),1)
+                  package.loaded["research.settings"]=nil
+                  config=require("research.settings")
+                """)
+                self._weapon_coverage_world()
+                self.lua.execute(checks)
+
+    def test_mixed_sign_weapon_effects_do_not_hide_dedicated_research_due_to_rounding(self):
+        self._both_weapon_coverage_targets("""
+          local cases={
+            {.1,.4,-.5}, {.1,-.5,.4}, {.4,.1,-.5}, {.4,-.5,.1}, {-.5,.1,.4}, {-.5,.4,.1},
+            {.1,.2,-.3}, {.25,-.25}, {-.5,.25},
+          }
+          for _, modifiers in ipairs(cases) do
+            local rocket,cannon=weapon_coverage_case(modifiers,.1,true)
+            assert(rocket.enabled~=false,"rounding or nonpositive category hid rocket research")
+            assert(cannon.enabled==false,"rocket effects changed independent cannon coverage")
+          end
+          for _, modifiers in ipairs({{.00000001}, {.125,.125}, {.75,-.25}, {-.25,.75}}) do
+            local rocket=weapon_coverage_case(modifiers,.1,true)
+            assert(rocket.enabled==false,"unambiguously positive coverage was lost")
+          end
+        """)
+
+    def test_hidden_foreign_weapon_or_gate_does_not_hide_dedicated_research(self):
+        self._both_weapon_coverage_targets("""
+          for _, visibility in ipairs({"owner","gate"}) do
+            local rocket,cannon=weapon_coverage_case(.1,.1,true,nil,false,nil,false,false,visibility)
+            assert(rocket.enabled~=false and cannon.enabled~=false,visibility.." hid dedicated research")
+          end
+          local rocket,cannon=weapon_coverage_case(.1,.1,true)
+          assert(rocket.enabled==false and cannon.enabled==false,"visible positive owner lost coverage")
+        """)
+
     def test_covered_weapon_generation_report_matches_final_disablement(self):
         self._weapon_coverage_world()
         self.lua.execute('''
@@ -1546,6 +1596,16 @@ class GeneratorTests(unittest.TestCase):
             "full coverage lost its retained paid vector")
           holders=require("research.native_gun_credit_definitions").technologies(full,row)
           assert(holders[2].effects[1].modifier==0 and holders[4].effects[1].modifier==0)
+          row.effects=effects
+          row.enabled=nil
+          owner.hidden=true
+          full=modern.retain_external_weapon_coverage(selection,{row},context)
+          assert(row.enabled~=false and #row.effects==2 and full.effects==effects,
+            "hidden owner withheld an ordinary electric or Tesla category")
+          holders=require("research.native_gun_credit_definitions").technologies(full,row)
+          assert(holders[1].effects[1].modifier==.1 and holders[2].effects[1].modifier==-.1
+            and holders[3].effects[1].modifier==.1 and holders[4].effects[1].modifier==-.1,
+            "restored ordinary categories lost the matched signed paid carriers")
         ''')
 
     def test_existing_native_continuation_identity_is_preserved_without_mir_collision(self):

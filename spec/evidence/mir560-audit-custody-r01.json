@@ -1,0 +1,489 @@
+{
+  "schema": 1,
+  "kind": "MIR560AuditCustodyReadbackV1",
+  "observed_local_date": "2026-12-12",
+  "scope": "Top-level retained .60 archives before the focused external-weapon audit. Evidence files kept under their recorded run identities.",
+  "initial_candidate_player_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "collection_manifest_sha256": "1c33e494153dd881639fb052f8f5eab683c8e061a91fe8899c3c218c96130e95",
+  "original_verified_selection_manifest_sha256": "0fa27ebc01142bd5d67ff1f8b9b944ed0c7ef39b5d58d0bcb8a94e8406a782eb",
+  "manifest_serialization": "Lexicographically sorted absolute paths, one LF-terminated line per archive: lowercase SHA-256, space, decimal bytes, space, absolute Linux path.",
+  "count": 76,
+  "bytes": 736672790,
+  "prior_verified_selection": {
+    "count": 31,
+    "bytes": 620477619,
+    "scope": "30 verification-named entries covered by the structured receipts, plus the 46,576-byte original Factorio+ 2.9.5 startup failure."
+  },
+  "adverse": {
+    "count": 44,
+    "bytes": 116159294,
+    "explicit_path_and_prior_sha256": 15,
+    "prior_digest_with_no_literal_path": 7,
+    "first_digest_in_this_manifest": 22,
+    "scope": "The count includes prelaunch, failed and superseded observations. None is promoted to a passing result by a byte match."
+  },
+  "unissued": {
+    "count": 1,
+    "bytes": 35877
+  },
+  "structured_pins_read_back": 42,
+  "notes": "The independent reader checked selected raw lab, provider installation/removal and stable-anchor records against original receipt identities. The seven previously templated provider-roundtrip adverse revisions were individually matched. One frozen package pin is nested in its freeze, outside the 76 top-level archive bodies.",
+  "archives": [
+    {
+      "path": "/mnt/files/mir5-native/mir560-braking-creator-cap-jules-r01/adverse-mir560-braking-creator-cap-jules-r01.zip",
+      "bytes": 75135,
+      "sha256": "ee9b6132fc82ed76d858c627955178f9c7ad069ed7a3a6ffb7498027d8ef55d5",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-braking-creator-cap-jules-r02/verified-mir560-braking-creator-cap-jules-r02.zip",
+      "bytes": 4719409,
+      "sha256": "ad4d0bf97cb2d5ff9b10a047d2128dfafe47a3be05fd92fc88549575dd2a34f9",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-continuation-labs-dlc-r01/verified-mir560-continuation-labs-dlc-r01.zip",
+      "bytes": 3822840,
+      "sha256": "9f51043520b79058a834aa3aa0f6b3ed1c999a0fc720067fbf1a42ed8cfd6c21",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-continuation-labs-r01/adverse-mir560-continuation-labs-r01.zip",
+      "bytes": 3242631,
+      "sha256": "76000059fa7d5e3ef226830a6601b012f1ffdb1f5e86b4f31ba931b3616a6b18",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-continuation-labs-r02/adverse-mir560-continuation-labs-r02.zip",
+      "bytes": 4504418,
+      "sha256": "a3d6568dec799c9662e055f8fb6c58e84184babf1807ca7a0bd678935864ac9c",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-continuation-labs-r03/verified-mir560-continuation-labs-r03.zip",
+      "bytes": 11784019,
+      "sha256": "a635776a0a07ca05ec5b565dea7c5ed9c472f3839b1b4d80305498efd322c434",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-continuation-labs-r04/verified-mir560-continuation-labs-r04.zip",
+      "bytes": 14452369,
+      "sha256": "157f3d54db4ef18e6618fc9f545538db3d96549520bffae0bdf2cc245b8630a3",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-continuation-startup-r01/verified-continuation-startup-r01.zip",
+      "bytes": 5000279,
+      "sha256": "44bac2960e6157bea0c42a7615992c8fdc8d6c639a333c23fe13a96c27c2bd5e",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f100-f110-laser-actor-free-r03/adverse-mir560-f100-f110-laser-actor-free-r03.zip",
+      "bytes": 85753,
+      "sha256": "f3ada546fc57dfa8e0de04f33355aa210b5862d82e1f487a5c7372fc0e0704f9",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f100-f110-laser-actor-free-r04/adverse-mir560-f100-f110-laser-actor-free-r04.zip",
+      "bytes": 4766560,
+      "sha256": "b105b72cd7cdbf3747bcdaf0c720a62d4ded954193f6a4a0c3236ef4de245632",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f100-f110-laser-actor-free-r05/adverse-mir560-f100-f110-laser-actor-free-r05.zip",
+      "bytes": 801926,
+      "sha256": "ba8daaf4b210aece0cd5d57005e246763b1c23dca84e6570f29e7983ac68da9a",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f100-f110-laser-actor-free-r06/adverse-mir560-f100-f110-laser-actor-free-r06.zip",
+      "bytes": 2623382,
+      "sha256": "05156c53c74a7c242e987596c9fb998e65e198b9c112fea3bd8301520fb82bb0",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f100-f110-laser-actor-free-r08/adverse-mir560-f100-f110-laser-actor-free-r08.zip",
+      "bytes": 2631600,
+      "sha256": "64fa0ab79053bf96ff39f216d9af5b4066d18519c67296d92fc54d5dea7ea54a",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f100-f110-laser-actor-free-r09/adverse-mir560-f100-f110-laser-actor-free-r09.zip",
+      "bytes": 6191764,
+      "sha256": "1f4ae8c0ca222a60965decfe4ea2a98abe5301e4bca717e3617d9e8b998d6706",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f100-f110-laser-actor-free-r10/adverse-mir560-f100-f110-laser-actor-free-r10.zip",
+      "bytes": 6192941,
+      "sha256": "cb28682c7df912e5870395ad9c07dc0601ab5d7abb4fd3ffe0b4d48b1e7007f2",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f100-f110-laser-actor-free-r11/adverse-mir560-f100-f110-laser-actor-free-r11.zip",
+      "bytes": 1809784,
+      "sha256": "b6e7f6e570c45439f5c3473c7ba39818819890b5451a9a5f83ee5b005e2784f0",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f100-f110-laser-actor-free-r12/adverse-mir560-f100-f110-laser-actor-free-r12.zip",
+      "bytes": 6137095,
+      "sha256": "be0ac75175f264f94daa89f1cdb4126d21ce229bdf760c737c582d05c453522d",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f100-f110-laser-candidate-r13/verified-mir560-f100-f110-laser-candidate-r13.zip",
+      "bytes": 2611926,
+      "sha256": "601622ffd8807d3ac4e48fbc10cea02da2c63563cd13c749e965a8c12c4dba58",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f100-f110-laser-oracle-r13/verified-mir560-f100-f110-laser-oracle-r13.zip",
+      "bytes": 3562166,
+      "sha256": "20813698f6cfcfbf0442fe28a4bc93eadd6acb9680e77628b50072a681593159",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f200-factorio-plus-space-age-r01/adverse-mir560-f200-factorio-plus-space-age-r01.zip",
+      "bytes": 84245,
+      "sha256": "3dc43b25ad5d52ae5eb8fbda4abc9236861bc7880180c2baabd9c0d325c87e1f",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f200-factorio-plus-space-age-r02/verified-mir560-f200-factorio-plus-space-age-r02.zip",
+      "bytes": 1604044,
+      "sha256": "20ebb4bc32ce5390be3113b45d69a492c455b13101be56229ef13a38a30eea27",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f200-foundation-load-jules-r01/adverse-mir560-f200-foundation-load-jules-r01.zip",
+      "bytes": 96308,
+      "sha256": "0300d8b749c6d8f77e6b8d872b1dcf29c6aacab976c37d0629ec761f317946bb",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f200-foundation-load-jules-r02/verified-mir560-f200-foundation-load-jules-r02.zip",
+      "bytes": 1099355,
+      "sha256": "a2b838de3d4a2e78b73a43a5195412d406e983adb030b208a8e1e01ca15dd8e7",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f200-foundation-update-jules-r01/verified-mir560-f200-foundation-update-jules-r01.zip",
+      "bytes": 3272840,
+      "sha256": "9983045cc368e38061f8e95eb7b7fe9b1a718b9f0d4d261fb7c7420c95e35768",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f200-library-matched-jules-r01/adverse-mir560-f200-library-matched-jules-r01.zip",
+      "bytes": 44024241,
+      "sha256": "a37f05554b46a7ca6530977b16966701f0d37689ff5a73c654c0c7a7d01b410e",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f200-library-matched-jules-r02/verified-mir560-f200-library-matched-jules-r02.zip",
+      "bytes": 239540574,
+      "sha256": "767a9cf5ceff683354581419ce9baac61845638c37f7d527582a32379f6ed2b4",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f200-menu-timing-r01/verified-mir560-f200-menu-timing-r01.zip",
+      "bytes": 117630385,
+      "sha256": "2985b3968b61a178a0623d19a429c71f3c3a4bda78cfe9719a1a05866b7da4c4",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f210-active-linux-jules-r01/adverse-mir560-f210-active-linux-jules-r01.zip",
+      "bytes": 1036649,
+      "sha256": "0275ab8534de3a4a8f2edd525816562e5da388d7e4b35b6f9a38206920a6a73d",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f210-active-linux-jules-r02/verified-mir560-f210-active-linux-jules-r02.zip",
+      "bytes": 18202574,
+      "sha256": "afa175e1371a319a0a0dd36cf10b23dac271e319ee3184d2a589ecc1c89b4c50",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f210-menu-cal-main-r01/adverse-mir560-f210-menu-cal-main-r01.zip",
+      "bytes": 61144,
+      "sha256": "1e9a214de44e05a255e0de1b916179f6da4adbebe9fcec03463449385b157a87",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f210-menu-cal-main-r02/verified-mir560-f210-menu-cal-main-r02.zip",
+      "bytes": 1699576,
+      "sha256": "30e18891f06a37965198ab48ba7ad6846a279d01928bbd708f6a41e2a2b892d7",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f210-menu-cal-main-r03/verified-mir560-f210-menu-cal-main-r03.zip",
+      "bytes": 2737692,
+      "sha256": "04ea0cd137f6d9155952485cda9945720b5518b38bd53deb0e40797067a2bb07",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f210-menu-cal-settings-r03/verified-mir560-f210-menu-cal-settings-r03.zip",
+      "bytes": 4526780,
+      "sha256": "35d8260ae797e4a9453270e11775b639da9709d65dc7ea1d83e7aa1e859cf35d",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f210-menu-captures-r01/adverse-mir560-f210-menu-captures-r01.zip",
+      "bytes": 62286,
+      "sha256": "691289e77df4003030a524e79785c99fd07c0ac93b217d2b71284f2aaa652e5c",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f210-menu-captures-r02/verified-mir560-f210-menu-captures-r02.zip",
+      "bytes": 15218118,
+      "sha256": "e77e3dd08db8274391a5e090fea60e99cedc3238fe3adfd380fed0cc2f5ac3cb",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-f210-menu-timing-r01/verified-mir560-f210-menu-timing-r01.zip",
+      "bytes": 126170168,
+      "sha256": "4ab866f0a3a82c29e1fcc1738fb0fc5d5ab57e857c3651112c94e3bd09b5259f",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-factorioplus-295-startup-jules-r02/verified-factorioplus-295-startup-adverse-r01-r02.zip",
+      "bytes": 46576,
+      "sha256": "03f8e25f7cae3608a4d6a5a893f44c6172b3f712d69b787e43a15522b1dd3c5d",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-factorioplus-current-r01/verified-current-factorioplus-startup-r01.zip",
+      "bytes": 2364246,
+      "sha256": "e2a22ef8d2f2e5e27f67a003f14a88ed13c384cd166a9ea0ce126993eab0be19",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-host-player-58d544-r01/verified-host-context.zip",
+      "bytes": 424812,
+      "sha256": "67b24573c15d7b8ffa597f46754ba5d854cfd1f21a37cf1d6a128a60aa39c3a7",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-landmark-mir1-fixture-free-restage-r01/adverse-mir560-landmark-mir1-fixture-free-restage-r01.zip",
+      "bytes": 25256,
+      "sha256": "c48625af6d789f9c05cea6133f6ae12df08ed7631f727ad3b1add1e1299b932c",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-landmark-mir1-fixture-free-restage-r02/adverse-mir560-landmark-mir1-fixture-free-restage-r02.zip",
+      "bytes": 80153,
+      "sha256": "c7432cdc0b2ef78df6c248059113d5d551e824fbf122df86cdb0e2a4e9b3e48f",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-landmark-mir1-fixture-free-restage-r03/adverse-mir560-landmark-mir1-fixture-free-restage-r03.zip",
+      "bytes": 761411,
+      "sha256": "b5a38a9bee42147ddbe560edbffe2802f0e5748f520b84c82ddbdc21e8f2bd16",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-landmark-mir1-fixture-free-restage-r04/adverse-mir560-landmark-mir1-fixture-free-restage-r04.zip",
+      "bytes": 766618,
+      "sha256": "3c20588ce7c844deb540710af37977f6de9653721bad68159beb07f35738bb35",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-landmark-mir1-fixture-free-restage-r05/adverse-mir560-landmark-mir1-fixture-free-restage-r05.zip",
+      "bytes": 1153287,
+      "sha256": "a5f3adb63394451312def7e6bb4882ae4bc0717f5f3a2e570ba2d1e1ace7294b",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-landmark-mir1-fixture-free-restage-r06/adverse-mir560-landmark-mir1-fixture-free-restage-r06.zip",
+      "bytes": 1437346,
+      "sha256": "25027be6358862eacf9ac65d305f68195446f84059d39e86bf083ed8e312f57e",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-landmark-mir1-fixture-free-restage-r07/adverse-mir560-landmark-mir1-fixture-free-restage-r07.zip",
+      "bytes": 1105430,
+      "sha256": "a3dc4b5414646e09feca03a05fa4fedb9dda52eb60bbba86176350064510a5fe",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-landmark-mir1-fixture-free-restage-r08/adverse-mir560-landmark-mir1-fixture-free-restage-r08.zip",
+      "bytes": 1460474,
+      "sha256": "1936c8553eed4cab15d7585275a5d09c9a17b26c9878bd153732a82b3aca2d00",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-landmark-mir1-fixture-free-restage-r09/adverse-mir560-landmark-mir1-fixture-free-restage-r09.zip",
+      "bytes": 1235021,
+      "sha256": "8ac69af797c1fef2c652ca73cf60e4ef581f05f1b63162b6d78bc7f903fec451",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-landmark-mir1-fixture-free-restage-r10/verified-mir560-landmark-mir1-fixture-free-restage-r10.zip",
+      "bytes": 1498257,
+      "sha256": "29475c303c806ec8dd887ae49a6d762810b0761ff58a95ecd91b09f673adb025",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-landmark-mir2-2511-base-hop-jules-r01/verified-mir560-landmark-mir2-2511-base-hop-jules-r01.zip",
+      "bytes": 2085638,
+      "sha256": "acbae37fa72921d868fdb5f5175a641a58db601276555f6ebf406e0ba6702d43",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-landmark-paid-mask-jules-r01/verified-mir560-landmark-paid-mask-jules-r01.zip",
+      "bytes": 2597245,
+      "sha256": "133606bef70ba8b506c3b3bcca6bc13aa0baa6d0faa5241c84bec6ec2e454dc0",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-library-owner-f200-jules-r01/adverse-mir560-library-owner-f200-jules-r01.zip",
+      "bytes": 693757,
+      "sha256": "6fc6fa9db265ea388c5517194600d4b1c01f8096628707520122f4147cab2aa3",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-library-owner-f200-jules-r02/adverse-mir560-library-owner-f200-jules-r02.zip",
+      "bytes": 2099382,
+      "sha256": "ad994860f60ba8bd88a3468463772d64707c1edf02e2d2f2b3b2afadf40f0987",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-library-owner-f200-jules-r03/adverse-mir560-library-owner-f200-jules-r03.zip",
+      "bytes": 2101165,
+      "sha256": "0690d5431ce459e7ed92145a6ef3acf7990b05bc90923bfb5c3bd93905c42014",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-library-owner-f200-jules-r04/adverse-mir560-library-owner-f200-jules-r04.zip",
+      "bytes": 2100669,
+      "sha256": "7c045d703649ece77c8dbfc562b1a8d76ba8cf54cc004a4888e6c1d5d847d6ac",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-library-owner-f200-jules-r05/adverse-mir560-library-owner-f200-jules-r05.zip",
+      "bytes": 2100616,
+      "sha256": "952ed6a49a7b31438bd0abe74d7292bdbadb5ca92e8156537ff8c65ab21fa81f",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-library-owner-f200-jules-r06/verified-mir560-library-owner-f200-jules-r06.zip",
+      "bytes": 8357396,
+      "sha256": "0f7b34677a3c91c6284458714fb7f890d2e66d3aa20a7186d5441cfb6421bde0",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-official-sa-473-paid-successor-jules-r01/verified-mir560-official-sa-473-paid-successor-jules-r01.zip",
+      "bytes": 2278461,
+      "sha256": "4588d6524e637fcfb5c96c12e475f62ed9a6dc44a36e3d749ef832852a476886",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-provider-install-r01/unissued-mir560-provider-install-r01.zip",
+      "bytes": 35877,
+      "sha256": "d6af0ed12bf8dbbb09de2b6b3902ba347485152fa6cbf6b9dcf0b402f0f67b9f",
+      "role": "unissued"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-provider-install-r02/verified-mir560-provider-install-r02.zip",
+      "bytes": 3680239,
+      "sha256": "51471923cc35f76bb7ed552d4ebbb01ba57f4b883f1dd23ffaa33c46ab6d35fc",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r01/adverse-mir560-provider-roundtrip-r01.zip",
+      "bytes": 32006,
+      "sha256": "dc20567fadac7ce3494baf6ed49bf2c2e78a0da156c1a9623e2156b3e205f78b",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r02/adverse-mir560-provider-roundtrip-r02.zip",
+      "bytes": 31697,
+      "sha256": "4b1ffdaae36e4a4fe7edc247c4055cf4d032a21b5ac546028d3ae39c3481382c",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r03/adverse-mir560-provider-roundtrip-r03.zip",
+      "bytes": 32020,
+      "sha256": "7efd96d41aca58f9995bd5876383def70048c87272147acfe493b8fc569e1292",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r04/adverse-mir560-provider-roundtrip-r04.zip",
+      "bytes": 40963,
+      "sha256": "25dbcbdc3c11bdc046b13036caca6dac5559aab7af60017bb83561972b7651c3",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r05/adverse-mir560-provider-roundtrip-r05.zip",
+      "bytes": 995255,
+      "sha256": "4401a9faad8f99607030a8728332376debed055f4494300d7f7ab6194648fc85",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r06/adverse-mir560-provider-roundtrip-r06.zip",
+      "bytes": 1696518,
+      "sha256": "18f7f662c80644137ea1487c74b15bad00700dfa3d575a28f8837f8e5be47e62",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r07/adverse-mir560-provider-roundtrip-r07.zip",
+      "bytes": 3058984,
+      "sha256": "d7daaeb9d80c0fadd67a08e6e3a0debe41cb6ef377b057a7b3172f03756cd619",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r08/adverse-mir560-provider-roundtrip-r08.zip",
+      "bytes": 1862021,
+      "sha256": "2114865359647f0087a4ce7c14bacd3c151522f72b9ed925958e1e261601decc",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r09/adverse-mir560-provider-roundtrip-r09.zip",
+      "bytes": 1970828,
+      "sha256": "e5b01051e627402ffbf6ca8a239a57638ed317b20446646e782687cadcf32766",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r10/verified-mir560-provider-roundtrip-r10.zip",
+      "bytes": 4604655,
+      "sha256": "2814e37593b0e34f9e2405b64576fa3babeed6226b2d6d891283be728d8f2011",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-published473-factorio-plus-r01/adverse-mir560-published473-factorio-plus-r01.zip",
+      "bytes": 11590,
+      "sha256": "89705ead13dcb398b9a4d28f4c84fce4b8baeae8c2f5823a93bd7658c16d1c59",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-published473-factorio-plus-r02/verified-mir560-published473-factorio-plus-r02.zip",
+      "bytes": 2302751,
+      "sha256": "61a90b61443895011f5307def68b638b28c838dcf31b4a9a2ac14135879e99e4",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-runtime-abi-r02/adverse-runtime-abi-r02.zip",
+      "bytes": 4857831,
+      "sha256": "52e104eda2a790acacee8990829b42070c3490a07b5cdb687cae186b8b175507",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-stable-anchor-r01/verified-mir560-stable-anchor-r01.zip",
+      "bytes": 8029653,
+      "sha256": "0a969c0b7f5f80e18a457516011c33c65d97cf388c9c46e0734b21f434d20a7b",
+      "role": "original-verified-set"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-stable-edition-smoke-r01/adverse-mir560-stable-edition-smoke-r01.zip",
+      "bytes": 21134,
+      "sha256": "68e9dcf036eb6bcf2ef9d34ddaeac886fc40b24b8c7642c5b3d55b80f15c7553",
+      "role": "adverse"
+    },
+    {
+      "path": "/mnt/files/mir5-native/mir560-stable-edition-smoke-r02/verified-mir560-stable-edition-smoke-r02.zip",
+      "bytes": 4552576,
+      "sha256": "5d095f2f8432d77754acba25c70c8aeb52622baa1862bc03010284e1bbc3bd0f",
+      "role": "original-verified-set"
+    }
+  ]
+}

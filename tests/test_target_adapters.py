@@ -185,6 +185,43 @@ class TargetAdapterTests(unittest.TestCase):
           assert(package.loaded["research.settings"] == nil)
         ''')
 
+    def test_inserter_startup_default_matches_the_published_guide(self):
+        # The ordinary continuation is on wherever this setting is exposed.
+        # The earliest stable editions deliver a fixed continuation.
+        setting = "mir-enable-inserter-capacity-bonus"
+        guide = (ROOT / "README.md").read_text(encoding="utf-8")
+        advertised, = [line for line in guide.splitlines()
+                       if line.startswith("| " + chr(96) + "inserter-capacity-bonus" + chr(96) + " |")]
+        self.assertEqual(advertised.split("|")[2].strip(), "Yes")
+        self.assertIn(setting, guide)
+        self.lua.globals().inserter_setting = setting
+        self.lua.execute(r"""
+          local function check(rows, edition, exposed)
+            local count=0
+            for _, row in ipairs(rows) do
+              if row.name == inserter_setting then
+                count=count+1
+                assert(row.type=="bool-setting" and row.setting_type=="startup" and row.default_value==true,edition)
+              end
+            end
+            assert(count==(exposed and 1 or 0),edition.." setting availability")
+          end
+          for _, id in ipairs({"f013","f014","f015","f016","f017","f018","f100","f110"}) do
+            data={extend=function(_, rows) check(rows,id,id~="f013" and id~="f014") end}
+            load_adapter("settings",target(id,true,false)).apply()
+          end
+          for _, id in ipairs({"f200","f210"}) do
+            local modern=target(id,true,true)
+            modern.reduced=false
+            modern.factorio_version=id=="f200" and "2.0" or "2.1"
+            package.loaded["platform.target"]=nil
+            package.preload["platform.target"]=function() return modern end
+            package.loaded["research.settings"]=nil
+            data={extend=function(_, rows) check(rows,id,true) end}
+            dofile(player_root.."/settings.lua")
+          end
+        """)
+
     def test_reduced_final_fixes_selects_only_the_historical_contract(self):
         self.lua.execute(r'''
           data, settings = historical_stage("f013"), {startup={}}

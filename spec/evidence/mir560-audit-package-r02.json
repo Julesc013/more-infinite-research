@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "kind": "MIR560RevisedPackageBuildV1",
+  "observed_local_date": "2026-12-12",
+  "status": "verified-offline-build-native-decision-pending",
+  "prior_inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "source_commit": "617b9cbab0112eb17f235f74e1948f284e92a09d",
+  "source_tree": "68dec6427d0906c8d6c329f726619bb6abb0d47b",
+  "full_build_tree": "d3e010561882e84d10d7d78955bff87a9f934aac",
+  "inventory_path": "gunmetal:/mnt/files/mir5-native/mir560-candidate-audit-r02/frozen/MIR5ReleaseAssetInventoryV1.json",
+  "inventory_sha256": "C9AAF9497BDEF81EA6DCB91CE5FA197D03612C910C93A21A71ABFB95FAE01D4E",
+  "f200_sha256": "B782FFBF2C72EE6C0B7F0639A8955CD9908455C84376AB99DC24E19FDC65D1AD",
+  "f210_sha256": "6C6F874FCC5A878F8A77EA59035488478904014DE92112D53CC897AD970DE2CB",
+  "build": {
+    "python": "3.13.5",
+    "zlib": "1.3.1",
+    "canonical_release_build": true,
+    "independent_verify_command": true,
+    "release_tool_sha256": "E1E1AF6A542BB3631C26E0BA31A87E075441F59FA989CFA188017938C2C6A2EC",
+    "package_tool_sha256": "8FEF8281C50A17221456B23F97CA9B7A44A5FB93A6553F74439F202C4F7D287D",
+    "stable_target_record_blob": "f2d4d1c7183dcf67eedb02afe8b6098b5a888de1",
+    "zip_count": 17,
+    "checksum_lists": 2,
+    "created_bytes_including_logs": 12811255
+  },
+  "archive_member_delta": {
+    "f006_to_f012": [
+      "changelog.txt"
+    ],
+    "f013_to_f018_f100_f110": [
+      "changelog.txt",
+      "research/science.lua"
+    ],
+    "f200_and_f210": [
+      "changelog.txt",
+      "research/modern.lua",
+      "research/science.lua"
+    ]
+  },
+  "prior_windows_delivery": {
+    "unchanged": true,
+    "readback_files": 21,
+    "logical_bytes": 11919690,
+    "all_zip_crc_checked": true
+  },
+  "limit": "New archive bytes and offline reproducibility verified. This record does not qualify experiments, migrations, timing, Portal delivery, or release authorization. The reviewed release tree and later native controllers can have different commits with the same player source."
+}

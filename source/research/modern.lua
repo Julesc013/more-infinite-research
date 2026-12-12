@@ -511,6 +511,23 @@ function M.apply_weapon_speed_overlap(selection, outputs, values)
   end
 end
 
+-- Gun-speed modifiers are binary64. Sum in a canonical order without changing
+-- the owner, and require mixed signs to clear a roundoff bound relative to
+-- their magnitudes before treating the result as useful replacement coverage.
+local function positive_gun_speed_coverage(modifiers)
+  if #modifiers == 1 then return modifiers[1] > 0 end
+  table.sort(modifiers)
+  local total = 0
+  for _, value in ipairs(modifiers) do total = total + value end
+  if not finite(total) or total <= 0 then return false end
+  if modifiers[1] >= 0 then return true end
+
+  local magnitude = 0
+  for _, value in ipairs(modifiers) do magnitude = magnitude + math.abs(value) end
+  local rounding_bound = magnitude * (#modifiers * 2^-52)
+  return finite(magnitude) and total > rounding_bound
+end
+
 -- Only owners already admitted for the two authored shared weapon tails can
 -- withhold a dedicated stream here. The sole authored electric/tesla pair
 -- preserves paid categories through explicit native holders; other wholly
@@ -529,16 +546,21 @@ function M.retain_external_weapon_coverage(selection, outputs, science_context)
   for name, owner in pairs(selection.external_continuations or {}) do
     if admitted[name]
         and require("research.science").existing_research_inputs_supported(owner, science_context) then
-      local totals, valid = {}, true
+      local by_category, valid = {}, true
       for _, effect in ipairs(owner.effects) do
         if effect.type == "gun-speed" and type(effect.ammo_category) == "string" then
           if not finite(effect.modifier) then valid = false; break end
-          totals[effect.ammo_category] = (totals[effect.ammo_category] or 0) + effect.modifier
+          local modifiers = by_category[effect.ammo_category]
+          if not modifiers then
+            modifiers = {}
+            by_category[effect.ammo_category] = modifiers
+          end
+          modifiers[#modifiers + 1] = effect.modifier
         end
       end
       if valid then
-        for category, value in pairs(totals) do
-          if finite(value) and value > 0 then covered[category] = true end
+        for category, modifiers in pairs(by_category) do
+          if positive_gun_speed_coverage(modifiers) then covered[category] = true end
         end
       end
     end

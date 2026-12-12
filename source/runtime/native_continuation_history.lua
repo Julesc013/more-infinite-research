@@ -1045,6 +1045,7 @@ function M.cancel()
 end
 
 M.command_help = "Administrator or server. Usage: /mir-native-continuation-recovery <prepare [family[,family...]]|cancel>."
+M.modern_command_help = M.command_help .. " Restore one eligible MIR weapon option with /mir-native-continuation-recovery restore-dedicated <technology-id> <force-name>."
 
 local function command_message(command, message)
   local current_game = rawget(_G, "game")
@@ -1071,10 +1072,9 @@ local function command_families(value)
   return out
 end
 
--- Command wrappers supply only their target-specific preparation callback.
--- Authentication, explicit parse errors, failure reporting and cancellation
--- live here so the historical and current control bodies cannot drift.
-function M.command(command, prepare_callback)
+-- Command wrappers supply their target-specific native callbacks.
+-- Authentication, parsing and reporting stay shared with historical editions.
+function M.command(command, prepare_callback, restore_dedicated_callback)
   if type(prepare_callback) ~= "function" then error("MIR native continuation recovery needs a preparation callback", 2) end
   if not command_administrator(command) then
     command_message(command, "MIR native-continuation recovery requires an administrator.")
@@ -1106,7 +1106,26 @@ function M.command(command, prepare_callback)
     command_message(command, "MIR native-continuation preparation cancelled; the original pause state was restored.")
     return result ~= false
   end
-  command_message(command, "Usage: /mir-native-continuation-recovery <prepare [family[,family...]]|cancel>.")
+  if operation == "restore-dedicated" and type(restore_dedicated_callback) == "function" then
+    local name, force_name = rest:match("^(%S+)%s+(.+)$")
+    if not name then
+      command_message(command, M.modern_command_help)
+      return false
+    end
+    local ok, changed = pcall(function()
+      local previous = state()
+      if previous and previous.kind == "prepared" then fail("native continuation preparation is active") end
+      return restore_dedicated_callback(name, force_name)
+    end)
+    if not ok then
+      command_message(command, "MIR dedicated research restoration refused: " .. tostring(changed))
+      return false
+    end
+    command_message(command, (changed and "MIR restored " or "MIR confirmed availability of ")
+      .. name .. " for force " .. force_name .. ".")
+    return true
+  end
+  command_message(command, restore_dedicated_callback and M.modern_command_help or M.command_help)
   return false
 end
 

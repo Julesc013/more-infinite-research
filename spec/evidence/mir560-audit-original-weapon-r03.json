@@ -1,0 +1,290 @@
+{
+  "schema": 1,
+  "kind": "MIR560ExternalWeaponOriginalFreezeObservationV1",
+  "observed_local_date": "2026-12-12",
+  "source_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "original_packages": {
+    "f200": "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A",
+    "f210": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50"
+  },
+  "packet_sha256": "1797D96FB87E7CDC63DF3698488D40EA473A8BC27AA8FC547F4A1A6FB613DE35",
+  "retained_archive": "gunmetal:/mnt/files/mir5-native/mir560-external-weapon-audit-r03/verified-mir560-external-weapon-audit-r03.zip",
+  "archive_sha256": "7E4781415ACA174C5D3C10007CE1CC326D961F967EA590ED1C72AD81E49D5623",
+  "archive_bytes": 19590360,
+  "terminal": "failed-time-limit; verified library restoration and per-arm witness custody",
+  "source_controls_proven": "Exact original 2.0.77 and 2.1.23 with a synthetic native-format external infinite weapon owner. Per-arm results below. Five test-fixture time ceilings remain adverse. The final F210 disabled-gate arm was interrupted and had no finished result. No client-screen or revised-candidate assertion.",
+  "cold_reloads_byte_identical_in_successful_arms": 20,
+  "arms": [
+    {
+      "arm": "f200-disabled-gate",
+      "result_sha256": "83C7E2B0E111B1BB83AC401F8FC11142EEAFD8C67957F3AEEEBE195F92D37EA2",
+      "status": "failed",
+      "cold_reloads": 0
+    },
+    {
+      "arm": "f200-disabled-owner",
+      "result_sha256": "5E1FF2AF7113FE1145D2B840379C0E1114B34B5CF55B2F313648C85A2FA81746",
+      "status": "failed",
+      "cold_reloads": 0
+    },
+    {
+      "arm": "f200-hidden-gate",
+      "result_sha256": "69F993FB43915DC0D32DDC822AE27C01B5FF00327EAA184A8857D25BC029FF70",
+      "status": "passed-private-native-fixture",
+      "cold_reloads": 2,
+      "engine_sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
+      "dedicated_enabled": false,
+      "owner_hidden": false,
+      "gate_hidden": true,
+      "lab_completions": [
+        {
+          "technology": "mir-audit-weapon-gate",
+          "phase": "gate",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 1,
+          "rocket_delta": "0"
+        },
+        {
+          "technology": "weapon-shooting-speed-7",
+          "phase": "owner-after-gate",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 8,
+          "rocket_delta": "0.10000000000000009"
+        }
+      ]
+    },
+    {
+      "arm": "f200-hidden-owner",
+      "result_sha256": "E0BFCF57D45B4E32E7CED790FA43B43ECA1041D0601E8C650451EEEBF6D24626",
+      "status": "passed-private-native-fixture",
+      "cold_reloads": 2,
+      "engine_sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
+      "dedicated_enabled": false,
+      "owner_hidden": true,
+      "gate_hidden": false,
+      "lab_completions": [
+        {
+          "technology": "weapon-shooting-speed-7",
+          "phase": "owner",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 8,
+          "rocket_delta": "0.10000000000000009"
+        }
+      ]
+    },
+    {
+      "arm": "f200-mixed-a",
+      "result_sha256": "087934C5C545AC826A8CA8448F5247F64B37764CCBAC4EE4F4B079EF0B0986B2",
+      "status": "failed",
+      "cold_reloads": 0
+    },
+    {
+      "arm": "f200-mixed-b",
+      "result_sha256": "4DDC16F791423168FD2A32630A8032FC789FC18C48C9A19878B68C109BD7F95C",
+      "status": "passed-private-native-fixture",
+      "cold_reloads": 2,
+      "engine_sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
+      "dedicated_enabled": false,
+      "owner_hidden": false,
+      "gate_hidden": false,
+      "lab_completions": [
+        {
+          "technology": "weapon-shooting-speed-7",
+          "phase": "owner",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 8,
+          "rocket_delta": "2.2204460492503131e-16"
+        }
+      ]
+    },
+    {
+      "arm": "f200-small",
+      "result_sha256": "4EFA89403A69EC787F59503FBF71CC60C6C81FCC4CAEA99F926C7211711CE1FD",
+      "status": "passed-private-native-fixture",
+      "cold_reloads": 2,
+      "engine_sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
+      "dedicated_enabled": false,
+      "owner_hidden": false,
+      "gate_hidden": false,
+      "lab_completions": [
+        {
+          "technology": "weapon-shooting-speed-7",
+          "phase": "owner",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 8,
+          "rocket_delta": "9.9999999392252903e-09"
+        }
+      ]
+    },
+    {
+      "arm": "f200-visible",
+      "result_sha256": "FB17826A745B620E556EFBE17F8E75F3B293BBDA8B3B26C33F17CD22A237B111",
+      "status": "passed-private-native-fixture",
+      "cold_reloads": 2,
+      "engine_sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
+      "dedicated_enabled": false,
+      "owner_hidden": false,
+      "gate_hidden": false,
+      "lab_completions": [
+        {
+          "technology": "weapon-shooting-speed-7",
+          "phase": "owner",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 8,
+          "rocket_delta": "0.10000000000000009"
+        }
+      ]
+    },
+    {
+      "arm": "f210-disabled-owner",
+      "result_sha256": "5F04678969178473569A3EF294A4DB00B41028F1BF021E94D15E0C7FCA4FA511",
+      "status": "failed",
+      "cold_reloads": 0
+    },
+    {
+      "arm": "f210-hidden-gate",
+      "result_sha256": "CC1C3F51844771D495EFAC1E94E2103DE46903B9009E2E78FDEC0705F40056A0",
+      "status": "passed-private-native-fixture",
+      "cold_reloads": 2,
+      "engine_sha256": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA",
+      "dedicated_enabled": false,
+      "owner_hidden": false,
+      "gate_hidden": true,
+      "lab_completions": [
+        {
+          "technology": "mir-audit-weapon-gate",
+          "phase": "gate",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 1,
+          "rocket_delta": "0"
+        },
+        {
+          "technology": "weapon-shooting-speed-7",
+          "phase": "owner-after-gate",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 8,
+          "rocket_delta": "0.10000000000000009"
+        }
+      ]
+    },
+    {
+      "arm": "f210-hidden-owner",
+      "result_sha256": "A32741B2CBAD2193FE58A8B250BBEA37312174F8822BB9E4AF94BCF671464CEB",
+      "status": "passed-private-native-fixture",
+      "cold_reloads": 2,
+      "engine_sha256": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA",
+      "dedicated_enabled": false,
+      "owner_hidden": true,
+      "gate_hidden": false,
+      "lab_completions": [
+        {
+          "technology": "weapon-shooting-speed-7",
+          "phase": "owner",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 8,
+          "rocket_delta": "0.10000000000000009"
+        }
+      ]
+    },
+    {
+      "arm": "f210-mixed-a",
+      "result_sha256": "3F36E7AF1C0CE2E541220D32DE88DBB2B3E84B7F141B06FCD82FD2C8B83C5FA0",
+      "status": "failed",
+      "cold_reloads": 0
+    },
+    {
+      "arm": "f210-mixed-b",
+      "result_sha256": "E3E99B14E52CF1BC8B90971F466AA324FC4117F6EEC5766FD1D1FEA2CDC1C950",
+      "status": "passed-private-native-fixture",
+      "cold_reloads": 2,
+      "engine_sha256": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA",
+      "dedicated_enabled": false,
+      "owner_hidden": false,
+      "gate_hidden": false,
+      "lab_completions": [
+        {
+          "technology": "weapon-shooting-speed-7",
+          "phase": "owner",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 8,
+          "rocket_delta": "2.2204460492503131e-16"
+        }
+      ]
+    },
+    {
+      "arm": "f210-small",
+      "result_sha256": "9238F2BE85C738BA7D27E47726776B0D63FFC4AD0C7E104962F772589070C9BF",
+      "status": "passed-private-native-fixture",
+      "cold_reloads": 2,
+      "engine_sha256": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA",
+      "dedicated_enabled": false,
+      "owner_hidden": false,
+      "gate_hidden": false,
+      "lab_completions": [
+        {
+          "technology": "weapon-shooting-speed-7",
+          "phase": "owner",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 8,
+          "rocket_delta": "9.9999999392252903e-09"
+        }
+      ]
+    },
+    {
+      "arm": "f210-visible",
+      "result_sha256": "001BE317F330722F84A812D2438DC140DD9D38D1D27C5F148625B011E55FD912",
+      "status": "passed-private-native-fixture",
+      "cold_reloads": 2,
+      "engine_sha256": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA",
+      "dedicated_enabled": false,
+      "owner_hidden": false,
+      "gate_hidden": false,
+      "lab_completions": [
+        {
+          "technology": "weapon-shooting-speed-7",
+          "phase": "owner",
+          "price": 4,
+          "supplied": {
+            "automation-science-pack": 4
+          },
+          "after_level": 8,
+          "rocket_delta": "0.10000000000000009"
+        }
+      ]
+    }
+  ]
+}
