@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "MIR560RevisedCandidatePhysicalPerformanceReadbackV1",
-  "observed_local_date": "2026-12-12",
+  "observed_local_dates": ["2026-12-12", "2026-12-13"],
   "status": "partial",
   "candidate_source_commit": "b276cd9b07db9050f908bfa809de0005a96b349e",
   "candidate_source_tree": "45cc9dad470d5dd4ecd9e306bf486cde3f5b177c",
@@ -118,10 +118,35 @@
       "independent_score_sha256": "60730025F58FD45E19E25B98D4EDA2DE2BA71D61A846635FCB593EA5946E9F8D",
       "reclaimed_home_bytes": 2023424,
       "reclaimed_external_bytes": 196870144
+    },
+    {
+      "status": "passed",
+      "case": "factorio-2.0-two-client-library",
+      "candidate_sha256": "09BC09211115DF5F5953F7D08CC12770EC45B69C66F0741364F7079F65E22307",
+      "engine_version": "2.0.77",
+      "native_sessions": 12,
+      "scored_timing_endpoints_passed": 32,
+      "retained_memory_checks_passed": 6,
+      "identical_package_control": "valid",
+      "independent_rescore_byte_identical": true,
+      "server_timing_absolute_floor_ms": 5,
+      "physical_timing_absolute_floor_seconds": 0.25,
+      "memory_absolute_floor_mib": 64,
+      "memory_relative_fraction": 0.1,
+      "packet_sha256": "98A7024C202B631B249E7DA4ACEF9EB461497E94956D57665B4C14AA5AFA007B",
+      "candidate_archive_register_sha256": "2C2E112AC2154E3CA1478944E5453A44421D5A235CCC1FBE75BDA25D3428F220",
+      "local_controller_overlay_sha256": "1F6C8734E58032B5B6752CA840BBCB7FE356B798A48341995F1243E119E829DE",
+      "archive": "gunmetal:/mnt/files/mir5-native/mir560-audit-f200-library-matched-r04/verified-mir560-audit-f200-library-matched-r04.zip",
+      "archive_sha256": "3FF06AF90247459FC0B20635DED468B9F10867B7FAEF276E42BCB8B8D0271DBA",
+      "archive_bytes": 238004474,
+      "indexed_paths": 2835,
+      "independent_aggregate_sha256": "8549D659F8AAAE65DBE3C6E01499EAE389BAB41CEFC41C0FE80C026B8A746D6F",
+      "result_sha256": "8B6C7F6461F83CDB49E2839F20F56B533A238D3124AE88E7CB6DD4A1E09DA17C",
+      "prior_no_engine_preflight_adverse_archive_sha256": "8EC1A0F8E3F6EBBB1704FF7D1618998EB1B84BCDE50879BB69849CC3712B0950",
+      "reclaimed_home_bytes": 396021760
     }
   ],
   "pending": [
-    "Factorio 2.0 paired Library timing and retained memory",
     "Factorio 2.1 active repair and agriculture timing and memory"
   ],
   "scope": "The physical observations use the exact revised packages and original protocol thresholds. The Factorio 2.1 prototype capture is an input prerequisite for Settings timing."
