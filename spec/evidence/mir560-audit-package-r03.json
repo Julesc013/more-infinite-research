@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "kind": "MIR560RecoveryCandidateOfflineReadbackV1",
+  "status": "offline-verified",
+  "source_commit": "b276cd9b07db9050f908bfa809de0005a96b349e",
+  "source_tree": "45cc9dad470d5dd4ecd9e306bf486cde3f5b177c",
+  "build_tree": "96f3fc7e67f69528af58d386ec482eb331a7d315",
+  "inventory_path": "gunmetal:/mnt/files/mir5-native/mir560-candidate-audit-r03/frozen/MIR5ReleaseAssetInventoryV1.json",
+  "inventory_sha256": "DBC68CD62B6C31282EFB0DBF8356C25CEF05747806E75D23CFBC3AB64388644C",
+  "f200_sha256": "09BC09211115DF5F5953F7D08CC12770EC45B69C66F0741364F7079F65E22307",
+  "f210_sha256": "A2C77314D8A498A48261FD7A7C5C714DBD72ED210162455E4EB508D819FB45B1",
+  "local_delivery": "C:\\Projects\\Factorio\\more-infinite-research\\build\\qualification\\mir560-audit-r03\\delivery",
+  "local_files_verified": 21,
+  "local_bytes": 11925903,
+  "readback_path": "build/qualification/mir560-audit-r03/delivery-readback.json",
+  "readback_sha256": "F70688FEB8D3B94626BE0AE04D8D554B15CFE2658831E61D340FFA07546FBE01",
+  "checks": [
+    "Canonical complete release.py build",
+    "Separate canonical release.py --verify",
+    "17 ZIP root/member CRC and metadata/readme exclusions",
+    "two complete SHA-256 lists",
+    "release body and exact upload text"
+  ],
+  "limit": "A private, unpublished candidate. Verify remaining native and publication gates independently. The original dist/v5.0.60 and both earlier remote inventories remain preserved."
+}

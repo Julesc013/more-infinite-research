@@ -61,6 +61,32 @@ class LifecycleTests(unittest.TestCase):
           assert(storage.mir_caps==nil,"manual restoration allocated cap authority")
         """)
 
+    def test_registered_native_command_restores_each_supported_single_category(self):
+        self.lua.execute(r"""
+          for _, case in ipairs({{"rocket","rocket"},{"cannon","cannon-shell"},
+              {"flamethrower","flamethrower"}}) do
+            local id="recipe-prod-research_"..case[1].."_shooting_speed-1"
+            local first, second=technology(id,1,false),technology(id,1,false)
+            first.prototype.effects={{type="gun-speed",ammo_category=case[2],modifier=.1}}
+            second.prototype.effects=first.prototype.effects
+            local a,b=force(1,{[id]=first}),force(2,{[id]=second})
+            local callbacks={}
+            commands={add_command=function(name,_,callback)callbacks[name]=callback end}
+            boot({["main force"]=a,["other"]=b},0,"")
+            prototypes.get_history=function(kind,name)
+              assert(kind=="technology" and name==id)
+              return {created="more-infinite-research"}
+            end
+            local command=assert(callbacks["mir-native-continuation-recovery"])
+            local arguments="restore-dedicated "..id.." "
+            assert(not command({parameter=arguments.."unknown"}))
+            assert(not first.enabled and not second.enabled)
+            assert(command({parameter=arguments.."main force"}))
+            assert(first.enabled and not second.enabled and first.level==1 and first.saved_progress==0)
+            assert(command({parameter=arguments.."main force"}),"repeat command is not idempotent")
+          end
+        """)
+
     def test_nested_queue_start_keeps_cap_rights_attached_through_relaxation(self):
         self.lua.execute('''
           local name = "recipe-prod-research_gears-1"
