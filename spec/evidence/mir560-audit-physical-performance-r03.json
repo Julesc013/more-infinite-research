@@ -2,7 +2,7 @@
   "schema": 1,
   "kind": "MIR560RevisedCandidatePhysicalPerformanceReadbackV1",
   "observed_local_dates": ["2026-12-12", "2026-12-13"],
-  "status": "partial",
+  "status": "passed",
   "candidate_source_commit": "b276cd9b07db9050f908bfa809de0005a96b349e",
   "candidate_source_tree": "45cc9dad470d5dd4ecd9e306bf486cde3f5b177c",
   "candidate_inventory_sha256": "DBC68CD62B6C31282EFB0DBF8356C25CEF05747806E75D23CFBC3AB64388644C",
@@ -144,10 +144,43 @@
       "result_sha256": "8B6C7F6461F83CDB49E2839F20F56B533A238D3124AE88E7CB6DD4A1E09DA17C",
       "prior_no_engine_preflight_adverse_archive_sha256": "8EC1A0F8E3F6EBBB1704FF7D1618998EB1B84BCDE50879BB69849CC3712B0950",
       "reclaimed_home_bytes": 396021760
+    },
+    {
+      "status": "passed",
+      "case": "factorio-2.1-active-repair-and-agriculture",
+      "candidate_sha256": "A2C77314D8A498A48261FD7A7C5C714DBD72ED210162455E4EB508D819FB45B1",
+      "engine_version": "2.1.23",
+      "fresh_native_children": 84,
+      "fresh_seeds": 8,
+      "unscored_pilots": 8,
+      "scheduled_launches": 68,
+      "unscored_warmups": 16,
+      "scored_processes": 52,
+      "gates_passed": 16,
+      "time_absolute_floor_ms_per_tick": 0.25,
+      "memory_absolute_floor_mib": 64,
+      "relative_fraction": 0.1,
+      "published_and_candidate_medians_ms_per_tick": {
+        "repair": [0.179, 0.176],
+        "agriculture_1": [0.096, 0.0945],
+        "agriculture_32": [0.106, 0.1065],
+        "agriculture_128": [0.1415, 0.140]
+      },
+      "pilot_medians_seconds": {
+        "factorio_child_lifetime": 6.14,
+        "native_benchmark": 3.08,
+        "between_children": 42.33,
+        "start_to_start": 48.43
+      },
+      "campaign_plan_sha256": "CBB31A1B2EBD9AF2E2A3209AE5B3AF49BD7559DBF22703C7783E1E2416CD7C45",
+      "invocation": "f8b8eefe91d345bf90bedb41f9b76f46",
+      "archive": "gunmetal:/mnt/files/mir5-native/mir560-f210-active-linux-audit-r03/verified-mir560-f210-active-linux-audit-r03.zip",
+      "archive_sha256": "03DEB94B1194D0F1F6C73097AE90618E41C2255FA58DCF301113B72D2E6C0ABA",
+      "indexed_paths": 1246,
+      "independent_score_sha256": "84A4B02460A6EF90C5838FCC2A57DE4CCB719131E5B6390F02B836066822A498",
+      "reclaimed_home_bytes": 2781184,
+      "reclaimed_external_bytes": 293994496
     }
-  ],
-  "pending": [
-    "Factorio 2.1 active repair and agriculture timing and memory"
   ],
   "scope": "The physical observations use the exact revised packages and original protocol thresholds. The Factorio 2.1 prototype capture is an input prerequisite for Settings timing."
 }
