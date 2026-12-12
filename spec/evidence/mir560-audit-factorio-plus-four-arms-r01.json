@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "kind": "MIR560RevisedFactorioPlusFourArmReadbackV1",
+  "observed_local_date": "2026-12-12",
+  "source_commit": "b276cd9b07db9050f908bfa809de0005a96b349e",
+  "player_tree": "45cc9dad470d5dd4ecd9e306bf486cde3f5b177c",
+  "inventory_sha256": "DBC68CD62B6C31282EFB0DBF8356C25CEF05747806E75D23CFBC3AB64388644C",
+  "archive": "gunmetal:/mnt/files/mir5-native/mir560-audit-factorio-plus-r01/verified-mir560-audit-factorio-plus-r01.zip",
+  "archive_sha256": "93A16727FAFDD6B8292685D5C3031A792C88F002B3DCB0FE35EB0AA543C7933A",
+  "indexed_paths": 240,
+  "archive_bytes": 7040194,
+  "result_sha256": "7506BC409B351CFDD378C9F31DE2ADEECAD41F488D9B552935FFD0027675FBF9",
+  "terminal_sha256": "3C3A4427C61D24CDC939CD898C8114632F371982DF82C038F4A68B5C6D731C1A",
+  "packet_sha256": "162D71631C7FF262462292AC27C8939B4F9F79C998D97A06934312C1EF0AA0D5",
+  "native_processes": 16,
+  "ordinary_completions": 12,
+  "physical_payment_checks": 72,
+  "immutable_cold_reads": 8,
+  "per_pack_debit_expected_and_observed": [
+    800,
+    1025,
+    1537
+  ],
+  "arms": [
+    {
+      "engine_version": "1.0.0",
+      "provider_version": "0.1.1",
+      "profile": "Base",
+      "candidate_sha256": "BA27CFE6B675019691DD4673E1718E48AF30ED9D6191806B1671474974E93B7D",
+      "fixture_sha256": "8ABC01BD816BAF899724937DB4881076D48A981F771995FAABBC14E5491888F2",
+      "profile_sha256": "8FCD07AF529DEEAE07DB99FC52E03451C3F0D3EBCF6AA06712209F8E2FAC6D70",
+      "cold_reads": 2,
+      "identical_paid_and_effect_observations_to_original_native_oracle": true
+    },
+    {
+      "engine_version": "1.1.110",
+      "provider_version": "0.2.99",
+      "profile": "Base",
+      "candidate_sha256": "1FDA7F0AF3EBEE4FD25BD0D316EEDAB480DD561663AC312E794AB76471F59F54",
+      "fixture_sha256": "C76E1C0B1C6B9A0B99A3BAF09A0B2094C043EDCD18F736202D0A3CE14976B29D",
+      "profile_sha256": "B2E1BD8684435E8DE40F95D47743F6A269AE9C0901C172711C035B4A21522AEF",
+      "cold_reads": 2,
+      "identical_paid_and_effect_observations_to_original_native_oracle": true
+    },
+    {
+      "engine_version": "2.0.77",
+      "provider_version": "2.7.7",
+      "profile": "Base",
+      "candidate_sha256": "09BC09211115DF5F5953F7D08CC12770EC45B69C66F0741364F7079F65E22307",
+      "fixture_sha256": "7C508A510B561D7EA4A181D74BA29D057E73BADDCD32046499D3DBC787D52C22",
+      "profile_sha256": "F693D4B38503DD698CF465075BE8528D225E595E4D251EDD365CD5C91635CA70",
+      "cold_reads": 2,
+      "identical_paid_and_effect_observations_to_original_native_oracle": true
+    },
+    {
+      "engine_version": "2.0.77",
+      "provider_version": "2.7.7",
+      "profile": "Space Age",
+      "candidate_sha256": "09BC09211115DF5F5953F7D08CC12770EC45B69C66F0741364F7079F65E22307",
+      "fixture_sha256": "7C508A510B561D7EA4A181D74BA29D057E73BADDCD32046499D3DBC787D52C22",
+      "profile_sha256": "F5DABA83D27114FF76F57818CD2A06E27F1BCCB6FEF33294A118640CA8DF09DE",
+      "cold_reads": 2,
+      "identical_paid_and_effect_observations_to_original_native_oracle": true
+    }
+  ],
+  "scope": "The separate paid-install receipt covers Factorio 2.1.25 with Factorio+ 2.12.6."
+}

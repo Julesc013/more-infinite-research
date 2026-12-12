@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "kind": "MIR560SpaceAgeTeslaMaskReversalReadbackV1",
+  "observed_local_date": "2026-12-12",
+  "candidate_source_commit": "b276cd9b07db9050f908bfa809de0005a96b349e",
+  "candidate_source_tree": "45cc9dad470d5dd4ecd9e306bf486cde3f5b177c",
+  "candidate_inventory_sha256": "DBC68CD62B6C31282EFB0DBF8356C25CEF05747806E75D23CFBC3AB64388644C",
+  "engine_version": "2.1.25",
+  "engine_sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+  "source_f210_sha256": "CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426",
+  "successor_f210_sha256": "A2C77314D8A498A48261FD7A7C5C714DBD72ED210162455E4EB508D819FB45B1",
+  "archive": "gunmetal:/mnt/files/mir5-native/mir560-space-age-tesla-mask-r02/verified-mir560-space-age-tesla-mask-r02.zip",
+  "archive_sha256": "1CD6CBA351C0A0CAE081FAFDCA0AD5B446860F6406961328BE01BCDAE5B12AB8",
+  "archive_bytes": 2493933,
+  "indexed_paths": 72,
+  "packet_sha256": "3B3F1C28280A8F098B9BEEE154FC008F24E5A554D6F0D08CF72BC21DD3426ED0",
+  "shared_observer_sha256": "CB3B219A9AD89C21AC72CA759145DEDF006A4B0A40BA63CAD0B6CD506074E732",
+  "source_result_sha256": "402C1F12ADEF0E04BBD2BCD95EF109BF87BF82BE2AE40384D514F0875C2A25D2",
+  "successor_result_sha256": "ACD460270CC4FD09F9E3ED4F47BFCD568A7BA2D68A63C9001BB3BF009BA37DB3",
+  "protected_save_sha256": "6849BB8C182E8850842FE6311FFACA8E6ADD2D2BCEBF3F08240BC0F0BE4857A6",
+  "successor_save_sha256": "587DB006A033D32BDD70236E72966783B2EAC1796071F3DA9707ED8ABACB5920",
+  "cold_reads": [
+    2,
+    2
+  ],
+  "preserved_at_upgrade": {
+    "active_progress": 0.30222222222222184,
+    "paid_level": 2,
+    "price_per_pack": 90,
+    "science_packs": 6,
+    "unit_energy": 3600,
+    "parked_progress": 0,
+    "queue": [
+      "recipe-prod-research_electric_shooting_speed-1"
+    ],
+    "foreign_owner": "laser-shooting-speed-8",
+    "foreign_level": 8,
+    "foreign_enabled": true,
+    "foreign_hidden": true,
+    "earned_electric": 0.1,
+    "earned_tesla": 0
+  },
+  "native_holder_transition": {
+    "technology": "zz-mir-native-credit-research_electric_shooting_speed-tesla-negative",
+    "force": "player",
+    "level": 2,
+    "by_script": true,
+    "modifier": -0.1
+  },
+  "paid_lab_completion": {
+    "source_level_per_pack": 60,
+    "successor_level_per_pack_observed": 89.99999999999982,
+    "successor_level_per_pack_expected": 90,
+    "electric": 0.2,
+    "tesla": 0.1,
+    "queue_empty": true
+  },
+  "prior_adverse": {
+    "archive": "gunmetal:/mnt/files/mir5-native/mir560-space-age-tesla-mask-r01/verified-mir560-space-age-tesla-mask-r01.zip",
+    "archive_sha256": "4ACDFC2199F8AB219D1AAF2A0D5DDCAE3EE9D2DFEBE787B842DA99187501873E",
+    "result": "The private callback rejected the expected native by-script holder completion during configuration. The next run restricted the observer to the one exact force, holder, phase and event while preserving all native payment, holder and conservation assertions. Both sides of the repeat used the corrected observer."
+  }
+}
