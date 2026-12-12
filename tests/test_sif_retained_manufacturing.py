@@ -6,6 +6,8 @@ from pathlib import Path
 import sys
 import unittest
 
+from generator_world import native_chain_world
+
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = json.loads((ROOT / "tests/fixtures/sif-retained-manufacturing/expectations.json").read_bytes())
 
@@ -128,7 +130,13 @@ class SIFRetainedManufacturingTests(unittest.TestCase):
         # The old source's important negative: this recipe produces processing
         # units too, but its paid processing-unit identity must not gain it.
         recipes["scrap-recycling"]["results"].append({"type": "item", "name": "processing-unit", "amount": 1})
-        return {"recipe": recipes, "technology": owners, "item": {
+        # Continuation admission reads all six explicitly named native
+        # namespaces before this independent SIF retained-owner contract.
+        # This is not a missing-chain opponent, so use the canonical complete
+        # F200 host scaffold and keep only SIF's five owners under test.
+        technologies = native_chain_world("f200")
+        technologies.update(owners)
+        return {"recipe": recipes, "technology": technologies, "item": {
             row["product"]: {"type": "item", "name": row["product"]} for row in EXPECTED["rows"]
         }}
 
@@ -336,17 +344,25 @@ class SIFRetainedManufacturingTests(unittest.TestCase):
         self.lua.execute('''
           local scans = {}
           for name, owner in pairs(raw.technology) do
-            local effects, id = owner.effects, name
-            owner.effects = setmetatable({}, {__ipairs=function()
-              scans[id] = (scans[id] or 0) + 1
-              return ipairs(effects)
-            end})
+            -- This assertion owns the SIF native-productivity owners. The
+            -- complete numbered-chain scaffold has its own continuation
+            -- observation contract and intentionally need not scan every
+            -- historical stage's effects.
+            if owner.foreign_field ~= nil then
+              local effects, id = owner.effects, name
+              owner.effects = setmetatable({}, {__ipairs=function()
+                scans[id] = (scans[id] or 0) + 1
+                return ipairs(effects)
+              end})
+            end
           end
           build(raw)
           local count = 0
-          for name in pairs(raw.technology) do
-            count = count + 1
-            assert(scans[name] == 1, "named native owner was rescanned or omitted: " .. name)
+          for name, owner in pairs(raw.technology) do
+            if owner.foreign_field ~= nil then
+              count = count + 1
+              assert(scans[name] == 1, "named native owner was rescanned or omitted: " .. name)
+            end
           end
           assert(count == 6)
         ''')

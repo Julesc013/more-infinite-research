@@ -2,6 +2,7 @@
 
 import argparse
 from copy import deepcopy
+from generator_world import complete_native_chain_subset
 import gzip
 import hashlib
 import json
@@ -61,6 +62,8 @@ class IroncladF210PipelineTests(unittest.TestCase):
 
     def stage_raw(self, raw, active_mods, target_id, startup=None, mutate=None):
         raw = deepcopy(raw)
+        if target_id == "f200":
+            complete_native_chain_subset(raw, target_id)
         if mutate is not None:
             mutate(raw)
         lua = self.lua(target_id)

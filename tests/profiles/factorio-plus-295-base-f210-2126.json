@@ -1,0 +1,34 @@
+{
+  "mods": [
+    {
+      "name": "base",
+      "version": "2.1.26",
+      "enabled": true
+    },
+    {
+      "name": "factorioplus",
+      "version": "2.9.5",
+      "enabled": true
+    },
+    {
+      "name": "birdengineer",
+      "version": "1.0.2",
+      "enabled": true
+    },
+    {
+      "name": "koboldengineer",
+      "version": "1.0.2",
+      "enabled": true
+    }
+  ],
+  "settings_mode": "Defaults",
+  "engine": {
+    "version": "2.1.26",
+    "sha256": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D"
+  },
+  "archive_sha256": {
+    "factorioplus_2.9.5.zip": "5A456F351ADABE9FD926685EE1E08569857D45B28E73BCE157325E03C65B12C7",
+    "birdengineer_1.0.2.zip": "8A6C94418E402174BB2F10A5FCF0F1731E99FBB8D083EB807C83164842861E34",
+    "koboldengineer_1.0.2.zip": "B1C5F0ED6D1A156D55A1EF28917F7ACA0676DFD65FD1B6AB94B5203EC2D7A5F3"
+  }
+}

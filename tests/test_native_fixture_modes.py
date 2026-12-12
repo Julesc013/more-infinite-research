@@ -166,10 +166,14 @@ foreach($variable in ('LD_PRELOAD','MALLOC_CONF','GLIBC_TUNABLES')){
         self.assertIn("start_ticks=[int64]$identity.Value.start_ticks", session)
         helper = (ROOT / "tools/lib/validation/LinuxLibraryServerAllocator.ps1").read_text()
         self.assertIn("$taskset='/usr/bin/taskset'", helper)
-        self.assertIn("Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id", helper)
+        self.assertIn("Read-MIRLinuxOwnedProcessStat -ProcessId $Process.Id -IncludeParentProcessId", helper)
+        self.assertIn("Get-MIRLinuxLibraryServerAllocatorOwnerIdentity", helper)
+        self.assertIn("$ownerProcessId=$PID", helper)
+        self.assertIn("Read-MIRLinuxLibraryServerAllocatorExecutableTarget -ProcessId ([int]$owner.pid)", helper)
+        self.assertIn("$identity.parent_pid-ne$owner.pid", helper)
         self.assertIn("start_ticks=[int64]$initial.start_ticks", helper)
 
-    def test_allocator_postexec_retries_only_transient_proc_exe_with_same_owned_identity(self):
+    def test_allocator_postexec_accepts_only_exact_owned_preexec_then_taskset_or_engine(self):
         # Host double of the narrow post-exec readback only. It uses a real
         # harmless current process, but no taskset/Factorio/native fixture.
         script = r"""
@@ -179,40 +183,91 @@ function Reject([scriptblock]$Action,[string]$Expected){
   $caught=$null;try{&$Action|Out-Null}catch{$caught=$_.Exception.Message}
   if($caught-ne$Expected){throw "unexpected adverse result: $caught"}
 }
-$script:process=[Diagnostics.Process]::GetCurrentProcess();$script:statCalls=0;$script:driftAt=0;$script:targets=@();$script:targetIndex=0;$script:expired=$false
+$script:process=[Diagnostics.Process]::GetCurrentProcess();$script:childStatCalls=0;$script:driftAt=0;$script:targets=@();$script:targetIndex=0;$script:expired=$false
+$script:ownerPid=424242;$script:ownerStart=666;$script:childParent=$script:ownerPid;$script:ownerImage=$null
 function Get-MIRLinuxLibraryServerAllocatorPreExecLaunch {
   param($Descriptor,[string]$Actor)
   [ordered]@{path='/usr/bin/taskset';arguments=@('-c','0-7')}
 }
+function Get-MIRLinuxLibraryServerAllocatorOwnerIdentity {
+  [ordered]@{pid=$script:ownerPid;start_ticks=[long]$script:ownerStart}
+}
+function Assert-MIRLinuxLibraryServerAllocatorSameOwnerIdentity {
+  param($Expected)
+  if($Expected.pid-ne$script:ownerPid-or$Expected.start_ticks-ne$script:ownerStart){throw '[mir5-linux-library-server-allocator-taskset-exec-identity]'}
+  [ordered]@{pid=$script:ownerPid;start_ticks=[long]$script:ownerStart}
+}
 function Read-MIRLinuxOwnedProcessStat {
-  param([int]$ProcessId)
-  $script:statCalls++
-  [pscustomobject]@{pid=$ProcessId;state='R';start_ticks=[long]$(if($script:driftAt-ne0-and$script:statCalls-ge$script:driftAt){778}else{777})}
+  param([int]$ProcessId,[switch]$IncludeParentProcessId)
+  if($ProcessId-eq$script:ownerPid){return [pscustomobject]@{pid=$ProcessId;state='R';parent_pid=1L;start_ticks=[long]$script:ownerStart}}
+  $script:childStatCalls++
+  [pscustomobject]@{pid=$ProcessId;state='R';parent_pid=[long]$script:childParent;start_ticks=[long]$(if($script:driftAt-ne0-and$script:childStatCalls-ge$script:driftAt){778}else{777})}
 }
 function Read-MIRLinuxLibraryServerAllocatorExecutableTarget {
   param([int]$ProcessId)
+  if($ProcessId-eq$script:ownerPid){return [pscustomobject]@{status='observed';target=$script:ownerImage}}
   $value=$script:targets[[Math]::Min($script:targetIndex,$script:targets.Count-1)];$script:targetIndex++
   if($value-ceq'unavailable'){return [pscustomobject]@{status='unavailable';reason='io'}}
   if($value-ceq'permission'){throw [UnauthorizedAccessException]::new('denied')}
   return [pscustomobject]@{status='observed';target=$value}
 }
 function Get-MIRLinuxLibraryServerAllocatorPostExecDeadline {if($script:expired){[DateTime]::UtcNow.AddMilliseconds(-1)}else{[DateTime]::UtcNow.AddSeconds(1)}}
-$engine=(Get-Item -LiteralPath (Join-Path $PSHOME $(if($IsWindows){'pwsh.exe'}else{'pwsh'}))).FullName
+$script:ownerImage=(Get-Item -LiteralPath (Join-Path $PSHOME $(if($IsWindows){'pwsh.exe'}else{'pwsh'}))).FullName
+$engine=(Get-Item -LiteralPath (Join-Path $PSHOME 'System.Management.Automation.dll')).FullName
 $descriptor=[ordered]@{path='/usr/lib/x86_64-linux-gnu/libjemalloc.so.2';sha256='51952FFE97354B56197C9B765582023D435CFBE1930B0C03B778BDB5FAA1FFF5';bytes=843416L;scope='all-six'}
-$script:targets=@('unavailable','/usr/bin/taskset',$engine);$script:targetIndex=0;$script:statCalls=0;$script:driftAt=0;$script:expired=$false
+$script:targets=@($script:ownerImage,'/usr/bin/taskset',$engine);$script:targetIndex=0;$script:childStatCalls=0;$script:childParent=$script:ownerPid;$script:driftAt=0;$script:expired=$false
 $receipt=Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine
-if($receipt.pid-ne$script:process.Id-or$receipt.start_ticks-ne777-or$receipt.executable-cne$engine-or$receipt.cpu_mask-cne'0-7'-or$receipt.exe_read_attempts-ne3-or$receipt.exe_unavailable_count-ne1-or$receipt.exe_read_attempts-le0-or$receipt.exe_unavailable_count-gt$receipt.exe_read_attempts){throw 'transient exe transition readback differs'}
-$script:targets=@('/bin/sh');$script:targetIndex=0;$script:statCalls=0;$script:driftAt=0
-Reject {Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine} '[mir5-linux-library-server-allocator-taskset-exec-target] /bin/sh'
-$script:targets=@($engine);$script:targetIndex=0;$script:statCalls=0;$script:driftAt=2
+if($receipt.pid-ne$script:process.Id-or$receipt.start_ticks-ne777-or$receipt.executable-cne$engine-or$receipt.cpu_mask-cne'0-7'-or$receipt.exe_read_attempts-ne3-or$receipt.exe_unavailable_count-ne0){throw 'owned pre-exec then taskset readback differs'}
+$script:targets=@('/usr/bin/taskset',$engine);$script:targetIndex=0;$script:childStatCalls=0;$script:childParent=$script:ownerPid;$script:driftAt=0
+$skipReceipt=Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine
+if($skipReceipt.exe_read_attempts-ne2-or$skipReceipt.exe_unavailable_count-ne0){throw 'taskset skip readback differs'}
+$script:targets=@($engine);$script:targetIndex=0;$script:childStatCalls=0;$script:childParent=$script:ownerPid;$script:driftAt=0
+$engineReceipt=Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine
+if($engineReceipt.exe_read_attempts-ne1){throw 'engine skip readback differs'}
+$script:ownerPid=$script:process.Id;$script:targets=@($engine);$script:targetIndex=0;$script:childStatCalls=0;$script:childParent=$script:ownerPid;$script:driftAt=0
 Reject {Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine} '[mir5-linux-library-server-allocator-taskset-exec-identity]'
-$script:targets=@('unavailable');$script:targetIndex=0;$script:statCalls=0;$script:driftAt=0;$script:expired=$true
+$script:ownerPid=424242
+$script:targets=@('/bin/sh');$script:targetIndex=0;$script:childStatCalls=0;$script:childParent=$script:ownerPid;$script:driftAt=0
+Reject {Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine} '[mir5-linux-library-server-allocator-taskset-exec-target] /bin/sh'
+$script:targets=@($script:ownerImage);$script:targetIndex=0;$script:childStatCalls=0;$script:childParent=424243;$script:driftAt=0
+Reject {Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine} '[mir5-linux-library-server-allocator-taskset-exec-identity]'
+$script:targets=@('/usr/bin/taskset',$script:ownerImage);$script:targetIndex=0;$script:childStatCalls=0;$script:childParent=$script:ownerPid;$script:driftAt=0
+Reject {Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine} ('[mir5-linux-library-server-allocator-taskset-exec-reversal] '+$script:ownerImage)
+$script:targets=@($engine);$script:targetIndex=0;$script:childStatCalls=0;$script:childParent=$script:ownerPid;$script:driftAt=2
+Reject {Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine} '[mir5-linux-library-server-allocator-taskset-exec-identity]'
+$script:targets=@('unavailable');$script:targetIndex=0;$script:childStatCalls=0;$script:childParent=$script:ownerPid;$script:driftAt=0;$script:expired=$true
 Reject {Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine} '[mir5-linux-library-server-allocator-taskset-exec-timeout] attempts=1 unavailable=1 last=io'
-$script:targets=@('permission');$script:targetIndex=0;$script:statCalls=0;$script:driftAt=0;$script:expired=$false
+$script:targets=@('permission');$script:targetIndex=0;$script:childStatCalls=0;$script:childParent=$script:ownerPid;$script:driftAt=0;$script:expired=$false
 Reject {Assert-MIRLinuxLibraryServerAllocatorPostExecIdentity -Descriptor $descriptor -Actor client-initial-de -Process $script:process -Engine $engine} 'denied'
 """
         result = subprocess.run(["pwsh", "-NoProfile", "-Command", script], cwd=ROOT,
                                 env=dict(os.environ, MIR_TEST_ALLOCATOR_HELPER=str(ROOT / "tools/lib/validation/LinuxLibraryServerAllocator.ps1")),
+                                text=True, capture_output=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def test_allocator_parent_projection_is_opt_in_and_rejects_unusable_proc_parent(self):
+        # The normal sampler receipt deliberately retains its existing shape;
+        # only the allocator asks the shared procfs reader for a direct parent.
+        script = r"""
+$ErrorActionPreference='Stop';Set-StrictMode -Version Latest
+. $env:MIR_TEST_OWNED_PROCESS_SAMPLER
+function Reject([scriptblock]$Action){
+  try{&$Action|Out-Null}catch{return}
+  throw 'expected proc parent rejection'
+}
+$fields=@('S','432')+@(1..17|ForEach-Object{'0'})+@('777')
+$text='234 (owned task) '+($fields-join' ')
+$ordinary=ConvertFrom-MIRLinuxOwnedProcessStat -Text $text -ProcessId 234
+if($ordinary.PSObject.Properties.Name-ccontains'parent_pid'){throw 'ordinary proc projection gained parent'}
+$withParent=ConvertFrom-MIRLinuxOwnedProcessStat -Text $text -ProcessId 234 -IncludeParentProcessId
+if($withParent.pid-ne234-or$withParent.state-cne'S'-or$withParent.parent_pid-ne432-or$withParent.start_ticks-ne777){throw 'parent proc projection differs'}
+foreach($parent in @('0','bad')){
+  $bad=@('S',$parent)+@(1..17|ForEach-Object{'0'})+@('777')
+  Reject {ConvertFrom-MIRLinuxOwnedProcessStat -Text ('234 (owned task) '+($bad-join' ')) -ProcessId 234 -IncludeParentProcessId}
+}
+"""
+        result = subprocess.run(["pwsh", "-NoProfile", "-Command", script], cwd=ROOT,
+                                env=dict(os.environ, MIR_TEST_OWNED_PROCESS_SAMPLER=str(ROOT / "tools/lib/validation/OwnedProcessMemorySampler.ps1")),
                                 text=True, capture_output=True)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
@@ -360,20 +415,26 @@ if($summary.completed.Count-ne1-or$pids.Count-ne1){throw 'adverse attempt change
         add("repair-stress", "4.7.21002", "0.1.1")
         add("repair-stress", "5.0.21059", "0.2.5")
         add("repair-stress", "5.0.21059", "0.2.4", accepted=False)
+        add("repair-stress", "5.0.21060", "0.2.6")
+        add("repair-stress", "5.0.21060", "0.2.5", accepted=False)
         add("repair-stress", "5.0.21057", "0.2.5", accepted=False)
         add("repair-stress", "4.7.21002", "0.1.1", active=None, accepted=False)
         for tier in (1, 32, 128):
             add("agriculture-scale", "4.7.21002", "0.1.6", arm="0.1.1", tier=tier)
             add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.5", tier=tier)
+            add("agriculture-scale", "4.7.21002", "0.1.7", arm="0.1.1", tier=tier)
+            add("agriculture-scale", "5.0.21060", "0.1.7", arm="0.1.6", tier=tier)
+            add("agriculture-scale", "5.0.21060", "0.1.6", arm="0.1.6", tier=tier, accepted=False)
             add("agriculture-scale", "4.7.21002", "0.1.6", arm="0.1.0", tier=tier, accepted=False)
             add("agriculture-scale", "5.0.21059", "0.1.5", arm="0.1.5", tier=tier, accepted=False)
+            add("agriculture-scale", "5.0.21060", "0.1.7", arm="0.1.5", tier=tier, accepted=False)
         add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.4", tier=1, accepted=False)
         add("agriculture-scale", "4.7.21002", "0.1.5", arm="0.1.1", tier=1, accepted=False)
         add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.5", tier=1, active=None, accepted=False)
         add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.5", tier=2, accepted=False)
         add("agriculture-scale", "5.0.21059", "0.1.6", arm="0.1.5", tier=1, accepted=False)
         cases[-1]["rows"] = [r for r in cases[-1]["rows"] if not r["name"].endswith("-paired")]
-        self.assertEqual(42, len(cases))
+        self.assertEqual(56, len(cases))
         script = r'''
 $ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
 $tokens=$null; $errors=$null

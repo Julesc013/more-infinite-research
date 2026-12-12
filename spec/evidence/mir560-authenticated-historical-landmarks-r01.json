@@ -1,0 +1,360 @@
+{
+  "schema": 1,
+  "kind": "MIR560AuthenticatedHistoricalLandmarksV1",
+  "date": "2026-12-12",
+  "candidate_source_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "player_source_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "execution_commit": "d32274bcfca7e6815527145da2120e6245971011",
+  "candidate_inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "status": "passed-for-three-named-fixture-free-historical-routes",
+  "actual_native_processes": 9,
+  "independent_cold_reloads": 6,
+  "limits": "Covers the three named protected predecessor routes and exact frozen successor only. The MIR1 restage and F100/F110 laser rename have separate records.",
+  "routes": [
+    {
+      "route": "mir2",
+      "request": "mir560-landmark-mir2-2511-base-hop-jules-r01",
+      "packet_sha256": "28D17CA253AB9ED4C6414D3215440146B26189BD64FC357DC9C220450A699D7F",
+      "terminal_sha256": "F02E61420898575F54E8EC9867CA1E4FD62A69A1BEB6D6C08F1BB735B3428B2D",
+      "native_result_sha256": "892CDBF1EC90F464126605DA97877E5250E17D365BF01C8C1AB579CC8A006669",
+      "native_result_archive_member": "native/data/paid-successor/2.5.11-result.json",
+      "engine": {
+        "path": "/home/shared/Programs/Factorio/versions/2.1.26-headless-x64/factorio/bin/x64/factorio",
+        "sha256": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
+        "bytes": 294997788
+      },
+      "protected_source": {
+        "path": "/mnt/files/mir5-native/mir5-landmark-modern-f200-fixture-free-r01/protected-2.5.11-fixture-free.zip",
+        "sha256": "EB16C35C32264D286D9A1859C7C32C2FC23E5C93030EF7A3DEF60B5BA39664D7",
+        "bytes": 810827
+      },
+      "frozen_candidate": {
+        "path": "/mnt/files/mir5-native/mir560-candidate-freeze-r01/frozen/more-infinite-research_5.0.21060.zip",
+        "sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
+        "bytes": 1450051
+      },
+      "successor": {
+        "bytes": 818218,
+        "sha256": "313F7547F2F5EACAF35BBC456E286D8709A8DD4DFBAE64DF6B4B412035D143B2",
+        "path": "/home/jules/.local/state/mir/native-dispatch-results/mir560-landmark-mir2-2511-base-hop-jules-r01/data/paid-successor/write-data/saves/mir5-native-complete.zip"
+      },
+      "observed_native_processes": 3,
+      "cold_count": 2,
+      "before_fields": [
+        "expected_base",
+        "expected_mir",
+        "mods_source",
+        "active_mods",
+        "fixture_free_selection",
+        "tick",
+        "tick_paused",
+        "player",
+        "parked",
+        "startup",
+        "worker_frames",
+        "labs"
+      ],
+      "after_fields": [
+        "expected_base",
+        "expected_mir",
+        "mods_source",
+        "active_mods",
+        "fixture_free_selection",
+        "tick",
+        "tick_paused",
+        "player",
+        "parked",
+        "startup",
+        "worker_frames",
+        "labs"
+      ],
+      "payment": {
+        "complete": true,
+        "paused": true,
+        "current": "recipe-prod-research_character_mining_speed-1",
+        "progress": 0
+      },
+      "seal": {
+        "path": "/mnt/files/mir5-native/mir560-landmark-mir2-2511-base-hop-jules-r01/verified-mir560-landmark-mir2-2511-base-hop-jules-r01.zip",
+        "sha256": "ACBAE37FA72921D868FDB5F5175A641A58DB601276555F6EBF406E0BA6702D43",
+        "bytes": 2085638,
+        "indexed_original_files": 94
+      },
+      "science": {
+        "automation-science-pack": {
+          "initial_slot": {
+            "slot": 1,
+            "name": "automation-science-pack",
+            "count": 32,
+            "durability_available": false,
+            "durability": false,
+            "unit_durability_available": false,
+            "unit_durability": false,
+            "quality": "normal"
+          },
+          "whole_consumed": 10,
+          "final_slot": {
+            "slot": 1,
+            "name": "automation-science-pack",
+            "count": 22,
+            "durability_available": false,
+            "durability": false,
+            "unit_durability_available": false,
+            "unit_durability": false,
+            "quality": "normal"
+          },
+          "fractionally_verified": false,
+          "equivalent": null
+        },
+        "logistic-science-pack": {
+          "initial_slot": {
+            "slot": 2,
+            "name": "logistic-science-pack",
+            "count": 32,
+            "durability_available": false,
+            "durability": false,
+            "unit_durability_available": false,
+            "unit_durability": false,
+            "quality": "normal"
+          },
+          "whole_consumed": 10,
+          "final_slot": {
+            "slot": 2,
+            "name": "logistic-science-pack",
+            "count": 22,
+            "durability_available": false,
+            "durability": false,
+            "unit_durability_available": false,
+            "unit_durability": false,
+            "quality": "normal"
+          },
+          "fractionally_verified": false,
+          "equivalent": null
+        },
+        "chemical-science-pack": {
+          "initial_slot": {
+            "slot": 4,
+            "name": "chemical-science-pack",
+            "count": 32,
+            "durability_available": false,
+            "durability": false,
+            "unit_durability_available": false,
+            "unit_durability": false,
+            "quality": "normal"
+          },
+          "whole_consumed": 10,
+          "final_slot": {
+            "slot": 4,
+            "name": "chemical-science-pack",
+            "count": 22,
+            "durability_available": false,
+            "durability": false,
+            "unit_durability_available": false,
+            "unit_durability": false,
+            "quality": "normal"
+          },
+          "fractionally_verified": false,
+          "equivalent": null
+        },
+        "production-science-pack": {
+          "initial_slot": {
+            "slot": 5,
+            "name": "production-science-pack",
+            "count": 32,
+            "durability_available": false,
+            "durability": false,
+            "unit_durability_available": false,
+            "unit_durability": false,
+            "quality": "normal"
+          },
+          "whole_consumed": 10,
+          "final_slot": {
+            "slot": 5,
+            "name": "production-science-pack",
+            "count": 22,
+            "durability_available": false,
+            "durability": false,
+            "unit_durability_available": false,
+            "unit_durability": false,
+            "quality": "normal"
+          },
+          "fractionally_verified": false,
+          "equivalent": null
+        }
+      }
+    },
+    {
+      "route": "space-age",
+      "request": "mir560-official-sa-473-paid-successor-jules-r01",
+      "packet_sha256": "DFB74383BE95A04F3127B24B8344170BA013884C0951258E7E43391BC8352A0F",
+      "terminal_sha256": "89B816DA569BA355345A121338F8BF6845565D18CC1BC021CA76509AC01D4F7F",
+      "native_result_sha256": "1044B3219EFB4439C9000021DCD44967F900B79D958E5345E096C33B11C8389C",
+      "native_result_archive_member": "native/result.json",
+      "engine": {
+        "path": "/home/shared/Programs/Factorio/versions/2.1.26-headless-x64/factorio/bin/x64/factorio",
+        "sha256": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
+        "bytes": 294997788
+      },
+      "protected_source": {
+        "path": "/mnt/files/mir5-native/mir3-space-age-landmark-473-intermediate-r03/protected-intermediate.zip",
+        "sha256": "AF17C97767B9302EE7310916B546950FF9F1757EF4E46005067D0F4118690CFC",
+        "bytes": 860473
+      },
+      "frozen_candidate": {
+        "path": "/mnt/files/mir5-native/mir560-candidate-freeze-r01/frozen/more-infinite-research_5.0.21060.zip",
+        "sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
+        "bytes": 1450051
+      },
+      "successor": {
+        "bytes": 867325,
+        "path": "/home/jules/.local/state/mir/native-dispatch-results/mir560-official-sa-473-paid-successor-jules-r01/data/paid-successor/write-data/saves/mir560-official-sa-paid-successor.zip",
+        "sha256": "3677700DA045803E5A537B02243BDF6C2152E1A217F0309EE5F1CA93E37A330A"
+      },
+      "observed_native_processes": 3,
+      "cold_count": 2,
+      "before_fields": [
+        "kind",
+        "tick",
+        "player",
+        "foreign",
+        "source_lab",
+        "force_roster",
+        "active_mods",
+        "startup",
+        "all_forces"
+      ],
+      "after_fields": [
+        "kind",
+        "tick",
+        "player",
+        "foreign",
+        "source_lab",
+        "force_roster",
+        "active_mods",
+        "startup",
+        "all_forces"
+      ],
+      "payment": {
+        "holder": "recipe-prod-research_iron-1",
+        "due": 16000,
+        "accepted_each": 0,
+        "complete": true,
+        "paused": true,
+        "level": 3,
+        "next_price": 32000,
+        "current": "stone-wall",
+        "ordered": [
+          "stone-wall"
+        ],
+        "progress": 0,
+        "iron_plate_bonus": 0.2,
+        "casting_iron_bonus": 0.2
+      },
+      "seal": {
+        "path": "/mnt/files/mir5-native/mir560-official-sa-473-paid-successor-jules-r01/verified-mir560-official-sa-473-paid-successor-jules-r01.zip",
+        "sha256": "4588D6524E637FCFB5C96C12E475F62ED9A6DC44A36E3D749EF832852A476886",
+        "bytes": 2278461,
+        "indexed_original_files": 95
+      },
+      "due": 16000,
+      "remaining_due": 9280,
+      "accepted_each": 9280,
+      "before_score": {
+        "status": "passed",
+        "phase": "intermediate",
+        "force_count": 4,
+        "startup_count": 889,
+        "all_five_paid_families_uninvested": true,
+        "removed_startup": [],
+        "added_startup": []
+      },
+      "after_score": {
+        "status": "passed",
+        "phase": "paid",
+        "force_count": 4,
+        "startup_count": 889,
+        "all_five_paid_families_uninvested": true,
+        "removed_startup": [],
+        "added_startup": []
+      }
+    },
+    {
+      "route": "paid-mask",
+      "request": "mir560-landmark-paid-mask-jules-r01",
+      "packet_sha256": "3357167F885A45020B97A6CB3B783753ECA770865C6572EC2B9271D914AAB8DA",
+      "terminal_sha256": "F02AD60C3BAA9A2F8654DFEE4203643F54FE7307B9AEEF697E22E2CE3F09EEA5",
+      "native_result_sha256": "2DDB344D23ED7FAEBC228AB37ECFDC834D7B702FD4004DF24851B286B05143EF",
+      "native_result_archive_member": "native/result.json",
+      "engine": {
+        "path": "/home/shared/Programs/Factorio/versions/2.1.26-headless-x64/factorio/bin/x64/factorio",
+        "sha256": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
+        "bytes": 294997788
+      },
+      "protected_source": {
+        "path": "/home/shared/Projects/Factorio/MIR/.task-builds/published473-paid-source-ddf8259f-r02/build/qualification/published473-paid-source-gunmetal-r03/custody-execute/protected/source.zip",
+        "sha256": "4354251431E4A495DACF6DA44207A5ECAE2F1D5A29FFD2A990415ACC98CD2413",
+        "bytes": 848333
+      },
+      "frozen_candidate": {
+        "path": "/mnt/files/mir5-native/mir560-candidate-freeze-r01/frozen/more-infinite-research_5.0.21060.zip",
+        "sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
+        "bytes": 1450051
+      },
+      "successor": {
+        "path": "/home/jules/.local/state/mir/native-dispatch-results/mir560-landmark-paid-mask-jules-r01/data/paid-successor/write-data/saves/mir5-paid-mask-complete.zip",
+        "sha256": "516169AE15831780E9CEA36DE5704DD6E344526518A1255BBAD0B002FC6DE2EF",
+        "bytes": 855254
+      },
+      "observed_native_processes": 3,
+      "cold_count": 2,
+      "before_fields": [
+        "kind",
+        "schema",
+        "read_only",
+        "expected",
+        "selection",
+        "tick",
+        "active",
+        "parked",
+        "force_roster",
+        "labs",
+        "startup"
+      ],
+      "after_fields": [
+        "kind",
+        "schema",
+        "read_only",
+        "expected",
+        "selection",
+        "tick",
+        "active",
+        "parked",
+        "force_roster",
+        "labs",
+        "startup"
+      ],
+      "payment": {
+        "holder": "recipe-prod-research_steel-1",
+        "due": 16000,
+        "accepted_each": 0,
+        "complete": true,
+        "paused": true,
+        "level": 3,
+        "next_price": 32000,
+        "current": "recipe-prod-research_steel-1",
+        "ordered": [
+          "recipe-prod-research_steel-1"
+        ],
+        "progress": 0
+      },
+      "seal": {
+        "path": "/mnt/files/mir5-native/mir560-landmark-paid-mask-jules-r01/verified-mir560-landmark-paid-mask-jules-r01.zip",
+        "sha256": "133606BEF70BA8B506C3B3BCCA6BC13AA0BAA6D0FAA5241C84BEC6EC2E454DC0",
+        "bytes": 2597245,
+        "indexed_original_files": 53
+      },
+      "due": 16000,
+      "accepted_each": 16000
+    }
+  ]
+}

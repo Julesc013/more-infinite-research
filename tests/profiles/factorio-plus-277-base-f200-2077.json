@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "kind": "mir-factorio-plus-provider-startup",
+  "target": "f200",
+  "factorio_line": "2.0",
+  "engine": {
+    "version": "2.0.77",
+    "sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3"
+  },
+  "settings_mode": "Defaults",
+  "mods": [
+    {"name": "base", "version": "2.0.77", "enabled": true},
+    {"name": "factorioplus", "version": "2.7.7", "enabled": true}
+  ],
+  "archive_sha256": {
+    "factorioplus_2.7.7.zip": "BB64164466ED51B1D852F97047FA3AEF8FCB40B7E33688CDE46B24F957007C8B"
+  },
+  "scope": "Provider-only Base startup input. MIR is deliberately omitted: the runner supplies one separately hash-pinned candidate archive. This profile does not represent the reporter's unknown selection or a completed save qualification."
+}

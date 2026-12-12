@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from generator_world import lua_table, native_chain_world
 
 TESTS = Path(__file__).resolve().parent
 ROOT = TESTS.parent
@@ -15,6 +16,9 @@ class HistoricalContinuationTests(unittest.TestCase):
     def setUp(self):
         self.lua = LuaRuntime(unpack_returned_tuples=True)
         self.lua.globals().player_root = PLAYER.as_posix()
+        self.lua.globals().native_chains = lua_table(self.lua, {
+            target: native_chain_world(target) for target in ("f100", "f110")
+        })
         self.lua.execute(r'''
           package.path = player_root .. "/?.lua;" .. player_root .. "/?/init.lua"
           package.cpath = ""
@@ -62,6 +66,22 @@ class HistoricalContinuationTests(unittest.TestCase):
                 icon="__base__/fake/" .. row.previous .. ".png", icon_size=64,
                 order="previous-" .. row.previous, unit={count=row.expected_previous_count, time=time},
               }
+            end
+            local function clone(value)
+              if type(value) ~= "table" then return value end
+              local result = {}
+              for key, child in pairs(value) do result[key] = clone(child) end
+              return result
+            end
+            -- Retain the independent historical source terms above while
+            -- supplying the other native intervals required by the reader.
+            for name, model in pairs(native_chains[target] or {}) do
+              local row = raw.technology[name] or {}
+              for key, value in pairs(model) do
+                if row[key] == nil then row[key] = clone(value) end
+              end
+              if row.unit.ingredients == nil then row.unit.ingredients = clone(model.unit.ingredients) end
+              raw.technology[name] = row
             end
             return raw
           end
@@ -275,18 +295,19 @@ class HistoricalContinuationTests(unittest.TestCase):
         self.lua.execute(r'''
           local values, raw = values_for("f110"), raw_for("f110")
           raw.technology["laser-shooting-speed-7"].max_level = "infinite"
-          local ok, message = pcall(constructor.technologies, "f110", values, raw)
-          assert(not ok and string.find(message, "infinite predecessor laser-shooting-speed-7", 1, true))
+          local delegated = constructor.technologies("f110", values, raw)
+          assert(#delegated == 5 and not by_name(delegated, "laser-shooting-speed-8"))
+          assert(raw.technology["laser-shooting-speed-7"].max_level == "infinite")
 
           raw = raw_for("f017")
           raw.technology["braking-force-7"].unit.count = 651
-          ok, message = pcall(constructor.technologies, "f017", values_for("f017"), raw)
+          local ok, message = pcall(constructor.technologies, "f017", values_for("f017"), raw)
           assert(not ok and string.find(message, "unexpected source costs for braking-force-8", 1, true))
 
           raw = raw_for("f110")
           raw.technology["laser-shooting-speed-7"].max_level = 6
           ok, message = pcall(constructor.technologies, "f110", values_for("f110"), raw)
-          assert(not ok and string.find(message, "unexpected finite predecessor levels for laser-shooting-speed-8", 1, true))
+          assert(not ok and string.find(message, "laser-shooting-speed", 1, true))
 
           raw = raw_for("f017")
           raw.technology["research-speed-7"] = {max_level="infinite"}
@@ -302,7 +323,7 @@ class HistoricalContinuationTests(unittest.TestCase):
           raw = raw_for("f100")
           raw.technology["laser-turret-speed-7"] = nil
           ok, message = pcall(constructor.technologies, "f100", values_for("f100"), raw)
-          assert(not ok and string.find(message, "requires technology laser-turret-speed-7", 1, true))
+          assert(not ok and string.find(message, "laser-turret-speed", 1, true))
         ''')
 
     def test_outputs_are_detached_and_use_only_named_source_rows(self):

@@ -5,6 +5,7 @@ import sys
 import unittest
 from lua_table_values import from_lua as _plain, to_lua as _lua_value
 from worker_storage_recovery_fixture import expected_private_worker_row, expected_provider_credit_row
+from generator_world import native_chain_world
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -14,6 +15,7 @@ class ModulePermissionsActivationTests(unittest.TestCase):
         self.lua = LuaRuntime(unpack_returned_tuples=True)
         self.lua.globals().player_root = (ROOT / "source").as_posix()
         self.lua.globals().final_fixes = (ROOT / "source/data-final-fixes.lua").as_posix()
+        self.lua.globals().native_chains = _lua_value(self.lua, native_chain_world("f210"))
         self.lua.execute(r"""
           package.path = player_root .. "/?.lua;" .. player_root .. "/?/init.lua"
           package.cpath = ""
@@ -63,6 +65,20 @@ class ModulePermissionsActivationTests(unittest.TestCase):
             end
             for _, name in ipairs({"automation", "logistic", "chemical", "production", "military", "utility"}) do
               packs[name .. "-science-pack"] = {}; add_technology(name .. "-science-pack")
+            end
+            -- This narrow permissions world is a positive data-stage path,
+            -- not a continuation-missing adverse. Supply the complete named
+            -- native chain scaffold required by the shared preflight.
+            local function copy(value)
+              if type(value) ~= "table" then return value end
+              local result = {}
+              for key, child in pairs(value) do result[key] = copy(child) end
+              return result
+            end
+            for name, row in pairs(native_chains) do
+              if technologies[name] == nil or next(technologies[name]) == nil then
+                technologies[name] = copy(row)
+              end
             end
             local lab = {module_slots = 1, foreign = "receiver",
               allowed_effects = {"speed"}, allowed_module_categories = {"narrow"}}

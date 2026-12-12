@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "kind": "MIR560PreparedProviderRoundtripNativeV1",
+  "date": "2026-12-12",
+  "execution_commit": "1a88d429d0e3fe763861185b4bbd6abb1ed75b6c",
+  "source_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "player_archive_sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
+  "engine": "2.1.25",
+  "provider": "factorioplus 2.12.6",
+  "private_actor_version": "0.1.4",
+  "private_actor_archive_sha256": "ABFBD3AB0508A5923E98C1493948BB19D43F18385A5EEE77192948C9C59C7EA8",
+  "packet_sha256": "D4BB0ED3ACE50DA343ECC5A67EEF2BA11AC24F3F2AFC9B13F39DA90DBDB8C527",
+  "stages": [
+    {"route": "source", "status": "passed", "result_sha256": "BE8F46F6650F2D4225F6C9E49FBDE3D071BD2D57221F306741344C6BF9F5F46B", "prepared_save_sha256": "C683497DB01FE14F19180280F6F2219C323813EC44E35BC25DF0018FBF1794DE", "cold_reloads": 2},
+    {"route": "added", "status": "passed", "result_sha256": "452A072E3261B348D9C5C98345D687DC304E71CAB2449202D96B9D58A646BF92", "prepared_save_sha256": "D6B01F1E37339013296935FE732AA25934BE66D7C569521B5C6F861A4D57D082", "cold_reloads": 2},
+    {"route": "removed", "status": "passed", "result_sha256": "D887CFDF03D5760B2C55E98B5467695D0AFE6C9B1A28E50FD26E72F1463CF082", "prepared_save_sha256": "B503E72996042519E8EAE66E60771EC1178AAB250515C97E30633BF2F5EE6AF7", "cold_reloads": 2},
+    {"route": "return", "status": "passed", "result_sha256": "FF5B6C9CC430C06D88F77D285C1623DEEDDE562772C30833DF0CFF8E8EF4D40D", "cold_reloads": 2}
+  ],
+  "retained_semantic_frame": {
+    "unrelated_level": 2,
+    "unrelated_next_price": 16,
+    "unrelated_paid_units": 4.0166666666667,
+    "research_queue": ["recipe-prod-research_character_mining_speed-1", "recipe-prod-research_character_crafting_speed-1"],
+    "foreign_disabled": true,
+    "foreign_hidden": true,
+    "foreign_saved_progress": 0.27,
+    "foreign_queue_progress": 0.42,
+    "two_native_science_receipts_each_consumed": 12.016666666667,
+    "initial_abandonment_force_index": 0,
+    "added_and_retained_abandonment_force_index": 5,
+    "all_affected_weapon_rows_uninvested": true,
+    "all_authentic_preparation_commands_completed": true
+  },
+  "seal": {"path": "/mnt/files/mir5-native/mir560-provider-roundtrip-r10/verified-mir560-provider-roundtrip-r10.zip", "sha256": "2814E37593B0E34F9E2405B64576FA3BABEED6226B2D6D891283BE728D8F2011", "bytes": 4604655, "indexed_original_files": 291, "distinct_archived_bodies": 143, "canonical_references": 2, "terminal_sha256": "EF31C2C28E02CB7EEAF5B062F41F45982EA5E7DB51C52A69ACD512716514CA4E", "owner_sha256": "DEF8C3796741DEB427E7B481BDC8278E4209F055128B13B2FB1A801EABCBD8B2"},
+  "logical_scratch_retired": 11902101,
+  "observed_free_bytes_delta": {"home": 1609728, "evidence_volume": 58327040},
+  "native_roundtrip_qualified": true,
+  "scope": "Prepared owner transitions only for the observed uninvested affected chain, including the actual provider-created pristine force. The separate paid opposition remains a required refusal. No arbitrary existing invested-chain conversion claim."
+}

@@ -1,0 +1,52 @@
+{
+  "mods": [
+    {
+      "name": "base",
+      "version": "2.1.25",
+      "enabled": true
+    },
+    {
+      "name": "factorioplus",
+      "version": "2.12.6",
+      "enabled": true
+    },
+    {
+      "name": "factorioplus-assets-turrets",
+      "version": "1.0.0",
+      "enabled": true
+    },
+    {
+      "name": "factorioplus-assets-vehicles",
+      "version": "1.0.1",
+      "enabled": true
+    },
+    {
+      "name": "birdengineer",
+      "version": "1.0.2",
+      "enabled": true
+    },
+    {
+      "name": "koboldengineer",
+      "version": "1.0.2",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-active-mods-observer",
+      "version": "0.1.0",
+      "enabled": true
+    }
+  ],
+  "settings_mode": "Defaults",
+  "engine": {
+    "version": "2.1.25",
+    "sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544"
+  },
+  "archive_sha256": {
+    "factorioplus_2.12.6.zip": "3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17",
+    "factorioplus-assets-turrets_1.0.0.zip": "0B9DB63CE2970564EFB81DFE60F06093C7DBCBAA9B78158B044E315ED8FC3DF1",
+    "factorioplus-assets-vehicles_1.0.1.zip": "E4FFC13AC7C597A4D831386A19BB901C04C7DF05CEC240B86E0952BC1D05A3FB",
+    "birdengineer_1.0.2.zip": "8A6C94418E402174BB2F10A5FCF0F1731E99FBB8D083EB807C83164842861E34",
+    "koboldengineer_1.0.2.zip": "B1C5F0ED6D1A156D55A1EF28917F7ACA0676DFD65FD1B6AB94B5203EC2D7A5F3",
+    "mir-fixture-mir5-active-mods-observer_0.1.0.zip": "A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0"
+  }
+}

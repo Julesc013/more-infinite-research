@@ -4,6 +4,7 @@
 local catalogue = require("compatibility.modern_catalogue")
 local productivity = require("research.productivity")
 local cost = require("research.cost")
+local continuation_effects = require("research.continuation_effects")
 
 local M = {}
 
@@ -191,41 +192,9 @@ end
 
 local function continuation_formula(definition, stream)
   local inheritance = definition.inheritance
-  return cost.continuation(stream, definition.level, inheritance.last_count, inheritance.previous_count)
+  return cost.continuation(stream, definition.level, inheritance.last_count, inheritance.previous_count, definition.adaptive_native)
 end
 
-local function continuation_effects(definition, stream)
-  if definition.inherited_worker_storage_effects then
-    local effects = copy(definition.inherited_worker_storage_effects)
-    if definition.scale_inherited_worker_storage_effects then
-      for _, effect in ipairs(effects) do effect.modifier = effect.modifier * stream.effect_percent end
-    end
-    return effects
-  end
-  if definition.inherited_research_speed_effects then
-    local effects = copy(definition.inherited_research_speed_effects)
-    for _, effect in ipairs(effects) do
-      if effect.type == "laboratory-speed" then
-        effect.modifier = effect.modifier * (stream.effect_percent / 60)
-      end
-    end
-    return effects
-  end
-  local out = {}
-  for index = 1, #definition.effects do
-    local authored = definition.effects[index]
-    local effect = {type = authored.type, modifier = stream.effect_percent * authored.scale / 100}
-    if authored.ammo_category then effect.ammo_category = authored.ammo_category end
-    -- Worker storage and the two inserter capacities are absolute values;
-    -- their historical startup values are measured in units, not percent.
-    if authored.type == "worker-robot-storage" or authored.type == "inserter-stack-size-bonus"
-      or authored.type == "bulk-inserter-capacity-bonus" then
-      effect.modifier = stream.effect_percent * authored.scale
-    end
-    out[index] = effect
-  end
-  return out
-end
 
 function M.continuation(definition, values)
   local stream = require_stream(values, definition.family)
@@ -242,7 +211,7 @@ function M.continuation(definition, values)
     type = "technology", name = definition.id, icons = icons(definition),
     localised_name = localized(definition.localised_name), localised_description = localized(definition.localised_description),
     level = definition.level, upgrade = true, hidden = false, max_level = "infinite", order = definition.order,
-    prerequisites = continuation_prerequisites(definition), effects = continuation_effects(definition, stream),
+    prerequisites = continuation_prerequisites(definition), effects = continuation_effects.build(definition, stream),
     unit = {count_formula = continuation_formula(definition, stream), time = time,
       ingredients = definition.ingredients and copy(definition.ingredients)
         or catalogue.science_ingredients(definition.science, definition.science_amounts)}
@@ -531,60 +500,32 @@ function M.apply_native_owner_patches(patches)
   end
 end
 
-local weapon_speed_option = "mir-adjust-vanilla-weapon-speed-techs"
-local weapon_overlap_families = {
-  research_cannon_shooting_speed = true,
-  research_electric_shooting_speed = true,
-  research_flamethrower_shooting_speed = true,
-  research_rocket_shooting_speed = true,
-}
-
-local function positive_weapon_categories(selection, outputs, values)
-  local generated, categories = {}, {}
-  for index = 1, #outputs do generated[outputs[index].name] = outputs[index] end
-  for index = 1, #selection.definitions do
-    local definition = selection.definitions[index]
-    local stream = require_stream(values, definition.family)
-    local technology = generated["recipe-prod-" .. definition.key .. "-1"]
-    if weapon_overlap_families[definition.family] and stream.enabled == true and technology and technology.enabled ~= false then
-      for _, effect in ipairs(technology.effects) do
-        if effect.type == "gun-speed" and type(effect.ammo_category) == "string"
-          and finite(effect.modifier) and effect.modifier > 0 then
-          categories[effect.ammo_category] = true
-        end
-      end
-    end
-  end
-  return categories
-end
-
--- This intentionally operates only on the one authored continuation we just
--- constructed. It has no data.raw scan and never removes an existing paid
--- category unless an enabled, positive direct MIR replacement is present.
+-- The shared output operation knows only selected MIR declarations. No
+-- existing provider row is passed to its mutation boundary.
 function M.apply_weapon_speed_overlap(selection, outputs, values)
-  local options = values and values.options or {}
-  local mode = options[weapon_speed_option]
-  if mode == nil then mode = "only-when-dedicated-tech-enabled" end
-  if mode == "off" then return end
-  if mode ~= "only-when-dedicated-tech-enabled" and mode ~= "always" then
-    error("MIR invalid weapon-speed overlap mode", 2)
-  end
-  local categories = positive_weapon_categories(selection, outputs, values)
-  if next(categories) == nil then return end
-  for index = 1, #outputs do
-    local technology = outputs[index]
-    if technology.name == "weapon-shooting-speed-7" or technology.name == "weapon-shooting-speed-9" then
-      local retained = {}
-      for effect_index = 1, #technology.effects do
-        local effect = technology.effects[effect_index]
-        if not (effect.type == "gun-speed" and categories[effect.ammo_category]) then
-          retained[#retained + 1] = effect
-        end
-      end
-      technology.effects = retained
+  for _, definition in ipairs(selection.continuations) do
+    if definition.family == "weapon-shooting-speed" then
+      continuation_effects.apply_weapon_overlap(definition.id, outputs, selection.definitions, values)
       return
     end
   end
+end
+
+-- Gun-speed modifiers are binary64. Sum in a canonical order without changing
+-- the owner, and require mixed signs to clear a roundoff bound relative to
+-- their magnitudes before treating the result as useful replacement coverage.
+local function positive_gun_speed_coverage(modifiers)
+  if #modifiers == 1 then return modifiers[1] > 0 end
+  table.sort(modifiers)
+  local total = 0
+  for _, value in ipairs(modifiers) do total = total + value end
+  if not finite(total) or total <= 0 then return false end
+  if modifiers[1] >= 0 then return true end
+
+  local magnitude = 0
+  for _, value in ipairs(modifiers) do magnitude = magnitude + math.abs(value) end
+  local rounding_bound = magnitude * (#modifiers * 2^-52)
+  return finite(magnitude) and total > rounding_bound
 end
 
 -- Only owners already admitted for the two authored shared weapon tails can
@@ -593,19 +534,33 @@ end
 -- covered streams retain their complete earned vector and stop future work.
 function M.retain_external_weapon_coverage(selection, outputs, science_context)
   local covered = {}
+  local admitted = {}
+  if selection.native_continuation_routes ~= nil then
+    for _, family in ipairs({"weapon-shooting-speed", "laser-shooting-speed"}) do
+      local route = selection.native_continuation_routes[family]
+      if route and not route.owned then admitted[route.technology] = true end
+    end
+  else
+    admitted["weapon-shooting-speed-7"], admitted["laser-shooting-speed-8"] = true, true
+  end
   for name, owner in pairs(selection.external_continuations or {}) do
-    if (name == "weapon-shooting-speed-7" or name == "laser-shooting-speed-8")
+    if admitted[name]
         and require("research.science").existing_research_inputs_supported(owner, science_context) then
-      local totals, valid = {}, true
+      local by_category, valid = {}, true
       for _, effect in ipairs(owner.effects) do
         if effect.type == "gun-speed" and type(effect.ammo_category) == "string" then
           if not finite(effect.modifier) then valid = false; break end
-          totals[effect.ammo_category] = (totals[effect.ammo_category] or 0) + effect.modifier
+          local modifiers = by_category[effect.ammo_category]
+          if not modifiers then
+            modifiers = {}
+            by_category[effect.ammo_category] = modifiers
+          end
+          modifiers[#modifiers + 1] = effect.modifier
         end
       end
       if valid then
-        for category, value in pairs(totals) do
-          if finite(value) and value > 0 then covered[category] = true end
+        for category, modifiers in pairs(by_category) do
+          if positive_gun_speed_coverage(modifiers) then covered[category] = true end
         end
       end
     end
@@ -628,7 +583,7 @@ function M.retain_external_weapon_coverage(selection, outputs, science_context)
       row.effects = retained
       if #retained == 0 then row.enabled = false end
     end
-    if weapon_overlap_families[definition.family] and row and row.enabled ~= false then
+    if continuation_effects.dedicated_weapon_family(definition.family) and row and row.enabled ~= false then
       local fully_covered = #row.effects > 0
       for _, effect in ipairs(row.effects) do
         if effect.type ~= "gun-speed" or not finite(effect.modifier) or effect.modifier <= 0

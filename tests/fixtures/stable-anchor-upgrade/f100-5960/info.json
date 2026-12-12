@@ -1,0 +1,9 @@
+{
+  "name": "mir-fixture-mir5-stable-anchor-upgrade",
+  "version": "0.9.0",
+  "title": "MIR stable patch anchor F100 5.0.59 to 5.0.60",
+  "author": "MIR maintainers",
+  "description": "Private same-actor stable-patch anchor; not a player mod.",
+  "factorio_version": "1.0",
+  "dependencies": ["base = 1.0.0", "(?) more-infinite-research"]
+}

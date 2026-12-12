@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "kind": "MIR560NativeContinuationStartupDiagnosticV1",
+  "observed_local_date": "2026-12-11",
+  "source_commit": "f624e427e0007277c32ff815ccf279e41443a897",
+  "scope": "Private committed source packages under the pre-release .59 distribution labels; data-stage observations only. Not published bytes, gameplay, save migration, or stable qualification.",
+  "archive": {
+    "locator": "/mnt/files/mir5-native/mir560-continuation-startup-r01/verified-continuation-startup-r01.zip",
+    "sha256": "44BAC2960E6157BEA0C42A7615992C8FDC8D6C639A333C23FE13A96C27C2BD5E",
+    "bytes": 5000279,
+    "verified_original_files": 62,
+    "unique_file_bodies": 52,
+    "inventory_member": "origin-inventory.json",
+    "comparison_member": "external/comparison.json"
+  },
+  "dispatcher": {
+    "request": "mir560-continuation-startup-r01",
+    "packet_sha256": "F83A21FC3275CF1F15F612F972942CA94D4F19947E8E32758D1853428E35BC2F",
+    "functional_not_timing": true,
+    "batch_status": "failed",
+    "library_controls_restored": true
+  },
+  "f200": {
+    "engine": "2.0.77",
+    "engine_sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
+    "profile": "tests/profiles/factorio-plus-277-base-f200-2077.json",
+    "provider": "factorioplus 2.7.7",
+    "provider_sha256": "BB64164466ED51B1D852F97047FA3AEF8FCB40B7E33688CDE46B24F957007C8B",
+    "private_package_sha256": "D2390F83B3DDFA889BA949E98B79FE644CC57779A60C738C6DA7504CE3EAF134",
+    "provider_only": {
+      "status": "completed-data-stage-observation-only",
+      "raw_sha256": "42A20FA941EB941CA4D800DF74FC8455675707A8FE6B9B47DD9EF40F9EED9FEA"
+    },
+    "candidate": {
+      "status": "completed-data-stage-observation-only",
+      "raw_sha256": "3ECE5FB9DD820397957CC58FBDF3C978DC27756778DBDEBE8B0EA1D1AE07B76C"
+    },
+    "finite_native_rows_compared": 37,
+    "changed_finite_rows": 0,
+    "foreign_weapon_7": {
+      "count": 800,
+      "time": 60,
+      "maximum": "single",
+      "categories": [
+        "bullet",
+        "shotgun-shell",
+        "cannon-shell",
+        "rocket",
+        "beltfed-bullet",
+        "sniper-shell"
+      ],
+      "modifier_each": 0.1
+    },
+    "mir_weapon_8": {
+      "first_level": 8,
+      "maximum": "infinite",
+      "count_formula": "1025.15625*1.5^(L-8)",
+      "time": 120,
+      "science_ingredients": [
+        [
+          "automation-science-pack",
+          1
+        ],
+        [
+          "logistic-science-pack",
+          1
+        ],
+        [
+          "chemical-science-pack",
+          1
+        ],
+        [
+          "military-science-pack",
+          1
+        ],
+        [
+          "utility-science-pack",
+          1
+        ],
+        [
+          "space-science-pack",
+          1
+        ]
+      ],
+      "categories": [
+        "bullet",
+        "shotgun-shell",
+        "beltfed-bullet",
+        "sniper-shell"
+      ],
+      "modifier_each": 0.1,
+      "prerequisites": [
+        "weapon-shooting-speed-6",
+        "space-science-pack",
+        "weapon-shooting-speed-7"
+      ]
+    }
+  },
+  "f210": {
+    "engine": "2.1.26",
+    "engine_sha256": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
+    "profile": "tests/profiles/factorio-plus-295-base-f210-2126.json",
+    "private_package_sha256": "B0F367A3D017E6048B62789B8A724D3C1F4C76A4022994E543F6B8CC7EB206EA",
+    "provider_only": "failed native prototype validation",
+    "candidate": "failed native prototype validation after MIR data-final-fixes",
+    "identical_fatal_diagnostic": "Error while loading item prototype \"meaty-chunks\" (capsule): ItemPrototype::fuel_category was removed. Please use ItemPrototype::fuel_categories.",
+    "engine_change_reference": "https://forums.factorio.com/viewtopic.php?p=704567",
+    "disposition": "Provider cannot load this engine independently of MIR; no successful native gameplay claim. Candidate no longer reports the duplicate identity on this exact input. Obtain the newer actual archives and test on the supported modern engine. Keep both adverse results."
+  },
+  "cleanup": {
+    "all_owned_roots_absent": true,
+    "logical_owned_bytes_retired": 56656378,
+    "verified_retained_zip_bytes": 5000279,
+    "measured_free_space_change_bytes": {
+      "/home": 2953216,
+      "/mnt/files": 55050240
+    }
+  },
+  "native_gameplay": false,
+  "release_qualification": false
+}

@@ -79,7 +79,7 @@ The [MIR API and Lua SDK](docs/api.md) serve extensions and companions. Data-sta
 
 Player ZIPs contain only admitted Factorio package files. MIR5 exposes the public data module `__more-infinite-research__.api.v1.data` and runtime interface `more-infinite-research.api.v1`; the [MIR API guide](docs/api.md) defines supported capabilities and maturity. The optional Lua SDK, consumer examples, conformance tests, evidence and release tooling stay outside player packages. Historical MEP, API, Inspector and ProcessIR preview assets retain their original maturity and support scope; they are not MIR5 dependencies. See [Support](SUPPORT.md) and the [release runbook](docs/development.md#github-publication-after-a-reviewed-verdict).
 
-`dev` is the MIR 5 integration branch. Short-lived branches merge to protected `dev` through review and passing required checks. `main` receives the exact reviewed release tree after promotion for its declared maturity; GitHub release metadata distinguishes a community prerelease from stable qualification. Historical releases remain in their preserved Git refs, not alternate editable source roots. See the [repository contract](spec/repository.md) and [development workflow](docs/development.md).
+`dev` is the MIR 5 integration branch. The project requires review and passing checks before merging a task branch into `dev`. `main` receives the exact reviewed release tree after promotion for its declared maturity; GitHub release metadata distinguishes a community prerelease from stable qualification. Historical releases remain in their preserved Git refs, not alternate editable source roots. See the [repository contract](spec/repository.md) and [development workflow](docs/development.md).
 
 Editable player code lives in the single package-shaped `source` tree. Authored research modules construct detached native technology tables from effective settings and approved compatibility bindings. [data-final-fixes](source/data-final-fixes.lua) composes the selected research and explicit overrides; the [Generator](source/research/generator.lua) validates and publishes the submitted technologies. Runtime effects and the Research Library remain separate. Narrow target differences use `source/platform` and `source/adapters`, presentation uses `source/presentation`, and the public API uses `source/api/v1`. Historical engines select their actual supported capabilities from that shared implementation, with no parallel Factorio 1 source tree. `targets` contains identity and composition records, not editable mod copies. The repository root is not a player package. [tools/package.py](tools/package.py) materializes a selected edition; [tools/release.py](tools/release.py) freezes the normal edition inventory and any explicitly selected best-effort cohort into a new output directory. These build operations establish package identity, not native qualification.
 
@@ -246,16 +246,18 @@ Spoilage preservation and agricultural growth speed are enabled by default. Spoi
 
 ### Vanilla Base-Technology Extensions
 
-These extend selected finite vanilla chains into infinite continuations.
+From 5.0.60 on Factorio 1.0, 1.1, 2.0 and 2.1, MIR extends selected native research chains from the first connected level after the finite research. A mod that validly extends the chain can move MIR's starting level without changing its settings. When another mod already provides a compatible infinite owner, that mod controls the research and MIR's continuation settings do not apply. Early historical editions have the reduced behavior described in the [edition guide](docs/support.md#mir5-editions).
 
 | Base technology | Enabled by default | Base cost | Growth | Time | Science behavior | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | `braking-force` | Yes | `115` | `1.333` | `60` | Inherit vanilla chain and add space science when available. | Copies vanilla braking effects. |
 | `research-speed` | Yes | `60` | `1.5` | `120` | Inherit vanilla chain and add all active lab science packs. | Extends lab research speed. |
 | `worker-robots-storage` | Yes | `200` | `1.5` | `60` | Inherit vanilla chain and add electromagnetic science when available. | Skips if an equivalent infinite extension already exists. |
-| `inserter-capacity-bonus` | No | `200` | `3.333` | `60` | Inherit vanilla chain and add agricultural science when available. | Uses `+2` non-bulk and `+4` bulk/stack increments by default. |
-| `weapon-shooting-speed` | Yes | `60` | `1.5` | `120` | Inherit vanilla chain and add military and space science when available. | Vanilla rocket/cannon-shell bonuses can be removed when MIR owns them. |
+| `inserter-capacity-bonus` | Yes | `200` | `3.333` | `60` | Inherit vanilla chain and add agricultural science when available. | Uses `+2` non-bulk and `+4` bulk/stack increments by default. Extra capacity can change hand-stack counts expected by circuits and blueprints. |
+| `weapon-shooting-speed` | Yes | `60` | `1.5` | `120` | Inherit vanilla chain and add military and space science when available. | MIR can omit rocket and cannon-shell effects from its own infinite continuation when eligible dedicated research supplies them. Finite native rows keep their effects. |
 | `laser-shooting-speed` | Yes | `60` | `1.5` | `120` | Inherit vanilla chain and add military and space science when available. | Copies vanilla laser speed effects. |
+
+If exact inserter hand counts matter, turn off the **Infinite inserter capacity** enable switch in startup settings (`mir-enable-inserter-capacity-bonus`) before opening a copy of your save. Check any existing bonus and affected designs on that copy. Factorio 0.13 and 0.14 provide fixed finite research rows without this switch.
 
 ## Startup Settings
 
@@ -269,8 +271,7 @@ All settings are **startup settings**. Changing them requires a restart and affe
 
 Recommended default:
 
-- Leave technology enable checkboxes as shipped.
-- Use the shipped enable defaults; availability depends on the selected edition and content.
+- Use the shipped enable defaults. Availability depends on the selected edition and content.
 - Spoilage preservation and agricultural growth speed are enabled by default; spoilage remains risk-classified and both settings and technology tooltips warn about its existing-save behavior.
 - Diagnostics stay disabled unless you are troubleshooting a report.
 
@@ -319,7 +320,7 @@ Vanilla continuations:
 - First-level cost `0` means inherit from the vanilla chain when possible.
 - Cost multiplier `0` means inherit from the vanilla chain when possible.
 - Research unit time `0` means inherit from the vanilla chain when possible.
-- Max level `0` means infinite.
+- Max level `0` means infinite. Use the enable switch to turn off new research, since the effect-per-level setting takes a positive value.
 
 `Research unit time` is Factorio's seconds-per-research-unit value. It is not total completion time; total time also depends on research units, labs, lab speed, and modules.
 
@@ -336,7 +337,7 @@ Vanilla continuations:
 | `mir-debug-generation-report` | bool | `false` | Writes per-technology availability/reason, science amounts, prerequisites, effect count, lab/science outcome and icon source for MIR's local science pass. These diagnostics do not establish final publication or later-mod behavior. |
 | `mir-debug-recipe-matches` | bool | `false` | Writes matched recipe names for each generated productivity stream. Useful for mod compatibility reports, but noisy in large mod packs. |
 | `mir-debug-scripted-effects` | bool | `false` | Writes runtime log entries when scripted technologies recompute global or event-driven effects. |
-| `mir-lab-incompatibility-policy` | string | `reduce` | Chooses what MIR does when the selected science packs cannot be researched by any active lab. `reduce` uses the largest researchable subset; `skip` skips the technology. |
+| `mir-lab-incompatibility-policy` | string | `reduce` | When no active lab accepts the selected packs, `reduce` can use a researchable subset. `skip` and `engine-default` leave the technology unavailable when no lab can research the exact set. |
 
 ### Per-Stream Settings
 
@@ -350,6 +351,7 @@ Every generated stream receives:
 | `ips-cost-growth-<stream-key>` | double, `1..1000` in MIR5 | stream/defaults/shared | Exponential multiplier between levels. `1` selects fixed or linear behavior. The stable ID is unchanged. |
 | `ips-max-level-<stream-key>` | int, min `0` | stream/defaults/shared | `0` means infinite; positive values cap the stream. |
 | `ips-research-time-<stream-key>` | int, min `0` | stream/defaults/shared | Seconds per research unit. `0` uses the configured default for that stream. |
+| `ips-effect-per-level-<stream-key>` | number | stream/defaults/shared | Sets the base-tier per-level effect. Percentage effects use percentage points. Counts and distances use native units. Related tiers scale proportionally. |
 
 MIR5 exposes the existing cost-construction ceiling of `1000` in both `ips-cost-growth-*` and native `mir-cost-growth-*` setting bounds. Native `mir-*` growth retains `0` for inheritance. This deliberately tightens the earlier unbounded setting prototypes so they cannot offer a value that the cost builder rejects; names and defaults remain unchanged.
 
@@ -382,7 +384,7 @@ This package-excluded effective-default table is generated from `source/prototyp
 
 ### Base-Extension Settings
 
-Every base extension receives:
+Configurable native continuations use the following settings.
 
 | Setting pattern | Type | Meaning |
 | --- | --- | --- |
@@ -392,10 +394,11 @@ Every base extension receives:
 | `mir-cost-growth-<technology>` | double, min `0` | `0` derives the exponential multiplier from the vanilla chain; positive values override it. The stable ID is unchanged. |
 | `mir-max-level-<technology>` | int, min `0` | `0` means infinite; positive values cap the generated continuation. |
 | `mir-research-time-<technology>` | int, min `0` | `0` reuses vanilla research unit time; positive values override seconds per unit. |
+| `mir-effect-per-level-<technology>` | number | Sets the per-level effect of MIR's continuation. Percentage effects use percentage points. Counts and distances use native units. Related effects scale from the native baseline. |
 
 ## Compatibility Specification
 
-MIR5 uses explicit bindings for known Base/Space Age and modded semantics, with bounded product collection for declared families. It validates consumed native fields and accepting labs rather than recursively certifying every foreign technology or factory. Admitted engine/mod/settings combinations and their observed startup, effect, save and client results are distinct; see [support](docs/support.md) and [the compatibility contract](spec/compatibility.md).
+MIR5 uses explicit bindings for known Base/Space Age and modded semantics, with bounded product collection for declared families. It validates consumed native fields and accepting labs rather than recursively certifying every foreign technology or factory. Admitted engine/mod/settings combinations and their observed startup, effect, save and client results are distinct; see [tested mod combinations and recovery](docs/support.md#tested-mod-combinations) and [the compatibility contract](spec/compatibility.md).
 
 An absent optional integration stays inactive. Unknown unowned content is left alone. Equivalent native defaults and unrelated fields must not cause unnecessary rejection, while an unsafe write or disappearing historical research needs an explicit preservation decision before publication. No universal arbitrary-mod or fork-coexistence guarantee follows from this design.
 

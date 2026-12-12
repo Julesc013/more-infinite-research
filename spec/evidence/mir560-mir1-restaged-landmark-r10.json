@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "kind": "MIR560MIR1FrozenHistoricalReplayV1",
+  "status": "passed",
+  "execution_commit": "cad0887759165fa9f62e3e369e190a9e3bccd987",
+  "package_source_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "candidate_archive_sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
+  "route": "Authenticated MIR1 Factorio 1.0 save, through the previously verified Factorio 1.1 bridge (MIR 5.0.55), then Factorio 2.1.26 with frozen 5.0.60.",
+  "prepared_f110_save_sha256": "3FDB18A6AABE89BFA73DF0566376D824C3D6E338E2C59BF7B3DFB29DB3523A80",
+  "prepared_f110_custody_sha256": "A5F3ADB63394451312DEF7E6BB4882AE4BC0717F5F3A2E570BA2D1E1ACE7294B",
+  "invocation": "5bedd511b11342eba57983e48fbfb78f",
+  "packet_sha256": "77E1755B8C1840F40782E62FC261961C600B7CDFB8C0677077FB28FA4BBAC8D9",
+  "owner_result_sha256": "7B5D6A6B6F63F31752B085CD3B74D3A563C4A8E2AAD73675570F8134276A36DC",
+  "observations": {
+    "forces": 4,
+    "initial_native_price_per_pack": 16,
+    "active_paid_fraction": 0.42,
+    "unrelated_parked_foreign_fraction": 0.27,
+    "completed_level": 2,
+    "following_mining_level": 3,
+    "initial_earned_mining_modifier": 0.05,
+    "settled_earned_mining_modifier": 0.1,
+    "science_units_debited_per_pack": 9.28,
+    "pack_names": [
+      "military-science-pack",
+      "utility-science-pack"
+    ],
+    "unrelated_next_research": "braking-force-1",
+    "unrelated_next_progress": 0,
+    "worker_ownership": "Recognized modern three-way split independently checked across all force frames. Old nil parked-progress representation may become native zero without changing paid work.",
+    "temporary_test_power": "One ordinary lab was powered by a temporary native interface and pole only after the unchanged paused frame. Both exact units were removed before saving; no lab energy field, queue or science was assigned by that supply.",
+    "cold_reloads": 2,
+    "cold_inputs_byte_identical": true
+  },
+  "successor_save_sha256": "D5DED7A17887803C80067F07643D9F22C59574C07BD2D1FBE39F1D6ABD8D5A7E",
+  "custody": {
+    "path": "/mnt/files/mir5-native/mir560-landmark-mir1-fixture-free-restage-r10/verified-mir560-landmark-mir1-fixture-free-restage-r10.zip",
+    "sha256": "29475C303C806EC8DD887AE49A6D762810B0761FF58A95ECD91B09F673ADB025",
+    "terminal_sha256": "55C4884F9737EDD16F2CD84FDCFEE762A96F5F3CAD150CF446A450FA889A9CE4",
+    "bytes": 1498257,
+    "indexed_paths": 45,
+    "logical_retired_bytes": 9033757,
+    "free_change_bytes": {
+      "/home": 9183232,
+      "/mnt/files": -1703936
+    }
+  },
+  "retained_prior_adverse": "R09 seal 8AC69AF797C1FEF2C652CA73CF60E4EF581F05F1B63162B6D78BC7F903FEC451 verified preserved frames but the single-lab harness starved before payment. It is not one of the accepted processes."
+}

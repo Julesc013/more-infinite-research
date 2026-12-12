@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "kind": "MIR560RuntimeABIAdverseV1",
+  "observed_local_date": "2026-12-12",
+  "source_commit": "fa84b53edeaf154ce114a96df726bd84ff9e6343",
+  "request": "mir560-runtime-abi-r02",
+  "packet_sha256": "3697D215628627A5FF19F6EF543DD99B9241909AF7A107BED186FF681B8858BF",
+  "terminal_sha256": "48C620B1D7304BD7B9A6F2AF3B686F9A61EE4C2E1C44E2534811388AEA2D1B56",
+  "native_result_sha256": "522F5CF3B2AFC98F0CDE0CD06797FE52E36ED39A4A628EC5F8A8216CEC5357E9",
+  "engine_version": "2.1.25",
+  "engine_sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+  "profile": "tests/profiles/factorio-plus-2126-base-f210-2125.json",
+  "candidate_sha256": "146C9212D89E9DFD8D55C73F03D227382E3554F61EE3DC3312BDD468BCF3A94E",
+  "native_status": "failed-on-init",
+  "native_diagnostic": "invalid native research count for braking-force-8",
+  "diagnosis": "The runtime reader erroneously required an exposed evaluated native count and authored count formula to be mutually exclusive. Runtime prototype observations differ from data-stage unit tables. A dynamic prototype must retain its formula; validate the native fixed count only when it has no formula.",
+  "controller_status": "failed-after-first-leg",
+  "controller_diagnostic": "Strict-mode lookup of absent aggregate lease_failure field; no owner aggregate produced. The single native attempt and four unattempted arms remain distinct.",
+  "prior_r01": "Managed primary package writer refused the 20 GiB workspace reserve before native execution; its two projected files matched retained tracked and direct-library inputs, and its owned pre-native folders were retired. R02 used the authorized external freeze, governed native write plan and staged archive lease.",
+  "library_controls_and_candidate_lease_restored": true,
+  "native_processes": 1,
+  "unattempted_legs": 4,
+  "seal": {
+    "path": "/mnt/files/mir5-native/mir560-runtime-abi-r02/adverse-runtime-abi-r02.zip",
+    "sha256": "52E104EDA2A790ACACEE8990829B42070C3490A07B5CDB687CAE186B8B175507",
+    "bytes": 4857831,
+    "original_files": 42,
+    "unique_original_bodies": 36,
+    "all_original_member_hashes_and_sizes_verified": true
+  },
+  "logical_bytes_retired": 11537123,
+  "observed_free_bytes_change": {
+    "/home": 6463488,
+    "/mnt/files": 3014656
+  },
+  "release_qualification": false
+}

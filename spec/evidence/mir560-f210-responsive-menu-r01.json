@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "kind": "MIR560F210ResponsiveMenuQualificationV1",
+  "status": "passed",
+  "execution_commit": "cad0887759165fa9f62e3e369e190a9e3bccd987",
+  "package_source_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "player_source_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "candidate_archive_sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
+  "candidate_inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "engine": {"base_version": "2.1.24", "sha256": "1CD21159CB48B92C7258407ECD9D52CFE900F276A52D4DDA9577DCDB27AFC0CF"},
+  "profile": {
+    "name": "Full Bob/Angel with official Space Age",
+    "sha256": "4FA18577E82C16E216E8479D6A5F8F62843FD607D4D56B0D1AE485ECB37E0B11",
+    "controller_receipt_sha256": "63BFF965B11CDC81284B66B15ABA0C9D1AF8D98044F71DA7081B889C9821C962",
+    "published_and_replay_complete_prototype_parity_sha256": "815AE4A9E0D4F57F1D1980235B093FC8CB7837102070B9095F8F42553E196A3C"
+  },
+  "published_47_archive_sha256": "B6EB9430056ABD384DB00F94929FE7DAC0A37441ACF4BC277946689682628852",
+  "packet_sha256": "2A5DF4EE1164A9237CEF3A82580692DB05BB292523EE8692438D732E07441167",
+  "invocation": "868573c674fa4e289a5d5ec40c77d186",
+  "owned_physical_input": {
+    "english_geometry": [1280, 720],
+    "settings_click": [640, 374],
+    "calibration_receipt_sha256": "D038310932E0D5D9BBCC339255F9E36DF14E3471DDEDF77CE2B99011792DE6A0",
+    "reviewed_actual_main_png_sha256": "C97C758A0F8334FF6110A404C70D7056C3B6AC31B13366EB32AFBB352ACC55AE",
+    "reviewed_actual_settings_png_sha256": "4366D37F4DB405462E9FE042834542A53D89FD24A9D37FCA9DE2105138F373ED"
+  },
+  "real_launches": 38,
+  "scored_blocks": 8,
+  "total_time_means_seconds": {"no_mir": 38.53390523575, "published_47": 41.861255274875, "replay": 38.807389538375, "candidate": 38.979525839625},
+  "mir_added_mean_seconds": {"published_47": 3.327350039125001, "candidate": 0.4456206038749997},
+  "mir_added_time_reduction_percent": 86.60734222023166,
+  "required_reduction_percent": 50.0,
+  "half_increment_upper_95_seconds": -0.9282679265637723,
+  "aa_difference_seconds": 0.22693814999999518,
+  "aa_limit_seconds": 2.0866494483,
+  "control_drift_seconds": -0.22168440199999395,
+  "control_drift_limit_seconds": 0.5,
+  "exact_independent_score_sha256": "28EAEC64F22549E362254A297EE5828B6455961236E6A2B0C86A466D2381C314",
+  "custody": {
+    "path": "/mnt/files/mir5-native/mir560-f210-menu-timing-r01/verified-mir560-f210-menu-timing-r01.zip",
+    "sha256": "4AB866F0A3A82C29E1FCC1738FB0FC5D5AB57E857C3651112C94E3BD09B5259F",
+    "manifest_sha256": "3F139C782B10DADA064A80560A35E5A8FA16D3D7FE7DB0370BA2C08074FFF033",
+    "terminal_sha256": "85CB2FCE5A85809A68F602BAD2A4A2DB4E3164794513BFF525A302B1FCB3B360",
+    "actual_manager_result_sha256": "A4F39F0698B48151D7C2A1FD1D34A06E62F0F0ACBC935D5F17E2328A304C60DA",
+    "bytes": 126170168,
+    "indexed_paths": 547,
+    "stored_unique_bodies": 323,
+    "observed_free_space_change_during_verified_cleanup": {"/home": 487424, "/mnt/files": 199229440}
+  },
+  "prior_refusals": "Separately retained zero-Factorio preflight/runtime staging refusals and an unscored startup-splash calibration. The revised driver moves only a temporary hash-identical replay beneath the established lease. Independent readback accepts fully confined absolute actor frame paths, still validating their exact run suffix, PNG hash, owner and event order.",
+  "scope": "The exact pre-save graphical Settings endpoint for the pinned F210 profile. Not a universal startup claim or the separate F200/Library/active-runtime performance gate."
+}

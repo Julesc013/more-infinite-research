@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "kind": "selected-source-fields-host-model-not-native-capture",
+  "provider": {
+    "id": "factorioplus",
+    "version": "2.9.6",
+    "commit": "153da228f8f5d1e183e0f81340ddb02962810791",
+    "info": "https://github.com/FishyB/FactorioPlus/blob/153da228f8f5d1e183e0f81340ddb02962810791/info.json",
+    "technology": "https://github.com/FishyB/FactorioPlus/blob/153da228f8f5d1e183e0f81340ddb02962810791/technology.lua#L5019-L5109",
+    "technology_blob": "3036f83c8ec9d72625816ace13d3761266983f35"
+  },
+  "base": {
+    "version": "2.1.23",
+    "technology": "https://github.com/wube/factorio-data/blob/2.1.23/base/prototypes/technology.lua#L1307-L1346",
+    "technology_blob": "f7791e8043912f2ba6b0ac2e61936ee641383cef"
+  },
+  "technologies": {
+    "weapon-shooting-speed-6": {
+      "type": "technology",
+      "name": "weapon-shooting-speed-6",
+      "upgrade": true,
+      "prerequisites": ["weapon-shooting-speed-5", "utility-science-pack"],
+      "unit": {
+        "count": 600,
+        "time": 60,
+        "ingredients": [["automation-science-pack", 1], ["logistic-science-pack", 1], ["chemical-science-pack", 1], ["military-science-pack", 1], ["utility-science-pack", 1]]
+      },
+      "effects": [
+        {"type": "gun-speed", "ammo_category": "bullet", "modifier": 0.1},
+        {"type": "gun-speed", "ammo_category": "shotgun-shell", "modifier": 0.1},
+        {"type": "gun-speed", "ammo_category": "cannon-shell", "modifier": 0.1},
+        {"type": "gun-speed", "ammo_category": "rocket", "modifier": 0.1},
+        {"type": "gun-speed", "ammo_category": "beltfed-bullet", "modifier": 0.1},
+        {"type": "gun-speed", "ammo_category": "sniper-shell", "modifier": 0.1}
+      ]
+    },
+    "weapon-shooting-speed-7": {
+      "type": "technology",
+      "name": "weapon-shooting-speed-7",
+      "upgrade": true,
+      "order": "e-l-f",
+      "icon_size": 256,
+      "icon_mipmaps": 4,
+      "prerequisites": ["weapon-shooting-speed-6", "space-science-pack"],
+      "unit": {
+        "count": 800,
+        "time": 60,
+        "ingredients": [["automation-science-pack", 1], ["logistic-science-pack", 1], ["chemical-science-pack", 1], ["military-science-pack", 1], ["utility-science-pack", 1], ["space-science-pack", 1]]
+      },
+      "effects": [
+        {"type": "gun-speed", "ammo_category": "bullet", "modifier": 0.1},
+        {"type": "gun-speed", "ammo_category": "shotgun-shell", "modifier": 0.1},
+        {"type": "gun-speed", "ammo_category": "cannon-shell", "modifier": 0.1},
+        {"type": "gun-speed", "ammo_category": "rocket", "modifier": 0.1},
+        {"type": "gun-speed", "ammo_category": "beltfed-bullet", "modifier": 0.1},
+        {"type": "gun-speed", "ammo_category": "sniper-shell", "modifier": 0.1}
+      ]
+    }
+  },
+  "limits": "Selected fields of public GitHub version 2.9.6 and Base 2.1.23, not a full provider load, reporter selection, or Factorio+ 2.12.6 Portal archive. Native icons and unrelated prototypes are outside this model. No completion or migration results are claimed."
+}

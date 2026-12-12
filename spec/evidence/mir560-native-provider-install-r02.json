@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "kind": "MIR560NativeProviderInstallAndPaidRemovalV1",
+  "date": "2026-12-12",
+  "execution_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "player_source_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "player_archive_sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
+  "engine": "2.1.25",
+  "engine_sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+  "provider": "factorioplus 2.12.6",
+  "fixture_version": "0.1.3",
+  "fixture_archive_sha256": "4E1778C44AC9C8BF3E4BFF489412C925BA2470082D8D26AD8FF6B55FCE0F59FD",
+  "packet_sha256": "A26A38B4445C45FC806540109E8B9F901F2C73829ED51A7E26A7CD706B2C79B4",
+  "source": {
+    "result_sha256": "079EB3D60F16E133F7DB478DB48C6AAD4DA4FFCFBA6419E8C5D60694E66845B8",
+    "save_sha256": "0DC98C88339F77F3ECD667ABA4CA5D3992C61F0DCDAF391CFB5451A45FF44B05",
+    "foreign_lab_completions": 1,
+    "native_effect_categories": 7,
+    "science_payment_checks": 6,
+    "weapon7_unit_price": 800,
+    "cold_reloads": 2
+  },
+  "install_mir": {
+    "result_sha256": "B3F26A153AAFCA0B42D6D1AE52A6D84B15BC5A2623A0F3B1A76B7220470C1E9D",
+    "protected_source_sha256": "0DC98C88339F77F3ECD667ABA4CA5D3992C61F0DCDAF391CFB5451A45FF44B05",
+    "completed_save_sha256": "AE0A0B7F66070D25DC6565422E8C5AB55F5981E7CADCA4FCEFA81EFAE6CE04CC",
+    "prepared_save_sha256": "77388281A41C65A3113E673B7D591CAA3C4621E6E395165D1FC31006CA13B45E",
+    "foreign_lab_and_effects_retained": true,
+    "new_mir_lab_completions": 2,
+    "weapon8_unit_prices": [1025, 1537],
+    "science_payment_checks_including_retained": 18,
+    "cold_reloads": 2
+  },
+  "opposing_paid_provider_removal": {
+    "result_sha256": "59FF9A85F09009CE0392329473CF1ECBF1C0097FDEE17E2D2A41090E7C714499",
+    "protected_source_sha256": "77388281A41C65A3113E673B7D591CAA3C4621E6E395165D1FC31006CA13B45E",
+    "diagnostic_log_sha256": "4425B444D0DAD5E51768EC8E5CFBCF5987B4AF9A1DA0D1CED3B572053890FDA4",
+    "diagnostic": "MIR cannot safely change native continuation ownership on this existing save: prepared native continuation has research or queued work: weapon-shooting-speed-8; keep the protected original COPY",
+    "expected_refusal": true,
+    "protected_input_unchanged": true
+  },
+  "seal": {
+    "path": "/mnt/files/mir5-native/mir560-provider-install-r02/verified-mir560-provider-install-r02.zip",
+    "sha256": "51471923CC35F76BB7ED552D4EBBB01BA57F4B883F1DD23FFAA33C46AB6D35FC",
+    "bytes": 3680239,
+    "indexed_original_files": 139,
+    "distinct_archived_bodies": 114,
+    "canonical_references": 2,
+    "terminal_sha256": "FF829F475416D0028DF81DFFB9EB4CC8A973F0C05506DFD236EB85401CAD4F75",
+    "owner_sha256": "840D0D929B3EE2682A8A79213658291DF4AA4A209251E31F2AF3E9B8A4E04CA7"
+  },
+  "logical_scratch_retired": 8850069,
+  "observed_free_bytes_delta": {"home": 1617920, "evidence_volume": 24379392},
+  "actual_provider_install_and_paid_opposition_passed": true,
+  "stable_release_qualification_complete": false
+}

@@ -1077,10 +1077,11 @@ function M.select(active_mods, raw, withheld)
   local bob_tech_materials = not bob_angel_f210 and require("compatibility.bob_tech_profile").applies(active_mods)
   local angel_materials = {}
   if not bob_angel_f210 then angel_materials = M.angel_material_definitions(active_mods) end
-  local external_continuations, worker_storage = {}, {}
-  local continuations = M.continuations(active_mods, raw, external_continuations, worker_storage)
+  local external_continuations, worker_storage, native_routes = {}, {}, {}
+  local continuations = M.continuations(active_mods, raw, external_continuations, worker_storage, native_routes)
   return {profile = profile, definitions = supported_definitions(definitions), continuations = continuations,
     external_continuations = external_continuations,
+    native_continuation_routes = native_routes,
     worker_storage = next(worker_storage) ~= nil and worker_storage or nil,
     bob_tech_progression = bob_tech_progression, q114_preparation = q114_preparation,
     native_owners = M.native_owners(active_mods), recipe_patches = recipe_patches,
@@ -1196,40 +1197,12 @@ function M.continuation_names(active_mods)
   return names
 end
 
-local function positive(value)
-  return type(value) == "number" and value == value and value > 0 and value < math.huge
+function M.continuation_families()
+  local families = {}
+  for _, row in ipairs(CONTINUATIONS) do families[row.family] = row.level end
+  return families
 end
 
-local function existing_infinite_owner(row, technology)
-  if type(technology) ~= "table" or technology.type ~= "technology"
-      or technology.name ~= row.id or technology.max_level ~= "infinite" then return false end
-  if technology.level ~= nil and technology.level ~= row.level then return false end
-  local anchored = false
-  for _, name in ipairs(technology.prerequisites or {}) do
-    if name == row.predecessor then anchored = true end
-  end
-  if not anchored then return false end
-  local unit = technology.unit
-  if type(unit) ~= "table" or not positive(unit.time) or type(unit.ingredients) ~= "table"
-      or #unit.ingredients == 0 then return false end
-  if unit.count ~= nil then
-    if not positive(unit.count) or unit.count ~= math.floor(unit.count) or unit.count_formula ~= nil then return false end
-  elseif type(unit.count_formula) ~= "string" or unit.count_formula == "" then return false end
-  for _, ingredient in ipairs(unit.ingredients) do
-    if type(ingredient) ~= "table" or type(ingredient[1]) ~= "string" or ingredient[1] == ""
-        or not positive(ingredient[2]) or ingredient[2] ~= math.floor(ingredient[2]) then return false end
-  end
-  if type(technology.effects) ~= "table" then return false end
-  for _, expected in ipairs(row.effects) do
-    local found = false
-    for _, effect in ipairs(technology.effects) do
-      if type(effect) == "table" and effect.type == expected.type
-          and effect.ammo_category == expected.ammo_category and positive(effect.modifier) then found = true end
-    end
-    if not found then return false end
-  end
-  return true
-end
 
 function M.omit_existing_continuations(rows, technology_prototypes, worker_storage)
   if technology_prototypes == nil then return rows end
@@ -1248,10 +1221,8 @@ function M.omit_existing_continuations(rows, technology_prototypes, worker_stora
   return retained
 end
 
-function M.continuations(active_mods, raw, external_continuations, worker_storage)
+function M.continuations(active_mods, raw, external_continuations, worker_storage, native_routes)
   local rows = copy(CONTINUATIONS)
-  local secretas_external = false
-  local electronic_locomotives_external = false
   local worker_route
   local bob_angel_f210 = M.bob_angel_f210_profile(active_mods)
   local bob_angel_f200_combined = M.bob_angel_f200_combined_profile(active_mods)
@@ -1335,108 +1306,76 @@ function M.continuations(active_mods, raw, external_continuations, worker_storag
     for _, row in ipairs(CONTINUATIONS) do known_ids[row.id] = true end
     merge_continuation_fields(overrides_by_id, adapter.continuation_overrides(active_mods), known_ids)
   end
-  for index = 1, #rows do
-    local row = rows[index]
+  local participating = {}
+  for _, row in ipairs(rows) do
     local changed = overrides[row.key]
     if changed then for key, value in pairs(changed) do row[key] = copy(value) end end
     changed = overrides_by_id[row.id]
     if changed then for key, value in pairs(changed) do row[key] = copy(value) end end
-    append_native_weapon_categories(row, raw)
-    if row.id == "braking-force-8" and M.has_electronic_locomotives(active_mods) then
-      local existing = type(raw) == "table" and raw.technology
-      if type(existing) == "table" then
-        local candidate = copy(row)
-        for level = 8, 12 do
-          candidate.id, candidate.level = "braking-force-" .. level, level
-          candidate.predecessor = "braking-force-" .. (level - 1)
-          if existing_infinite_owner(candidate, existing[candidate.id]) then
-            electronic_locomotives_external = true
-          end
-        end
+    -- Explicit Bob native bindings own these families, even if a candidate
+    -- successor would otherwise change its nominal suffix.
+    if not ((bob_angel_f200_combined or M.retains_bob_native_continuations(active_mods))
+        and (row.family == "inserter-capacity-bonus" or row.family == "worker-robots-storage")) then
+      append_native_weapon_categories(row, raw)
+      if row.family == "weapon-shooting-speed" and M.is_ironclad(active_mods) then
+        row.effects[#row.effects + 1] = require("compatibility.ironclad").continuation_effect()
       end
-      require("compatibility.modern_catalogue.electronic_locomotives").braking_continuation(row,
-        not electronic_locomotives_external and raw or nil,
-        raw ~= nil and M.science_ingredients(row.science, row.science_amounts) or nil)
-    end
-    if row.id == "weapon-shooting-speed-7" and M.is_ironclad(active_mods) then
-      row.effects[#row.effects + 1] = require("compatibility.ironclad").continuation_effect()
-    end
-    if row.id == "weapon-shooting-speed-7" and target.id == "f210"
-        and type(active_mods) == "table" and active_mods.Muria ~= nil then
-      require("compatibility.modern_catalogue.muria").weapon_continuation(row, raw)
-    end
-    if row.id == "research-speed-7" and (target.id == "f200" or target.id == "f210")
-        and type(raw) == "table" and type(raw.technology) == "table"
-        and raw.technology["research-speed-7"] ~= nil then
-      require("compatibility.modern_catalogue.finite_research_speed").adapt(row, raw,
-        M.science_ingredients(row.science, row.science_amounts))
-    end
-    if row.id == "worker-robots-storage-4" and M.has_secretas(active_mods) then
-      -- Retain Secretas's published ninth identity and exact finite route.
-      -- A meaningful existing infinite owner on its six known stages wins;
-      -- other providers use the separately validated connected chain below.
-      local existing = type(raw) == "table" and raw.technology
-      if type(existing) == "table" then
-        local candidate = copy(row)
-        for level = 4, 9 do
-          candidate.id, candidate.level = "worker-robots-storage-" .. level, level
-          candidate.predecessor = "worker-robots-storage-" .. (level - 1)
-          if existing_infinite_owner(candidate, existing[candidate.id]) then secretas_external = true end
-        end
-      end
-      require("compatibility.modern_catalogue.secretas").worker_continuation(row,
-        not secretas_external and raw or nil)
-      if raw ~= nil then
-        -- Record the admitted current chain independently of Secretas's
-        -- authored ninth-row construction/science policy. The adapter may
-        -- alter only this detached probe, never the emitted row or provider.
-        worker_route = require("compatibility.worker_robot_storage").adapt(copy(row), raw,
-          existing_infinite_owner, helpers and helpers.evaluate_expression,
-          M.science_ingredients(row.science, row.science_amounts))
-      end
-    elseif row.id == "worker-robots-storage-4" and (target.id == "f200" or target.id == "f210")
-        and not bob_angel_f200_combined and not M.retains_bob_native_continuations(active_mods)
-        and type(raw) == "table" and type(raw.technology) == "table"
-        and raw.technology[row.id] ~= nil then
-      worker_route = require("compatibility.worker_robot_storage").adapt(row, raw,
-        existing_infinite_owner, helpers and helpers.evaluate_expression,
-        M.science_ingredients(row.science, row.science_amounts))
+      participating[#participating + 1] = row
     end
   end
-  -- Only meaningful, already-infinite native owners may replace these
-  -- optional extensions. Unadapted or unrelated collisions still reach the
-  -- strict Generator rejection. Runtime uses creation custody below
-  -- this admission boundary and never claims a foreign owner for caps.
-  local existing = type(raw) == "table" and raw.technology
-  local admitted = {}
-  if type(existing) == "table" then
-    if secretas_external then admitted["worker-robots-storage-9"] = true end
-    if electronic_locomotives_external then admitted["braking-force-12"] = true end
-    for _, row in ipairs(rows) do
-      if existing_infinite_owner(row, existing[row.id]) then admitted[row.id] = existing[row.id] end
+  local policy = raw ~= nil and require("compatibility.native_continuations")
+  local inventory = policy and policy.collect(participating, raw)
+  local retained = {}
+  for _, row in ipairs(participating) do
+    local electronic = row.family == "braking-force" and M.has_electronic_locomotives(active_mods)
+    local muria = row.family == "weapon-shooting-speed" and target.id == "f210"
+      and type(active_mods) == "table" and active_mods.Muria ~= nil
+    local secretas = row.family == "worker-robots-storage" and M.has_secretas(active_mods)
+    local observed = policy and policy.observe(row, inventory)
+    local route = observed and policy.route(row, observed)
+    local worker, worker_facts
+    if route and row.family == "worker-robots-storage" then
+      worker = require("compatibility.worker_robot_storage")
+      worker_route, worker_facts = worker.route_from_observation(observed, raw, helpers and helpers.evaluate_expression)
     end
-    rows = M.omit_existing_continuations(rows, admitted, worker_route)
+    if route and not route.owned then
+      if muria then
+        error("MIR " .. row.family .. " continuation has an incompatible infinite owner " .. route.technology, 2)
+      end
+      policy.admit_infinite(row, route, observed.infinite.technology)
+      if external_continuations ~= nil then external_continuations[route.technology] = observed.infinite.technology end
+    else
+      local selected_ingredients = raw ~= nil and M.science_ingredients(row.science, row.science_amounts) or nil
+      if electronic then
+        if route and route.technology ~= "braking-force-12" then error("MIR Electronic_Locomotives continuation requires its finite route", 2) end
+        require("compatibility.modern_catalogue.electronic_locomotives").braking_continuation(row, raw, selected_ingredients)
+      elseif muria then
+        if route and route.technology ~= "weapon-shooting-speed-9" then error("MIR Muria weapon continuation requires its finite route", 2) end
+        require("compatibility.modern_catalogue.muria").weapon_continuation(row, raw)
+      elseif secretas then
+        if route and route.technology ~= "worker-robots-storage-9" then error("MIR Secretas continuation requires its finite route", 2) end
+        require("compatibility.modern_catalogue.secretas").worker_continuation(row, raw)
+      elseif route and (route.technology ~= row.id or route.predecessor ~= row.predecessor) then
+        if worker_facts then
+          worker.apply_facts(row, worker_facts, selected_ingredients)
+          row.adaptive_native = true
+        else
+          policy.adapt(row, observed, raw, helpers and helpers.evaluate_expression, row.defaults.effect_percent, selected_ingredients)
+        end
+      end
+      if route and (row.id ~= route.technology or row.predecessor ~= route.predecessor) then
+        error("MIR " .. row.family .. " continuation disagrees with its native interval", 2)
+      end
+      retained[#retained + 1] = row
+    end
+    if route then
+      if native_routes ~= nil then native_routes[row.family] = route end
+    end
   end
   if worker_storage ~= nil and worker_route ~= nil then
     for key, value in pairs(worker_route) do worker_storage[key] = value end
   end
-  -- The optional caller-owned output keeps the longstanding single array
-  -- return intact, including Python/Lua consumers of this private selector.
-  if external_continuations ~= nil then
-    for name, owner in pairs(admitted) do
-      if type(owner) == "table" then external_continuations[name] = owner end
-    end
-  end
-  if bob_angel_f200_combined or M.retains_bob_native_continuations(active_mods) then
-    local retained = {}
-    for _, row in ipairs(rows) do
-      if row.id ~= "inserter-capacity-bonus-8" and row.id ~= "worker-robots-storage-4" then
-        retained[#retained + 1] = row
-      end
-    end
-    return retained
-  end
-  return rows
+  return retained
 end
 
 function M.native_owners(active_mods)

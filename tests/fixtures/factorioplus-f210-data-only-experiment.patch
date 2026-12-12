@@ -1,0 +1,26 @@
+--- a/source/compatibility/modern_catalogue/muria.lua
++++ b/source/compatibility/modern_catalogue/muria.lua
+@@ -25,2 +25,5 @@
+-function M.weapon_continuation(row, raw)
+-  row.id, row.level, row.predecessor = "weapon-shooting-speed-9", 9, "weapon-shooting-speed-8"
++function M.weapon_continuation(row, raw, first_level)
++  -- Data-stage experiment only: runtime custody and saved transitions are not supplied here.
++  first_level = first_level or 9
++  local function id(level) return "weapon-shooting-speed-" .. level end
++  row.id, row.level, row.predecessor = id(first_level), first_level, id(first_level - 1)
+@@ -33,2 +36,7 @@
+-  local previous = finite_stage(technologies, "weapon-shooting-speed-7", "weapon-shooting-speed-6", 7)
+-  local last = finite_stage(technologies, "weapon-shooting-speed-8", "weapon-shooting-speed-7", 8)
++  local previous = finite_stage(technologies, id(first_level - 2), id(first_level - 3), first_level - 2)
++  local last = finite_stage(technologies, id(first_level - 1), id(first_level - 2), first_level - 1)
++  if first_level == 8 then
++    row.prerequisites = {}
++    for i, name in ipairs(last.prerequisites) do row.prerequisites[i] = name end
++    row.prerequisites[#row.prerequisites + 1] = last.name
++  end
+--- a/source/compatibility/modern_catalogue.lua
++++ b/source/compatibility/modern_catalogue.lua
+@@ -1366,0 +1367,3 @@
++    elseif row.id == "weapon-shooting-speed-7" and target.id == "f210"
++        and type(active_mods) == "table" and active_mods.factorioplus ~= nil and raw ~= nil then
++      require("compatibility.modern_catalogue.muria").weapon_continuation(row, raw, 8)
