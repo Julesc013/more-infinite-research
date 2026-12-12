@@ -5,7 +5,7 @@ applies_to: "MIR players and upgrades"
 audience: player
 doc_type: guide
 owner: mir-maintainers
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-12
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -24,6 +24,7 @@ Choose the matching Factorio edition, keep a protected copy of your save, and us
 | Safely update an existing save | [First upgrade](#first-upgrade) · [Same-edition and historical upgrades](#same-edition-and-historical-upgrades) · [Recorded cross-edition routes](#requested-published-cross-edition-routes) |
 | Resolve a legacy recipe-history error | [Space Exploration preparation](#preparing-a-space-exploration-save) · [Py Coal preparation](#preparing-a-py-coal-save) · [Modified research prices](#preserve-a-modified-science-price) |
 | Keep worker cargo research and bonuses | [Upgrade MIR before other mods](#updating-mir-5021011-before-changing-other-mods) · [Factorio 1.1 to 2.0](#moving-a-factorio-11-save-to-20) · [Factorio 1.1 to 2.1](#moving-a-factorio-11-save-to-21) · [Factorio 1.0 to 2.1](#moving-a-factorio-10-save-to-21) · [Space Age preparation](#preparing-a-mir-47-space-age-worker-save) · [Provider changes](#preparing-worker-cargo-research-before-adding-a-provider) |
+| Check another mod's tested scope | [Tested mod combinations](#tested-mod-combinations) |
 | Change a mod extending native research | [Prepare native continuation changes](#changing-mod-extended-native-research) |
 | Resolve an integration-specific problem | [Productivity providers](#productivity-providers-and-preferences) · [Mining-drill productivity](#mining-drill-productivity) · [BobTech](#preparing-a-bobtech-space-age-save) · [Krastorio 2 Spaced Out](#continuing-krastorio-2-spaced-out-material-research) · [Planet access](#researched-planet-still-locked) |
 | Recover research or report a bug | [4.2.1 incident](#recovery-from-the-421-incident) · [Safe diagnosis and exports](#safe-diagnosis) · [Support limits](#support-limits) · [Performance claims](#performance-claims) |
@@ -34,7 +35,7 @@ Choose the matching Factorio edition, keep a protected copy of your save, and us
 
 - Choose the package for the Factorio version you actually run. Do not choose another package because its number is larger.
 
-- Only the appropriate Base version is required. Compatibility load-order dependencies are hidden and optional; install another mod only if you want its content. When present, any declared minimum version still applies. See the [compatibility catalogue](../README.md#compatibility-specification) for integrations and support limits.
+- Only the appropriate Base version is required. Compatibility load-order dependencies are hidden and optional; install another mod only if you want its content. When present, any declared minimum version still applies. See [tested mod combinations](#tested-mod-combinations) for observed integrations and their limits.
 
 - MIR 5 and later player ZIP downloads use **MIR x.x.x for Factorio x.x.x (zip)**. The first version is MIR's release; the Factorio version is that archive's declared minimum. Best-effort builds retain the limits below.
 
@@ -66,6 +67,18 @@ Choose the matching Factorio edition, keep a protected copy of your save, and us
 
 - Minimums for the seven older builds: **0.6.4**, **0.7.5**, **0.8.8**, **0.9.8**, **0.10.12**, **0.11.22** and **0.12.35**.
 - Best-effort packages do not extend normal support. Preserve your original save and installation files before trying one.
+
+## Tested mod combinations
+
+A hidden optional dependency specifies load order when the other mod is installed. Each entry below identifies what was observed with the named versions. For a different save, startup settings or mod selection, keep the original files and test a copy.
+
+| Mod or expansion | Factorio and mod versions | Observed behavior and recovery |
+| --- | --- | --- |
+| Factorio+ | 1.0.0 with 0.1.1, 1.1.110 with 0.2.99, and 2.0.77 with 2.7.7 (Base and Space Age) | In the 5.0.60 candidate tests, the provider kept finite weapon level 7. Ordinary lab research completed the next two MIR levels, followed by cold reloads. [Changing a provider](#changing-mod-extended-native-research) · [2.0 expansion evidence](../spec/evidence/mir560-f200-factorio-plus-space-age-r02.json) |
+| Factorio+ | 2.1.23, 2.1.25 and 2.1.26 Base, and 2.1.26 Space Age, with 2.12.6 and its required add-ons | The 5.0.60 candidate kept the provider's finite weapon level 7 and extended the chain. The 2.1.25 save test kept completed foreign research and refused removal with invested weapon work. A different test completed a prepared removal and return with the affected rows uninvested. [Lab evidence](../spec/evidence/mir560-native-continuation-labs-r04.json) · [Save test](../spec/evidence/mir560-native-provider-install-r02.json) · [Prepared round trip](../spec/evidence/mir560-native-provider-roundtrip-r10.json) |
+| Space Exploration | 2.0.77 with 0.7.57 | The local preparation route preserved outstanding recipe work in the tested MIR 4.7.20002 save. Keep the helper while it carries old-priced work. [Space Exploration preparation](#preparing-a-space-exploration-save) |
+| Planet Ferrum | 2.1.25 with Planet Ferrum 0.1.5 and PlanetsLib 2.4.0 | The prepared worker cargo removal and reinstall route covers the tested cargo state. [Worker cargo recovery](#removing-or-reinstalling-a-worker-cargo-provider) |
+| Muria | 2.1.23 with Muria 1.9.5 in the recorded reduced profile | The published 5.0.21002 replay refused unsafe provider addition and removal and preserved the original save. See the tested circumstances before changing a running save. [Refusal evidence](../spec/evidence/muria-provider-refusal-native-chain-r01.json) · [Support limits](#support-limits) |
 
 ## First upgrade
 
@@ -232,7 +245,7 @@ To prepare for an add-on change, use the witnessed procedure below.
 
 - First upgrade a copy with the protected original's previous enabled mods and exact MIR settings, then save separately before changing a provider or settings. MIR 5.0.12 transfers admitted default worker cargo history automatically to permanent native research on Factorio 2.0 and 2.1. The legacy preparation command is not needed after that transfer.
 
-- Provider additions from the new permanent owner remain under qualification; the retained legacy test below does not establish that route. MIR cannot infer erased levels or progress from an older, unknown or already-clamped save. Keep the protected pre-change original; do not grant levels manually to bypass a refusal.
+- The legacy procedure below was tested before permanent worker ownership. Once the save has a permanent owner, use a preparation procedure that explicitly covers its provider and research state. MIR cannot infer erased levels or progress from an older, unknown or already-clamped save. Keep the protected pre-change original; do not grant levels manually to bypass a refusal.
 
 - The legacy procedure below applies only to compatible older MIR default-source sessions that provide the command and have no permanent-owner record. It covers the ordinary Base-game and Space Age worker cargo contract beginning at level 4. K2, Space Exploration and other overhaul preparation are outside this legacy recovery scope; their ordinary public research is retained. A different authored worker contract has an empty supporting holder and cannot be prepared.
 
@@ -262,18 +275,26 @@ If either transition refuses, keep the corresponding pre-change save and its pre
 
 ### Overlapping weapon-speed research
 
-- Published MIR 5.0.0–5.0.3 betas may still offer dedicated weapon-speed research when another mod supplies infinite research for the same bonus. The competing-research preference does not resolve every overlap yet. This remains open for stable qualification; it is not a reason to delete research or its earned effects from a save.
+- MIR keeps a compatible external infinite weapon or laser chain under its original owner's control. The 5.0.60 candidate checks dedicated-category coverage against the selected infinite owner, including when its first level differs from the vanilla chain. A finite foreign level by itself does not replace dedicated infinite research. Check the original mod selection, the research's owner and its science requirements if the expected dedicated research is unavailable. [Compatibility contract](../spec/compatibility.md#shared-native-continuation-admission-in-5060)
 
-- The 5.0.4 candidate separates electric and Tesla bonuses when a qualified native research owner covers only one category. Focused checks on Factorio 2.0.77 and 2.1.23 preserve earned bonuses, current and queued research work, provider removal/return, effects reset, force merges and save/reload state. Changed science/time vectors and arbitrary mod combinations remain outside that claim. If a first upgrade cannot establish the old paid category selection, keep the original save and mod/settings selection rather than attempting to repair research levels manually.
+- MIR separates electric and Tesla contributions when an admitted owner covers one category of their shared research. Published 5.0.4 introduced this preservation behavior. The later development replay checked earned contributions, queue and paid fractions under its recorded settings. Different prices, science or mod selections need their own verification. Keep the protected original and its matching settings if the old paid category selection cannot be established. [Published changelog](../CHANGELOG.md) · [Recorded replay](progress.md#development-electric-and-tesla-credit-replay-2026-11-30)
 
 ### Changing mod-extended native research
 
-MIR 5.0.60 on Factorio 1.0, 1.1, 2.0 and 2.1 preserves valid finite research supplied by other mods and selects its own connected successor instead of replacing that research. The first installation into an existing save should change only MIR; keep the previous Factorio version, all other mods and startup settings. A fresh game with a new mod selection does not need old-save preparation.
+The 5.0.60 candidate preserves valid finite research from other mods on Factorio 1.0, 1.1, 2.0 and 2.1 and selects the next connected level for MIR. Use the procedure that matches your save.
 
-For a later provider change on a save already running 5.0.60:
+| Situation | What to do |
+| --- | --- |
+| Adding or updating only MIR | Open a backup copy with the same Factorio version, other mod versions and saved startup settings. Check research and reload before making a separate change. [First upgrade](#first-upgrade) |
+| Changing a provider after upgrading MIR | Prepare under the old provider selection while the original research and price are still present. Use the steps below for supported native continuations. |
+| Changing modern worker cargo providers | Use the cargo-specific procedure for [addition](#preparing-worker-cargo-research-before-adding-a-provider) or [removal and reinstall](#removing-or-reinstalling-a-worker-cargo-provider). |
+| Recovering after a refusal | Reopen the protected original with its matching mod versions and settings. Keep the refused copy and its log for diagnosis. |
+| Starting a new game | Choose the mods before creating the save. Old-save preparation is only for changes to a saved research history. |
+
+For a later provider change on a save running a MIR build that includes this command:
 
 1. Keep the original save, mod archives and startup settings. Load a separate copy with its existing selection, not the proposed new one.
-2. As a game administrator or on the server console, run `/mir-native-continuation-recovery prepare`. This records the native continuation terms and research state while they are still observable and pauses the game. If only one clearly identified family will change, for example weapon shooting speed, use `/mir-native-continuation-recovery prepare weapon-shooting-speed`; a mod change affecting multiple families needs all those families prepared.
+2. As a game administrator or on the server console, run `/mir-native-continuation-recovery prepare`. This records the native continuation terms and research state while they are still observable and pauses the game. If only one clearly identified family will change, for example weapon shooting speed, use `/mir-native-continuation-recovery prepare weapon-shooting-speed`; omit the family list to prepare all supported continuations, or list the affected families separated by commas.
 3. Save the paused game under a distinct name without advancing the simulation. Exit, change the mod selection, and load that copy once. Inspect earned bonuses, levels, remaining paid progress, queue and disabled research before saving a new copy and reloading.
 4. To abandon preparation while still using the unchanged original selection, run `/mir-native-continuation-recovery cancel` to restore the original pause state. If loading refuses an unobserved or invested changed identity, return to the protected original selection. Do not reset research, alter levels, or assume an empty-looking destination proves the original was empty.
 
@@ -367,7 +388,7 @@ To make a material's research unlimited, enable it and set its maximum level to 
 
 - On Factorio 2.1.23, MIR 5.0.2 can stop at `MIR5 K2SO material catalogue: kr-glass changed` with Krastorio 2: Spaced Out and Crushing Industry. [MIR 5.0.3](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.3) fixes the [reported failure](https://github.com/Julesc013/more-infinite-research/issues/1651) in the tested reduced selection. The reporter's complete 564-name mod selection remains unverified; keep the original save and matching mods/settings when upgrading.
 
-- A [Factorio+ startup report](https://mods.factorio.com/mod/more-infinite-research/discussion/6b1a04f4e8ce543633b7c16f) identifies duplicate `weapon-shooting-speed-7` on the 5.0 line. The 5.0.60 repair has native startup and ordinary research evidence with Factorio+ 0.1.1 on Factorio 1.0.0, 0.2.99 on 1.1.110, 2.7.7 on 2.0.77 (Base and Space Age), and 2.12.6 plus its required add-ons on Base 2.1.23, 2.1.25 and 2.1.26 and with Space Age on 2.1.26. The reporter's exact selection remains unknown. Factorio+ 2.9.5 is also incompatible with Factorio 2.1.26's removed `fuel_category` item property even without MIR. Keep the original save and startup settings, and use the [prepared native-change procedure](#changing-mod-extended-native-research) instead of changing paid levels or removing MIR as a generic workaround.
+- A [Factorio+ startup report](https://mods.factorio.com/mod/more-infinite-research/discussion/6b1a04f4e8ce543633b7c16f) identifies duplicate `weapon-shooting-speed-7` on the 5.0 line. See the [tested Factorio+ combinations](#tested-mod-combinations) for the pinned native startup and ordinary research results. The reporter's exact selection remains unknown. Factorio+ 2.9.5 is also incompatible with Factorio 2.1.26's removed `fuel_category` item property even without MIR. Keep the original save and startup settings, and use the [prepared native-change procedure](#changing-mod-extended-native-research) instead of changing paid levels or removing MIR as a generic workaround.
 
 - When another mod already provides an infinite native research chain, MIR preserves that research. The Library explains when MIR's settings do not control it. On Factorio 2.1, Muria keeps its finite weapon-speed levels 7 and 8; MIR adds infinite research from level 9.
 
@@ -383,7 +404,7 @@ To make a material's research unlimited, enable it and set its maximum level to 
 
 ## Performance claims
 
-- Whole-product performance qualification for MIR 5 is unfinished. Earlier observations belong only to their recorded packages, engines and workloads; do not expect a particular startup, memory or factory-performance improvement from a different setup or final package.
+- Release measurements apply to the recorded packages, engine versions, mod selections and workloads. For the first MIR 5 stable release, see the [5.0.58 acceptance record](progress.md#first-stable-5058-exact-freeze-and-reviewed-acceptance).
 
 - Whole-game startup, save loading, Library use and factory simulation are separate measurements. A successful load, a smaller package or one quick scenario is not a general performance result. See the release notes for known limits. Detailed test records are in [developer progress](progress.md).
 - For startup investigations, keep total responsive-menu time, matched added delay and approximate stage intervals separate. The [offline timing guide](startup-diagnostics.md) explains what retained engine logs can show. `mir.log` remains a support snapshot; attach the engine log separately. Internal checkpoints, when needed for a diagnostic reproduction, do not provide a loading-screen progress bar or a reliable time-remaining estimate.
