@@ -9,6 +9,7 @@
     {
       "case": "mir1",
       "job": "mir560-audit-landmark-mir1-r04",
+      "candidate_sha256": "A2C77314D8A498A48261FD7A7C5C714DBD72ED210162455E4EB508D819FB45B1",
       "terminal_status": "succeeded",
       "terminal_reason": "journal-and-result-passed",
       "terminal_sha256": "6038994BD8D357D331299C1B1CB8E496AF1A8DB48185F2CF08D19F4113D7252D",
@@ -28,6 +29,7 @@
     {
       "case": "mir3",
       "job": "mir560-audit-landmark-mir3-r04",
+      "candidate_sha256": "A2C77314D8A498A48261FD7A7C5C714DBD72ED210162455E4EB508D819FB45B1",
       "terminal_status": "succeeded",
       "terminal_reason": "journal-and-result-passed",
       "terminal_sha256": "4F89FA64BDFC9C38A24F4968EDE84056CFC65A0546014BD456478B9CB2B0C797",
@@ -47,6 +49,7 @@
     {
       "case": "laser",
       "job": "mir560-audit-landmark-laser-r04",
+      "candidate_sha256": "1FDA7F0AF3EBEE4FD25BD0D316EEDAB480DD561663AC312E794AB76471F59F54",
       "terminal_status": "succeeded",
       "terminal_reason": "journal-and-result-passed",
       "terminal_sha256": "F32A9D19988CB4457184505B1D29B3E72090B856B081634808A7AD41673AFB1E",
@@ -66,6 +69,7 @@
     {
       "case": "mir2",
       "job": "mir560-audit-landmark-mir2-r05",
+      "candidate_sha256": "A2C77314D8A498A48261FD7A7C5C714DBD72ED210162455E4EB508D819FB45B1",
       "terminal_status": "succeeded",
       "terminal_reason": "journal-and-result-passed",
       "terminal_sha256": "FF32C286BB8EB7186FDE4B4900BE52A41CF3F9FD6CCA7E1E63F8A8D56E03ED02",
@@ -85,6 +89,7 @@
     {
       "case": "mir4",
       "job": "mir560-audit-landmark-mir4-r05",
+      "candidate_sha256": "A2C77314D8A498A48261FD7A7C5C714DBD72ED210162455E4EB508D819FB45B1",
       "terminal_status": "succeeded",
       "terminal_reason": "journal-and-result-passed",
       "terminal_sha256": "AB1F34C1005257610D3907C9A172434F31C4442DAA6F16873DEE0FA51B71D746",
