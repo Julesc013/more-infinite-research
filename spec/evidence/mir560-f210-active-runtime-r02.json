@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "kind": "MIR560F210ActiveRuntimeQualificationV1",
+  "status": "passed",
+  "execution_commit": "4d721335871e9782510a4dc323faacbbb7ca4d3e",
+  "frozen_source_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "player_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "engine": {
+    "version": "2.1.23",
+    "sha256": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA"
+  },
+  "candidate_archive_sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
+  "inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "published_archive": {
+    "version": "4.7.21002",
+    "sha256": "A4BB8F47232C689B267EF434F557187A8795C47280FA464169DE917FB579517F"
+  },
+  "invocation": "1015bc8932eb401580f212d7d225035b",
+  "packet_sha256": "3E46B1A4A880D9ABEEFBDB8C0C74C9196A7451848A4FF23E9709E71C68541DFA",
+  "natural_exit": 0,
+  "fresh_native_processes": 84,
+  "seed_preparations": 8,
+  "pilots": 8,
+  "scheduled_measurement_launches": 68,
+  "unscored_warmups": 16,
+  "scored_processes": 52,
+  "old_native_measurement_adopted": false,
+  "all_expected_endpoints_passed": 16,
+  "thresholds": {
+    "relative_fraction": 0.1,
+    "time_absolute_floor_ms_per_tick": 0.25,
+    "memory_absolute_floor_bytes": 67108864
+  },
+  "metrics": {
+    "repair": {
+      "engine_reported_average_milliseconds_per_tick": {
+        "published_median": 0.178,
+        "candidate_median": 0.177,
+        "limit": 0.428,
+        "scored_per_arm": 8
+      },
+      "maximum_sampled_private_bytes": {
+        "published_median": 618647552,
+        "candidate_median": 528361472,
+        "limit": 685756416,
+        "scored_per_arm": 8
+      },
+      "maximum_sampled_working_set_bytes": {
+        "published_median": 621076480,
+        "candidate_median": 530819072,
+        "limit": 688185344,
+        "scored_per_arm": 8
+      },
+      "operating_system_peak_working_set_bytes": {
+        "published_median": 620818432,
+        "candidate_median": 530546688,
+        "limit": 687927296,
+        "scored_per_arm": 8
+      }
+    },
+    "agriculture_1": {
+      "engine_reported_average_milliseconds_per_tick": {
+        "published_median": 0.096,
+        "candidate_median": 0.094,
+        "limit": 0.346,
+        "scored_per_arm": 6
+      },
+      "maximum_sampled_private_bytes": {
+        "published_median": 624513024,
+        "candidate_median": 553900032,
+        "limit": 691621888,
+        "scored_per_arm": 6
+      },
+      "maximum_sampled_working_set_bytes": {
+        "published_median": 626984960,
+        "candidate_median": 556298240,
+        "limit": 694093824,
+        "scored_per_arm": 6
+      },
+      "operating_system_peak_working_set_bytes": {
+        "published_median": 626536448,
+        "candidate_median": 556081152,
+        "limit": 693645312,
+        "scored_per_arm": 6
+      }
+    },
+    "agriculture_128": {
+      "engine_reported_average_milliseconds_per_tick": {
+        "published_median": 0.14,
+        "candidate_median": 0.138,
+        "limit": 0.39,
+        "scored_per_arm": 6
+      },
+      "maximum_sampled_private_bytes": {
+        "published_median": 624203776,
+        "candidate_median": 553322496,
+        "limit": 691312640,
+        "scored_per_arm": 6
+      },
+      "maximum_sampled_working_set_bytes": {
+        "published_median": 626585600,
+        "candidate_median": 555739136,
+        "limit": 693694464,
+        "scored_per_arm": 6
+      },
+      "operating_system_peak_working_set_bytes": {
+        "published_median": 626288640,
+        "candidate_median": 555307008,
+        "limit": 693397504,
+        "scored_per_arm": 6
+      }
+    },
+    "agriculture_32": {
+      "engine_reported_average_milliseconds_per_tick": {
+        "published_median": 0.107,
+        "candidate_median": 0.106,
+        "limit": 0.357,
+        "scored_per_arm": 6
+      },
+      "maximum_sampled_private_bytes": {
+        "published_median": 617762816,
+        "candidate_median": 528056320,
+        "limit": 684871680,
+        "scored_per_arm": 6
+      },
+      "maximum_sampled_working_set_bytes": {
+        "published_median": 620144640,
+        "candidate_median": 530442240,
+        "limit": 687253504,
+        "scored_per_arm": 6
+      },
+      "operating_system_peak_working_set_bytes": {
+        "published_median": 619806720,
+        "candidate_median": 529954816,
+        "limit": 686915584,
+        "scored_per_arm": 6
+      }
+    }
+  },
+  "independent_score_sha256": "61F52EBC072C3B541AF2687F52C464F4B0D4AEA4E562F1E8EA59F7FF40EE1E53",
+  "manager_result_sha256": "13D04A331E7E8626B410C69D08F5964047DD9406A69F0883C87B0F4C06DD14A8",
+  "custody": {
+    "path": "/mnt/files/mir5-native/mir560-f210-active-linux-jules-r02/verified-mir560-f210-active-linux-jules-r02.zip",
+    "sha256": "AFA175E1371A319A0A0DD36CF10B23DAC271E319EE3184D2A589ECC1C89B4C50",
+    "manifest_sha256": "E0264A3918004F602089C349210B627314384EE690AAFB182030C30AC9BE79F5",
+    "terminal_sha256": "B36064490775931483A89E06143DBA03992A2CA9DCEDB416E396B022F8AC2E2E",
+    "bytes": 18202574,
+    "logical_source_bytes": 109962855,
+    "indexed_paths": 1247,
+    "unique_archived_bodies": 722,
+    "archive_lease_restored": true,
+    "free_bytes_delta_during_cleanup": {
+      "/home": 2740224,
+      "/mnt/files": 293994496
+    }
+  },
+  "scope": "Measured matched Linux workload: passive repair and agriculture at one, 32 and 128 towers per force. The raw owner and score flags do not claim universal performance or release acceptance. R01 was an actual private fixture initialization failure and is not counted."
+}
