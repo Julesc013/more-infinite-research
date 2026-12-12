@@ -226,6 +226,43 @@ class WorkerStorageHistoryTests(unittest.TestCase):
           history.apply(plan);assert(storage.mir_worker_storage_route==plan)
         ''')
 
+    def test_generic_earlier_infinite_is_external_only_and_cold_loads_exactly(self):
+        self.lua.execute(r'''
+          local name="worker-robots-storage-3"
+          local external=history.generic_external({technology=name,level=3,predecessor="worker-robots-storage-2",
+            owned=false,finite={}}, {[name]="foreign-infinite"})
+          local plan=history.preflight(upgrade(nil),nil,nil,external)
+          assert(plan.recovery and storage.mir_worker_storage_route==nil)
+          history.apply(plan)
+          local saved=storage.mir_worker_storage_route
+          assert(saved.schema==2 and saved.kind=="route" and saved.current.kind=="external"
+            and saved.current.technology==name and saved.current.level==3 and saved.current.provider=="foreign-infinite")
+          for i=1,2 do history.on_load(nil,external);assert(storage.mir_worker_storage_route==saved) end
+          local repeat_plan=history.preflight(upgrade("5.0.21008"),nil,nil,external)
+          assert(repeat_plan.recovery and repeat_plan.state==saved and storage.mir_worker_storage_route==saved)
+          local canonical=history.generic_external({technology="worker-robots-storage-4",level=4,
+            predecessor="worker-robots-storage-3",owned=false,finite={}},
+            {["worker-robots-storage-4"]="foreign-infinite"})
+          assert(canonical.level==4 and canonical.provider=="foreign-infinite")
+          -- A generic prepared roster can include a force created by another
+          -- mod. It has no authority when this family is externally owned.
+          assert(history.default_owner_preflight({},nil,true,nil,external,{[99]="unrelated-new-force"})==nil)
+        ''')
+
+    def test_generic_external_cannot_replace_an_existing_worker_route(self):
+        self.lua.execute(r'''
+          local name="worker-robots-storage-3"
+          local external=history.generic_external({technology=name,level=3,predecessor="worker-robots-storage-2",
+            owned=false,finite={}}, {[name]="foreign-infinite"})
+          local saved={schema=2,kind="route",current={kind="default"}}
+          storage.mir_worker_storage_route=saved
+          local writes=0
+          setmetatable(storage,{__newindex=function(_,key,value)writes=writes+1;rawset(storage,key,value)end})
+          local ok,message=pcall(history.preflight,upgrade("5.0.21008"),nil,nil,external)
+          assert(not ok and tostring(message):find("unprepared worker route changed",1,true))
+          assert(writes==0 and storage.mir_worker_storage_route==saved)
+        ''')
+
     def test_changed_endpoint_creator_ownership_and_removal_refuse_without_writes(self):
         self.lua.execute(r'''
           history.on_init(route(9));local saved=storage.mir_worker_storage_route
@@ -3121,6 +3158,68 @@ class WorkerDefaultNativeLifecycleTests(unittest.TestCase):
           history.on_force_reset{force=player};writes=0;assert(history.default_owner_on_force_reset{force=player})
           assert(player.technologies[ORDINARY].level==4 and not player.technologies[CANONICAL].enabled and player.worker_robots_storage_bonus==20)
         ''')
+
+    def test_configuration_created_force_reuses_only_the_pristine_new_force_transfer(self):
+        lua=self.world();lua.execute(r'''
+          init_default()
+          player.research_queue={OTHER};player.research_progress=.42;player.technologies[OTHER].saved_progress=.23
+          local fresh=make_force("factorio-plus-abandonment",5);install_force(fresh);game.forces[fresh.name]=fresh
+          local event=owner_event(script.active_mods["more-infinite-research"])
+          local before,owner=all_frames(),copy(storage[OWNER_KEY]);writes=0;queue_writes={};progress_writes={}
+          local ok,message=pcall(history.default_owner_preflight,event,nil,true)
+          assert(not ok and tostring(message):find("default force history is missing",1,true))
+          assert(writes==0 and same(before,all_frames()) and same(owner,storage[OWNER_KEY]))
+          local plan=history.default_owner_preflight(event,nil,true,nil,nil,{[fresh.index]=fresh.name})
+          assert(writes==0 and same(before,all_frames()) and same(owner,storage[OWNER_KEY]))
+          assert(plan.context.configuration_new_forces[fresh.index]==fresh.name)
+          assert(history.default_owner_apply(plan))
+          assert(same(before[player.index],frame(player)) and queue_writes[player.index]==nil and progress_writes[player.index]==nil)
+          assert(storage[OWNER_KEY].forces[fresh.index].phase=="owned")
+          assert(fresh.technologies[ORDINARY].level==4 and not fresh.technologies[CANONICAL].enabled)
+        ''')
+
+    def test_configuration_created_force_rejects_untrusted_or_invested_rows_before_writes(self):
+        for opponent in ("identity", "unavailable", "invested", "queued"):
+            with self.subTest(opponent=opponent):
+                lua=self.world();lua.globals().opponent=opponent;lua.execute(r'''
+                  init_default();local fresh=make_force("factorio-plus-abandonment",5);install_force(fresh);game.forces[fresh.name]=fresh
+                  local map={[fresh.index]=fresh.name}
+                  if opponent=="identity" then map[fresh.index]="other-force"
+                  elseif opponent=="unavailable" then map[99]="destroyed-force"
+                  elseif opponent=="invested" then fresh.technologies[CANONICAL].level=5
+                  else fresh.research_queue={CANONICAL} end
+                  local before,owner=all_frames(),copy(storage[OWNER_KEY]);writes=0;queue_writes={};progress_writes={}
+                  local ok=pcall(history.default_owner_preflight,owner_event(script.active_mods["more-infinite-research"]),nil,true,nil,nil,map)
+                  assert(not ok and writes==0 and same(before,all_frames()) and same(owner,storage[OWNER_KEY]))
+                ''')
+
+    def test_configuration_created_force_with_event_owner_validates_without_reset(self):
+        lua=self.world();lua.execute(r'''
+          init_default();local fresh=make_force("factorio-plus-abandonment",5);install_force(fresh);game.forces[fresh.name]=fresh
+          history.on_force_created{force=fresh};assert(history.default_owner_on_force_created{force=fresh})
+          local before,owner=all_frames(),copy(storage[OWNER_KEY]);writes=0;queue_writes={};progress_writes={}
+          local plan=history.default_owner_preflight(owner_event(script.active_mods["more-infinite-research"]),nil,true,nil,nil,
+            {[fresh.index]=fresh.name})
+          assert(not plan.changed and not history.default_owner_apply(plan))
+          assert(writes==0 and same(before,all_frames()) and same(owner,storage[OWNER_KEY]))
+        ''')
+
+    def test_configuration_created_force_is_rechecked_at_apply_before_any_additional_write(self):
+        for opponent in ("invested", "queued", "renamed", "removed"):
+            with self.subTest(opponent=opponent):
+                lua=self.world();lua.globals().opponent=opponent;lua.execute(r'''
+                  init_default();local fresh=make_force("factorio-plus-abandonment",5);install_force(fresh);game.forces[fresh.name]=fresh
+                  local plan=history.default_owner_preflight(owner_event(script.active_mods["more-infinite-research"]),nil,true,nil,nil,
+                    {[fresh.index]=fresh.name})
+                  if opponent=="invested" then fresh.technologies[CANONICAL].level=5
+                  elseif opponent=="queued" then fresh.research_queue={CANONICAL}
+                  elseif opponent=="renamed" then fresh.name="renamed-after-preflight"
+                  else game.forces[fresh.name]=nil end
+                  local before,owner=all_frames(),copy(storage[OWNER_KEY]);writes=0;queue_writes={};progress_writes={}
+                  local ok=pcall(history.default_owner_apply,plan)
+                  assert(not ok and writes==0 and next(queue_writes)==nil and next(progress_writes)==nil)
+                  assert(same(before,all_frames()) and same(owner,storage[OWNER_KEY]))
+                ''')
 
     def test_merge_changes_metadata_only_and_preserves_mixed_native_refusal(self):
         lua=self.world();lua.execute(r'''

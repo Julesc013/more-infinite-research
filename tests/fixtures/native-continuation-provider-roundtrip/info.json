@@ -1,0 +1,13 @@
+{
+  "name": "mir-fixture-native-continuation-provider-roundtrip",
+  "version": "0.1.4",
+  "title": "MIR native continuation provider roundtrip fixture",
+  "author": "MIR maintainers",
+  "description": "Private Factorio+ add/remove/return continuation fixture; not a player mod.",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1.25",
+    "more-infinite-research = 5.0.21060",
+    "(?) factorioplus"
+  ]
+}

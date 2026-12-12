@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "kind": "MIR560F200MatchedLibraryQualificationV1",
+  "status": "passed",
+  "execution_commit": "4d721335871e9782510a4dc323faacbbb7ca4d3e",
+  "player_source_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "player_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "engine": {
+    "version": "2.0.77",
+    "sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3"
+  },
+  "published_archive": {
+    "version": "4.7.20002",
+    "sha256": "F3943EB4D69CCDAC41BD9F922AD03A5C78F34F22D8E7FA5A88A7A658AB1010B7"
+  },
+  "candidate_archive_sha256": "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A",
+  "inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "invocation": "3fa7a0588c124755a34735bf8d4f0a59",
+  "native_exit": 0,
+  "packet_sha256": "A2B50DE70D8050E08B2B31D210975A715978DC92D994A5916930CBDFC6733ADF",
+  "inputs_sha256": "E2704FC4CEEC743692764BB12334D6C9624D284CB2ED7170EA859A0F4FDCADCF",
+  "sessions": {
+    "total": 12,
+    "unscored_warmups": 2,
+    "identical_package_controls": 2,
+    "scored_sessions": 8,
+    "distinct_native_actor_start_identities": 72,
+    "actual_profiler_brackets": 144,
+    "native_client_locales": [
+      "en",
+      "de"
+    ]
+  },
+  "verdict": {
+    "identical_package_endpoints_passed": 32,
+    "scored_endpoints_passed": 32,
+    "retained_memory_checks_passed": 6,
+    "unchanged_thresholds": {
+      "relative": 0.1,
+      "minimum_UI_tolerance_ms": 5,
+      "minimum_save_ready_tolerance_s": 0.25,
+      "minimum_memory_tolerance_bytes": 67108864,
+      "extensions": 0
+    },
+    "maximum_measured_retained_case_bytes": 34553856,
+    "server_first_open_median_ms": {
+      "published": 26.951059,
+      "candidate": 8.8435675
+    }
+  },
+  "readback": {
+    "independently_reproduced_equal_case_reports": 12,
+    "control_sha256": "5ECB49AD0FCCD0AB8AB5F8562F8D32B83C79B27B004C1E41743908E70536D8E9",
+    "score_sha256": "684FE47593BA3311769D947AE9A5E9014EA1C4638F5ABD9F3ADBB8001C6CDEEC",
+    "independent_receipt_sha256": "3A92DEB5A21678779BCB0C2EEC8CD33FC7093F0833F12F40E0D1C3B028948BFE",
+    "manager_result_sha256": "C254C7608942EAD71164186B210DEF1537D6C4F68A85CC8CF41BECA188E33513",
+    "original_archive_controls_restored": true
+  },
+  "custody": {
+    "path": "/mnt/files/mir5-native/mir560-f200-library-matched-jules-r02/verified-mir560-f200-library-matched-jules-r02.zip",
+    "sha256": "767A9CF5CEFF683354581419CE9BAAC61845638C37F7D527582A32379F6ED2B4",
+    "manifest_sha256": "CF6B8A34FF09A47E2CEF9E247C6360DE25FD0B29D3C1C5B03BC09294B546B145",
+    "bytes": 239540574,
+    "indexed_paths": 2843,
+    "unique_archived_bodies": 741,
+    "logical_bytes_retired": 385790026,
+    "net_free_space": {
+      "/home": 401453056,
+      "/mnt/files": -239730688
+    }
+  },
+  "limit": "Matched Linux release scope, not a measurement across different Windows clients, modpacks or new Library features. Earlier exact R01 contains no scored result."
+}

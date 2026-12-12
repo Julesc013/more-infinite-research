@@ -255,13 +255,17 @@ class WithheldRuntimeTests(unittest.TestCase):
                   local queued=world._queue
                   local id="recipe-prod-research_processing_unit-1"
                   local emitted_prototypes={}
+                  local creators={}
                   -- Materialize the actual emitted MIR definitions rather
                   -- than inventing a partial post-data control-stage world.
-                  local function install(name,level)
+                  -- A selected finite route is part of that same control
+                  -- input and retains its foreign creation authority.
+                  local function install(name,level,creator)
                     if world.technologies[name] then return end
                     local proto=actual_technologies[name];assert(proto,"missing actual source "..name)
                     proto.level=proto.level or tonumber(name:match("%-(%d+)$"))or 1
                     if proto.max_level=="infinite"then proto.max_level=4294967295 end
+                    if proto.max_level==nil then proto.max_level=proto.level end
                     if proto.enabled==nil then proto.enabled=true end
                     if proto.hidden==nil then proto.hidden=false end
                     if proto.visible_when_disabled==nil then proto.visible_when_disabled=false end
@@ -285,6 +289,13 @@ class WithheldRuntimeTests(unittest.TestCase):
                     row.research_unit_energy=proto.research_unit_energy;row.research_unit_ingredients=proto.research_unit_ingredients
                     row.prerequisites={};row.prototype=proto;row.force=world;world.technologies[name]=row
                     emitted_prototypes[name]=proto
+                    if creator~=nil then creators[name]=creator end
+                  end
+                  local continuations=assert(actual_data["more-infinite-research-native-adoptions"].data.continuations,
+                    "missing selected native continuation facts")
+                  for _,route in pairs(continuations) do
+                    for _,stage in ipairs(route.finite) do install(stage.name,nil,"base") end
+                    install(route.technology,nil,route.owned and "more-infinite-research" or "base")
                   end
                   for _,name in ipairs({"worker-robots-storage-4","mir-worker-storage-default-4","mir-worker-storage-head-4","mir-worker-storage-preservation-4"})do install(name)end
                   -- This force has no paid Base worker rows. The model's
@@ -312,7 +323,7 @@ class WithheldRuntimeTests(unittest.TestCase):
                   end
                   local lifecycle,runtime=parse(world,actual_data,nil,17,function(_,name)
                     assert(actual_technologies[name],"creation claim lacks actual source")
-                    return {created="more-infinite-research"}
+                    return {created=creators[name] or "more-infinite-research"}
                   end,emitted_prototypes)
                   handlers.init()
                   assert(native.enabled and native.level==3 and native.researched==false)

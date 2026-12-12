@@ -1,0 +1,9 @@
+{
+  "name": "mir-fixture-native-continuation-families",
+  "version": "0.1.4",
+  "title": "MIR native continuation families fixture",
+  "author": "MIR maintainers",
+  "description": "Private native fixture for bounded finite continuations; not a player mod.",
+  "factorio_version": "1.1",
+  "dependencies": ["base >= 1.1", "(?) more-infinite-research"]
+}

@@ -7,6 +7,16 @@ local PACKS={"military-science-pack","utility-science-pack"}
 local FOREIGN="mir5-stable-anchor-foreign"
 local loaded,reported=false,false
 local function check(ok,why) assert(ok,"["..CASE.."] "..why) end
+local function active_identity()
+  local mir=script.active_mods[MIR]
+  if plan.same_actor then
+    if mir==plan.source_mir then return "source",mir end
+    if mir==plan.successor_mir then return "successor",mir end
+    check(false,"same-actor plan has an unexpected MIR version")
+  end
+  return plan.role,plan.mir
+end
+local function predecessor_actor_version() return plan.same_actor and plan.version or plan.prior end
 local function close(a,b) return type(a)=="number" and math.abs(a-b)<.000001 end
 local function same(a,b)
   if type(a)~=type(b) then return false end
@@ -29,7 +39,8 @@ local function saved(f,t)
 end
 local function closure()
   local mods=script.active_mods
-  check(mods.base==plan.engine and mods[MIR]==plan.mir and mods[plan.fixture]==plan.version,"exact active versions differ")
+  local _,mir=active_identity()
+  check(mods.base==plan.engine and mods[MIR]==mir and mods[plan.fixture]==plan.version,"exact active versions differ")
   for name in pairs(mods) do check(name=="base" or name==MIR or name==plan.fixture or name=="core","unexpected active mod") end
   local startup={}
   for name,entry in pairs(settings.startup) do startup[name]=entry.value end
@@ -119,8 +130,8 @@ local function mark(stage,state)
   local fields={};local function value(k,v)
     fields[#fields+1]='"'..k..'":'..(type(v)=="string" and '"'..v..'"' or tostring(v))
   end
-  local frame=state.frame;local successor=plan.role=="successor"
-  value("target",plan.target);value("role",plan.role);value("mir",plan.mir);value("fixture_version",plan.version)
+  local frame=state.frame;local role,mir=active_identity();local successor=role=="successor"
+  value("target",plan.target);value("role",role);value("mir",mir);value("fixture_version",plan.version)
   value("actual_source_completions",1);value("actual_successor_completions",successor and 1 or 0)
   value("source_readback_before_successor_lab",state.pre_write==true);value("source_paid_units",8)
   value("partial_paid_units",state.paid_units);value("successor_paid_units",successor and 16-state.paid_units or 0)
@@ -156,13 +167,14 @@ local function prepare_force(f)
   for _,prereq in pairs(tech(f,PROBE).prerequisites) do check(prereq.researched,"unexpected queue prerequisite: "..prereq.name) end
 end
 script.on_init(function()
-  check(plan.role=="source" and not bucket()[KEY],"unexpected fresh fixture");closure()
+  local role,mir=active_identity()
+  check(role=="source" and not bucket()[KEY],"unexpected fresh fixture");closure()
   local f,foreign=game.forces.player,game.create_force(FOREIGN)
   prepare_force(f);prepare_force(foreign)
   local ft=tech(foreign,DIRECT);ft.enabled=false;ft.visible_when_disabled=false
   if plan.legacy then foreign.set_saved_technology_progress(ft,.27) else ft.saved_progress=.27 end
   check(foreign.add_research(tech(foreign,PROBE)),"foreign queue setup");foreign.research_progress=.42
-  local state={target=plan.target,version=plan.version,phase="source-start",baseline=f.manual_mining_speed_modifier,
+  local state={target=plan.target,version=plan.version,mir=mir,phase="source-start",baseline=f.manual_mining_speed_modifier,
     source_lab=make_lab(f,0),foreign={direct=row(foreign,DIRECT),probe=row(foreign,PROBE),queue=queue(foreign),bonus=foreign.manual_mining_speed_modifier},
     deadline=game.tick+18000}
   check(close(state.foreign.direct.saved,.27) and state.foreign.direct.enabled==false and close(state.foreign.queue.progress,.42),"foreign seed differs")
@@ -171,22 +183,27 @@ end)
 script.on_configuration_changed(function(event)
   local state=bucket()[KEY]
   check(state and state.target==plan.target,"unexpected configuration transition")
-  if plan.role=="source" then
+  local role,active_mir=active_identity()
+  if role=="source" then
     local changes=event.mod_changes or {}
-    check(state.version==plan.version and not changes[MIR] and not changes[plan.fixture],"source changed identity")
+    check(state.version==plan.version and state.mir==active_mir and not changes[MIR] and not changes[plan.fixture],"source changed identity")
     if state.phase=="source-complete" then check(same(observe(state,false),state.source),"completed source configuration changed state") end
     return
   end
-  if state.version==plan.version and state.phase=="successor-complete" then
+  if state.version==plan.version and state.mir==active_mir and state.phase=="successor-complete" then
     -- Some old engines repeat configuration on cold load. No second import.
     check(same(observe(state,true),state.frame),"completed successor configuration changed state");return
   end
-  check(state.version==plan.prior and state.phase=="source-complete","exact completed predecessor absent")
-  local changes=event.mod_changes;local actor=changes[plan.fixture];local mir=changes[MIR]
-  check(actor and actor.old_version==plan.prior and actor.new_version==plan.version
-    and mir and mir.old_version==plan.source_mir and mir.new_version==plan.mir,"exact public-to-private transition differs")
+  check(state.version==predecessor_actor_version() and state.mir==plan.source_mir and state.phase=="source-complete","exact completed predecessor absent")
+  local changes=event.mod_changes or {};local actor=changes[plan.fixture];local mir=changes[MIR]
+  if plan.same_actor then
+    check(actor==nil and state.version==plan.version,"same actor changed across the stable patch")
+  else
+    check(actor and actor.old_version==plan.prior and actor.new_version==plan.version,"fixture actor transition differs")
+  end
+  check(mir and mir.old_version==plan.source_mir and mir.new_version==active_mir and active_mir==(plan.successor_mir or plan.mir),"exact MIR transition differs")
   check(same(observe(state,false),state.source),"predecessor changed before successor lab writes")
-  loaded,reported=false,false;state.pre_write=true;state.version=plan.version;state.phase="successor-pay"
+  loaded,reported=false,false;state.pre_write=true;state.version=plan.version;state.mir=active_mir;state.phase="successor-pay"
   state.successor_lab=make_lab(game.forces.player,4);state.deadline=game.tick+18000
 end)
 script.on_event(defines.events.on_research_finished,function(event)
@@ -204,13 +221,15 @@ script.on_event(defines.events.on_research_finished,function(event)
 end)
 script.on_load(function()
   local state=bucket()[KEY]
-  loaded=state and state.phase==plan.role.."-complete";reported=false
+  local role=active_identity()
+  loaded=state and state.phase==role.."-complete";reported=false
 end)
 script.on_event(defines.events.on_tick,function()
-  local state=bucket()[KEY];check(state and state.version==plan.version,"fixture stage differs")
+  local role,mir=active_identity()
+  local state=bucket()[KEY];check(state and state.version==plan.version and state.mir==mir,"fixture stage differs")
   local f=game.forces.player;local t=tech(f,DIRECT)
-  if state.phase==plan.role.."-complete" then
-    if loaded and not reported then check(same(observe(state,plan.role=="successor"),state.frame),"cold read changed witness");mark("reload",state);reported=true end
+  if state.phase==role.."-complete" then
+    if loaded and not reported then check(same(observe(state,role=="successor"),state.frame),"cold read changed witness");mark("reload",state);reported=true end
     return
   end
   check(game.tick<=state.deadline,"bounded ordinary lab deadline")

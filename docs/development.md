@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: how-to
 owner: mir-maintainers
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-11
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -535,7 +535,9 @@ GitHub's `prerelease` flag is the maturity decision. Select and review it explic
 
 ### Daily release cadence
 
-Aim to publish one qualified update at the daily 18:00 Australia/Sydney review. An urgent fix can ship as soon as its exact candidate qualifies, including earlier on the same day. Skip the release slot when the candidate needs more time, and keep the next day's review. The reviewed acceptance of the exact candidate determines whether it ships as a prerelease or stable.
+At the daily 18:00 Australia/Sydney review, identify the next deciding check and any eligible maintenance release. An urgent qualified fix may ship earlier. For [MIR 5.1.0](roadmap.md#compatible-5x-evolution), this is a progress checkpoint only until the complete stable verdict passes. The general GitHub prerelease procedure does not apply to the first public 5.1 release.
+
+Complete the [bounded 5.0.60 maintenance assignment](implementation/mir5060-maintenance.md) before 5.1 player implementation. Develop 5.1 through reviewed changes into `dev`. For an urgent 5.0 defect, reproduce it on the affected published package and branch the repair from the applicable stable tag. Reconcile later stable fixes and intentional changes on `main` before promotion. Keep 5.1 changes out of the repair. Qualify and deliver the repair independently, then carry its regression and the applicable correction into `dev`. Refresh the actual release origins and reassess affected candidate evidence before resuming the 5.1 freeze.
 
 At freeze, classify the candidate by the [release-tier upgrade matrix](../spec/migrations.md#release-tier-upgrade-matrix). Before first stable, routine patches focus on recent MIR5 under Factorio 2.1 plus affected engine/history cases; after first stable, batch the most recent public stable MIR5 and every intervening public release to the candidate independently on Factorio 1.0, 1.1, 2.0 and 2.1. The first stable and first prerelease/first stable/designated final stable of each new minor have additional applicable historical-major and cross-engine modded-save coverage. Use exact latest/final stable game versions for each family, the actual published MIR artifacts and retained source saves; run the affected checks first on the governed headless Linux lane, preserve original inputs and two cold reloads, and avoid an exhaustive historical Cartesian product. Test cumulative first-stable→latest where inexpensive without turning optional coverage into a routine release hold. Known required failures and other acceptance gates remain decisive.
 

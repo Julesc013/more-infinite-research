@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "kind": "MIR560FoundationIIIExactUpdateV1",
+  "observed_local_date": "2026-12-12",
+  "status": "passed",
+  "execution_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "player_source_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "candidate_archive_sha256": "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A",
+  "candidate_inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "engine_version": "2.0.77",
+  "case": "mir560-f200-foundation-update-jules-r01",
+  "packet_sha256": "853C16C9AE65AB154769AFAD61D1330EA478BF9CD70C07937BDA9909F3E836B3",
+  "compose_packet_sha256": "8FEB29341698083137C721FB7D2F03E1CED703855F1BFA5648FFB80ECAFAED07",
+  "invocation": "5cbcfd56365c437db4cfffd05935712f",
+  "exact_protected_save_sha256": "EAF0BF0877955312C7DE9E1309D6462535464FF2FDFEA7EF60BEE5CD18A04CDA",
+  "score": {
+    "native_scored_schedule_launches": 18,
+    "native_initial_composition_launches": 2,
+    "matched_blocks": 6,
+    "published_mean_ms": 11.160166666666667,
+    "candidate_mean_ms": 11.150166666666667,
+    "mean_delta_ms": -0.01,
+    "interval_95_ms": [-0.07033661740970859, 0.05033661740970901],
+    "required_upper_bound_ms": 1.0,
+    "same_build_differences_ms": [0.014, 0.012, 0.009],
+    "calibration_passed": true,
+    "within_arm_checksums_match": true,
+    "passed": true
+  },
+  "custody": {
+    "path": "/mnt/files/mir5-native/mir560-f200-foundation-update-jules-r01/verified-mir560-f200-foundation-update-jules-r01.zip",
+    "sha256": "9983045CC368E38061F8E95EB7B7FE9B1A718B9F0D4D261FB7C7420C95E35768",
+    "manifest_sha256": "47F10C9EF8C5436DEB21022FEBD232B74051C3A2E59FF20BA6D71FC154FD672F",
+    "terminal_sha256": "4951BE499BB8D863E255F527A8230FDC811201A6DF88A0E743C5EEBDBC833154",
+    "indexed_files": 147,
+    "archive_bytes": 3272840,
+    "retained_manager_sha256": "37CED4FABC4D414AE179C1E981FEAAD4986D3CB21D7A3C0678C91080230E51D5",
+    "independent_score_sha256": "E2F4FB9B586E44A97DBD4369B5F0051D7CA37EF7199D5117A94C49C649536565",
+    "observed_cleanup_home_bytes_reclaimed": 125784064
+  },
+  "scope": "Actual governed F200 steady-update mean for the named protected Foundation III save; not active-effects or Library timing."
+}

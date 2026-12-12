@@ -28,8 +28,12 @@ function M.create(topology)
     effects={{type="train-braking-force-bonus",modifier=.15}}}}
 end
 
-function M.accelerate(topology, cap, version)
-  assert(mods.base == "2.0.77" and mods["more-infinite-research"] == "5.0.20059"
+function M.accelerate(topology, cap, version, mir_version)
+  -- The retained .59 actors omit this fourth argument.  The only admitted
+  -- replay alias is .60; fixtures cannot silently follow an arbitrary build.
+  mir_version = mir_version or "5.0.20059"
+  assert(mir_version == "5.0.20059" or mir_version == "5.0.20060", "unknown braking fixture MIR version")
+  assert(mods.base == "2.0.77" and mods["more-infinite-research"] == mir_version
     and mods["mir-fixture-mir5-f200-braking-creator-cap"] == version
     and mods["mir-fixture-mir5-active-mods-observer"] == "0.1.0" and not mods["space-age"],
     "braking fixture closure differs")

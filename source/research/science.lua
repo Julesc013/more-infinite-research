@@ -1038,10 +1038,11 @@ end
 -- A named external owner cannot suppress MIR research just because its table
 -- exists. Check its unchanged vector against current authored pack sources and
 -- one accepting lab, using the family's existing stage-local view. Unknown
--- packs and disabled/missing direct prerequisites do not confer coverage. This
--- neither changes foreign research nor traverses its prerequisite graph.
+-- packs, hidden or disabled owners, and missing, hidden or disabled direct
+-- prerequisites do not establish ordinary access. Scripted access is not
+-- inferred here. This does not change foreign research or traverse its graph.
 function M.existing_research_inputs_supported(technology, context)
-  if type(technology) ~= "table" or technology.enabled == false
+  if type(technology) ~= "table" or technology.enabled == false or technology.hidden == true
       or type(technology.unit) ~= "table" or type(technology.unit.ingredients) ~= "table" then return false end
   local source = technology.unit.ingredients
   local ingredients = copy_ingredients(source)
@@ -1061,7 +1062,7 @@ function M.existing_research_inputs_supported(technology, context)
   end
   for _, name in ipairs(technology.prerequisites or {}) do
     local prerequisite = (context.raw.technology or {})[name]
-    if type(prerequisite) ~= "table" or prerequisite.enabled == false then return false end
+    if type(prerequisite) ~= "table" or prerequisite.enabled == false or prerequisite.hidden == true then return false end
   end
   return lab_decision(context, collector(context), ingredients, {}, {}, "skip").kind == "full"
 end

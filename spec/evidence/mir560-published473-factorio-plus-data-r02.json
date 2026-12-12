@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "kind": "MIR560Published473FactorioPlusNativeDataV1",
+  "observed_date": "2026-12-12",
+  "support_report": {
+    "url": "https://mods.factorio.com/mod/more-infinite-research/discussion/6b1a04f4e8ce543633b7c16f",
+    "readback": "Public thread returned the two original reporter posts and maintainer acknowledgment; no exact engine, provider archive, complete mod selection, settings or save supplied. The remark that it worked months ago motivates the published MIR4 observation."
+  },
+  "actual_data_stage": [
+    {"engine": "2.0.77", "provider": "2.7.7", "published_mir": "4.7.20003", "published_archive_sha256": "FBBA844DD04011A12BB6DA885745B0733AD37FAB181EAAD9EE4346B9B0D32647", "status": "completed-data-stage-observation-only", "result_sha256": "2BB506E1FB0593CE44BA54E5F364B5CB5FDA0D8FEAA8343EE0F3F4556E12FA7A", "data_raw_sha256": "3EBD8C0963BF8AC13B45E28ADF0EB0F756DE08C0B659F73752EF437C712559E1", "earlier_private_repair_data_raw_sha256": "3ECE5FB9DD820397957CC58FBDF3C978DC27756778DBDEBE8B0EA1D1AE07B76C", "foreign_weapon7_effect_categories": 6, "all_seven_existing_weapon_prototypes_equal": true, "published_weapon8_exists": false, "repair_weapon8_exists": true},
+    {"engine": "2.1.25", "provider": "2.12.6 and exact required add-ons", "published_mir": "4.7.21003", "published_archive_sha256": "B6EB9430056ABD384DB00F94929FE7DAC0A37441ACF4BC277946689682628852", "status": "completed-data-stage-observation-only", "result_sha256": "3475B58B681712E7FDC947C6132B8537CC56AA6CB9413E1E2592C0B744967F80", "data_raw_sha256": "57EC52779473F3FB7CA9D19E457F327DB7E05D7FBAE47E1BF0BF1220FA8E60B4", "earlier_private_repair_data_raw_sha256": "523A3E5FC2592F91165000303581EA57938CE14C161FFB9B1AFD110652F93F25", "foreign_weapon7_effect_categories": 7, "all_seven_existing_weapon_prototypes_equal": true, "published_weapon8_exists": false, "repair_weapon8_exists": true}
+  ],
+  "comparison_sha256": "084FCD0CCE36695A0355415AB5AC93870CA97B50869D4B6C03FBD04CD3EFF7AE",
+  "finding": "The older published compiler did load these exact retained profiles, but it supplied no weapon8 continuation beyond the foreign finite weapon7. The earlier repair supplied weapon8 while retaining the complete existing seven weapon prototypes byte-semantically. This explains a former successful startup, not evidence that MIR4 already provided the new infinite continuation or that an upgraded existing save is qualified. A direct older paid save still requires authenticated prior authority across all affected families and the established worker reader.",
+  "adverse_unissued_native": {"r01_reason": "Generated per-role output maxima totaled 528 MiB, exceeding declared 512 MiB; no native process", "seal_sha256": "89705EAD13DCB398B9A4D28F4C84FCE4B8BAEAE8C2F5823A93BD7658C16D1C59"},
+  "seal": {"path": "/mnt/files/mir5-native/mir560-published473-factorio-plus-r02/verified-mir560-published473-factorio-plus-r02.zip", "sha256": "61A90B61443895011F5307DEF68B638B28C838DCF31B4A9A2AC14135879E99E4", "bytes": 2302751, "indexed_original_files": 35, "distinct_archived_bodies": 30, "canonical_references": 2, "terminal_sha256": "F1FFA0FBF02886636B0F45735412ACD338CDB5D96B6EBD1B994074981BB92964"},
+  "owned_logical_bytes_retired": 53662044,
+  "observed_free_bytes_delta": {"home": 40960, "evidence_volume": 54525952},
+  "existing_save_migration_qualified": false
+}

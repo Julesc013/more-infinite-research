@@ -157,10 +157,14 @@ local function seed(role,index,surface)
   freeze(s);return s
 end
 
-function M.apply(topology,stage,version,cap,prior_version)
+function M.apply(topology,stage,version,cap,prior_version,mir_version)
+  -- Retained .59 actors omit this sixth argument.  Replay actors must opt in
+  -- to the narrow .60 alias rather than silently accepting another build.
+  mir_version=mir_version or "5.0.20059"
+  check(mir_version=="5.0.20059" or mir_version=="5.0.20060","unknown braking fixture MIR version")
   local loaded,logged=false,false
   local function closure()
-    check(same(script.active_mods,{base="2.0.77",[MIR]="5.0.20059",[FIXTURE]=version,[OBSERVER]="0.1.0"}),"active closure differs")
+    check(same(script.active_mods,{base="2.0.77",[MIR]=mir_version,[FIXTURE]=version,[OBSERVER]="0.1.0"}),"active closure differs")
     check(settings.startup["mir-max-level-braking-force"].value==cap and settings.startup["mir-effect-per-level-braking-force"].value==15
       and settings.startup["mir-settings-profile-import"].value=="","startup settings differ")
     check(game.difficulty_settings.technology_price_multiplier==1,"map research price differs")

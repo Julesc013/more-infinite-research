@@ -447,9 +447,25 @@ class ForeignResearchPreservationTests(unittest.TestCase):
           local foreign = {type="technology",name="Space-Lab-Research-61",max_level=61,
             prerequisites={"foreign-unfamiliar-frontier"},effects={foreign_effect},
             unit={count=61,time=61,ingredients={{"foreign-unfamiliar-science",1}}}}
-          environment.raw.technology[foreign.name] = foreign
-          setmetatable(environment.raw.technology, {__pairs=function()
-            error("MIR5 enumerated unrelated foreign research")
+          -- Native continuation admission makes one bounded collection of
+          -- technology keys for six explicit numbered namespaces. It must
+          -- not inspect or write an unrelated foreign value in that pass.
+          local key_passes, foreign_reads, foreign_writes = 0, 0, 0
+          local unrelated = setmetatable({}, {
+            __index=function(_, key)
+              foreign_reads=foreign_reads+1
+              error("MIR5 dereferenced unrelated foreign research "..tostring(key))
+            end,
+            __newindex=function(_, key)
+              foreign_writes=foreign_writes+1
+              error("MIR5 changed unrelated foreign research "..tostring(key))
+            end,
+          })
+          environment.raw.technology[foreign.name] = unrelated
+          setmetatable(environment.raw.technology, {__pairs=function(rows)
+            key_passes=key_passes+1
+            assert(key_passes==1,"MIR5 collected technology keys more than once")
+            return next,rows,nil
           end})
           local original_effects, original_unit = foreign.effects,foreign.unit
           settings,mods,data,helpers,log={startup=defaults()},{},environment,nil,function() end
@@ -471,7 +487,9 @@ class ForeignResearchPreservationTests(unittest.TestCase):
             assert(effect.type == "change-recipe-productivity" and effect.recipe == recipe and effect.change == .1)
           end
           foreign_output, foreign_recipes = environment.emitted, environment.raw.recipe
-          assert(environment.raw.technology[foreign.name] == foreign)
+          foreign_guard={key_passes=key_passes,reads=foreign_reads,writes=foreign_writes}
+          assert(key_passes==1 and foreign_reads==0 and foreign_writes==0)
+          assert(environment.raw.technology[foreign.name] == unrelated)
           assert(foreign.effects == original_effects and foreign.effects[1] == foreign_effect
             and foreign_effect.modifier == .061 and foreign.unit == original_unit)
           assert(foreign.max_level == 61 and foreign.prerequisites[1] == "foreign-unfamiliar-frontier")
@@ -480,6 +498,8 @@ class ForeignResearchPreservationTests(unittest.TestCase):
             row["name"]: plain_lua(row)
             for row in host.globals().foreign_output.values()
         }
+        self.assertEqual({"key_passes": 1, "reads": 0, "writes": 0},
+                         plain_lua(host.globals().foreign_guard))
         self.assertEqual(actual.pop("mir-worker-storage-preservation-4"), expected_private_worker_row())
         canonical = expected_private_worker_row()
         canonical.update(name="worker-robots-storage-4", hidden=False)

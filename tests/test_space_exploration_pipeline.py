@@ -10,6 +10,7 @@ import sys
 import unittest
 from native_credit_oracle import legacy_cannon_credit_rows, legacy_module_credit_rows, native_credit_carrier_rows
 from worker_storage_recovery_fixture import expected_private_worker_row, expected_provider_credit_row
+from generator_world import complete_native_chain_subset
 from lua_table_values import from_lua as _plain, to_lua as _lua_value
 
 
@@ -57,7 +58,7 @@ class SpaceExplorationPipelineTests(unittest.TestCase):
         context = self.context["cases"][case]
         lua = LuaRuntime(unpack_returned_tuples=True)
         lua.globals().player_root = SOURCE_ROOT.as_posix()
-        raw = deepcopy(context["raw"])
+        raw = complete_native_chain_subset(deepcopy(context["raw"]), "f210")
         for name, recipe in raw["recipe"].items():
             recipe.setdefault("type", "recipe")
             recipe.setdefault("name", name)

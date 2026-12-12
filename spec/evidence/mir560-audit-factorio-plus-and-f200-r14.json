@@ -1,0 +1,315 @@
+{
+  "schema": 1,
+  "kind": "MIR560RevisedWeaponRecoveryAndPaidFactorioPlusV1",
+  "observed_local_date": "2026-12-12",
+  "candidate_source_commit": "b276cd9b07db9050f908bfa809de0005a96b349e",
+  "candidate_source_tree": "45cc9dad470d5dd4ecd9e306bf486cde3f5b177c",
+  "candidate_inventory_sha256": "DBC68CD62B6C31282EFB0DBF8356C25CEF05747806E75D23CFBC3AB64388644C",
+  "factorio_2_0_77_hidden_owner": {
+    "source": {
+      "archive": "gunmetal:/mnt/files/mir5-native/mir560-external-weapon-audit-r13/verified-mir560-external-weapon-audit-r13.zip",
+      "archive_sha256": "A6220C263679B61F0DABBEA04B99742E3D00BFB55065E735AFBA987714A69A90",
+      "archive_bytes": 1734702,
+      "indexed_paths": 44,
+      "packet_sha256": "7BA9F0053217C994F64E9E34B92002602A1AE9E22AA963412FFBC79A0CCC090C",
+      "native_result_sha256": "694ADF12F885FEE17E42196CDF6E4E358C0070C93D9A9D13ACFF6ECDADAA3EE9",
+      "engine_sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
+      "player_sha256": "7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B",
+      "profile_sha256": "BA24B86AC03D8359EDE7F3D719F93197FBBB51938BBBD560D0F57F24ED629DAC",
+      "fixture_sha256": "83314103E7FDEC10DFB58688E3C0D0CF01140D9F87BAE4A8D1AF6587FA1F502E",
+      "cold_count": 2,
+      "source_lab": {
+        "technology": "weapon-shooting-speed-7",
+        "phase": "owner",
+        "price": 4,
+        "supplied": {
+          "automation-science-pack": 4
+        },
+        "after_level": 8,
+        "rocket_delta": "0.10000000000000009"
+      },
+      "saved_disabled": true
+    },
+    "successor": {
+      "archive": "gunmetal:/mnt/files/mir5-native/mir560-external-weapon-audit-r14/verified-mir560-external-weapon-audit-r14.zip",
+      "archive_sha256": "73413D96C89F04113A1C56CCF0A38F5D56C2F3C3DD520B80DA72326E8481CA9E",
+      "archive_bytes": 1780779,
+      "indexed_paths": 42,
+      "packet_sha256": "A64856B7F1A5B969C1B23E068B202575B0272FBEE852F4021E612E46F81FD68E",
+      "native_result_sha256": "58110D128B332E1425E98165A78A25478D3B1FE4E09393C57ADB5FE6A24DE8E9",
+      "engine_sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
+      "player_sha256": "09BC09211115DF5F5953F7D08CC12770EC45B69C66F0741364F7079F65E22307",
+      "profile_sha256": "D6B239CE6AD4AB251863F442E5363B365CA09E75116571290814A204D32F8B4F",
+      "fixture_sha256": "83314103E7FDEC10DFB58688E3C0D0CF01140D9F87BAE4A8D1AF6587FA1F502E",
+      "cold_count": 2,
+      "recovered_lab": {
+        "technology": "recipe-prod-research_rocket_shooting_speed-1",
+        "phase": "dedicated",
+        "price": 60,
+        "supplied": {
+          "automation-science-pack": 60,
+          "logistic-science-pack": 60,
+          "military-science-pack": 60,
+          "chemical-science-pack": 60,
+          "production-science-pack": 60
+        },
+        "after_level": 2,
+        "rocket_delta": "0.10000000000000009"
+      },
+      "protected_input_save_sha256": "7F71026DDA5AD39BDDAE3667410CBE217344DDB6BE1E24D86F7754041D882759",
+      "refusals_preserved_observed_frame": true,
+      "changed_fields": [
+        "dedicated_enabled"
+      ],
+      "final_foreign_owner_level": 8,
+      "final_foreign_owner_enabled": true,
+      "final_foreign_owner_hidden": true,
+      "immutable_successor_cold_sha256": "BA3BED99CE0F65450935145B967F5ADCBBE40F32BE9DEFE043983205D7FC564E"
+    },
+    "command": "/mir-native-continuation-recovery restore-dedicated recipe-prod-research_rocket_shooting_speed-1 player"
+  },
+  "factorio_plus_2_12_6_partial_install": {
+    "archive": "gunmetal:/mnt/files/mir5-native/mir560-provider-partial-r01/verified-mir560-provider-partial-r01.zip",
+    "archive_sha256": "6BEDC0984F7CC1ADA03F07EB30F426F1FB986B723CFBF5A39133E1F540E095D3",
+    "archive_bytes": 2240344,
+    "terminal_sha256": "062C092A8B11B22FCB114461E6FFE65BBECE75A2C702C04224B4D76FC42D7931",
+    "packet_sha256": "C016D9960F4726FC555C893CA40F9A3EF2A9F0CC020730091BBFEE5039D3B75D",
+    "indexed_paths": 68,
+    "fixture_sha256": "108FF44F40AEE7F0FA93C5E08DE144EE61457A16E6063FDE2169090F9C306B1D",
+    "source_save_sha256": "A1ECD6E2869A9A9DD3DAD915944D26771DBEB0EC4F10949FBB949732EF5B70E1",
+    "completed_save_sha256": "E0C1B37ABA55D1DD7EEF043395E3FB1AC298519770300C6A1930D6BA60245642",
+    "source_status": "passed-private-native-fixture",
+    "successor_status": "passed-private-native-fixture",
+    "source_result_sha256": "437BB8D9449C12867746589BB98ED3FB0332B52BF132936D71CA8AE172FEBD0A",
+    "successor_result_sha256": "A5EABB185E2BDC4C0A80F0AA6182C2450BEA4459175E7C94F90AAFC7D95807EE",
+    "engine": "2.1.25",
+    "engine_sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+    "active_frame_equal": true,
+    "active_frame": {
+      "name": "weapon-shooting-speed-7",
+      "fraction": 0.3,
+      "queue": [
+        "weapon-shooting-speed-7"
+      ],
+      "owner": "factorioplus",
+      "level": 7,
+      "enabled": true,
+      "hidden": false,
+      "researched": false,
+      "researched_price": 800,
+      "unit_energy": 3600,
+      "lab_disabled": true,
+      "science": [
+        {
+          "name": "automation-science-pack",
+          "amount": 1,
+          "supplied": 340,
+          "count": 100,
+          "durability": 0,
+          "capacity": 1
+        },
+        {
+          "name": "logistic-science-pack",
+          "amount": 1,
+          "supplied": 340,
+          "count": 100,
+          "durability": 0,
+          "capacity": 1
+        },
+        {
+          "name": "military-science-pack",
+          "amount": 1,
+          "supplied": 340,
+          "count": 100,
+          "durability": 0,
+          "capacity": 1
+        },
+        {
+          "name": "chemical-science-pack",
+          "amount": 1,
+          "supplied": 340,
+          "count": 100,
+          "durability": 0,
+          "capacity": 1
+        },
+        {
+          "name": "utility-science-pack",
+          "amount": 1,
+          "supplied": 340,
+          "count": 100,
+          "durability": 0,
+          "capacity": 1
+        },
+        {
+          "name": "space-science-pack",
+          "amount": 1,
+          "supplied": 512,
+          "count": 272,
+          "durability": 0,
+          "capacity": 1
+        }
+      ],
+      "effects": [
+        {
+          "category": "bullet",
+          "earned": 0.1
+        },
+        {
+          "category": "shotgun-shell",
+          "earned": 0.1
+        },
+        {
+          "category": "cannon-shell",
+          "earned": 0.1
+        },
+        {
+          "category": "rocket",
+          "earned": 0.1
+        },
+        {
+          "category": "beltfed-bullet",
+          "earned": 0
+        },
+        {
+          "category": "box-ammo",
+          "earned": 0.1
+        },
+        {
+          "category": "sniper-shell",
+          "earned": 0.1
+        }
+      ]
+    },
+    "lab_result": {
+      "foreign_lab_completions": 1,
+      "mir_lab_completions": 2,
+      "unit_price_checks": 3,
+      "science_payment_checks": 18,
+      "force_rows_verified": 1,
+      "paid_research": [
+        {
+          "name": "weapon-shooting-speed-7",
+          "role": "foreign",
+          "price": 800,
+          "expected_price": 800,
+          "science": [
+            {
+              "name": "automation-science-pack",
+              "consumed": 800,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "logistic-science-pack",
+              "consumed": 800,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "military-science-pack",
+              "consumed": 800,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "chemical-science-pack",
+              "consumed": 800,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "utility-science-pack",
+              "consumed": 800,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "space-science-pack",
+              "consumed": 800,
+              "representation": "count-excludes-stored"
+            }
+          ]
+        },
+        {
+          "name": "weapon-shooting-speed-8",
+          "role": "mir-first",
+          "price": 1025,
+          "expected_price": 1025,
+          "science": [
+            {
+              "name": "automation-science-pack",
+              "consumed": 1025,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "logistic-science-pack",
+              "consumed": 1025,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "military-science-pack",
+              "consumed": 1025,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "chemical-science-pack",
+              "consumed": 1025,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "utility-science-pack",
+              "consumed": 1025,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "space-science-pack",
+              "consumed": 1025,
+              "representation": "count-excludes-stored"
+            }
+          ]
+        },
+        {
+          "name": "weapon-shooting-speed-8",
+          "role": "mir-second",
+          "price": 1537,
+          "expected_price": 1537,
+          "science": [
+            {
+              "name": "automation-science-pack",
+              "consumed": 1537,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "logistic-science-pack",
+              "consumed": 1537,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "military-science-pack",
+              "consumed": 1537,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "chemical-science-pack",
+              "consumed": 1537,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "utility-science-pack",
+              "consumed": 1537,
+              "representation": "count-excludes-stored"
+            },
+            {
+              "name": "space-science-pack",
+              "consumed": 1537,
+              "representation": "count-excludes-stored"
+            }
+          ]
+        }
+      ]
+    },
+    "stage_cold_counts": [
+      2,
+      2
+    ]
+  },
+  "limits": [
+    "The private hidden-owner witness checks observed save frames and normal native lab completion. It does not see the native screen or exercise another mod's scripted unlock.",
+    "The real Factorio+ witness installs MIR alone over protected provider-only work. It does not convert paid work after uninstalling, replacing or simultaneously changing a provider."
+  ]
+}

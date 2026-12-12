@@ -1271,16 +1271,20 @@ class GeneratorTests(unittest.TestCase):
 
     def test_weapon_speed_overlap_requires_an_enabled_positive_direct_replacement(self):
         self.lua.execute('''
-          local function outputs(value, enabled)
+          local function outputs(value, enabled, selected_id)
             local direct = {name = "recipe-prod-direct-1",
               effects = {{type = "gun-speed", ammo_category = "bullet", modifier = value}}}
             if not enabled then direct.enabled = false end
             return {
               direct,
-              {name = "weapon-shooting-speed-7", effects = {
+              {name = selected_id, effects = {
                 {type = "gun-speed", ammo_category = "bullet", modifier = .4},
                 {type = "gun-speed", ammo_category = "shotgun-shell", modifier = .4},
                 {type = "laboratory-speed", modifier = .1},
+              }},
+              {name = selected_id == "weapon-shooting-speed-7" and "weapon-shooting-speed-9"
+                or "weapon-shooting-speed-7", effects = {
+                {type = "gun-speed", ammo_category = "bullet", modifier = .7},
               }},
             }
           end
@@ -1289,21 +1293,29 @@ class GeneratorTests(unittest.TestCase):
             return {options = {["mir-adjust-vanilla-weapon-speed-techs"] = mode},
               streams = {research_cannon_shooting_speed = {enabled = enabled}}}
           end
-          local rows = outputs(.1, true)
-          modern.apply_weapon_speed_overlap(selection, rows, values("off", true))
-          assert(#rows[2].effects == 3)
-          for _, mode in ipairs({"only-when-dedicated-tech-enabled", "always"}) do
-            rows = outputs(.1, true)
-            modern.apply_weapon_speed_overlap(selection, rows, values(mode, true))
-            assert(#rows[2].effects == 2 and rows[2].effects[1].ammo_category == "shotgun-shell"
-              and rows[2].effects[2].type == "laboratory-speed")
+          for _, id in ipairs({"weapon-shooting-speed-7", "weapon-shooting-speed-8", "weapon-shooting-speed-9"}) do
+            selection.continuations = {{id=id, family="weapon-shooting-speed"}}
+            local rows = outputs(.1, true, id)
+            modern.apply_weapon_speed_overlap(selection, rows, values("off", true))
+            assert(#rows[2].effects == 3)
+            for _, mode in ipairs({"only-when-dedicated-tech-enabled", "always"}) do
+              rows = outputs(.1, true, id)
+              modern.apply_weapon_speed_overlap(selection, rows, values(mode, true))
+              assert(#rows[2].effects == 2 and rows[2].effects[1].ammo_category == "shotgun-shell"
+                and rows[2].effects[2].type == "laboratory-speed")
+              assert(#rows[3].effects == 1 and rows[3].effects[1].modifier == .7)
+            end
+            rows = outputs(.1, false, id)
+            modern.apply_weapon_speed_overlap(selection, rows, values("always", false))
+            assert(#rows[2].effects == 3, "always removed a paid effect without an enabled owner")
+            rows = outputs(0, true, id)
+            modern.apply_weapon_speed_overlap(selection, rows, values("only-when-dedicated-tech-enabled", true))
+            assert(#rows[2].effects == 3, "zero direct effect removed a paid effect")
           end
-          rows = outputs(.1, false)
-          modern.apply_weapon_speed_overlap(selection, rows, values("always", false))
-          assert(#rows[2].effects == 3, "always removed a paid effect without an enabled owner")
-          rows = outputs(0, true)
-          modern.apply_weapon_speed_overlap(selection, rows, values("only-when-dedicated-tech-enabled", true))
-          assert(#rows[2].effects == 3, "zero direct effect removed a paid effect")
+          selection.continuations = {} -- An external continuation has no MIR-owned row.
+          local rows = outputs(.1, true, "weapon-shooting-speed-7")
+          modern.apply_weapon_speed_overlap(selection, rows, values("always", true))
+          assert(#rows[2].effects == 3, "policy changed a row outside its declared continuation")
 
           -- The captured defaults have no overlapping direct category, so the
           -- policy is inert for the exact published Base output.
@@ -1382,14 +1394,22 @@ class GeneratorTests(unittest.TestCase):
                   self.raw[row.type] = self.raw[row.type] or {}; self.raw[row.type][row.name] = row
                 end
               end
-              dofile(data_final_path)
-              assert(data.writes == 1, "changed publication count")
+              local ok, message = pcall(dofile, data_final_path)
+              assert(not ok and tostring(message):find("weapon-shooting-speed-99",1,true) and data.writes == 0)
               for name, row in pairs(rows) do
                 assert(data.raw.technology[name] == row, "replaced foreign prototype " .. name)
                 local original = references[name]
                 assert(row.effects == original.effects and row.unit == original.unit
                   and row.prerequisites == original.prerequisites, "replaced foreign fields " .. name)
                 same(originals[name], row, "foreign " .. name)
+              end
+              data.raw.technology["weapon-shooting-speed-99"] = nil
+              dofile(data_final_path)
+              assert(data.writes == 1, "changed publication count")
+              for _, level in ipairs({5,6}) do
+                local name = "weapon-shooting-speed-" .. level
+                assert(data.raw.technology[name] == rows[name])
+                same(originals[name], rows[name], "finite " .. name)
               end
             end
           end
@@ -1398,9 +1418,10 @@ class GeneratorTests(unittest.TestCase):
 
     def _weapon_coverage_world(self):
         self.lua.execute('''
-          function weapon_coverage_case(rocket, cannon, enabled, ingredients, blocked, mode, debug, prefer)
+          function weapon_coverage_case(rocket, cannon, enabled, ingredients, blocked, mode, debug, prefer, visibility)
             local messages={}
-            mods={base="2.1.23"}; settings={startup=defaults()}; helpers=nil
+            local target=require("platform.target")
+            mods={base=target.minimum_base}; settings={startup=defaults()}; helpers=nil
             log=function(message)messages[#messages+1]=message end
             settings.startup["mir-debug-generation-report"].value=debug==true
             settings.startup["mir-prefer-this-mod-for-competing-techs"].value=prefer==true
@@ -1408,17 +1429,20 @@ class GeneratorTests(unittest.TestCase):
             data=full_world(mods)
             local unit={count=100,time=30,ingredients={{"automation-science-pack",1}}}
             local prerequisite={type="technology",name="weapon-shooting-speed-6",enabled=not blocked,
-              prerequisites={},effects={},unit=unit}
+              hidden=visibility=="gate",prerequisites={},effects={},unit=unit}
             data.raw.technology[prerequisite.name]=prerequisite
             data.raw.recipe["automation-science-pack"]={type="recipe",name="automation-science-pack",enabled=true,
               ingredients={},results={{type="item",name="automation-science-pack",amount=1}}}
             local foreign={type="technology",name="weapon-shooting-speed-7",level=7,max_level="infinite",enabled=enabled,
               icon="__base__/graphics/technology/weapon-shooting-speed-3.png",icon_size=256,
               prerequisites={prerequisite.name},unit={count=100,time=30,ingredients=ingredients or unit.ingredients},
+              hidden=visibility=="owner",
               effects={{type="gun-speed",ammo_category="bullet",modifier=.4},
                 {type="gun-speed",ammo_category="shotgun-shell",modifier=.4},
-                {type="gun-speed",ammo_category="rocket",modifier=rocket},
                 {type="gun-speed",ammo_category="cannon-shell",modifier=cannon}}}
+            for _, modifier in ipairs(type(rocket)=="table" and rocket or {rocket}) do
+              foreign.effects[#foreign.effects+1]={type="gun-speed",ammo_category="rocket",modifier=modifier}
+            end
             data.raw.technology[foreign.name]=foreign
             local function serialize(value)
               if type(value)~="table" then return tostring(value) end
@@ -1478,6 +1502,52 @@ class GeneratorTests(unittest.TestCase):
           data=nil
         ''')
 
+    def _both_weapon_coverage_targets(self, checks):
+        for target_id, engine in (("f200", "2.0.77"), ("f210", "2.1.23")):
+            with self.subTest(target=target_id):
+                self.setUp()
+                self.lua.globals().coverage_target = target_id
+                self.lua.globals().coverage_engine = engine
+                self.lua.execute("""
+                  local target=require("platform.target")
+                  target.id,target.factorio_version,target.minimum_base=
+                    coverage_target,coverage_engine:match("^(%d+%.%d+)"),coverage_engine
+                  target.cargo_research,target.receiver_limits=coverage_target=="f210",coverage_target=="f210"
+                  target.recipe_probability=coverage_target=="f210" and "independent_probability" or "probability"
+                  target.distribution_version=target.distribution_version:gsub("210",coverage_target:sub(2),1)
+                  package.loaded["research.settings"]=nil
+                  config=require("research.settings")
+                """)
+                self._weapon_coverage_world()
+                self.lua.execute(checks)
+
+    def test_mixed_sign_weapon_effects_do_not_hide_dedicated_research_due_to_rounding(self):
+        self._both_weapon_coverage_targets("""
+          local cases={
+            {.1,.4,-.5}, {.1,-.5,.4}, {.4,.1,-.5}, {.4,-.5,.1}, {-.5,.1,.4}, {-.5,.4,.1},
+            {.1,.2,-.3}, {.25,-.25}, {-.5,.25},
+          }
+          for _, modifiers in ipairs(cases) do
+            local rocket,cannon=weapon_coverage_case(modifiers,.1,true)
+            assert(rocket.enabled~=false,"rounding or nonpositive category hid rocket research")
+            assert(cannon.enabled==false,"rocket effects changed independent cannon coverage")
+          end
+          for _, modifiers in ipairs({{.00000001}, {.125,.125}, {.75,-.25}, {-.25,.75}}) do
+            local rocket=weapon_coverage_case(modifiers,.1,true)
+            assert(rocket.enabled==false,"unambiguously positive coverage was lost")
+          end
+        """)
+
+    def test_hidden_foreign_weapon_or_gate_does_not_hide_dedicated_research(self):
+        self._both_weapon_coverage_targets("""
+          for _, visibility in ipairs({"owner","gate"}) do
+            local rocket,cannon=weapon_coverage_case(.1,.1,true,nil,false,nil,false,false,visibility)
+            assert(rocket.enabled~=false and cannon.enabled~=false,visibility.." hid dedicated research")
+          end
+          local rocket,cannon=weapon_coverage_case(.1,.1,true)
+          assert(rocket.enabled==false and cannon.enabled==false,"visible positive owner lost coverage")
+        """)
+
     def test_covered_weapon_generation_report_matches_final_disablement(self):
         self._weapon_coverage_world()
         self.lua.execute('''
@@ -1526,6 +1596,16 @@ class GeneratorTests(unittest.TestCase):
             "full coverage lost its retained paid vector")
           holders=require("research.native_gun_credit_definitions").technologies(full,row)
           assert(holders[2].effects[1].modifier==0 and holders[4].effects[1].modifier==0)
+          row.effects=effects
+          row.enabled=nil
+          owner.hidden=true
+          full=modern.retain_external_weapon_coverage(selection,{row},context)
+          assert(row.enabled~=false and #row.effects==2 and full.effects==effects,
+            "hidden owner withheld an ordinary electric or Tesla category")
+          holders=require("research.native_gun_credit_definitions").technologies(full,row)
+          assert(holders[1].effects[1].modifier==.1 and holders[2].effects[1].modifier==-.1
+            and holders[3].effects[1].modifier==.1 and holders[4].effects[1].modifier==-.1,
+            "restored ordinary categories lost the matched signed paid carriers")
         ''')
 
     def test_existing_native_continuation_identity_is_preserved_without_mir_collision(self):
@@ -1555,7 +1635,7 @@ class GeneratorTests(unittest.TestCase):
             and emitted["research-speed-7"], "collision handling dropped unrelated continuations")
 
           local py_mods = {pycoalprocessing="3.0.44", pyalienlife="3.0.67", pyhightech="3.0.19"}
-          local py_selection = modern_catalogue.select(py_mods, {technology={[foreign.name]=foreign}})
+          local py_selection = modern_catalogue.select(py_mods, {technology=native_technology_world({[foreign.name]=foreign})})
           local py_rows = {}; for _, row in ipairs(py_selection.continuations) do py_rows[row.id] = row end
           assert(py_rows[foreign.name] == nil and py_rows["research-speed-7"]
             and py_rows["research-speed-7"].order == "autotech-[000848]-[research-speed-6]",
@@ -1566,16 +1646,15 @@ class GeneratorTests(unittest.TestCase):
             effects={{type="train-braking-force-bonus", modifier=.15}},
             unit={count_formula="1000*2^(L-8)",time=60,ingredients={{"automation-science-pack",1}}}}
           local warfare_rows = modern_catalogue.continuations({bobwarfare="1.2.0"},
-            {technology={[warfare_foreign.name]=warfare_foreign}})
+            {technology=native_technology_world({[warfare_foreign.name]=warfare_foreign})})
           local warfare_by_id = {}; for _, row in ipairs(warfare_rows) do warfare_by_id[row.id] = row end
           assert(warfare_by_id[warfare_foreign.name] == nil and warfare_by_id["laser-shooting-speed-8"],
             "a colliding Bob Warfare override refused or dropped unrelated continuations")
 
           local other_foreign = {type="technology", name="research-speed-7", marker="unexpected collision"}
-          local other_selection = modern_catalogue.select({}, {technology={[other_foreign.name]=other_foreign}})
-          local other_generated = modern.technologies(other_selection, config.resolve(defaults()))
-          local other_ok, other_error = pcall(generator.install, other_generated, {raw={technology={[other_foreign.name]=other_foreign}}})
-          assert(not other_ok and tostring(other_error):find("duplicate technology research%-speed%-7"),
+          local other_ok, other_error = pcall(modern_catalogue.select, {},
+            {technology=native_technology_world({[other_foreign.name]=other_foreign})})
+          assert(not other_ok and tostring(other_error):find("research%-speed%-7"),
             "an unapproved continuation collision no longer fails closed")
 
           script = {active_mods={base="2.1.23"}}
@@ -1873,6 +1952,24 @@ class GeneratorTests(unittest.TestCase):
           assert(not pcall(productivity.cost, 100, 0, math.huge))
           assert(not pcall(productivity.cost, 0/0, 0, 2))
           assert(not pcall(productivity.cost, 100, 0, 1001))
+        ''')
+
+    def test_new_shifted_first_price_must_fit_native_research_count(self):
+        self.lua.execute(r'''
+          local costs=require("research.cost")
+          local stream={base_cost=60,linear_increment=0,growth_factor=1}
+          assert(costs.continuation(stream,1000001,800,600,true)=="60")
+          stream.growth_factor=1.5
+          local ok,message=pcall(costs.continuation,stream,1000001,800,600,true)
+          assert(not ok and tostring(message):find("first research price is not payable",1,true))
+          stream.growth_factor=1
+          stream.base_cost=4000000000
+          assert(costs.continuation(stream,8,800,600,true)=="4000000000")
+          stream.base_cost=5000000000
+          ok,message=pcall(costs.continuation,stream,8,800,600,true)
+          assert(not ok and tostring(message):find("first research price is not payable",1,true))
+          -- An old authored formula retains the published representation.
+          assert(costs.continuation(stream,8,800,600)=="5000000000")
         ''')
 
     def test_continuation_cost_inheritance_uses_the_historical_l1_boundary(self):

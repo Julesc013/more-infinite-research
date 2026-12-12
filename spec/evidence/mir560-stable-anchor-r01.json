@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "kind": "MIR560StableAnchorUpgradeNativeV1",
+  "date": "2026-12-12",
+  "execution_commit": "1a88d429d0e3fe763861185b4bbd6abb1ed75b6c",
+  "player_source_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "frozen_candidate_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "candidate_inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "packet_sha256": "8B9E6D360D7370352F5C1D9D78BAEA0F2304F2DE1A41C782A5EEB3AFA424D06A",
+  "status": "passed-routine-stable-anchor-matrix",
+  "routes": [
+    {"edition": "f100", "engine": "1.0.0", "source_version": "5.0.10059", "source_archive_sha256": "003AB89F9C669FB6F2E7AB897C93EEB56B07EC78E8494719AAE1B9B61695A2D4", "destination_archive_sha256": "D1F41E67DF439403C8DAF1A117FEF2B19335FD695FBD5CA3F7AC05D082D28A64", "same_actor_sha256": "5ADA5528D61D9B1F99ABE65BF93E75B042AFE066945E616F8F0E9BB258BCF333", "source_result_sha256": "4D4B8652DDCB260CD75BB9FE3917268B149A702EC64A04D791177A5992231166", "successor_result_sha256": "255AE9610402E11E562A3A4F9C026B1B9CD0E424B0017DDD4C4A790217B596C0", "source_save_sha256": "DCC9CE1538C58E071BDDBC252C2DFCCA0F2E57EE76117117B7D0868A5B432DBB", "successor_save_sha256": "18AA087FFBFF5E57ED588CC1CC32CAFD6C1A8C75D67340DF2B778F8579785472", "startup_settings_checked": 127, "cold_reloads": 4},
+    {"edition": "f110", "engine": "1.1.110", "source_version": "5.0.11059", "source_archive_sha256": "35BE59E13BDFDE395DA5B862303D9830F0A2F7268DD81F655DB7F4345622CFA6", "destination_archive_sha256": "00C415ECCEF5613561480EB416C4045E73FFCB3BB4483CED406CC4DBB94EDB10", "same_actor_sha256": "19AC270755E7F985271EFEB93257C54C816A177A36B4124AD8200EE7435D153E", "source_result_sha256": "558F776B4603D98908EEB346AD45D315620D2BCC661FFF486C05A06AF534B8EC", "successor_result_sha256": "0D3AB84D82D42FDA0F5F9B45D454D216C184FCACF1F89A69E9D68AD6010EC4B1", "source_save_sha256": "65C3474AD88DD8F9BD101CDBFA112E0B93EAB0DF2D87F4126B396AA14D5BFF0E", "successor_save_sha256": "99D2D5E45643B1CC70DD787B9F556A2005F98551AFC26A7F1972DEFD21957683", "startup_settings_checked": 127, "cold_reloads": 4},
+    {"edition": "f200", "engine": "2.0.77", "source_version": "5.0.20059", "source_archive_sha256": "7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B", "destination_archive_sha256": "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A", "same_actor_sha256": "A7310AC6FCD18E9BBA8439EA13AC0FDB727046597A83D1651E2F76C80C01A80D", "source_result_sha256": "BE480C155624DC2A55B1D2886618B6F4228A51E78727BC58BE4C3E850552EAAE", "successor_result_sha256": "9556278D1C5DE77ABB79F7F8AD2F298159195560E38F0BE41A05043534B0023C", "source_save_sha256": "CAF205AEE0495CF9EF0FF17E53D54F81762E710C7E3AA63A5B29B747A3BAB96C", "successor_save_sha256": "22167736B5A1A1BA7584230D6CCBF08B38FA79884C90393ADD8DA0024A25872F", "startup_settings_checked": 875, "cold_reloads": 4},
+    {"edition": "f210", "engine": "2.1.26", "source_version": "5.0.21059", "source_archive_sha256": "CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426", "destination_archive_sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50", "same_actor_sha256": "7A8A79D4D91B679D2AE515992B7BCF83BDA47F19D31E0674D02B90E9C207FFAE", "source_result_sha256": "2E4FD74F070E12EF54DE7357C614DD7B54EAA877E5C5AC5F5AF6F2515FB48477", "successor_result_sha256": "63FCE66D50F27C4416ABB42D61E4011765D22D6593F181F31F57780C511BFDB2", "repeated_successor_result_sha256": "1218EC89B63E9A5F4F618031BC326105BDDE9E5FC6781C44C739D28B7019DA6B", "source_save_sha256": "CC6F0F808FE9F8571EF13D40A24EF4171AD5DDB2EAC44AA6A2B9DD2031BB84C4", "successor_and_repeat_save_sha256": "3CD4A9E293631F435076844F43BA2FA37B6947A7698BEE503F5D14AC3A345F7B", "semantic_repeat_identical": true, "startup_settings_checked": 889, "cold_reloads": 6}
+  ],
+  "native_stages_passed": 9,
+  "independent_cold_reloads": 18,
+  "ordinary_source_lab_completions": 4,
+  "ordinary_candidate_lab_completions": 5,
+  "shared_source_frame": {"earned_level": 2, "first_paid_units": 8, "partially_paid_next_units": 4.0166666666667, "foreign_saved_progress": 0.27, "foreign_queue_progress": 0.42, "foreign_disabled_and_hidden": true},
+  "shared_successor_frame": {"earned_level": 3, "next_price": 32, "source_readback_before_lab": true, "same_foreign_frame": true},
+  "seal": {"path": "/mnt/files/mir5-native/mir560-stable-anchor-r01/verified-mir560-stable-anchor-r01.zip", "sha256": "0A969C0B7F5F80E18A457516011C33C65D97CF388C9C46E0734B21F434D20A7B", "bytes": 8029653, "indexed_original_files": 469, "distinct_archived_bodies": 254, "canonical_references": 9, "terminal_sha256": "6800193240B7FB68A21DBC9F8D867A179E2A15FB102CFAF8A5B784BF0527CEAB", "owner_sha256": "A9ACB0C57ED399730B214E8C591C0A572AFA1F80A50A39BF7E8940FF87A8EF4B"},
+  "logical_scratch_retired": 29388644,
+  "observed_free_bytes_delta": {"home": 10104832, "evidence_volume": 86900736},
+  "release_scope": "Routine latest public stable 5.0.59 origins on each distinct engine; actual same-actor protected sources and independent F210 repeat. Historical landmark, provider/cap, performance and overall release gates remain separate."
+}

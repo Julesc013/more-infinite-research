@@ -78,6 +78,13 @@ class K2NativeSpaceAgeTests(unittest.TestCase):
         for name, recipe in raw["recipe"].items():
             recipe.setdefault("type", "recipe")
             recipe.setdefault("name", name)
+        # The bounded upstream dump omits redundant prototype map keys from
+        # sparse technology rows. A live Factorio data.raw row retains both;
+        # restore only that captured representation detail before exercising
+        # the shared numbered-chain reader and its real unit/effect data.
+        for name, technology in raw["technology"].items():
+            technology.setdefault("type", "technology")
+            technology.setdefault("name", name)
         lua.globals().captured_raw = _lua_value(lua, raw)
         lua.globals().active_mods = _lua_value(lua, deepcopy(mods or self.mods))
         lua.globals().startup_values = _lua_value(lua, startup or {})
@@ -202,6 +209,9 @@ class K2NativeSpaceAgeTests(unittest.TestCase):
 
     def test_native_owner_preflight_keeps_upstream_rows_and_adopts_two_productive_fuel_routes(self):
         original = {name: deepcopy(self.raw["technology"][name]) for name in NATIVE_OWNERS}
+        for name, row in original.items():
+            row.setdefault("type", "technology")
+            row.setdefault("name", name)
         expected = deepcopy(original)
         # The published five-family native-owner contract adopts every allowed
         # producer of its fixed item product. These two q062 upstream recipes

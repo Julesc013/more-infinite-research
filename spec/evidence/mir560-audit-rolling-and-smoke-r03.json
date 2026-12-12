@@ -1,0 +1,266 @@
+{
+  "schema": 1,
+  "kind": "MIR560RevisedCandidateRollingAndEditionReadbackV1",
+  "observed_local_date": "2026-12-12",
+  "source_release": "v5.0.59",
+  "candidate_source_commit": "b276cd9b07db9050f908bfa809de0005a96b349e",
+  "candidate_source_tree": "45cc9dad470d5dd4ecd9e306bf486cde3f5b177c",
+  "candidate_inventory_sha256": "DBC68CD62B6C31282EFB0DBF8356C25CEF05747806E75D23CFBC3AB64388644C",
+  "rolling_upgrade": {
+    "archive": "gunmetal:/mnt/files/mir5-native/mir560-audit-rolling-r03/verified-mir560-audit-rolling-r03.zip",
+    "archive_sha256": "48CB4655B3669E48723472C113361F748BC2C7B1A5907EBD7CA4E461898314CF",
+    "archive_bytes": 9707629,
+    "indexed_paths": 462,
+    "terminal_status": "succeeded",
+    "terminal_sha256": "377A592E1AD2E8E742B2F14E3B127E13EDB96AE90A9EC9B79F386EF66FDBC798",
+    "result_sha256": "CDFDB1A5A2AD727B1A18C2332F483C1F5F5FDB21E409EA74376B5764DB6CBDE4",
+    "packet_sha256": "06877ABA5DFB5744018992A544A388DE3CE28C41DB02A51BDEF193324C39C688",
+    "cases": [
+      {
+        "edition": "f100",
+        "published_59_sha256": "003AB89F9C669FB6F2E7AB897C93EEB56B07EC78E8494719AAE1B9B61695A2D4",
+        "candidate_sha256": "BA27CFE6B675019691DD4673E1718E48AF30ED9D6191806B1671474974E93B7D",
+        "fixture_sha256": "5ADA5528D61D9B1F99ABE65BF93E75B042AFE066945E616F8F0E9BB258BCF333",
+        "stages": [
+          {
+            "case": "f100-source",
+            "engine_version": "1.0.0",
+            "engine_sha256": "E4BB738FA201F3199AB150F9D782C938643CFD7DC5252D56275A4569750D589B",
+            "observed_result": "passed-private-native-fixture",
+            "native_result_sha256": "20696EEC9041DCC925E15154C1D8F88AC7435B815FD96CD1D9FB82236B013F0F",
+            "profile_sha256": "0472E104708A22AE79A5ABDC827DCCD31B1FBB1BFAA9131B654E9A1AD8425AF3",
+            "role": "source",
+            "cold_reload_count": 2,
+            "protected_source_save_sha256": null,
+            "completed_save_sha256": "6576C2ECC8C31321F3E237E8ECB933CFC870866B8E2A6FBBE8ACF7CBEEECBE72",
+            "source_completions": 1,
+            "successor_completions": 0,
+            "startup_settings_checked": 127
+          },
+          {
+            "case": "f100-successor",
+            "engine_version": "1.0.0",
+            "engine_sha256": "E4BB738FA201F3199AB150F9D782C938643CFD7DC5252D56275A4569750D589B",
+            "observed_result": "passed-private-native-fixture",
+            "native_result_sha256": "7699FCA9F9CD970B8C380EB7482997F497EFE888E58AA46B9982A5EB67B68854",
+            "profile_sha256": "38D64CC6B9F7193261A1A0ECDC123EA47F40916BC9642C0713F24662EFD9FE88",
+            "role": "successor",
+            "cold_reload_count": 2,
+            "protected_source_save_sha256": "6576C2ECC8C31321F3E237E8ECB933CFC870866B8E2A6FBBE8ACF7CBEEECBE72",
+            "completed_save_sha256": "A6D1C356DF8114B1968DF2E6E9DA10C02D43D1A5FB120965E61FBE4CCC8F6F22",
+            "source_completions": 1,
+            "successor_completions": 1,
+            "startup_settings_checked": 127
+          }
+        ]
+      },
+      {
+        "edition": "f110",
+        "published_59_sha256": "35BE59E13BDFDE395DA5B862303D9830F0A2F7268DD81F655DB7F4345622CFA6",
+        "candidate_sha256": "1FDA7F0AF3EBEE4FD25BD0D316EEDAB480DD561663AC312E794AB76471F59F54",
+        "fixture_sha256": "19AC270755E7F985271EFEB93257C54C816A177A36B4124AD8200EE7435D153E",
+        "stages": [
+          {
+            "case": "f110-source",
+            "engine_version": "1.1.110",
+            "engine_sha256": "5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104",
+            "observed_result": "passed-private-native-fixture",
+            "native_result_sha256": "C9588FBE9F4B4C0C028F77A2D733D94D96EFAA0518E306A7B04103144A20DBC1",
+            "profile_sha256": "D9877268CC310CBE537FF39BE68AAE8DBDE32D55B0FB94FC2051A00A2DFB2D64",
+            "role": "source",
+            "cold_reload_count": 2,
+            "protected_source_save_sha256": null,
+            "completed_save_sha256": "F6EC30F7BB4E56929AD7C6ACDE1C4D3F1531662D5A967BACD062107DACE17911",
+            "source_completions": 1,
+            "successor_completions": 0,
+            "startup_settings_checked": 127
+          },
+          {
+            "case": "f110-successor",
+            "engine_version": "1.1.110",
+            "engine_sha256": "5E92C6FED40EB6EB5CBA607CBFE40880F5314EF08837265A0C8CB266CE642104",
+            "observed_result": "passed-private-native-fixture",
+            "native_result_sha256": "08FB054D076D6F9AFE1EC51DED46FE7484D4181BA1F2A91A787532394FB1F3B7",
+            "profile_sha256": "C55BF174034DE231F30F1A1FA6E7A339838A4FB560902221FDC980B4D34ABA59",
+            "role": "successor",
+            "cold_reload_count": 2,
+            "protected_source_save_sha256": "F6EC30F7BB4E56929AD7C6ACDE1C4D3F1531662D5A967BACD062107DACE17911",
+            "completed_save_sha256": "0F0A95A0E43C12252F38C9995285A39ECE024AB7D8CC3B3593870823CF11D566",
+            "source_completions": 1,
+            "successor_completions": 1,
+            "startup_settings_checked": 127
+          }
+        ]
+      },
+      {
+        "edition": "f200",
+        "published_59_sha256": "7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B",
+        "candidate_sha256": "09BC09211115DF5F5953F7D08CC12770EC45B69C66F0741364F7079F65E22307",
+        "fixture_sha256": "A7310AC6FCD18E9BBA8439EA13AC0FDB727046597A83D1651E2F76C80C01A80D",
+        "stages": [
+          {
+            "case": "f200-source",
+            "engine_version": "2.0.77",
+            "engine_sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
+            "observed_result": "passed-private-native-fixture",
+            "native_result_sha256": "2BDFACD6D9A07325EF89C49DDF60E3513E5A947368C7482BF99E1C01AA539F1A",
+            "profile_sha256": "18873C49C7A346B487C63097A4C274B39C92DC7FC85F281F8A518F7B9FE0735D",
+            "role": "source",
+            "cold_reload_count": 2,
+            "protected_source_save_sha256": null,
+            "completed_save_sha256": "D388E75D057E611457524A8249E6137C6E936DDD7CFD8E416F06C5454ED54047",
+            "source_completions": 1,
+            "successor_completions": 0,
+            "startup_settings_checked": 875
+          },
+          {
+            "case": "f200-successor",
+            "engine_version": "2.0.77",
+            "engine_sha256": "09D06EE8543BE7363DD7B061A943D377121D7941E6D3552F32E341D13AFD80A3",
+            "observed_result": "passed-private-native-fixture",
+            "native_result_sha256": "DCB949FB381E9AB8D9036944EF792888C1B7D907BAD0102EBA7B984F0E48B331",
+            "profile_sha256": "D0E3A30D8467752615DAC857F23B3F61E357010749F789E3D9C10FB0CD028CE1",
+            "role": "successor",
+            "cold_reload_count": 2,
+            "protected_source_save_sha256": "D388E75D057E611457524A8249E6137C6E936DDD7CFD8E416F06C5454ED54047",
+            "completed_save_sha256": "2787D11FDD6D56E05C0F1A2FC54B1B51FAEA88D463C26F9C6F3E86B140ECB9F3",
+            "source_completions": 1,
+            "successor_completions": 1,
+            "startup_settings_checked": 875
+          }
+        ]
+      },
+      {
+        "edition": "f210",
+        "published_59_sha256": "CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426",
+        "candidate_sha256": "A2C77314D8A498A48261FD7A7C5C714DBD72ED210162455E4EB508D819FB45B1",
+        "fixture_sha256": "45A4A4BA345143618555707A3D38FD692C54FEF8E11FC07F85705A24540402BE",
+        "stages": [
+          {
+            "case": "f210-source",
+            "engine_version": "2.1.25",
+            "engine_sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+            "observed_result": "passed-private-native-fixture",
+            "native_result_sha256": "3F9259CC02DC6018D3D238D645A0AE328811C0233109DE2AB1610C65BCB6DBD8",
+            "profile_sha256": "47FCD84A1CA99ED36047219C718F1D26D2DA9DF0AD509949F5BF7252C95474EF",
+            "role": "source",
+            "cold_reload_count": 2,
+            "protected_source_save_sha256": null,
+            "completed_save_sha256": "4D693AD49A8B6FBFB38AFBA4D59DA0162065B9F2093BEE0969B6FE6D00440049",
+            "source_completions": 1,
+            "successor_completions": 0,
+            "startup_settings_checked": 889
+          },
+          {
+            "case": "f210-successor",
+            "engine_version": "2.1.25",
+            "engine_sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+            "observed_result": "passed-private-native-fixture",
+            "native_result_sha256": "8DEC6D93A757444FB660DB80A869A5364A49DF53E78F3F449534973F6D99EBC7",
+            "profile_sha256": "F1B0FB3BC068E13C10F716FEFFCD1AF13340BD020D25BAAF4BB8CA0B8550C779",
+            "role": "successor",
+            "cold_reload_count": 2,
+            "protected_source_save_sha256": "4D693AD49A8B6FBFB38AFBA4D59DA0162065B9F2093BEE0969B6FE6D00440049",
+            "completed_save_sha256": "C5A9A6EE7CA6B4605575478A95C1052B3D2DEC4C48FDBA10DC6848BB923BE1B7",
+            "source_completions": 1,
+            "successor_completions": 1,
+            "startup_settings_checked": 889
+          },
+          {
+            "case": "f210-successor-repeat",
+            "engine_version": "2.1.25",
+            "engine_sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+            "observed_result": "passed-private-native-fixture",
+            "native_result_sha256": "43832509AFBD1E871158227ABAC9557DAD85CE594002E0CC2E7B87D4C11F8EC5",
+            "profile_sha256": "F1B0FB3BC068E13C10F716FEFFCD1AF13340BD020D25BAAF4BB8CA0B8550C779",
+            "role": "successor",
+            "cold_reload_count": 2,
+            "protected_source_save_sha256": "4D693AD49A8B6FBFB38AFBA4D59DA0162065B9F2093BEE0969B6FE6D00440049",
+            "completed_save_sha256": "C5A9A6EE7CA6B4605575478A95C1052B3D2DEC4C48FDBA10DC6848BB923BE1B7",
+            "source_completions": 1,
+            "successor_completions": 1,
+            "startup_settings_checked": 889,
+            "semantic_repeat_identical": true
+          }
+        ]
+      }
+    ]
+  },
+  "remaining_minimum_smoke": {
+    "archive": "gunmetal:/mnt/files/mir5-native/mir560-audit-smoke-r03/verified-mir560-audit-smoke-r03.zip",
+    "archive_sha256": "261BD64A6CB89F5CF764AB631DAD7E31253BBADC0CC40C696203349C57A0C3E9",
+    "archive_bytes": 4619487,
+    "indexed_paths": 107,
+    "terminal_status": "succeeded",
+    "terminal_sha256": "82FCABD872AD5E55915924A7A7B7BA04B9632FD3CBD6351DABF5CFF6A8C483DD",
+    "result_sha256": "5754C66FA4B9BBCA19740589CB430353B86D19698DC5FC8D0E54C8D6A55496BD",
+    "packet_sha256": "665C740CC1B0B65E9BFDBF1D506614B67B03D25F25C633A3DD6DFA32E3E5DB94",
+    "cases": [
+      {
+        "case": "f013-base",
+        "engine_version": "0.13.20",
+        "engine_sha256": "3D649641992F113031743924A918C958ACC0CECC0BDF0304AAD9673EBE80A16E",
+        "observed_result": "passed-private-native-runtime-load-only",
+        "native_result_sha256": "581400A828ADF468760965A0FB05AB0F588EE908FAF7C7EC4B166F21501C49ED",
+        "profile_sha256": "D17FDA6096972F7A61EA27C641CF505AD66BB4A26944330D342173393F7C9460",
+        "candidate_sha256": "DD9426701E7061B6A298F32F2EA7DD7B4BE9EEDBCBEC6ED6162952F21AF4A328"
+      },
+      {
+        "case": "f014-base",
+        "engine_version": "0.14.23",
+        "engine_sha256": "8E63B07C6E6B15D05FC2FB3D26DDB8CC46B83F47781C97951D18651F8BF86D51",
+        "observed_result": "passed-private-native-runtime-load-only",
+        "native_result_sha256": "259B7F79712CA93C303B00E9D6DC4A464C808BBFCB4F59D1C922F00C44DF0634",
+        "profile_sha256": "BFF76069EB4F301C3A8D3356746777ED9A62947528F40C2B3D8A373FFD51F1A0",
+        "candidate_sha256": "1CFBE0EFC560D491D57EE26D4D3E52D166D3A4D5FEF2C8C0D87E811A5347A1AE"
+      },
+      {
+        "case": "f015-base",
+        "engine_version": "0.15.40",
+        "engine_sha256": "FFDB94E70A83251ED3343E0E047A4C126807D7267EB6CA2D89B9A6E2F44A1273",
+        "observed_result": "passed-private-native-runtime-load-only",
+        "native_result_sha256": "727319F9B4951979492E548D7B25A67591AB2615CD5F116148877BF808E57569",
+        "profile_sha256": "8BD8C58305592282CBEAF3BD7FF6689E0FBCA7A2F37CCABE524F70BE56E7127B",
+        "candidate_sha256": "F894E1311B07A020A72D4C5A253093F8DC59702E1DE1F98C7059BE4F2B3A3A3C"
+      },
+      {
+        "case": "f016-base",
+        "engine_version": "0.16.51",
+        "engine_sha256": "D89EBF129C9682453C4392BB8D11E3E2AB34F0A969604041F2632FDAD9DE43FD",
+        "observed_result": "passed-private-native-runtime-load-only",
+        "native_result_sha256": "D4FB28A8C12FFB7AEC609E795F550856D97515814668FFBBDFA637B1E6E791BD",
+        "profile_sha256": "EC2C0F0620FF1E0F8BC611BC2BE9DA352D9159A6752E19B905392198D18C9460",
+        "candidate_sha256": "40AB3D517AFF2AE45E828CB704BECF2CEEBE51AFFDFACBC8E8CD53986C40D775"
+      },
+      {
+        "case": "f017-base",
+        "engine_version": "0.17.79",
+        "engine_sha256": "D5C1C716EAFAECEB1CE64F0AC7B2191F5E9E11521B802DE11276FCBCD26C499C",
+        "observed_result": "passed-private-native-runtime-load-only",
+        "native_result_sha256": "6B575B88C83C9A022D1FFAC7135AC54725C16B54E1A99D6ED62A7D74B2B7947E",
+        "profile_sha256": "02B34A17D7F07CD7ED17D49E9CBB024DA1933EB0CED0B7D16FA5D62FA2DAF435",
+        "candidate_sha256": "E38F31FE57F214656D344237269A61155A5C136026AE1446AFAA763D4410AA77"
+      },
+      {
+        "case": "f210-space-age-minimum",
+        "engine_version": "2.1.23",
+        "engine_sha256": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA",
+        "observed_result": "passed-private-native-runtime-load-only",
+        "native_result_sha256": "CEE4FF7CAFFD50BCBEDD82C603038E74571390AA0626401D4359B284FE58CA1D",
+        "profile_sha256": "47AEEC1E8B804B2C4222950C907DA27E056BD3EB8CD91D2C76A1BC2796EB0F64",
+        "candidate_sha256": "A2C77314D8A498A48261FD7A7C5C714DBD72ED210162455E4EB508D819FB45B1"
+      }
+    ]
+  },
+  "limits": [
+    "Rolling starts from the sole latest public stable on each of four engine lines. The independent Factorio 2.1.25 successor replay also produced the identical save bytes.",
+    "Six smoke cases prove runtime load only. Together with native rolling observations at 1.0.0, 1.1.110 and 2.0.77 they cover the nine stable edition minima.",
+    "These runs do not qualify any specific competing provider, graphical workflow, historical-major bridge or performance endpoint. The experimental 0.18.47 native engine is unavailable in the governed roots."
+  ],
+  "prelaunch_adverse": {
+    "archive": "gunmetal:/mnt/files/mir5-native/mir560-audit-rolling-r02-custody/prelaunch-reserve-refusal.zip",
+    "archive_sha256": "EAC89DEDFB9DE68BF353D4C4F178AD204759CD447055A8D7B9D2AF7E3080E63F",
+    "status": "refused-before-engine-launch",
+    "reason": "The canonical package fallback on the Linux system volume encountered the package output reserve. The next assignment used canonical output on the governed external volume."
+  }
+}

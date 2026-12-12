@@ -6,6 +6,7 @@ import sys
 import unittest
 
 from lifecycle_world import build_lifecycle_world
+from generator_world import install_native_chain_world
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,7 +33,7 @@ FINITE_SPEED_INPUT = r'''
       prerequisites={"research-speed-5","utility-science-pack"},
       unit={count=500,time=30,ingredients={{"automation-science-pack",1},{"logistic-science-pack",1},
         {"chemical-science-pack",1},{"production-science-pack",1},{"utility-science-pack",1}}}}
-    local raw={technology={[six.name]=six},tool={},item={},recipe={},lab={}}
+    local raw={technology=native_technology_world({[six.name]=six}),tool={},item={},recipe={},lab={}}
     local seven=clone_speed(six)
     seven.name="research-speed-7";seven.level=7;seven.max_level=nil
     seven.prerequisites={"research-speed-6"}
@@ -40,7 +41,7 @@ FINITE_SPEED_INPUT = r'''
     raw.technology[seven.name]=seven
     for _,id in ipairs({"research-speed-5","automation-science-pack","logistic-science-pack",
         "chemical-science-pack","production-science-pack","military-science-pack","utility-science-pack"})do
-      raw.technology[id]={type="technology",name=id}
+      raw.technology[id]=raw.technology[id] or {type="technology",name=id}
       if id~="research-speed-5" then raw.tool[id]={type="tool",name=id} end
     end
     return raw
@@ -60,6 +61,111 @@ FINITE_SPEED_INPUT = r'''
 
 
 class ContinuationOwnershipTests(unittest.TestCase):
+    def test_settings_enumeration_does_not_load_the_native_chain_resolution_policy(self):
+        for provider in (False, True):
+            with self.subTest(factorio_plus=provider):
+                lua = LuaRuntime(unpack_returned_tuples=True)
+                lua.globals().player_root = (ROOT / "source").as_posix()
+                lua.globals().provider = provider
+                lua.execute(r'''
+                  package.path=player_root.."/?.lua;"..player_root.."/?/init.lua";package.cpath=""
+                  mods=provider and {factorioplus="2.12.6"} or {}
+                  for _,name in ipairs{"compatibility.native_continuations", "compatibility.native_continuation_chain",
+                      "compatibility.native_continuation_effects"} do
+                    package.preload[name]=function() error("settings imported native data-stage policy: "..name) end
+                  end
+                  local seen={}
+                  for _,row in ipairs(require("research.settings").prototypes()) do seen[row.name]=true end
+                  assert(seen["mir-cost-base-weapon-shooting-speed"] and seen["ips-cost-base-research_character_mining_speed"])
+                ''')
+
+    def test_complete_native_interval_admission_on_four_engine_targets(self):
+        from generator_world import FAMILIES, read_generator_fixture_inputs
+        from probe_native_continuation_boundaries import SCENARIOS, probe
+
+        science, material = read_generator_fixture_inputs()
+        targets = json.loads((ROOT / "targets/editions.json").read_text())["targets"]
+        for target in ("f100", "f110", "f200", "f210"):
+            for family, facts in FAMILIES.items():
+                start = facts[0]
+                expected = (str(start), str(start + 1), str(start + 3), "omit",
+                            "omit", str(start + 3), "refuse", "refuse", str(start + 2),
+                            "refuse", "refuse", "refuse", "refuse", "refuse", "refuse", "refuse")
+                self.assertEqual(len(SCENARIOS), len(expected))
+                for scenario, wanted in zip(SCENARIOS, expected):
+                    with self.subTest(target=target, family=family, scenario=scenario):
+                        actual, diagnostic = probe(LuaRuntime, target, targets[target], family,
+                                                   scenario, science, material)
+                        self.assertEqual(wanted, actual, diagnostic)
+
+    def test_factorio_plus_source_terms_continue_across_three_settings_arms(self):
+        from probe_factorioplus_continuation import probe
+        probe(LuaRuntime, ROOT / "source", "continued")
+
+    def test_current_route_transport_selects_shifted_owned_and_earlier_external_identity(self):
+        self.lua.execute(FINITE_SPEED_INPUT)
+        self.lua.execute('''
+          local raw={technology=native_technology_world()}
+          local seven=clone_speed(raw.technology["weapon-shooting-speed-6"])
+          seven.name="weapon-shooting-speed-7"
+          seven.prerequisites={"weapon-shooting-speed-6"}
+          seven.unit.count=800
+          raw.technology[seven.name]=seven
+          raw.technology["laser-shooting-speed-7"].max_level="infinite"
+          local external,routes,worker={},{},{}
+          local rows=modern.continuations({},raw,external,worker,routes)
+          assert(routes["weapon-shooting-speed"].owned and routes["weapon-shooting-speed"].technology=="weapon-shooting-speed-8")
+          assert(not routes["laser-shooting-speed"].owned and external["laser-shooting-speed-7"]~=nil)
+          local adoption=require("research.native_adoption")
+          local marker=adoption.prototype()
+          raw["mod-data"]={[marker.name]=marker}
+          adoption.apply(adoption.plan(raw,{},{},{},{},nil,nil,nil,routes))
+          assert(marker.data.schema==2)
+          local values=speed_settings()
+          local generated={}
+          for _,row in ipairs(rows)do
+            local output=require("research.modern").continuation(row,values)
+            generated[output.name]=output
+          end
+          local live,creator={},{}
+          local function project(name,owned)
+            local native=clone_speed(generated[name] or raw.technology[name])
+            native.level=tonumber(name:match("%-(%d+)$"))
+            native.max_level=native.max_level=="infinite" and 4294967295 or native.max_level or native.level
+            local prerequisites={}
+            for _,prerequisite in ipairs(native.prerequisites or {})do prerequisites[prerequisite]={name=prerequisite} end
+            native.prerequisites=prerequisites
+            live[name],creator[name]=native,owned and "more-infinite-research" or "independent-provider"
+          end
+          for _,route in pairs(routes)do
+            for _,stage in ipairs(route.finite)do project(stage.name,false) end
+            project(route.technology,route.owned)
+          end
+          script={active_mods={base="2.1.23",["independent-provider"]="1.0.0"}}
+          prototypes={technology=live,mod_data={[marker.name]=marker},get_history=function(_,name)
+            return {created=creator[name]}
+          end}
+          local function parse()
+            package.loaded["research.catalogue"],package.loaded["runtime.catalogue"]=nil,nil
+            return require("runtime.catalogue")
+          end
+          local catalogue=parse()
+          local declared=ids(catalogue.declared())
+          assert(declared["weapon-shooting-speed-8"] and not declared["weapon-shooting-speed-7"])
+          assert(not declared["laser-shooting-speed-8"] and catalogue.externally_supplied_continuation("laser-shooting-speed-8"))
+          assert(not catalogue.externally_supplied_continuation("weapon-shooting-speed-7"))
+          for _,row in ipairs(catalogue.declared())do
+            if row.id=="weapon-shooting-speed-8" then assert(row.legacy_history_excluded==true) end
+          end
+          creator["weapon-shooting-speed-8"]="independent-provider"
+          local ok,message=pcall(parse)
+          assert(not ok and tostring(message):find("ownership changed",1,true))
+          creator["weapon-shooting-speed-8"]="more-infinite-research"
+          live["weapon-shooting-speed-8"].prerequisites={}
+          ok,message=pcall(parse)
+          assert(not ok and tostring(message):find("predecessor changed",1,true))
+        ''')
+
     def callback_world(self, target_id="f210"):
         """Parse real modules first; callers explicitly close the import window."""
         lua = LuaRuntime(unpack_returned_tuples=True)
@@ -196,6 +302,7 @@ class ContinuationOwnershipTests(unittest.TestCase):
 
     def setUp(self):
         self.lua = LuaRuntime(unpack_returned_tuples=True)
+        install_native_chain_world(self.lua)
         self.lua.globals().player_root = (ROOT / "source").as_posix()
         self.lua.globals().tail_names = self.lua.table_from(NATIVE_TAILS)
         self.lua.execute('''
@@ -311,12 +418,15 @@ class ContinuationOwnershipTests(unittest.TestCase):
             elseif mode=="wrong-anchor"then seven.prerequisites={"research-speed-5"}
             elseif mode=="malformed-unit"then seven.unit.count=-1
             else seven.effects={{type="laboratory-productivity",modifier=.1}} end
-            assert(speed_definition(raw).id=="research-speed-7",mode)
+            local ok=pcall(speed_definition,raw)
+            assert(not ok,mode)
           end
           local raw=finite_speed_raw();raw.technology["research-speed-7"].max_level="infinite"
           assert(speed_definition(raw)==nil)
-          raw=finite_speed_raw();raw.technology["research-speed-8"]={type="technology",name="research-speed-8"}
+          raw=finite_speed_raw()
           local out=require("research.modern").continuation(speed_definition(raw),speed_settings())
+          raw.technology["research-speed-8"]={type="technology",name="research-speed-8"}
+          assert(not pcall(speed_definition,raw))
           local writes=0;local generator=require("research.generator")
           local ok,message=pcall(generator.install,{out},{raw=raw,extend=function()writes=writes+1 end})
           assert(not ok and tostring(message):find("duplicate technology research-speed-8",1,true) and writes==0)
@@ -334,6 +444,7 @@ class ContinuationOwnershipTests(unittest.TestCase):
         fixture.LuaRuntime = LuaRuntime
         harness = fixture.ScienceTests()
         harness.setUp()
+        install_native_chain_world(harness.lua)
         harness.lua.execute(FINITE_SPEED_INPUT)
         harness.lua.execute('''
           local raw=finite_speed_raw()
@@ -535,7 +646,7 @@ class ContinuationOwnershipTests(unittest.TestCase):
             local effects, unit, prerequisites = foreign.effects, foreign.unit, foreign.prerequisites
             local modifier = effects[1].modifier
             local owners = {}
-            local rows = modern.continuations({}, {technology={[name]=foreign}}, owners)
+            local rows = modern.continuations({}, {technology=native_technology_world({[name]=foreign})}, owners)
             local selected = ids(rows)
             assert(not selected[name], "MIR retained foreign infinite tail " .. name)
             assert(owners[name] == foreign, "lost the admitted external owner for bounded coverage")
@@ -552,7 +663,7 @@ class ContinuationOwnershipTests(unittest.TestCase):
 
     def test_multiple_external_native_tails_do_not_hide_unrelated_conflicts(self):
         self.lua.execute('''
-          local technologies = {}
+          local technologies = native_technology_world()
           for _, name in ipairs(tail_names) do technologies[name] = foreign_tail(name) end
           assert(next(ids(modern.continuations({}, {technology=technologies}))) == nil)
           local generator = require("research.generator")
@@ -586,7 +697,7 @@ class ContinuationOwnershipTests(unittest.TestCase):
               elseif mode == "unrelated-effect" then foreign.effects = {{type="laboratory-productivity", modifier=.1}}
               elseif mode == "wrong-anchor" then foreign.prerequisites = {"foreign-prerequisite"}
               else foreign.unit = nil end
-              assert(ids(modern.continuations({}, {technology={[name]=foreign}}))[name],
+              assert(not pcall(modern.continuations, {}, {technology=native_technology_world({[name]=foreign})}),
                 "invalid owner silently removed MIR's infinite family: " .. name .. ":" .. mode)
             end
           end
@@ -606,7 +717,7 @@ class ContinuationOwnershipTests(unittest.TestCase):
           end
           local seven = stage("weapon-shooting-speed-7", "weapon-shooting-speed-6", 2500)
           local eight = stage("weapon-shooting-speed-8", "weapon-shooting-speed-7", 5000)
-          local raw = {technology={[seven.name]=seven, [eight.name]=eight}}
+          local raw = {technology=native_technology_world({[seven.name]=seven, [eight.name]=eight})}
           local rows = modern.continuations({Muria="1.8.5"}, raw)
           local definition
           for _, row in ipairs(rows) do
@@ -657,7 +768,7 @@ class ContinuationOwnershipTests(unittest.TestCase):
     def test_electronic_locomotives_inherits_the_published_braking_chain(self):
         self.lua.execute('''
           local active = {Electronic_Locomotives="4.0.2", ["space-age"]="2.1.25"}
-          local raw = {technology={}}
+          local raw = {technology=native_technology_world()}
           local native = raw.technology
           for level = 8, 11 do
             local name = "braking-force-" .. level
@@ -683,8 +794,15 @@ class ContinuationOwnershipTests(unittest.TestCase):
 
           local eight, eleven = native["braking-force-8"], native["braking-force-11"]
           eight.max_level = "infinite"
+          assert(not pcall(modern.continuations,active,raw))
+          local later = {}
+          for level=9,11 do
+            local name="braking-force-"..level
+            later[name],native[name]=native[name],nil
+          end
           assert(not ids(modern.continuations(active, raw))["braking-force-12"])
           eight.max_level = nil
+          for name,row in pairs(later) do native[name]=row end
           eleven.prerequisites = {"braking-force-9"}
           local ok, message = pcall(modern.continuations, active, raw)
           assert(not ok and tostring(message):find("unsupported progression at braking-force-11",1,true))

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "kind": "MIR560BrakingCreatorCapQualifiedV1",
+  "date": "2026-12-12",
+  "execution_commit": "1a88d429d0e3fe763861185b4bbd6abb1ed75b6c",
+  "fixture_and_frozen_candidate_commit": "62c45cc650802f60f77ac7633bdc9771ec2c21ae",
+  "player_source_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "candidate_archive_sha256": "D168AF32E49BA4B60623908438A504671B851BE7C5003DBB3E9A97391F49283A",
+  "candidate_inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "engine_version": "2.0.77",
+  "engine_sha256": "C9AC91D318BDBCCE5AFAAC30D48F4B71DC38AF257712A5D4D4C4FEB625737198",
+  "packet_sha256": "58BC7390BAE324AC0AC1EC6DD71E05DEFF5231522A5239447C030EF9513C0096",
+  "stages": [
+    {"phase": "mir-source", "cap": 0, "native_result_sha256": "49CAB89389F20265540FBBDAC26C8E545F4578DAE52F161BF340A8A6DAFE063B"},
+    {"phase": "mir-finite", "cap": 10, "native_result_sha256": "7F3DB33E41000187D452A7037F9054A6A70B2469B8738657B8D663CCE156860F"},
+    {"phase": "mir-relaxed", "cap": 0, "native_result_sha256": "A01F9C501068EFED04A8A2427F78794B7F871B44DFF2B16A159E1AA14774F3DB"},
+    {"phase": "foreign-source", "cap": 0, "native_result_sha256": "2E8828B8AB83809FEF19FC4E86F2BF59CFA9DB8E16C325F64A38C002496DBB03"},
+    {"phase": "foreign-finite", "cap": 10, "native_result_sha256": "719DECC5DC3FE5F4EBB129562037AC429C4340F89B3F1FBEAF6B215DE6D2C9FC"},
+    {"phase": "foreign-relaxed", "cap": 0, "native_result_sha256": "DEE40FC6859EDDD79BCECB678A19FA21584B17A17410F3F226448420F5854E7C"}
+  ],
+  "scope": {"actual_unique_lab_completions": 18, "stages_passed": 6, "independent_cold_reloads": 12, "force_frames_per_topology": 3, "all_earned_levels": 11, "all_earned_braking_bonuses": 0.75, "retained_active_and_parked_paid_fraction": 0.26666666666666666, "foreign_unrelated_queue_progress": 0.42, "mir_cap_preserved_paid_work_and_unrelated_queue_order": true, "relaxation_did_not_enable_foreign_disabled_research": true, "foreign_creator_untouched_by_mir_cap": true},
+  "seal": {"path": "/mnt/files/mir5-native/mir560-braking-creator-cap-jules-r02/verified-mir560-braking-creator-cap-jules-r02.zip", "sha256": "AD4D0BF97CB2D5FF9B10A047D2128DFAFE47A3BE05FD92FC88549575DD2A34F9", "bytes": 4719409, "indexed_original_files": 216, "distinct_archived_bodies": 145, "terminal_sha256": "E506E1D2F367E38BB032BA79BB1617D7CDA648F197F5B509135326E358269E09", "owner_result_sha256": "15CF110142A10F485953B6A03213378322D815D0CDB098F83A1CD4558E15994C"},
+  "retained_manager_result": "/home/jules/.local/state/mir/native-dispatch-results/mir560-braking-creator-cap-jules-r02/result.json",
+  "logical_scratch_retired": 18608643,
+  "observed_free_bytes_delta": {"home": 19353600, "evidence_volume": -4980736},
+  "native_qualification_for_named_braking_cap_boundary": true
+}

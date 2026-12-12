@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "kind": "MIR560PlayerHostDiagnosticAndCorrectionV1",
+  "observed_local_date": "2026-12-12",
+  "broad_execution_commit": "58d544c182ed229e5d2fbf97c438261cdc95c287",
+  "broad_player_source_commit": "1e76381312181a3fa7a4edfb88d0177a415105b6",
+  "broad_lua_controls": 187,
+  "broad_test_executions": 3147,
+  "broad_failed_controls": 14,
+  "broad_log_sha256": "C7CB3586EC90DD206F5808C73CEDCCF521AC502B853E4897888D9B1096BC9DAB",
+  "dispositions": {
+    "corrected_context_controls": 12,
+    "exact_runtime_api_input_controls": 2,
+    "context_commit": "781fbd04f",
+    "current_source_commit": "7737bdf9fc04cec7a7ff9001264b96f04b3c4b33",
+    "focused_context_and_source_controls": 14,
+    "focused_test_executions": 246,
+    "focused_status": "passed",
+    "focused_log_sha256": "B275C26766CFC1237A3CA0403C6F3853827C92F01F098C8C56245205B779FC82",
+    "official_runtime_api": {
+      "url": "https://lua-api.factorio.com/2.1.23/runtime-api.json",
+      "application_version": "2.1.23",
+      "sha256": "7660B692F1C199682DE4318250DE81B07B38266A935D1C37859DCB6A70E1D373",
+      "bytes": 2132310,
+      "previous_wrong_local_input": "Installed Steam documentation version 2.1.25",
+      "exact_input_test_executions": 24,
+      "exact_input_status": "passed"
+    }
+  },
+  "seal": {
+    "path": "/mnt/files/mir5-native/mir560-host-player-58d544-r01/verified-host-context.zip",
+    "sha256": "67B24573C15D7B8FFA597F46754BA5D854CFD1F21A37CF1D6A128A60AA39C3A7",
+    "bytes": 424812,
+    "original_and_remote_copy_hash_verified": true
+  },
+  "logical_local_temporary_bytes_retired": 3253023,
+  "observed_c_volume_free_bytes_increase": 3264512,
+  "full_final_host_and_ci_qualification": false
+}

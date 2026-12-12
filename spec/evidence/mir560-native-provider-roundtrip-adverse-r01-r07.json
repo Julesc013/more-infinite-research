@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "kind": "MIR560PreparedProviderRoundtripAdverseV1",
+  "date": "2026-12-12",
+  "engine": {"version": "2.1.25", "sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544"},
+  "provider": {"name": "factorioplus", "version": "2.12.6", "sha256": "3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17"},
+  "seal_root": "/mnt/files/mir5-native/mir560-provider-roundtrip-<revision>/adverse-mir560-provider-roundtrip-<revision>.zip",
+  "attempts": [
+    {"revision": "r01", "native_started": false, "failure": "PowerShell expected closure concatenated two rows", "seal_sha256": "DC20567FADAC7CE3494BAF6ED49BF2C2E78A0DA156C1A9623E2156B3E205F78B"},
+    {"revision": "r02", "native_started": false, "failure": "runner required a developer README in the five-member executable fixture projection", "seal_sha256": "4B1FFDAAE36E4A4FE7EDC247C4055CF4D032A21B5AC546028D3AE39C3481382C"},
+    {"revision": "r03", "native_started": false, "failure": "redundant fixture count contradicted the required second active-mods observer", "seal_sha256": "7EFD96D41ACA58F9995BD5876383DEF70048C87272147ACFE493B8FC569E1292"},
+    {"revision": "r04", "native_started": true, "failure": "fixture selected nonexistent mir- direct-research setting instead of ips-", "seal_sha256": "25DBCBDC3C11BDC046B13036CACA6DAC5559AAB7AF60017BB83561972B7651C3"},
+    {"revision": "r05", "native_started": true, "failure": "fixture incorrectly required a zero electric energy buffer on its disabled void-energy lab after ordinary completion", "seal_sha256": "4401A9FAAD8F99607030A8728332376DEBED055F4494300D7F7AB6194648FC85"},
+    {"revision": "r06", "native_started": true, "failure": "source ordinary research, two separate cold reloads and actual native preparation ACK passed; controller lost Assert-Fixture across PowerShell closure before save", "seal_sha256": "18F7F662C80644137EA1487C74B15BAD00700DFA3D575A28F8837F8E5BE47E62"},
+    {"revision": "r07", "native_started": true, "failure": "actual changed-selection configuration refused a newly created native force before MIR writes", "seal_sha256": "D7DAAEB9D80C0FADD67A08E6E3A0DEBE41CB6EF377B057A7B3172F03756CD619"}
+  ],
+  "r07": {
+    "execution_commit": "b7fba7486d2becdee3f79b4d3ee876996ca72721",
+    "player_archive_sha256": "12804F4974D9F489E30FD95A5B969F1B8CEAB955F2463007FE31CAF91BAC6DAE",
+    "private_actor_version": "0.1.2",
+    "private_actor_archive_sha256": "B77F5A402C628DEC7AD16E6AB76E2D3A62892CCBABAB995773B0022E50B40ACE",
+    "source_result_sha256": "233130CAFE4473638DA8CEE185E8EFE592B9981B72BB7E93D709F38EF9E32248",
+    "source_completed_save_sha256": "6920FB1E02BC152405F8B51FFE79A0ACA9083553848F73B0FE676377CB1D07FD",
+    "actual_admin_prepared_source_sha256": "A49977F45C857AA6A74F30C8F614F738802DB5323EA1B7D518D843BDCC3A55CA",
+    "added_result_sha256": "7F8BC6491B235EF91C054F1DA5465655D2ED1094E72B1BCA989C29CF1DA73942",
+    "native_diagnostic": "MIR cannot safely change native continuation ownership on this existing save: native force changed after preparation; keep the protected original COPY",
+    "observed_cause": "The authenticated Factorio+ control.lua InitMod calls CreateForce(\"abandonments\") on first installation. CreateForce calls game.create_force and sets color/AI control, without granting research. The old guard rejected any force roster expansion.",
+    "source_status": "passed-private-native-fixture",
+    "protected_preparation_byte_identical": true,
+    "added_status": "failed",
+    "removed_and_return_not_run": true
+  },
+  "custody": "Each seal verified all indexed bodies/CRC and retained canonical archive references after original library restoration and dispatcher terminal; only task-owned scratch retired; original source and prepared saves retained in sealed bodies.",
+  "native_roundtrip_qualified": false
+}

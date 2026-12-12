@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "kind": "MIR560NativeFactorioPlusDlcAndMinimumV1",
+  "status": "passed",
+  "execution_commit": "cad0887759165fa9f62e3e369e190a9e3bccd987",
+  "player_source_tree": "82c05f2d1e30ebcc0bf3e6927aca77458f8b02da",
+  "candidate_archive_sha256": "83A33E594E1D6B72E4B60C7512D3A7705466ADB22B93CE13A723C1756BC6EA50",
+  "candidate_inventory_sha256": "3FE2E81BA626B838A29A2ED6AC5D7B8FECC8494C70ABEC3EC0CF745762669098",
+  "fixture_version": "0.1.4",
+  "fixture_archive_sha256": "3B831FC3972C0855A9E2654F79A05B12AE0A3075BE34A285773771A293BAC43D",
+  "provider_version": "2.12.6",
+  "provider_archive_sha256": "3FD7C7937B8BCA6C8A44E7E42E0D983AD8FAD52D5DE23736EDBF9B777AD2BE17",
+  "packet_sha256": "76189AFDBB579425F0059F899598FE9AE440C4261EF130B164640C38C462F1D9",
+  "invocation": "082c6c8d6830477f921a3b9ee5f38636",
+  "provider_requirements": {
+    "factorioplus-assets-turrets": "1.0.0",
+    "factorioplus-assets-vehicles": "1.0.1",
+    "birdengineer": "1.0.2",
+    "koboldengineer": "1.0.2"
+  },
+  "arms": [
+    {
+      "engine_version": "2.1.23",
+      "engine_sha256": "D6A900050FA17F44AADAD036A0E044043CFF7EF9B72DE8B690DADED3570681BA",
+      "official_expansions": [],
+      "profile_sha256": "8C7981419B7F0929FCB1FB9DD9FB6EA1FC7047C6042019DAF216DD3AF28962C5",
+      "native_result_sha256": "61A09E39E2075A060DF0AF77766B2F8B21E19105C97D60165312D56FB62A99D0",
+      "unchanged_cold_save_sha256": "737AEBA0D84A00CE89A7A775EF89BD3066AC5B61456502BE3BBD5CA0B57C961D"
+    },
+    {
+      "engine_version": "2.1.26",
+      "engine_sha256": "41DB83B32D0818EA8B6097566ADE48E86DD7248B7E4995D3EDDEF9AE1CB3927D",
+      "official_expansions": ["elevated-rails", "quality", "recycler", "space-age"],
+      "profile_sha256": "B3B62BEF3AC5B364E42E72C6FDF9DA6362680FAA9F21F8D50A291EA912F5E0A7",
+      "native_result_sha256": "92FABB12FCFB21C8441CB8C91D0C32D4310D907481008B6AF1A29C3CAC935A46",
+      "unchanged_cold_save_sha256": "0A36AF465DA625B04DDD8AA7E7107A61A474266A9530399A54DBEF21D0AE23E3"
+    }
+  ],
+  "native_processes": 8,
+  "foreign_level_7": {"laboratory_completions": 2, "science_units_per_pack": 800},
+  "mir_level_8_continuation": {
+    "laboratory_completions": 4,
+    "first_two_science_costs_per_pack": [1025, 1537],
+    "per_level_gun_speed": 0.1,
+    "effect_categories_per_arm": ["bullet", "shotgun-shell", "beltfed-bullet", "box-ammo", "sniper-shell"]
+  },
+  "science_payment_checks": 36,
+  "cold_reloads": 4,
+  "custody": {
+    "path": "/mnt/files/mir5-native/mir560-continuation-labs-dlc-r01/verified-mir560-continuation-labs-dlc-r01.zip",
+    "sha256": "9F51043520B79058A834AA3AA0F6B3ED1C999A0FC720067FBF1A42ED8CFD6C21",
+    "bytes": 3822840,
+    "indexed_files": 80,
+    "terminal_sha256": "7060C45C5B63FCA0968301466EB9B8E877EB9809E5EF2CB4A2AAF3F3CD0089C1",
+    "owner_result_sha256": "63CC2F1C42301B11413FE5D8B2BFC4AAEB863D1BA174E6A1D62A6CC7A3A102D1",
+    "native_library_restored": true,
+    "logical_retired_bytes": 8435915,
+    "observed_free_space_change_bytes": {"/home": 3305472, "/mnt/files": 7340032}
+  },
+  "scope": "Fresh exact native lab paths on the minimum Base engine and the full official expansion selection; not the original reporter's save or an unrestricted mod combination."
+}
