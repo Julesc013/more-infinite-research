@@ -14,6 +14,12 @@ source_of_truth_for:
 
 # MIR 5 release progress
 
+## 5.0.61 save-load maintenance
+
+The [Mod Portal report](https://mods.factorio.com/mod/more-infinite-research/discussion/6b1a04f4e8ce543633b7c16f) records the 5.0.21060 configuration callback refusing a save without authenticated native continuation history. The reporter's original save, engine build, previous MIR version, mod list and startup settings are unavailable. The reported stack is distinct from the earlier Factorio+ prototype collision.
+
+A protected public 5.0.59 save on Factorio 2.1.23 with only Base and MIR loaded on the same engine after adding the public 5.0.60 ZIP. A byte-identical copy refused with the reported stack when the engine also moved to 2.1.25. The closed engine transition is the direct candidate repair. Retain the refusal when an unknown or removed provider could have changed the old definition before Factorio loaded the save. The updated diagnostic identifies the changed versions and instructs the player to upgrade MIR first with the original engine, mods and settings.
+
 ## Published 5.0.60 final planned stable
 
 **[MIR 5.0.60](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.60) is the final planned stable MIR 5.0 release.** GitHub published it at 05:12:26 AEDT on 13 December 2026 and identifies it as latest stable, release ID `479709049`. The supported 5.0 foundation work is complete. The [first 5.1 slice](implementation/mir5-completion-plan.md#first-paid-work-comparison) follows from this public anchor.

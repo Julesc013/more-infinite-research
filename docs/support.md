@@ -301,6 +301,8 @@ The 5.0.60 candidate preserves valid finite research from other mods on Factorio
 | Recovering after a refusal | Reopen the protected original with its matching mod versions and settings. Keep the refused copy and its log for diagnosis. |
 | Starting a new game | Choose the mods before creating the save. Old-save preparation is only for changes to a saved research history. |
 
+If a save reports that the mod selection changed before MIR recorded native research history, the listed changes are the versions Factorio reports for this load. Start from the protected original using its recorded Factorio version, enabled mods and startup settings. On a separate copy, add or upgrade MIR alone, check the research and save under a new name. If the original configuration still refuses, keep the original and send its previous MIR version, Factorio log, mod list and startup settings through [Safe diagnosis](#safe-diagnosis).
+
 For a later provider change on a save running a MIR build that includes this command:
 
 1. Keep the original save, mod archives and startup settings. Load a separate copy with its existing selection, not the proposed new one.

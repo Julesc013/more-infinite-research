@@ -692,6 +692,30 @@ local function non_mir_selection_changed(event)
   return false
 end
 
+local function selection_change_reason(event)
+  local display = require("runtime.configuration_change_context")
+  local names = {}
+  for name, change in pairs(event.mod_changes) do
+    if type(name) == "string" and name ~= MIR
+        and (type(change) ~= "table" or change.old_version ~= change.new_version) then
+      names[#names + 1] = name
+    end
+  end
+  table.sort(names)
+  local changes = {}
+  for index = 1, math.min(#names, 4) do
+    local name = names[index]
+    local change = event.mod_changes[name]
+    changes[#changes + 1] = display.value(name) .. " " .. display.row_value(change, "old_version")
+      .. " -> " .. display.row_value(change, "new_version")
+  end
+  if #names > 4 then changes[#changes + 1] = tostring(#names - 4) .. " more" end
+  local detail = #changes > 0 and " (" .. table.concat(changes, ", ") .. ")" or ""
+  return "the mod selection changed before MIR recorded native research history" .. detail
+    .. ". Open a copy using the original Factorio and mod versions and startup settings. Upgrade only MIR first"
+    .. ". See https://github.com/Julesc013/more-infinite-research/blob/main/docs/support.md#changing-mod-extended-native-research"
+end
+
 -- MIR's ordinary settings/cap policy remains owned by the established
 -- lifecycle controller.  This guard may refresh its *MIR-owned endpoint*
 -- observation after that controller has admitted the configuration, but it
@@ -755,12 +779,17 @@ local function unchanged_non_mir_selection(event)
   return true
 end
 
+local NOMINAL_59_START = {["braking-force"]=8, ["inserter-capacity-bonus"]=8,
+  ["laser-shooting-speed"]=8, ["research-speed"]=7, ["weapon-shooting-speed"]=7}
+
+local function nominal_59_route(family, route)
+  local level = NOMINAL_59_START[family]
+  return level ~= nil and route.technology == family .. "-" .. level and route.level == level
+    and route.predecessor == family .. "-" .. (level - 1)
+end
+
 local function known_59_route(family, route)
-  local ordinary = { ["braking-force"]=8, ["inserter-capacity-bonus"]=8,
-    ["laser-shooting-speed"]=8, ["research-speed"]=7, ["weapon-shooting-speed"]=7 }
-  local level = ordinary[family]
-  if level and route.technology == family .. "-" .. level and route.level == level
-      and route.predecessor == family .. "-" .. (level - 1) then return true end
+  if nominal_59_route(family, route) then return true end
   -- The retained 5.0.59 finite research-speed-7 provider and the two
   -- already-supported named compatibility tails are the only non-nominal
   -- existing scopes.  A new shifted namespace is intentionally not adopted.
@@ -806,10 +835,35 @@ local function predates_generic_history(version)
   return edition ~= nil and tonumber(patch) < 60
 end
 
+-- This exact Base-only upgrade uses the published 5.0.59 continuation
+-- definitions. Adding or losing an add-on invalidates the source closure even
+-- when the destination happens to expose the stock names and prices.
+local function stock_59_base_patch(event, snapshot)
+  local changes, active = event.mod_changes, active_mods()
+  local mir, base = changes[MIR], changes.base
+  if event.mod_startup_settings_changed ~= false
+      or mir.old_version ~= "5.0.21059" or mir.new_version ~= "5.0.21061" or active[MIR] ~= mir.new_version
+      or type(base) ~= "table" or base.old_version ~= "2.1.23" or base.new_version ~= "2.1.25"
+      or active.base ~= base.new_version then return false end
+  for name in pairs(active) do if name ~= MIR and name ~= "base" then return false end end
+  for name in pairs(changes) do if name ~= MIR and name ~= "base" then return false end end
+  if event.migrations ~= nil and type(event.migrations) ~= "table" then return false end
+  local technology_migrations = event.migrations and event.migrations.technology
+  if technology_migrations ~= nil
+      and (type(technology_migrations) ~= "table" or next(technology_migrations) ~= nil) then return false end
+  for family, route in pairs(snapshot.routes) do
+    if not route.owned or not nominal_59_route(family, route) then return false end
+    for _, stage in ipairs(route.finite) do
+      if snapshot.terms[stage.name].creator ~= "base" then return false end
+    end
+  end
+  return true
+end
+
 local function admit_known_historical_route(event, snapshot)
   local mir = type(event) == "table" and type(event.mod_changes) == "table" and event.mod_changes[MIR]
   return type(mir) == "table" and predates_generic_history(mir.old_version)
-    and unchanged_non_mir_selection(event) and known_published_routes(snapshot)
+    and (unchanged_non_mir_selection(event) and known_published_routes(snapshot) or stock_59_base_patch(event, snapshot))
 end
 
 local function first_install(event)
@@ -935,10 +989,10 @@ function M.preflight(event, routes, creators)
     local mir = type(event) == "table" and type(event.mod_changes) == "table"
       and event.mod_changes[MIR]
     if non_mir_selection_changed(event) then
-      fail("provider selection changed without an authenticated native continuation history")
+      fail(selection_change_reason(event))
     end
     if type(mir) == "table" and type(mir.old_version) == "string" then
-      fail("previous native continuation route is unknown or its provider selection changed; first upgrade with the unchanged original selection, then prepare its paused copy")
+      fail("previous native continuation route is unknown or the startup settings changed; first upgrade using the original selection and settings")
     end
     return nil
   end
@@ -1209,11 +1263,11 @@ function M.reduced_preflight(event, target_id)
         and reduced_nominal_route(current, target_id) and unchanged_non_mir_selection(event) then
       return {kind="adopt", snapshot=current}
     end
-    if type(mir) == "table" and type(mir.old_version) == "string" then
-      fail("previous reduced native route is unknown or its provider selection changed; first prepare the unchanged paused original copy")
-    end
     if non_mir_selection_changed(event) then
-      fail("provider selection changed without an authenticated reduced native continuation history; install MIR with the original selection first")
+      fail(selection_change_reason(event))
+    end
+    if type(mir) == "table" and type(mir.old_version) == "string" then
+      fail("previous reduced native route is unknown or the startup settings changed; first upgrade using the original selection and settings")
     end
     return nil
   end
