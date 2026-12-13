@@ -884,16 +884,16 @@ class BootstrapTests(unittest.TestCase):
     def test_recipe_hold_prevents_a_worker_transfer_on_its_shared_queue(self):
         self.lua.execute(r'''
           install_modules(true,false,false,true);install_runtime()
-          local worker=require("runtime.worker_robot_storage")
           local active={name="other-recipe",level=8,saved_progress=.27}
           local queue={active,active,{name="other-owner"}}
           local force={index=1,technologies={},research_queue=queue,current_research=active,research_progress=.42}
           game.forces={force}
+          load_control()
+          local worker=require("runtime.worker_robot_storage")
           worker.default_owner_preflight=function()
             return {kind="default-native-owner-transfer",items={{force=force,moved=true}}}
           end
           worker.default_owner_apply=function() error("worker attempted a transfer on a held recipe queue") end
-          load_control()
           require("runtime.native_credits").preflight_family_transition=function()
             return {deferred={[1]=true}}, {{code="test-recipe-hold",message="Unverified recipe work.",force_index=1,disposition="held"}}
           end
@@ -901,7 +901,12 @@ class BootstrapTests(unittest.TestCase):
           handlers.configuration(event)
           local report=assert(storage.mir_migration_report)
           assert(report.holds.worker and worker.is_deferred())
-          assert(report.entries[2].code=="worker-shared-queue-unverified" and library_calls.configuration==event)
+          local worker_notice=false
+          for _, entry in ipairs(report.entries) do
+            if entry.code=="worker-shared-queue-unverified" then worker_notice=true end
+          end
+          assert(worker_notice,"missing shared-queue protection warning")
+          assert(library_calls.configuration==event,"unaffected Library did not configure")
           handlers.load()
           assert(worker.is_deferred() and force.research_queue==queue and force.current_research==active)
           assert(force.research_progress==.42 and active.saved_progress==.27 and active.level==8)

@@ -1024,8 +1024,8 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                             "upgrade-wrong-version": "differs from witness for more-infinite-research",
                             "upgrade-wrong-engine": "save requires Factorio 2.0.77 but witness used 2.0.78",
                             "upgrade-tampered-helper": "changed before cleanup",
-                            "upgrade-playable": "Exact recovery could not verify the upgrade",
-                            "upgrade-playable-cold": "Exact recovery could not verify the upgrade",
+                            "upgrade-playable": "MIR used its playable fallback",
+                            "upgrade-playable-cold": "MIR used its playable fallback",
                         }
                         self.assertIn(expected_reason[case], result.stderr)
                         self.assertNotIn('"status":"upgraded"', result.stdout)

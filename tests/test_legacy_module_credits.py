@@ -26,6 +26,7 @@ class LegacyModuleCreditTests(unittest.TestCase):
     def setUpClass(cls):
         cls.lua.globals().definitions_path = DEFINITIONS.as_posix()
         cls.lua.globals().runtime_path = RUNTIME.as_posix()
+        cls.lua.globals().outcome_path = RUNTIME.with_name("migration_outcome.lua").as_posix()
         cls.lua.execute(r'''
           local UINT32_MAX=4294967295
           local function effects()
@@ -73,6 +74,7 @@ class LegacyModuleCreditTests(unittest.TestCase):
               env.script.active_mods={base="2.1.23",["more-infinite-research"]="5.0.21000",["space-age"]="2.0.77"}
             else error("unknown test target") end
             env.require=function(name)
+              if name=="runtime.migration_outcome" then return assert(loadfile(outcome_path,"t",env))() end
               if name=="research.legacy_module_credit_definitions" then
                 return assert(loadfile(definitions_path,"t",env))()
               end
