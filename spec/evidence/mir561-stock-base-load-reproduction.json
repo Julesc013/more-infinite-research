@@ -1,0 +1,702 @@
+{
+  "kind": "MIR561StockBaseSaveLoadReproductionV1",
+  "report": {
+    "url": "https://mods.factorio.com/mod/more-infinite-research/discussion/6b1a04f4e8ce543633b7c16f",
+    "fatal_version": "5.0.21060",
+    "original_inputs_available": false
+  },
+  "actor_free": {
+    "archive": "gunmetal:/mnt/files/mir5-native/mir561-base-minor-repro-r01/verified-mir561-base-minor-repro-r01.zip",
+    "archive_sha256": "58440051EA76ECFEB7BA26C605E34A83C935B2767C086CA18CF49FDBCC082F56",
+    "bytes": 919414,
+    "indexed_paths": 48,
+    "packet_sha256": "285E043B9CCDA85EA642A8E7EF46FC2FA0CBC1820137C1345A36F93A2ACDBE25",
+    "terminal_sha256": "645A728DA04B4C8A0C58F2B5E2E5173F702C5F35B4345726B75A918ED11727AE",
+    "terminal_status": "failed",
+    "origin_inventory_sha256": "D1D33A0B2F7725AD330E2D979C030DD38CB60C221FA2C3E46D02AE3A5FD32525",
+    "source": {
+      "factorio": "2.1.23",
+      "mir": "5.0.21059",
+      "mods": [
+        "base",
+        "more-infinite-research"
+      ],
+      "save_sha256": "F1E7F8CB2AA72EBFE18E776DEDD350E049347035914CC00EDD688EA736F4E500"
+    },
+    "compatible_control": {
+      "factorio": "2.1.23",
+      "mir": "5.0.21060",
+      "exit_code": 0,
+      "native_updates": 1,
+      "stdout_sha256": "ACE132E5440A9D0C30DE758932DF3CCE2E9BBF6095E426F33D0FD41280E40EAA"
+    },
+    "simultaneous_upgrade": {
+      "factorio": "2.1.25",
+      "mir": "5.0.21060",
+      "exit_code": 1,
+      "error": "provider selection changed without an authenticated native continuation history",
+      "stdout_sha256": "F7878C690A7E594B21B8CF881CCC1E34382CF15A23395860CA46240657EBC6F8"
+    },
+    "both_loaded_input_sha256": "F1E7F8CB2AA72EBFE18E776DEDD350E049347035914CC00EDD688EA736F4E500",
+    "adverse_receipt": "The original controller looked for the refusal in the live log. The engine emitted it in stdout after shutdown. Keep the failed wrapper and actual exit and stdout."
+  },
+  "read_only_projection": {
+    "archive": "gunmetal:/mnt/files/mir5-native/mir561-base-minor-probe-r03/verified-mir561-base-minor-probe-r03.zip",
+    "archive_sha256": "3542DD967632EDD985F50B99F39AB064C6121B6D30C4F1D2EC56F8C2B21A04EF",
+    "bytes": 957018,
+    "indexed_paths": 56,
+    "terminal_sha256": "D403782AF8D863C1C0F0740532C51BBF171F15F2EDE20128FF9C5E3554C58C9A",
+    "origin_inventory_sha256": "7B3F1DAF6A4A2B5EB3AE0CC32211BD3DACD708C6D57A16C5121C63F3F8F1F2A1",
+    "observer": "mir-fixture-aaa-readonly-base-event@0.1.0",
+    "scope": "The observer is unchanged across this projection. The actor-free reproduction is independent.",
+    "arms": [
+      "5.0.21059 on 2.1.23",
+      "5.0.21059 on 2.1.25",
+      "5.0.21060 on 2.1.25 before the refusal"
+    ],
+    "rows": {
+      "braking-force": 8,
+      "inserter-capacity-bonus": 8,
+      "laser-shooting-speed": 8,
+      "research-speed": 7,
+      "weapon-shooting-speed": 7
+    },
+    "equal_projection_sha256": "EC170C5CEFE1D8748F004E77D4352CF4E9117445B5858A89DF34AF2299D8ED33",
+    "observed_fields": [
+      "creator",
+      "level bounds",
+      "fixed count or formula",
+      "time",
+      "ingredient names and quantities",
+      "native effects",
+      "prerequisites",
+      "enabled/hidden/ignore cost flags",
+      "initial force fields"
+    ],
+    "simultaneous_change": {
+      "base": {
+        "old_version": "2.1.23",
+        "new_version": "2.1.25"
+      },
+      "more-infinite-research": {
+        "old_version": "5.0.21059",
+        "new_version": "5.0.21060"
+      }
+    },
+    "startup_settings_changed": false
+  },
+  "archive_applicability": {
+    "old_source": "published 5.0.60",
+    "same_minimum_base": true,
+    "editions": [
+      {
+        "target": "f013",
+        "changed": [
+          "changelog.txt",
+          "info.json",
+          "platform/target.lua",
+          "runtime/configuration_change_context.lua",
+          "runtime/native_continuation_history.lua"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 131
+      },
+      {
+        "target": "f014",
+        "changed": [
+          "changelog.txt",
+          "info.json",
+          "platform/target.lua",
+          "runtime/configuration_change_context.lua",
+          "runtime/native_continuation_history.lua"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 131
+      },
+      {
+        "target": "f015",
+        "changed": [
+          "changelog.txt",
+          "info.json",
+          "platform/target.lua",
+          "runtime/configuration_change_context.lua",
+          "runtime/native_continuation_history.lua"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 131
+      },
+      {
+        "target": "f016",
+        "changed": [
+          "changelog.txt",
+          "info.json",
+          "platform/target.lua",
+          "runtime/configuration_change_context.lua",
+          "runtime/native_continuation_history.lua"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 131
+      },
+      {
+        "target": "f017",
+        "changed": [
+          "changelog.txt",
+          "info.json",
+          "platform/target.lua",
+          "runtime/configuration_change_context.lua",
+          "runtime/native_continuation_history.lua"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 131
+      },
+      {
+        "target": "f018",
+        "changed": [
+          "changelog.txt",
+          "info.json",
+          "platform/target.lua",
+          "runtime/configuration_change_context.lua",
+          "runtime/native_continuation_history.lua"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 131
+      },
+      {
+        "target": "f100",
+        "changed": [
+          "changelog.txt",
+          "info.json",
+          "platform/target.lua",
+          "runtime/configuration_change_context.lua",
+          "runtime/native_continuation_history.lua"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 131
+      },
+      {
+        "target": "f110",
+        "changed": [
+          "changelog.txt",
+          "info.json",
+          "platform/target.lua",
+          "runtime/configuration_change_context.lua",
+          "runtime/native_continuation_history.lua"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 134
+      },
+      {
+        "target": "f200",
+        "changed": [
+          "changelog.txt",
+          "info.json",
+          "platform/target.lua",
+          "runtime/native_continuation_history.lua"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 263
+      },
+      {
+        "target": "f210",
+        "changed": [
+          "changelog.txt",
+          "info.json",
+          "platform/target.lua",
+          "runtime/native_continuation_history.lua"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 264
+      },
+      {
+        "target": "f006",
+        "changed": [
+          "changelog.txt",
+          "info.json"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 8
+      },
+      {
+        "target": "f007",
+        "changed": [
+          "changelog.txt",
+          "info.json"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 8
+      },
+      {
+        "target": "f008",
+        "changed": [
+          "changelog.txt",
+          "info.json"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 8
+      },
+      {
+        "target": "f009",
+        "changed": [
+          "changelog.txt",
+          "info.json"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 8
+      },
+      {
+        "target": "f010",
+        "changed": [
+          "changelog.txt",
+          "info.json"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 8
+      },
+      {
+        "target": "f011",
+        "changed": [
+          "changelog.txt",
+          "info.json"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 8
+      },
+      {
+        "target": "f012",
+        "changed": [
+          "changelog.txt",
+          "info.json"
+        ],
+        "minimum_preserved": true,
+        "identical_members": 8
+      }
+    ],
+    "note": "The reduced adapter invokes continuation history on 1.0 and 1.1 only. Earlier reduced editions carry the source in their static closure, with no call into it. Factorio 0.6\u20130.12 packages differ in changelog and info only. Carry previously observed earlier stable support within this scope.",
+    "compared_candidate_player_tree": "e82f0bc343a8a3f9ec6620c5ec9ff8511fbf6bb6",
+    "compared_candidate_inventory_sha256": "370862BFD310A93EFAD2E3DAD908624A729A163A0636F6E6448D2D5E02C48EB5"
+  },
+  "superseded_unissued": {
+    "kind": "MIR561UnissuedCandidateCloseoutV1",
+    "prior_commit": "9da3bbf1bc225ac57be093db58ef1d0006d8be9b",
+    "state": "superseded-unissued-and-never-native-executed",
+    "archive_records_retained": 4,
+    "logical_bytes_reclaimed": 4914290,
+    "free_before": 253127688192,
+    "free_after": 253132931072,
+    "successor_inventory_sha256": "15A1F8A75AC4CBE913173FA7E9730B00948FE99FD0D15BA00ABB54A8A5A70B0E"
+  },
+  "held_initial_candidate": {
+    "commit": "83ed6dc8dcbbc9734f8f9af66c833564742c211e",
+    "player_tree": "ed562519803e1bdcfff85da9edd93bc69a3b8269",
+    "inventory_sha256": "15A1F8A75AC4CBE913173FA7E9730B00948FE99FD0D15BA00ABB54A8A5A70B0E",
+    "location": "gunmetal:/mnt/files/mir5-native/mir561-candidate-r03/frozen",
+    "offline_check": "canonical freeze and independent exact-byte package verifier",
+    "editions": {
+      "f013": {
+        "name": "more-infinite-research_5.0.01361.zip",
+        "sha256": "59F3CE24E994ECF49EA87376E882ED7A9EF0799BADECAC58681709BADB4AB617",
+        "bytes": 1000133
+      },
+      "f014": {
+        "name": "more-infinite-research_5.0.01461.zip",
+        "sha256": "0BDDCC725879379210103B23076CC8C76B996541C90442F153A25AA3346E6FD9",
+        "bytes": 1000135
+      },
+      "f015": {
+        "name": "more-infinite-research_5.0.01561.zip",
+        "sha256": "B2F277271E75DE41A26B7E9518C3A90D5EABB4A36620D7CD5AA01A30D7770A22",
+        "bytes": 1000133
+      },
+      "f016": {
+        "name": "more-infinite-research_5.0.01661.zip",
+        "sha256": "330C3AFF96BC7BAC766FFB8F16CF0355656F28C0D359168C4229EF50C791EB2B",
+        "bytes": 1000132
+      },
+      "f017": {
+        "name": "more-infinite-research_5.0.01761.zip",
+        "sha256": "BC85F4E858A65770A4A6C91AAFA27E9AF63ED43F024F86591691FAB7B626E19B",
+        "bytes": 1000135
+      },
+      "f018": {
+        "name": "more-infinite-research_5.0.01861.zip",
+        "sha256": "E0DD63011DF41BC2F19CC06C2C05A80F1DDA166379B215B7359D25A7C67F6654",
+        "bytes": 1000135
+      },
+      "f100": {
+        "name": "more-infinite-research_5.0.10061.zip",
+        "sha256": "E5E2FB760F3ED493EFD36A345F7C74C00AD5F2981BB86FD22699C23A84B67425",
+        "bytes": 1000127
+      },
+      "f110": {
+        "name": "more-infinite-research_5.0.11061.zip",
+        "sha256": "9DCBA2742399D339DF31FCC3972124A4C2F8CAFA21142561CFEACDD5801B3A9A",
+        "bytes": 1010294
+      },
+      "f200": {
+        "name": "more-infinite-research_5.0.20061.zip",
+        "sha256": "F3BC0B2EBCDD114F43F4F20B67467B3C3CCA1142F8AD6FCB4A3EA08681AA6AA9",
+        "bytes": 1451747
+      },
+      "f210": {
+        "name": "more-infinite-research_5.0.21061.zip",
+        "sha256": "C0FF7D630598529ECA0ED0A1AA5B48496FB67D41CA948097C3B240DFF6CCC34C",
+        "bytes": 1452182
+      }
+    }
+  },
+  "held_initial_windows_readback": "build/qualification/mir561-candidate-r03/candidate-local-readback.json",
+  "held_paid_positive": {
+    "source_seal": {
+      "path": "/mnt/files/mir5-native/mir561-base-paid-origin-r05/verified-mir561-base-paid-origin-r05.zip",
+      "bytes": 2139787,
+      "archive_sha256": "63F3F80CAEF52AFB5DC2D68B8B7E4D8C90C745053AB09C53F2085B348A6EBA83",
+      "terminal_sha256": "98D7AAF000C193CAAFABBA5C0A17DFD95A7A4650DFB50F71CA468E9BFAEE5DC1",
+      "terminal": "succeeded",
+      "origin_inventory_sha256": "CCFE30C553D9E19B170817FA3E41D5DE7D95FF5DFF94F84C366CD8CA90456EA9",
+      "packet_sha256": "9D56C7FEEC00B7AD816F0FC250889F689D8B2891E01A8A13301B667D8DF994AD",
+      "records": 81,
+      "origin_keys": [
+        "kind",
+        "request_id",
+        "scope",
+        "dispatcher_status",
+        "packet_sha256",
+        "source_save_sha256",
+        "cases",
+        "comparison",
+        "records"
+      ],
+      "control_members": [
+        "origin-inventory.json"
+      ]
+    },
+    "successor_seal": {
+      "archive": "gunmetal:/mnt/files/mir5-native/mir561-base-paid-successor-r01/verified-mir561-base-paid-successor-r01.zip",
+      "bytes": 2189950,
+      "archive_sha256": "1B4FB9F4D62A18B1221F5509033416E0FF07CFBDFE0315942BAB78B3835972BC",
+      "terminal_sha256": "646B17D7D058D1537A2B955CF3A5F3CD3C8687FBD77B9B0315FBDE09538EAA99",
+      "terminal_status": "succeeded",
+      "origin_inventory_sha256": "3FF2C1DD178DBE7E687AB5A1D858E70B9B67C7E76C123BD1ECB27E2F6AAB6E42",
+      "packet_sha256": "288109BCBF6DF9F6ACFFB964AF47405AF4EF99BCCF127C01D85537868B61DC9F",
+      "indexed_paths": 90,
+      "protected_source_save_sha256": "2E8B2202B69B2857489A4B83097CBE17A62B461C44F663F3E8B10A887BDE4EDC",
+      "cases": [
+        {
+          "case": "paid-official-base-hop",
+          "base": "2.1.25",
+          "selected": [
+            "base@2.1.25",
+            "more-infinite-research@5.0.21061"
+          ],
+          "exit_code": null,
+          "run_status": "passed",
+          "verdict": "paid-stock-successor-observed",
+          "stdout_sha256": "7F44630967261A289328D6D71ECB2A9B37C438DBEA60BF3FE9B0AABCCBCCADCC",
+          "result_sha256": "FAE533B9235212434BFD5EDCBE43A7AF81D75DD0EC849FC7030D14B7B7DC896E",
+          "source_sha256": "2E8B2202B69B2857489A4B83097CBE17A62B461C44F663F3E8B10A887BDE4EDC",
+          "input_sha256": "2E8B2202B69B2857489A4B83097CBE17A62B461C44F663F3E8B10A887BDE4EDC",
+          "event": [],
+          "failure": "",
+          "phase": "resumed-paid-native-completion-and-two-read-only-cold-loads",
+          "native_processes": 3,
+          "paid_remaining_per_pack": {
+            "automation-science-pack": 774.600000000001,
+            "chemical-science-pack": 774.600000000001,
+            "logistic-science-pack": 774.600000000001,
+            "military-science-pack": 774.600000000001,
+            "utility-science-pack": 774.600000000001
+          },
+          "successor_save_sha256": "FC83DF58BC9594B92CE3DF537A21F941E22FD9109172F06BEE66D961C95C9799",
+          "cold_save_sha256": [
+            "FC83DF58BC9594B92CE3DF537A21F941E22FD9109172F06BEE66D961C95C9799",
+            "FC83DF58BC9594B92CE3DF537A21F941E22FD9109172F06BEE66D961C95C9799"
+          ]
+        }
+      ],
+      "comparison": {}
+    },
+    "independent_readback": {
+      "opposing": {
+        "archive": "gunmetal:/mnt/files/mir5-native/mir561-base-minor-opposing-r01/verified-mir561-base-minor-opposing-r01.zip",
+        "bytes": 888877,
+        "archive_sha256": "595E88CEDD7F6C34F37BD66F3324A179B53654D9AA11E0894AEF65941E2B1C9C",
+        "terminal_sha256": "D0F6B2637243E2D901ECF8A2E41884A2FC3AF4E7E56DA282FCE2DA76E9D0F106",
+        "origin_inventory_sha256": "3D1460E57277FBF06556F7B1ADD5EE749A823D6454DEC2B61C9CF67FA49FF31F",
+        "packet_sha256": "A72C6A5C80EA74FE3980F01B05D5DB41ABB5F9D119348E78A15B0BC735B66877",
+        "source_save_sha256": "315E02AD74C7EAEF78F2DFEC97623322D84B0DB66BAC2AFF5B70D0DFA860D559",
+        "indexed_paths": 23,
+        "exit_code": 1,
+        "stdout_sha256": "5CC50C6B28044A81F175CA9A3E79788E2473CB6E2FFD67186B4EA1C92725CA36",
+        "verdict": "held-r03-refusal-used-runtime-require"
+      },
+      "paid_equal_entry_fields": [
+        "bank",
+        "bonuses",
+        "current",
+        "lab_count",
+        "lab_modifier",
+        "progress",
+        "queue",
+        "speed",
+        "tech",
+        "tick",
+        "tick_paused",
+        "ticks_left"
+      ],
+      "prior_active": 0.24429268292691844,
+      "paid": {
+        "automation-science-pack": 774.600000000001,
+        "chemical-science-pack": 774.600000000001,
+        "logistic-science-pack": 774.600000000001,
+        "military-science-pack": 774.600000000001,
+        "utility-science-pack": 774.600000000001
+      },
+      "cold": [
+        "FC83DF58BC9594B92CE3DF537A21F941E22FD9109172F06BEE66D961C95C9799",
+        "FC83DF58BC9594B92CE3DF537A21F941E22FD9109172F06BEE66D961C95C9799"
+      ],
+      "cold_frames_differ_from_last_live_frame_fields": [
+        "speed",
+        "lab_modifier"
+      ]
+    }
+  },
+  "candidate_freeze": {
+    "commit": "893403d8439ac88d5795dce4e8206ef577bc8ef6",
+    "player_tree": "e82f0bc343a8a3f9ec6620c5ec9ff8511fbf6bb6",
+    "inventory_sha256": "370862BFD310A93EFAD2E3DAD908624A729A163A0636F6E6448D2D5E02C48EB5",
+    "location": "gunmetal:/mnt/files/mir5-native/mir561-candidate-r04/frozen",
+    "offline_check": "canonical freeze and independent exact-byte package verifier",
+    "editions": {
+      "f013": {
+        "name": "more-infinite-research_5.0.01361.zip",
+        "sha256": "F6FD6A80C8F6974A98B5E4F46FD6421FDED98B11233996743EDFF11EC44F534C",
+        "bytes": 1000135
+      },
+      "f014": {
+        "name": "more-infinite-research_5.0.01461.zip",
+        "sha256": "F685AAAA0ED86F369285056825B4F44F8A3EC051B321B878698437DCDEB3995E",
+        "bytes": 1000137
+      },
+      "f015": {
+        "name": "more-infinite-research_5.0.01561.zip",
+        "sha256": "939DFB3EFD217310330D1D19E24B43BCFF58409E6169415C8D65BF90054A8C91",
+        "bytes": 1000135
+      },
+      "f016": {
+        "name": "more-infinite-research_5.0.01661.zip",
+        "sha256": "FF7E785C1DBC005296E39DC827BB5B89485939A2A9BEFA01D766B07179B0571E",
+        "bytes": 1000134
+      },
+      "f017": {
+        "name": "more-infinite-research_5.0.01761.zip",
+        "sha256": "B2FAF780B71718F7DD0C471CB0EB26320EFE0B9AE37825E8C4977758C83ACF26",
+        "bytes": 1000137
+      },
+      "f018": {
+        "name": "more-infinite-research_5.0.01861.zip",
+        "sha256": "FFA15138A665F1E62EA139CE24F4FD1C96F792FB054EE9F4C46D592C1B781CA2",
+        "bytes": 1000137
+      },
+      "f100": {
+        "name": "more-infinite-research_5.0.10061.zip",
+        "sha256": "A90FC11F2CA40ED3B4AEE8CE58091C50866976D00B0B9FD087136F7FF918FD28",
+        "bytes": 1000129
+      },
+      "f110": {
+        "name": "more-infinite-research_5.0.11061.zip",
+        "sha256": "C47412AC91FB16B3979DFDE9A5F400500B94C03AE0F962CE4018D1BF8636BC20",
+        "bytes": 1010296
+      },
+      "f200": {
+        "name": "more-infinite-research_5.0.20061.zip",
+        "sha256": "43E7237324B1F6FE8261CEF1542B1DD90BB10676483E06578B17CDACAAD1DFA3",
+        "bytes": 1451749
+      },
+      "f210": {
+        "name": "more-infinite-research_5.0.21061.zip",
+        "sha256": "02B1DDED9BD720709CE2613CC46141D70A0923D0350684BFFE68C8CE781AD29A",
+        "bytes": 1452184
+      }
+    }
+  },
+  "windows_candidate": {
+    "location": "build/qualification/mir561-candidate-r04/delivery",
+    "receipt": "build/qualification/mir561-candidate-r04/candidate-local-readback.json",
+    "verified_files": 21,
+    "scope": "Corrected private candidate delivery"
+  },
+  "correction": {
+    "cause": "Factorio restricts require to control.lua parsing. The earlier candidate first imported the display helper while refusing a load in on_configuration_changed.",
+    "validated_host_tests": {
+      "native_continuation_history": 31,
+      "bootstrap": 54
+    },
+    "rule": "Load the existing display helper while parsing the control module. Exercise the refusal while the host disallows calls to require."
+  },
+  "corrected_paid_and_opposing_native": {
+    "mir561-base-paid-successor-r02": {
+      "archive": "gunmetal:/mnt/files/mir5-native/mir561-base-paid-successor-r02/verified-mir561-base-paid-successor-r02.zip",
+      "bytes": 2190907,
+      "archive_sha256": "4381885EB3D3881E1FFA429F9A8D72E6F338AC3DF358661FAC58DCB3399FBDF5",
+      "terminal_sha256": "C8A5675C61B7EB6F6AF747EFBD43B66122880437EA5211B34BB2A8404E6B2A2B",
+      "origin_inventory_sha256": "2B9DCE4AC989D536F7ED3183176207272D5BCEE1E29088F02C862452FB6D1410",
+      "packet_sha256": "D54A717DB16B8A16C3F8B2B39DA152AAFFFA21FB0FAC741F0B86B259274ADFE7",
+      "indexed_paths": 91,
+      "source_save_sha256": "2E8B2202B69B2857489A4B83097CBE17A62B461C44F663F3E8B10A887BDE4EDC",
+      "native_case": {
+        "case": "paid-official-base-hop",
+        "base": "2.1.25",
+        "mir_sha256": "02B1DDED9BD720709CE2613CC46141D70A0923D0350684BFFE68C8CE781AD29A",
+        "selected": [
+          "base@2.1.25",
+          "more-infinite-research@5.0.21061"
+        ],
+        "exit_code": null,
+        "run_status": "passed",
+        "verdict": "paid-stock-successor-observed",
+        "stdout_sha256": "1E5E3754F72D8C8E78D43CB4352D91DB7B4E84FCCCACB900DC3D24B9CCDF01BA",
+        "result_sha256": "24B5286AA3F2AFED7588E6AADDCBD0F19C12B796A1AF0C7A2E431D2E5A34796D",
+        "source_sha256": "2E8B2202B69B2857489A4B83097CBE17A62B461C44F663F3E8B10A887BDE4EDC",
+        "input_sha256": "2E8B2202B69B2857489A4B83097CBE17A62B461C44F663F3E8B10A887BDE4EDC",
+        "event": [],
+        "failure": "",
+        "phase": "resumed-paid-native-completion-and-two-read-only-cold-loads",
+        "native_processes": 3,
+        "paid_remaining_per_pack": {
+          "automation-science-pack": 774.600000000001,
+          "chemical-science-pack": 774.600000000001,
+          "logistic-science-pack": 774.600000000001,
+          "military-science-pack": 774.600000000001,
+          "utility-science-pack": 774.600000000001
+        },
+        "successor_save_sha256": "13B0325A9C1DE78DA3B003AB5616F6301108DE94D27062768E59446618EE18C0",
+        "cold_save_sha256": [
+          "13B0325A9C1DE78DA3B003AB5616F6301108DE94D27062768E59446618EE18C0",
+          "13B0325A9C1DE78DA3B003AB5616F6301108DE94D27062768E59446618EE18C0"
+        ]
+      },
+      "engine_sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+      "mir_sha256": "02B1DDED9BD720709CE2613CC46141D70A0923D0350684BFFE68C8CE781AD29A",
+      "readback": {
+        "equal_entry_fields": [
+          "bank",
+          "bonuses",
+          "current",
+          "lab_count",
+          "lab_modifier",
+          "progress",
+          "queue",
+          "speed",
+          "tech",
+          "tick",
+          "tick_paused",
+          "ticks_left"
+        ],
+        "active_fraction": 0.24429268292691844,
+        "parked_laser": {
+          "level": 8,
+          "enabled": true,
+          "researched": false,
+          "parked": 0.22426016260169926,
+          "price": 1025,
+          "energy": 7200
+        },
+        "previous_queue": [
+          "weapon-shooting-speed-7",
+          "braking-force-8"
+        ],
+        "bullet_before": 1.1,
+        "bullet_after": 1.5,
+        "completed_weapon": {
+          "level": 9,
+          "enabled": true,
+          "researched": false,
+          "parked": 0,
+          "price": 1537,
+          "energy": 7200
+        },
+        "restored_speed": 1,
+        "restored_lab_modifier": 0,
+        "cold_byte_identical": true
+      }
+    },
+    "mir561-base-minor-opposing-r02": {
+      "archive": "gunmetal:/mnt/files/mir5-native/mir561-base-minor-opposing-r02/verified-mir561-base-minor-opposing-r02.zip",
+      "bytes": 891186,
+      "archive_sha256": "305DC964F1F64CBADEAC8759EA93FAD13E81B515492A1198411D1741B496334A",
+      "terminal_sha256": "0D6F8E07FD15730163B79977AB1186E743445A9379EA42670B59E82C011D2549",
+      "origin_inventory_sha256": "A7D1B2F04AB5CF88D5E52BAAE38051AC38A19C56A9EB8C27C6CCF659D2A746E2",
+      "packet_sha256": "FCDFC052CF08B316C7C9EC12394DDC1E7EAE3DF90325A23B8C849F500949CBAD",
+      "indexed_paths": 25,
+      "source_save_sha256": "315E02AD74C7EAEF78F2DFEC97623322D84B0DB66BAC2AFF5B70D0DFA860D559",
+      "native_case": {
+        "case": "official-engine-hop",
+        "base": "2.1.25",
+        "mir_sha256": "02B1DDED9BD720709CE2613CC46141D70A0923D0350684BFFE68C8CE781AD29A",
+        "selected": [
+          "base@2.1.25",
+          "more-infinite-research@5.0.21061"
+        ],
+        "exit_code": 1,
+        "run_status": "failed",
+        "verdict": "reproduced-expected-adverse",
+        "stdout_sha256": "B82F82A8A99A12764C9BE5AED89DC4655FF124A034073015B8AB488FB523653A",
+        "result_sha256": "358286FB27AFF5A7F01AD85CE23C7A0862488199D35408D15ACD894B63E989C7",
+        "source_sha256": "315E02AD74C7EAEF78F2DFEC97623322D84B0DB66BAC2AFF5B70D0DFA860D559",
+        "input_sha256": "315E02AD74C7EAEF78F2DFEC97623322D84B0DB66BAC2AFF5B70D0DFA860D559",
+        "event": [],
+        "failure": "",
+        "opposing_diagnostics": [
+          "__more-infinite-research__/runtime/bootstrap.lua:473: MIR cannot safely change native continuation ownership on this existing save: the mod selection changed before MIR recorded native research history (base 2.1.23 -> 2.1.25, mir-fixture-aaa-readonly-base-event 0.1.0 -> absent). Open a copy using the original Factorio and mod versions and startup settings. Upgrade only MIR first. See https://github.com/Julesc013/more-infinite-research/blob/main/docs/support.md#changing-mod-extended-native-research; keep the protected original COPY"
+        ]
+      },
+      "engine_sha256": "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
+      "mir_sha256": "02B1DDED9BD720709CE2613CC46141D70A0923D0350684BFFE68C8CE781AD29A",
+      "readback": {
+        "removed_source_only_mod": "mir-fixture-aaa-readonly-base-event",
+        "old_version": "0.1.0",
+        "selection_reason": "mod selection changed before MIR recorded native research history",
+        "protected_input_unchanged": true
+      }
+    }
+  },
+  "held_initial_windows_duplicates": {
+    "status": "retained",
+    "reason": "automatic execution review rejected guarded removal: blocked by policy",
+    "bytes": 11937600,
+    "receipt": "build/qualification/mir561-candidate-r03/duplicate-closeout.json"
+  },
+  "held_initial_actor_free_positive": {
+    "archive": "gunmetal:/mnt/files/mir5-native/mir561-base-minor-fix-r01/verified-mir561-base-minor-fix-r01.zip",
+    "bytes": 889241,
+    "archive_sha256": "B5FCDBC9C2805AFE8E683FD7BB59A571AB6FBF643B90495BC787FC8F201F52F6",
+    "terminal_sha256": "E5B227C65744AC6B7B1D55EF96E8B2B608EF4D5F6428664AD93AA66719E43DD1",
+    "origin_inventory_sha256": "56ECEEFF3170985BE6508DA7C821080970F622F63EDEF02357117C1AE5BDF650",
+    "terminal_status": "succeeded",
+    "indexed_paths": 25,
+    "packet_sha256": "857795DAD33C214E34CE71299CB0B1D25006463418218A8D92B430847289210D",
+    "source_save_sha256": "F1E7F8CB2AA72EBFE18E776DEDD350E049347035914CC00EDD688EA736F4E500",
+    "cases": [
+      {
+        "case": "official-base-hop-fixed",
+        "base": "2.1.25",
+        "selected": [
+          "base@2.1.25",
+          "more-infinite-research@5.0.21061"
+        ],
+        "exit_code": 0,
+        "run_status": "passed",
+        "verdict": "loaded-one-native-update",
+        "stdout_sha256": "F8B9DDCA8201A8A0E2543ADA9F037EA20AE3776205DBF98D43AC2EEBB5773F5E",
+        "result_sha256": "5120E963F275718F9D8DCB1FE0B105644CC64400305D3F31B9A2F42DD6D1420D",
+        "source_sha256": "F1E7F8CB2AA72EBFE18E776DEDD350E049347035914CC00EDD688EA736F4E500",
+        "input_sha256": "F1E7F8CB2AA72EBFE18E776DEDD350E049347035914CC00EDD688EA736F4E500",
+        "event": []
+      }
+    ],
+    "mir_sha256": "C0FF7D630598529ECA0ED0A1AA5B48496FB67D41CA948097C3B240DFF6CCC34C",
+    "candidate_inventory_sha256": "15A1F8A75AC4CBE913173FA7E9730B00948FE99FD0D15BA00ABB54A8A5A70B0E",
+    "disposition": "earlier-candidate-passed-load-witness-preserved-under-held-bytes"
+  }
+}
