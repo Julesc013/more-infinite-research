@@ -22,7 +22,7 @@ Use the [release cadence](development.md#daily-release-cadence), one coordinator
 
 **Latest public stable is [5.0.61](progress.md#published-5061-save-load-maintenance), published at 22:48:41 AEDT on 13 December 2026.** GitHub delivery and all 21 local files are verified. #446 was closed as completed. The five inactive original reports retain their individual missing-input dispositions and may resume if new evidence arrives. Preserve the earlier 5.0 stable release evidence.
 
-**5.0.62 is held for direct-play qualification.** Preserve the [qualified exact recovery and initial freeze](progress.md#5062-space-exploration-save-recovery). Allow the protected 4.7.20002 predecessor to enter the game directly with its existing native research and a migration report. Verify ordinary lab payment, two cold loads, subsequent configuration and player access to warnings, then requalify exact recovery and the four supported stable engine lines on the replacement freeze. Publication requires a new verdict and maintainer sign-off.
+**5.0.62 native and package qualification is GO for maintainer sign-off.** The [direct-play evidence and exact delivery](progress.md#direct-play-regression) cover the protected 4.7.20002 predecessor, ordinary lab payment, cold loads, the player warning, the four supported stable engine lines and optional exact recovery. Keep the original reporter's installation open for confirmation. Promotion, tagging and GitHub publication await the maintainer's sign-off. The first 5.1 implementation slice follows 5.0.62 delivery.
 
 ### Post-stable work queue
 
