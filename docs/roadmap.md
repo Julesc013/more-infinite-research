@@ -14,7 +14,7 @@ source_of_truth_for:
 
 # MIR5 roadmap
 
-[MIR 5.0.58](progress.md#published-5058-first-stable) was the first public stable release. [MIR 5.0.59](progress.md#published-5059-final-planned-stable) closed the earlier foundation scope. **[MIR 5.0.60](progress.md#published-5060-final-planned-stable) is the latest stable and final planned 5.0 release. 5.1 is the next development milestone.** The [completion plan](implementation/mir5-completion-plan.md) owns the 16 work packages, [TODO](todo.md#post-stable-work-queue) selects the next work, and [progress](progress.md) records the results.
+[MIR 5.0.58](progress.md#published-5058-first-stable) was the first public stable release. [MIR 5.0.59](progress.md#published-5059-final-planned-stable) closed the earlier foundation scope, and [MIR 5.0.60](progress.md#published-5060-final-planned-stable) completed the planned foundation qualification. **[MIR 5.0.61](progress.md#published-5061-save-load-maintenance) is the latest public stable release. 5.1 is the next development milestone.** The [completion plan](implementation/mir5-completion-plan.md) owns the 16 work packages, [TODO](todo.md#post-stable-work-queue) selects the next work, and [progress](progress.md) records the results.
 
 ## Milestones
 
@@ -22,7 +22,7 @@ Milestones 0–2 established the programme and qualified first stable. The Facto
 
 | Train | Purpose | Release target |
 | --- | --- | --- |
-| 5.0.x foundation complete | Preserve the qualified foundation and its shared continuation repair across six research families. | [5.0.60 delivered](progress.md#published-5060-final-planned-stable). Use the applicable stable tag for supported maintenance. |
+| 5.0.x foundation complete | Preserve the qualified foundation and its shared continuation repair across six research families. | [5.0.61 delivered](progress.md#published-5061-save-load-maintenance). Use the applicable stable tag for supported maintenance. |
 | 5.1.x — next | One compatible platform: shared preservation, declarative families, public infinite-family API/SDK, selected wider interoperability and Library integration. | One integrated first stable minor, with maintenance patches as needed; [concrete first slice](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) reviewed and next, not yet implemented. |
 | Later 5.x | Maintain the platform and add independently justified capabilities. | No reserved 5.2, 5.3 or later thematic release. |
 
