@@ -64,36 +64,42 @@ WORLD = r'''
       ["research-speed"]=routes["research-speed"]}
   end
 
-  function stock_base_patch_event()
+  function stock_base_patch_event(destination)
     local mir="more-infinite-research"
-    script.active_mods={base="2.1.25",[mir]="5.0.21061"}
+    local function detached(value)
+      if type(value)~="table" then return value end
+      local out={}
+      for key,item in pairs(value) do out[key]=detached(item) end
+      return out
+    end
+    script.active_mods={base="2.1.25",[mir]=destination or "5.0.21062"}
     local event=configured("5.0.21059")
     event.mod_changes.base={old_version="2.1.23",new_version="2.1.25"}
-    local families={
-      ["braking-force"]={8,"train-braking-force-bonus"},
-      ["inserter-capacity-bonus"]={8,"inserter-stack-size-bonus"},
-      ["laser-shooting-speed"]={8,"gun-speed","laser"},
-      ["research-speed"]={7,"laboratory-speed"},
-      ["weapon-shooting-speed"]={7,"gun-speed","bullet"},
-    }
-    for family,terms in pairs(families) do
-      local start=terms[1]
+    local captured=require("compatibility.stock_base_21059_contract").snapshot()
+    local terms=0
+    for name,observed in pairs(captured.terms) do
+      terms=terms+1
+      local values=observed.flags
+      local row={name=name,level=observed.level,max_level=observed.max_level,
+        research_unit_count=observed.count,research_unit_count_formula=observed.formula,
+        research_unit_energy=observed.energy,effects=detached(observed.effects),
+        research_unit_ingredients=detached(observed.ingredients),prerequisites={},
+        enabled=values.enabled.value,visible_when_disabled=values.visible_when_disabled.value,
+        hidden=values.hidden.value,ignore_tech_cost_multiplier=values.ignore_tech_cost_multiplier.value}
+      for prerequisite in pairs(observed.prerequisites) do row.prerequisites[prerequisite]={name=prerequisite} end
+      prototypes.technology[name],creators[name]=row,observed.creator
+      force.technologies[name]=technology(name,observed.level)
+    end
+    assert(terms==38)
+    assert(captured.terms["braking-force-5"].energy==2100)
+    assert(captured.terms["laser-shooting-speed-8"].formula=="1025.15625*1.5^(L-8)")
+    assert(captured.terms["weapon-shooting-speed-6"].effects[3].ammo_category=="cannon-shell")
+    routes={}
+    for family,route in pairs(captured.routes) do
       local finite={}
-      local prior
-      for level=1,start do
-        local id=family.."-"..level
-        local terminal=level==start
-        local row=prototype(id,level,terminal and 4294967295 or level,terms[2],.1,terms[3],100*level)
-        if prior then row.prerequisites[prior]={name=prior} end
-        prototypes.technology[id],creators[id]=row,terminal and mir or "base"
-        force.technologies[id]=technology(id,level)
-        if terminal then
-          routes[family]={technology=id,level=start,predecessor=prior,owned=true,finite=finite}
-        else
-          finite[#finite+1]={name=id,max_level=level}
-        end
-        prior=id
-      end
+      for index,stage in ipairs(route.finite) do finite[index]={name=stage.name,max_level=stage.max_level} end
+      routes[family]={technology=route.technology,level=route.level,predecessor=route.predecessor,
+        owned=route.owned,finite=finite}
     end
     return event
   end
@@ -517,9 +523,10 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           assert(storage[history.key]==nil)
         ''')
 
-    def test_exact_5059_stock_base_patch_adopts_current_history_without_touching_paid_work(self):
+    def test_exact_5059_stock_base_patch_adopts_5062_history_without_touching_paid_work(self):
         self.lua.execute(r'''
           local event=stock_base_patch_event()
+          assert(script.active_mods["more-infinite-research"]=="5.0.21062")
           local weapon=force.technologies["weapon-shooting-speed-7"]
           local laboratory=force.technologies["research-speed-7"]
           laboratory.saved_progress=0.25
@@ -538,16 +545,34 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           assert(laboratory.saved_progress==0.25 and laboratory.enabled==false)
         ''')
 
+    def test_stock_base_patch_adopts_a_later_unchanged_f210_patch(self):
+        self.lua.execute(r'''
+          require("platform.target").distribution_version="5.0.21099"
+          local plan=history.preflight(stock_base_patch_event("5.0.21099"),routes,creators)
+          assert(plan.kind=="adopt" and storage[history.key]==nil)
+        ''')
+
     def test_stock_base_patch_refuses_other_history_and_prototype_migrations(self):
         for opposing_case in (
             'script.active_mods["external-mod"]="1.0.0"',
             'event.mod_changes["removed-provider"]={old_version="1.0.0"}',
             'event.mod_changes.base.old_version="2.1.24"',
             'event.mod_changes["more-infinite-research"].old_version="5.0.21058"',
+            'script.active_mods["more-infinite-research"]="5.0.21061";event.mod_changes["more-infinite-research"].new_version="5.0.21061"',
+            'script.active_mods["more-infinite-research"]="5.1.21000";event.mod_changes["more-infinite-research"].new_version="5.1.21000"',
+            'script.active_mods["more-infinite-research"]="5.0.20062";event.mod_changes["more-infinite-research"].new_version="5.0.20062"',
             'event.mod_startup_settings_changed=true',
+            'require("platform.target").id="f200"',
+            'require("platform.target").distribution_version="5.0.21063"',
             'event.migrations={technology={["weapon-shooting-speed-6"]=""}}',
             'routes["laser-shooting-speed"]=nil',
             'creators["weapon-shooting-speed-6"]="other-mod"',
+            'prototypes.technology["braking-force-5"].research_unit_count=451',
+            'prototypes.technology["laser-shooting-speed-8"].research_unit_count_formula="1025.15625*1.5^(L-7)"',
+            'prototypes.technology["research-speed-6"].research_unit_ingredients[1].amount=2',
+            'prototypes.technology["weapon-shooting-speed-6"].effects[3].modifier=1.6',
+            'prototypes.technology["weapon-shooting-speed-7"].prerequisites.unexpected={name="unexpected"}',
+            'prototypes.technology["inserter-capacity-bonus-8"].hidden=true',
         ):
             with self.subTest(opposing_case=opposing_case):
                 self.setUp()
@@ -559,6 +584,23 @@ class NativeContinuationHistoryTests(unittest.TestCase):
                     tostring(message))
                   assert(storage[history.key]==nil)
                 ''')
+
+    def test_legacy_se_missing_history_names_observed_predicate_and_recovery(self):
+        self.lua.execute(r'''
+          require("platform.target").id="f200"
+          script.active_mods={base="2.0.77",["space-exploration"]="0.7.57",["more-infinite-research"]="5.0.20062"}
+          local old="4.7.20002"
+          local function refuses(event, selected, reason)
+            local ok,message=pcall(history.preflight,event,selected,creators)
+            assert(not ok and storage[history.key]==nil, tostring(message))
+            assert(message:find(reason,1,true),message)
+            assert(message:find(old.."->5.0.20062",1,true),message)
+            assert(message:find("#updating-a-space-exploration-save-using-local-preparation",1,true),message)
+            assert(message:find("marker=absent",1,true),message)
+          end
+          refuses(configured(old,true),routes,"startup_changed=true, marker=absent, predicate=startup-terms-unverified")
+          refuses(configured(old,false),shifted_weapon(),"startup_changed=false, marker=absent, predicate=unrecognized-route/weapon-shooting-speed")
+        ''')
 
     def test_first_install_is_not_authority_for_simultaneous_provider_change(self):
         self.lua.execute(r'''

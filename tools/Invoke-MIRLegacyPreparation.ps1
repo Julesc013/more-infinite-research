@@ -15,6 +15,7 @@ param(
   ),
   [string]$UpgradeArchive='',
   [string]$UpgradeArchiveSha256='',
+  [string]$PreparedRecoveryReceipt='',
   [switch]$FixedCreditRemoval,
   [AllowNull()][IO.FileStream]$LibraryLock=$null,
   [string]$LinuxStoragePlanPath='',
@@ -37,9 +38,13 @@ if($engineIdentity.base_version -cne '2.0.77' -and $engineIdentity.base_version 
 }
 $library=(Resolve-Path -LiteralPath $ArchiveLibrary).Path
 $upgrade= -not [string]::IsNullOrWhiteSpace($UpgradeArchive) -or -not [string]::IsNullOrWhiteSpace($UpgradeArchiveSha256)
+$resumePrepared= -not [string]::IsNullOrWhiteSpace($PreparedRecoveryReceipt)
 if($FixedCreditRemoval -and $upgrade){throw 'Prepare the protected source first; the fixed-credit removal mode does not perform an automatic successor load.'}
 if($upgrade -and ([string]::IsNullOrWhiteSpace($UpgradeArchive) -or $UpgradeArchiveSha256 -cnotmatch '^[0-9A-Fa-f]{64}$')){
   throw 'Supply both the successor ZIP and its SHA-256.'
+}
+if($resumePrepared -and (-not $upgrade -or $FixedCreditRemoval)){
+  throw 'Resuming a prepared Space Exploration save requires the final successor ZIP and SHA-256.'
 }
 $reader=Join-Path $repo 'tools/read_save_mod_checksums.py'
 $builder=Join-Path $repo 'tools/build_worker_storage_preparation.py'
@@ -51,14 +56,21 @@ function Invoke-PreparationPython([string]$Script,[string[]]$Arguments) {
 
 $saved=Invoke-PreparationPython $reader @($original.FullName,'--list-saved-mods')
 if($saved.engine -cne $engineIdentity.base_version -or $saved.save_sha256.ToUpperInvariant() -cne $saveHash `
-    -or -not $saved.mods.Contains('more-infinite-research') -or $saved.mods.Contains('mir-worker-storage-preparation')){
+    -or -not $saved.mods.Contains('more-infinite-research')){
   throw 'Use an untouched predecessor save and its exact Factorio installation.'
+}
+if($saved.mods.Contains('mir-worker-storage-preparation') -ne $resumePrepared){
+  throw 'Use the untouched predecessor, or provide the receipt for the exact prepared Space Exploration successor.'
 }
 $mirVersion=$saved.mods['more-infinite-research'].version
 $legacy200=$saved.engine -ceq '2.0.77'
+$spaceExploration=$false
 $q114=$false
 if(-not $legacy200 -and $mirVersion -cmatch '^5\.0\.210(?<patch>[0-9]{2})$'){
   $q114=[int]$Matches['patch'] -le 45 -and $saved.mods.Contains('bobtech')
+}
+if($resumePrepared -and -not $legacy200){
+  throw 'Resuming preparation requires a saved Factorio 2.0.77 Space Exploration successor.'
 }
 if($FixedCreditRemoval){
   $modernFixed=$mirVersion -cmatch '^5\.(?<minor>0|[1-9][0-9]{0,4})\.200[0-9]{2}$' -and [int]$Matches['minor'] -le 65535
@@ -76,7 +88,8 @@ if($FixedCreditRemoval){
   foreach($pair in @(@('base','2.0.77'),@('pycoalprocessing','3.0.44'),@('pycoalprocessinggraphics','3.0.9'),@('pypostprocessing','3.0.42'))){
     if(-not $saved.mods.Contains($pair[0]) -or $saved.mods[$pair[0]].version -cne $pair[1]){$pyCoal=$false}
   }
-  if($mirVersion -cne '4.7.20002' -or -not ($spaceExploration -or $pyCoal)){
+  if(($resumePrepared -and -not $spaceExploration) -or
+      (-not $resumePrepared -and ($mirVersion -cne '4.7.20002' -or -not ($spaceExploration -or $pyCoal)))){
     throw 'Use an untouched MIR 4.7.20002 Space Exploration 0.7.57 or exact Py Coal predecessor save.'
   }
 }else{
@@ -90,8 +103,7 @@ if($FixedCreditRemoval){
   }
 }
 if($q114 -and -not $upgrade){throw 'BobTech preparation requires the corrected Factorio 2.1 MIR successor ZIP and SHA-256.'}
-$budget=[Math]::Ceiling(((2 + 2 * [int]$upgrade + [int]$q114) * $original.Length)/1MB)+64
-if($budget -gt 8192){throw 'The protected save exceeds the preparation output bound.'}
+$recoveryStages=@()
 if($upgrade){
   $upgradeFile=Get-Item -LiteralPath $UpgradeArchive -ErrorAction Stop
   $codec=if($legacy200){'200'}else{'210'}
@@ -101,7 +113,8 @@ if($upgrade){
     throw "The successor must be a MIR 5.0 Factorio $edition archive."
   }
   $upgradeVersion=$Matches['version']
-  if([int]$Matches['patch'] -lt $minimumPatch -or (Get-MIRImmutableInputSha256 -Path $upgradeFile.FullName) -cne $UpgradeArchiveSha256.ToUpperInvariant()){
+  $upgradePatch=[int]$Matches['patch']
+  if($upgradePatch -lt $minimumPatch -or (Get-MIRImmutableInputSha256 -Path $upgradeFile.FullName) -cne $UpgradeArchiveSha256.ToUpperInvariant()){
     throw 'The successor archive name or SHA-256 does not match.'
   }
   $archiveProof=Invoke-PreparationPython $reader @($upgradeFile.FullName,'--verify-archive')
@@ -119,12 +132,45 @@ if($upgrade){
       throw 'The successor archive has an unexpected identity.'
     }
   }finally{$zip.Dispose()}
+  if($spaceExploration -and $upgradePatch -ge 60){
+    # 5.0.51 accepts the original prepared state. 5.0.59 saves it with
+    # the current settings order before the generic history guard exists.
+    $recoveryStages=@(
+      [pscustomobject]@{Version='5.0.20051';Tag='v5.0.51';Bytes=1227502;Sha256='C81C0D4E25D55B90CA6A15DBB1FA995C6A3C92AE5B32AD64E9437D34EEB01C58'},
+      [pscustomobject]@{Version='5.0.20059';Tag='v5.0.59';Bytes=1419346;Sha256='7271136FCA0F57265959DF027078A6E3EFFD6836A77938C65189CA9327DD611B'}
+    )
+  }
 }
+$resumeRecord=$null
+if($resumePrepared){
+  if($recoveryStages.Count -ne 2 -or $mirVersion -cne $recoveryStages[0].Version -or
+     $saved.mods['mir-worker-storage-preparation'].version -cne '0.1.0'){
+    throw 'The prepared input must be the verified 5.0.20051 Space Exploration successor with its 0.1.0 helper.'
+  }
+  $resumeRecord=Get-Content -LiteralPath $PreparedRecoveryReceipt -Raw | ConvertFrom-Json -AsHashtable
+  if($resumeRecord['kind'] -cne 'MIRLegacyPreparationResultV1' -or $resumeRecord['status'] -cne 'upgraded' -or
+     $resumeRecord['successor_sha256'] -ine $saveHash -or $resumeRecord['candidate_sha256'] -ine $recoveryStages[0].Sha256 -or
+     $resumeRecord['archive_sha256'] -cnotmatch '^[0-9A-Fa-f]{64}$' -or
+     $resumeRecord['startup_sha256'] -cnotmatch '^[0-9A-Fa-f]{64}$' -or $resumeRecord['archive'] -isnot [string]){
+    throw 'The receipt must identify the exact saved 5.0.20051 successor, its helper and startup settings.'
+  }
+  $resumeHelper=Get-Item -LiteralPath $resumeRecord.archive -ErrorAction Stop
+  if($resumeHelper -isnot [IO.FileInfo] -or $resumeHelper.Name -cne 'mir-worker-storage-preparation_0.1.0.zip' -or
+     (Get-MIRImmutableInputSha256 -Path $resumeHelper.FullName) -ine $resumeRecord.archive_sha256){
+    throw 'The prepared successor helper differs from its recovery receipt.'
+  }
+  $recoveryStages=@($recoveryStages[1])
+}
+$budget=[Math]::Ceiling(((2 + 2 * [int]$upgrade + [int]$q114 + 2 * $recoveryStages.Count) * $original.Length)/1MB)+64
+if($budget -gt 8192){throw 'The protected save exceeds the preparation output bound.'}
 $rows=@($saved.mods.GetEnumerator() | ForEach-Object {
   [pscustomobject]@{name=$_.Key;version=$_.Value.version;enabled=$true}
 })
+$archiveRows=if($resumePrepared){
+  @($rows | Where-Object name -CNotIn @('more-infinite-research','mir-worker-storage-preparation'))
+}else{$rows}
 $hashes=Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData `
-  -BaseRows $rows -MirArchive $null
+  -BaseRows $archiveRows -MirArchive $null
 
 $ctx=New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot $OutputRoot -UseExactOutputRoot `
   -ExpectedPeakMemoryMiB 4096 -MaxNewOutputMiB $budget -LibraryRoot $library `
@@ -237,6 +283,44 @@ function Install-UpgradeArchive([string]$Source,[string]$Name,[string]$ExpectedH
   }finally{if($created){[IO.File]::Delete($temp)}}
 }
 
+function Get-RecoveryArchive([pscustomobject]$Stage,[string]$Name,[string]$Destination) {
+  $local=Join-Path $library $Name
+  if(Test-Path -LiteralPath $local){
+    $archive=Get-Item -LiteralPath $local -ErrorAction Stop
+    if($archive -isnot [IO.FileInfo] -or $archive.Length -ne $Stage.Bytes -or
+       (Get-MIRImmutableInputSha256 -Path $local) -cne $Stage.Sha256){
+      throw "The local $Name differs from the verified recovery archive."
+    }
+    return @{path=$local;downloaded=$false}
+  }
+  $client=[Net.Http.HttpClient]::new()
+  try{
+    $client.Timeout=[TimeSpan]::FromSeconds(45)
+    $client.MaxResponseContentBufferSize=$Stage.Bytes+1
+    $url="https://github.com/Julesc013/more-infinite-research/releases/download/$($Stage.Tag)/$Name"
+    $response=$client.GetAsync($url).GetAwaiter().GetResult()
+    try{
+      $null=$response.EnsureSuccessStatusCode()
+      $bytes=$response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+    }finally{$response.Dispose()}
+  }finally{$client.Dispose()}
+  if($bytes.Length -ne $Stage.Bytes -or [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)) -cne $Stage.Sha256){
+    throw "The downloaded $Name differs from the verified recovery archive."
+  }
+  [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Destination))
+  $stream=[IO.File]::Open($Destination,'CreateNew','Write','None')
+  try{$stream.Write($bytes,0,$bytes.Length)}finally{$stream.Dispose()}
+  return @{path=$Destination;downloaded=$true}
+}
+
+function New-UpgradeRoster([object[]]$Mods,[string]$Version) {
+  foreach($mod in $Mods){
+    if($mod.name -ceq 'more-infinite-research'){
+      [pscustomobject]@{name=$mod.name;version=$Version;enabled=$true}
+    }else{$mod}
+  }
+}
+
 function Invoke-UpgradeServer([string]$Directory,[string]$InputSave,[string]$OutputSave,[object[]]$Mods,[Collections.IDictionary]$ArchiveHashes,[string]$RequiredMarker='') {
   [void][IO.Directory]::CreateDirectory($Directory)
   $profile=Join-Path $Directory 'profile.json'
@@ -295,14 +379,14 @@ function Assert-UpgradeLog([string]$Log,[string]$Save,[string]$ExpectedHash) {
   if($proof.save_sha256.ToUpperInvariant() -cne $ExpectedHash){throw 'The successor save changed during verification.'}
 }
 
-function Read-VerifiedSuccessor([string]$Save,[string]$Log,[string]$HelperVersion) {
+function Read-VerifiedSuccessor([string]$Save,[string]$Log,[string]$Version,[string]$HelperVersion) {
   $roster=Invoke-PreparationPython $reader @($Save,'--verify-prepared-save')
   if($roster.engine -cne $saved.engine -or $roster.mods.Count -ne $preparedRoster.mods.Count -or
      $roster.settings_sha256.ToUpperInvariant() -cne $settingsHash){throw 'The successor save has unexpected engine, roster or settings.'}
   foreach($name in $preparedRoster.mods.Keys){
-    $version=if($name -ceq 'more-infinite-research'){$upgradeVersion}
+    $expectedVersion=if($name -ceq 'more-infinite-research'){$Version}
       elseif($name -ceq 'mir-worker-storage-preparation'){$HelperVersion}else{$preparedRoster.mods[$name].version}
-    if(-not $roster.mods.Contains($name) -or $roster.mods[$name].version -cne $version){throw "The successor roster changed $name unexpectedly."}
+    if(-not $roster.mods.Contains($name) -or $roster.mods[$name].version -cne $expectedVersion){throw "The successor roster changed $name unexpectedly."}
     if($name -cnotin @('more-infinite-research','mir-worker-storage-preparation') -and
        $roster.mods[$name].data_checksum -ne $preparedRoster.mods[$name].data_checksum){throw "The successor changed the data checksum for $name."}
   }
@@ -326,6 +410,9 @@ $deliveryPackage=$null
 $oldPhasePackage=$null
 $oldPhaseSave=$null
 $oldPhaseHash=$null
+$bridgeLibraryCopies=@()
+$bridgeDownloads=@()
+$recoveryHandoffs=@()
 $verified=$false
 $libraryCleanupVerified=$false
 $preparationReady=$false
@@ -360,91 +447,132 @@ try{
   $serverSettings.autosave_interval=0
   $serverSettings.max_players=1
   [IO.File]::WriteAllText($server,($serverSettings | ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))
-  $buildArguments=@($original.FullName,'--verify-at-startup','--output-directory',$ctx.root)
-  if($FixedCreditRemoval){$buildArguments+=@('--fixed-credit-removal')}
-  $package=Invoke-PreparationPython $builder $buildArguments
-  $helperHash=$package.archive_sha256.ToUpperInvariant()
-  if($package.original_save_sha256.ToUpperInvariant() -cne $saveHash){throw 'The protected save changed during preparation.'}
-  $leaf=Split-Path -Leaf $package.archive
-  if($upgrade -and (Test-Path -LiteralPath (Join-Path $library $leaf))){throw 'The preparation helper filename is occupied; preserve the existing archive before retrying.'}
-  if($q114 -and (Test-Path -LiteralPath (Join-Path $library 'mir-worker-storage-preparation_0.1.1.zip'))){
-    throw 'The current-contract helper filename is occupied; preserve the existing archive before retrying.'
-  }
-  $helperPath=Join-Path $library $leaf
-  $installed=Install-UpgradeArchive $package.archive $leaf $helperHash
-  $hashes[$leaf]=$helperHash
-  $sourceHelperVersion=if($FixedCreditRemoval){'0.1.2'}else{'0.1.0'}
-  $rows+=,[pscustomobject]@{name='mir-worker-storage-preparation';version=$sourceHelperVersion;enabled=$true}
-  $null=Invoke-PreparationServer $prepareDir $rows $hashes $prepared
-  if((Get-MIRImmutableInputSha256 -Path $original.FullName) -cne $saveHash){throw 'The protected original changed.'}
-  $preparedRoster=Invoke-PreparationPython $reader @($prepared,'--verify-prepared-save')
-  if($preparedRoster.engine -cne $saved.engine -or $preparedRoster.mods.Count -ne $saved.mods.Count+1 `
-      -or -not $preparedRoster.mods.Contains('mir-worker-storage-preparation') `
-      -or $preparedRoster.mods['mir-worker-storage-preparation'].version -cne $sourceHelperVersion){
-    throw 'The new save does not record the preparation helper.'
-  }
-  foreach($name in $saved.mods.Keys){
-    if(-not $preparedRoster.mods.Contains($name) -or $preparedRoster.mods[$name].version -cne $saved.mods[$name].version `
-        -or $preparedRoster.mods[$name].data_checksum -ne $saved.mods[$name].data_checksum){
-      throw "The prepared save changed the predecessor configuration for $name."
+  if($resumePrepared){
+    $prepared=$working
+    $preparedRoster=Invoke-PreparationPython $reader @($prepared,'--verify-prepared-save')
+    if($preparedRoster.save_sha256.ToUpperInvariant() -cne $saveHash -or
+       $preparedRoster.settings_sha256.ToUpperInvariant() -cne $settingsHash -or
+       $settingsHash -ine $resumeRecord.startup_sha256){
+      throw 'The prepared successor or its startup settings differ from the exact recovery receipt.'
     }
-  }
-  if($preparedRoster.settings_sha256.ToUpperInvariant() -cne $settingsHash){
-    throw 'The prepared save changed the predecessor startup settings. Keep using the original save.'
-  }
-  $deliveryPackage=$package
-  if(-not $FixedCreditRemoval -and ($legacy200 -or $q114)){
-    $quotes=Join-Path $prepareDir 'script-output/mir-prepared-recipe-work.json'
-    if(-not (Test-Path -LiteralPath $quotes -PathType Leaf)){
-      throw 'The preparation run did not export recipe work. Keep the original save and retry preparation.'
+    $leaf=$resumeHelper.Name
+    $deliveryPackage=@{archive=$resumeHelper.FullName;archive_sha256=$resumeRecord.archive_sha256.ToUpperInvariant()}
+    $hashes[$leaf]=$deliveryPackage.archive_sha256
+  }else{
+    $buildArguments=@($original.FullName,'--verify-at-startup','--output-directory',$ctx.root)
+    if($FixedCreditRemoval){$buildArguments+=@('--fixed-credit-removal')}
+    $package=Invoke-PreparationPython $builder $buildArguments
+    $helperHash=$package.archive_sha256.ToUpperInvariant()
+    if($package.original_save_sha256.ToUpperInvariant() -cne $saveHash){throw 'The protected save changed during preparation.'}
+    $leaf=Split-Path -Leaf $package.archive
+    if($upgrade -and (Test-Path -LiteralPath (Join-Path $library $leaf))){throw 'The preparation helper filename is occupied; preserve the existing archive before retrying.'}
+    if($q114 -and (Test-Path -LiteralPath (Join-Path $library 'mir-worker-storage-preparation_0.1.1.zip'))){
+      throw 'The current-contract helper filename is occupied; preserve the existing archive before retrying.'
     }
-    $quoteArguments=@($original.FullName,'--factorio-log',(Join-Path $prepareDir 'factorio-current.log'),'--recipe-work',$quotes)
-    if($q114){
-      $oldPhasePackage=Invoke-PreparationPython $builder ($quoteArguments+@('--q114-phase','old','--output-directory',(Join-Path $ctx.root 'old-phase-helper')))
-      if($oldPhasePackage.original_save_sha256.ToUpperInvariant() -cne $saveHash -or
-         (Split-Path -Leaf $oldPhasePackage.archive) -cne 'mir-worker-storage-preparation_0.1.0.zip'){
-        throw 'The old-contract helper does not identify the protected predecessor.'
+    $helperPath=Join-Path $library $leaf
+    $installed=Install-UpgradeArchive $package.archive $leaf $helperHash
+    $hashes[$leaf]=$helperHash
+    $sourceHelperVersion=if($FixedCreditRemoval){'0.1.2'}else{'0.1.0'}
+    $rows+=,[pscustomobject]@{name='mir-worker-storage-preparation';version=$sourceHelperVersion;enabled=$true}
+    $null=Invoke-PreparationServer $prepareDir $rows $hashes $prepared
+    if((Get-MIRImmutableInputSha256 -Path $original.FullName) -cne $saveHash){throw 'The protected original changed.'}
+    $preparedRoster=Invoke-PreparationPython $reader @($prepared,'--verify-prepared-save')
+    if($preparedRoster.engine -cne $saved.engine -or $preparedRoster.mods.Count -ne $saved.mods.Count+1 `
+        -or -not $preparedRoster.mods.Contains('mir-worker-storage-preparation') `
+        -or $preparedRoster.mods['mir-worker-storage-preparation'].version -cne $sourceHelperVersion){
+      throw 'The new save does not record the preparation helper.'
+    }
+    foreach($name in $saved.mods.Keys){
+      if(-not $preparedRoster.mods.Contains($name) -or $preparedRoster.mods[$name].version -cne $saved.mods[$name].version `
+          -or $preparedRoster.mods[$name].data_checksum -ne $saved.mods[$name].data_checksum){
+        throw "The prepared save changed the predecessor configuration for $name."
       }
-      $quoteArguments+=@('--q114-phase','current')
     }
-    $deliveryPackage=Invoke-PreparationPython $builder ($quoteArguments+@('--output-directory',(Join-Path $ctx.root 'successor-helper')))
-    if($deliveryPackage.original_save_sha256.ToUpperInvariant() -cne $saveHash){
-      throw 'The original save changed before packaging the successor helper.'
+    if($preparedRoster.settings_sha256.ToUpperInvariant() -cne $settingsHash){
+      throw 'The prepared save changed the predecessor startup settings. Keep using the original save.'
     }
-    if($q114 -and (Split-Path -Leaf $deliveryPackage.archive) -cne 'mir-worker-storage-preparation_0.1.1.zip'){
-      throw 'The current-contract helper has an unexpected identity.'
+    $deliveryPackage=$package
+    if(-not $FixedCreditRemoval -and ($legacy200 -or $q114)){
+      $quotes=Join-Path $prepareDir 'script-output/mir-prepared-recipe-work.json'
+      if(-not (Test-Path -LiteralPath $quotes -PathType Leaf)){
+        throw 'The preparation run did not export recipe work. Keep the original save and retry preparation.'
+      }
+      $quoteArguments=@($original.FullName,'--factorio-log',(Join-Path $prepareDir 'factorio-current.log'),'--recipe-work',$quotes)
+      if($q114){
+        $oldPhasePackage=Invoke-PreparationPython $builder ($quoteArguments+@('--q114-phase','old','--output-directory',(Join-Path $ctx.root 'old-phase-helper')))
+        if($oldPhasePackage.original_save_sha256.ToUpperInvariant() -cne $saveHash -or
+           (Split-Path -Leaf $oldPhasePackage.archive) -cne 'mir-worker-storage-preparation_0.1.0.zip'){
+          throw 'The old-contract helper does not identify the protected predecessor.'
+        }
+        $quoteArguments+=@('--q114-phase','current')
+      }
+      $deliveryPackage=Invoke-PreparationPython $builder ($quoteArguments+@('--output-directory',(Join-Path $ctx.root 'successor-helper')))
+      if($deliveryPackage.original_save_sha256.ToUpperInvariant() -cne $saveHash){
+        throw 'The original save changed before packaging the successor helper.'
+      }
+      if($q114 -and (Split-Path -Leaf $deliveryPackage.archive) -cne 'mir-worker-storage-preparation_0.1.1.zip'){
+        throw 'The current-contract helper has an unexpected identity.'
+      }
     }
   }
   $preparationReady=$true
   if($upgrade){
-    # Both helpers use the same name. Only switch an archive installed by this invocation.
-    if($null -eq $installed -or (Get-MIRImmutableInputSha256 -Path $installed) -cne $helperHash){throw 'The owned preparation helper changed before switching.'}
-    Assert-MIRLibraryIdle
-    Remove-Item -LiteralPath $installed -ErrorAction Stop
-    $installed=$null
+    if(-not $resumePrepared){
+      # Both helpers use the same name. Only switch the archive installed here.
+      if($null -eq $installed -or (Get-MIRImmutableInputSha256 -Path $installed) -cne $helperHash){throw 'The owned preparation helper changed before switching.'}
+      Assert-MIRLibraryIdle
+      Remove-Item -LiteralPath $installed -ErrorAction Stop
+      $installed=$null
+    }
     $firstHelper=if($q114){$oldPhasePackage}else{$deliveryPackage}
     $upgradeHelperHash=$firstHelper.archive_sha256.ToUpperInvariant()
     $upgradeHelperInstalled=Install-UpgradeArchive $firstHelper.archive $leaf $upgradeHelperHash
-    if($null -eq $upgradeHelperInstalled){throw 'The successor helper filename became occupied.'}
+    if($null -eq $upgradeHelperInstalled -and -not $resumePrepared){throw 'The successor helper filename became occupied.'}
     $upgradeHash=$UpgradeArchiveSha256.ToUpperInvariant()
-    $upgradeInstalled=Install-UpgradeArchive $upgradeFile.FullName $upgradeFile.Name $upgradeHash
     $successorHashes=@{};foreach($key in $hashes.Keys){$successorHashes[$key]=$hashes[$key]}
     [void]$successorHashes.Remove("more-infinite-research_$mirVersion.zip")
     $successorHashes[$upgradeFile.Name]=$upgradeHash
     $successorHashes[$leaf]=$upgradeHelperHash
-    $successorRows=@($rows | ForEach-Object {
-      if($_.name -ceq 'more-infinite-research') {[pscustomobject]@{name=$_.name;version=$upgradeVersion;enabled=$true}} else {$_}
-    })
+    $successorRows=@(New-UpgradeRoster $rows $upgradeVersion)
     $successor=Join-Path $ctx.root 'upgrade/saves/mir-upgraded.zip'
     $preparedHash=$preparedRoster.save_sha256.ToUpperInvariant()
     if((Get-MIRImmutableInputSha256 -Path $prepared) -cne $preparedHash){throw 'The prepared input changed before upgrading.'}
     $upgradeInput=$prepared
+    $upgradeInputHash=$preparedHash
     $helperVersion='0.1.0'
     $requiredMarker=''
+    foreach($stage in $recoveryStages){
+      $bridgeName="more-infinite-research_$($stage.Version).zip"
+      $download=Join-Path $ctx.root "recovery-archives/$bridgeName"
+      $bridge=Get-RecoveryArchive $stage $bridgeName $download
+      if($bridge.downloaded){$bridgeDownloads+=@{path=$bridge.path;hash=$stage.Sha256}}
+      $installedBridge=Install-UpgradeArchive $bridge.path $bridgeName $stage.Sha256
+      if($null-ne$installedBridge){$bridgeLibraryCopies+=@{path=$installedBridge;hash=$stage.Sha256}}
+      $bridgeHashes=$successorHashes.Clone()
+      [void]$bridgeHashes.Remove($upgradeFile.Name)
+      $bridgeHashes[$bridgeName]=$stage.Sha256
+      $bridgeRows=@(New-UpgradeRoster $rows $stage.Version)
+      $bridgeDir=Join-Path $ctx.root "recovery-$($stage.Version)"
+      $bridgeSave=Join-Path $bridgeDir 'saves/mir-recovered.zip'
+      if((Get-MIRImmutableInputSha256 -Path $upgradeInput) -cne $upgradeInputHash){
+        throw "The protected input changed before the $($stage.Version) recovery stage."
+      }
+      $bridgeLog=Invoke-UpgradeServer $bridgeDir $upgradeInput $bridgeSave $bridgeRows $bridgeHashes
+      $bridgeRoster=Read-VerifiedSuccessor $bridgeSave $bridgeLog $stage.Version $helperVersion
+      if((Get-MIRImmutableInputSha256 -Path $upgradeInput) -cne $upgradeInputHash){
+        throw "The $($stage.Version) recovery stage changed its input save."
+      }
+      $bridgeSaveHash=$bridgeRoster.save_sha256.ToUpperInvariant()
+      $recoveryHandoffs+=[ordered]@{version=$stage.Version;archive_sha256=$stage.Sha256;
+        input_sha256=$upgradeInputHash;save=$bridgeSave;save_sha256=$bridgeSaveHash;startup_sha256=$settingsHash}
+      $upgradeInput=$bridgeSave
+      $upgradeInputHash=$bridgeSaveHash
+    }
+    $upgradeInstalled=Install-UpgradeArchive $upgradeFile.FullName $upgradeFile.Name $upgradeHash
     if($q114){
       $oldPhaseSave=Join-Path $ctx.root 'old-phase/saves/mir-old-phase.zip'
       $oldLog=Invoke-UpgradeServer (Join-Path $ctx.root 'old-phase') $prepared $oldPhaseSave $successorRows $successorHashes '[MIR BobTech preparation] Old-contract handoff verified and frozen.'
-      $oldRoster=Read-VerifiedSuccessor $oldPhaseSave $oldLog $helperVersion
+      $oldRoster=Read-VerifiedSuccessor $oldPhaseSave $oldLog $upgradeVersion $helperVersion
       $oldPhaseHash=$oldRoster.save_sha256.ToUpperInvariant()
       if((Get-MIRImmutableInputSha256 -Path $prepared) -cne $preparedHash){throw 'The prepared input changed in the old-contract phase.'}
       if($null -eq $upgradeHelperInstalled -or (Get-MIRImmutableInputSha256 -Path $upgradeHelperInstalled) -cne $upgradeHelperHash){
@@ -465,11 +593,12 @@ try{
         if($_.name -ceq 'mir-worker-storage-preparation') {[pscustomobject]@{name=$_.name;version=$helperVersion;enabled=$true}} else {$_}
       })
       $upgradeInput=$oldPhaseSave
+      $upgradeInputHash=$oldPhaseHash
       $requiredMarker='[MIR BobTech preparation] Current-contract handoff verified.'
-      if((Get-MIRImmutableInputSha256 -Path $upgradeInput) -cne $oldPhaseHash){throw 'The frozen old-contract input changed before upgrading.'}
     }
+    if((Get-MIRImmutableInputSha256 -Path $upgradeInput) -cne $upgradeInputHash){throw 'The verified input changed before the final upgrade.'}
     $upgradeLog=Invoke-UpgradeServer (Join-Path $ctx.root 'upgrade') $upgradeInput $successor $successorRows $successorHashes $requiredMarker
-    $successorRoster=Read-VerifiedSuccessor $successor $upgradeLog $helperVersion
+    $successorRoster=Read-VerifiedSuccessor $successor $upgradeLog $upgradeVersion $helperVersion
     $successorHash=$successorRoster.save_sha256.ToUpperInvariant()
     foreach($phase in @('cold1','cold2')){
       if((Get-MIRImmutableInputSha256 -Path $successor) -cne $successorHash){throw 'The successor save changed before cold loading.'}
@@ -478,7 +607,7 @@ try{
     }
     if((Get-MIRImmutableInputSha256 -Path $prepared) -cne $preparedHash -or
        (Get-MIRImmutableInputSha256 -Path $original.FullName) -cne $saveHash){throw 'An input save changed during the upgrade.'}
-    if($q114 -and (Get-MIRImmutableInputSha256 -Path $oldPhaseSave) -cne $oldPhaseHash){throw 'The frozen old-contract input changed during the upgrade.'}
+    if((Get-MIRImmutableInputSha256 -Path $upgradeInput) -cne $upgradeInputHash){throw 'The verified input changed during the final upgrade.'}
   }
   if((Get-MIRImmutableInputSha256 -Path $deliveryPackage.archive) -cne $deliveryPackage.archive_sha256.ToUpperInvariant() -or
      (Get-MIRImmutableInputSha256 -Path $settings) -cne $settingsHash){throw 'The delivered helper or recovered settings changed before final verification.'}
@@ -486,8 +615,9 @@ try{
 }finally{
   try{
     $cleanupErrors=[Collections.Generic.List[string]]::new()
-    foreach($owned in @(@{path=$installed;hash=$helperHash},@{path=$upgradeHelperInstalled;hash=$upgradeHelperHash},
-        @{path=$upgradeInstalled;hash=$upgradeHash})) {
+    $ownedArchives=@(@{path=$installed;hash=$helperHash},@{path=$upgradeHelperInstalled;hash=$upgradeHelperHash},
+        @{path=$upgradeInstalled;hash=$upgradeHash})+$bridgeLibraryCopies
+    foreach($owned in $ownedArchives) {
       if($null-eq$owned.path){continue}
       try{
         if((Get-MIRImmutableInputSha256 -Path $owned.path) -cne $owned.hash){throw "Owned archive changed before cleanup: $($owned.path)"}
@@ -501,13 +631,14 @@ try{
       try{
         if($workingCreated){Remove-Item -LiteralPath $working -ErrorAction Stop}
       }finally{
-        $stagedCleanup=@()
+        $stagedCleanup=@($bridgeDownloads)
         $retireQ114=$verified -and $libraryCleanupVerified
         if($null-ne$package -and (-not $verified -or $deliveryPackage.archive -cne $package.archive) -and
            (-not $q114 -or $retireQ114)){
           $stagedCleanup+=@{path=$package.archive;hash=$helperHash}
         }
-        if(-not $q114 -and -not $preparationReady -and $null-ne$deliveryPackage -and $deliveryPackage.archive -cne $package.archive){
+        if(-not $q114 -and -not $preparationReady -and $null-ne$package -and $null-ne$deliveryPackage -and
+           $deliveryPackage.archive -cne $package.archive){
           $stagedCleanup+=@{path=$deliveryPackage.archive;hash=$deliveryPackage.archive_sha256.ToUpperInvariant()}
         }
         # On an adverse BobTech phase or unsuccessful library closeout, retain
@@ -528,10 +659,12 @@ try{
     }
   }
 }
+$retainedPrepared=if($resumePrepared){$original.FullName}else{$prepared}
 $receipt=[ordered]@{kind='MIRLegacyPreparationResultV1';status='prepared';original_sha256=$saveHash;
-  archive=$deliveryPackage.archive;archive_sha256=$deliveryPackage.archive_sha256.ToUpperInvariant();prepared_save=$prepared;
+  archive=$deliveryPackage.archive;archive_sha256=$deliveryPackage.archive_sha256.ToUpperInvariant();prepared_save=$retainedPrepared;
   prepared_sha256=$preparedRoster.save_sha256.ToUpperInvariant();startup_settings=$settings;startup_sha256=$settingsHash}
 if($upgrade){$receipt.status='upgraded';$receipt['successor_save']=$successor;$receipt['successor_sha256']=$successorHash;$receipt['candidate_sha256']=$upgradeHash;$receipt['cold_loads']=2}
+if($recoveryHandoffs.Count){$receipt['recovery_handoffs']=$recoveryHandoffs}
 if($q114){$receipt['q114_phases']=@('old','current');$receipt['old_phase_sha256']=$oldPhaseHash}
 if($FixedCreditRemoval){$receipt['purpose']='fixed-credit-empty-removal'}
 Write-MIRNativeProbeResult -Context $ctx -Record $receipt
