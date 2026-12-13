@@ -3,14 +3,18 @@
 -- levels/work before Lua; recovery therefore requires explicit pre-change custody.
 local M = {}
 local KEY, MIR, PREFIX = "mir_worker_storage_route", "more-infinite-research", "worker-robots-storage-"
+local DEFERRED_KEY = "mir_worker_storage_deferred"
 local engine_checkpoint = require("research.worker_storage_checkpoint")
 local native_queue = require("research.native_research_queue")
 local target = require("platform.target")
 local recipe_checkpoint = target.id == "f200" and require("runtime.prepared_recipe_checkpoint")
+local migration_outcome = require("runtime.migration_outcome")
 
 local function refuse(reason, route)
-  error("MIR worker storage history: " .. reason .. "; restore the previous mod selection and original save"
-    .. " [MIR-WORKER-HISTORY technology=" .. tostring(route and route.technology or "unobserved") .. "]", 3)
+  migration_outcome.defer("worker-storage-history",
+    "MIR worker storage history: " .. reason .. "; restore the previous mod selection and original save"
+      .. " [MIR-WORKER-HISTORY technology=" .. tostring(route and route.technology or "unobserved") .. "]",
+    nil, "worker-robots-storage")
 end
 
 local function integer(value)
@@ -52,9 +56,10 @@ function M.generic_external(route, creators)
   return {technology=route.technology, level=route.level, provider=creators[route.technology]}
 end
 
-local function checked(value)
+local function checked(value, saved)
   if value == nil then return nil end
-  if type(value) ~= "table" or value.schema ~= 1 or type(value.route) ~= "table" then
+  if type(value) ~= "table" or getmetatable(value) ~= nil or value.schema ~= 1
+      or type(value.route) ~= "table" or saved and getmetatable(value.route) ~= nil then
     refuse("invalid saved route")
   end
   for key in pairs(value) do
@@ -63,7 +68,8 @@ local function checked(value)
   local route = value.route
   if not integer(route.level) or route.level <= 4
       or route.technology ~= "worker-robots-storage-" .. route.level
-      or type(route.owned) ~= "boolean" or type(route.finite) ~= "table" or #route.finite == 0
+      or type(route.owned) ~= "boolean" or type(route.finite) ~= "table"
+      or saved and getmetatable(route.finite) ~= nil or #route.finite == 0
       or route.owned and route.provider ~= nil or not route.owned and not provider(route.provider) then
     refuse("invalid saved continuation", route)
   end
@@ -87,7 +93,7 @@ local function checked(value)
   if count ~= #route.finite then refuse("sparse finite chain", route) end
   local next_level, predecessor = route.prior_boundary or 4, nil
   for _, stage in ipairs(route.finite) do
-    if type(stage) ~= "table" or stage.name ~= "worker-robots-storage-" .. next_level
+    if type(stage) ~= "table" or saved and getmetatable(stage) ~= nil or stage.name ~= "worker-robots-storage-" .. next_level
         or not integer(stage.max_level) or stage.max_level < next_level or not provider(stage.provider) then
       refuse("invalid saved finite chain", route)
     end
@@ -187,6 +193,7 @@ local default_head_pending = false
 local default_mutating_force
 local default_owner_merge_plans = {}
 local owned_queue_force
+local deferred, route_deferred, public_baseline = false, false, false
 local OWNER_KEY = "mir_worker_storage_native_owner"
 local REMOVAL_KEY = "mir_worker_storage_provider_removal"
 local delegated_provider_preflight, delegated_provider_apply
@@ -328,7 +335,7 @@ local function same_worker_configuration(left, right)
 end
 
 local function legacy_preflight(event, route)
-  local prior = checked(storage[KEY])
+  local prior = checked(storage[KEY], true)
   if prior ~= nil then
     if not same(prior, route) then refuse("finite endpoint or creator changed", route) end
     return nil
@@ -387,7 +394,7 @@ local function checked_fact(value)
   fields(value, {kind=true, route=true, provider=true, technology=true, level=true})
   if value.kind == "finite" then
     if value.provider ~= nil then recover_error("invalid finite route fields") end
-    checked({schema=1, route=value.route})
+    checked({schema=1, route=value.route}, true)
   elseif value.kind == "external" then
     if not provider(value.provider) or value.route ~= nil
         or value.technology == nil and value.level ~= nil
@@ -409,8 +416,8 @@ end
 
 local function checked_state()
   local state = storage[KEY]
-  if state ~= nil and type(state) ~= "table" then recover_error("invalid worker history") end
-  if state == nil or state.schema == 1 then checked(state); return state end
+  if state ~= nil and (type(state) ~= "table" or getmetatable(state) ~= nil) then recover_error("invalid worker history") end
+  if state == nil or state.schema == 1 then checked(state, true); return state end
   fields(state, {schema=true, kind=true, current=true, phase=true, contract=true, forces=true, cap=true, family_enabled=true})
   if state.schema ~= 2 then recover_error("unsupported recovery schema") end
   if state.kind ~= "prepared" then
@@ -668,6 +675,7 @@ local function unchanged_unrecorded_secretas(event, route)
 end
 
 function M.preflight(event, route, owner_plan, external)
+  if storage[DEFERRED_KEY] ~= nil then recover_error("historical worker ownership remains unresolved") end
   if owner_plan ~= nil then return delegated_provider_preflight(event, route, owner_plan) end
   local state = checked_state()
   if state and state.schema == 2 then
@@ -747,22 +755,22 @@ function M.on_init(route, external)
   reconnect(storage[KEY])
 end
 
-function M.on_load(route, external)
-  -- No game access, force/prototype changes or changed-route decision here.
-  local state = checked_state()
-  -- Ordinary finite-route comparison deliberately remains a configuration
-  -- event decision. A generic external has no MIR work to recover, so its
-  -- exact endpoint/provider marker is safe to check on a cold load.
-  if external ~= nil and state and state.schema == 2 and state.kind == "route"
-      and not same_fact(state.current, fact(route, external)) then
-    recover_error("worker continuation changed while loading", route, nil, state, fact(route, external))
-  end
-  reconnect(state)
+function M.on_load()
+  -- Reconnect subscriptions using saved structure only. Ownership decisions
+  -- and permanent isolation belong to writable callbacks.
+  local state = migration_outcome.read(checked_state)
+  local saved = storage[DEFERRED_KEY]
+  route_deferred = saved ~= nil or migration_outcome.is_deferred(state)
+  public_baseline = type(saved) == "table" and getmetatable(saved) == nil and saved.schema == 1 and saved.public == true
+  deferred = route_deferred
+  reconnect(not deferred and state or nil)
+  if migration_outcome.is_deferred(state) then return state end
 end
 
 function M.plan_prepared(plan) return plan and plan.recovery and plan.state and plan.state.kind == "prepared" or false end
 function M.needs_research_events() return pending or default_head_pending end
 function M.force_events()
+  if deferred then return public_baseline end
   if not native_prototype(recovery.id) then recover_error("MIR preservation prototype is missing from this package") end
   return true -- New/reset native forces must receive the empty disabled holder.
 end
@@ -3291,6 +3299,77 @@ local function default_active(route, split_current, external)
   return true
 end
 
+-- In a first import, Factorio offers two ordinary aliases for the same
+-- worker contract. Keep the public row as loaded. Only the provably empty
+-- MIR alias can be retired without deciding anything about old paid work.
+do
+  local function public_baseline_item(force)
+    local source = snapshot(force, recovery.canonical)
+    local alias = snapshot(force, recovery.ordinary_default_id, source)
+    if not source.enabled or alias.next_level ~= 4 or alias.researched or alias.allowance ~= 0
+        or alias.current == recovery.ordinary_default_id or gate_paid(gate_frame(force, source)) then return nil end
+    return {force=force, source=frame_values(source), alias=frame_values(alias), bonus=native_bonus(force),
+      technology=alias.technology}
+  end
+
+  local function retire_alias(item)
+    local current = migration_outcome.read(public_baseline_item, item.force)
+    if not current or migration_outcome.is_deferred(current) or current.technology ~= item.technology
+        or current.bonus ~= item.bonus or not equal_plain(current.source, item.source)
+        or not equal_plain(current.alias, item.alias) then return false end
+    item.technology.enabled, item.technology.visible_when_disabled = false, false
+    local after = public_baseline_item(item.force)
+    item.alias.enabled, item.alias.visible = false, false
+    if not after or after.bonus ~= item.bonus or not equal_plain(after.source, item.source)
+        or not equal_plain(after.alias, item.alias) then
+      error("MIR worker alias retirement changed native research unexpectedly", 2)
+    end
+    return true
+  end
+
+  function M.preflight_deferred(route, split_current, external)
+    if route ~= nil or split_current ~= true or external ~= nil or storage[OWNER_KEY] ~= nil
+        or storage[KEY] ~= nil or storage[engine_checkpoint.key] ~= nil or storage[REMOVAL_KEY] ~= nil then return nil end
+    local contract = migration_outcome.read(default_contract)
+    if migration_outcome.is_deferred(contract) then return nil end
+    local plan = {}
+    for _, force in ipairs(forces()) do
+      local item = migration_outcome.read(public_baseline_item, force)
+      if item and not migration_outcome.is_deferred(item) and (item.alias.enabled or item.alias.visible) then
+        plan[#plan + 1] = item
+      end
+    end
+    return plan
+  end
+
+  function M.defer_configuration(plan)
+    local changed = 0
+    if plan then
+      for _, item in ipairs(plan) do
+        if retire_alias(item) then changed = changed + 1 end
+      end
+    end
+    -- The public choice is a present-state baseline, never a producer record.
+    -- Keep old evidence and stop running the associated queue/cap writers.
+    public_baseline = plan ~= nil
+    storage[DEFERRED_KEY] = {schema=1, public=public_baseline}
+    deferred, route_deferred = true, true
+    reconnect(nil)
+    reconnect_default(nil)
+    default_owner_merge_plans = {}
+    return changed
+  end
+
+  function M.reconcile_deferred_force(force)
+    if not public_baseline or not force then return false end
+    local item = migration_outcome.read(public_baseline_item, force)
+    return item ~= nil and not migration_outcome.is_deferred(item) and (item.alias.enabled or item.alias.visible)
+      and retire_alias(item) or false
+  end
+end
+
+function M.is_deferred() return deferred end
+
 function M.default_owner_on_init(route, split_current, external)
   if not default_active(route, split_current, external) then return false end
   return M.apply_default_owner_transfer(M.plan_default_owner_transfer(nil, route, true))
@@ -3315,6 +3394,7 @@ local function plan_py_recipe_preparation(saved, event)
 end
 
 function M.default_owner_preflight(event, route, split_current, planned_bonus, external, configuration_new_forces)
+  if storage[DEFERRED_KEY] ~= nil then recover_error("historical worker ownership remains unresolved") end
   local owned = owner_record()
   local has_new_forces = has_configuration_new_forces(configuration_new_forces)
   if external ~= nil then
@@ -3376,7 +3456,11 @@ end
 
 function M.default_owner_on_load()
   -- Storage-only structural validation; no native snapshot or replay on load.
-  reconnect_default(owner_record())
+  local state = migration_outcome.read(owner_record)
+  deferred = route_deferred or storage[DEFERRED_KEY] ~= nil or migration_outcome.is_deferred(state)
+  if deferred then reconnect(nil) end
+  reconnect_default(not deferred and state or nil)
+  if migration_outcome.is_deferred(state) then return state end
 end
 
 function M.default_owner_mutating(event)
@@ -3547,6 +3631,7 @@ local function settle_published517_se_paid_completion(state, force, event, recor
 end
 
 function M.default_owner_completion_pending_tick()
+  if deferred then return nil end
   local state = owner_record()
   if not state or state.schema ~= 4 then return nil end
   local earliest
@@ -3560,6 +3645,7 @@ function M.default_owner_completion_pending_tick()
 end
 
 function M.default_owner_on_completion_tick(event, record_completed_worker_cap)
+  if deferred then return false end
   local state = owner_record()
   if not state or state.schema ~= 4 then return false end
   if not event or not tick(event.tick) then recover_error("published517 SE pending completion has no native tick") end
@@ -3622,6 +3708,7 @@ function M.default_owner_on_research_finished(event, record_completed_worker_cap
 end
 
 function M.default_owner_on_force_created(event)
+  if deferred then return false end
   local state = owner_record()
   if not state or state.kind == "provider-retired" or not event or not event.force then return false end
   return M.apply_default_owner_transfer(M.plan_default_owner_transfer(nil, nil, false, {created_force=event.force.index}))
@@ -3658,6 +3745,7 @@ local function retire_parked_provider_force(index, name, reset_force)
 end
 
 function M.default_owner_on_force_reset(event)
+  if deferred then return false end
   local state = owner_record()
   local force = event and event.force
   if not state or not force then return false end
@@ -3700,6 +3788,7 @@ end
 -- independently checks the engine's destination contract before deleting the
 -- now-invalid source metadata.
 function M.default_owner_on_forces_merging(event)
+  if deferred then return false end
   local state = owner_record()
   if not state or state.kind == "provider-retired" or state.schema ~= 4 then return false end
   local source, destination = event and event.source, event and event.destination
@@ -3725,6 +3814,7 @@ function M.default_owner_on_forces_merging(event)
 end
 
 function M.default_owner_on_forces_merged(event)
+  if deferred then return false, "unqualified-native-merge-frame" end
   local state = owner_record()
   if not state or not event or not event.destination then return false end
   local destination, source_index = event.destination, event.source_index
@@ -3781,6 +3871,7 @@ function M.default_owner_on_forces_merged(event)
 end
 
 local function plan_preparation(route)
+  if storage[DEFERRED_KEY] ~= nil then recover_error("recovery needs the original save before the uncertain worker import") end
   if storage[OWNER_KEY] ~= nil then recover_error("ordinary native default ownership cannot use legacy preparation") end
   local state = checked_state()
   if state and state.schema == 2 and state.kind == "prepared" then
@@ -3941,7 +4032,7 @@ local function parked_provider_checkpoint(route)
       or type(saved.forces) ~= "table" or getmetatable(saved.forces) ~= nil then
     recover_error("invalid parked provider research")
   end
-  checked({schema=1, route=saved.route})
+  checked({schema=1, route=saved.route}, true)
   parked_provider_route_settings(saved, route)
 
   local names, providers, max_levels = provider_checkpoint_scope(route)
@@ -4017,6 +4108,7 @@ local function stale_parked_provider_removal(route)
 end
 
 local function prepare_provider_removal(route, before_apply)
+  if storage[DEFERRED_KEY] ~= nil then recover_error("recovery needs the original save before the uncertain worker import") end
   if not route then recover_error("provider removal preparation requires the provider to be installed") end
   local pending = storage[REMOVAL_KEY]
   local stale = type(pending) == "table" and pending.schema == 2 and stale_parked_provider_removal(route) or nil
@@ -4182,6 +4274,7 @@ end
 function M.on_force_created(event)
   local force = event and event.force
   if not force then return end
+  if deferred then M.reconcile_deferred_force(force); return end
   private_contract()
   local state = checked_state()
   local technology = force.technologies and force.technologies[recovery.id]
@@ -4202,6 +4295,7 @@ function M.on_force_reset(event)
 end
 
 function M.on_forces_merged(event)
+  if deferred then return end
   local state = checked_state()
   local destination = event and event.destination
   if not state or state.schema ~= 2 or state.kind ~= "prepared" or not destination then return end

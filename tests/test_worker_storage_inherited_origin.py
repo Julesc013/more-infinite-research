@@ -423,7 +423,20 @@ class WorkerInheritedOriginTests(unittest.TestCase):
                 lua.execute(r'''
                   assert(history.apply_default_owner_transfer(history.plan_default_owner_transfer(event,nil,false)))
                 ''' + opponent + r'''
-                  refuse_without_writes(function()history.default_owner_on_load()end)
+                  local outcome=require("runtime.migration_outcome")
+                  local before,records=all_frames(),copy(storage)
+                  local saved_game,saved_prototypes=game,prototypes
+                  writes=0;queue_writes={};progress_writes={}
+                  game,prototypes=nil,nil
+                  local issue=history.default_owner_on_load()
+                  game,prototypes=saved_game,saved_prototypes
+                  assert(outcome.is_deferred(issue) and issue.code=="worker-storage-history")
+                  assert(issue.message:find("unknown default native-owner producer",1,true))
+                  assert(history.is_deferred() and not history.needs_research_events())
+                  assert(writes==0 and next(queue_writes)==nil and next(progress_writes)==nil)
+                  assert(same(before,all_frames()) and same(records,storage))
+                  refuse_without_writes(function()history.default_owner_preflight(event,nil,true)end)
+                  refuse_without_writes(function()history.prepare(nil)end)
                 ''')
 
 

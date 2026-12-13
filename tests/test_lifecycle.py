@@ -13,6 +13,41 @@ class LifecycleTests(unittest.TestCase):
     def setUp(self):
         self.lua = build_lifecycle_world(LuaRuntime, source_root=ROOT / "source")
 
+    def test_malformed_cap_history_remains_isolated_during_play_after_reload(self):
+        self.lua.execute(r"""
+          local name="recipe-prod-research_gears-1"
+          local gear, other=technology(name,6,true),technology("outside",1,false)
+          local owner=force(1,{[name]=gear,outside=other},{gear,other},gear,.42)
+          gear.force, other.force=owner,owner
+          local queue=owner.research_queue
+          local bad={schema=900,owned_disabled={}}
+          local saved={mir_caps=bad}
+          boot({[1]=owner},3,"",saved)
+          handlers.load()
+          assert(saved.mir_migration_report==nil and saved.mir_caps==bad)
+          handlers.events[defines.events.on_research_finished]({research=gear})
+          local report=assert(saved.mir_migration_report)
+          assert(report.holds.caps and saved.mir_caps==bad)
+          handlers.load()
+          for _,name in ipairs({"on_research_started","on_research_finished","on_research_reversed",
+              "on_research_cancelled","on_technology_effects_reset","on_force_created",
+              "on_force_reset","on_forces_merged"}) do
+            local event=defines.events[name]
+            local handler=event and handlers.events[event]
+            assert(handler,name)
+            handler({research=gear, force=owner, destination=owner, source_index=2})
+          end
+          local lifecycle=require("runtime.lifecycle")
+          lifecycle.record_completed_worker_cap(owner,true)
+          lifecycle.reconcile_retired_paid_work(owner,"recipe-prod-research_electric_shooting_speed-1",8)
+          handlers.configuration({})
+          assert(saved.mir_caps==bad and saved.mir_migration_report==report)
+          lifecycle.set_migration_protection(function()return {["worker-robots-storage"]=true} end)
+          lifecycle.record_completed_worker_cap(owner,true)
+          assert(owner.research_queue==queue and owner.current_research==gear and owner.research_progress==.42)
+          assert(gear.enabled and gear.level==6 and not other.enabled and owner.cancelled==0)
+        """)
+
     def test_admin_restore_changes_only_one_eligible_dedicated_weapon_flag(self):
         self.lua.execute(r"""
           local id="recipe-prod-research_rocket_shooting_speed-1"
@@ -587,7 +622,9 @@ class LifecycleTests(unittest.TestCase):
                               else assert(record==nil or record[name]==nil) end
                               local original_storage=storage
                               game=setmetatable({}, {__index=function() error("load read game") end})
-                              storage=setmetatable({}, {__index=function() error("load read saved state") end,
+                              storage=setmetatable({}, {__index=function(_, key)
+                                assert(key=="mir_caps","load read unrelated saved state")
+                              end,
                                 __newindex=function() error("load wrote saved state") end})
                               lifecycle.on_load()
                               assert(history_reads<=1)

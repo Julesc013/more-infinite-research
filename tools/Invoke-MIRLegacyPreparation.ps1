@@ -321,6 +321,8 @@ function New-UpgradeRoster([object[]]$Mods,[string]$Version) {
   }
 }
 
+$migrationFallbackMarker='[MIR migration] incomplete historical research'
+
 function Invoke-UpgradeServer([string]$Directory,[string]$InputSave,[string]$OutputSave,[object[]]$Mods,[Collections.IDictionary]$ArchiveHashes,[string]$RequiredMarker='') {
   [void][IO.Directory]::CreateDirectory($Directory)
   $profile=Join-Path $Directory 'profile.json'
@@ -334,11 +336,13 @@ function Invoke-UpgradeServer([string]$Directory,[string]$InputSave,[string]$Out
     '--rcon-bind',"127.0.0.1:$rconPort",'--rcon-password',$password)
   $rconScript=$rconHelper
   $saveName=[IO.Path]::GetFileNameWithoutExtension($OutputSave)
+  $incompleteMarker=$migrationFallbackMarker
   $state=@{sent=$false;offset=0}
   $done={
     Set-StrictMode -Version Latest
     if(-not (Test-Path -LiteralPath $log -PathType Leaf)){return $false}
     $text=[string](Get-Content -LiteralPath $log -Raw -Encoding utf8)
+    if($text.Contains($incompleteMarker)){throw 'MIR used its playable fallback. Exact recovery could not verify the upgrade.'}
     if($text.Contains('Error while running event') -or $text.Contains('Recipe productivity preparation unavailable') -or
        $text.Contains('Worker preparation refused:')){throw 'The successor rejected the prepared save.'}
     if(-not $state.sent -and $text.Contains('Starting RCON interface') -and $text.Contains('Hosting game at IP ADDR:')){
@@ -375,6 +379,9 @@ function Invoke-UpgradeServer([string]$Directory,[string]$InputSave,[string]$Out
 }
 
 function Assert-UpgradeLog([string]$Log,[string]$Save,[string]$ExpectedHash) {
+  if(([string](Get-Content -LiteralPath $Log -Raw -Encoding utf8)).Contains($migrationFallbackMarker)){
+    throw 'MIR used its playable fallback. Exact recovery could not verify the upgrade.'
+  }
   $proof=Invoke-PreparationPython $reader @($Save,'--factorio-log',$Log)
   if($proof.save_sha256.ToUpperInvariant() -cne $ExpectedHash){throw 'The successor save changed during verification.'}
 }

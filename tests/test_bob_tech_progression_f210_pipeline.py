@@ -387,7 +387,8 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
             if name=="profile" then return original end
             if name=="research.worker_storage_checkpoint" then return checkpoint end
             if name=="research.native_credit_contracts" then return contracts end
-            if name=="research.native_research_queue" or name=="compatibility.bob_core_selection" then return require(name) end
+            if name=="research.native_research_queue" or name=="compatibility.bob_core_selection"
+                or name=="runtime.migration_outcome" then return require(name) end
             error(name)
           end
           for _, conflict in ipairs{{"angelssmelting"}, {"Krastorio2"}, {"space-exploration"},

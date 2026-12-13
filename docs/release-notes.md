@@ -12,16 +12,16 @@ source_of_truth_for:
   - mir-562-release-notes
 ---
 
-MIR 5.0.62 adds a local recovery command for MIR 4.7.20002 saves using Space Exploration 0.7.57 on Factorio 2.0.77.
+MIR 5.0.62 lets you open a world and keep playing when some older research history cannot be verified.
 
 ## Changes since 5.0.61
 
-- The command reads research under your saved mod versions and settings, then verifies each required upgrade until it produces a separate 5.0.20062 save. It can also resume from an exact prepared 5.0.20051 save with its helper and receipt.
-- When MIR cannot establish an old native research route, the error identifies the failing check and points to the applicable recovery steps.
-- Keep the Base-only upgrade from MIR 5.0.59 on Factorio 2.1.23 to 2.1.25 available when the original native research terms match.
+- MIR keeps the research it observes and skips historical adjustments it cannot verify. A dismissible warning describes the affected research. Read the details in Research Library Help or with `/mir-migration-report`.
+- Exact recovery is also available for MIR 4.7.20002 on Factorio 2.0.77 with Space Exploration 0.7.57. It can start from the original save or resume from a verified 5.0.20051 preparation with its helper and receipt.
+- Base-game saves can still carry verified 5.0.59 research from Factorio 2.1.23 to 2.1.25 when their research terms match.
 
 ## Upgrade and installation
 
-If the older Space Exploration save still reports a native research history error, start the command with the untouched save and its matching original mod ZIPs. Keep the generated helper installed while it carries transferred research, including parked work. Follow the [local upgrade instructions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/docs/support.md#updating-a-space-exploration-save-using-local-preparation).
+Update MIR and open the world normally. If you want a recoverable original, keep it separately and save the updated world under a new name. If you choose exact recovery, use the original save and its matching mod versions. Keep its helper while it carries unfinished or parked work. [Upgrade guide](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/docs/support.md#first-upgrade) · [Optional Space Exploration recovery](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/docs/support.md#updating-a-space-exploration-save-using-local-preparation)
 
 [Changelog](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/CHANGELOG.md) · [Supported editions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/docs/support.md#mir5-editions)

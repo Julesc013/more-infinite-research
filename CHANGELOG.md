@@ -12,7 +12,9 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 ### Bugfixes
 
-- Factorio 2.0: provide a single local recovery command for the legacy Space Exploration upgrade. It preserves the original save.
+- Factorio 1.0, 1.1, 2.0 and 2.1: open saves with incomplete MIR research history and report corrections that were skipped.
+- Factorio 2.0 and 2.1: retain current recipe effects where old research terms are uncertain. View details in Research Library Help.
+- Factorio 2.0: offer optional exact recovery for legacy Space Exploration research from the original save.
 - Factorio 2.1 Base: carry the verified 5.0.59 upgrade from Factorio 2.1.23 to 2.1.25 forward to this release.
 
 ## [5.0.61] - 2026-12-13

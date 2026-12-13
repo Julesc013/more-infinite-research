@@ -371,6 +371,90 @@ class LibraryTests(unittest.TestCase):
           assert(panel.mir_library_export_diagnostics.tooltip[4][1]=="mir-browser.export-sharing-guidance")
         ''')
 
+    def test_migration_report_is_dismissible_persistent_and_available_to_joining_players(self):
+        self.lua.execute(r'''
+          boot()
+          local report=require("runtime.migration_report")
+          local key="mir_migration_report_window"
+          local screen=player.gui.screen
+          local screen_add=screen.add
+          screen.add=function(spec)
+            if spec.name~=key then return screen_add(spec) end
+            assert(spec.tags==nil,"Factorio 1.0 cannot create a tagged GUI element")
+            local frame=screen_add(spec)
+            local meta=getmetatable(frame)
+            local read=meta.__index
+            meta.__index=function(element,field)
+              assert(field~="tags","Factorio 1.0 has no LuaGuiElement.tags")
+              return read(element,field)
+            end
+            return frame
+          end
+          local function action(frame,name)
+            return frame.mir_migration_report_actions["mir_migration_report_"..name]
+          end
+          local opened={valid=true}
+          player.opened=opened
+          game.connected_players={player}
+          local messages={}
+          log=function(message) messages[#messages+1]=message end
+          local entries={
+            {code="cap-restored",message="Restored a verified cap.",disposition="verified"},
+            {code="recipe-missing",message="Current casting bonus retained.",family="lds",force_index=1,disposition="observed"},
+            {code="cargo-parked",message="MIR cargo caps are paused.",scope="cargo",disposition="held"},
+          }
+          report.record(entries,{cargo=true})
+          assert(report.is_held("cargo") and not report.is_held("recipe"))
+          assert(messages[1]:find("[MIR migration] incomplete historical research",1,true))
+          local frame=player.gui.screen[key]
+          assert(frame.valid and player.opened==opened and game.tick_paused~=true)
+          assert(action(frame,"dismiss").caption=="Continue playing")
+          assert(report.on_gui_click{player_index=1,element=action(frame,"dismiss")})
+          assert(player.gui.screen[key]==nil and player.opened==opened and report.is_held("cargo"))
+          local foreign=screen_add{type="frame",name=key}
+          foreign.add{type="flow",name="mir_migration_report_actions"}
+          assert(not report.show_details(player) and foreign.valid,"a foreign frame must survive a name collision")
+          foreign.destroy()
+
+          package.loaded["runtime.migration_report"]=nil
+          report=require("runtime.migration_report")
+          report.on_player_joined{player_index=1}
+          report.record({}, {})
+          assert(player.gui.screen[key]==nil and report.is_held("cargo"),"unchanged warnings reopened after load")
+          local other={index=2,valid=true,gui={screen=gui_container(nil)},
+            display_resolution={width=1920,height=1080},display_scale=1}
+          local get_player=game.get_player
+          game.get_player=function(index) if index==2 then return other end return get_player(index) end
+          report.on_player_joined{player_index=2}
+          assert(other.gui.screen[key].valid)
+          assert(not report.on_gui_click{player_index=1,element=action(other.gui.screen[key],"dismiss")})
+
+          local root=library.open(player,{tab="help"})
+          local tools=root.mir_library_tabs.mir_library_help_content.mir_library_help_panes.mir_library_help_tools
+          library.on_gui_click{player_index=1,element=tools.mir_library_migration_report}
+          local detail=player.gui.screen[key]
+          local preview=detail.children[1]
+          assert(preview.read_only and preview.text:find("Verified corrections",1,true))
+          assert(preview.text:find("Current casting bonus retained.",1,true))
+          assert(preview.text:find("MIR adjustments skipped",1,true))
+          assert(player.opened==root)
+          report.on_gui_click{player_index=1,element=action(detail,"recovery")}
+          assert(player.gui.screen[key].children[1].text:find("preserved original save",1,true))
+
+          local command
+          commands={add_command=function(name,help,callback)
+            assert(name=="mir-migration-report")
+            command=callback
+          end}
+          player.print=function(text) messages[#messages+1]=text end
+          report.register_command()
+          local previous=storage.mir_migration_report
+          command{player_index=1}
+          assert(storage.mir_migration_report==previous and messages[#messages]:find("Current casting bonus retained.",1,true))
+          report.record({}, {cargo=false})
+          assert(not report.is_held("cargo") and report.available())
+        ''')
+
     def test_queue_restores_the_original_numbered_full_height_native_projection(self):
         self.lua.execute('''
           boot()

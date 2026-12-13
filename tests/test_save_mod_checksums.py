@@ -861,6 +861,9 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
             throw 'test no loaded game'
         }
         if($phase -ceq 'upgrade'){
+            if((Split-Path -Leaf $library) -ceq 'upgrade-playable'){
+                Add-Content -LiteralPath $logFile -Value '[MIR migration] incomplete historical research'
+            }
             if(& $CompletionPredicate){throw 'Upgrade ended before saving'}
             $save=Join-Path $Context.root 'upgrade/saves/mir-upgraded.zip'
             [IO.File]::Copy((Join-Path $repo 'sample-successor.zip'),$save,$false)
@@ -888,6 +891,9 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                 }
             }
             if(-not (& $CompletionPredicate)){throw 'Cold load not accepted'}
+            if($phase -ceq 'cold2' -and (Split-Path -Leaf $library) -ceq 'upgrade-playable-cold'){
+                Add-Content -LiteralPath $logFile -Value '[MIR migration] incomplete historical research'
+            }
         }
         return
     }
@@ -959,7 +965,8 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                      "refused", "checksum", "occupied", "late-occupied",
                      "tampered-helper", "foreign-helper", "helper-race", "matching-helper", "verified",
                      "changed-startup", "verified-quotes", "missing-quotes", "bad-quotes", "corrupt-save", "missing-script", "upgrade-success", "upgrade-bad-cold", "upgrade-no-host",
-                     "upgrade-extra-mod", "upgrade-wrong-version", "upgrade-wrong-engine", "upgrade-tampered-helper"):
+                     "upgrade-extra-mod", "upgrade-wrong-version", "upgrade-wrong-engine", "upgrade-tampered-helper",
+                     "upgrade-playable", "upgrade-playable-cold"):
             with self.subTest(case=case):
                 archives = root / case
                 archives.mkdir()
@@ -991,8 +998,11 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                 if case.startswith("upgrade-"):
                     successor = output / "upgrade/saves/mir-upgraded.zip"
                     self.assertTrue((output / "prepare/saves/mir-prepared.zip").is_file(), result.stderr)
-                    self.assertTrue(successor.is_file(), result.stderr)
-                    self.assertEqual(successor.read_bytes(), (root / "sample-successor.zip").read_bytes())
+                    if case == "upgrade-playable":
+                        self.assertFalse(successor.exists(), result.stderr)
+                    else:
+                        self.assertTrue(successor.is_file(), result.stderr)
+                        self.assertEqual(successor.read_bytes(), (root / "sample-successor.zip").read_bytes())
                     self.assertTrue((output / "library-restored.txt").is_file())
                     expected_files = [".mir-library.lock", "mod-list.json"]
                     if case == "upgrade-tampered-helper":
@@ -1014,8 +1024,11 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                             "upgrade-wrong-version": "differs from witness for more-infinite-research",
                             "upgrade-wrong-engine": "save requires Factorio 2.0.77 but witness used 2.0.78",
                             "upgrade-tampered-helper": "changed before cleanup",
+                            "upgrade-playable": "MIR used its playable fallback",
+                            "upgrade-playable-cold": "MIR used its playable fallback",
                         }
                         self.assertIn(expected_reason[case], result.stderr)
+                        self.assertNotIn('"status":"upgraded"', result.stdout)
                         self.assertTrue((output / "successor-helper/mir-worker-storage-preparation_0.1.0.zip").is_file())
                     continue
                 if case in ("verified", "verified-quotes", "matching-helper"):

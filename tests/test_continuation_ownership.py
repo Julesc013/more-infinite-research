@@ -600,7 +600,7 @@ class ContinuationOwnershipTests(unittest.TestCase):
           assert(next(storage)==nil)
         ''')
 
-    def test_finite_research_speed_native_callback_order_preflights_before_writes(self):
+    def test_finite_research_speed_keeps_unproven_work_on_native_configuration(self):
         lua = build_lifecycle_world(LuaRuntime, source_root=ROOT / "source")
         lua.execute('''
           for _,legacy in ipairs({true,false})do
@@ -615,7 +615,7 @@ class ContinuationOwnershipTests(unittest.TestCase):
               [eight.name]={technology=eight.name,setting="mir-max-level-research-speed",source="base-continuation",
                 operation="emit_base_extension",policy_transport="transported-v3",ownership_kind="transported-v3",
                 legacy=false,native_finite_stage=false,binding_fingerprint="mir32-1234abcd",selected="infinite"}}}}
-            else setmetatable(saved,{__newindex=function()error("MIR wrote before ownership refusal")end})end
+            end
             boot({[1]=world},0,"",saved,nil,0,{base="2.1.23",["more-infinite-research"]="5.0.21007",provider="1"},
               nil,nil,nil,nil,function(kind,name)
                 assert(kind=="technology" and (name==seven.name or name==eight.name))
@@ -630,8 +630,11 @@ class ContinuationOwnershipTests(unittest.TestCase):
             if legacy then
               assert(ok,tostring(message));assert(saved.mir_finite_research_speed.provider=="provider")
             else
-              assert(not ok and tostring(message):find("finite research-speed ownership",1,true),tostring(message))
-              assert(next(saved)==nil)
+              assert(ok,tostring(message))
+              assert(saved.mir_migration_report.holds["finite-speed"] and saved.mir_finite_research_speed==nil)
+              assert(saved.mir_caps==nil)
+              handlers.load()
+              assert(require("runtime.finite_research_speed").is_deferred())
             end
             assert(seven.level==7 and seven.researched and not seven.enabled)
             assert(eight.level==10 and eight.saved_progress==.27 and eight.enabled)
@@ -850,23 +853,24 @@ class ContinuationOwnershipTests(unittest.TestCase):
           for _, name in ipairs(tail_names) do assert(calls[name] == 1, "creator lookup work " .. name) end
         ''')
 
-    def test_unqualified_finite_provider_changes_refuse_before_mir_state_writes(self):
+    def test_unqualified_finite_provider_changes_keep_the_loaded_world_playable(self):
         lua = build_lifecycle_world(LuaRuntime, source_root=ROOT / "source")
         lua.execute('''
           local world=force(1,{}, {},nil,nil)
-          for _, provider in ipairs({{"Muria","1.8.5"},{"Electronic_Locomotives","4.0.2"}}) do
-            local name, version = provider[1], provider[2]
+          for _, provider in ipairs({{"Muria","1.8.5","caps-weapons"},{"Electronic_Locomotives","4.0.2","caps-braking"}}) do
+            local name, version, scope = provider[1], provider[2], provider[3]
             for _, change in ipairs({{new_version=version},{old_version=version}}) do
-              local saved=setmetatable({}, {__newindex=function() error("MIR wrote state before provider guard") end})
+              local saved={}
               boot({[1]=world},0,"",saved,nil,0,{base="2.1.23"})
-              local ok,message=pcall(handlers.configuration,{mod_changes={[name]=change}})
-              assert(not ok and tostring(message):find("cannot safely add or remove "..name,1,true),tostring(message))
-              assert(next(saved)==nil and #world.research_queue==0)
+              handlers.configuration({mod_changes={[name]=change}})
+              assert(saved.mir_migration_report.holds[scope])
+              assert(saved.mir_caps==nil and #world.research_queue==0)
             end
             -- First installation has no prior MIR continuation identity.
             boot({[1]=world},0,"",nil,nil,0,{base="2.1.23"})
             handlers.configuration({mod_changes={[name]={new_version=version},
               ["more-infinite-research"]={new_version="5.0.21002"}}})
+            assert(storage.mir_migration_report==nil)
           end
         ''')
 

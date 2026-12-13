@@ -7,6 +7,7 @@
 -- recipe scan, research subscription, tick work, or historical ledger exists.
 local definitions = require("research.legacy_module_credit_definitions")
 local platform_target = require("platform.target")
+local migration_outcome = require("runtime.migration_outcome")
 
 local M = {}
 
@@ -62,7 +63,7 @@ local function target_for_event(event)
   if target ~= nil and change.new_version == platform_target.distribution_version then return target end
   if target == nil then return nil end
   if change.new_version ~= platform_target.distribution_version then
-    error("MIR legacy module credit does not admit this destination version", 3)
+    migration_outcome.defer("module-credit-unresolved", "MIR legacy module credit does not admit this destination version")
   end
 end
 
@@ -187,7 +188,10 @@ function M.preflight(event)
   for _, force in pairs(game.forces) do
     if valid_force(force) then
       local row = detached_force_plan(force)
-      if row == nil then error("MIR legacy module credit rejects a non-current force shape", 2) end
+      if row == nil then
+        migration_outcome.defer("module-credit-unresolved", "MIR legacy module credit rejects a non-current force shape",
+          force.index, MAIN_ID)
+      end
       if row ~= false then plan.forces[#plan.forces + 1] = row end
     end
   end
