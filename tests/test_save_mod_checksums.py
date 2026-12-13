@@ -1159,9 +1159,11 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                 self.assertEqual({leaf: (archives / leaf).read_bytes() for leaf in before}, before)
                 if case in ("bad-bridge", "bad-receipt"):
                     self.assertNotEqual(result.returncode, 0)
-                    expected = ("differs from the verified recovery archive" if case == "bad-bridge" else
+                    expected = ("differs from the verified" if case == "bad-bridge" else
                                 "receipt must identify the exact saved 5.0.20051 successor")
                     self.assertIn(expected, result.stderr)
+                    if case == "bad-bridge":
+                        self.assertIn("more-infinite-research_5.0.20059.zip", result.stderr)
                     self.assertFalse((output / "upgrade").exists())
                     self.assertFalse((output / "recovery-5.0.20059").exists())
                     continue
