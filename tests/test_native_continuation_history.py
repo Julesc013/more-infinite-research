@@ -561,6 +561,8 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           local plan=history.preflight(event,routes,creators)
           assert(plan.kind=="adopt" and storage[history.key]==nil)
           assert(plan.snapshot.terms["braking-force-1"].ingredients[2].name=="logistic-science-pack")
+          local witness=require("compatibility.stock_base_21059_contract").snapshot()
+          assert(witness.terms["braking-force-1"].ingredients[2].name=="chemical-science-pack")
           history.apply(plan)
           assert(history.preflight({mod_startup_settings_changed=false,mod_changes={}},routes,creators)==nil)
         ''')

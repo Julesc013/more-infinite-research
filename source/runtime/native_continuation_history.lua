@@ -844,7 +844,7 @@ local function published_f210_patch_from_62(version)
 end
 
 local function matches_stock_59_terms(snapshot)
-  local expected = stock_base_21059_contract.snapshot()
+  local expected = copy(stock_base_21059_contract.snapshot())
   for name, term in pairs(expected.terms) do
     local observed = snapshot.terms[name]
     if observed == nil or #observed.ingredients ~= #term.ingredients then return false end
