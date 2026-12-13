@@ -509,6 +509,7 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           local event={mod_startup_settings_changed=false,mod_changes={
             ["more-infinite-research"]={old_version="5.0.21059",new_version="5.0.21060"},
             ["factorio-plus"]={old_version="2.12.6",new_version=nil}}}
+          require=function() error("Factorio forbids require during a configuration callback") end
           local ok,message=pcall(history.preflight,event,routes,creators)
           assert(not ok and tostring(message):find("mod selection changed before MIR recorded native research history",1,true))
           assert(tostring(message):find("factorio-plus 2.12.6 -> absent",1,true),tostring(message))

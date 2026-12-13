@@ -13,6 +13,7 @@
 local queue = require("research.native_research_queue")
 local chain = require("compatibility.native_continuation_chain")
 local historical_contracts = require("compatibility.historical_continuations")
+local configuration_context = require("runtime.configuration_change_context")
 
 local M = {key="mir_native_continuation_history"}
 local MIR, MAX = "more-infinite-research", 4294967295
@@ -693,7 +694,6 @@ local function non_mir_selection_changed(event)
 end
 
 local function selection_change_reason(event)
-  local display = require("runtime.configuration_change_context")
   local names = {}
   for name, change in pairs(event.mod_changes) do
     if type(name) == "string" and name ~= MIR
@@ -706,8 +706,9 @@ local function selection_change_reason(event)
   for index = 1, math.min(#names, 4) do
     local name = names[index]
     local change = event.mod_changes[name]
-    changes[#changes + 1] = display.value(name) .. " " .. display.row_value(change, "old_version")
-      .. " -> " .. display.row_value(change, "new_version")
+    changes[#changes + 1] = configuration_context.value(name) .. " "
+      .. configuration_context.row_value(change, "old_version")
+      .. " -> " .. configuration_context.row_value(change, "new_version")
   end
   if #names > 4 then changes[#changes + 1] = tostring(#names - 4) .. " more" end
   local detail = #changes > 0 and " (" .. table.concat(changes, ", ") .. ")" or ""
