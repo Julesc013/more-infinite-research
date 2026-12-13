@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: how-to
 owner: mir-maintainers
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-14
 supersedes: []
 superseded_by: []
 source_of_truth_for:

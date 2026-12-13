@@ -5,7 +5,7 @@ applies_to: "MIR players and upgrades"
 audience: player
 doc_type: guide
 owner: mir-maintainers
-last_reviewed: 2026-12-12
+last_reviewed: 2026-12-14
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -155,10 +155,10 @@ If an upgrade from MIR 4.7.20002 stops with a native research history error or `
 #### Updating a Space Exploration save using local preparation
 
 1. Start with the untouched MIR 4.7.20002 save, Factorio 2.0.77, Space Exploration 0.7.57 and the original mod ZIPs. Extract the [5.0.62 source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/refs/tags/v5.0.62). Obtain the Factorio 2.0 ZIP `more-infinite-research_5.0.20062.zip` and `SHA256SUMS.txt` from [MIR 5.0.62](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.62). [Run the local recovery command](development.md#upgrade-a-space-exploration-save-in-one-command). If an original archive is missing, [find its saved version](development.md#manual-preparation).
-2. After the command reports `upgraded`, use `successor_save`, `archive` and `startup_settings` from `result.json` with MIR 5.0.20062 and the same other mods. Check the earned bonuses, unfinished research and queue on that copy. If the command stops, continue using the original save in 4.7.20002 and check the log from the stage that stopped.
+2. After the command reports `upgraded`, read the three paths in `result.json`. Open `successor_save` with MIR 5.0.20062, the helper ZIP at `archive` and the same other mods. Use a copy of `startup_settings` as `mod-settings.dat` in that mod folder. Keep the original files and check the earned bonuses, unfinished research and queue on the new save. If the command stops, continue using the original save in 4.7.20002 and check the log from the stage that stopped.
 3. If the upgrade uses a temporary technology to carry the old payment terms or effects, keep the helper installed until every transferred level finishes, including parked research. Then save a separate copy, disable the helper and reload. Check the earned bonuses and the next ordinary research level before adopting that copy. [Verified helper removal](progress.md#helper-removal-after-repeated-prepared-recipe-work)
 
-The earlier controlled Linux replay on 5.0.20033 preserved different earned recipe bonuses, 15 completed levels, 25% of level 16 and both queue entries. Windows preparation and the complete reported mod selection remain separate verification scopes. [Original Linux preparation and replay evidence](progress.md#end-to-end-upgrade-from-the-untouched-foundry-save)
+The controlled Linux 5.0.62 tests preserved original worker prices and partial research, along with 15 completed LDS levels and separate histories with and without old casting bonuses. Both histories earned the next bonus through ordinary labs and passed cold reloads. The exact reporter save and complete mod selection are unavailable. [Qualification results and scope](progress.md#5062-space-exploration-save-recovery)
 
 For a save already recovered using 5.0.20032, the tested low-density-structure case also allowed removing the helper after cancelling and parking the paid recipe work. Check the bonuses, parked progress and queue in a separate copy. Keep the helper until unfinished worker cargo research at an older price finishes. [5.0.20032 cancellation and helper removal](progress.md#cancelling-prepared-recipe-research-and-removing-the-helper) · [Worker cargo recovery](#preserve-a-modified-science-price)
 

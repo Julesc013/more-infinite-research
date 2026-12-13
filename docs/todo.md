@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-13
+last_reviewed: 2026-12-14
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -22,7 +22,7 @@ Use the [release cadence](development.md#daily-release-cadence), one coordinator
 
 **Latest public stable is [5.0.61](progress.md#published-5061-save-load-maintenance), published at 22:48:41 AEDT on 13 December 2026.** GitHub delivery and all 21 local files are verified. #446 was closed as completed. The five inactive original reports retain their individual missing-input dispositions and may resume if new evidence arrives. Preserve the earlier 5.0 stable release evidence.
 
-**Complete the 5.0.62 save recovery before starting 5.1.** Use the [recorded incident and qualification evidence](progress.md#5062-space-exploration-save-recovery). Start with the protected 4.7.20002 native save. Verify the one-command route and exact 5.0.20051 resume, opposing casting histories, old-price payments and cold reloads. Confirm the paid Base-only engine update and provider-removal refusal, then the four published 5.0.61 origins. Freeze and verify the delivery files against checked `dev`, retain adverse outcomes, and obtain the maintainer's publication decision.
+**5.0.62 is ready for the maintainer's release decision.** The [recorded incident and qualification evidence](progress.md#5062-space-exploration-save-recovery) covers the local Space Exploration command, old-price payments, opposing casting histories, paid Base-only upgrade and four published 5.0.61 origins. Use the checked `dev` source and frozen 5.0.62 inventory for separately authorized publication. After verified delivery, use the actual stable release as the 5.1 baseline.
 
 ### Post-stable work queue
 

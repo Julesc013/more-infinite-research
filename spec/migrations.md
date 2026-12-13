@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: specification
 owner: mir-maintainers
-last_reviewed: 2026-12-13
+last_reviewed: 2026-12-14
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -66,7 +66,7 @@ For a named fixed recipe credit whose provider is removed, a stored inclusion fl
 
 For Space Exploration 0.7.57 on Factorio 2.0.77, the local recovery command captures history under published 4.7.20002 before staging the exact 5.0.20051 and 5.0.20059 archives and loading 5.0.20062. Verify each preserved input, successor ZIP, native log, mod selection and startup frame. The 5.0.20051 reader consumes the original prepared terms. The 5.0.20059 handoff reconciles the startup setting declaration before the destination records native continuation history. Resume 5.0.20051 using the exact saved output, helper and receipt of that phase. Keep the existing native, worker and recipe readers' independent validation in every stage. An unchanged current level or a startup flag alone cannot establish old recipe entitlement or prices. If the verified handoff fails, preserve all original data and diagnose the refusing stage. [Supported procedure](../docs/support.md#updating-a-space-exploration-save-using-local-preparation)
 
-For the Base-only 5.0.21059 save from Factorio 2.1.23, first adoption while updating Base to 2.1.25 requires an unchanged startup flag, exact active F210 package identity and equality with the recorded native continuation terms. A changed provider, technology remap, or unverified old cost, effect, prerequisite, cap or creator keeps the normal refusal. The accepted route can carry forward on later 5.0 patches while the same terms remain equal. When a save has different continuation terms, use the unchanged original Factorio and mod selection to record history before changing Base. [Base-only boundary evidence](../docs/progress.md#5061-save-load-maintenance)
+For the Base-only 5.0.21059 save from Factorio 2.1.23, first adoption while updating Base to 2.1.25 requires an unchanged startup flag, exact active F210 package identity and equality with the recorded native continuation terms. Compare science requirements by pack identity and amount at that boundary, while retaining the native order in the saved snapshot. A changed provider, technology remap, or unverified old cost, effect, prerequisite, cap or creator keeps the normal refusal. The accepted route can carry forward on later 5.0 patches while the same terms remain equal. When a save has different continuation terms, use the unchanged original Factorio and mod selection to record history before changing Base. [Base-only boundary evidence](../docs/progress.md#5062-space-exploration-save-recovery)
 
 For a refused or unqualified upgrade, retain the original save and its matching archives/settings, test only a copy, and use a named qualified intermediate route when one exists. Do not recommend a downgrade or a remove-save-readd cycle as an inferred inverse migration.
 
