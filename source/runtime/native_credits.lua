@@ -2140,6 +2140,11 @@ end
 -- Rebuild local subscriptions from saved state without writing it or
 -- accessing game during a host reload or client join.
 function M.on_load()
+  local observed = migration_outcome.read(existing_state)
+  if migration_outcome.is_deferred(observed) then
+    pending_active, deferred_forces, q114_handoff_active, q114_pending_holders = false, nil, false, {}
+    return observed
+  end
   refresh_pending()
 end
 

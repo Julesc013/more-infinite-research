@@ -183,22 +183,32 @@ end
 local function imersite_state()
   local value = storage[imersite_contract.storage_key]
   if value ~= nil and (type(value) ~= "table" or value.schema ~= 1 or type(value.forces) ~= "table") then
-    error("MIR unsupported Imersite migration storage",2)
+    migration_outcome.defer("imersite-handoff-unverified", "MIR unsupported Imersite migration storage", nil, imersite_contract.stream)
   end
   return value
 end
 
-local function reconcile_imersite(selected_force)
-  if not imersite then return end
+local function imersite_inputs()
   local state = imersite_state() or {schema=1,forces={}}
   local namespace = storage.mir
   local adoption = type(namespace) == "table" and namespace.productivity_family_adoption
   local legacy = type(adoption) == "table" and adoption.k2_imersite_staged_migration
   if type(legacy) ~= "table" then legacy = nil end
+  return state, legacy
+end
+
+local function preflight_imersite(held_queues)
+  local state, legacy = imersite_inputs()
+  return imersite.preflight_forces(game.forces, imersite_change, state.forces, legacy, held_queues)
+end
+
+local function reconcile_imersite(selected_force, checked)
+  if not imersite then return end
+  local state, legacy = imersite_inputs()
   if selected_force then
     imersite.reconcile_force(selected_force,imersite_change,state.forces,legacy and legacy[selected_force.index] or nil)
   else
-    imersite.reconcile_forces(game.forces,imersite_change,state.forces,legacy)
+    imersite.reconcile_forces(game.forces,imersite_change,state.forces,legacy,checked)
   end
   if next(state.forces) ~= nil then storage[imersite_contract.storage_key] = state end
 end
@@ -469,30 +479,42 @@ local function discard_absent_competing_productivity_state()
   storage.mir_competing_productivity = nil
 end
 
-local configuration_holds
+local configuration_migration
 local load_holds = {}
 local load_notices = {}
 
 local function migration_held(scope)
-  return (configuration_holds and configuration_holds[scope]) or load_holds[scope] or migration_report.is_held(scope)
+  return (configuration_migration and configuration_migration.holds[scope]) or load_holds[scope]
+    or migration_report.is_held(scope)
+end
+
+local function recipe_queue_held(index)
+  return migration_held("recipes") or
+    (configuration_migration and configuration_migration.queues and index and configuration_migration.queues[index]) or
+    (native_credits and native_credits.is_deferred_force and native_credits.is_deferred_force(index))
 end
 
 local function cap_migration_protection(force)
-  if migration_held("caps") or migration_held("recipes") or (native_credits and native_credits.is_deferred_force
-      and force and native_credits.is_deferred_force(force.index)) then return true end
+  if migration_held("caps") or recipe_queue_held(force and force.index) then return true end
   local unknown = continuation_history and continuation_history.historical_unknown_families
     and continuation_history.historical_unknown_families()
   local worker = migration_held("worker") or (worker_robot_storage and worker_robot_storage.is_deferred())
   local speed = migration_held("finite-speed") or (finite_research_speed and finite_research_speed.is_deferred())
   local weapon = migration_held("caps-weapons")
   local braking = migration_held("caps-braking")
-  if not (worker or speed or weapon or braking) then return unknown or nil end
+  local gun = migration_held("guns")
+  local held_imersite = imersite and migration_held("imersite")
+  local applying = configuration_migration and configuration_migration.families
+  if not (worker or speed or weapon or braking or gun or held_imersite or applying) then return unknown or nil end
   local excluded = {}
   for family, value in pairs(unknown or {}) do if value == true then excluded[family] = true end end
+  for family in pairs(applying or {}) do excluded[family] = true end
   if worker then excluded["worker-robots-storage"] = true end
   if speed then excluded["research-speed"] = true end
   if weapon then excluded["weapon-shooting-speed"] = true end
   if braking then excluded["braking-force"] = true end
+  if gun then excluded.research_electric_shooting_speed = true end
+  if held_imersite then excluded[imersite_contract.stream] = true end
   return excluded
 end
 
@@ -589,9 +611,6 @@ local function on_configuration_changed(event)
     worker_default_caps = preflight("worker", "worker-robots-storage",
       lifecycle.preflight_worker_storage_split_caps, worker_default_plan)
   end
-  if holds.worker and not worker_robot_storage.is_deferred() then
-    worker_baseline = worker_robot_storage.preflight_deferred(worker_route, WORKER_DEFAULT_SPLIT, WORKER_EXTERNAL)
-  end
   local finite_speed_plan
   if finite_research_speed then
     if continuation_prepared["research-speed"] then
@@ -623,11 +642,36 @@ local function on_configuration_changed(event)
       event, nil, nil, prepared_source, recipe_transfers, true)
     for _, notice in ipairs(credit_notices or {}) do add_migration_notice(entries, notice, nil, "observed") end
   end
+  local held_queues = family_credit_plan and family_credit_plan.deferred
+  local worker_queue_unverified = holds.recipes and worker_default_plan ~= nil
+  if held_queues and worker_default_plan then
+    for _, item in ipairs(worker_default_plan.items or {}) do
+      if held_queues[item.force.index] then worker_queue_unverified = true; break end
+    end
+  end
+  if worker_queue_unverified and not holds.worker then
+    hold("worker", {code="worker-shared-queue-unverified",
+      message="MIR kept worker cargo work as loaded because its queue also contains research that could not be verified."},
+      "worker-robots-storage")
+  end
+  if holds.worker and not worker_robot_storage.is_deferred() then
+    worker_baseline = worker_robot_storage.preflight_deferred(worker_route, WORKER_DEFAULT_SPLIT, WORKER_EXTERNAL)
+  end
   local module_credit_plan = legacy_module_credits and preflight("modules", nil, legacy_module_credits.preflight, event)
   local cannon_credit_plan = legacy_cannon_credits and preflight("cannons", nil, legacy_cannon_credits.preflight, event)
-  local gun_credit_plan = native_gun_credits and preflight("guns", nil, native_gun_credits.preflight, event)
-  local cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, family_credit_plan and family_credit_plan.deferred)
-  configuration_holds = holds
+  local gun_credit_plan = native_gun_credits and preflight("guns", "research_electric_shooting_speed",
+    native_gun_credits.preflight, event)
+  local competing_plan
+  if competing_productivity and competing_productivity.preflight and not holds.competing then
+    competing_plan = preflight("competing", nil, competing_productivity.preflight,
+      held_queues)
+  end
+  local imersite_plan
+  if imersite and not holds.recipes then
+    imersite_plan = preflight("imersite", imersite_contract.stream, preflight_imersite, held_queues)
+  end
+  local cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues)
+  configuration_migration = {holds=holds, families=excluded, queues=held_queues}
   if holds.worker then
     if not worker_robot_storage.is_deferred() then
       local aliases = worker_robot_storage.defer_configuration(worker_baseline)
@@ -657,11 +701,11 @@ local function on_configuration_changed(event)
   end
   if holds["finite-speed"] then finite_research_speed.defer_configuration()
   elseif finite_research_speed then finite_research_speed.apply(finite_speed_plan) end
-  reconcile_imersite()
+  if not holds.imersite and not holds.recipes then reconcile_imersite(nil, imersite_plan) end
   if not holds.caps then lifecycle.on_configuration_changed(event, cap_plan) end
   if native_credits and not holds.recipes then native_credits.on_configuration_changed(event, family_credit_plan) end
   if not holds.competing and competing_productivity then
-    competing_productivity.on_configuration_changed(event)
+    competing_productivity.on_configuration_changed(event, competing_plan)
   elseif not holds.competing then
     discard_absent_competing_productivity_state()
   end
@@ -704,7 +748,7 @@ local function on_configuration_changed(event)
   if continuation_history then continuation_history.apply(continuation_plan) end
   migration_report.record(entries, holds)
   load_notices = {}
-  configuration_holds = nil
+  configuration_migration = nil
   if #entries > 0 then bind_runtime_events(library_events_scheduled) end
 end
 
@@ -728,7 +772,8 @@ local function on_load()
   if not migration_held("caps") then remember("caps", lifecycle.on_load()) end
   if native_credits and not migration_held("recipes") then remember("recipes", native_credits.on_load()) end
   if native_gun_credits and not migration_held("guns") then remember("guns", native_gun_credits.on_load()) end
-  if competing_productivity and not migration_held("competing") then competing_productivity.on_load() end
+  if competing_productivity and not migration_held("competing") then remember("competing", competing_productivity.on_load()) end
+  if imersite and not migration_held("imersite") then remember("imersite", migration_outcome.read(imersite_state)) end
   if scripted_effects then scripted_effects.on_load() end
   library.on_load()
   -- No save writes or game access on load. Each joining client reconstructs
@@ -773,11 +818,16 @@ local function on_library_force_changed(event)
   reconcile_translations()
 end
 
-local function on_library_player_joined(event)
+local function report_pending_load()
   if #load_notices > 0 then
     migration_report.record(load_notices, load_holds)
     load_notices = {}
+    bind_runtime_events(library_events_scheduled)
   end
+end
+
+local function on_library_player_joined(event)
+  report_pending_load()
   migration_report.on_player_joined(event)
   library.on_player_joined_game(event)
   reconcile_translations()
@@ -789,6 +839,7 @@ local function on_library_player_left(event)
 end
 
 local function request_library_refresh(event)
+  report_pending_load()
   if library_events_scheduled then
     reconcile_translations(library.on_native_state_changed(event))
   end
@@ -891,7 +942,9 @@ local function on_force_created(event)
     worker_robot_storage.on_force_created(event)
     worker_robot_storage.default_owner_on_force_created(event)
   end
-  if event and event.force then initialize_imersite(event.force) end
+  if event and event.force and not migration_held("imersite") and not recipe_queue_held(event.force.index) then
+    initialize_imersite(event.force)
+  end
   if native_credits and not migration_held("recipes") then native_credits.on_force_created(event, native_credit_plan) end
   if native_gun_credits and not migration_held("guns") then native_gun_credits.on_force_created(event) end
   -- Authored prototype disablement may retain restoration rights even when
@@ -909,7 +962,9 @@ local function on_force_reset(event)
     worker_robot_storage.on_force_reset(event)
     worker_robot_storage.default_owner_on_force_reset(event)
   end
-  if event and event.force then initialize_imersite(event.force) end
+  if event and event.force and not migration_held("imersite") and not recipe_queue_held(event.force.index) then
+    initialize_imersite(event.force)
+  end
   if native_credits and not migration_held("recipes") then native_credits.on_force_reset(event, native_credit_plan) end
   if native_gun_credits and not migration_held("guns") then native_gun_credits.on_force_reset(event) end
   lifecycle.on_force_reset(event)
@@ -920,7 +975,16 @@ local function on_force_reset(event)
 end
 
 local function on_forces_merging(event)
-  if worker_robot_storage then worker_robot_storage.default_owner_on_forces_merging(event) end
+  if not worker_robot_storage or migration_held("worker") then return end
+  local observed = migration_outcome.read(worker_robot_storage.default_owner_on_forces_merging, event)
+  if migration_outcome.is_deferred(observed) then
+    local entries = {}
+    add_migration_notice(entries, observed, "worker-robots-storage", "held")
+    entries[1].scope = "worker"
+    worker_robot_storage.defer_configuration(nil)
+    migration_report.record(entries, {worker=true})
+    bind_runtime_events(library_events_scheduled)
+  end
 end
 
 local function on_forces_merged(event)
@@ -935,7 +999,8 @@ local function on_forces_merged(event)
     end
   end
   if native_credits and not migration_held("recipes") then native_credits.on_forces_merged(event, native_credit_plan) end
-  if imersite and event and event.destination then
+  if imersite and event and event.destination and not migration_held("imersite")
+      and not recipe_queue_held(event.destination.index) then
     local state = imersite_state()
     if state then
       state.forces[event.source_index] = nil
@@ -1090,6 +1155,9 @@ end
 function M.register()
   library.set_cap_provider(lifecycle.cap_limits)
   if lifecycle.set_migration_protection then lifecycle.set_migration_protection(cap_migration_protection) end
+  if competing_productivity and competing_productivity.set_queue_protection then
+    competing_productivity.set_queue_protection(recipe_queue_held)
+  end
   if DISCOVERY_TREE then library.set_discovery_visibility_provider(lifecycle.discovery_visibility) end
 
   register_interface(API_INTERFACE, {

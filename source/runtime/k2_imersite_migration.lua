@@ -3,9 +3,14 @@
 -- reconstructs researchability, and runs only at named lifecycle boundaries.
 local contract = require("research.k2_imersite")
 local native_queue = require("research.native_research_queue")
+local migration_outcome = require("runtime.migration_outcome")
 local M = {}
 local EARLY, TAIL = contract.early.id, contract.continuation.id
 local HOLDERS = {contract.carriers[1].id, contract.carriers[2].id}
+
+local function unresolved(message, force_index)
+  migration_outcome.defer("imersite-handoff-unverified", message, force_index, contract.stream)
+end
 
 local function finite(value)
   return type(value) == "number" and value == value and value > -math.huge and value < math.huge
@@ -35,7 +40,7 @@ end
 
 local function observed_queue(force)
   local queue, reason = native_queue.validate(force.research_queue)
-  if not queue then error("MIR Imersite queue unavailable on force " .. force.index .. ": " .. reason, 2) end
+  if not queue then unresolved("MIR Imersite queue unavailable on force " .. force.index .. ": " .. reason, force.index) end
   return queue
 end
 
@@ -88,7 +93,7 @@ end
 function M.plan(early, tail, public_early, queue, current, progress)
   if not valid_state(early, 1) or not valid_state(tail, 4) or not valid_state(public_early, 1)
     or not finite(progress) or progress < 0 or progress > 1 then
-    error("MIR invalid Imersite migration state", 2)
+    unresolved("MIR invalid Imersite migration state")
   end
   local early_earned, tail_earned = earned(early,1), earned(tail,4)
   local tail_active = active(tail,4,queue,current,HOLDERS[2])
@@ -96,7 +101,7 @@ function M.plan(early, tail, public_early, queue, current, progress)
     early_earned = 3
   end
   if tail_active and (early_earned < 3 or early_earned > 3) then
-    error("MIR inconsistent Imersite staged predecessor", 2)
+    unresolved("MIR inconsistent Imersite staged predecessor")
   end
   local completed = math.min(3, early_earned)
   local early_target = {level=math.min(3,completed+1),researched=completed == 3,
@@ -118,7 +123,7 @@ function M.plan(early, tail, public_early, queue, current, progress)
     if mapped_current == nil and name == current then mapped_current = destination end
   end
   if current ~= nil and mapped_current == nil then
-    error("MIR Imersite current research is absent from its queue", 2)
+    unresolved("MIR Imersite current research is absent from its queue")
   end
   return {early=early_target,tail=tail_target,queue=mapped,current=mapped_current,progress=progress,
     earned=early_earned+tail_earned}
@@ -163,7 +168,7 @@ local function observe_foreign_followers(before, after, current, next_current)
         local level, progress = technology.level, technology.saved_progress
         if not finite(level) or level < 1 or level ~= math.floor(level)
             or not finite(progress) or progress < 0 or progress > 1 then
-          error("MIR Imersite cannot observe parked foreign research: " .. id, 2)
+          unresolved("MIR Imersite cannot observe parked foreign research: " .. id)
         end
         work[#work+1] = {name=id,level=level,progress=progress}
         seen[id] = true
@@ -241,7 +246,7 @@ local function reconcile_force(force, change, records, legacy, preflight_only)
       if holder then
         local state, first = snapshot(holder), id == HOLDERS[1] and 1 or 4
         if not valid_state(state,first) or active(state,first,queue_names(force),current_name(force),id) then
-          error("MIR cannot discard active Imersite carrier: " .. tostring(reason),2)
+          unresolved("MIR cannot discard active Imersite carrier: " .. tostring(reason), force.index)
         end
       end
     end
@@ -250,15 +255,15 @@ local function reconcile_force(force, change, records, legacy, preflight_only)
   local before, queue, current = {}, queue_names(force), current_name(force)
   for _, id in ipairs({EARLY,TAIL,HOLDERS[1],HOLDERS[2]}) do before[id] = snapshot(technologies[id]) end
   local early, tail = before[HOLDERS[1]], before[HOLDERS[2]]
-  if not valid_state(early,1) or not valid_state(tail,4) then error("MIR invalid Imersite carrier state",2) end
+  if not valid_state(early,1) or not valid_state(tail,4) then unresolved("MIR invalid Imersite carrier state", force.index) end
   if not active(early,1,queue,current,HOLDERS[1]) and not active(tail,4,queue,current,HOLDERS[2]) then
     if not preflight_only then M.initialize_force(force,change) end
     return false
   end
-  if records[force.index] ~= nil then error("MIR Imersite carriers became active after completed handoff",2) end
+  if records[force.index] ~= nil then unresolved("MIR Imersite carriers became active after completed handoff", force.index) end
   local checkpoint_progress = force.research_progress
   if not finite(checkpoint_progress) or checkpoint_progress < 0 or checkpoint_progress > 1 then
-    error("MIR invalid Imersite research progress on force " .. force.index,2)
+    unresolved("MIR invalid Imersite research progress on force " .. force.index, force.index)
   end
   local source_queue, source_current, source_progress = queue, current, checkpoint_progress
   if legacy ~= nil then
@@ -270,11 +275,11 @@ local function reconcile_force(force, change, records, legacy, preflight_only)
       or legacy.source_version == "" or not valid_state(legacy.early,1)
       or not valid_state(legacy.continuation,4) or type(legacy.queue_before) ~= "table"
       or not finite(legacy.progress_before) or legacy.progress_before < 0 or legacy.progress_before > 1 then
-      error("MIR unsafe or unsupported historical Imersite handoff record",2)
+      unresolved("MIR unsafe or unsupported historical Imersite handoff record", force.index)
     end
     for key,name in pairs(legacy.queue_before) do
       if type(key) ~= "number" or key < 1 or key > #legacy.queue_before or key ~= math.floor(key)
-        or type(name) ~= "string" or name == "" then error("MIR malformed historical Imersite queue",2) end
+        or type(name) ~= "string" or name == "" then unresolved("MIR malformed historical Imersite queue", force.index) end
     end
     -- Do not replace investment accumulated by the currently surviving queue
     -- while a carrier was held. The holder's saved_progress remains available
@@ -294,7 +299,7 @@ local function reconcile_force(force, change, records, legacy, preflight_only)
     local equal = state.level == target.level and state.researched == target.researched
       and state.saved_progress == target.saved_progress
     if not empty and not equal then
-      error("MIR conflicting public Imersite state: " .. row[1] .. " on force " .. force.index,2)
+      unresolved("MIR conflicting public Imersite state: " .. row[1] .. " on force " .. force.index, force.index)
     end
   end
   local destination_rows = queue_rows(technologies,plan.queue)
@@ -305,7 +310,7 @@ local function reconcile_force(force, change, records, legacy, preflight_only)
   local destination_level = destination_head and (planned_levels[destination_head] or technologies[destination_head].level)
   local foreign_work = observe_foreign_followers(checkpoint_rows,destination_rows,current,destination_head)
   local bonus = force.recipes[contract.effect.recipe].productivity_bonus
-  if not finite(bonus) then error("MIR invalid Imersite powder bonus on force " .. force.index,2) end
+  if not finite(bonus) then unresolved("MIR invalid Imersite powder bonus on force " .. force.index, force.index) end
   if preflight_only then return end
   local applied, failure = pcall(function()
     set_state(technologies[EARLY],plan.early)
@@ -343,12 +348,19 @@ function M.reconcile_force(force, change, records, legacy)
   return reconcile_force(force,change,records,legacy,false)
 end
 
-function M.reconcile_forces(forces, change, records, legacy)
+function M.preflight_forces(forces, change, records, legacy, held_forces)
   local checked = {}
   for _, force in pairs(forces) do
-    reconcile_force(force,change,records,legacy and legacy[force.index] or nil,true)
-    checked[#checked+1] = force
+    if not held_forces or not held_forces[force.index] then
+      reconcile_force(force,change,records,legacy and legacy[force.index] or nil,true)
+      checked[#checked+1] = force
+    end
   end
+  return checked
+end
+
+function M.reconcile_forces(forces, change, records, legacy, checked)
+  checked = checked or M.preflight_forces(forces, change, records, legacy)
   -- Native setters can raise callbacks. Observe and validate each force again
   -- before applying its handoff instead of writing from a stale preflight.
   for _, force in ipairs(checked) do

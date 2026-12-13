@@ -72,9 +72,16 @@ local function same_entries(previous, entries)
   if #previous ~= #entries then return false end
   for index, item in ipairs(entries) do
     local before = previous[index]
+    if type(before) ~= "table" then return false end
     for name, value in pairs(item) do if before[name] ~= value then return false end end
     for name in pairs(before) do if item[name] == nil then return false end end
   end
+  return true
+end
+
+local function same_holds(previous, active)
+  for scope in pairs(previous) do if not active[scope] then return false end end
+  for scope in pairs(active) do if not previous[scope] then return false end end
   return true
 end
 
@@ -202,16 +209,17 @@ function M.record(incoming, holds)
     return
   end
   local changed = previous == nil or omitted ~= previous.omitted or not same_entries(previous.entries, entries)
-  local report = {schema=1, entries=entries, holds=active_holds, omitted=omitted,
-    notified=not changed and previous.notified or {}}
-  saved[KEY] = report
-
+    or not same_holds(previous.holds, active_holds)
   local uncertain, loss = omitted > 0 or next(active_holds) ~= nil, false
   for _, item in ipairs(entries) do
     uncertain = uncertain or unresolved(item)
     loss = loss or item.disposition == "loss"
   end
-  report.warning = uncertain or loss
+  local report = previous
+  if changed then
+    report = {schema=1, entries=entries, holds=active_holds, omitted=omitted, notified={}, warning=uncertain or loss}
+    saved[KEY] = report
+  end
   if uncertain and type(log) == "function" then
     log(MARKER .. " (" .. #entries .. " observations; /mir-migration-report)")
   end

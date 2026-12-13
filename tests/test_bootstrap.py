@@ -863,6 +863,50 @@ class BootstrapTests(unittest.TestCase):
             else:
                 paid_fixture.LuaRuntime = original_runtime
 
+    def test_malformed_recipe_ledger_isolated_on_a_cold_load(self):
+        self.setUp(build_native_credit_runtime_world(LuaRuntime, target="f210", source_root=ROOT / "source"))
+        install_native_family_paid_world(self.lua, target="f210")
+        self.lua.execute(r'''
+          local real_credits=native_credits
+          install_modules(false,false,false,true);install_runtime()
+          package.preload["runtime.native_credits"]=function()return real_credits end
+          load_control()
+          local bad={schema=999,forces={}}
+          storage.mir_native_credits=bad
+          handlers.load()
+          assert(storage.mir_native_credits==bad and storage.mir_migration_report==nil)
+          local force={index=1,technologies={}}
+          handlers.events[defines.events.on_technology_effects_reset]({force=force})
+          assert(storage.mir_native_credits==bad and storage.mir_migration_report.holds.recipes)
+          assert(lifecycle_calls.effects_reset and next(credit_calls)==nil)
+        ''')
+
+    def test_recipe_hold_prevents_a_worker_transfer_on_its_shared_queue(self):
+        self.lua.execute(r'''
+          install_modules(true,false,false,true);install_runtime()
+          local worker=require("runtime.worker_robot_storage")
+          local active={name="other-recipe",level=8,saved_progress=.27}
+          local queue={active,active,{name="other-owner"}}
+          local force={index=1,technologies={},research_queue=queue,current_research=active,research_progress=.42}
+          game.forces={force}
+          worker.default_owner_preflight=function()
+            return {kind="default-native-owner-transfer",items={{force=force,moved=true}}}
+          end
+          worker.default_owner_apply=function() error("worker attempted a transfer on a held recipe queue") end
+          load_control()
+          require("runtime.native_credits").preflight_family_transition=function()
+            return {deferred={[1]=true}}, {{code="test-recipe-hold",message="Unverified recipe work.",force_index=1,disposition="held"}}
+          end
+          local event={mod_changes={}}
+          handlers.configuration(event)
+          local report=assert(storage.mir_migration_report)
+          assert(report.holds.worker and worker.is_deferred())
+          assert(report.entries[2].code=="worker-shared-queue-unverified" and library_calls.configuration==event)
+          handlers.load()
+          assert(worker.is_deferred() and force.research_queue==queue and force.current_research==active)
+          assert(force.research_progress==.42 and active.saved_progress==.27 and active.level==8)
+        ''')
+
     def test_only_pending_private_work_binds_completion_and_cancellation(self):
         self.lua.execute('''
           install_modules(false,false,false,true);install_runtime();load_control()
@@ -1597,7 +1641,7 @@ class BootstrapTests(unittest.TestCase):
             "callable absent worker results lost the ordinary lifecycle route")
         ''')
 
-    def test_k2_configuration_rejects_a_conflicting_force_before_carrier_writes(self):
+    def test_k2_configuration_holds_a_conflicting_handoff_before_carrier_writes(self):
         self.lua.execute('''
           install_modules(false,false,false)
           install_runtime({}, {base="2.1.25",["space-age"]="2.1.25",Krastorio2="2.1.4",
@@ -1632,8 +1676,12 @@ class BootstrapTests(unittest.TestCase):
           local records={schema=1,forces={}}
           storage[contract.storage_key]=records
           load_control()
-          local ok,message=pcall(handlers.configuration,{mod_changes={}})
-          assert(not ok and tostring(message):find("conflicting public Imersite state: "..early.." on force 2",1,true),message)
+          local event={mod_changes={}}
+          handlers.configuration(event)
+          local witness=assert(storage.mir_migration_report)
+          assert(witness.holds.imersite and witness.entries[1].force_index==2)
+          assert(witness.entries[1].message:find("conflicting public Imersite state: "..early.." on force 2",1,true))
+          assert(library_calls.configuration==event)
           assert(storage[contract.storage_key]==records and next(records.forces)==nil)
           assert(admitted.current_research.name==holder and admitted.research_progress==.42)
         ''')
@@ -1658,6 +1706,7 @@ class BootstrapTests(unittest.TestCase):
                 assert(change == .06); initialized[#initialized+1]=force.index
               end,
               reconcile_force=reconcile,
+              preflight_forces=function(forces) return forces end,
               reconcile_forces=function(forces,change,records)
                 assert(forces == game.forces)
                 for _,force in pairs(forces) do reconcile(force,change,records) end

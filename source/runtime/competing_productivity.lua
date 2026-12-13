@@ -11,6 +11,7 @@ local native_queue = require("research.native_research_queue")
 local target = require("platform.target")
 local retired = require("runtime.catalogue").competing_retirements()
 local effective = require("runtime.configuration")
+local migration_outcome = require("runtime.migration_outcome")
 
 local M = {}
 
@@ -42,7 +43,7 @@ local function existing_state()
   local value = storage[STORAGE_KEY]
   if value == nil then return nil end
   if type(value) ~= "table" or value.schema ~= SCHEMA or type(value.owned_disabled) ~= "table" then
-    error("MIR unsupported competing productivity storage", 2)
+    migration_outcome.defer("competing-history-invalid", "MIR unsupported competing productivity storage")
   end
   return value
 end
@@ -166,7 +167,7 @@ local function retire_unearned(force, current, item, queued)
   technology.enabled = false
 end
 
-local function reconcile_item(force, current, item, limits, initial_candidates)
+local function reconcile_item(force, current, item, limits, initial_candidates, queue_known)
   local technology = force.technologies[item.id]
   if not runtime_foreign_admitted(technology, item) then
     -- A changed provider identity/effect makes historic ownership unknowable.
@@ -180,6 +181,9 @@ local function reconcile_item(force, current, item, limits, initial_candidates)
     limits[item.id] = 0
     return
   end
+  -- A completion callback can see the new queue before its current entry is
+  -- assigned. Only releases of proven existing rights are safe in that frame.
+  if not queue_known then return end
   if item.initial_retirement ~= true then
     limits[item.id] = item.first_level - 1
     return
@@ -201,10 +205,10 @@ end
 local function apply_force(force, current, selected_item, discovery_observed, queued)
   local limits, initial_candidates = {}, {}
   if selected_item then
-    reconcile_item(force, current, selected_item, limits, initial_candidates)
+    reconcile_item(force, current, selected_item, limits, initial_candidates, queued ~= nil)
   else
     for _, item in ipairs(CONTRACT.bindings) do
-      reconcile_item(force, current, item, limits, initial_candidates)
+      reconcile_item(force, current, item, limits, initial_candidates, queued ~= nil)
     end
   end
   if next(limits) ~= nil then
@@ -221,8 +225,12 @@ local function apply_force(force, current, selected_item, discovery_observed, qu
   for _, item in ipairs(initial_candidates) do retire_unearned(force, current, item, queued) end
 end
 
+local protect_queue
+function M.set_queue_protection(provider) protect_queue = provider end
+
 local function reconcile_force(force, target_name, discovery_observed, queued)
   if not valid_force(force) then return end
+  if protect_queue and protect_queue(force.index) then return end
   local selected_item = target_name and BINDING_BY_ID[target_name] or nil
   if target_name ~= nil and (selected_item == nil or CONTRACT_BINDING_BY_ID[target_name] == nil) then return end
   if not CONTRACT then return end
@@ -254,8 +262,28 @@ local function discard_unselected_rights(current, live_forces)
   end
 end
 
-local function reconcile_all(clean_stale, discovery_observed)
+function M.preflight(held_forces)
   local current = existing_state()
+  local plan = {current=current, observed={}, live_forces={}}
+  if not CONTRACT or not game or not game.forces or (not current and PREFER_MIR ~= true) then return plan end
+  for _, force in pairs(game.forces) do
+    if valid_force(force) then
+      plan.live_forces[force.index] = true
+      if not (held_forces and held_forces[force.index]) and not (protect_queue and protect_queue(force.index)) then
+        plan.observed[#plan.observed + 1] = {force=force, queued=queued_names(force)}
+      end
+    end
+  end
+  return plan
+end
+
+local function reconcile_all(clean_stale, discovery_observed, plan)
+  if plan then
+    -- Other verified owners may have settled paid work during configuration.
+    -- Observe every queue again before removing any of this owner's rights.
+    for _, item in ipairs(plan.observed) do item.queued = queued_names(item.force) end
+  else plan = M.preflight() end
+  local current = plan.current
   if not CONTRACT then
     -- A provider removal, unsupported version, or unqualified EPR/fixed mix
     -- cannot safely carry our old right into another provider identity.
@@ -264,17 +292,9 @@ local function reconcile_all(clean_stale, discovery_observed)
   end
   if not game or not game.forces then return end
   if not current and PREFER_MIR ~= true then return end
-  -- Observe every live force and its queue before changing restoration rights.
-  local observed, live_forces = {}, {}
-  for _, force in pairs(game.forces) do
-    if valid_force(force) then
-      observed[#observed + 1] = {force=force, queued=queued_names(force)}
-      live_forces[force.index] = true
-    end
-  end
-  if clean_stale and current then discard_unselected_rights(current, live_forces) end
-  for _, observation in ipairs(observed) do
-    reconcile_force(observation.force, nil, discovery_observed, observation.queued)
+  if clean_stale and current then discard_unselected_rights(current, plan.live_forces) end
+  for _, item in ipairs(plan.observed) do
+    reconcile_force(item.force, nil, discovery_observed, item.queued)
   end
   discard_empty_state(existing_state())
 end
@@ -314,8 +334,8 @@ function M.on_init()
   reconcile_all(false, true)
 end
 
-function M.on_configuration_changed()
-  reconcile_all(true, true)
+function M.on_configuration_changed(event, plan)
+  reconcile_all(true, true, plan)
 end
 
 function M.on_force_created(event)
@@ -369,9 +389,9 @@ function M.on_discovery_tree_changed(event)
   else reconcile_all(false, true) end
 end
 
--- Parse-time registration owns the callbacks. This must not inspect storage or
--- game while a save is loading or a client joins.
 function M.on_load()
+  local observation = migration_outcome.read(existing_state)
+  if migration_outcome.is_deferred(observation) then return observation end
 end
 
 return M

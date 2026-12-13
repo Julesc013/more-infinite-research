@@ -226,17 +226,7 @@ local function ensure_state()
   return value
 end
 
--- Paid worker settlement already applied the cap without enabling the
--- successor. Record the eligibility observed on the retired holder.
-function M.record_completed_worker_cap(force, restore_enabled)
-  local state = ensure_state()
-  local owned = state.owned_disabled[force.index] or {}
-  local name = "mir-worker-storage-default-4"
-  local record = owned[name] or {}
-  if record.disabled == nil or not restore_enabled then record.disabled = restore_enabled end
-  owned[name] = record
-  state.owned_disabled[force.index] = owned
-end
+local migration_protection
 
 -- The native split moves the old repeat levels and their force flags to the
 -- stable tail. Move the existing cap restoration right with that work; a
@@ -403,7 +393,6 @@ local function excluded_family_member(name, excluded_family)
   return family_is_excluded(family, excluded_family)
 end
 
-local migration_protection
 function M.set_migration_protection(provider) migration_protection = provider end
 
 local function protected_families(force, explicit)
@@ -417,6 +406,20 @@ local function protected_families(force, explicit)
     for family in pairs(explicit) do combined[family] = true end
   else combined[explicit] = true end
   return combined
+end
+
+-- Paid worker settlement already applied the cap without enabling the
+-- successor. Record the eligibility observed on the retired holder.
+function M.record_completed_worker_cap(force, restore_enabled)
+  local name = "mir-worker-storage-default-4"
+  local excluded = protected_families(force)
+  if family_is_excluded("worker-robots-storage", excluded) then return end
+  local state = ensure_state()
+  local owned = state.owned_disabled[force.index] or {}
+  local record = owned[name] or {}
+  if record.disabled == nil or not restore_enabled then record.disabled = restore_enabled end
+  owned[name] = record
+  state.owned_disabled[force.index] = owned
 end
 
 local function has_worker_ownership(owned)
@@ -980,6 +983,7 @@ local function reconcile_all_body(clean_stale_forces, selected_owners, imported_
 end
 
 local function reconcile_all(...)
+  if protected_families(nil) == true then return end
   reconcile_with_state(reconcile_all_body, ...)
 end
 
@@ -1206,17 +1210,14 @@ local function clear_force(index, excluded_family)
   discard_empty_state(current)
 end
 
-local function reconcile_event_body(event, research_only, discovery_observed, clear_index, excluded_family, cancelled_name)
+local function reconcile_event_body(event, force, research_only, discovery_observed, clear_index, excluded_family, cancelled_name)
   -- One upstream discovery event can change every technology on its force.
   -- Reconcile only MIR's bounded admitted rows, rather than just the finished ID.
   if DISCOVERY_TREE and discovery_observed then research_only = false end
-  local force = event_force(event)
-  if not force then return end
   local research = event and event.research
   local name = research_only and (cancelled_name or research and research.name) or nil
   if research_only and type(name) ~= "string" then return end
-  excluded_family = protected_families(force, excluded_family)
-  if excluded_family == true or (name and excluded_family_member(name, excluded_family)) then return end
+  if name and excluded_family_member(name, excluded_family) then return end
   local selected = name and COMPETING_RETIREMENTS and COMPETING_RETIREMENTS[name] and DECLARATION_BY_ID[name]
   local observed = preflight_cap_admissions({force}, name, false, excluded_family)[force.index]
   -- A failed observation must retain both source and destination rights.
@@ -1239,8 +1240,12 @@ local function reconcile_event_body(event, research_only, discovery_observed, cl
   discard_empty_state(current)
 end
 
-local function reconcile_event(...)
-  reconcile_with_state(reconcile_event_body, ...)
+local function reconcile_event(event, research_only, discovery_observed, clear_index, excluded_family, cancelled_name)
+  local force = event_force(event)
+  if not force then return end
+  local scope = protected_families(force, excluded_family)
+  if scope == true then return end
+  reconcile_with_state(reconcile_event_body, event, force, research_only, discovery_observed, clear_index, scope, cancelled_name)
 end
 
 -- Prototype admission is immutable during a runtime callback. Bootstrap can
@@ -1330,10 +1335,10 @@ function M.on_discovery_tree_changed(event)
   else reconcile_all(false, nil, nil, true) end
 end
 
--- There are no local bindings to reconstruct. The parse-time bootstrap owns
--- event registration; this callback must never initialize storage or touch
--- game on host reload or a joining client.
+-- Bootstrap reconnects callbacks from this read-only ledger check.
 function M.on_load()
+  local observed = migration_outcome.read(existing_state)
+  if migration_outcome.is_deferred(observed) then return observed end
 end
 
 return M
