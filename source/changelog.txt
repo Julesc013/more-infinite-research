@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.61
+Date: 2026-12-13
+
+  Bugfixes:
+
+    - Factorio 2.1 Base: accept the 5.0.59 save upgrade from Factorio 2.1.23 to 2.1.25 with the original startup settings.
+    - Show changed mod versions and the protected upgrade steps when native research history is missing.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.60
 Date: 2026-12-12
 

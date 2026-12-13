@@ -22,7 +22,7 @@ Use the [release cadence](development.md#daily-release-cadence), one coordinator
 
 **Latest public stable is [5.0.60](progress.md#published-5060-final-planned-stable), published at 05:12:26 AEDT on 13 December 2026.** GitHub delivery and all 21 local files are verified. #446 was closed as completed. The five inactive original reports retain their individual missing-input dispositions and may resume if new evidence arrives. Preserve the earlier 5.0.58 and 5.0.59 release evidence.
 
-**Next development milestone is 5.1.** Start with the protected paid-research comparison below using the public 5.0.60 baseline. The 5.0 line remains available for a credible supported regression.
+**The [5.0.61 save-load candidate](progress.md#5061-save-load-maintenance) has passed the protected upgrade and routine four-engine qualification.** Finish checked release delivery when authorized. Use the latest actual public stable as the 5.1 baseline.
 
 ### Post-stable work queue
 
