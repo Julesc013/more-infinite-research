@@ -376,6 +376,20 @@ class LibraryTests(unittest.TestCase):
           boot()
           local report=require("runtime.migration_report")
           local key="mir_migration_report_window"
+          local screen=player.gui.screen
+          local screen_add=screen.add
+          screen.add=function(spec)
+            if spec.name~=key then return screen_add(spec) end
+            assert(spec.tags==nil,"Factorio 1.0 cannot create a tagged GUI element")
+            local frame=screen_add(spec)
+            local meta=getmetatable(frame)
+            local read=meta.__index
+            meta.__index=function(element,field)
+              assert(field~="tags","Factorio 1.0 has no LuaGuiElement.tags")
+              return read(element,field)
+            end
+            return frame
+          end
           local function action(frame,name)
             return frame.mir_migration_report_actions["mir_migration_report_"..name]
           end
@@ -397,6 +411,10 @@ class LibraryTests(unittest.TestCase):
           assert(action(frame,"dismiss").caption=="Continue playing")
           assert(report.on_gui_click{player_index=1,element=action(frame,"dismiss")})
           assert(player.gui.screen[key]==nil and player.opened==opened and report.is_held("cargo"))
+          local foreign=screen_add{type="frame",name=key}
+          foreign.add{type="flow",name="mir_migration_report_actions"}
+          assert(not report.show_details(player) and foreign.valid,"a foreign frame must survive a name collision")
+          foreign.destroy()
 
           package.loaded["runtime.migration_report"]=nil
           report=require("runtime.migration_report")

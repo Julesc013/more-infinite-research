@@ -128,7 +128,14 @@ end
 
 local function owned_frame(screen)
   local frame = screen and screen[ROOT]
-  if valid(frame) and frame.tags and frame.tags.mir_migration_report == 1 then return frame end
+  if not valid(frame) or frame.type ~= "frame" then return end
+  -- Factorio 1.0 has no LuaGuiElement tags. Check the same named controls
+  -- that receive the report actions before replacing an existing window.
+  local actions = frame[ACTIONS]
+  if valid(actions) and actions.type == "flow"
+      and valid(actions[DISMISS]) and valid(actions[CHANGES]) and valid(actions[RECOVERY]) then
+    return frame
+  end
 end
 
 local function show(player, page)
@@ -141,8 +148,7 @@ local function show(player, page)
     if owned_frame(screen) ~= existing then return false end
     existing.destroy()
   end
-  local frame = screen.add{type="frame", name=ROOT, direction="vertical", caption=page == "summary" and WARNING or TITLE,
-    tags={mir_migration_report=1}}
+  local frame = screen.add{type="frame", name=ROOT, direction="vertical", caption=page == "summary" and WARNING or TITLE}
   frame.auto_center = true
   local resolution, scale = player.display_resolution, player.display_scale or 1
   local width = resolution and math.min(480, math.max(200, math.floor(resolution.width / scale) - 32)) or 480
