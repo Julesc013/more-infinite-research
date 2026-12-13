@@ -13,7 +13,9 @@
 local queue = require("research.native_research_queue")
 local chain = require("compatibility.native_continuation_chain")
 local historical_contracts = require("compatibility.historical_continuations")
+local stock_base_21059_contract = require("compatibility.stock_base_21059_contract")
 local configuration_context = require("runtime.configuration_change_context")
+local target = require("platform.target")
 
 local M = {key="mir_native_continuation_history"}
 local MIR, MAX = "more-infinite-research", 4294967295
@@ -836,14 +838,21 @@ local function predates_generic_history(version)
   return edition ~= nil and tonumber(patch) < 60
 end
 
--- This exact Base-only upgrade uses the published 5.0.59 continuation
--- definitions. Adding or losing an add-on invalidates the source closure even
--- when the destination happens to expose the stock names and prices.
+local function published_f210_patch_from_62(version)
+  local patch = type(version) == "string" and version:match("^5%.0%.210(%d%d)$")
+  return patch ~= nil and tonumber(patch) >= 62
+end
+
+-- This Base-only source has no saved marker. It can be adopted only when the
+-- whole live continuation surface still equals the sealed 5.0.59 observation.
+-- The version range avoids tying that proof to one destination patch while
+-- keeping a future minor or another edition out of this historic exception.
 local function stock_59_base_patch(event, snapshot)
   local changes, active = event.mod_changes, active_mods()
   local mir, base = changes[MIR], changes.base
-  if event.mod_startup_settings_changed ~= false
-      or mir.old_version ~= "5.0.21059" or mir.new_version ~= "5.0.21061" or active[MIR] ~= mir.new_version
+  if target.id ~= "f210" or event.mod_startup_settings_changed ~= false
+      or mir.old_version ~= "5.0.21059" or not published_f210_patch_from_62(mir.new_version)
+      or target.distribution_version ~= mir.new_version or active[MIR] ~= mir.new_version
       or type(base) ~= "table" or base.old_version ~= "2.1.23" or base.new_version ~= "2.1.25"
       or active.base ~= base.new_version then return false end
   for name in pairs(active) do if name ~= MIR and name ~= "base" then return false end end
@@ -852,22 +861,36 @@ local function stock_59_base_patch(event, snapshot)
   local technology_migrations = event.migrations and event.migrations.technology
   if technology_migrations ~= nil
       and (type(technology_migrations) ~= "table" or next(technology_migrations) ~= nil) then return false end
-  for family in pairs(NOMINAL_59_START) do
-    if snapshot.routes[family] == nil then return false end
-  end
-  for family, route in pairs(snapshot.routes) do
-    if not route.owned or not nominal_59_route(family, route) then return false end
-    for _, stage in ipairs(route.finite) do
-      if snapshot.terms[stage.name].creator ~= "base" then return false end
-    end
-  end
-  return true
+  return equal(snapshot, stock_base_21059_contract.snapshot())
 end
 
 local function admit_known_historical_route(event, snapshot)
   local mir = type(event) == "table" and type(event.mod_changes) == "table" and event.mod_changes[MIR]
   return type(mir) == "table" and predates_generic_history(mir.old_version)
     and (unchanged_non_mir_selection(event) and known_published_routes(snapshot) or stock_59_base_patch(event, snapshot))
+end
+
+local function missing_history_reason(event, mir, snapshot)
+  local active = active_mods()
+  local old = mir.old_version
+  local startup_changed = event.mod_startup_settings_changed
+  local family
+  for name, route in pairs(snapshot.routes) do
+    if not known_59_route(name, route) and (family == nil or name < family) then family = name end
+  end
+  local predicate = family and "unrecognized-route/" .. family
+    or startup_changed ~= false and "startup-terms-unverified" or "predecessor-terms-unverified"
+  local reason = "previous native continuation route is unknown or the startup settings changed; first upgrade using the original selection and settings"
+    .. " (mir=" .. configuration_context.row_value(mir, "old_version")
+    .. "->" .. configuration_context.row_value(mir, "new_version")
+    .. ", startup_changed=" .. configuration_context.rejected_value(startup_changed)
+    .. ", marker=absent, predicate=" .. predicate .. ")"
+  if target.id == "f200" and active.base == "2.0.77" and active["space-exploration"] == "0.7.57"
+      and (old == "4.7.20002" or old == "5.0.20051" and active["mir-worker-storage-preparation"] == "0.1.0") then
+    reason = reason .. ". Recover a separate copy with the local preparation command. Open the original only with its saved mods and settings"
+      .. ". See https://github.com/Julesc013/more-infinite-research/blob/main/docs/support.md#updating-a-space-exploration-save-using-local-preparation"
+  end
+  return reason
 end
 
 local function first_install(event)
@@ -996,7 +1019,7 @@ function M.preflight(event, routes, creators)
       fail(selection_change_reason(event))
     end
     if type(mir) == "table" and type(mir.old_version) == "string" then
-      fail("previous native continuation route is unknown or the startup settings changed; first upgrade using the original selection and settings")
+      fail(missing_history_reason(event, mir, current))
     end
     return nil
   end

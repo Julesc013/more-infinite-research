@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.62
+Date: 2026-12-14
+
+  Bugfixes:
+
+    - Factorio 2.0: provide a single local recovery command for the legacy Space Exploration upgrade. It preserves the original
+      save.
+    - Factorio 2.1 Base: carry the verified 5.0.59 upgrade from Factorio 2.1.23 to 2.1.25 forward to this release.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.61
 Date: 2026-12-13
 
