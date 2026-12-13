@@ -74,8 +74,8 @@ A hidden optional dependency specifies load order when the other mod is installe
 
 | Mod or expansion | Factorio and mod versions | Observed behavior and recovery |
 | --- | --- | --- |
-| Factorio+ | 1.0.0 with 0.1.1, 1.1.110 with 0.2.99, and 2.0.77 with 2.7.7 (Base and Space Age) | In the 5.0.60 candidate tests, the provider kept finite weapon level 7. Ordinary lab research completed the next two MIR levels, followed by cold reloads. [Changing a provider](#changing-mod-extended-native-research) · [2.0 expansion evidence](../spec/evidence/mir560-f200-factorio-plus-space-age-r02.json) |
-| Factorio+ | 2.1.23, 2.1.25 and 2.1.26 Base, and 2.1.26 Space Age, with 2.12.6 and its required add-ons | The 5.0.60 candidate kept the provider's finite weapon level 7 and extended the chain. The 2.1.25 save test kept completed foreign research and refused removal with invested weapon work. A different test completed a prepared removal and return with the affected rows uninvested. [Lab evidence](../spec/evidence/mir560-native-continuation-labs-r04.json) · [Save test](../spec/evidence/mir560-native-provider-install-r02.json) · [Prepared round trip](../spec/evidence/mir560-native-provider-roundtrip-r10.json) |
+| Factorio+ | 1.0.0 with 0.1.1, 1.1.110 with 0.2.99, and 2.0.77 with 2.7.7 (Base and Space Age) | In the 5.0.60 qualification, the provider kept finite weapon level 7. Ordinary lab research completed the next two MIR levels, followed by cold reloads. [Changing a provider](#changing-mod-extended-native-research) · [2.0 expansion evidence](../spec/evidence/mir560-f200-factorio-plus-space-age-r02.json) |
+| Factorio+ | 2.1.23, 2.1.25 and 2.1.26 Base, and 2.1.26 Space Age, with 2.12.6 and its required add-ons | MIR 5.0.60 kept the provider's finite weapon level 7 and extended the chain. The 2.1.25 save test kept completed foreign research and refused removal with invested weapon work. A different test completed a prepared removal and return with the affected rows uninvested. [Lab evidence](../spec/evidence/mir560-native-continuation-labs-r04.json) · [Save test](../spec/evidence/mir560-native-provider-install-r02.json) · [Prepared round trip](../spec/evidence/mir560-native-provider-roundtrip-r10.json) |
 | Space Exploration | 2.0.77 with 0.7.57 | The local preparation route preserved outstanding recipe work in the tested MIR 4.7.20002 save. Keep the helper while it carries old-priced work. [Space Exploration preparation](#preparing-a-space-exploration-save) |
 | Planet Ferrum | 2.1.25 with Planet Ferrum 0.1.5 and PlanetsLib 2.4.0 | The prepared worker cargo removal and reinstall route covers the tested cargo state. [Worker cargo recovery](#removing-or-reinstalling-a-worker-cargo-provider) |
 | Muria | 2.1.23 with Muria 1.9.5 in the recorded reduced profile | The published 5.0.21002 replay refused unsafe provider addition and removal and preserved the original save. See the tested circumstances before changing a running save. [Refusal evidence](../spec/evidence/muria-provider-refusal-native-chain-r01.json) · [Support limits](#support-limits) |
@@ -161,6 +161,14 @@ If a direct upgrade from MIR 4.7.20002 stops with `MIR-CREDIT-HISTORY` on Factor
 The earlier controlled Linux replay on 5.0.20033 preserved different earned recipe bonuses, 15 completed levels, 25% of level 16 and both queue entries. Windows preparation and the complete reported mod selection remain separate verification scopes. [Original Linux preparation and replay evidence](progress.md#end-to-end-upgrade-from-the-untouched-foundry-save)
 
 For a save already recovered using 5.0.20032, the tested low-density-structure case also allowed removing the helper after cancelling and parking the paid recipe work. Check the bonuses, parked progress and queue in a separate copy. Keep the helper until unfinished worker cargo research at an older price finishes. [5.0.20032 cancellation and helper removal](progress.md#cancelling-prepared-recipe-research-and-removing-the-helper) · [Worker cargo recovery](#preserve-a-modified-science-price)
+
+#### Updating a prepared Space Exploration save to 5.0.61
+
+On Factorio 2.0.77 with Space Exploration 0.7.57, use the prepared 5.0.20051 save from the procedure above. The verified route uses 5.0.20059 as an intermediate because the changed position of a startup setting in the menu can make Factorio report a settings change on a direct update. Preserve the other mod versions, recovered startup settings and preparation helper. For a selection that also uses Factorio+ or another mod that changes the native continuation chains, keep the original save and follow the diagnosis steps to establish the applicable route. [Safe diagnosis](#safe-diagnosis)
+
+1. Keep the original and prepared saves. In a separate copy, update only MIR to 5.0.20059. Keep Factorio, your other mod versions, the preparation helper and startup settings as they were. [Download 5.0.20059](https://github.com/Julesc013/more-infinite-research/releases/download/v5.0.59/more-infinite-research_5.0.20059.zip) · [5.0.59 checksums](https://github.com/Julesc013/more-infinite-research/releases/download/v5.0.59/SHA256SUMS.txt)
+2. Check the earned bonuses, paid research and queue. Save this copy under a new name.
+3. Open the 5.0.20059 copy with 5.0.20061 and the same settings, mods and helper. Check the research again before adopting a new save. Keep the helper through any transferred work, including parked work. [Verified upgrade and cold reloads](progress.md#pre-sign-off-space-exploration-replay)
 
 ### Preparing a Py Coal save
 
@@ -291,15 +299,19 @@ This changes the selected availability flag only. It preserves completed levels,
 
 ### Changing mod-extended native research
 
-The 5.0.60 candidate preserves valid finite research from other mods on Factorio 1.0, 1.1, 2.0 and 2.1 and selects the next connected level for MIR. Use the procedure that matches your save.
+Since 5.0.60, MIR keeps valid finite research supplied by other mods on Factorio 1.0, 1.1, 2.0 and 2.1 and starts its own research at the next connected level. Use the procedure that matches your save.
 
 | Situation | What to do |
 | --- | --- |
 | Adding or updating only MIR | Open a backup copy with the same Factorio version, other mod versions and saved startup settings. Check research and reload before making a separate change. [First upgrade](#first-upgrade) |
+| Updating a Base-only 5.0.59 save from Factorio 2.1.23 to 2.1.25 with 5.0.61 | Keep the original startup settings. Open a backup copy and check paid progress and the queue before adopting it. [Exact upgrade evidence](../spec/evidence/mir561-stock-base-load-reproduction.json) |
+| Updating a prepared 5.0.20051 Space Exploration save | Keep Factorio 2.0.77, Space Exploration 0.7.57, the helper, the other mod versions and the recovered startup settings. Update through 5.0.20059 first. [Prepared Space Exploration update](#updating-a-prepared-space-exploration-save-to-5061) |
 | Changing a provider after upgrading MIR | Prepare under the old provider selection while the original research and price are still present. Use the steps below for supported native continuations. |
 | Changing modern worker cargo providers | Use the cargo-specific procedure for [addition](#preparing-worker-cargo-research-before-adding-a-provider) or [removal and reinstall](#removing-or-reinstalling-a-worker-cargo-provider). |
 | Recovering after a refusal | Reopen the protected original with its matching mod versions and settings. Keep the refused copy and its log for diagnosis. |
 | Starting a new game | Choose the mods before creating the save. Old-save preparation is only for changes to a saved research history. |
+
+If a save reports that the mod selection changed before MIR recorded native research history, the listed changes are the versions Factorio reports for this load. Start from the protected original using its recorded Factorio version, enabled mods and startup settings. On a separate copy, add or upgrade MIR alone, check the research and save under a new name. If the original configuration still refuses, keep the original and send its previous MIR version, Factorio log, mod list and startup settings through [Safe diagnosis](#safe-diagnosis).
 
 For a later provider change on a save running a MIR build that includes this command:
 

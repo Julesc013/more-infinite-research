@@ -63,6 +63,40 @@ WORLD = r'''
       predecessor="weapon-shooting-speed-7",owned=true,finite={{name="weapon-shooting-speed-7",max_level=7}}},
       ["research-speed"]=routes["research-speed"]}
   end
+
+  function stock_base_patch_event()
+    local mir="more-infinite-research"
+    script.active_mods={base="2.1.25",[mir]="5.0.21061"}
+    local event=configured("5.0.21059")
+    event.mod_changes.base={old_version="2.1.23",new_version="2.1.25"}
+    local families={
+      ["braking-force"]={8,"train-braking-force-bonus"},
+      ["inserter-capacity-bonus"]={8,"inserter-stack-size-bonus"},
+      ["laser-shooting-speed"]={8,"gun-speed","laser"},
+      ["research-speed"]={7,"laboratory-speed"},
+      ["weapon-shooting-speed"]={7,"gun-speed","bullet"},
+    }
+    for family,terms in pairs(families) do
+      local start=terms[1]
+      local finite={}
+      local prior
+      for level=1,start do
+        local id=family.."-"..level
+        local terminal=level==start
+        local row=prototype(id,level,terminal and 4294967295 or level,terms[2],.1,terms[3],100*level)
+        if prior then row.prerequisites[prior]={name=prior} end
+        prototypes.technology[id],creators[id]=row,terminal and mir or "base"
+        force.technologies[id]=technology(id,level)
+        if terminal then
+          routes[family]={technology=id,level=start,predecessor=prior,owned=true,finite=finite}
+        else
+          finite[#finite+1]={name=id,max_level=level}
+        end
+        prior=id
+      end
+    end
+    return event
+  end
 '''
 
 
@@ -466,7 +500,7 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           script.active_mods["factorio-plus"]="2.12.6"
           local current=shifted_weapon()
           local ok,message=pcall(history.preflight,configured("5.0.21059"),current,creators)
-          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(not ok and tostring(message):find("previous native continuation route is unknown",1,true))
         ''')
 
     def test_first_marker_adoption_refuses_a_removed_unknown_provider(self):
@@ -475,10 +509,56 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           local event={mod_startup_settings_changed=false,mod_changes={
             ["more-infinite-research"]={old_version="5.0.21059",new_version="5.0.21060"},
             ["factorio-plus"]={old_version="2.12.6",new_version=nil}}}
+          require=function() error("Factorio forbids require during a configuration callback") end
           local ok,message=pcall(history.preflight,event,routes,creators)
-          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(not ok and tostring(message):find("mod selection changed before MIR recorded native research history",1,true))
+          assert(tostring(message):find("factorio-plus 2.12.6 -> absent",1,true),tostring(message))
+          assert(tostring(message):find("Upgrade only MIR first",1,true),tostring(message))
           assert(storage[history.key]==nil)
         ''')
+
+    def test_exact_5059_stock_base_patch_adopts_current_history_without_touching_paid_work(self):
+        self.lua.execute(r'''
+          local event=stock_base_patch_event()
+          local weapon=force.technologies["weapon-shooting-speed-7"]
+          local laboratory=force.technologies["research-speed-7"]
+          laboratory.saved_progress=0.25
+          laboratory.enabled=false
+          weapon.level=8
+          force.current_research=weapon
+          force.research_queue={weapon,weapon}
+          force.research_progress=0.4
+          local original_queue=force.research_queue
+          local plan=history.preflight(event,routes,creators)
+          assert(plan.kind=="adopt" and storage[history.key]==nil)
+          history.apply(plan)
+          assert(storage[history.key].snapshot.routes["weapon-shooting-speed"].technology==weapon.name)
+          assert(force.current_research==weapon and weapon.level==8 and force.research_progress==0.4)
+          assert(force.research_queue==original_queue and #original_queue==2)
+          assert(laboratory.saved_progress==0.25 and laboratory.enabled==false)
+        ''')
+
+    def test_stock_base_patch_refuses_other_history_and_prototype_migrations(self):
+        for opposing_case in (
+            'script.active_mods["external-mod"]="1.0.0"',
+            'event.mod_changes["removed-provider"]={old_version="1.0.0"}',
+            'event.mod_changes.base.old_version="2.1.24"',
+            'event.mod_changes["more-infinite-research"].old_version="5.0.21058"',
+            'event.mod_startup_settings_changed=true',
+            'event.migrations={technology={["weapon-shooting-speed-6"]=""}}',
+            'routes["laser-shooting-speed"]=nil',
+            'creators["weapon-shooting-speed-6"]="other-mod"',
+        ):
+            with self.subTest(opposing_case=opposing_case):
+                self.setUp()
+                self.lua.execute(r'''
+                  local event=stock_base_patch_event()
+                ''' + opposing_case + r'''
+                  local ok,message=pcall(history.preflight,event,routes,creators)
+                  assert(not ok and tostring(message):find("mod selection changed before MIR recorded",1,true),
+                    tostring(message))
+                  assert(storage[history.key]==nil)
+                ''')
 
     def test_first_install_is_not_authority_for_simultaneous_provider_change(self):
         self.lua.execute(r'''
@@ -487,12 +567,12 @@ class NativeContinuationHistoryTests(unittest.TestCase):
             ["more-infinite-research"]={new_version="5.0.21060"},
             ["foreign-research"]={old_version="1.2.3"}}}
           local ok,message=pcall(history.preflight,event,routes,creators)
-          assert(not ok and tostring(message):find("provider selection changed",1,true),tostring(message))
+          assert(not ok and tostring(message):find("mod selection changed before MIR recorded native research history",1,true),tostring(message))
           assert(storage[history.key]==nil)
           event.mod_changes["foreign-research"]={new_version="1.2.3"}
           script.active_mods["foreign-research"]="1.2.3"
           ok,message=pcall(history.preflight,event,routes,creators)
-          assert(not ok and tostring(message):find("provider selection changed",1,true),tostring(message))
+          assert(not ok and tostring(message):find("mod selection changed before MIR recorded native research history",1,true),tostring(message))
           assert(storage[history.key]==nil)
           event.mod_changes["foreign-research"]=nil
           assert(history.preflight(event,routes,creators).kind=="fresh")
@@ -565,7 +645,7 @@ class NativeContinuationHistoryTests(unittest.TestCase):
             base={old_version="1.1.110",new_version="2.1.24"},
             ["factorio-plus"]={old_version="2.12.6",new_version=nil}}}
           local ok,message=pcall(history.preflight,event,routes,creators)
-          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(not ok and tostring(message):find("mod selection changed before MIR recorded native research history",1,true))
           assert(storage[history.key]==nil)
         ''')
 
@@ -578,7 +658,7 @@ class NativeContinuationHistoryTests(unittest.TestCase):
             ["more-infinite-research"]={old_version="5.0.11059",new_version="5.0.21060"},
             base={old_version="1.1.110",new_version="2.1.24"}}}
           local ok,message=pcall(history.preflight,event,shifted,creators)
-          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(not ok and tostring(message):find("mod selection changed before MIR recorded native research history",1,true))
           assert(storage[history.key]==nil)
         ''')
 
@@ -720,20 +800,20 @@ class NativeContinuationHistoryTests(unittest.TestCase):
             ["more-infinite-research"]={old_version="5.0.11059",new_version="5.0.11060"},
             ["factorio-plus"]={old_version="2.12.6",new_version=nil}}}
           local ok,message=pcall(history.reduced_preflight,event,"f110")
-          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(not ok and tostring(message):find("mod selection changed before MIR recorded native research history",1,true))
           assert(storage[history.key]==nil)
           local startup_only={mod_startup_settings_changed=true,mod_changes={
             ["more-infinite-research"]={old_version="5.0.11059",new_version="5.0.11060"}}}
           ok,message=pcall(history.reduced_preflight,startup_only,"f110")
-          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(not ok and tostring(message):find("previous reduced native route is unknown",1,true))
           assert(storage[history.key]==nil)
           event.mod_changes["more-infinite-research"].old_version=nil
           ok,message=pcall(history.reduced_preflight,event,"f110")
-          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(not ok and tostring(message):find("mod selection changed before MIR recorded native research history",1,true))
           event.mod_changes["factorio-plus"]={new_version="2.12.6"}
           script.active_mods["factorio-plus"]="2.12.6"
           ok,message=pcall(history.reduced_preflight,event,"f110")
-          assert(not ok and tostring(message):find("provider selection changed",1,true))
+          assert(not ok and tostring(message):find("mod selection changed before MIR recorded native research history",1,true))
           assert(storage[history.key]==nil)
           event.mod_changes["factorio-plus"]=nil
           assert(history.reduced_preflight(event,"f110").kind=="fresh")
