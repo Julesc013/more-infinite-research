@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
@@ -563,6 +564,32 @@ class SaveModChecksumControls(unittest.TestCase):
         (root / "successor.log").write_bytes(
             (root / "matching-checksum.log").read_bytes().replace(b"4.7.20002", b"5.0.20033")
             + b"   3.001 Hosting game at IP ADDR:({127.0.0.1:12345})\n")
+        # Use local fixture archives and replace only their size/hash pins in
+        # a temporary copy of the command. Production never accepts test pins.
+        se_tool_text = (ROOT / "tools/Invoke-MIRLegacyPreparation.ps1").read_text(encoding="utf-8")
+        se_archives = {}
+        for patch in (51, 59, 62):
+            version = f"5.0.200{patch}"
+            name = f"more-infinite-research_{version}"
+            package = root / f"{name}.zip"
+            with zipfile.ZipFile(package, "w") as archive:
+                archive.writestr(f"{name}/info.json", json.dumps({
+                    "name": "more-infinite-research", "version": version, "factorio_version": "2.0"}))
+            digest = sha256(package.read_bytes()).hexdigest().upper()
+            se_archives[patch] = (package, digest)
+            if patch != 62:
+                pattern = rf"(Version='{version}';Tag='v5\.0\.{patch}';)Bytes=\d+;Sha256='[A-F0-9]{{64}}'"
+                se_tool_text, count = re.subn(pattern, rf"\g<1>Bytes={package.stat().st_size};Sha256='{digest}'", se_tool_text)
+                self.assertEqual(count, 1)
+            mir_row = successor_mir.replace(struct.pack("<H", 20033), struct.pack("<H", 20000 + patch))
+            with zipfile.ZipFile(root / f"se-{version}.zip", "w") as archive:
+                archive.writestr("successor/level.dat0", zlib.compress(
+                    HEADER + b"\x04" + BASE + mir_row + SE + helper_row + STOCK + SAVED_STARTUP))
+                archive.writestr("successor/script.dat", version)
+            (root / f"se-{version}.log").write_bytes(
+                (root / "successor.log").read_bytes().replace(b"5.0.20033", version.encode("ascii")))
+        se_tool = root / "tools/Invoke-MIRLegacyPreparation.ps1"
+        se_tool.write_text(se_tool_text, encoding="utf-8")
         # Independent F210 predecessor and both distinct native successor
         # rosters. The child double supplies files/logs, not candidate logic.
         q_versions = dict.fromkeys(("base", "elevated-rails", "quality", "space-age", "recycler"), "2.1.23") | {
@@ -620,7 +647,7 @@ class SaveModChecksumControls(unittest.TestCase):
             archive.writestr("prepared/level.dat0", zlib.compress(prepared_header + SAVED_STARTUP))
         (ps_library / "LoopbackRcon.ps1").write_text(r"""
 function Invoke-MIRLoopbackRconCommands($Port,$Password,$Commands) {
-    if($Commands.Count -ne 1 -or $Commands[0] -cnotin @('/mir-prepare-legacy-worker prepare','/save mir-prepared','/save mir-old-phase','/save mir-upgraded')){
+    if($Commands.Count -ne 1 -or $Commands[0] -cnotin @('/mir-prepare-legacy-worker prepare','/save mir-prepared','/save mir-old-phase','/save mir-upgraded','/save mir-recovered')){
         throw 'unexpected preparation command'
     }
     if($env:MIR_TEST_RCON_LOG){
@@ -711,6 +738,48 @@ function Complete-MIRLibraryActivation($Activation) {
 function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$TimeoutSeconds,$CompletionPredicate) {
     $phase=Split-Path -Leaf (Split-Path -Parent $Arguments[1])
     $case=Split-Path -Leaf $library
+    if($case -like 'upgrade-se-*' -and $phase -cne 'prepare'){
+        $directory=Join-Path $Context.root $phase
+        $selection=Get-Content -Raw -LiteralPath (Join-Path $directory 'profile.json') | ConvertFrom-Json -AsHashtable
+        $version=if($phase -clike 'recovery-*'){$phase.Substring(9)}elseif($case -ceq 'upgrade-se-old'){'5.0.20051'}else{'5.0.20062'}
+        $expectedInput=if($phase -cin @('cold1','cold2')){"se-$version.zip"}else{
+            switch($version){
+                '5.0.20051'{'sample-prepared.zip'}
+                '5.0.20059'{'se-5.0.20051.zip'}
+                '5.0.20062'{'se-5.0.20059.zip'}
+            }
+        }
+        $inputSave=$Arguments[[Array]::IndexOf($Arguments,'--start-server')+1]
+        if((Get-FileHash -LiteralPath $inputSave).Hash -cne (Get-FileHash -LiteralPath (Join-Path $repo $expectedInput)).Hash){
+            throw 'Incorrect historical handoff input'
+        }
+        $mirArchive="more-infinite-research_$version.zip"
+        $helperArchive='mir-worker-storage-preparation_0.1.0.zip'
+        if(($selection.mods | Where-Object name -CEQ 'more-infinite-research').version -cne $version -or
+           ($selection.mods | Where-Object name -CEQ 'space-exploration').version -cne '0.7.57' -or
+           ($selection.mods | Where-Object name -CEQ 'mir-worker-storage-preparation').version -cne '0.1.0' -or
+           $selection.archive_sha256.Count -ne 2 -or
+           $selection.archive_sha256[$mirArchive] -cne (Get-FileHash -LiteralPath (Join-Path $library $mirArchive)).Hash -or
+           $selection.archive_sha256[$helperArchive] -cne (Get-FileHash -LiteralPath (Join-Path $library $helperArchive)).Hash){
+            throw 'Incorrect historical handoff profile'
+        }
+        $logFile=Join-Path $directory 'factorio-current.log'
+        [IO.File]::Copy((Join-Path $repo "se-$version.log"),$logFile,$false)
+        if($phase -cin @('cold1','cold2')){
+            if(-not (& $CompletionPredicate)){throw 'Recovery cold load was not observed'}
+            return
+        }
+        if(& $CompletionPredicate){throw 'Recovery accepted before saving'}
+        $saveName=if($phase -ceq 'upgrade'){'mir-upgraded'}else{'mir-recovered'}
+        $save=Join-Path $directory "saves/$saveName.zip"
+        [IO.File]::Copy((Join-Path $repo "se-$version.zip"),$save,$false)
+        $target=(Join-Path (Split-Path -Parent $save) $saveName).Replace('\','/')
+        Add-Content -LiteralPath $logFile -Value "   3.040 Info AppManager.cpp:416: Saving game as $target"
+        if(& $CompletionPredicate){throw 'Recovery accepted before the save finished'}
+        Add-Content -LiteralPath $logFile -Value '   3.050 Info AppManagerStates.cpp:2111: Saving finished'
+        if(-not (& $CompletionPredicate)){throw 'Recovery save was not observed'}
+        return
+    }
     if($case -like 'q114-*'){
         $directory=Join-Path $Context.root $phase
         $selection=Get-Content -Raw -LiteralPath (Join-Path $directory 'profile.json') | ConvertFrom-Json -AsHashtable
@@ -1047,6 +1116,72 @@ function Invoke-MIRNativeProbeFactorioProcess($Context,$FilePath,$Arguments,$Tim
                 self.assertTrue((output / "library-restored.txt").is_file())
                 self.assertFalse(list(output.glob("mir-worker-storage-preparation_*.zip")))
                 self.assertFalse(list(archives.glob("mir-worker-storage-preparation_*.zip")))
+
+        old_receipt = None
+        for case, patch, bridges in (("old", 51, []), ("staged", 62, [51, 59]), ("resume", 62, [59]),
+                                     ("bad-receipt", 62, []), ("bad-bridge", 62, [51])):
+            with self.subTest(case=f"se-{case}"):
+                archives = root / f"upgrade-se-{case}"
+                archives.mkdir()
+                output = root / f"se-output-{case}"
+                source = self.path
+                resume_args = []
+                before = {}
+                if case in ("resume", "bad-receipt"):
+                    self.assertIsNotNone(old_receipt)
+                    source = Path(old_receipt["successor_save"])
+                    receipt_path = root / f"se-{case}-prior.json"
+                    receipt = old_receipt if case == "resume" else old_receipt | {"successor_sha256": "B" * 64}
+                    receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+                    resume_args = ["-PreparedRecoveryReceipt", str(receipt_path)]
+                    if case == "resume":
+                        helper = Path(old_receipt["archive"])
+                        before[helper.name] = helper.read_bytes()
+                if patch == 62 and case not in ("resume", "bad-receipt"):
+                    package, _ = se_archives[51]
+                    before[package.name] = package.read_bytes()
+                if patch == 62:
+                    package, _ = se_archives[59]
+                    before[package.name] = b"wrong archive" if case == "bad-bridge" else package.read_bytes()
+                for leaf, body in before.items():
+                    (archives / leaf).write_bytes(body)
+                source_bytes = source.read_bytes()
+                package, digest = se_archives[patch]
+                commands_log = output / "rcon-commands.txt"
+                command = [pwsh, "-NoProfile", "-File", str(se_tool), "-OriginalSave", str(source),
+                           "-FactorioBin", str(engine), "-ArchiveLibrary", str(archives), "-OutputRoot", str(output),
+                           "-RepoRoot", str(root), "-Python", sys.executable, "-UpgradeArchive", str(package),
+                           "-UpgradeArchiveSha256", digest, *resume_args]
+                result = subprocess.run(command, env=dict(os.environ, MIR_TEST_RCON_LOG=str(commands_log)),
+                                        capture_output=True, text=True, timeout=45)
+                self.assertEqual(source.read_bytes(), source_bytes)
+                self.assertFalse((output / "protected-copy.zip").exists())
+                self.assertEqual({leaf: (archives / leaf).read_bytes() for leaf in before}, before)
+                if case in ("bad-bridge", "bad-receipt"):
+                    self.assertNotEqual(result.returncode, 0)
+                    expected = ("differs from the verified" if case == "bad-bridge" else
+                                "receipt must identify the exact saved 5.0.20051 successor")
+                    self.assertIn(expected, result.stderr)
+                    if case == "bad-bridge":
+                        self.assertIn("more-infinite-research_5.0.20059.zip", result.stderr)
+                    self.assertFalse((output / "upgrade").exists())
+                    self.assertFalse((output / "recovery-5.0.20059").exists())
+                    continue
+                self.assertEqual(result.returncode, 0, result.stderr)
+                receipt = json.loads(result.stdout)
+                self.assertEqual(receipt["status"], "upgraded")
+                self.assertEqual(receipt["cold_loads"], 2)
+                self.assertEqual(receipt["candidate_sha256"], digest)
+                self.assertEqual(receipt["original_sha256"], sha256(source_bytes).hexdigest().upper())
+                handoffs = receipt.get("recovery_handoffs", [])
+                self.assertEqual([item["version"] for item in handoffs], [f"5.0.200{value}" for value in bridges])
+                self.assertEqual([item["archive_sha256"] for item in handoffs], [se_archives[value][1] for value in bridges])
+                self.assertEqual([item["input_sha256"] for item in handoffs],
+                                 ([receipt["prepared_sha256"]] + [item["save_sha256"] for item in handoffs])[:len(handoffs)])
+                prepares = [] if case == "resume" else ["/mir-prepare-legacy-worker prepare", "/save mir-prepared"]
+                self.assertEqual(commands_log.read_text().splitlines(), prepares + ["/save mir-recovered"] * len(bridges) + ["/save mir-upgraded"])
+                if case == "old":
+                    old_receipt = receipt
 
         for case in ("q114-success", "q114-empty", "q114-missing-old-marker", "q114-missing-current-marker",
                      "q114-wrong-roster", "q114-tampered-helper", "q114-changed-delivery", "q114-occupied-current"):

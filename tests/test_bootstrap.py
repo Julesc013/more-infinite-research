@@ -767,6 +767,41 @@ class BootstrapTests(unittest.TestCase):
                   assert(lifecycle_calls.configuration~=nil and library_calls.configuration~=nil)
                 ''')
 
+    def test_legacy_space_exploration_refusal_precedes_configuration_writes(self):
+        self.lua.execute(r'''
+          install_modules(true,true,true,true)
+          package.preload["platform.target"]=function()return {id="f200",recipe_productivity=true}end
+          local mir="more-infinite-research"
+          install_runtime(nil,{base="2.0.77",[mir]="5.0.20062",["space-exploration"]="0.7.57"})
+          local previous, endpoint="research-speed-6","research-speed-7"
+          local function technology(name,level,max_level)
+            return {name=name,level=level,max_level=max_level,research_unit_count=1200,
+              research_unit_energy=3600,research_unit_ingredients={{name="automation-science-pack",amount=1}},
+              effects={{type="laboratory-speed",modifier=.1}},enabled=true,hidden=false,
+              visible_when_disabled=false,ignore_tech_cost_multiplier=false}
+          end
+          prototypes={technology={[previous]=technology(previous,6,6),[endpoint]=technology(endpoint,7,4294967295)}}
+          prototypes.get_history=function(kind,name)
+            assert(kind=="technology" and (name==previous or name==endpoint))
+            return {created=name==previous and "base" or mir}
+          end
+          prototypes.technology[endpoint].prerequisites={[previous]={name=previous}}
+          require("runtime.catalogue").native_continuation_routes=function()
+            return {["research-speed"]={technology=endpoint,level=7,predecessor=previous,owned=true,
+              finite={{name=previous,max_level=6}}}}, {[previous]="base",[endpoint]=mir}
+          end
+          load_control()
+          local registrations=0
+          script.on_event=function()registrations=registrations+1 end
+          script.on_nth_tick=function()registrations=registrations+1 end
+          local event={mod_startup_settings_changed=true,mod_changes={[mir]={old_version="4.7.20002",new_version="5.0.20062"}}}
+          local ok,message=pcall(handlers.configuration,event)
+          assert(not ok and message:find("predicate=startup-terms-unverified",1,true),tostring(message))
+          assert(event.mod_startup_settings_changed==true and next(storage)==nil)
+          assert(#configuration_order==0 and next(credit_calls)==nil and registrations==0
+            and lifecycle_calls.configuration==nil and library_calls.configuration==nil)
+        ''')
+
     def test_real_same_engine_unknown_paid_mask_refuses_before_configuration_writes(self):
         import test_native_family_paid_credits as paid_fixture
         for opponent in ("mir-fixture-observer", "ExpandedProductivityResearch", "space-age"):
