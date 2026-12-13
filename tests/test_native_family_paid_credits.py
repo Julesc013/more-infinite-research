@@ -2045,6 +2045,17 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   close(own_contribution(force,lds,"low-density-structure"),1.5)
                   close(own_contribution(force,"research_processing_unit","se-processing-unit-holmium"),1.5)
                   assert(record(force,lds,cast).offset==(paid_casting and 0 or -15))
+                  local main=force.technologies["recipe-prod-research_low_density_structure-1"]
+                  advance(force,main.name,17,false)
+                  native_credits.on_research_finished({research=main,by_script=false})
+                  local followup={mod_startup_settings_changed=false,
+                    mod_changes={["mir-fixture-unrelated"]={old_version="0.1.0",new_version="0.1.1"}}}
+                  local followup_plan=native_credits.preflight_family_transition(followup)
+                  native_credits.on_configuration_changed(followup,followup_plan)
+                  close(own_contribution(force,lds,cast),paid_casting and 1.6 or .1)
+                  close(own_contribution(force,lds,"low-density-structure"),1.6)
+                  close(own_contribution(force,"research_processing_unit","se-processing-unit-holmium"),1.5)
+                  assert(record(force,lds,cast).offset==(paid_casting and 0 or -15))
                   no_foreign_write(force)
                 ''')
 
