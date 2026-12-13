@@ -851,6 +851,9 @@ local function stock_59_base_patch(event, snapshot)
   local technology_migrations = event.migrations and event.migrations.technology
   if technology_migrations ~= nil
       and (type(technology_migrations) ~= "table" or next(technology_migrations) ~= nil) then return false end
+  for family in pairs(NOMINAL_59_START) do
+    if snapshot.routes[family] == nil then return false end
+  end
   for family, route in pairs(snapshot.routes) do
     if not route.owned or not nominal_59_route(family, route) then return false end
     for _, stage in ipairs(route.finite) do

@@ -63,6 +63,40 @@ WORLD = r'''
       predecessor="weapon-shooting-speed-7",owned=true,finite={{name="weapon-shooting-speed-7",max_level=7}}},
       ["research-speed"]=routes["research-speed"]}
   end
+
+  function stock_base_patch_event()
+    local mir="more-infinite-research"
+    script.active_mods={base="2.1.25",[mir]="5.0.21061"}
+    local event=configured("5.0.21059")
+    event.mod_changes.base={old_version="2.1.23",new_version="2.1.25"}
+    local families={
+      ["braking-force"]={8,"train-braking-force-bonus"},
+      ["inserter-capacity-bonus"]={8,"inserter-stack-size-bonus"},
+      ["laser-shooting-speed"]={8,"gun-speed","laser"},
+      ["research-speed"]={7,"laboratory-speed"},
+      ["weapon-shooting-speed"]={7,"gun-speed","bullet"},
+    }
+    for family,terms in pairs(families) do
+      local start=terms[1]
+      local finite={}
+      local prior
+      for level=1,start do
+        local id=family.."-"..level
+        local terminal=level==start
+        local row=prototype(id,level,terminal and 4294967295 or level,terms[2],.1,terms[3],100*level)
+        if prior then row.prerequisites[prior]={name=prior} end
+        prototypes.technology[id],creators[id]=row,terminal and mir or "base"
+        force.technologies[id]=technology(id,level)
+        if terminal then
+          routes[family]={technology=id,level=start,predecessor=prior,owned=true,finite=finite}
+        else
+          finite[#finite+1]={name=id,max_level=level}
+        end
+        prior=id
+      end
+    end
+    return event
+  end
 '''
 
 
@@ -484,10 +518,11 @@ class NativeContinuationHistoryTests(unittest.TestCase):
 
     def test_exact_5059_stock_base_patch_adopts_current_history_without_touching_paid_work(self):
         self.lua.execute(r'''
-          script.active_mods={base="2.1.25",["more-infinite-research"]="5.0.21061"}
-          local event=configured("5.0.21059")
-          event.mod_changes.base={old_version="2.1.23",new_version="2.1.25"}
+          local event=stock_base_patch_event()
           local weapon=force.technologies["weapon-shooting-speed-7"]
+          local laboratory=force.technologies["research-speed-7"]
+          laboratory.saved_progress=0.25
+          laboratory.enabled=false
           weapon.level=8
           force.current_research=weapon
           force.research_queue={weapon,weapon}
@@ -499,6 +534,7 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           assert(storage[history.key].snapshot.routes["weapon-shooting-speed"].technology==weapon.name)
           assert(force.current_research==weapon and weapon.level==8 and force.research_progress==0.4)
           assert(force.research_queue==original_queue and #original_queue==2)
+          assert(laboratory.saved_progress==0.25 and laboratory.enabled==false)
         ''')
 
     def test_stock_base_patch_refuses_other_history_and_prototype_migrations(self):
@@ -509,14 +545,13 @@ class NativeContinuationHistoryTests(unittest.TestCase):
             'event.mod_changes["more-infinite-research"].old_version="5.0.21058"',
             'event.mod_startup_settings_changed=true',
             'event.migrations={technology={["weapon-shooting-speed-6"]=""}}',
+            'routes["laser-shooting-speed"]=nil',
             'creators["weapon-shooting-speed-6"]="other-mod"',
         ):
             with self.subTest(opposing_case=opposing_case):
                 self.setUp()
                 self.lua.execute(r'''
-                  script.active_mods={base="2.1.25",["more-infinite-research"]="5.0.21061"}
-                  local event=configured("5.0.21059")
-                  event.mod_changes.base={old_version="2.1.23",new_version="2.1.25"}
+                  local event=stock_base_patch_event()
                 ''' + opposing_case + r'''
                   local ok,message=pcall(history.preflight,event,routes,creators)
                   assert(not ok and tostring(message):find("mod selection changed before MIR recorded",1,true),
