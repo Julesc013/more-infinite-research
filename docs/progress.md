@@ -14,6 +14,14 @@ source_of_truth_for:
 
 # MIR 5 release progress
 
+## Published 5.0.61 save-load maintenance
+
+[MIR 5.0.61](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.61) published as GitHub's latest stable release at 22:48:41 AEDT on 13 December 2026, release ID `480353656`. The [checked main promotion](https://github.com/Julesc013/more-infinite-research/pull/3293) merged at `21a1b5ccd0115d76d572ae74c8eea4bb933f9306`. The signed annotated tag `79d73c3e5e9d5c9056f1bfdbc120840297294516` points to that checked commit and GitHub verified its signature. The published full tree is `acc568c3a85e28e35fec8e0fb7085e94e29e2879` with player tree `e82f0bc343a8a3f9ec6620c5ec9ff8511fbf6bb6`. [Main branch policy](https://github.com/Julesc013/more-infinite-research/actions/runs/49104303665) · [Main host controls](https://github.com/Julesc013/more-infinite-research/actions/runs/49104303666)
+
+The exact verified release inventory rehashed to `ED6A1B46664A9B4E0A52CEC2C284A22E993FF3131A2E835FFE8E9CD6532DE190`. All 17 ZIPs and both checksum files passed authenticated private-draft and anonymous public readback. The two matching delivery texts and all 19 release files are available in `dist/v5.0.61`. The private draft proof is `/mnt/files/mir5-native/mir561-stable-publication-r01/private-draft-readback/verified-draft.json`, SHA-256 `86347897066BE1A24FA1589754A67C7EA274AD8C628D033B9B4D892C18CC3E8A`. The public delivery proof is `build/qualification/mir561-stable-publication/public-readback/anonymous-readback.json`, SHA-256 `9B78FBCBC6A99738F80B9C0EB3BAEC364FE164ACCBA2F1D326CB4CFC3402F69C`. Verified publication duplicates were retired after the retained packages and receipts were checked.
+
+The update delivers the reproduced Base-only save-load repair and the [verified staged Space Exploration recovery](support.md#updating-a-prepared-space-exploration-save-to-5061). The original reporter inputs remain unavailable. 5.0.61 is the current public stable upgrade anchor for 5.1. The human maintainer handles Mod Portal delivery with the matching eligible ZIPs.
+
 ## 5.0.61 save-load maintenance
 
 Two Mod Portal threads record the configuration callback refusing a save without authenticated native continuation history. The original saves, prior game and mod versions, mod lists and startup settings remain unavailable. The reported stack is distinct from the earlier Factorio+ prototype collision. [First report](https://mods.factorio.com/mod/more-infinite-research/discussion/6b1a04f4e8ce543633b7c16f) · [Second report](https://mods.factorio.com/mod/more-infinite-research/discussion/6b1e4251247a0c3892cd6f4f)
