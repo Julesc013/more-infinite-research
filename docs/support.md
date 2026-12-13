@@ -162,6 +162,14 @@ The earlier controlled Linux replay on 5.0.20033 preserved different earned reci
 
 For a save already recovered using 5.0.20032, the tested low-density-structure case also allowed removing the helper after cancelling and parking the paid recipe work. Check the bonuses, parked progress and queue in a separate copy. Keep the helper until unfinished worker cargo research at an older price finishes. [5.0.20032 cancellation and helper removal](progress.md#cancelling-prepared-recipe-research-and-removing-the-helper) · [Worker cargo recovery](#preserve-a-modified-science-price)
 
+#### Updating a prepared Space Exploration save to 5.0.61
+
+On Factorio 2.0.77 with Space Exploration 0.7.57, use the prepared 5.0.20051 save from the procedure above. The verified route uses 5.0.20059 as an intermediate because the changed position of a startup setting in the menu can make Factorio report a settings change on a direct update. Preserve the other mod versions, recovered startup settings and preparation helper. For a selection that also uses Factorio+ or another mod that changes the native continuation chains, keep the original save and follow the diagnosis steps to establish the applicable route. [Safe diagnosis](#safe-diagnosis)
+
+1. Keep the original and prepared saves. In a separate copy, update only MIR to 5.0.20059. Keep Factorio, your other mod versions, the preparation helper and startup settings as they were. [Download 5.0.20059](https://github.com/Julesc013/more-infinite-research/releases/download/v5.0.59/more-infinite-research_5.0.20059.zip) · [5.0.59 checksums](https://github.com/Julesc013/more-infinite-research/releases/download/v5.0.59/SHA256SUMS.txt)
+2. Check the earned bonuses, paid research and queue. Save this copy under a new name.
+3. Open the 5.0.20059 copy with 5.0.20061 and the same settings, mods and helper. Check the research again before adopting a new save. Keep the helper through any transferred work, including parked work. [Verified upgrade and cold reloads](progress.md#pre-sign-off-space-exploration-replay)
+
 ### Preparing a Py Coal save
 
 If `MIR-CREDIT-HISTORY` stops an upgrade from MIR 4.7.20002 on Factorio 2.0.77 with Py Coal Processing 3.0.44, Py Coal Processing Graphics 3.0.9 and Py Post-processing 3.0.42, start with the untouched save and its original mod ZIPs. This route covers saves with no earned or unfinished legacy infinite worker cargo research and an unchanged cargo bonus. Use the preparation tool and the Factorio 2.0 archive from the release that supplies Py Coal recovery. The procedure records the recipe effects in the older environment and checks the upgraded copy through two reloads. [Preparation command](development.md#upgrade-a-space-exploration-save-in-one-command)
@@ -297,6 +305,7 @@ Since 5.0.60, MIR keeps valid finite research supplied by other mods on Factorio
 | --- | --- |
 | Adding or updating only MIR | Open a backup copy with the same Factorio version, other mod versions and saved startup settings. Check research and reload before making a separate change. [First upgrade](#first-upgrade) |
 | Updating a Base-only 5.0.59 save from Factorio 2.1.23 to 2.1.25 with 5.0.61 | Keep the original startup settings. Open a backup copy and check paid progress and the queue before adopting it. [Exact upgrade evidence](../spec/evidence/mir561-stock-base-load-reproduction.json) |
+| Updating a prepared 5.0.20051 Space Exploration save | Keep Factorio 2.0.77, Space Exploration 0.7.57, the helper, the other mod versions and the recovered startup settings. Update through 5.0.20059 first. [Prepared Space Exploration update](#updating-a-prepared-space-exploration-save-to-5061) |
 | Changing a provider after upgrading MIR | Prepare under the old provider selection while the original research and price are still present. Use the steps below for supported native continuations. |
 | Changing modern worker cargo providers | Use the cargo-specific procedure for [addition](#preparing-worker-cargo-research-before-adding-a-provider) or [removal and reinstall](#removing-or-reinstalling-a-worker-cargo-provider). |
 | Recovering after a refusal | Reopen the protected original with its matching mod versions and settings. Keep the refused copy and its log for diagnosis. |

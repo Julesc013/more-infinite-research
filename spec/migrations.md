@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: specification
 owner: mir-maintainers
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-13
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -63,6 +63,8 @@ For a named fixed recipe credit whose provider is removed, a stored inclusion fl
 | Remove MIR/provider, save, then readd | Absence cannot execute that mod's preservation code. Do not promise reconstruction of levels/state already discarded by the engine; use an original backup or an explicitly qualified bridge. |
 | F018/0.18.47 experimental GitHub-only edition | Preserve its package metadata/version floor and use shared F100 mechanisms or compatible inputs only where their F018 contract matches. Its target-specific check is an actual0.18 native load/crash smoke; it has no stable-release save, modpack, science, client or performance campaign. An F100 result is not an F018 pass, and missing0.18 inputs do not block the nine stable editions. |
 | F001–F012 additions | Build/loader feasibility and native save continuity remain separately recorded best-effort obligations. No direct-save-hop promise follows from a build. |
+
+For the verified prepared Space Exploration 0.7.57 route on Factorio 2.0.77, update a saved 5.0.20051 successor through published 5.0.20059 before installing 5.0.20061. Keep the mod versions, recovered startup values and helper through both changes. Factorio reports the earlier setting display-order change on a direct upgrade even when the observed values match. The intermediate lets the save adopt the new order before generic history is recorded. Preserve the paid worker and completed recipe work, and keep the established guard for real settings or provider changes. [Supported procedure](../docs/support.md#updating-a-prepared-space-exploration-save-to-5061)
 
 For a refused or unqualified upgrade, retain the original save and its matching archives/settings, test only a copy, and use a named qualified intermediate route when one exists. Do not recommend a downgrade or a remove-save-readd cycle as an inferred inverse migration.
 
