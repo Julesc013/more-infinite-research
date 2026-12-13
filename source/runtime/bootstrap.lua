@@ -14,6 +14,8 @@ local settings_commands = require("runtime.settings_commands")
 local diagnostics = helpers and type(helpers.write_file) == "function" and require("runtime.diagnostics")
 local passive_repair = require("runtime.passive_repair")
 local effective = require("runtime.configuration")
+local migration_outcome = require("runtime.migration_outcome")
+local migration_report = require("runtime.migration_report")
 local target = require("platform.target")
 local function required_runtime_export(module, component, name)
   local value = module[name]
@@ -224,6 +226,7 @@ local translation_maintenance_callback
 local reconcile_translations
 local bind_runtime_events, on_library_native_refresh
 local library_events_scheduled
+local report_events_scheduled
 local credit_events_scheduled
 local gun_credit_events_scheduled
 local worker_events_scheduled
@@ -466,83 +469,147 @@ local function discard_absent_competing_productivity_state()
   storage.mir_competing_productivity = nil
 end
 
+local configuration_holds
+local load_holds = {}
+local load_notices = {}
+
+local function migration_held(scope)
+  return (configuration_holds and configuration_holds[scope]) or load_holds[scope] or migration_report.is_held(scope)
+end
+
+local function cap_migration_protection(force)
+  if migration_held("caps") or migration_held("recipes") or (native_credits and native_credits.is_deferred_force
+      and force and native_credits.is_deferred_force(force.index)) then return true end
+  local unknown = continuation_history and continuation_history.historical_unknown_families
+    and continuation_history.historical_unknown_families()
+  local worker = migration_held("worker") or (worker_robot_storage and worker_robot_storage.is_deferred())
+  local speed = migration_held("finite-speed") or (finite_research_speed and finite_research_speed.is_deferred())
+  local weapon = migration_held("caps-weapons")
+  local braking = migration_held("caps-braking")
+  if not (worker or speed or weapon or braking) then return unknown or nil end
+  local excluded = {}
+  for family, value in pairs(unknown or {}) do if value == true then excluded[family] = true end end
+  if worker then excluded["worker-robots-storage"] = true end
+  if speed then excluded["research-speed"] = true end
+  if weapon then excluded["weapon-shooting-speed"] = true end
+  if braking then excluded["braking-force"] = true end
+  return excluded
+end
+
+local function add_migration_notice(entries, issue, family, disposition)
+  entries[#entries + 1] = {code=issue.code, message=issue.message, detail=issue.detail,
+    family=issue.family or family, force_index=issue.force_index, disposition=issue.disposition or disposition,
+    scope=issue.scope}
+end
+
+local function provider_added_or_removed(change)
+  return type(change) == "table" and (change.old_version ~= nil) ~= (change.new_version ~= nil)
+end
+
 local function on_configuration_changed(event)
-  -- Current route custody is descriptive; authorize any changed saved route
-  -- before lifecycle, worker, native credit, Library or cap state is written.
+  local entries, holds, excluded = load_notices, {}, {}
+  local function hold(scope, issue, family)
+    holds[scope] = true
+    if family then excluded[family] = true end
+    add_migration_notice(entries, issue, family, "held")
+    entries[#entries].scope = scope
+  end
+  local function preflight(scope, family, reader, ...)
+    if migration_held(scope) then
+      holds[scope] = true
+      if family then excluded[family] = true end
+      return nil
+    end
+    local first, second = migration_outcome.read(reader, ...)
+    if not migration_outcome.is_deferred(first) then return first, second end
+    hold(scope, first, family)
+    return nil
+  end
+
   local continuation_plan = continuation_history
-    and continuation_history.preflight(event, native_continuation_routes, native_continuation_creators)
+    and continuation_history.preflight(event, native_continuation_routes, native_continuation_creators, true)
   local continuation_prepared = continuation_history and continuation_history.prepared_families(continuation_plan) or {}
   local configuration_new_forces = continuation_history and continuation_history.prepared_new_forces(continuation_plan)
   if configuration_new_forces and next(configuration_new_forces) == nil then configuration_new_forces = nil end
   local se_system_force_plan = se_system_force and se_system_force.preflight(event)
-  local cap_plan = lifecycle.preflight(true)
   local changes = event and event.mod_changes
   local muria = type(changes) == "table" and changes.Muria
   local electronic_locomotives = type(changes) == "table" and changes.Electronic_Locomotives
   local mir = type(changes) == "table" and changes["more-infinite-research"]
   local secretas = type(changes) == "table" and changes.secretas
+  local existing_mir = type(mir) ~= "table" or mir.old_version ~= nil
   local worker_route = worker_storage_route()
   local worker_default_plan, prepared_recipes
   if worker_robot_storage then
-    worker_default_plan, prepared_recipes = worker_robot_storage.default_owner_preflight(event, worker_route, WORKER_DEFAULT_SPLIT,
+    worker_default_plan, prepared_recipes = preflight("worker", "worker-robots-storage",
+      worker_robot_storage.default_owner_preflight, event, worker_route, WORKER_DEFAULT_SPLIT,
       se_system_force_plan and se_system_force_plan.worker_storage_bonus, WORKER_EXTERNAL, configuration_new_forces)
   end
-  -- An exact historical engine bridge is authenticated by the established
-  -- worker reader above.  Only then may the new continuation guard retain a
-  -- present-only destination observation; it never serializes guessed source
-  -- terms from the pre-5.0.60 save.
   if continuation_history then
-    continuation_plan = continuation_history.authorize_deferred(continuation_plan, worker_default_plan)
+    continuation_plan = continuation_history.authorize_deferred(continuation_plan, worker_default_plan, true)
+    if continuation_plan and continuation_plan.notice then
+      local families = {}
+      for family in pairs(continuation_history.unknown_families(continuation_plan)) do
+        excluded[family] = true
+        families[#families + 1] = family
+      end
+      table.sort(families)
+      for _, family in ipairs(families) do add_migration_notice(entries, continuation_plan.notice, family) end
+      if #families == 0 then add_migration_notice(entries, continuation_plan.notice) end
+    end
   end
-  local worker_provider_handover = worker_robot_storage
+  local worker_provider_handover = worker_robot_storage and not holds.worker
     and worker_robot_storage.default_owner_delegated(worker_default_plan)
   local worker_prepared_default = worker_default_plan and worker_default_plan.prepared_default == true
-  -- The default-owner plan authenticates and consumes this complete prepared
-  -- witness. Do not issue a second legacy plan that could reinstall its quota.
-  local worker_storage_plan = not worker_prepared_default and worker_robot_storage and worker_robot_storage.preflight(event, worker_route,
-    worker_provider_handover and worker_default_plan or nil, WORKER_EXTERNAL)
-  local worker_default_caps = lifecycle.preflight_worker_storage_split_caps(worker_default_plan)
-  if (target.id == "f200" or target.id == "f210") and type(secretas) == "table"
-      and ((secretas.old_version ~= nil) ~= (secretas.new_version ~= nil))
-      and (mir == nil or mir.old_version ~= nil)
-      and not worker_prepared_default and not (worker_robot_storage and worker_robot_storage.plan_prepared(worker_storage_plan)) then
-    -- Foreign finite4..8 and MIR's infinite4/9 represent different paid
-    -- identities. Do not guess their former levels after prototype migration.
-    error("MIR cannot safely add or remove Secretas on this unprepared save; keep the protected original COPY and prepare its MIR-default infinite worker4 before adding the provider using /mir-worker-storage-recovery prepare", 2)
+  local worker_storage_plan
+  if worker_robot_storage and not worker_prepared_default and not holds.worker then
+    worker_storage_plan = preflight("worker", "worker-robots-storage", worker_robot_storage.preflight, event,
+      worker_route, worker_provider_handover and worker_default_plan or nil, WORKER_EXTERNAL)
   end
-  if target.id == "f210" and type(muria) == "table"
-      and ((muria.old_version ~= nil) ~= (muria.new_version ~= nil))
-      and (mir == nil or mir.old_version ~= nil)
-      and not continuation_prepared["weapon-shooting-speed"] then
-    -- Finite foreign7/8 and MIR's infinite7/9 have different earned-effect
-    -- identities. After native prototype migration, old levels cannot be
-    -- inferred safely. Refuse before MIR writes state; keep the original save.
-    error("MIR cannot safely add or remove Muria on an existing MIR save; restore the previous mod selection and original save", 2)
+  if worker_robot_storage and not holds.worker and provider_added_or_removed(secretas) and existing_mir
+      and not worker_prepared_default and not worker_robot_storage.plan_prepared(worker_storage_plan) then
+    hold("worker", {code="secretas-worker-history-unknown",
+      message="Worker cargo research loaded with the current provider. MIR left the earlier cargo levels and paid work unreconciled."},
+      "worker-robots-storage")
   end
-  if target.id == "f210" and type(electronic_locomotives) == "table"
-      and ((electronic_locomotives.old_version ~= nil) ~= (electronic_locomotives.new_version ~= nil))
-      and (mir == nil or mir.old_version ~= nil)
-      and not continuation_prepared["braking-force"] then
-    error("MIR cannot safely add or remove Electronic_Locomotives on an existing MIR save; restore the previous mod selection and original save", 2)
+  if target.id == "f210" and existing_mir then
+    if provider_added_or_removed(muria) and not continuation_prepared["weapon-shooting-speed"] then
+      hold("caps-weapons", {code="muria-weapon-history-unknown",
+        message="MIR left weapon shooting speed as loaded because the Muria change has no verified research history."},
+        "weapon-shooting-speed")
+    end
+    if provider_added_or_removed(electronic_locomotives) and not continuation_prepared["braking-force"] then
+      hold("caps-braking", {code="locomotive-braking-history-unknown",
+        message="MIR left braking force as loaded because the Electronic Locomotives change has no verified research history."},
+        "braking-force")
+    end
   end
-  -- The first published-MIR4 preference transition has no durable old setting.
-  -- This preflight must run before any lifecycle reconciler can write a level,
-  -- ownership record, queue state, or disablement flag.
-  local family_credit_plan
+  local worker_default_caps, worker_baseline
+  if worker_robot_storage and not holds.worker then
+    worker_default_caps = preflight("worker", "worker-robots-storage",
+      lifecycle.preflight_worker_storage_split_caps, worker_default_plan)
+  end
+  if holds.worker and not worker_robot_storage.is_deferred() then
+    worker_baseline = worker_robot_storage.preflight_deferred(worker_route, WORKER_DEFAULT_SPLIT, WORKER_EXTERNAL)
+  end
   local finite_speed_plan
   if finite_research_speed then
     if continuation_prepared["research-speed"] then
-      finite_speed_plan = finite_research_speed.preflight_prepared(finite_research_speed_provider())
+      finite_speed_plan = preflight("finite-speed", "research-speed",
+        finite_research_speed.preflight_prepared, finite_research_speed_provider())
     else
-      finite_speed_plan = finite_research_speed.preflight(event, finite_research_speed_provider())
+      finite_speed_plan = preflight("finite-speed", "research-speed",
+        finite_research_speed.preflight, event, finite_research_speed_provider())
     end
   end
+  local family_credit_plan
   if native_credits then
-    native_credits.preflight_legacy_preference_transition(event, relevant_competing_provider_transition(event))
+    preflight("competing", nil, native_credits.preflight_legacy_preference_transition,
+      event, relevant_competing_provider_transition(event))
     local prepared_source, recipe_transfers
-    if prepared_recipes then
+    if not holds.worker and prepared_recipes then
       prepared_source, recipe_transfers = prepared_recipes.source, prepared_recipes.transfers
-    elseif worker_default_plan and worker_default_plan.from_preparation_mod then
+    elseif not holds.worker and worker_default_plan and worker_default_plan.from_preparation_mod then
       prepared_source = worker_default_plan.checkpoint.native_credit_source
       recipe_transfers = {}
       for _, item in ipairs(worker_default_plan.items or {}) do
@@ -551,12 +618,26 @@ local function on_configuration_changed(event)
         end
       end
     end
-    family_credit_plan = native_credits.preflight_family_transition(event, nil, nil, prepared_source, recipe_transfers)
+    local credit_notices
+    family_credit_plan, credit_notices = preflight("recipes", nil, native_credits.preflight_family_transition,
+      event, nil, nil, prepared_source, recipe_transfers, true)
+    for _, notice in ipairs(credit_notices or {}) do add_migration_notice(entries, notice, nil, "observed") end
   end
-  local module_credit_plan = legacy_module_credits and legacy_module_credits.preflight(event)
-  local cannon_credit_plan = legacy_cannon_credits and legacy_cannon_credits.preflight(event)
-  local gun_credit_plan = native_gun_credits and native_gun_credits.preflight(event)
-  if worker_robot_storage then
+  local module_credit_plan = legacy_module_credits and preflight("modules", nil, legacy_module_credits.preflight, event)
+  local cannon_credit_plan = legacy_cannon_credits and preflight("cannons", nil, legacy_cannon_credits.preflight, event)
+  local gun_credit_plan = native_gun_credits and preflight("guns", nil, native_gun_credits.preflight, event)
+  local cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, family_credit_plan and family_credit_plan.deferred)
+  configuration_holds = holds
+  if holds.worker then
+    if not worker_robot_storage.is_deferred() then
+      local aliases = worker_robot_storage.defer_configuration(worker_baseline)
+      if aliases > 0 then
+        add_migration_notice(entries, {code="worker-unused-alias-retired",
+          message="MIR removed an unused duplicate cargo research option. The public cargo research remains available."},
+          "worker-robots-storage", "applied")
+      end
+    end
+  elseif worker_robot_storage then
     if worker_prepared_default then
       worker_robot_storage.default_owner_apply(worker_default_plan)
     elseif worker_provider_handover then
@@ -574,13 +655,14 @@ local function on_configuration_changed(event)
     end
     lifecycle.apply_worker_storage_split_caps(worker_default_caps)
   end
-  if finite_research_speed then finite_research_speed.apply(finite_speed_plan) end
+  if holds["finite-speed"] then finite_research_speed.defer_configuration()
+  elseif finite_research_speed then finite_research_speed.apply(finite_speed_plan) end
   reconcile_imersite()
-  lifecycle.on_configuration_changed(event, cap_plan)
-  if native_credits then native_credits.on_configuration_changed(event, family_credit_plan) end
-  if competing_productivity then
+  if not holds.caps then lifecycle.on_configuration_changed(event, cap_plan) end
+  if native_credits and not holds.recipes then native_credits.on_configuration_changed(event, family_credit_plan) end
+  if not holds.competing and competing_productivity then
     competing_productivity.on_configuration_changed(event)
-  else
+  elseif not holds.competing then
     discard_absent_competing_productivity_state()
   end
   if scripted_effects then
@@ -599,43 +681,54 @@ local function on_configuration_changed(event)
       end
     end
   end
-  if legacy_module_credits then legacy_module_credits.apply(module_credit_plan) end
-  if legacy_cannon_credits then legacy_cannon_credits.apply(cannon_credit_plan) end
-  if native_gun_credits then native_gun_credits.on_configuration_changed(event, gun_credit_plan) end
+  if legacy_module_credits and not holds.modules then legacy_module_credits.apply(module_credit_plan) end
+  if legacy_cannon_credits and not holds.cannons then legacy_cannon_credits.apply(cannon_credit_plan) end
+  if native_gun_credits and not holds.guns then native_gun_credits.on_configuration_changed(event, gun_credit_plan) end
   library.on_configuration_changed(event)
   reconcile_repair()
   reconcile_translations()
   -- Restore only the separately admitted SE scripted NPC policy, after all
   -- native plans have verified their original zero-contribution frames.
   if se_system_force then
-    local worker_checkpoint_bonus = worker_default_plan and (worker_default_plan.checkpoint or worker_default_plan.addon_preparation)
+    local worker_checkpoint_bonus = not holds.worker and worker_default_plan and (worker_default_plan.checkpoint or worker_default_plan.addon_preparation)
       and worker_default_plan.context
       and worker_default_plan.context.worker_checkpoint_bonus
     if not se_system_force.apply(se_system_force_plan, worker_checkpoint_bonus ~= nil) then se_system_force.observe() end
   elseif target.id == "f200" then
     storage.mir_se_conquest_policy_force = nil
   end
-  if legacy_module_credits then legacy_module_credits.reconcile_configuration() end
+  if legacy_module_credits and not holds.modules then legacy_module_credits.reconcile_configuration() end
   if diagnostics then diagnostics.startup("MIR configuration change") end
-  if prepared_recipes then game.tick_paused = prepared_recipes.was_paused end
+  if prepared_recipes and not holds.worker then game.tick_paused = prepared_recipes.was_paused end
   if family_credit_plan and family_credit_plan.fixed_removal then game.tick_paused = family_credit_plan.fixed_removal.was_paused end
   if continuation_history then continuation_history.apply(continuation_plan) end
+  migration_report.record(entries, holds)
+  load_notices = {}
+  configuration_holds = nil
+  if #entries > 0 then bind_runtime_events(library_events_scheduled) end
 end
 
 local function on_load()
+  load_holds, load_notices = {}, {}
+  local function remember(scope, issue, family)
+    if not migration_outcome.is_deferred(issue) then return end
+    load_holds[scope] = true
+    add_migration_notice(load_notices, issue, family, "held")
+    load_notices[#load_notices].scope = scope
+  end
   if continuation_history then continuation_history.on_load() end
   if worker_robot_storage then
-    worker_robot_storage.on_load(worker_storage_route(), WORKER_EXTERNAL)
-    worker_robot_storage.default_owner_on_load(WORKER_DEFAULT_SPLIT)
+    remember("worker", worker_robot_storage.on_load(worker_storage_route(), WORKER_EXTERNAL), "worker-robots-storage")
+    remember("worker", worker_robot_storage.default_owner_on_load(WORKER_DEFAULT_SPLIT), "worker-robots-storage")
   end
   if finite_research_speed and not (continuation_history
       and continuation_history.is_prepared_family("research-speed")) then
-    finite_research_speed.on_load(finite_research_speed_provider())
+    remember("finite-speed", finite_research_speed.on_load(finite_research_speed_provider()), "research-speed")
   end
-  lifecycle.on_load()
-  if native_credits then native_credits.on_load() end
-  if native_gun_credits then native_gun_credits.on_load() end
-  if competing_productivity then competing_productivity.on_load() end
+  if not migration_held("caps") then remember("caps", lifecycle.on_load()) end
+  if native_credits and not migration_held("recipes") then remember("recipes", native_credits.on_load()) end
+  if native_gun_credits and not migration_held("guns") then remember("guns", native_gun_credits.on_load()) end
+  if competing_productivity and not migration_held("competing") then competing_productivity.on_load() end
   if scripted_effects then scripted_effects.on_load() end
   library.on_load()
   -- No save writes or game access on load. Each joining client reconstructs
@@ -655,6 +748,7 @@ local function on_library_display_changed(event)
 end
 
 local function on_library_player_removed(event)
+  migration_report.on_player_removed(event)
   library.on_player_removed(event)
   reconcile_translations()
 end
@@ -680,6 +774,11 @@ local function on_library_force_changed(event)
 end
 
 local function on_library_player_joined(event)
+  if #load_notices > 0 then
+    migration_report.record(load_notices, load_holds)
+    load_notices = {}
+  end
+  migration_report.on_player_joined(event)
   library.on_player_joined_game(event)
   reconcile_translations()
 end
@@ -704,12 +803,12 @@ local function on_research_finished(event)
     if worker_robot_storage.on_research_event(event, true) or worker_default_changed then bind_runtime_events(library_events_scheduled) end
   end
   local restored_recipe
-  if native_credits then
+  if native_credits and not migration_held("recipes") then
     local rebind, restored = native_credits.on_research_finished(event)
     if rebind then bind_runtime_events(library_events_scheduled) end
     restored_recipe = restored
   end
-  if native_gun_credits and native_gun_credits.on_research_finished(event) then bind_runtime_events(library_events_scheduled) end
+  if native_gun_credits and not migration_held("guns") and native_gun_credits.on_research_finished(event) then bind_runtime_events(library_events_scheduled) end
   if (lifecycle.caps_active() or competing_retirements_active(event.research.name)) and not worker_storage_mutating(event) then
     lifecycle.on_research_finished(event)
     if restored_recipe then lifecycle.on_research_finished({research=restored_recipe}) end
@@ -719,7 +818,7 @@ local function on_research_finished(event)
       lifecycle.on_research_finished({research=event.research.force.technologies["worker-robots-storage-4"]})
     end
   end
-  if competing_productivity then competing_productivity.on_research_finished(event) end
+  if competing_productivity and not migration_held("competing") then competing_productivity.on_research_finished(event) end
   if scripted_effects then scripted_effects.on_research_finished(event) end
   request_library_refresh(event)
 end
@@ -727,46 +826,46 @@ end
 local function on_research_reversed(event)
   if not (event and event.research) or event.research.valid == false then return end
   if lifecycle.caps_active() and not worker_storage_mutating(event) then lifecycle.on_research_reversed(event) end
-  if competing_productivity then competing_productivity.on_research_reversed(event) end
+  if competing_productivity and not migration_held("competing") then competing_productivity.on_research_reversed(event) end
   if scripted_effects then scripted_effects.on_research_reversed(event) end
   request_library_refresh(event)
 end
 
 local function on_technology_effects_reset(event)
-  local native_credit_plan = native_credits and native_credits.preflight_technology_effects_reset(event)
+  local native_credit_plan = native_credits and not migration_held("recipes") and native_credits.preflight_technology_effects_reset(event)
   if not worker_storage_mutating(event) then lifecycle.on_technology_effects_reset(event) end
-  if native_credits then native_credits.on_technology_effects_reset(event, native_credit_plan) end
-  if competing_productivity then competing_productivity.on_technology_effects_reset(event) end
+  if native_credits and not migration_held("recipes") then native_credits.on_technology_effects_reset(event, native_credit_plan) end
+  if competing_productivity and not migration_held("competing") then competing_productivity.on_technology_effects_reset(event) end
   if scripted_effects then scripted_effects.on_technology_effects_reset(event) end
-  if legacy_module_credits then legacy_module_credits.on_technology_effects_reset(event) end
-  if legacy_cannon_credits then legacy_cannon_credits.on_technology_effects_reset(event) end
-  if native_gun_credits then native_gun_credits.on_technology_effects_reset(event) end
+  if legacy_module_credits and not migration_held("modules") then legacy_module_credits.on_technology_effects_reset(event) end
+  if legacy_cannon_credits and not migration_held("cannons") then legacy_cannon_credits.on_technology_effects_reset(event) end
+  if native_gun_credits and not migration_held("guns") then native_gun_credits.on_technology_effects_reset(event) end
   request_library_refresh(event)
 end
 
 local function on_research_started(event)
   if not (event and event.research) or event.research.valid == false then return end
   if worker_robot_storage and worker_robot_storage.on_research_event(event) then bind_runtime_events(library_events_scheduled) end
-  if native_gun_credits then native_gun_credits.on_research_queue_event(event) end
+  if native_gun_credits and not migration_held("guns") then native_gun_credits.on_research_queue_event(event) end
   if lifecycle.caps_active() and not worker_storage_mutating(event) then lifecycle.on_research_started(event) end
-  if competing_productivity then competing_productivity.on_research_started(event) end
+  if competing_productivity and not migration_held("competing") then competing_productivity.on_research_started(event) end
   request_library_refresh(event)
 end
 
 local function on_research_cancelled(event)
   if worker_robot_storage and worker_robot_storage.on_research_event(event) then bind_runtime_events(library_events_scheduled) end
   local restored_recipe
-  if native_credits then
+  if native_credits and not migration_held("recipes") then
     local rebind, restored = native_credits.on_research_cancelled(event)
     if rebind then bind_runtime_events(library_events_scheduled) end
     restored_recipe = restored
   end
-  if native_gun_credits and native_gun_credits.on_research_cancelled(event) then bind_runtime_events(library_events_scheduled) end
+  if native_gun_credits and not migration_held("guns") and native_gun_credits.on_research_cancelled(event) then bind_runtime_events(library_events_scheduled) end
   if (lifecycle.caps_active() or competing_retirements_active()) and not worker_storage_mutating(event) then
     lifecycle.on_research_cancelled(event)
     if restored_recipe then lifecycle.on_research_cancelled({research=restored_recipe}) end
   end
-  if competing_productivity then competing_productivity.on_research_cancelled(event) end
+  if competing_productivity and not migration_held("competing") then competing_productivity.on_research_cancelled(event) end
   request_library_refresh(event)
 end
 
@@ -787,34 +886,34 @@ local function on_tower_planted_seed(event)
 end
 
 local function on_force_created(event)
-  local native_credit_plan = native_credits and native_credits.preflight_force_created(event)
+  local native_credit_plan = native_credits and not migration_held("recipes") and native_credits.preflight_force_created(event)
   if worker_robot_storage then
     worker_robot_storage.on_force_created(event)
     worker_robot_storage.default_owner_on_force_created(event)
   end
   if event and event.force then initialize_imersite(event.force) end
-  if native_credits then native_credits.on_force_created(event, native_credit_plan) end
-  if native_gun_credits then native_gun_credits.on_force_created(event) end
+  if native_credits and not migration_held("recipes") then native_credits.on_force_created(event, native_credit_plan) end
+  if native_gun_credits and not migration_held("guns") then native_gun_credits.on_force_created(event) end
   -- Authored prototype disablement may retain restoration rights even when
   -- all caps are unlimited. Clear those rights at existing force boundaries.
   lifecycle.on_force_created(event)
-  if competing_productivity then competing_productivity.on_force_created(event) end
+  if competing_productivity and not migration_held("competing") then competing_productivity.on_force_created(event) end
   if scripted_effects then scripted_effects.on_force_created(event) end
   bind_runtime_events(library_events_scheduled)
   request_library_refresh(event)
 end
 
 local function on_force_reset(event)
-  local native_credit_plan = native_credits and native_credits.preflight_force_reset(event)
+  local native_credit_plan = native_credits and not migration_held("recipes") and native_credits.preflight_force_reset(event)
   if worker_robot_storage then
     worker_robot_storage.on_force_reset(event)
     worker_robot_storage.default_owner_on_force_reset(event)
   end
   if event and event.force then initialize_imersite(event.force) end
-  if native_credits then native_credits.on_force_reset(event, native_credit_plan) end
-  if native_gun_credits then native_gun_credits.on_force_reset(event) end
+  if native_credits and not migration_held("recipes") then native_credits.on_force_reset(event, native_credit_plan) end
+  if native_gun_credits and not migration_held("guns") then native_gun_credits.on_force_reset(event) end
   lifecycle.on_force_reset(event)
-  if competing_productivity then competing_productivity.on_force_reset(event) end
+  if competing_productivity and not migration_held("competing") then competing_productivity.on_force_reset(event) end
   if scripted_effects then scripted_effects.on_force_reset(event) end
   bind_runtime_events(library_events_scheduled)
   request_library_refresh(event)
@@ -825,7 +924,7 @@ local function on_forces_merging(event)
 end
 
 local function on_forces_merged(event)
-  local native_credit_plan = native_credits and native_credits.preflight_forces_merged(event)
+  local native_credit_plan = native_credits and not migration_held("recipes") and native_credits.preflight_forces_merged(event)
   local worker_merge_unqualified = false
   if worker_robot_storage then
     worker_robot_storage.on_forces_merged(event)
@@ -835,7 +934,7 @@ local function on_forces_merged(event)
       log("MIR worker storage: mixed native merge work retained without worker-cargo cap reconciliation; this draft case is unqualified")
     end
   end
-  if native_credits then native_credits.on_forces_merged(event, native_credit_plan) end
+  if native_credits and not migration_held("recipes") then native_credits.on_forces_merged(event, native_credit_plan) end
   if imersite and event and event.destination then
     local state = imersite_state()
     if state then
@@ -846,13 +945,13 @@ local function on_forces_merged(event)
     reconcile_imersite(event.destination)
   end
   lifecycle.on_forces_merged(event, worker_merge_unqualified and "worker-robots-storage" or nil)
-  if native_gun_credits then native_gun_credits.on_forces_merged(event) end
-  if competing_productivity then competing_productivity.on_forces_merged(event) end
+  if native_gun_credits and not migration_held("guns") then native_gun_credits.on_forces_merged(event) end
+  if competing_productivity and not migration_held("competing") then competing_productivity.on_forces_merged(event) end
   if scripted_effects then scripted_effects.on_forces_merged(event) end
-  if legacy_module_credits and event and event.destination then
+  if legacy_module_credits and not migration_held("modules") and event and event.destination then
     legacy_module_credits.on_technology_effects_reset({force=event.destination})
   end
-  if legacy_cannon_credits and event and event.destination then
+  if legacy_cannon_credits and not migration_held("cannons") and event and event.destination then
     legacy_cannon_credits.on_technology_effects_reset({force=event.destination})
   end
   bind_runtime_events(library_events_scheduled)
@@ -862,34 +961,37 @@ end
 local function on_research_queued(event)
   if not (event and event.research) or event.research.valid == false then return end
   if worker_robot_storage and worker_robot_storage.on_research_event(event) then bind_runtime_events(library_events_scheduled) end
-  if native_gun_credits then native_gun_credits.on_research_queue_event(event) end
+  if native_gun_credits and not migration_held("guns") then native_gun_credits.on_research_queue_event(event) end
   if DISCOVERY_TREE then
     if lifecycle.caps_active() and not worker_storage_mutating(event) then lifecycle.on_discovery_tree_queue_changed(event) end
-    if competing_productivity and competing_productivity.active() then competing_productivity.on_discovery_tree_queue_changed(event) end
+    if competing_productivity and not migration_held("competing") and competing_productivity.active() then competing_productivity.on_discovery_tree_queue_changed(event) end
   end
   request_library_refresh(event)
 end
 
 local function on_discovery_setting_changed(event)
   if lifecycle.caps_active() then lifecycle.on_discovery_tree_changed(event) end
-  if competing_productivity and competing_productivity.active() then competing_productivity.on_discovery_tree_changed(event) end
+  if competing_productivity and not migration_held("competing") and competing_productivity.active() then competing_productivity.on_discovery_tree_changed(event) end
   request_library_refresh(event)
 end
 
 -- Gameplay callbacks reuse the last known Library subscription.
 bind_runtime_events = function(library_open)
-  local credit_pending = native_credits and native_credits.needs_research_events() or false
-  local gun_credit_pending = native_gun_credits and native_gun_credits.needs_research_events() or false
+  local credit_pending = native_credits and not migration_held("recipes") and native_credits.needs_research_events() or false
+  local gun_credit_pending = native_gun_credits and not migration_held("guns") and native_gun_credits.needs_research_events() or false
   credit_pending = credit_pending or gun_credit_pending
   local worker_pending = worker_robot_storage and worker_robot_storage.needs_research_events() or false
   local worker_completion_tick = worker_robot_storage
     and (worker_robot_storage.default_owner_completion_pending_tick() or worker_robot_storage.prepared_queue_pending()) or nil
   credit_pending = credit_pending or worker_pending
   local library_subscription_changed = library_events_scheduled ~= library_open
-  if not library_subscription_changed and credit_events_scheduled == credit_pending
+  local report_open = migration_report.available()
+  local report_subscription_changed = report_events_scheduled ~= report_open
+  if not library_subscription_changed and not report_subscription_changed and credit_events_scheduled == credit_pending
       and gun_credit_events_scheduled == gun_credit_pending
       and worker_events_scheduled == worker_pending and worker_completion_tick_scheduled == worker_completion_tick then return end
   library_events_scheduled = library_open
+  report_events_scheduled = report_open
   credit_events_scheduled = credit_pending
   gun_credit_events_scheduled = gun_credit_pending
   worker_events_scheduled = worker_pending
@@ -899,7 +1001,7 @@ bind_runtime_events = function(library_open)
   if library_subscription_changed then
     for _, name in ipairs{
       "on_gui_text_changed", "on_gui_selected_tab_changed", "on_gui_selection_state_changed",
-      "on_gui_checked_state_changed", "on_gui_click", "on_gui_location_changed", "on_gui_closed",
+      "on_gui_checked_state_changed", "on_gui_location_changed", "on_gui_closed",
     } do
       local id = events[name]
       if id then
@@ -911,7 +1013,15 @@ bind_runtime_events = function(library_open)
       end
     end
   end
-  local competing_active = competing_productivity and competing_productivity.active()
+  if events.on_gui_click and (library_subscription_changed or report_subscription_changed) then
+    script.on_event(events.on_gui_click, (library_open or report_open) and function(event)
+      if report_open and migration_report.on_gui_click(event) then return end
+      if not library_open or not library.has_library_gui_name(event) then return end
+      library.on_gui_click(event)
+      reconcile_translations()
+    end or nil)
+  end
+  local competing_active = competing_productivity and not migration_held("competing") and competing_productivity.active()
   local retirements_active = competing_retirements_active()
   local force_lifecycle_active = lifecycle.caps_active()
     or retirements_active
@@ -979,6 +1089,7 @@ end
 
 function M.register()
   library.set_cap_provider(lifecycle.cap_limits)
+  if lifecycle.set_migration_protection then lifecycle.set_migration_protection(cap_migration_protection) end
   if DISCOVERY_TREE then library.set_discovery_visibility_provider(lifecycle.discovery_visibility) end
 
   register_interface(API_INTERFACE, {
@@ -992,6 +1103,7 @@ function M.register()
     validate_string = settings_profile.validate_string
   }, "Settings profile")
   add_command()
+  migration_report.register_command()
 
   if script and type(script.on_init) == "function" then script.on_init(on_init) end
   if script and type(script.on_configuration_changed) == "function" then
@@ -1003,6 +1115,7 @@ function M.register()
   schedule_repair(false)
   schedule_translations(false)
   library_events_scheduled = nil
+  report_events_scheduled = nil
   credit_events_scheduled = nil
   gun_credit_events_scheduled = nil
   worker_events_scheduled = nil

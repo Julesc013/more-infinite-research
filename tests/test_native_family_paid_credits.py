@@ -1611,7 +1611,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       no_foreign_write(force)
                     ''')
 
-    def test_published_f200_base_direct_reader_refuses_unproven_inputs_before_writes(self):
+    def test_unproven_f200_base_direct_route_never_applies_historical_credit(self):
         opponents=("startup", "unknown-startup", "unchanged-provider", "removed-provider", "observer",
                    "unknown-origin", "wrong-family", "wrong-active-engine", "engine-change",
                    "inconsistent-engine-event", "private-main", "incomplete-old-mask")
@@ -1648,27 +1648,40 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       if opponent=="engine-change" then changes.base={old_version="2.0.76",new_version="2.0.77"} end
                       if opponent=="inconsistent-engine-event" then changes.base={old_version="2.0.78",new_version="2.0.78"} end
                       if opponent=="incomplete-old-mask" then GROUPS.research_plastic=nil end
+                      local installed_script=script
                       reload_credits(BASE_ACTIVE,"f200")
+                      if full_bootstrap then installed_script.active_mods=script.active_mods;script=installed_script end
                       local fresh=make_collected_force(1,1,{},false)
                       local force=make_collected_force(2,8,published_base_mask,opponent=="private-main")
                       local main=force.technologies["recipe-prod-research_steel-1"]
                       main.saved_progress=.27;force.research_queue={main,force.technologies.foreign}
                       force.current_research=main;local queue=force.research_queue
+                      local event={mod_startup_settings_changed=changed,mod_changes=changes}
                       local callback=full_bootstrap and handlers.configuration or native_credits.on_configuration_changed
-                      local ok,message=pcall(callback,{mod_startup_settings_changed=changed,mod_changes=changes})
-                      assert(not ok and tostring(message):find("native family",1,true),"unproven F200 direct mask admitted")
-                      assert(next(storage)==nil,"refusal wrote MIR storage")
+                      local ok,message=pcall(callback,event)
+                      if full_bootstrap then
+                        assert(ok,message)
+                        local current=storage.mir_native_credits
+                        local unresolved = opponent=="private-main" or opponent=="incomplete-old-mask"
+                        if unresolved then
+                          assert(current.deferred[force.index] and current.forces[force.index]==nil)
+                        else
+                          local family = "research_steel"
+                          assert(current.families[force.index][family].current_only)
+                          assert(record(force,family,"new-unpaid-steel").offset==0)
+                          close(own_contribution(force,family,"new-unpaid-steel"),.7)
+                        end
+                        assert(lifecycle_calls.configuration==event and library_calls.configuration==event)
+                      else
+                        assert(not ok and tostring(message):find("native family",1,true),"unproven F200 direct mask admitted")
+                        assert(next(storage)==nil,"refusal wrote MIR storage")
+                      end
                       for _,f in ipairs({fresh,force}) do
                         for _,state in pairs(f._states) do assert(state.writes.level==0 and state.writes.enabled==0) end
                         no_foreign_write(f)
                       end
                       assert(force.research_queue==queue and force.current_research==main
                         and main.saved_progress==.27 and force.research_progress==.42)
-                      if full_bootstrap then
-                        assert(lifecycle_calls.configuration==nil and library_calls.configuration==nil
-                          and module_credit_calls.preflight==nil and cannon_credit_calls.preflight==nil
-                          and scripted_calls.configuration==nil,"bootstrap mutated before refusal")
-                      end
                     ''')
 
     def test_published_m4_base_same_engine_and_exact_hop_preserve_only_old_paid_mask(self):
@@ -1830,7 +1843,7 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                       no_foreign_write(force)
                     ''')
 
-    def test_published_m4_base_hop_refuses_unproven_inputs_before_all_mir_writes(self):
+    def test_unproven_published_m4_base_hop_never_applies_historical_credit(self):
         opponents = ("invalid-startup", "unknown-startup", "added-provider", "unchanged-provider", "removed-provider",
                      "observer", "unknown-origin", "wrong-destination", "wrong-current-version", "missing-engine",
                      "other-source-patch", "older-destination-patch", "noncanonical-destination-patch", "future-engine",
@@ -1890,23 +1903,44 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                         changes.base.old_version="2.0.77";changes.base.new_version="2.0.77"
                       end
                       if opponent=="incomplete-old-mask" then GROUPS.research_plastic=nil end
+                      local installed_script=script
                       reload_credits(BASE_ACTIVE,"f210")
+                      if full_bootstrap then installed_script.active_mods=script.active_mods;script=installed_script end
                       local fresh=make_collected_force(1,1,{},false)
                       local force=make_collected_force(2,8,published_base_mask,opponent=="private-main")
                       local event={mod_startup_settings_changed=changed,mod_changes=changes}
                       local callback=full_bootstrap and handlers.configuration or native_credits.on_configuration_changed
                       local ok,message=pcall(callback,event)
-                      assert(not ok and tostring(message):find("native family",1,true),"unproven hop admitted: "..opponent)
-                      assert(next(storage)==nil,"refusal wrote MIR storage")
+                      if full_bootstrap then
+                        assert(ok,message or opponent)
+                        local later_force=storage.mir_native_credits
+                        local unresolved = opponent=="private-main" or opponent=="incomplete-old-mask"
+                        local expected = unresolved and "recipe-credit-unresolved" or "recipe-current-baseline"
+                        local reported = false
+                        for _, notice in ipairs(storage.mir_migration_report.entries) do
+                          if notice.force_index==force.index and notice.code==expected then
+                            assert(notice.disposition==(unresolved and "held" or "observed"))
+                            reported = true
+                          end
+                        end
+                        assert(reported,opponent)
+                        if unresolved then
+                          assert(not later_force.forces[force.index] and later_force.deferred[force.index])
+                        else
+                          local family = "research_steel"
+                          assert(later_force.families[force.index][family].current_only)
+                          assert(record(force,family,"new-unpaid-steel").offset==0)
+                          close(own_contribution(force,family,"new-unpaid-steel"),.7)
+                        end
+                        assert(lifecycle_calls.configuration==event and library_calls.configuration==event)
+                      else
+                        assert(not ok and tostring(message):find("native family",1,true),"unproven hop admitted: "..opponent)
+                        assert(next(storage)==nil,"refusal wrote MIR storage")
+                      end
                       for _,f in ipairs({fresh,force}) do
                         for _,state in pairs(f._states) do assert(state.writes.level==0 and state.writes.enabled==0,
                           "refusal mutated native state") end
                         no_foreign_write(f)
-                      end
-                      if full_bootstrap then
-                        assert(lifecycle_calls.configuration==nil and library_calls.configuration==nil
-                          and module_credit_calls.preflight==nil and cannon_credit_calls.preflight==nil
-                          and scripted_calls.configuration==nil,"bootstrap wrote before real credit refusal")
                       end
                     ''')
 
@@ -2058,6 +2092,133 @@ class NativeFamilyPaidCreditsTests(unittest.TestCase):
                   assert(record(force,lds,cast).offset==(paid_casting and 0 or -15))
                   no_foreign_write(force)
                 ''')
+
+    def test_direct_public_recipe_baseline_retains_native_levels_and_both_signed_carriers(self):
+        for cast_current, signed in ((True, False), (True, True), (False, True)):
+            with self.subTest(cast_current=cast_current, signed=signed):
+                self.setUp()
+                self._prepared_se_credit_world()
+                self.lua.globals().cast_current = cast_current
+                self.lua.globals().signed = signed
+                self.lua.execute(r'''
+                  local lds, cast = "research_low_density_structure", "casting-low-density-structure"
+                  local plain, processing = "low-density-structure", "research_processing_unit"
+                  local id = "recipe-prod-"..lds.."-1"
+                  local mask = {[key(lds,plain)]=true,[key(lds,cast)]=cast_current,
+                    [key(processing,"se-processing-unit-holmium")]=true}
+                  set_mask(force,mask,false)
+                  local positive, negative = "mir-credit-pos", "mir-credit-neg"
+                  for _, row in ipairs(native_credit_definitions.collected_descriptors(GROUPS)) do
+                    if row.recipe == cast then positive, negative = row.positive_id, row.negative_id end
+                  end
+                  local main = force.technologies[id]
+                  local carrier_pos, carrier_neg = force.technologies[positive], force.technologies[negative]
+                  local positive_level, negative_level = signed and 3 or 1, signed and 4 or 1
+                  local offset = positive_level - negative_level
+                  advance(force,positive,positive_level,false)
+                  advance(force,negative,negative_level,false)
+                  local queue = {main,force.technologies.foreign,main}
+                  force.research_queue, force.current_research, force.research_progress = queue,main,.25
+                  main.saved_progress = .17
+                  if not signed then
+                    queue = {force.technologies.foreign}
+                    force.research_queue, force.current_research = queue,queue[1]
+                  end
+                  event.mod_startup_settings_changed = true
+                  local plan, notices = native_credits.preflight_family_transition(event,nil,nil,nil,nil,true)
+                  assert(next(storage)==nil and #plan==1 and #notices==2)
+                  for _, notice in ipairs(notices) do
+                    assert(notice.code=="recipe-current-baseline" and notice.force_index==force.index)
+                  end
+                  native_credits.on_configuration_changed(event,plan)
+                  local histories=storage.mir_native_credits.families[force.index]
+                  assert(histories[lds].current_only and histories[lds].recipes[plain] and histories[lds].recipes[cast])
+                  assert(main.level==16 and main.saved_progress==.17 and force.research_progress==.25)
+                  assert(force.research_queue==queue and force.current_research==queue[1])
+                  assert(not signed or queue[3]==main)
+                  assert(carrier_pos.level==positive_level and carrier_neg.level==negative_level)
+                  assert(record(force,lds,cast).offset==offset)
+                  close(own_contribution(force,lds,plain),1.5)
+                  close(own_contribution(force,lds,cast),(cast_current and 1.5 or 0) + .1*offset)
+                  for _, state in pairs(force._states) do assert(state.writes.level==0 and state.writes.enabled==0) end
+                  local exact_event={mod_startup_settings_changed=false,mod_changes=event.mod_changes}
+                  local exact, reason=pcall(native_credits.preflight_family_transition,exact_event,nil,nil,prepared)
+                  assert(not exact and tostring(reason):find("requires earlier exact recipe history",1,true),reason)
+
+                  reload_credits(script.active_mods,"f200",nil,"5.0.20031")
+                  native_credits.on_load()
+                  assert(not native_credits.needs_research_events())
+                  advance(force,id,17,false)
+                  native_credits.on_research_finished({research=main,by_script=false})
+                  local followup={mod_startup_settings_changed=false,
+                    mod_changes={["mir-fixture-unrelated"]={old_version="0.1.0",new_version="0.1.1"}}}
+                  local later, later_notices = native_credits.preflight_family_transition(followup,nil,nil,nil,nil,true)
+                  assert(#later_notices==0 and next(later.deferred)==nil)
+                  native_credits.on_configuration_changed(followup,later)
+                  close(own_contribution(force,lds,plain),1.6)
+                  close(own_contribution(force,lds,cast),(cast_current and 1.6 or 0) + .1*offset)
+                  assert(carrier_pos.level==positive_level and carrier_neg.level==negative_level)
+                  local merge={destination=force,source_index=2}
+                  native_credits.on_forces_merged(merge,native_credits.preflight_forces_merged(merge))
+                  assert(storage.mir_native_credits.families[force.index][lds].current_only)
+                  assert(carrier_pos.level==positive_level and carrier_neg.level==negative_level)
+                  no_foreign_write(force)
+                ''')
+
+    def test_playable_recipe_ledger_hold_keeps_a_later_force_out_of_writes_and_events(self):
+        self._prepared_se_credit_world()
+        self.lua.execute(r'''
+          local lds, cast = "research_low_density_structure", "casting-low-density-structure"
+          local id = "recipe-prod-"..lds.."-1"
+          local last=make_collected_force(3,16,{[key(lds,cast)]=true},true)
+          local unrelated=make_collected_force(2,1,{[key(lds,cast)]=true},false)
+          local bad={["invalid\0key"]={included=true,offset=.25}}
+          storage.mir_native_credits={schema=1,forces={[3]=bad}}
+          local late_main=last.technologies[id]
+          late_main.saved_progress=.28
+          last.research_queue={late_main}
+          last.current_research, last.research_progress=late_main,.32
+
+          local plan, notices=native_credits.preflight_family_transition(event,nil,nil,nil,nil,true)
+          assert(#plan==2 and #notices==3 and plan.deferred[3]==true)
+          assert(storage.mir_native_credits.deferred==nil)
+          native_credits.on_configuration_changed(event,plan)
+          assert(storage.mir_native_credits.deferred[3]==true and storage.mir_native_credits.forces[3]==bad)
+          close(own_contribution(force,lds,cast),1.5)
+          assert(record(unrelated,lds,cast).included)
+
+          -- A different force still has known private work and activates
+          -- the shared native completion and cancellation subscriptions.
+          local queued=unrelated.technologies[id]
+          unrelated.research_queue, unrelated.current_research, unrelated.research_progress = {queued},queued,.25
+          set_mask(unrelated,{},true)
+          local later,later_notices=native_credits.preflight_family_transition({},nil,nil,nil,nil,true)
+          assert(#later==2 and #later_notices==1 and later.deferred[3])
+          native_credits.on_configuration_changed({},later)
+
+          reload_credits(script.active_mods,"f200",nil,"5.0.20031")
+          native_credits.on_load()
+          assert(native_credits.needs_research_events())
+          advance(last,id,17,false)
+          native_credits.on_research_finished({research=late_main,by_script=false})
+          native_credits.on_research_cancelled({force=last,research={[id]=1}})
+          native_credits.on_technology_effects_reset({force=last})
+          native_credits.on_force_reset({force=last})
+          advance(unrelated,id,2,false)
+          native_credits.on_research_finished({research=queued,by_script=false})
+          close(own_contribution(unrelated,lds,cast),.1)
+          local merge={destination=last,source_index=unrelated.index}
+          game.forces[unrelated.index]=nil
+          native_credits.on_forces_merged(merge,native_credits.preflight_forces_merged(merge))
+          assert(storage.mir_native_credits.forces[unrelated.index]==nil)
+          assert(storage.mir_native_credits.forces[3]==bad and last.research_progress==.32 and late_main.saved_progress==.28)
+          for _, state in pairs(last._states) do assert(state.writes.level==0 and state.writes.enabled==0) end
+          local later,later_notices=native_credits.preflight_family_transition({},nil,nil,nil,nil,true)
+          assert(#later==1 and #later_notices==1 and later.deferred[3])
+          native_credits.on_configuration_changed({},later)
+          close(own_contribution(force,lds,cast),1.5)
+          no_foreign_write(force)
+        ''')
 
     def test_changed_py_coal_provider_does_not_bypass_unfinished_recipe_history(self):
         for version in ("3.0.43", None):

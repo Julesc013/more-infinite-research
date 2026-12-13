@@ -48,17 +48,26 @@ function M.apply()
   -- not replace the independently qualified F100 -> F110 laser migration.
   if (target.id == "f100" or target.id == "f110") and script ~= nil then
     local history = require("runtime.native_continuation_history")
+    local report = require("runtime.migration_report")
     if type(script.on_init) == "function" then
       script.on_init(function() history.reduced_on_init(target.id) end)
     end
     if type(script.on_configuration_changed) == "function" then
       script.on_configuration_changed(function(event)
-        local plan = history.reduced_preflight(event, target.id)
+        local plan = history.reduced_preflight(event, target.id, true)
         history.apply(plan)
+        if plan and plan.notice then report.record({plan.notice}, {}) end
       end)
     end
     if type(script.on_load) == "function" then script.on_load(history.on_load) end
     add_recovery_command(history)
+    report.register_command()
+    local events = defines and defines.events or {}
+    if type(script.on_event) == "function" then
+      if events.on_player_joined_game then script.on_event(events.on_player_joined_game, report.on_player_joined) end
+      if events.on_gui_click then script.on_event(events.on_gui_click, report.on_gui_click) end
+      if events.on_player_removed then script.on_event(events.on_player_removed, report.on_player_removed) end
+    end
   end
 end
 

@@ -358,6 +358,26 @@ class FiniteResearchSpeedFixtureTests(unittest.TestCase):
         self.assertEqual(old.pop("version"), "0.1.0")
         self.assertEqual(old, changed)
 
+    def test_cold_provider_disagreement_preserves_history_without_authorizing_cap_writes(self):
+        self.lua.execute(r'''
+          package.path=player_root.."/?.lua;"..player_root.."/?/init.lua"
+          storage={};game=setmetatable({},{__index=function()error("cold load touched game")end})
+          local guard=require("runtime.finite_research_speed")
+          local outcome=require("runtime.migration_outcome")
+          guard.on_init("old-provider")
+          local saved=storage.mir_finite_research_speed
+          guard.on_load("replacement")
+          assert(guard.is_deferred() and storage.mir_finite_research_speed==saved
+            and storage.mir_finite_research_speed_deferred==nil)
+          local result=outcome.read(guard.preflight,{},"replacement")
+          assert(outcome.is_deferred(result) and result.family=="research-speed")
+          assert(not pcall(guard.preflight,{},"replacement"))
+          guard.defer_configuration()
+          guard.on_load("old-provider")
+          assert(guard.is_deferred() and storage.mir_finite_research_speed==saved)
+          assert(not pcall(guard.preflight_prepared,"old-provider"))
+        ''')
+
     def test_actual_source_proof_refuses_isolated_first_entry_input_changes(self):
         evidence = json.loads((FIXTURE / "control-settings/provenance.json").read_bytes())
         self.lua.globals().actual_row = self.lua.table_from(evidence["actual_managed_eight"], recursive=True)

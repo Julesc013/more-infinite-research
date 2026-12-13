@@ -217,7 +217,7 @@ class BootstrapTests(unittest.TestCase):
                     and credit_calls.on_init==nil and credit_calls.on_configuration_changed==nil
                     and library_calls.init==nil and library_calls.configuration==nil
                     and scripted_calls.init==nil and scripted_calls.configuration==nil
-                    and #configuration_order==0,
+                    and next(storage)==nil,
                     "cap admission ran after another reconciler wrote")
                 ''')
 
@@ -767,7 +767,7 @@ class BootstrapTests(unittest.TestCase):
                   assert(lifecycle_calls.configuration~=nil and library_calls.configuration~=nil)
                 ''')
 
-    def test_legacy_space_exploration_refusal_precedes_configuration_writes(self):
+    def test_legacy_space_exploration_loads_with_unknown_route_terms(self):
         self.lua.execute(r'''
           install_modules(true,true,true,true)
           package.preload["platform.target"]=function()return {id="f200",recipe_productivity=true}end
@@ -796,13 +796,14 @@ class BootstrapTests(unittest.TestCase):
           script.on_nth_tick=function()registrations=registrations+1 end
           local event={mod_startup_settings_changed=true,mod_changes={[mir]={old_version="4.7.20002",new_version="5.0.20062"}}}
           local ok,message=pcall(handlers.configuration,event)
-          assert(not ok and message:find("predicate=startup-terms-unverified",1,true),tostring(message))
-          assert(event.mod_startup_settings_changed==true and next(storage)==nil)
-          assert(#configuration_order==0 and next(credit_calls)==nil and registrations==0
-            and lifecycle_calls.configuration==nil and library_calls.configuration==nil)
+          assert(ok,tostring(message))
+          local history=storage[require("runtime.native_continuation_history").key]
+          assert(event.mod_startup_settings_changed==true and history.historical_unknown["research-speed"]==true)
+          assert(lifecycle_calls.configuration==event and library_calls.configuration==event)
+          assert(storage.mir_migration_report.entries[1].code=="continuation-startup-terms-unverified")
         ''')
 
-    def test_real_same_engine_unknown_paid_mask_refuses_before_configuration_writes(self):
+    def test_real_same_engine_unknown_paid_mask_keeps_current_research(self):
         import test_native_family_paid_credits as paid_fixture
         for opponent in ("mir-fixture-observer", "ExpandedProductivityResearch", "space-age"):
             with self.subTest(opponent=opponent):
@@ -821,11 +822,24 @@ class BootstrapTests(unittest.TestCase):
                   local registrations=0
                   script.on_event=function()registrations=registrations+1 end
                   script.on_nth_tick=function()registrations=registrations+1 end
-                  assert_unknown_mask_refuses(handlers.configuration)
-                  assert(lifecycle_calls.configuration==nil and library_calls.configuration==nil
-                    and module_credit_calls.preflight==nil and cannon_credit_calls.preflight==nil
-                    and scripted_calls.configuration==nil and registrations==0,
-                    "bootstrap wrote cap/force/control state before real credit refusal")
+                  local fresh=make_collected_force(1,1,{},false)
+                  local force=make_collected_force(2,8,published_base_mask,false)
+                  local main=force.technologies["recipe-prod-research_steel-1"]
+                  main.saved_progress=.27;force.research_queue={main,force.technologies.foreign}
+                  force.current_research=main;local queue=force.research_queue
+                  handlers.configuration(same_engine_event)
+                  assert(lifecycle_calls.configuration==same_engine_event and library_calls.configuration==same_engine_event)
+                  local noticed=false
+                  for _, entry in ipairs(storage.mir_migration_report.entries) do
+                    if entry.code=="recipe-current-baseline" and entry.force_index==force.index then noticed=true end
+                  end
+                  assert(noticed,"missing uncertain recipe history warning")
+                  for _,f in ipairs({fresh,force}) do
+                    for _,state in pairs(f._states) do assert(state.writes.level==0 and state.writes.enabled==0) end
+                    no_foreign_write(f)
+                  end
+                  assert(force.research_queue==queue and force.current_research==main
+                    and main.saved_progress==.27 and force.research_progress==.42)
                 ''')
 
     def test_paid_mask_bootstrap_does_not_select_paid_testcase_setup(self):
@@ -840,7 +854,7 @@ class BootstrapTests(unittest.TestCase):
 
         paid_fixture.NativeFamilyPaidCreditsTests.setUp = forbidden_setup
         try:
-            self.test_real_same_engine_unknown_paid_mask_refuses_before_configuration_writes()
+            self.test_real_same_engine_unknown_paid_mask_keeps_current_research()
         finally:
             paid_fixture.NativeFamilyPaidCreditsTests.setUp = original_setup
             if original_runtime is missing_runtime:
