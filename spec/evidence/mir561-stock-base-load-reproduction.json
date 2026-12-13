@@ -524,7 +524,13 @@
     "location": "build/qualification/mir561-candidate-r04/delivery",
     "receipt": "build/qualification/mir561-candidate-r04/candidate-local-readback.json",
     "verified_files": 21,
-    "scope": "Corrected private candidate delivery"
+    "scope": "Corrected private candidate delivery",
+    "receipt_sha256": "B69463ABB28913E33C36CFAD9186583632E647CA92C9224EE9ACBB354C4798FB",
+    "inventory_sha256": "370862BFD310A93EFAD2E3DAD908624A729A163A0636F6E6448D2D5E02C48EB5",
+    "verified_bytes": 11937620,
+    "zip_files": 17,
+    "checksum_files": 2,
+    "matching_release_texts": 2
   },
   "correction": {
     "cause": "Factorio restricts require to control.lua parsing. The earlier candidate first imported the display helper while refusing a load in on_configuration_changed.",
