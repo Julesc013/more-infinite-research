@@ -843,6 +843,25 @@ local function published_f210_patch_from_62(version)
   return patch ~= nil and tonumber(patch) >= 62
 end
 
+local function matches_stock_59_terms(snapshot)
+  local expected = stock_base_21059_contract.snapshot()
+  for name, term in pairs(expected.terms) do
+    local observed = snapshot.terms[name]
+    if observed == nil or #observed.ingredients ~= #term.ingredients then return false end
+    -- The old witness sorted science by name. Compare pack identities and
+    -- amounts in the live order while keeping the saved snapshot intact.
+    local by_name, ordered = {}, {}
+    for _, ingredient in ipairs(term.ingredients) do by_name[ingredient.name] = ingredient end
+    for index, ingredient in ipairs(observed.ingredients) do
+      local recorded = by_name[ingredient.name]
+      if recorded == nil then return false end
+      ordered[index] = recorded
+    end
+    term.ingredients = ordered
+  end
+  return equal(snapshot, expected)
+end
+
 -- This Base-only source has no saved marker. It can be adopted only when the
 -- whole live continuation surface still equals the sealed 5.0.59 observation.
 -- The version range avoids tying that proof to one destination patch while
@@ -861,7 +880,7 @@ local function stock_59_base_patch(event, snapshot)
   local technology_migrations = event.migrations and event.migrations.technology
   if technology_migrations ~= nil
       and (type(technology_migrations) ~= "table" or next(technology_migrations) ~= nil) then return false end
-  return equal(snapshot, stock_base_21059_contract.snapshot())
+  return matches_stock_59_terms(snapshot)
 end
 
 local function admit_known_historical_route(event, snapshot)

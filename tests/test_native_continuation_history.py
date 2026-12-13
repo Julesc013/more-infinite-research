@@ -552,6 +552,19 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           assert(plan.kind=="adopt" and storage[history.key]==nil)
         ''')
 
+    def test_stock_base_patch_matches_science_by_identity_and_keeps_live_order(self):
+        self.lua.execute(r'''
+          local event=stock_base_patch_event()
+          local science=prototypes.technology["braking-force-1"].research_unit_ingredients
+          assert(science[2].name=="chemical-science-pack" and science[3].name=="logistic-science-pack")
+          science[2],science[3]=science[3],science[2]
+          local plan=history.preflight(event,routes,creators)
+          assert(plan.kind=="adopt" and storage[history.key]==nil)
+          assert(plan.snapshot.terms["braking-force-1"].ingredients[2].name=="logistic-science-pack")
+          history.apply(plan)
+          assert(history.preflight({mod_startup_settings_changed=false,mod_changes={}},routes,creators)==nil)
+        ''')
+
     def test_stock_base_patch_refuses_other_history_and_prototype_migrations(self):
         for opposing_case in (
             'script.active_mods["external-mod"]="1.0.0"',
@@ -570,6 +583,7 @@ class NativeContinuationHistoryTests(unittest.TestCase):
             'prototypes.technology["braking-force-5"].research_unit_count=451',
             'prototypes.technology["laser-shooting-speed-8"].research_unit_count_formula="1025.15625*1.5^(L-7)"',
             'prototypes.technology["research-speed-6"].research_unit_ingredients[1].amount=2',
+            'prototypes.technology["braking-force-1"].research_unit_ingredients[2].name="military-science-pack"',
             'prototypes.technology["weapon-shooting-speed-6"].effects[3].modifier=1.6',
             'prototypes.technology["weapon-shooting-speed-7"].prerequisites.unexpected={name="unexpected"}',
             'prototypes.technology["inserter-capacity-bonus-8"].hidden=true',
@@ -600,6 +614,28 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           end
           refuses(configured(old,true),routes,"startup_changed=true, marker=absent, predicate=startup-terms-unverified")
           refuses(configured(old,false),shifted_weapon(),"startup_changed=false, marker=absent, predicate=unrecognized-route/weapon-shooting-speed")
+        ''')
+
+    def test_space_exploration_recovery_retains_the_bridge_setting_declaration(self):
+        self.lua.execute(r'''
+          require("platform.target").id="f200"
+          mods={base="2.0.77",["space-exploration"]="0.7.57",["more-infinite-research"]="5.0.20062"}
+          local observed
+          data={extend=function(_,rows)
+            for _,entry in ipairs(rows) do
+              if entry.name=="mir-max-level-worker-robots-speed" then
+                assert(observed==nil,"worker speed cap declared twice")
+                observed=entry
+              end
+            end
+          end}
+          dofile(player_root.."/settings.lua")
+          -- The published 5.0.20059 handoff already has this declaration.
+          -- An order-only change is sufficient to spoil first adoption.
+          assert(observed and observed.setting_type=="startup" and observed.type=="int-setting")
+          assert(observed.minimum_value==0 and observed.maximum_value==2147483647 and observed.default_value==0)
+          assert(observed.order=="b-050-worker-robot-speed-base-worker-robots-speed-4",
+            "requalify the legacy Space Exploration handoff after changing this startup order")
         ''')
 
     def test_first_install_is_not_authority_for_simultaneous_provider_change(self):
