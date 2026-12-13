@@ -20,9 +20,9 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 Use the [release cadence](development.md#daily-release-cadence), one coordinator, one active native assignment and at most one pending. At the 18:00 Australia/Sydney checkpoint (and the named next decision), record the open gate, owner, smallest decisive action and its verified outcome. A separately qualified patch can ship while independent maintenance or extension work continues.
 
-**Latest public stable is [5.0.60](progress.md#published-5060-final-planned-stable), published at 05:12:26 AEDT on 13 December 2026.** GitHub delivery and all 21 local files are verified. #446 was closed as completed. The five inactive original reports retain their individual missing-input dispositions and may resume if new evidence arrives. Preserve the earlier 5.0.58 and 5.0.59 release evidence.
+**Latest public stable is [5.0.61](progress.md#published-5061-save-load-maintenance), published at 22:48:41 AEDT on 13 December 2026.** GitHub delivery and all 21 local files are verified. #446 was closed as completed. The five inactive original reports retain their individual missing-input dispositions and may resume if new evidence arrives.
 
-**The [5.0.61 save-load candidate](progress.md#5061-save-load-maintenance) has passed the protected upgrade and routine four-engine qualification.** Finish checked release delivery when authorized. Use the latest actual public stable as the 5.1 baseline.
+**Complete the 5.0.62 save recovery before starting 5.1.** Use the [recorded incident and qualification evidence](progress.md#5062-space-exploration-save-recovery). Start with the protected 4.7.20002 native save. Verify the one-command route and exact 5.0.20051 resume, opposing casting histories, old-price payments and cold reloads. Confirm the paid Base-only engine update and provider-removal refusal, then the four published 5.0.61 origins. Freeze and verify the delivery files against checked `dev`, retain adverse outcomes, and obtain the maintainer's publication decision.
 
 ### Post-stable work queue
 
