@@ -1,17 +1,16 @@
-MIR 5.0.61
+MIR 5.0.62
 Channel: GitHub stable release.
 
-MIR 5.0.61 fixes a save-load refusal when a Base-only MIR 5.0.59 save moves from Factorio 2.1.23 to 2.1.25.
+MIR 5.0.62 lets you open a world and keep playing when some older research history cannot be verified.
 
-## Changes since 5.0.60
+## Changes since 5.0.61
 
-- Allow this Base-only save upgrade with the original startup settings. Previously earned and in-progress research stays with its existing owner.
-- When an older save has no recorded native research history and the mod selection changed, the error now shows which versions changed and how to upgrade from a protected copy.
+- MIR keeps the research it observes and skips historical adjustments it cannot verify. A dismissible warning describes the affected research. Read the details in Research Library Help or with `/mir-migration-report`.
+- Exact recovery is also available for MIR 4.7.20002 on Factorio 2.0.77 with Space Exploration 0.7.57. It can start from the original save or resume from a verified 5.0.20051 preparation with its helper and receipt.
+- Base-game saves can still carry verified 5.0.59 research from Factorio 2.1.23 to 2.1.25 when their research terms match.
 
 ## Upgrade and installation
 
-Keep a backup of your save with its original mod versions and startup settings. For other mod or engine changes, upgrade MIR on a copy under the original setup first, then apply the other changes separately. See the [support guide](https://github.com/Julesc013/more-infinite-research/blob/v5.0.61/docs/support.md#changing-mod-extended-native-research) for the supported preparation and recovery steps.
+Update MIR and open the world normally. If you want a recoverable original, keep it separately and save the updated world under a new name. If you choose exact recovery, use the original save and its matching mod versions. Keep its helper while it carries unfinished or parked work. [Upgrade guide](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/docs/support.md#first-upgrade) · [Optional Space Exploration recovery](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/docs/support.md#updating-a-space-exploration-save-using-local-preparation)
 
-For the prepared Space Exploration 0.7.57 route on Factorio 2.0.77, update from 5.0.20051 through 5.0.20059 before installing 5.0.20061. Keep the preparation helper, the other mod versions and the recovered startup settings. [Staged upgrade instructions and scope](https://github.com/Julesc013/more-infinite-research/blob/v5.0.61/docs/support.md#updating-a-prepared-space-exploration-save-to-5061)
-
-[Changelog](https://github.com/Julesc013/more-infinite-research/blob/v5.0.61/CHANGELOG.md) · [Supported editions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.61/docs/support.md#mir5-editions)
+[Changelog](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/CHANGELOG.md) · [Supported editions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/docs/support.md#mir5-editions)

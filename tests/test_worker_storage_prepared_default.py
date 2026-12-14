@@ -157,7 +157,7 @@ class WorkerPreparedDefaultTests(unittest.TestCase):
                         and storage[OWNER_KEY]==nil)
                     ''')
 
-    def test_persisted_prepared_owner_cannot_claim_old10_on_storage_only_load(self):
+    def test_persisted_prepared_owner_with_wrong_producer_reloads_without_actuating(self):
         for target in ("f200", "f210"):
             with self.subTest(target=target):
                 lua=self.prepared(target)
@@ -167,9 +167,8 @@ class WorkerPreparedDefaultTests(unittest.TestCase):
                   writes=0
                   game=setmetatable({},{__index=function()error("load accessed native game")end})
                   prototypes=setmetatable({},{__index=function()error("load accessed native prototypes")end})
-                  local ok,message=pcall(history.default_owner_on_load)
-                  assert(not ok,"accepted a persisted prepared owner attributed to the wrong published producer")
-                  assert(tostring(message):find("unknown default native%-owner producer")and writes==0)
+                  history.default_owner_on_load()
+                  assert(history.is_deferred() and not history.needs_research_events() and writes==0)
                 ''')
 
     def test_unrelated_changes_do_not_erase_authenticated_work_or_foreign_disablement(self):

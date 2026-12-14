@@ -20,6 +20,7 @@ local target = require("platform.target")
 local translation_queue = require("runtime.library_translations")
 local library_production = require("runtime.library_production")
 local library_settings_detail = require("runtime.library_settings_detail")
+local migration_report = require("runtime.migration_report")
 local support_exports
 if helpers and type(helpers.write_file) == "function" then
   support_exports = require("runtime.settings_commands")
@@ -2299,6 +2300,12 @@ local function update_help_content(content, player, view)
     settings_box.state, omissions_box.state = view.report_settings, view.report_omissions
     update_report_preview(content, player, view)
   end
+  local migration = tools[PREFIX .. "migration_report"]
+  if migration_report.available() then
+    if not valid(migration) then
+      add(tools, {type = "button", name = PREFIX .. "migration_report", caption = "Research upgrade report"})
+    end
+  elseif valid(migration) then migration.destroy() end
   -- Adopt an already-open pane from the preceding layout without replacing
   -- its selected report text or exporting/re-encoding a fresh snapshot.
   local old_privacy = panel[PREFIX .. "export_privacy"]
@@ -2893,6 +2900,12 @@ function M.on_gui_click(event)
   if not valid(element) then return end
   local player = player_for(event and event.player_index)
   if not player then return end
+  if element.name == PREFIX .. "migration_report" then
+    if owns_element(player, element, {
+      element.name, PREFIX .. "help_tools", PREFIX .. "help_panes", PREFIX .. "help_content", PREFIX .. "tabs", ROOT
+    }) then migration_report.show_details(player) end
+    return
+  end
   if element.name == PREFIX .. "layout_smaller" or element.name == PREFIX .. "layout_larger"
       or element.name == PREFIX .. "layout_reset" then
     if not owns_element(player, element, {element.name, PREFIX .. "title", ROOT})

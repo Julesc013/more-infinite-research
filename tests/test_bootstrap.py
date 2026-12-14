@@ -217,7 +217,7 @@ class BootstrapTests(unittest.TestCase):
                     and credit_calls.on_init==nil and credit_calls.on_configuration_changed==nil
                     and library_calls.init==nil and library_calls.configuration==nil
                     and scripted_calls.init==nil and scripted_calls.configuration==nil
-                    and #configuration_order==0,
+                    and next(storage)==nil,
                     "cap admission ran after another reconciler wrote")
                 ''')
 
@@ -767,7 +767,43 @@ class BootstrapTests(unittest.TestCase):
                   assert(lifecycle_calls.configuration~=nil and library_calls.configuration~=nil)
                 ''')
 
-    def test_real_same_engine_unknown_paid_mask_refuses_before_configuration_writes(self):
+    def test_legacy_space_exploration_loads_with_unknown_route_terms(self):
+        self.lua.execute(r'''
+          install_modules(true,true,true,true)
+          package.preload["platform.target"]=function()return {id="f200",recipe_productivity=true}end
+          local mir="more-infinite-research"
+          install_runtime(nil,{base="2.0.77",[mir]="5.0.20062",["space-exploration"]="0.7.57"})
+          local previous, endpoint="research-speed-6","research-speed-7"
+          local function technology(name,level,max_level)
+            return {name=name,level=level,max_level=max_level,research_unit_count=1200,
+              research_unit_energy=3600,research_unit_ingredients={{name="automation-science-pack",amount=1}},
+              effects={{type="laboratory-speed",modifier=.1}},enabled=true,hidden=false,
+              visible_when_disabled=false,ignore_tech_cost_multiplier=false}
+          end
+          prototypes={technology={[previous]=technology(previous,6,6),[endpoint]=technology(endpoint,7,4294967295)}}
+          prototypes.get_history=function(kind,name)
+            assert(kind=="technology" and (name==previous or name==endpoint))
+            return {created=name==previous and "base" or mir}
+          end
+          prototypes.technology[endpoint].prerequisites={[previous]={name=previous}}
+          require("runtime.catalogue").native_continuation_routes=function()
+            return {["research-speed"]={technology=endpoint,level=7,predecessor=previous,owned=true,
+              finite={{name=previous,max_level=6}}}}, {[previous]="base",[endpoint]=mir}
+          end
+          load_control()
+          local registrations=0
+          script.on_event=function()registrations=registrations+1 end
+          script.on_nth_tick=function()registrations=registrations+1 end
+          local event={mod_startup_settings_changed=true,mod_changes={[mir]={old_version="4.7.20002",new_version="5.0.20062"}}}
+          local ok,message=pcall(handlers.configuration,event)
+          assert(ok,tostring(message))
+          local history=storage[require("runtime.native_continuation_history").key]
+          assert(event.mod_startup_settings_changed==true and history.historical_unknown["research-speed"]==true)
+          assert(lifecycle_calls.configuration==event and library_calls.configuration==event)
+          assert(storage.mir_migration_report.entries[1].code=="continuation-startup-terms-unverified")
+        ''')
+
+    def test_real_same_engine_unknown_paid_mask_keeps_current_research(self):
         import test_native_family_paid_credits as paid_fixture
         for opponent in ("mir-fixture-observer", "ExpandedProductivityResearch", "space-age"):
             with self.subTest(opponent=opponent):
@@ -786,11 +822,24 @@ class BootstrapTests(unittest.TestCase):
                   local registrations=0
                   script.on_event=function()registrations=registrations+1 end
                   script.on_nth_tick=function()registrations=registrations+1 end
-                  assert_unknown_mask_refuses(handlers.configuration)
-                  assert(lifecycle_calls.configuration==nil and library_calls.configuration==nil
-                    and module_credit_calls.preflight==nil and cannon_credit_calls.preflight==nil
-                    and scripted_calls.configuration==nil and registrations==0,
-                    "bootstrap wrote cap/force/control state before real credit refusal")
+                  local fresh=make_collected_force(1,1,{},false)
+                  local force=make_collected_force(2,8,published_base_mask,false)
+                  local main=force.technologies["recipe-prod-research_steel-1"]
+                  main.saved_progress=.27;force.research_queue={main,force.technologies.foreign}
+                  force.current_research=main;local queue=force.research_queue
+                  handlers.configuration(same_engine_event)
+                  assert(lifecycle_calls.configuration==same_engine_event and library_calls.configuration==same_engine_event)
+                  local noticed=false
+                  for _, entry in ipairs(storage.mir_migration_report.entries) do
+                    if entry.code=="recipe-current-baseline" and entry.force_index==force.index then noticed=true end
+                  end
+                  assert(noticed,"missing uncertain recipe history warning")
+                  for _,f in ipairs({fresh,force}) do
+                    for _,state in pairs(f._states) do assert(state.writes.level==0 and state.writes.enabled==0) end
+                    no_foreign_write(f)
+                  end
+                  assert(force.research_queue==queue and force.current_research==main
+                    and main.saved_progress==.27 and force.research_progress==.42)
                 ''')
 
     def test_paid_mask_bootstrap_does_not_select_paid_testcase_setup(self):
@@ -805,7 +854,7 @@ class BootstrapTests(unittest.TestCase):
 
         paid_fixture.NativeFamilyPaidCreditsTests.setUp = forbidden_setup
         try:
-            self.test_real_same_engine_unknown_paid_mask_refuses_before_configuration_writes()
+            self.test_real_same_engine_unknown_paid_mask_keeps_current_research()
         finally:
             paid_fixture.NativeFamilyPaidCreditsTests.setUp = original_setup
             if original_runtime is missing_runtime:
@@ -813,6 +862,55 @@ class BootstrapTests(unittest.TestCase):
                     delattr(paid_fixture, "LuaRuntime")
             else:
                 paid_fixture.LuaRuntime = original_runtime
+
+    def test_malformed_recipe_ledger_isolated_on_a_cold_load(self):
+        self.setUp(build_native_credit_runtime_world(LuaRuntime, target="f210", source_root=ROOT / "source"))
+        install_native_family_paid_world(self.lua, target="f210")
+        self.lua.execute(r'''
+          local real_credits=native_credits
+          install_modules(false,false,false,true);install_runtime()
+          package.preload["runtime.native_credits"]=function()return real_credits end
+          load_control()
+          local bad={schema=999,forces={}}
+          storage.mir_native_credits=bad
+          handlers.load()
+          assert(storage.mir_native_credits==bad and storage.mir_migration_report==nil)
+          local force={index=1,technologies={}}
+          handlers.events[defines.events.on_technology_effects_reset]({force=force})
+          assert(storage.mir_native_credits==bad and storage.mir_migration_report.holds.recipes)
+          assert(lifecycle_calls.effects_reset and next(credit_calls)==nil)
+        ''')
+
+    def test_recipe_hold_prevents_a_worker_transfer_on_its_shared_queue(self):
+        self.lua.execute(r'''
+          install_modules(true,false,false,true);install_runtime()
+          local active={name="other-recipe",level=8,saved_progress=.27}
+          local queue={active,active,{name="other-owner"}}
+          local force={index=1,technologies={},research_queue=queue,current_research=active,research_progress=.42}
+          game.forces={force}
+          load_control()
+          local worker=require("runtime.worker_robot_storage")
+          worker.default_owner_preflight=function()
+            return {kind="default-native-owner-transfer",items={{force=force,moved=true}}}
+          end
+          worker.default_owner_apply=function() error("worker attempted a transfer on a held recipe queue") end
+          require("runtime.native_credits").preflight_family_transition=function()
+            return {deferred={[1]=true}}, {{code="test-recipe-hold",message="Unverified recipe work.",force_index=1,disposition="held"}}
+          end
+          local event={mod_changes={}}
+          handlers.configuration(event)
+          local report=assert(storage.mir_migration_report)
+          assert(report.holds.worker and worker.is_deferred())
+          local worker_notice=false
+          for _, entry in ipairs(report.entries) do
+            if entry.code=="worker-shared-queue-unverified" then worker_notice=true end
+          end
+          assert(worker_notice,"missing shared-queue protection warning")
+          assert(library_calls.configuration==event,"unaffected Library did not configure")
+          handlers.load()
+          assert(worker.is_deferred() and force.research_queue==queue and force.current_research==active)
+          assert(force.research_progress==.42 and active.saved_progress==.27 and active.level==8)
+        ''')
 
     def test_only_pending_private_work_binds_completion_and_cancellation(self):
         self.lua.execute('''
@@ -1548,7 +1646,7 @@ class BootstrapTests(unittest.TestCase):
             "callable absent worker results lost the ordinary lifecycle route")
         ''')
 
-    def test_k2_configuration_rejects_a_conflicting_force_before_carrier_writes(self):
+    def test_k2_configuration_holds_a_conflicting_handoff_before_carrier_writes(self):
         self.lua.execute('''
           install_modules(false,false,false)
           install_runtime({}, {base="2.1.25",["space-age"]="2.1.25",Krastorio2="2.1.4",
@@ -1583,8 +1681,12 @@ class BootstrapTests(unittest.TestCase):
           local records={schema=1,forces={}}
           storage[contract.storage_key]=records
           load_control()
-          local ok,message=pcall(handlers.configuration,{mod_changes={}})
-          assert(not ok and tostring(message):find("conflicting public Imersite state: "..early.." on force 2",1,true),message)
+          local event={mod_changes={}}
+          handlers.configuration(event)
+          local witness=assert(storage.mir_migration_report)
+          assert(witness.holds.imersite and witness.entries[1].force_index==2)
+          assert(witness.entries[1].message:find("conflicting public Imersite state: "..early.." on force 2",1,true))
+          assert(library_calls.configuration==event)
           assert(storage[contract.storage_key]==records and next(records.forces)==nil)
           assert(admitted.current_research.name==holder and admitted.research_progress==.42)
         ''')
@@ -1609,6 +1711,7 @@ class BootstrapTests(unittest.TestCase):
                 assert(change == .06); initialized[#initialized+1]=force.index
               end,
               reconcile_force=reconcile,
+              preflight_forces=function(forces) return forces end,
               reconcile_forces=function(forces,change,records)
                 assert(forces == game.forces)
                 for _,force in pairs(forces) do reconcile(force,change,records) end

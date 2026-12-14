@@ -110,8 +110,8 @@ Worker cargo must distinguish the following responsibilities. Other preservation
 |---|---|
 | Frozen origins and readers | Decode supported historical records and authenticated predecessor facts; perform no native writes and never regenerate old prices/effects from current defaults. |
 | Native observation | Read a bounded frame for the actual callback/force; distinguish an established empty value from unavailable or incomplete state. |
-| Admission and planning | Prove saved authority and select a supported transition, its exact owned fields and required order. No writes; unknown history stays unknown. |
-| Native application | Revalidate immediately before affected writes, apply the admitted operation, compare required postconditions and release temporary guards. Preserve the existing failure boundary after mutation. |
+| Admission and planning | Prove saved authority and select a supported transition, its exact owned fields and required order. Return current-only observations or deferred adjustments with reasons when proof is incomplete. The plan performs no writes and historical provenance stays explicit. |
+| Native application | Revalidate immediately before affected writes, apply each admitted operation, compare required postconditions and release temporary guards. Keep dependent work in the same scope. Isolate a failed operation once its actual state can be reobserved. |
 | Lifecycle and commands | Invoke those same operations with explicit force/event scope; diagnostics and command policy do not implement another transition. |
 
 The [migration contract](migrations.md#observation-application-and-preservation) owns the queue/work and foreign-state invariants. A shared observer is a small boundary operation, not a serialized plan, generic transaction engine or global rollback guarantee. Different event frames, repeated-queue counting and membership queries retain their distinct contracts. An ordinary single-force event should not build all-force plans unless the invariant actually requires them; configuration-wide preflight and immediate revalidation remain where needed.

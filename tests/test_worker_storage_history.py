@@ -375,7 +375,7 @@ class WorkerStorageHistoryTests(unittest.TestCase):
           assert(rendered==0,"unexpected error was rendered for classification")
         ''')
 
-    def test_malformed_saved_chain_is_rejected(self):
+    def test_malformed_saved_chain_opens_with_storage_untouched_but_cannot_authorize_migration(self):
         self.lua.execute(r'''
           for _,opponent in ipairs({"schema","level","gap","provider","endpoint","extra","sparse"}) do
             local selected=route(9);local saved={schema=1,route=selected}
@@ -387,12 +387,14 @@ class WorkerStorageHistoryTests(unittest.TestCase):
             if opponent=="extra" then selected.finite.foreign="ignored" end
             if opponent=="sparse" then selected.finite[3]=selected.finite[1] end
             storage.mir_worker_storage_route=saved
-            assert(not pcall(history.on_load,route(9)),opponent)
+            history.on_load(route(9))
+            assert(history.is_deferred() and not history.needs_research_events(),opponent)
+            assert(not pcall(history.preflight,upgrade("5.0.21008"),route(9)),opponent)
             assert(storage.mir_worker_storage_route==saved)
           end
         ''')
 
-    def test_bootstrap_refuses_before_lifecycle_or_other_credit_writes(self):
+    def test_bootstrap_keeps_unrelated_lifecycle_work_when_worker_custody_is_unknown(self):
         lua = build_bootstrap_control_world(LuaRuntime, source_root=ROOT / "source")
         lua.execute(r'''
           install_modules(true,false,false,true)
@@ -405,12 +407,13 @@ class WorkerStorageHistoryTests(unittest.TestCase):
           load_control()
           local ok,message=pcall(handlers.configuration,{mod_startup_settings_changed=false,
             mod_changes={["more-infinite-research"]={old_version="5.0.21008",new_version="5.0.21009"}}})
-          assert(not ok and tostring(message):find("MIR-WORKER-HISTORY",1,true),tostring(message))
-          assert(#configuration_order==0 and lifecycle_calls.configuration==nil)
+          assert(ok,tostring(message))
+          assert(type(lifecycle_calls.configuration)=="table")
           assert(storage.mir_worker_storage_route==nil)
+          assert(require("runtime.worker_robot_storage").is_deferred())
         ''')
 
-    def test_bootstrap_refusal_uses_explicit_world_not_bootstrap_testcase(self):
+    def test_bootstrap_worker_fallback_uses_explicit_world_not_bootstrap_testcase(self):
         import test_bootstrap as bootstrap_fixture
 
         missing_runtime = object()
@@ -422,7 +425,7 @@ class WorkerStorageHistoryTests(unittest.TestCase):
 
         bootstrap_fixture.BootstrapTests.setUp = forbidden_setup
         try:
-            self.test_bootstrap_refuses_before_lifecycle_or_other_credit_writes()
+            self.test_bootstrap_keeps_unrelated_lifecycle_work_when_worker_custody_is_unknown()
         finally:
             bootstrap_fixture.BootstrapTests.setUp = original_setup
             if original_runtime is missing_runtime:
@@ -1134,7 +1137,9 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           local state=storage.mir_worker_storage_route;assert(state.kind=="prepared")
           state.forces[1].pending="invented";writes=0
           game=setmetatable({}, {__index=function()error("load read game")end})
-          assert(not pcall(history.on_load) and writes==0 and storage.mir_worker_storage_route==state)
+          history.on_load()
+          assert(history.is_deferred() and not history.needs_research_events()
+            and writes==0 and storage.mir_worker_storage_route==state)
         ''')
 
     def test_public_prepare_does_not_swallow_failures_after_native_writes(self):
@@ -3114,7 +3119,8 @@ class WorkerDefaultNativeLifecycleTests(unittest.TestCase):
           init_default();local state=storage[OWNER_KEY]
           game=setmetatable({},{__index=function()error("game read")end});prototypes=setmetatable({},{__index=function()error("prototype read")end});writes=0
           for i=1,2 do history.on_load();history.default_owner_on_load(true);assert(storage[OWNER_KEY]==state and history.needs_research_events())end
-          state.forces[1].progress=.37;assert(not pcall(history.default_owner_on_load,true)and writes==0)
+          state.forces[1].progress=.37;history.default_owner_on_load()
+          assert(history.is_deferred() and not history.needs_research_events() and writes==0)
         ''')
 
     def test_owned_setting_contract_changes_validate_current_pair_without_frozen_private_policy(self):
@@ -5056,7 +5062,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
           local producer=storage[OWNER_KEY].producer
           for _,invalid in ipairs{"4.7.20001","4.7.20003","4.7.21002"}do
             producer.old_version=invalid
-            assert(not pcall(history.default_owner_on_load) and writes==0 and same(settled,all_frames()))
+            history.default_owner_on_load()
+            assert(history.is_deferred() and not history.needs_research_events() and writes==0 and same(settled,all_frames()))
           end
           producer.old_version="4.7.20002";history.default_owner_on_load()
           -- After authentication, a later explicit cap change is governed by
@@ -5066,6 +5073,62 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
           local retune=history.default_owner_preflight({mod_startup_settings_changed=true,mod_changes={}},nil,true)
           history.default_owner_apply(retune)
           assert(writes==0 and same(settled,all_frames()) and storage[OWNER_KEY].settings.max_level==0)
+        ''')
+
+    def test_472_se_uncertain_public_worker_loads_and_keeps_the_whole_live_queue(self):
+        lua = self.published472_se_world()
+        lua.execute(r'''
+          seed_owner();player.research_queue={CANONICAL,CANONICAL,OTHER}
+          player.research_progress=.42
+          local outcome=require("runtime.migration_outcome")
+          local before=all_frames();writes=0;queue_writes={};progress_writes={}
+          local event=older_event("4.7.20002",false);event.mod_startup_settings_changed=true
+          local exact=outcome.read(history.default_owner_preflight,event,nil,true)
+          assert(outcome.is_deferred(exact) and exact.code=="worker-storage-history"
+            and exact.message:find("unrecorded default source requires unchanged startup settings",1,true))
+          local plan=history.preflight_deferred(nil,true,nil)
+          assert(plan and #plan>0 and writes==0 and same(before,all_frames()))
+          assert(history.defer_configuration(plan)>0 and storage[OWNER_KEY]==nil and history.is_deferred())
+          local after=all_frames()
+          for index,old in pairs(before)do
+            if old.source.enabled then old.owner.enabled=false;old.owner.visible=false end
+            assert(same(old,after[index]),"changed native work on force "..index)
+          end
+          assert(next(queue_writes)==nil and next(progress_writes)==nil and not history.needs_research_events())
+          local source=player.technologies[CANONICAL]
+          -- Model the engine awarding ordinary work on the preserved public row.
+          source.level=source.level+1
+          player.research_progress=0
+          local awarded=all_frames();writes=0
+          for i=1,2 do
+            package.loaded["runtime.worker_robot_storage"]=nil
+            history=require("runtime.worker_robot_storage")
+            history.on_load();history.default_owner_on_load()
+            assert(history.is_deferred() and not history.needs_research_events()
+              and not history.default_owner_completion_pending_tick())
+            history.default_owner_on_research_finished({research=source,by_script=false})
+            history.on_research_event({research=source},true)
+            history.on_prepared_queue_tick({tick=1})
+            assert(not history.default_owner_on_forces_merging({source=detached,destination=player}))
+            assert(select(2,history.default_owner_on_forces_merged({source_index=detached.index,destination=player}))
+              =="unqualified-native-merge-frame")
+            assert(same(awarded,all_frames()) and writes==0 and storage[OWNER_KEY]==nil)
+          end
+          assert(not pcall(history.prepare,nil),"ordinary fallback conferred exact preparation authority")
+        ''')
+
+    def test_472_se_fallback_never_retires_invested_detached_alias(self):
+        lua = self.published472_se_world()
+        lua.execute(r'''
+          seed_owner()
+          player.technologies[ORDINARY].saved_progress=.25
+          local before=frame(player);writes=0
+          local plan=history.preflight_deferred(nil,true,nil)
+          assert(plan and #plan>0)
+          assert(history.defer_configuration(plan)>0)
+          assert(same(before,frame(player)) and history.is_deferred())
+          history.on_force_created({force=player});history.on_force_reset({force=player})
+          assert(same(before,frame(player)) and storage[OWNER_KEY]==nil)
         ''')
 
     def test_472_se_checkpoint_authenticates_the_paid_native_frame(self):
@@ -6041,7 +6104,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                       local again=history.default_owner_preflight({mod_startup_settings_changed=false,mod_changes={}},nil,true)
                       assert(not history.default_owner_apply(again)and writes==0 and same(settled,all_frames()))
                       saved.producer.new_version="5.0.20012"
-                      assert(not pcall(history.default_owner_on_load)and writes==0)
+                      history.default_owner_on_load()
+                      assert(history.is_deferred() and not history.needs_research_events() and writes==0)
                     ''')
 
     def published473_f210_unchanged_addon_world(self, standalone_rails=False):
@@ -6857,7 +6921,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                 function(p)p.new_version="5.0.21012"end,function(p)p.kind="unknown"end,
                 function(p)p.kind=kind=="older-mir501-empty-default"and"published473-idle-default"or"older-mir501-empty-default"end})do
                 local original=copy(saved.producer);change(saved.producer)
-                assert(not pcall(history.default_owner_on_load));saved.producer=original
+                history.default_owner_on_load();assert(history.is_deferred() and not history.needs_research_events())
+                saved.producer=original
               end
             ''')
 
@@ -7601,8 +7666,8 @@ class WorkerDefaultEditionContinuityTests(unittest.TestCase):
                     saved.producer = {kind="f110-prepared-default", old_version="5.1.11000", new_version=candidate_version}
                     history.default_owner_on_load()
                     saved.producer.old_version = "5.1.11001"
-                    local ok, message = pcall(history.default_owner_on_load)
-                    assert(not ok and tostring(message):find("unknown default native-owner producer", 1, true))
+                    history.default_owner_on_load()
+                    assert(history.is_deferred() and not history.needs_research_events())
                     assert(storage[OWNER_KEY] == saved and writes == 0 and same(before, all_frames()))
                   end
                   saved.producer = original_producer
@@ -7811,14 +7876,15 @@ class WorkerDefaultEditionContinuityTests(unittest.TestCase):
               local saved_game,saved_prototypes=game,prototypes
               game=setmetatable({},{__index=function()error("on_load game access")end})
               prototypes=setmetatable({},{__index=function()error("on_load prototype access")end})
-              local ok,message=pcall(history.default_owner_on_load)
-              assert(not ok and tostring(message):find("unknown default native-owner producer",1,true)and writes==0)
+              history.default_owner_on_load()
+              assert(history.is_deferred() and not history.needs_research_events() and writes==0)
               game,prototypes=saved_game,saved_prototypes
             ''')
         lua=self.world();lua.execute(r'''
           full_source(1,true);local target=package.loaded["platform.target"];target.id="f200";target.distribution_version="5.0.20012"
           package.loaded["runtime.worker_robot_storage"]=nil;history=require("runtime.worker_robot_storage");writes=0
-          assert(not pcall(history.default_owner_on_load)and writes==0)
+          history.default_owner_on_load()
+          assert(history.is_deferred() and not history.needs_research_events() and writes==0)
         ''')
 
     def test_retired_metadata_patch_keeps_route_work_flags_and_no_second_release(self):

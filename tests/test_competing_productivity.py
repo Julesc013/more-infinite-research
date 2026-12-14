@@ -471,7 +471,9 @@ class CompetingProductivityTests(unittest.TestCase):
           local reads = 0
           game = setmetatable({}, {__index=function() reads = reads + 1; error("on_load accessed game") end})
           local saved = storage
-          storage = setmetatable(saved, {__index=function(_, key) reads = reads + 1; error("on_load accessed storage " .. tostring(key)) end})
+          storage = setmetatable(saved, {__index=function(_, key)
+            assert(key=="mir_competing_productivity", "on_load accessed unrelated storage " .. tostring(key))
+          end, __newindex=function() error("on_load wrote storage") end})
           runtime.on_load()
           assert(reads == 0)
         ''')
@@ -1072,6 +1074,10 @@ class CompetingProductivityTests(unittest.TestCase):
           unobserved("unsettled current/head", function(force)
             force.current_research = force.technologies["basic-plate-productivity"]
             force.research_queue = {}
+          end)
+          unobserved("queued follower before the engine assigns the current entry", function(force, technology)
+            force.current_research = nil
+            force.research_queue = {technology}
           end)
           unobserved("unavailable parked fraction", function(force, technology)
             force.research_queue, technology.saved_progress = {}, nil

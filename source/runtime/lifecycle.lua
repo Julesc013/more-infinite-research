@@ -6,6 +6,7 @@ local legacy_caps = require("runtime.legacy_caps")
 local native_owners = require("research.native_owners")
 local cap_admission = require("runtime.cap_admission")
 local catalogue = require("runtime.catalogue")
+local migration_outcome = require("runtime.migration_outcome")
 local dedicated_weapon_family = require("research.continuation_effects").dedicated_weapon_family
 local direct_definition = require("research.native_direct_definitions").definition
 local COMPETING_RETIREMENTS = catalogue.competing_retirements and catalogue.competing_retirements()
@@ -209,9 +210,11 @@ local function existing_state()
   local value = storage[STORAGE_KEY]
   if value == nil then return nil end
   if type(value) ~= "table" or value.schema ~= SCHEMA then
-    error("MIR unsupported caps storage schema", 2)
+    migration_outcome.defer("caps-history-invalid", "MIR unsupported caps storage schema")
   end
-  if type(value.owned_disabled) ~= "table" then error("MIR invalid caps ownership state", 2) end
+  if type(value.owned_disabled) ~= "table" then
+    migration_outcome.defer("caps-history-invalid", "MIR invalid caps ownership state")
+  end
   return value
 end
 
@@ -223,17 +226,7 @@ local function ensure_state()
   return value
 end
 
--- Paid worker settlement already applied the cap without enabling the
--- successor. Record the eligibility observed on the retired holder.
-function M.record_completed_worker_cap(force, restore_enabled)
-  local state = ensure_state()
-  local owned = state.owned_disabled[force.index] or {}
-  local name = "mir-worker-storage-default-4"
-  local record = owned[name] or {}
-  if record.disabled == nil or not restore_enabled then record.disabled = restore_enabled end
-  owned[name] = record
-  state.owned_disabled[force.index] = owned
-end
+local migration_protection
 
 -- The native split moves the old repeat levels and their force flags to the
 -- stable tail. Move the existing cap restoration right with that work; a
@@ -387,11 +380,46 @@ local function known_worker_tail(name)
   return false
 end
 
+local function family_is_excluded(family, excluded_family)
+  if type(excluded_family) == "table" then return family ~= nil and excluded_family[family] == true end
+  return excluded_family == true or (excluded_family ~= nil and family == excluded_family)
+end
+
 local function excluded_family_member(name, excluded_family)
   if excluded_family == nil then return false end
   local row = DECLARATION_BY_ID[name] or RESTORATION_BY_ID[name]
-  if row then return (row.family or row.declaration.family) == excluded_family end
-  return excluded_family == "worker-robots-speed" and known_worker_tail(name)
+  local family = row and (row.family or row.declaration.family)
+    or (known_worker_tail(name) and "worker-robots-speed" or nil)
+  return family_is_excluded(family, excluded_family)
+end
+
+function M.set_migration_protection(provider) migration_protection = provider end
+
+local function protected_families(force, explicit)
+  local migration = migration_protection and migration_protection(force)
+  if migration == true or explicit == true then return true end
+  if explicit == nil then return migration or nil end
+  if not migration then return explicit end
+  local combined = {}
+  for family in pairs(migration) do combined[family] = true end
+  if type(explicit) == "table" then
+    for family in pairs(explicit) do combined[family] = true end
+  else combined[explicit] = true end
+  return combined
+end
+
+-- Paid worker settlement already applied the cap without enabling the
+-- successor. Record the eligibility observed on the retired holder.
+function M.record_completed_worker_cap(force, restore_enabled)
+  local name = "mir-worker-storage-default-4"
+  local excluded = protected_families(force)
+  if family_is_excluded("worker-robots-storage", excluded) then return end
+  local state = ensure_state()
+  local owned = state.owned_disabled[force.index] or {}
+  local record = owned[name] or {}
+  if record.disabled == nil or not restore_enabled then record.disabled = restore_enabled end
+  owned[name] = record
+  state.owned_disabled[force.index] = owned
 end
 
 local function has_worker_ownership(owned)
@@ -573,7 +601,7 @@ local function reconcile_authored_prototype_disablement(force, owned_disabled, i
     observed, excluded_family, selected)
   if not valid_force(force) then return false end
   local function reconcile(row)
-    if row.family == excluded_family or row.ownership_kind ~= "authored_generated" then return false end
+    if excluded_family_member(row.id, excluded_family) or row.ownership_kind ~= "authored_generated" then return false end
     local technology, competing_work = authored_generated_prototype_disabled(force, row, observed)
     if technology and technology.enabled == true and not competing_work
         and not (retired_work_observer and retired_work_observer(force, row.id)) then
@@ -592,6 +620,7 @@ local function reconcile_authored_prototype_disablement(force, owned_disabled, i
 end
 
 function M.reconcile_retired_paid_work(force, name, last_payable_level)
+  if excluded_family_member(name, protected_families(force)) then return end
   local row = DECLARATION_BY_ID[name]
   if not row or row.ownership_kind ~= "authored_generated" then return end
   local technology = authored_generated_prototype_disabled(force, row)
@@ -620,7 +649,7 @@ local function cancel_unavailable_research(force, observed, excluded_family)
   local function inspect(technology)
     local name = technology and technology.name
     local row = name and DECLARATION_BY_ID[name]
-    if row and row.family ~= excluded_family and row.ownership_kind == "authored_generated"
+    if row and not excluded_family_member(row.id, excluded_family) and row.ownership_kind == "authored_generated"
         and row.declaration.cancel_queued_when_unavailable == true then
       local disabled, competing_work = authored_generated_prototype_disabled(force, row, observed)
       if disabled and competing_work == nil then
@@ -641,12 +670,12 @@ local function full_limits_for(force, include_worker, selected_owner, owner_reso
   local limits, admitted = {}, {}
   if valid_force(force) then
     for name, row in pairs(STATIC_GENERATED_BY_ID) do
-      if row.family ~= excluded_family and authored_generated_admitted(force, row, observed) then
+      if not excluded_family_member(name, excluded_family) and authored_generated_admitted(force, row, observed) then
         limits[name], admitted[name] = effective_limit(row, force), true
       end
     end
     for name, row in pairs(NATIVE_OWNER_BY_ID) do
-      if row.family ~= excluded_family and row.enabled and native_owner_admitted(force, row, observed) then
+      if not excluded_family_member(name, excluded_family) and row.enabled and native_owner_admitted(force, row, observed) then
         limits[name], admitted[name] = effective_limit(row, force), true
       end
     end
@@ -654,7 +683,7 @@ local function full_limits_for(force, include_worker, selected_owner, owner_reso
       if not excluded_family_member(name, excluded_family)
           and native_owner_admitted(force, row, observed) then admitted[name] = true end
     end
-    if excluded_family ~= "worker-robots-speed" and (WORKER_ROBOT_SPEED_LIMIT > 0 or include_worker) then
+    if not family_is_excluded("worker-robots-speed", excluded_family) and (WORKER_ROBOT_SPEED_LIMIT > 0 or include_worker) then
       local owner = selected_owner
       if not owner_resolved then owner = worker_owner(force, observed) end
       if owner then limits[owner], admitted[owner] = WORKER_ROBOT_SPEED_LIMIT, true end
@@ -686,63 +715,66 @@ end
 -- Named research events observe their subject and unavailable queued rows;
 -- rare all-force events observe the authored list. Application consumes these
 -- facts rather than repeating admission reads after an earlier force changed.
-local function preflight_cap_admissions(forces, target_name, legacy, excluded_family)
+local function preflight_cap_admissions(forces, target_name, legacy, requested, held_forces)
   local planned = {}
   local current = existing_state()
   for _, force in pairs(forces or {}) do
     if valid_force(force) then
-      local observed = {native = {}, authored = {}, disabled = {}}
-      local queued_competing
-      local function inspect(row)
-        if excluded_family_member(row.id, excluded_family) then return end
-        if row.ownership_kind == "nativeowner" then
-          observed.native[row.id] = native_owner_admitted(force, row)
-        else
-          local technology, enabled, competing = authored_generated_prototype_state(force, row)
-          observed.authored[row.id] = enabled == true
-          if enabled == false then observed.disabled[row.id] = technology end
-          if competing then
-            queued_competing = queued_competing or queued_competing_names(force)
-            observed.competing = observed.competing or {}
-            observed.competing[row.id] = (technology.saved_progress or 0) ~= 0 or queued_competing[row.id] == true
-          end
-        end
-      end
-      if target_name then
-        local row = DECLARATION_BY_ID[target_name]
-        if row then inspect(row) end
-        local restoration = RESTORATION_BY_ID[target_name]
-        if restoration and not excluded_family_member(target_name, excluded_family) then
-          observed.native[target_name] = native_owner_admitted(force, restoration)
-        end
-        local function inspect_queued(technology)
-          local row = technology and DECLARATION_BY_ID[technology.name]
-          if row and row.ownership_kind == "authored_generated"
-              and row.declaration.cancel_queued_when_unavailable == true then inspect(row) end
-        end
-        inspect_queued(force.current_research)
-        for _, technology in ipairs(force.research_queue or {}) do inspect_queued(technology) end
-      else
-        for _, row in ipairs(ORDERED_DECLARATIONS) do inspect(row) end
-        for name, row in pairs(RESTORATION_BY_ID) do
-          if not excluded_family_member(name, excluded_family) then
-            observed.native[name] = native_owner_admitted(force, row)
-          end
-        end
-      end
-      local owned = current and current.owned_disabled[force.index]
-      local include_worker = has_worker_ownership(owned)
-      if excluded_family ~= "worker-robots-speed" and (legacy
-          or (target_name == nil and (WORKER_ROBOT_SPEED_LIMIT > 0 or include_worker))
-          or known_worker_tail(target_name)) then
-        observed.worker = worker_owner(force)
-        observed.worker_observed = true
-      end
-      -- Resolve named recipe caps before allocating state or importing legacy
-      -- markers as well. This is not a second native-admission observation.
-      if target_name then event_limits_for(force, target_name, include_worker, observed)
-      else full_limits_for(force, include_worker, nil, false, observed, excluded_family) end
+      local excluded_family = (held_forces and held_forces[force.index]) or protected_families(force, requested)
+      local observed = {native = {}, authored = {}, disabled = {}, excluded = excluded_family}
       planned[force.index] = observed
+      if excluded_family ~= true then
+        local queued_competing
+        local function inspect(row)
+          if excluded_family_member(row.id, excluded_family) then return end
+          if row.ownership_kind == "nativeowner" then
+            observed.native[row.id] = native_owner_admitted(force, row)
+          else
+            local technology, enabled, competing = authored_generated_prototype_state(force, row)
+            observed.authored[row.id] = enabled == true
+            if enabled == false then observed.disabled[row.id] = technology end
+            if competing then
+              queued_competing = queued_competing or queued_competing_names(force)
+              observed.competing = observed.competing or {}
+              observed.competing[row.id] = (technology.saved_progress or 0) ~= 0 or queued_competing[row.id] == true
+            end
+          end
+        end
+        if target_name then
+          local row = DECLARATION_BY_ID[target_name]
+          if row then inspect(row) end
+          local restoration = RESTORATION_BY_ID[target_name]
+          if restoration and not excluded_family_member(target_name, excluded_family) then
+            observed.native[target_name] = native_owner_admitted(force, restoration)
+          end
+          local function inspect_queued(technology)
+            local row = technology and DECLARATION_BY_ID[technology.name]
+            if row and row.ownership_kind == "authored_generated"
+                and row.declaration.cancel_queued_when_unavailable == true then inspect(row) end
+          end
+          inspect_queued(force.current_research)
+          for _, technology in ipairs(force.research_queue or {}) do inspect_queued(technology) end
+        else
+          for _, row in ipairs(ORDERED_DECLARATIONS) do inspect(row) end
+          for name, row in pairs(RESTORATION_BY_ID) do
+            if not excluded_family_member(name, excluded_family) then
+              observed.native[name] = native_owner_admitted(force, row)
+            end
+          end
+        end
+        local owned = current and current.owned_disabled[force.index]
+        local include_worker = has_worker_ownership(owned)
+        if not family_is_excluded("worker-robots-speed", excluded_family) and (legacy
+            or (target_name == nil and (WORKER_ROBOT_SPEED_LIMIT > 0 or include_worker))
+            or known_worker_tail(target_name)) then
+          observed.worker = worker_owner(force)
+          observed.worker_observed = true
+        end
+        -- Resolve named recipe caps before allocating state or importing legacy
+        -- markers as well. This is not a second native-admission observation.
+        if target_name == nil then full_limits_for(force, include_worker, nil, false, observed, excluded_family)
+        elseif not excluded_family_member(target_name, excluded_family) then event_limits_for(force, target_name, include_worker, observed) end
+      end
     end
   end
   return planned
@@ -753,7 +785,7 @@ end
 function M.cap_limits(force)
   -- Presentation is caller-driven. Include an admitted unlimited native owner
   -- so the Library can explain the zero sentinel without touching storage.
-  return full_limits_for(force, true, nil, false)
+  return full_limits_for(force, true, nil, false, nil, protected_families(force))
 end
 
 function M.caps_active()
@@ -926,28 +958,32 @@ local function reconcile_all_body(clean_stale_forces, selected_owners, imported_
   end
   for _, force in pairs(forces) do
     local observed = valid_force(force) and admissions[force.index] or nil
-    if current == nil and reconcile_authored_prototype_disablement(force, nil, nil, observed) then
-      current = ensure_state()
-      owned_disabled = current.owned_disabled
-    end
-    if current then
-      reconcile_authored_prototype_disablement(force, owned_disabled,
-        imported_reenabled and imported_reenabled[force.index], observed)
-    end
-    -- Preserve unavailable current investment before any cap reconciliation
-    -- can rewrite the same native queue and drop its now-disabled head.
-    cancel_unavailable_research(force, observed)
-    local owner_plan = valid_force(force) and selected_owners and selected_owners[force.index] or nil
-    local owner = owner_plan and owner_plan.owner or nil
-    if current then
-      reconcile_force(force, owned_disabled, owner, selected_owners ~= nil, nil,
-        imported_reenabled and imported_reenabled[force.index], discovery_observed, observed)
+    local excluded = observed and observed.excluded
+    if excluded ~= true then
+      if current == nil and reconcile_authored_prototype_disablement(force, nil, nil, observed, excluded) then
+        current = ensure_state()
+        owned_disabled = current.owned_disabled
+      end
+      if current then
+        reconcile_authored_prototype_disablement(force, owned_disabled,
+          imported_reenabled and imported_reenabled[force.index], observed, excluded)
+      end
+      -- Preserve unavailable current investment before any cap reconciliation
+      -- can rewrite the same native queue and drop its now-disabled head.
+      cancel_unavailable_research(force, observed, excluded)
+      local owner_plan = valid_force(force) and selected_owners and selected_owners[force.index] or nil
+      local owner = owner_plan and owner_plan.owner or nil
+      if current then
+        reconcile_force(force, owned_disabled, owner, selected_owners ~= nil, nil,
+          imported_reenabled and imported_reenabled[force.index], discovery_observed, observed, excluded)
+      end
     end
   end
   if current then discard_empty_state(current) end
 end
 
 local function reconcile_all(...)
+  if protected_families(nil) == true then return end
   reconcile_with_state(reconcile_all_body, ...)
 end
 
@@ -959,30 +995,32 @@ local function direct_f200_to_f210_transition(event)
     and change.new_version == platform_target.distribution_version
 end
 
-local function legacy_candidates(force, worker_name, direct_f200_hop, observed)
+local function legacy_candidates(force, worker_name, direct_f200_hop, observed, excluded)
   local candidates = {}
   for index = 1, #ORDERED_DECLARATIONS do
     local row = ORDERED_DECLARATIONS[index]
     local admitted = false
-    if row.enabled then
-      if row.ownership_kind == "authored_generated" then
-        admitted = authored_generated_admitted(force, row, observed)
-        if not admitted and row.declaration.retain_unavailable_cap_right == true then
-          -- The named Bob material stages can retain an unchanged effect
-          -- vector unavailable. Decode an exact old cap right while dormant;
-          -- this marker creates no right and cannot enable a disabled default.
-          admitted = authored_generated_prototype_disabled(force, row, observed) ~= nil
+    if not excluded_family_member(row.id, excluded) then
+      if row.enabled then
+        if row.ownership_kind == "authored_generated" then
+          admitted = authored_generated_admitted(force, row, observed)
+          if not admitted and row.declaration.retain_unavailable_cap_right == true then
+            -- The named Bob material stages can retain an unchanged effect
+            -- vector unavailable. Decode an exact old cap right while dormant;
+            -- this marker creates no right and cannot enable a disabled default.
+            admitted = authored_generated_prototype_disabled(force, row, observed) ~= nil
+          end
+        else
+          admitted = native_owner_admitted(force, row, observed)
         end
-      else
-        admitted = native_owner_admitted(force, row, observed)
+      elseif row.ownership_kind == "authored_generated"
+          and authored_generated_prototype_disabled(force, row, observed) ~= nil then
+        -- A user-disabled family retains this authored identity with a disabled
+        -- prototype. Keep only an already-proven V3 cap right until a later
+        -- enabled configuration can reconcile it; other policy-disabled rows
+        -- remain in the enabled branch and are not deferred here.
+        admitted = true
       end
-    elseif row.ownership_kind == "authored_generated"
-        and authored_generated_prototype_disabled(force, row, observed) ~= nil then
-      -- A user-disabled family retains this authored identity with a disabled
-      -- prototype. Keep only an already-proven V3 cap right until a later
-      -- enabled configuration can reconcile it; other policy-disabled rows
-      -- remain in the enabled branch and are not deferred here.
-      admitted = true
     end
     if admitted and not row.declaration.legacy_history_excluded then
       local candidate
@@ -1002,13 +1040,13 @@ local function legacy_candidates(force, worker_name, direct_f200_hop, observed)
     for _, declaration in ipairs(RESTORATION_DECLARATIONS) do
       local name = declaration.id
       local row = RESTORATION_BY_ID[name]
-      if native_owner_admitted(force, row, observed) then
+      if not excluded_family_member(name, excluded) and native_owner_admitted(force, row, observed) then
         candidates[#candidates + 1] = {name=name, setting=declaration.cap_setting,
           source=declaration.legacy_binding.source, operation=declaration.legacy_binding.operation, admitted=true}
       end
     end
   end
-  if worker_name then
+  if worker_name and not family_is_excluded("worker-robots-speed", excluded) then
     candidates[#candidates + 1] = {
       name = worker_name,
       setting = "mir-max-level-worker-robots-speed",
@@ -1107,24 +1145,27 @@ local function import_legacy_caps_on_configuration(event, forces, admissions)
     -- importing its historical restoration right still depends on that
     -- exact current owner.
     local observed = admissions[index]
-    local plan = owner_plan[index]
-    local owner = plan and plan.owner or nil
-    local _, admitted = full_limits_for(force, true, owner, true, observed)
-    local owned = discard_unbound_ownership(force, planned_owned, admitted, owner, nil, observed)
-    -- Public policy-v1 used a distinct, boolean component ledger.  Its
-    -- marker is the only selector here; both readers still receive the
-    -- current preflighted candidate list and current ownership, so an old
-    -- version label cannot manufacture a restoration right.
-    local import_for_force = type(legacy_bucket) == "table" and legacy_bucket.policy_version == 1
-      and legacy_caps.import_boolean_for_force or legacy_caps.import_for_force
-    local rows, facts = import_for_force(legacy_bucket, force,
-      legacy_candidates(force, owner, false, observed), owned, LEGACY_ALLOWLIST)
-    merge_legacy_rows(planned_owned, index, rows, facts, imported_reenabled)
-    if direct_f200_hop then
-      local predecessor_rows, predecessor_facts = legacy_caps.import_for_force(legacy_bucket, force,
-        legacy_candidates(force, owner, true, observed), planned_owned[index], f200_allowlist)
-      merge_legacy_rows(planned_owned, index, predecessor_rows,
-        predecessor_facts, imported_reenabled)
+    local excluded = observed and observed.excluded
+    if excluded ~= true then
+      local plan = owner_plan[index]
+      local owner = plan and plan.owner or nil
+      local _, admitted = full_limits_for(force, true, owner, true, observed, excluded)
+      local owned = discard_unbound_ownership(force, planned_owned, admitted, owner, nil, observed, excluded)
+      -- Public policy-v1 used a distinct, boolean component ledger.  Its
+      -- marker is the only selector here; both readers still receive the
+      -- current preflighted candidate list and current ownership, so an old
+      -- version label cannot manufacture a restoration right.
+      local import_for_force = type(legacy_bucket) == "table" and legacy_bucket.policy_version == 1
+        and legacy_caps.import_boolean_for_force or legacy_caps.import_for_force
+      local rows, facts = import_for_force(legacy_bucket, force,
+        legacy_candidates(force, owner, false, observed, excluded), owned, LEGACY_ALLOWLIST)
+      merge_legacy_rows(planned_owned, index, rows, facts, imported_reenabled)
+      if direct_f200_hop then
+        local predecessor_rows, predecessor_facts = legacy_caps.import_for_force(legacy_bucket, force,
+          legacy_candidates(force, owner, true, observed, excluded), planned_owned[index], f200_allowlist)
+        merge_legacy_rows(planned_owned, index, predecessor_rows,
+          predecessor_facts, imported_reenabled)
+      end
     end
   end
 
@@ -1169,15 +1210,14 @@ local function clear_force(index, excluded_family)
   discard_empty_state(current)
 end
 
-local function reconcile_event_body(event, research_only, discovery_observed, clear_index, excluded_family, cancelled_name)
+local function reconcile_event_body(event, force, research_only, discovery_observed, clear_index, excluded_family, cancelled_name)
   -- One upstream discovery event can change every technology on its force.
   -- Reconcile only MIR's bounded admitted rows, rather than just the finished ID.
   if DISCOVERY_TREE and discovery_observed then research_only = false end
-  local force = event_force(event)
-  if not force then return end
   local research = event and event.research
   local name = research_only and (cancelled_name or research and research.name) or nil
   if research_only and type(name) ~= "string" then return end
+  if name and excluded_family_member(name, excluded_family) then return end
   local selected = name and COMPETING_RETIREMENTS and COMPETING_RETIREMENTS[name] and DECLARATION_BY_ID[name]
   local observed = preflight_cap_admissions({force}, name, false, excluded_family)[force.index]
   -- A failed observation must retain both source and destination rights.
@@ -1200,20 +1240,24 @@ local function reconcile_event_body(event, research_only, discovery_observed, cl
   discard_empty_state(current)
 end
 
-local function reconcile_event(...)
-  reconcile_with_state(reconcile_event_body, ...)
+local function reconcile_event(event, research_only, discovery_observed, clear_index, excluded_family, cancelled_name)
+  local force = event_force(event)
+  if not force then return end
+  local scope = protected_families(force, excluded_family)
+  if scope == true then return end
+  reconcile_with_state(reconcile_event_body, event, force, research_only, discovery_observed, clear_index, scope, cancelled_name)
 end
 
 -- Prototype admission is immutable during a runtime callback. Bootstrap can
 -- observe it before another reconciler writes; the cap callback consumes the
 -- same observations. This grants no native or storage mutation authority.
-function M.preflight(configuration_changed)
+function M.preflight(configuration_changed, excluded, held_forces)
   local mir = storage.mir
   local current = existing_state()
   local import_pending = configuration_changed and type(mir) == "table"
     and mir.maximum_level_control ~= nil and not (current and current.legacy_caps_checked == true)
   local forces = force_snapshot()
-  local admissions = preflight_cap_admissions(forces, nil, import_pending)
+  local admissions = preflight_cap_admissions(forces, nil, import_pending, excluded, held_forces)
   return {admissions = admissions, forces = forces,
     stale = configuration_changed and stale_force_indices(forces or {}) or {}}
 end
@@ -1291,10 +1335,10 @@ function M.on_discovery_tree_changed(event)
   else reconcile_all(false, nil, nil, true) end
 end
 
--- There are no local bindings to reconstruct. The parse-time bootstrap owns
--- event registration; this callback must never initialize storage or touch
--- game on host reload or a joining client.
+-- Bootstrap reconnects callbacks from this read-only ledger check.
 function M.on_load()
+  local observed = migration_outcome.read(existing_state)
+  if migration_outcome.is_deferred(observed) then return observed end
 end
 
 return M
