@@ -24,6 +24,8 @@ Import modules while control code is parsed. Do not `require` within an event, G
 
 `RUN-02` — Keep the minimum durable state with one owner per field, explicit schema evolution and tested invalid-object cleanup. Derivable immutable data belongs in local caches only when useful. The data-stage state does not persist into runtime. Do not transport the old compiler snapshot for caps or the Library.
 
+Expected uncertainty in a saved research contract is a scoped admission result. Apply a verified plan, retain coherent current state, or defer the affected write with a reason. The configuration callback and later events use the same lifetime for a deferred adjustment. Independent native work, the Library and player entry continue. Catch only explicit expected outcomes at read-only preflights. Do not suppress unexpected callback faults or treat an incomplete observation as proof. Load reconnects subscriptions without making a historical decision. [Migration evidence and playability](migrations.md#observation-application-and-preservation)
+
 When changing a native queue can start another research callback, both writers must use the same saved restoration ledger. An empty ledger may be retired after the last writer exits successfully. An error must unwind the transient guard and propagate its original value. A later preference change must restore only the enablement and visibility MIR owned.
 
 A module is lazily activated by feature/settings checks, but a control-stage module needed for future callbacks must still be imported before callbacks. Lazy activation is not permission for prohibited late imports.

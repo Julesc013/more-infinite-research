@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: how-to
 owner: mir-maintainers
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-14
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -327,10 +327,10 @@ If you prefer a ZIP download, extract the same pinned source snapshot into a wri
 
 ### Get the matching preparation tools
 
-For a 5.0.51 upgrade, [download the matching preparation source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/refs/tags/v5.0.51), extract it and open the extracted directory in PowerShell 7. This does not require a GitHub account or Git. If you already use Git, the following fetches just the preparation sources:
+For a 5.0.62 Space Exploration upgrade, [download the matching preparation source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/refs/tags/v5.0.62), extract it and open the extracted directory in PowerShell 7. You can use the ZIP without a GitHub account or Git. If you already use Git, the following fetches just the preparation sources:
 
 ```powershell
-git clone --branch v5.0.51 --depth 1 --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
+git clone --branch v5.0.62 --depth 1 --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
 git -C mir-recovery sparse-checkout set tools source/research source/compatibility
 Set-Location mir-recovery
 ```
@@ -351,19 +351,21 @@ The command checks the saved mod versions before reserving resources for Factori
 
 ### Upgrade a Space Exploration save in one command
 
-On Factorio 2.0.77 with Space Exploration 0.7.57, run the same command against the untouched MIR 4.7.20002 save. Add `-UpgradeArchive path/to/more-infinite-research_5.0.20051.zip` and `-UpgradeArchiveSha256 <sha256 from SHA256SUMS.txt>`, and choose a fresh output directory. The command prepares the old research under the original mod versions, loads a copy under MIR 5.0.20051, then verifies the saved mod roster and startup settings through two fresh loads. A successful result reports `upgraded` and names `successor_save`, `archive` and `startup_settings`. Use those three files with MIR 5.0.20051 and the same add-ons. Keep the original save and the original mod ZIPs.
+On Factorio 2.0.77 with Space Exploration 0.7.57, run the local command against the untouched MIR 4.7.20002 save. Choose a writable archive directory with the original saved mods and a fresh output directory. The command captures paid research under the original mod versions, verifies and saves each handoff through 5.0.20051 and 5.0.20059, then updates and cold-loads the final 5.0.20062 save twice. It uses matching intermediate ZIPs from the archive directory or downloads and verifies those two public assets. A successful `result.json` reports `upgraded` and names `successor_save`, `archive` and `startup_settings`. Use those three files with MIR 5.0.20062 and the same add-ons. Keep the original save and mod ZIPs.
 
-For example, with the source tools extracted and PowerShell 7 open in that directory, replace each path and copy the checksum for `more-infinite-research_5.0.20051.zip` from the downloaded checksum file:
+Open PowerShell 7 in the extracted source directory. Substitute your paths and the SHA-256 for `more-infinite-research_5.0.20062.zip` from the release's `SHA256SUMS.txt` in the command below.
 
 ```powershell
 & ./tools/Invoke-MIRLegacyPreparation.ps1 `
   -OriginalSave 'C:/path/to/original-save.zip' `
   -FactorioBin 'C:/path/to/Factorio-2.0.77/bin/x64/factorio.exe' `
   -ArchiveLibrary 'C:/path/to/original-mod-archives' `
-  -UpgradeArchive 'C:/path/to/more-infinite-research_5.0.20051.zip' `
+  -UpgradeArchive 'C:/path/to/more-infinite-research_5.0.20062.zip' `
   -UpgradeArchiveSha256 '<copy the SHA256 here>' `
-  -OutputRoot build/tmp/legacy-recovery-5051
+  -OutputRoot build/tmp/legacy-recovery-5062
 ```
+
+To resume an exact 5.0.20051 save produced by the earlier command, pass the saved `successor_save` as `-OriginalSave` and add `-PreparedRecoveryReceipt path/to/earlier-output/result.json`. Keep the matching helper at the path recorded in that receipt, keep the same other mods and choose a new output directory. The command verifies the save, helper and startup settings, then begins with the 5.0.20059 handoff. If the receipt or helper is missing, run from the untouched 4.7.20002 save. Retain the `recovery_handoffs` and stage logs if a load fails.
 
 For the verified older-price worker cargo route on Linux, use `v5.0.37` in the sparse checkout command above. Pass `more-infinite-research_5.0.20037.zip` and its SHA-256 from the same release, leaving the original add-on selection intact. Use the generated successor, helper and startup settings together with MIR 5.0.20037. Keep the helper enabled through the remaining paid worker research. [5.0.37 downloads](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.37) · [Ordinary lab and cold-load evidence](progress.md#ordinary-lab-payment-after-5037-space-exploration-recovery)
 
@@ -537,7 +539,7 @@ GitHub's `prerelease` flag is the maturity decision. Select and review it explic
 
 At the daily 18:00 Australia/Sydney review, identify the next deciding check and any eligible maintenance release. An urgent qualified fix may ship earlier. For [MIR 5.1.0](roadmap.md#compatible-5x-evolution), this is a progress checkpoint only until the complete stable verdict passes. The general GitHub prerelease procedure does not apply to the first public 5.1 release.
 
-The [bounded 5.0.60 maintenance assignment](implementation/mir5060-maintenance.md) is complete and [5.0.60 is the stable baseline for 5.1](progress.md#published-5060-final-planned-stable). Develop 5.1 through reviewed changes into `dev`. For an urgent 5.0 defect, reproduce it on the affected published package and branch the repair from the applicable stable tag. Reconcile later stable fixes and intentional changes on `main` before promotion. Keep 5.1 changes out of the repair. Qualify and deliver the repair independently, then carry its regression and the applicable correction into `dev`. Refresh the actual release origins and reassess affected candidate evidence before resuming the 5.1 freeze.
+The [bounded 5.0.60 maintenance assignment](implementation/mir5060-maintenance.md) is complete and [5.0.61 is the stable baseline for 5.1](progress.md#published-5061-save-load-maintenance). Develop 5.1 through reviewed changes into `dev`. For an urgent 5.0 defect, reproduce it on the affected published package and branch the repair from the applicable stable tag. Reconcile later stable fixes and intentional changes on `main` before promotion. Keep 5.1 changes out of the repair. Qualify and deliver the repair independently, then carry its regression and the applicable correction into `dev`. Refresh the actual release origins and reassess affected candidate evidence before resuming the 5.1 freeze.
 
 At freeze, classify the candidate by the [release-tier upgrade matrix](../spec/migrations.md#release-tier-upgrade-matrix). Before first stable, routine patches focus on recent MIR5 under Factorio 2.1 plus affected engine/history cases; after first stable, batch the most recent public stable MIR5 and every intervening public release to the candidate independently on Factorio 1.0, 1.1, 2.0 and 2.1. The first stable and first prerelease/first stable/designated final stable of each new minor have additional applicable historical-major and cross-engine modded-save coverage. Use exact latest/final stable game versions for each family, the actual published MIR artifacts and retained source saves; run the affected checks first on the governed headless Linux lane, preserve original inputs and two cold reloads, and avoid an exhaustive historical Cartesian product. Test cumulative first-stable→latest where inexpensive without turning optional coverage into a routine release hold. Known required failures and other acceptance gates remain decisive.
 

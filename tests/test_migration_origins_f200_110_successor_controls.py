@@ -24,6 +24,7 @@ F210_SOURCE_DEFAULTS_MODULES_DISABLED_PROFILE = ROOT / "tests/profiles/migration
 F210_SOURCE_DEFAULTS_MODULES_DISABLED_F0DD_PROFILE = ROOT / "tests/profiles/migration-origins-1.1.0-successor-f210-source-defaults-modules-disabled-f0dd-2123.json"
 LEGACY_MODULE_DEFINITIONS = ROOT / "source/research/legacy_module_credit_definitions.lua"
 LEGACY_MODULE_RUNTIME = ROOT / "source/runtime/legacy_module_credits.lua"
+MIGRATION_OUTCOME = ROOT / "source/runtime/migration_outcome.lua"
 DIRECT = "recipe-prod-research_gears-1"
 ROBOT = "recipe-prod-research_robot_battery-1"
 MODULES = "recipe-prod-research_modules-1"
@@ -549,6 +550,7 @@ class MigrationOriginF200110SuccessorControls(unittest.TestCase):
         self.lua.globals().successor_control_path = control_path
         self.lua.globals().legacy_module_definitions_path = LEGACY_MODULE_DEFINITIONS.as_posix()
         self.lua.globals().legacy_module_runtime_path = LEGACY_MODULE_RUNTIME.as_posix()
+        self.lua.globals().migration_outcome_path = MIGRATION_OUTCOME.as_posix()
         self.lua.execute(r'''
           function migration_origin_110_successor_lifecycle(target, source_fixture_name, active_wrapper_name, catalogue_fixture_name, legacy_module_bonus, reset_drops_module_bonus, saved_battery_token, current_recipe_scalar, duplicate_current_recipe, foreign_saved, foreign_queue_progress, foreign_current_saved, foreign_current_technology, recipe_snapshot_variant, direct_recipe_scalar, duplicate_direct_recipe, completed_configuration, initial_identity)
             local callbacks={events={}}
@@ -556,7 +558,7 @@ class MigrationOriginF200110SuccessorControls(unittest.TestCase):
               script={active_mods={},on_configuration_changed=function(fn) callbacks.configuration=fn end,
                 on_load=function(fn) callbacks.load=fn end,on_event=function(event,fn) callbacks.events[event]=fn end},
               defines={events={on_research_finished=1,on_tick=2},inventory={lab_input=1}}}
-            local catalogue
+            local catalogue, migration_outcome
             env.require=function(name)
               if name=="__mir-fixture-mir5-migration-origin-f200-110-source__/catalogue" then
                 if catalogue==nil then
@@ -570,6 +572,10 @@ class MigrationOriginF200110SuccessorControls(unittest.TestCase):
               end
               if name=="runtime.legacy_module_credits" then
                 return assert(loadfile(legacy_module_runtime_path,"t",env))()
+              end
+              if name=="runtime.migration_outcome" then
+                migration_outcome=migration_outcome or assert(loadfile(migration_outcome_path,"t",env))()
+                return migration_outcome
               end
               if name=="platform.target" then
               if target=="f200" or target=="f200_source_defaults" then return {id="f200",recipe_productivity=true,distribution_version="5.0.20000"} end

@@ -4,8 +4,7 @@
 -- about an invested predecessor from a previous mod selection, so this
 -- module retains a small observation made while that selection is live.
 -- It never sets a research level, writes a queue, or changes an effect.  A
--- changed route without an authenticated prior observation is refused before
--- another runtime owner can write state.
+-- changed route without historical evidence records the destination alone.
 --
 -- Worker robot storage deliberately stays with runtime.worker_robot_storage:
 -- it has paid-work and native-bonus obligations this identity guard must not
@@ -13,7 +12,10 @@
 local queue = require("research.native_research_queue")
 local chain = require("compatibility.native_continuation_chain")
 local historical_contracts = require("compatibility.historical_continuations")
+local stock_base_21059_contract = require("compatibility.stock_base_21059_contract")
 local configuration_context = require("runtime.configuration_change_context")
+local outcome = require("runtime.migration_outcome")
+local target = require("platform.target")
 
 local M = {key="mir_native_continuation_history"}
 local MIR, MAX = "more-infinite-research", 4294967295
@@ -208,10 +210,11 @@ local function term(name, creators, modern, saved_name)
     prerequisites=prerequisites(field(prototype, "prerequisites", name), name), flags=flags}
 end
 
-local function endpoint(route, family)
+local function endpoint(route, family, reject)
+  reject = reject or fail
   if type(route) ~= "table" or type(route.owned) ~= "boolean" or not integer(route.level)
       or type(route.technology) ~= "string" or route.technology ~= family .. "-" .. route.level
-      or type(route.finite) ~= "table" then fail("invalid current route for " .. family) end
+      or type(route.finite) ~= "table" then reject("invalid current route for " .. family) end
   return route
 end
 
@@ -336,16 +339,22 @@ local function reduced_snapshot(target_id)
   return snapshot, count
 end
 
-local function checked_snapshot(value)
+local function checked_snapshot(value, reject)
+  reject = reject or fail
   if type(value) ~= "table" or value.schema ~= 1 or type(value.routes) ~= "table" or type(value.terms) ~= "table" then
-    fail("invalid saved native continuation history")
+    reject("invalid saved native continuation history")
   end
   -- Stored observations are always made by this module.  Re-run the compact
   -- structural checks against the plain saved form before trusting a marker.
   for family, route in pairs(value.routes) do
-    endpoint(route, family)
-    if value.terms[route.technology] == nil then fail("saved native endpoint terms are absent") end
-    for _, stage in ipairs(route.finite) do if value.terms[stage.name] == nil then fail("saved finite terms are absent") end end
+    if type(family) ~= "string" then reject("invalid saved native continuation family") end
+    endpoint(route, family, reject)
+    if type(value.terms[route.technology]) ~= "table" then reject("saved native endpoint terms are absent") end
+    for _, stage in ipairs(route.finite) do
+      if type(stage) ~= "table" or type(stage.name) ~= "string" or type(value.terms[stage.name]) ~= "table" then
+        reject("saved finite terms are absent")
+      end
+    end
   end
   return value
 end
@@ -361,22 +370,30 @@ local function durable_state()
   return value
 end
 
-local function state()
+local function state(reject)
+  reject = reject or fail
   local value = durable_state()[M.key]
   if value == nil then return nil end
-  if type(value) ~= "table" or value.schema ~= 1 then fail("unsupported native continuation history") end
+  if type(value) ~= "table" or value.schema ~= 1 then reject("unsupported native continuation history") end
   if value.kind == "current" then
-    if value.prepared ~= nil or value.snapshot == nil then fail("invalid saved native continuation history") end
-    checked_snapshot(value.snapshot)
+    if value.prepared ~= nil or value.snapshot == nil then reject("invalid saved native continuation history") end
   elseif value.kind == "prepared" then
     if value.snapshot == nil or type(value.families) ~= "table" or not tick(value.tick)
         or type(value.was_paused) ~= "boolean" or type(value.sources) ~= "table" or type(value.forces) ~= "table" then
-      fail("invalid native continuation preparation")
+      reject("invalid native continuation preparation")
     end
-    checked_snapshot(value.snapshot)
+    for index, frame in pairs(value.forces) do
+      if not integer(index) or type(frame) ~= "table" or type(frame.name) ~= "string" or type(frame.rows) ~= "table" then
+        reject("invalid saved native force observation")
+      end
+      for name, row in pairs(frame.rows) do
+        if type(name) ~= "string" or type(row) ~= "table" then reject("invalid saved native technology observation") end
+      end
+    end
   else
-    fail("invalid saved native continuation history")
+    reject("invalid saved native continuation history")
   end
+  checked_snapshot(value.snapshot, reject)
   return value
 end
 
@@ -531,28 +548,28 @@ local function families(value, snapshot)
   return selected
 end
 
-local function same_sources(saved, event)
+local function same_sources(saved, event, reject)
   local active = active_mods()
   local changes = type(event) == "table" and event.mod_changes
-  if type(changes) ~= "table" then fail("prepared native configuration event is unavailable") end
+  if type(changes) ~= "table" then reject("prepared native configuration event is unavailable") end
   for name, version in pairs(saved) do
     local current = active[name]
     local change = changes[name]
     if change == nil then
-      if current ~= version then fail("prepared native creator selection changed: " .. name) end
+      if current ~= version then reject("prepared native creator selection changed: " .. tostring(name)) end
     elseif type(change) ~= "table" or change.old_version ~= version or change.new_version ~= current then
-      fail("prepared native creator selection changed: " .. name)
+      reject("prepared native creator selection changed: " .. tostring(name))
     end
   end
 end
 
-local function same_prepared_queues(saved, snapshot, selected)
+local function same_prepared_queues(saved, snapshot, selected, reject)
   local present = capture_forces(snapshot, selected)
   for index, frame in pairs(saved) do
     local actual = present[index]
     if actual == nil or actual.name ~= frame.name or not equal(actual.queue, frame.queue)
         or not equal(actual.current, frame.current) or actual.progress ~= frame.progress then
-      fail("prepared native queue or progress changed")
+      reject("prepared native queue or progress changed")
     end
   end
   return present
@@ -565,21 +582,21 @@ local function force_by_identity(index, name)
   return nil
 end
 
-local function uninvested_row(row, term, label)
-  if row == nil or row.level ~= term.level or row.researched or row.saved ~= 0 or row.queued ~= 0 or row.current then
-    fail("prepared native continuation has research or queued work: " .. label)
+local function uninvested_row(row, term, label, reject)
+  if term == nil or row == nil or row.level ~= term.level or row.researched or row.saved ~= 0 or row.queued ~= 0 or row.current then
+    reject("prepared native continuation has research or queued work: " .. label)
   end
 end
 
-local function empty_row(row, term, label)
-  uninvested_row(row, term, label)
+local function empty_row(row, term, label, reject)
+  uninvested_row(row, term, label, reject)
   -- Empty research is not proof of empty ownership. A force-specific
   -- disablement/visibility right must not disappear with an old identity.
   local flags = term.flags or {}
   local enabled, visible = flags.enabled, flags.visible_when_disabled
   if not enabled or enabled.available ~= true or not visible or visible.available ~= true
       or row.enabled ~= enabled.value or row.visible ~= visible.value then
-    fail("prepared native continuation has non-default or unknown force flags: " .. label)
+    reject("prepared native continuation has non-default or unknown force flags: " .. label)
   end
 end
 
@@ -606,19 +623,20 @@ end
 -- destination, unchanged rows must still be precisely the old rows; only a
 -- row whose old observation was genuinely empty may be removed, replaced, or
 -- joined by a new identity.  No queue setter is needed or permitted here.
-local function verify_prepared_transition(previous, current, creators)
+local function verify_prepared_transition(previous, current, creators, reject)
   local current_families = selected_current_families(previous, current)
-  local present = same_prepared_queues(previous.forces, current, current_families)
+  local present = same_prepared_queues(previous.forces, current, current_families, reject)
   for index, saved_force in pairs(previous.forces) do
     local actual = present[index]
     local force = force_by_identity(index, saved_force.name)
-    if force == nil then fail("native force changed after preparation") end
+    if force == nil then reject("native force changed after preparation") end
     local technologies = field(force, "technologies", "native force technologies")
     local live_queue = {queue=actual.queue, current=actual.current}
     for name, old_row in pairs(saved_force.rows) do
       local old_term, new_term = previous.snapshot.terms[name], current.terms[name]
+      if type(old_term) ~= "table" then reject("prepared native terms are missing for " .. name) end
       if technologies[name] == nil then
-        empty_row(old_row, old_term, name)
+        empty_row(old_row, old_term, name, reject)
       else
         local observed = new_term or term(name, creators, old_term.creator ~= nil, true)
         local foreign = observed.creator ~= nil and observed.creator ~= MIR
@@ -630,19 +648,19 @@ local function verify_prepared_transition(previous, current, creators)
           -- A clamped or otherwise changed native row still refuses.
           if not (bound_only_change(old_term, new_term) and equal(old_row, new_row)
               and new_row.level <= new_term.max_level) then
-            empty_row(old_row, old_term, name)
-            empty_row(new_row, new_term, name)
+            empty_row(old_row, old_term, name, reject)
+            empty_row(new_row, new_term, name, reject)
           end
         elseif not equal(old_term, observed) then
-          empty_row(old_row, old_term, name)
-          empty_row(new_row, observed, name)
+          empty_row(old_row, old_term, name, reject)
+          empty_row(new_row, observed, name, reject)
         elseif not equal(old_row, new_row) then
-          fail("retained native continuation state changed: " .. name)
+          reject("retained native continuation state changed: " .. name)
         end
       end
     end
     for name, new_row in pairs(actual.rows) do
-      if saved_force.rows[name] == nil then empty_row(new_row, current.terms[name], name) end
+      if saved_force.rows[name] == nil then empty_row(new_row, current.terms[name], name, reject) end
     end
   end
   -- A provider can create a new force during the paused configuration
@@ -653,7 +671,7 @@ local function verify_prepared_transition(previous, current, creators)
   local new_forces = {}
   for index, actual in pairs(present) do
     if previous.forces[index] == nil then
-      for name, row in pairs(actual.rows) do uninvested_row(row, current.terms[name], actual.name .. "/" .. name) end
+      for name, row in pairs(actual.rows) do uninvested_row(row, current.terms[name], actual.name .. "/" .. name, reject) end
       new_forces[index] = actual.name
     end
   end
@@ -836,14 +854,40 @@ local function predates_generic_history(version)
   return edition ~= nil and tonumber(patch) < 60
 end
 
--- This exact Base-only upgrade uses the published 5.0.59 continuation
--- definitions. Adding or losing an add-on invalidates the source closure even
--- when the destination happens to expose the stock names and prices.
+local function published_f210_patch_from_62(version)
+  local patch = type(version) == "string" and version:match("^5%.0%.210(%d%d)$")
+  return patch ~= nil and tonumber(patch) >= 62
+end
+
+local function matches_stock_59_terms(snapshot)
+  local expected = copy(stock_base_21059_contract.snapshot())
+  for name, term in pairs(expected.terms) do
+    local observed = snapshot.terms[name]
+    if observed == nil or #observed.ingredients ~= #term.ingredients then return false end
+    -- The old witness sorted science by name. Compare pack identities and
+    -- amounts in the live order while keeping the saved snapshot intact.
+    local by_name, ordered = {}, {}
+    for _, ingredient in ipairs(term.ingredients) do by_name[ingredient.name] = ingredient end
+    for index, ingredient in ipairs(observed.ingredients) do
+      local recorded = by_name[ingredient.name]
+      if recorded == nil then return false end
+      ordered[index] = recorded
+    end
+    term.ingredients = ordered
+  end
+  return equal(snapshot, expected)
+end
+
+-- This Base-only source has no saved marker. It can be adopted only when the
+-- whole live continuation surface still equals the sealed 5.0.59 observation.
+-- The version range avoids tying that proof to one destination patch while
+-- keeping a future minor or another edition out of this historic exception.
 local function stock_59_base_patch(event, snapshot)
   local changes, active = event.mod_changes, active_mods()
   local mir, base = changes[MIR], changes.base
-  if event.mod_startup_settings_changed ~= false
-      or mir.old_version ~= "5.0.21059" or mir.new_version ~= "5.0.21061" or active[MIR] ~= mir.new_version
+  if target.id ~= "f210" or event.mod_startup_settings_changed ~= false
+      or mir.old_version ~= "5.0.21059" or not published_f210_patch_from_62(mir.new_version)
+      or target.distribution_version ~= mir.new_version or active[MIR] ~= mir.new_version
       or type(base) ~= "table" or base.old_version ~= "2.1.23" or base.new_version ~= "2.1.25"
       or active.base ~= base.new_version then return false end
   for name in pairs(active) do if name ~= MIR and name ~= "base" then return false end end
@@ -852,22 +896,36 @@ local function stock_59_base_patch(event, snapshot)
   local technology_migrations = event.migrations and event.migrations.technology
   if technology_migrations ~= nil
       and (type(technology_migrations) ~= "table" or next(technology_migrations) ~= nil) then return false end
-  for family in pairs(NOMINAL_59_START) do
-    if snapshot.routes[family] == nil then return false end
-  end
-  for family, route in pairs(snapshot.routes) do
-    if not route.owned or not nominal_59_route(family, route) then return false end
-    for _, stage in ipairs(route.finite) do
-      if snapshot.terms[stage.name].creator ~= "base" then return false end
-    end
-  end
-  return true
+  return matches_stock_59_terms(snapshot)
 end
 
 local function admit_known_historical_route(event, snapshot)
   local mir = type(event) == "table" and type(event.mod_changes) == "table" and event.mod_changes[MIR]
   return type(mir) == "table" and predates_generic_history(mir.old_version)
     and (unchanged_non_mir_selection(event) and known_published_routes(snapshot) or stock_59_base_patch(event, snapshot))
+end
+
+local function missing_history_reason(event, mir, snapshot)
+  local active = active_mods()
+  local old = mir.old_version
+  local startup_changed = event.mod_startup_settings_changed
+  local family
+  for name, route in pairs(snapshot.routes) do
+    if not known_59_route(name, route) and (family == nil or name < family) then family = name end
+  end
+  local predicate = family and "unrecognized-route/" .. family
+    or startup_changed ~= false and "startup-terms-unverified" or "predecessor-terms-unverified"
+  local reason = "previous native continuation route is unknown or the startup settings changed; first upgrade using the original selection and settings"
+    .. " (mir=" .. configuration_context.row_value(mir, "old_version")
+    .. "->" .. configuration_context.row_value(mir, "new_version")
+    .. ", startup_changed=" .. configuration_context.rejected_value(startup_changed)
+    .. ", marker=absent, predicate=" .. predicate .. ")"
+  if target.id == "f200" and active.base == "2.0.77" and active["space-exploration"] == "0.7.57"
+      and (old == "4.7.20002" or old == "5.0.20051" and active["mir-worker-storage-preparation"] == "0.1.0") then
+    reason = reason .. ". Recover a separate copy with the local preparation command. Open the original only with its saved mods and settings"
+      .. ". See https://github.com/Julesc013/more-infinite-research/blob/main/docs/support.md#updating-a-space-exploration-save-using-local-preparation"
+  end
+  return reason
 end
 
 local function first_install(event)
@@ -921,7 +979,6 @@ end
 -- prototype is an authenticated transition.  Loading a paused original must
 -- not be rejected merely because its next configuration event has not run.
 function M.on_load()
-  state()
 end
 
 function M.prepare(routes, creators, selected)
@@ -938,7 +995,8 @@ function M.prepare(routes, creators, selected)
   local wanted = families(selected, snapshot)
   local frames = capture_forces(snapshot, wanted)
   local checkpoint = {schema=1, kind="prepared", tick=game.tick, was_paused=game.tick_paused,
-    snapshot=snapshot, families=copy(wanted), sources=relevant_sources(snapshot), forces=frames}
+    snapshot=snapshot, families=copy(wanted), sources=relevant_sources(snapshot), forces=frames,
+    historical_unknown=previous.historical_unknown, retained_history=previous.retained_history}
   game.tick_paused = true
   durable_state()[M.key] = checkpoint
   return {kind="prepared", state=checkpoint, prepared_families=copy(wanted)}
@@ -957,15 +1015,71 @@ function M.reduced_prepare(target_id, selected)
   local wanted = families(selected, snapshot)
   local frames = capture_forces(snapshot, wanted)
   local checkpoint = {schema=1, kind="prepared", tick=game.tick, was_paused=game.tick_paused,
-    snapshot=snapshot, families=copy(wanted), sources={}, forces=frames}
+    snapshot=snapshot, families=copy(wanted), sources={}, forces=frames,
+    historical_unknown=previous.historical_unknown, retained_history=previous.retained_history}
   game.tick_paused = true
   durable_state()[M.key] = checkpoint
   return {kind="prepared", state=checkpoint, prepared_families=copy(wanted)}
 end
 
-function M.preflight(event, routes, creators)
-  local previous = state()
+local function current_only(current, previous, code, reason, changed, retained)
+  return {kind="current-only", snapshot=current, historical_unknown=changed or current.routes,
+    retained_history=retained, prior_state=previous and previous.kind == "prepared" and previous or nil,
+    notice={code=code, message="MIR kept the current native research. Earlier ownership, prices or effects could not be confirmed.",
+      detail=reason, disposition="observed"}}
+end
+
+local function saved_history_rejection(reason)
+  outcome.defer("continuation-history-invalid", reason)
+end
+
+local function prepared_rejection(reason)
+  outcome.defer("continuation-preparation-unverified", reason)
+end
+
+local function prepared_preflight(previous, current, creators, event, reject)
+  if game.tick ~= previous.tick or game.tick_paused ~= true
+      or game.ticks_to_run ~= nil and game.ticks_to_run ~= 0 then
+    reject("prepared native continuation copy was stepped before configuration")
+  end
+  same_sources(previous.sources, event, reject)
+  local changed = changed_families(previous.snapshot, current)
+  if not contains(previous.families, changed) then
+    reject("a changed native continuation family was not prepared in the original copy")
+  end
+  local new_forces = verify_prepared_transition(previous, current, creators, reject)
+  if next(changed) == nil then
+    return {kind="held", state=previous, prepared_families={}, configuration_new_forces=new_forces}
+  end
+  return {kind="prepared", prior_state=previous, snapshot=current, prepared_families=copy(changed),
+    configuration_new_forces=new_forces}
+end
+
+local function read_preparation(previous, current, creators, event, playable)
+  if not playable then return prepared_preflight(previous, current, creators, event, fail) end
+  local plan = outcome.read(prepared_preflight, previous, current, creators, event, prepared_rejection)
+  if not outcome.is_deferred(plan) then return plan end
+  local changed = changed_families(previous.snapshot, current)
+  for family in pairs(previous.families) do changed[family] = true end
+  return current_only(current, previous, plan.code, plan.message, changed, previous)
+end
+
+local function missing_result(playable, current, code, reason)
+  if not playable then fail(reason) end
+  return current_only(current, nil, code, reason)
+end
+
+function M.preflight(event, routes, creators, playable)
   local current, count = current_snapshot(routes, creators)
+  local previous
+  if playable then
+    previous = outcome.read(state, saved_history_rejection)
+    if outcome.is_deferred(previous) then
+      return current_only(current, nil, previous.code, previous.message, nil, durable_state()[M.key])
+    end
+  else
+    previous = state()
+  end
   local bridge = established_worker_bridge(event)
   -- An established worker reader is the authority for its own old source,
   -- but it cannot make a newly shifted generic continuation route historical
@@ -977,7 +1091,8 @@ function M.preflight(event, routes, creators)
   -- reader instead of comparing unlike schemas or treating it as old terms.
   if bridge ~= nil and previous ~= nil and previous.kind == "current" and previous.snapshot.target ~= nil then
     if not reduced_nominal_route(previous.snapshot, previous.snapshot.target) then
-      fail("reduced native continuation marker is not a nominal published route")
+      return missing_result(playable, current, "continuation-bridge-unverified",
+        "reduced native continuation marker is not a nominal published route")
     end
     return {kind="deferred-worker-bridge", bridge=bridge, snapshot=current, known_route=true}
   end
@@ -993,48 +1108,38 @@ function M.preflight(event, routes, creators)
     local mir = type(event) == "table" and type(event.mod_changes) == "table"
       and event.mod_changes[MIR]
     if non_mir_selection_changed(event) then
-      fail(selection_change_reason(event))
+      return missing_result(playable, current, "continuation-provider-history-missing", selection_change_reason(event))
     end
     if type(mir) == "table" and type(mir.old_version) == "string" then
-      fail("previous native continuation route is unknown or the startup settings changed; first upgrade using the original selection and settings")
+      local code = event.mod_startup_settings_changed and "continuation-startup-terms-unverified"
+        or "continuation-history-missing"
+      return missing_result(playable, current, code, missing_history_reason(event, mir, current))
     end
     return nil
   end
   if previous.kind == "current" then
     if equal(previous.snapshot, current) then return nil end
     if mir_only_tuning(event, previous.snapshot, current) then return {kind="refresh", snapshot=current} end
-    fail("native route, creator, effect, science, or research cost changed without an authenticated empty preparation")
+    local reason = "native route, creator, effect, science, or research cost changed without an authenticated empty preparation"
+    if not playable then fail(reason) end
+    return current_only(current, previous, "continuation-terms-changed", reason, changed_families(previous.snapshot, current))
   end
-  -- A preparation is made in the original paused copy.  The current callback
-  -- may only consume it during the same tick and with that exact old source
-  -- selection; a destination's empty-looking technology is never evidence.
-  if game.tick ~= previous.tick or game.tick_paused ~= true
-      or game.ticks_to_run ~= nil and game.ticks_to_run ~= 0 then
-    fail("prepared native continuation copy was stepped before configuration")
-  end
-  same_sources(previous.sources, event)
-  local changed = changed_families(previous.snapshot, current)
-  if next(changed) == nil then
-    return {kind="held", state=previous, prepared_families={},
-      configuration_new_forces=verify_prepared_transition(previous, current, creators)}
-  end
-  if not contains(previous.families, changed) then
-    fail("a changed native continuation family was not prepared in the original copy")
-  end
-  local new_forces = verify_prepared_transition(previous, current, creators)
-  return {kind="prepared", prior_state=previous, snapshot=current, prepared_families=copy(changed),
-    configuration_new_forces=new_forces}
+  return read_preparation(previous, current, creators, event, playable)
 end
 
 -- Bootstrap invokes this only after the existing worker preflight has
 -- accepted its own exact historical source.  The returned plan writes no
 -- predecessor terms: `apply` records only the destination observation after
 -- every established reader has applied successfully.
-function M.authorize_deferred(plan, worker_plan)
+function M.authorize_deferred(plan, worker_plan, playable)
   if plan == nil or plan.kind ~= "deferred-worker-bridge" then return plan end
   if plan.known_route ~= true then fail("deferred native continuation route is not a known published scope") end
   if type(worker_plan) ~= "table" or type(worker_plan.record) ~= "table"
       or type(worker_plan.record.producer) ~= "table" then
+    if playable then
+      return current_only(plan.snapshot, nil, "continuation-bridge-unverified",
+        "The worker storage bridge could not authenticate the original research.")
+    end
     fail("established worker bridge did not authenticate the historical source")
   end
   local producer = worker_plan.record.producer
@@ -1052,26 +1157,49 @@ function M.authorize_deferred(plan, worker_plan)
   return {kind="adopt", snapshot=plan.snapshot}
 end
 
+local function observed_state(snapshot, previous, plan)
+  previous = type(previous) == "table" and previous or {}
+  local unknown = {}
+  if type(previous.historical_unknown) == "table" then
+    for family, value in pairs(previous.historical_unknown) do
+      if type(family) == "string" and value == true then unknown[family] = true end
+    end
+  end
+  for family in pairs(plan and plan.historical_unknown or {}) do unknown[family] = true end
+  return {schema=1, kind="current", snapshot=copy(snapshot), historical_unknown=next(unknown) and unknown,
+    retained_history=previous.retained_history or plan and plan.retained_history}
+end
+
 function M.apply(plan)
   if plan == nil then return end
   if plan.kind == "held" then
     if plan.state == nil or durable_state()[M.key] ~= plan.state then fail("stale native continuation preparation") end
-    durable_state()[M.key] = {schema=1, kind="current", snapshot=copy(plan.state.snapshot)}
+    durable_state()[M.key] = observed_state(plan.state.snapshot, plan.state)
     if not game or type(game.tick_paused) ~= "boolean" then fail("native preparation pause is unavailable") end
     game.tick_paused = plan.state.was_paused
     return
   end
-  if plan.kind ~= "fresh" and plan.kind ~= "adopt" and plan.kind ~= "prepared" and plan.kind ~= "refresh"
+  if plan.kind ~= "fresh" and plan.kind ~= "adopt" and plan.kind ~= "prepared" and plan.kind ~= "refresh" and plan.kind ~= "current-only"
       and plan.kind ~= "reduced-canonical-laser" and plan.kind ~= "reduced-historical-adopt" then
     fail("invalid native continuation plan")
   end
   if plan.prior_state ~= nil and durable_state()[M.key] ~= plan.prior_state then fail("stale native continuation preparation") end
   checked_snapshot(plan.snapshot)
-  durable_state()[M.key] = {schema=1, kind="current", snapshot=copy(plan.snapshot)}
-  if plan.prior_state ~= nil then
+  local previous = durable_state()[M.key]
+  durable_state()[M.key] = observed_state(plan.snapshot, previous, plan)
+  if plan.prior_state ~= nil and (plan.kind ~= "current-only" or game.tick == plan.prior_state.tick) then
     if not game or type(game.tick_paused) ~= "boolean" then fail("native preparation pause is unavailable") end
     game.tick_paused = plan.prior_state.was_paused
   end
+end
+
+function M.unknown_families(plan)
+  return plan and plan.historical_unknown or nil
+end
+
+function M.historical_unknown_families()
+  local value = durable_state()[M.key]
+  return type(value) == "table" and type(value.historical_unknown) == "table" and value.historical_unknown or nil
 end
 
 function M.prepared_families(plan)
@@ -1088,8 +1216,9 @@ end
 -- paused preparation still exists.  It never claims that the family changed.
 function M.is_prepared_family(family)
   if type(family) ~= "string" or family == "" then return false end
-  local previous = state()
-  return previous ~= nil and previous.kind == "prepared" and previous.families[family] == true
+  local previous = durable_state()[M.key]
+  return type(previous) == "table" and previous.schema == 1 and previous.kind == "prepared"
+    and type(previous.families) == "table" and previous.families[family] == true
 end
 
 function M.cancel()
@@ -1098,7 +1227,7 @@ function M.cancel()
   if not game or game.tick ~= previous.tick or type(game.tick_paused) ~= "boolean" then
     fail("native continuation preparation cannot be cancelled after the source was stepped")
   end
-  durable_state()[M.key] = {schema=1, kind="current", snapshot=copy(previous.snapshot)}
+  durable_state()[M.key] = observed_state(previous.snapshot, previous)
   game.tick_paused = previous.was_paused
 end
 
@@ -1244,9 +1373,17 @@ local function published_f100_f110_bridge(event, current)
   return true
 end
 
-function M.reduced_preflight(event, target_id)
-  local previous = state()
+function M.reduced_preflight(event, target_id, playable)
   local current = reduced_snapshot(target_id)
+  local previous
+  if playable then
+    previous = outcome.read(state, saved_history_rejection)
+    if outcome.is_deferred(previous) then
+      return current_only(current, nil, previous.code, previous.message, nil, durable_state()[M.key])
+    end
+  else
+    previous = state()
+  end
   if previous == nil then
     -- Published historical packages did not contain this marker.  Their
     -- existing migration readers remain authoritative; destination absence
@@ -1268,10 +1405,11 @@ function M.reduced_preflight(event, target_id)
       return {kind="adopt", snapshot=current}
     end
     if non_mir_selection_changed(event) then
-      fail(selection_change_reason(event))
+      return missing_result(playable, current, "continuation-provider-history-missing", selection_change_reason(event))
     end
     if type(mir) == "table" and type(mir.old_version) == "string" then
-      fail("previous reduced native route is unknown or the startup settings changed; first upgrade using the original selection and settings")
+      return missing_result(playable, current, "continuation-history-missing",
+        "previous reduced native route is unknown or the startup settings changed")
     end
     return nil
   end
@@ -1283,22 +1421,11 @@ function M.reduced_preflight(event, target_id)
     if reduced_limit_extension(event, previous.snapshot, current) then
       return {kind="refresh", snapshot=current}
     end
-    fail("reduced native route, effect, science, or research cost changed without an authenticated empty preparation")
+    local reason = "reduced native route, effect, science, or research cost changed without an authenticated empty preparation"
+    if not playable then fail(reason) end
+    return current_only(current, previous, "continuation-terms-changed", reason, changed_families(previous.snapshot, current))
   end
-  if game.tick ~= previous.tick or game.tick_paused ~= true
-      or game.ticks_to_run ~= nil and game.ticks_to_run ~= 0 then
-    fail("prepared native continuation copy was stepped before configuration")
-  end
-  same_sources(previous.sources, event)
-  local changed = changed_families(previous.snapshot, current)
-  if next(changed) == nil then return {kind="held", state=previous, prepared_families={},
-    configuration_new_forces=verify_prepared_transition(previous, current, nil)} end
-  if not contains(previous.families, changed) then
-    fail("a changed reduced native continuation family was not prepared in the original copy")
-  end
-  local new_forces = verify_prepared_transition(previous, current, nil)
-  return {kind="prepared", prior_state=previous, snapshot=current, prepared_families=copy(changed),
-    configuration_new_forces=new_forces}
+  return read_preparation(previous, current, nil, event, playable)
 end
 
 return M

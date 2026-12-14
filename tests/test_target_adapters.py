@@ -2,6 +2,7 @@
 import argparse
 import importlib.util
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -500,12 +501,14 @@ class TargetAdapterTests(unittest.TestCase):
           assert(status == nil and code == "unsupported_capability")
         ''')
 
-    def test_reduced_adapters_contain_no_library_or_event_maintenance(self):
+    def test_reduced_adapters_subscribe_only_to_migration_report_events(self):
         root = ROOT / "source/adapters/reduced"
         text = "\n".join(path.read_text() for path in root.glob("*.lua"))
         self.assertNotIn("presentation.library", text)
         self.assertNotIn("runtime.bootstrap", text)
-        self.assertNotIn("on_event", text)
+        events = re.findall(r"script\.on_event\(events\.([a-z_]+)", text)
+        self.assertCountEqual(events, ["on_gui_click", "on_player_joined_game", "on_player_removed"])
+        self.assertNotIn("events.on_tick", text)
         self.assertNotIn("on_nth_tick", text)
 
 

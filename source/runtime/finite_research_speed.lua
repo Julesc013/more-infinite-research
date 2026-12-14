@@ -2,17 +2,21 @@
 -- remains authoritative; this marker stores no levels, effects or work.
 local M = {}
 local KEY = "mir_finite_research_speed"
+local DEFERRED_KEY = "mir_finite_research_speed_deferred"
 local configuration_context = require("runtime.configuration_change_context")
+local migration_outcome = require("runtime.migration_outcome")
+local deferred = false
 
 local function refuse(context)
-  error("MIR cannot safely change finite research-speed ownership on this existing save; restore the previous mod selection and original save"
-    .. (context or ""), 3)
+  migration_outcome.defer("finite-speed-history",
+    "MIR cannot safely change finite research-speed ownership on this existing save; restore the previous mod selection and original save"
+      .. (context or ""), nil, "research-speed")
 end
 
 local function recorded()
   local value = storage[KEY]
   if value == nil then return nil end
-  if type(value) ~= "table" or value.schema ~= 1 or value.technology ~= "research-speed-8"
+  if type(value) ~= "table" or getmetatable(value) ~= nil or value.schema ~= 1 or value.technology ~= "research-speed-8"
       or value.predecessor ~= "research-speed-7" or type(value.provider) ~= "string"
       or value.provider == "" or value.provider == "more-infinite-research" then refuse() end
   return value
@@ -97,6 +101,7 @@ local function published_legacy(version)
 end
 
 function M.preflight(event, provider)
+  if storage[DEFERRED_KEY] ~= nil then refuse(" [historical ownership remains unresolved]") end
   local prior = recorded()
   local changes = type(event) == "table" and event.mod_changes
   local mir = type(changes) == "table" and changes["more-infinite-research"]
@@ -126,6 +131,7 @@ end
 -- changed research-speed route and the retained native work. Reconcile the
 -- old exact finite7 marker only at that admitted transition.
 function M.preflight_prepared(provider)
+  if storage[DEFERRED_KEY] ~= nil then refuse(" [historical ownership remains unresolved]") end
   recorded()
   return {prepared=true, value=provider and
     {schema=1,technology="research-speed-8",predecessor="research-speed-7",provider=provider} or nil}
@@ -145,11 +151,20 @@ function M.on_init(provider)
   end
 end
 
+function M.defer_configuration()
+  storage[DEFERRED_KEY] = {schema=1}
+  deferred = true
+end
+
+function M.is_deferred() return deferred end
+
 function M.on_load(provider)
-  local prior = recorded()
-  -- Existing mods load before on_configuration_changed. A missing marker
-  -- may be the first valid legacy entry; admission belongs to that callback.
-  if prior ~= nil and prior.provider ~= provider then refuse() end
+  -- Factorio loads the script before the writable configuration callback.
+  -- Only reconnect local isolation here. The stored owner is never replaced.
+  local prior = migration_outcome.read(recorded)
+  deferred = storage[DEFERRED_KEY] ~= nil or migration_outcome.is_deferred(prior)
+    or prior ~= nil and prior.provider ~= provider
+  if migration_outcome.is_deferred(prior) then return prior end
 end
 
 return M

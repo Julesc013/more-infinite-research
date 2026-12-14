@@ -4,6 +4,7 @@ local definitions = require("research.native_gun_credit_definitions")
 local target = require("platform.target")
 local credit_work = require("runtime.native_credit_work")
 local native_queue = require("research.native_research_queue")
+local migration_outcome = require("runtime.migration_outcome")
 local M = {}
 local MAIN, ROWS = definitions.main_id, definitions.descriptors()
 local KEY, MAX, MIR = "mir_native_gun_credits", 4294967295, "more-infinite-research"
@@ -12,7 +13,7 @@ local retirement_policy
 local reconciling_retirement = {}
 
 local function refuse(message)
-  error("MIR native gun credit: " .. message, 3)
+  migration_outcome.defer("gun-credit-unresolved", "MIR native gun credit: " .. message, nil, MAIN)
 end
 
 function M.set_retirement_policy(policy)
@@ -376,7 +377,13 @@ end
 
 function M.on_init() M.apply(M.preflight(nil, true)) end
 function M.on_configuration_changed(event, plans) M.apply(plans or M.preflight(event)) end
-function M.on_load() refresh_pending() end
+function M.on_load()
+  local observed = migration_outcome.read(refresh_pending)
+  if migration_outcome.is_deferred(observed) then
+    pending_active = false
+    return observed
+  end
+end
 function M.needs_research_events() return pending_active end
 
 function M.on_research_finished(event)

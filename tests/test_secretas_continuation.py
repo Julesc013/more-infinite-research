@@ -276,7 +276,7 @@ class SecretasContinuationTests(unittest.TestCase):
                       assert((records and records[native.name]~=nil or false)==mir_created)
                     ''')
 
-    def test_provider_changes_refuse_before_writes_but_existing_provider_upgrade_is_admitted(self):
+    def test_provider_changes_hold_worker_cargo_and_known_updates_remain_admitted(self):
         for target_id in ("f200", "f210"):
             lua = build_lifecycle_world(LuaRuntime, source_root=ROOT / "source")
             lua.globals().target_id = target_id
@@ -284,16 +284,18 @@ class SecretasContinuationTests(unittest.TestCase):
               local target=require("platform.target");target.id=target_id
               local world=force(1,{}, {},nil,nil)
               for _,change in ipairs({{new_version="1.0.37"},{old_version="1.0.37"}}) do
-                local saved=setmetatable({}, {__newindex=function() error("state write before Secretas guard") end})
+                local saved={}
                 boot({[1]=world},0,"",saved,nil,0,{base=target.minimum_base})
-                local ok,message=pcall(handlers.configuration,{mod_changes={secretas=change}})
-                assert(not ok and tostring(message):find("cannot safely add or remove Secretas",1,true),tostring(message))
-                assert(next(saved)==nil and #world.research_queue==0)
+                handlers.configuration({mod_changes={secretas=change}})
+                assert(saved.mir_migration_report.holds.worker and saved.mir_caps==nil)
+                handlers.load()
+                assert(require("runtime.worker_robot_storage").is_deferred() and #world.research_queue==0)
               end
               boot({[1]=world},0,"",nil,nil,0,{base=target.minimum_base})
               handlers.configuration({mod_changes={secretas={new_version="1.0.37"},
                 ["more-infinite-research"]={new_version=target.distribution_version}}})
               handlers.configuration({mod_changes={secretas={old_version="1.0.33",new_version="1.0.37"}}})
+              assert(storage.mir_migration_report==nil)
             ''')
 
     def test_unchanged_unrecorded_nine_and_eleven_persist_history_before_next_configuration(self):
