@@ -74,7 +74,7 @@ script.on_configuration_changed(function(event)
   storage.phase = "successor"
 end)
 
-script.on_load(function() cold = true end)
+script.on_load(function() cold = storage.phase == "saved" end)
 
 script.on_event(defines.events.on_tick, function()
   if cold then

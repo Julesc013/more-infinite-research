@@ -130,7 +130,7 @@ script.on_init(function()
   storage.payments, storage.configurations, storage.phase = {}, {}, "ready"
 end)
 
-script.on_load(function() cold = true end)
+script.on_load(function() cold = storage.phase == "saved" end)
 
 script.on_configuration_changed(function(event)
   cold = false

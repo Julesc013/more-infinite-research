@@ -194,7 +194,7 @@ script.on_init(function()
   storage.phase = "ready"
 end)
 
-script.on_load(function() cold = true end)
+script.on_load(function() cold = storage.phase == "saved" end)
 
 script.on_event(defines.events.on_research_finished, function(event)
   if storage.phase ~= "paying" or event.research.force ~= game.forces.player then return end
