@@ -52,6 +52,8 @@ The exact package `02B5DCCCF93A7B2029EECB72B663306717339F3FDE464A87CC57801FFA569
 
 ## Cost audit
 
+Run `python -B tests/probe_native_continuation_boundaries.py --cost-dump <data-raw-dump.json>` on a retained Factorio capture. It reads the six nominal continuation rows and their predecessors, reports prices before engine rounding and respects finite prototype maxima. The stock Base and Space Age 5.0.62 captures and both Py trial captures each supplied all six rows. The plain Py inheritance trial starts near 6,806 and its first theoretical price above the native range is level 27. PyBlock starts near 8,100 and crosses that limit at level 25. The stock published inserter price crosses it at level 16. These are formula results. The paid upgrade witnesses below provide the actual engine counts for the tested stock worlds.
+
 The stock rows below use the actual 5.0.62 Base prototype capture from Factorio 2.1.23. Values are the evaluated formulas before integer rounding. The cumulative column covers the first eleven levels of each listed continuation. Research time is the time per unit at speed one. Space Age adds or changes the packs required by its native curriculum, including one agricultural pack for each inserter unit.
 
 | Continuation | First level | Predecessor costs | First unit time | N | N+1 | N+5 | N+10 | Cumulative units | First price above native uint32 range |
