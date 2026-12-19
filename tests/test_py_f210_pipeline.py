@@ -203,6 +203,55 @@ class PyF210PipelineTests(unittest.TestCase):
         for name in changed:
             self.assertNotEqual(q001_rows[name], q003_rows[name], name)
 
+    def test_py_breeding_keeps_named_recipients_when_cultivation_adds_unrelated_products(self):
+        def add_cultivation(raw):
+            recipes = raw["recipe"]
+            flora = {
+                "ingredients": [{"type": "item", "name": "native-flora", "amount": 5}],
+                "results": [{"type": "item", "name": "native-flora", "amount": 20}],
+                "categories": ["cultivation"], "maximum_productivity": 1000000,
+            }
+            for name in ("flora-cultivation", "flora-cultivation-2", "flora-cultivation-3"):
+                recipes[name] = deepcopy(flora)
+            recipes["moss-cultivation"] = {
+                "ingredients": [{"type": "item", "name": "stone", "amount": 24}],
+                "results": [
+                    {"type": "item", "name": "stone", "amount_min": 6, "amount_max": 12,
+                     "independent_probability": 0.5},
+                    {"type": "item", "name": "moss", "amount": 1, "independent_probability": 0.08},
+                ],
+                "categories": ["washer"], "maximum_productivity": 1000000,
+            }
+            recipes["sap-cultivation"] = {
+                "ingredients": [{"type": "item", "name": "wood-seedling", "amount": 12}],
+                "results": [
+                    {"type": "item", "name": "saps", "amount_min": 0, "amount_max": 2,
+                     "independent_probability": 0.1},
+                    {"type": "item", "name": "log", "amount": 4},
+                ],
+                "allow_productivity": True, "categories": ["fwf"], "maximum_productivity": 1000000,
+            }
+
+        breeding = "recipe-prod-research_breeding-1"
+        expected = self._expected_capture("q001")["published_rows"][breeding]
+        lua = self.stage("q001", mutate=add_cultivation)
+        self.assertEqual(34, len(expected["effects"]))
+        self.assertEqual(expected["effects"], self._technology_rows(lua)[breeding]["effects"])
+        self.assertEqual(1, lua.globals().publications)
+
+        def lacks_named_recipient(raw):
+            add_cultivation(raw)
+            raw["recipe"].pop("xeno-rc-breeding")
+
+        def denies_named_recipient(raw):
+            add_cultivation(raw)
+            raw["recipe"]["xeno-rc-breeding"]["allow_productivity"] = False
+
+        for mutate in (lacks_named_recipient, denies_named_recipient):
+            with self.subTest(mutate=mutate.__name__):
+                with self.assertRaisesRegex(Exception, "MIR product targets changed required family research_breeding"):
+                    self.stage("q001", mutate=mutate)
+
     def test_incompatible_family_is_reported_without_losing_the_rest_of_the_catalogue(self):
         def incompatible(raw):
             raw["technology"]["braking-force-7"]["effects"][0]["modifier"] = -0.15

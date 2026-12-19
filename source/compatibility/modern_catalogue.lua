@@ -701,6 +701,12 @@ local function append_py_hightech(definitions, active_mods)
         include_recycling=true, allow_shared_input_output=true, reject_explicit_productivity_denial=true}
     end
   end
+  -- Py's published family has named recipients. A broad Base name match
+  -- would also count unrelated cultivation recipes added by another mod.
+  exact_families.research_breeding, replacement.research_breeding = true, true
+  exact_bindings[#exact_bindings + 1] = {family="research_breeding", weight=1,
+    recipes=copy(required.research_breeding), allow_shared_input_output=true,
+    reject_explicit_productivity_denial=true}
   return selected, required, delta.product_bindings(), replacement, excluded, exact_bindings, exact_families
 end
 

@@ -126,19 +126,10 @@ function M.definitions()
 end
 
 function M.required_targets()
+  local breeding = {}
+  for index, name in ipairs(M.breeding_recipes) do breeding[index] = name end
   return {
-    research_breeding={
-      "arqad-mk02-breeding", "arqad-mk03-breeding", "arqad-mk04-breeding",
-      "auog-pup-breeding-1", "auog-pup-breeding-2", "auog-pup-breeding-3",
-      "auog-pup-breeding-4", "auog-pup-breeding-5",
-      "bhoddos-culture-mk01", "bhoddos-culture-mk02", "bhoddos-culture-mk03", "bhoddos-culture-mk04",
-      "bhoddos-spore-mk02-breeding", "bhoddos-spore-mk03-breeding", "bhoddos-spore-mk04-breeding",
-      "navens-culture-mk01", "navens-culture-mk02", "navens-culture-mk03", "navens-culture-mk04",
-      "rennea-mk02-breeding", "rennea-mk03-breeding", "rennea-mk04-breeding",
-      "sponge-culture-mk01", "sponge-culture-mk02", "sponge-culture-mk03", "sponge-culture-mk04",
-      "ulric-mk02-breeding", "ulric-mk03-breeding", "ulric-mk04-breeding",
-      "yaedols-culture-mk01", "yaedols-culture-mk02", "yaedols-culture-mk03", "yaedols-culture-mk04",
-    },
+    research_breeding=breeding,
     research_supercapacitor={"supercapacitor"},
     research_superconductor={"superconductor"},
   }
