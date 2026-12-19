@@ -1,4 +1,19 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.63
+Date: 2026-12-19
+
+  Bugfixes:
+
+    - Factorio 2.0 and 2.1: handle reordered science packs and defer uncertain weapon credit recovery without blocking play.
+    - Factorio 2.0 and 2.1: use live Pyanodons continuation costs and science amounts, including with PyBlock.
+
+  Changes:
+
+    - Inserter capacity now inherits its default cost and growth from the preceding levels. Previously configured prices still
+      apply.
+    - Factorio 0.13 and 0.14: set the finite inserter capacity upgrade to 900 research units.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.62
 Date: 2026-12-14
 

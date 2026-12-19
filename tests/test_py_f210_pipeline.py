@@ -10,6 +10,7 @@ from copy import deepcopy
 import gzip
 import hashlib
 import json
+import math
 from pathlib import Path
 import sys
 import unittest
@@ -69,7 +70,7 @@ class PyF210PipelineTests(unittest.TestCase):
             "q003": "q003_py_hightech_productivity_base",
         }[case]
 
-    def stage(self, case, startup=None):
+    def stage(self, case, startup=None, mutate=None):
         context = self.context["cases"][case]
         lua = LuaRuntime(unpack_returned_tuples=True)
         lua.globals().player_root = SOURCE_ROOT.as_posix()
@@ -80,6 +81,8 @@ class PyF210PipelineTests(unittest.TestCase):
         for name, recipe in raw["recipe"].items():
             recipe.setdefault("type", "recipe")
             recipe.setdefault("name", name)
+        if mutate is not None:
+            mutate(raw)
         lua.globals().captured_raw = _lua_value(lua, raw)
         lua.globals().active_mods = _lua_value(lua, deepcopy(context["selection"]))
         lua.globals().startup_values = _lua_value(lua, startup or {})
@@ -107,43 +110,6 @@ class PyF210PipelineTests(unittest.TestCase):
           assert(loadfile(player_root .. "/data.lua"))()
           emitted, publications = {}, 0
           assert(loadfile(player_root .. "/data-final-fixes.lua"))()
-        ''')
-        return lua
-
-    def stage_failure(self, case, mutate):
-        context = self.context["cases"][case]
-        raw = deepcopy(context["raw"])
-        for name, technology in raw["technology"].items():
-            technology.setdefault("type", "technology")
-            technology.setdefault("name", name)
-        mutate(raw)
-        lua = LuaRuntime(unpack_returned_tuples=True)
-        lua.globals().player_root = SOURCE_ROOT.as_posix()
-        lua.globals().captured_raw = _lua_value(lua, raw)
-        lua.globals().active_mods = _lua_value(lua, deepcopy(context["selection"]))
-        lua.execute(r'''
-          package.path = player_root .. "/?.lua;" .. player_root .. "/?/init.lua"
-          package.cpath = ""
-          mods, script, helpers, log = active_mods, nil, {}, function() end
-          settings = {startup = {}}
-          emitted = {}
-          data = {raw = captured_raw}
-          function data:extend(rows)
-            for _, row in ipairs(rows) do
-              self.raw[row.type] = self.raw[row.type] or {}
-              assert(self.raw[row.type][row.name] == nil, "duplicate " .. row.type .. ":" .. row.name)
-              self.raw[row.type][row.name] = row
-              emitted[row.type] = emitted[row.type] or {}
-              emitted[row.type][row.name] = row
-            end
-          end
-          local target = require("platform.target")
-          target.id, target.factorio_version, target.minimum_base = "f210", "2.1", "2.1.23"
-          target.distribution_version, target.cargo_research = "5.0.21000", true
-          target.recipe_probability, target.receiver_limits, target.productivity_ignores_stats = "independent_probability", true, true
-          assert(loadfile(player_root .. "/data.lua"))()
-          emitted = {}
-          final_ok, final_error = pcall(function() assert(loadfile(player_root .. "/data-final-fixes.lua"))() end)
         ''')
         return lua
 
@@ -187,7 +153,15 @@ class PyF210PipelineTests(unittest.TestCase):
         rows = self._technology_rows(self.stage(case))
         expected = self._expected_capture(case)
         published = expected_base_presentation_rows(expected["published_rows"])
-        continuations = expected["published_continuations"]
+        continuations = deepcopy(expected["published_continuations"])
+        price = continuations["inserter_capacity_bonus"]["unit"]
+        captured = expected["upstream_continuations"]["inserter_capacity_bonus"]
+        previous = captured["previous"]["unit"]["count"]
+        last = captured["predecessor"]["unit"]["count"]
+        current = rows["inserter-capacity-bonus-8"]["unit"]["count_formula"]
+        self.assertTrue(math.isclose(float(current.split("*")[0]), last**2 / previous, rel_tol=1e-5))
+        self.assertEqual(f"{last / previous:.6g}^(L-8)", current.split("*")[1])
+        price["count_formula"] = current
         actual_productivity = {
             name: row for name, row in rows.items()
             if name.startswith("recipe-prod-research_") and name != DISABLED_BATTERY
@@ -229,11 +203,81 @@ class PyF210PipelineTests(unittest.TestCase):
         for name in changed:
             self.assertNotEqual(q001_rows[name], q003_rows[name], name)
 
-    def test_named_native_continuation_preflight_refuses_before_technology_publication(self):
-        lua = self.stage_failure("q001", lambda raw: raw["technology"].pop("braking-force-7"))
-        self.assertFalse(lua.globals().final_ok)
-        self.assertIn("MIR native continuation", str(lua.globals().final_error))
-        self.assertEqual({}, _plain(lua.globals().emitted).get("technology", {}))
+    def test_incompatible_family_is_reported_without_losing_the_rest_of_the_catalogue(self):
+        def incompatible(raw):
+            raw["technology"]["braking-force-7"]["effects"][0]["modifier"] = -0.15
+
+        def split_labs(raw):
+            raw["item"]["fixture-extra-science"] = {}
+            raw["lab"]["fixture-second-lab"] = {"inputs": ["fixture-extra-science"]}
+            raw["technology"]["braking-force-7"]["unit"]["ingredients"].append(["fixture-extra-science", 1])
+
+        for mutate, reason in (
+            (incompatible, "requires a single train-braking-force-bonus"),
+            (split_labs, "no lab accepts this science vector"),
+        ):
+            with self.subTest(reason=reason):
+                lua = self.stage("q001", mutate=mutate)
+                rows = self._technology_rows(lua)
+                self.assertEqual(CONTINUATION_IDS - {"braking-force-8"}, CONTINUATION_IDS.intersection(rows))
+                self.assertIn("recipe-prod-research_breeding-1", rows)
+                transport = lua.globals().data.raw["mod-data"]["more-infinite-research-native-adoptions"]["data"]
+                self.assertIn(reason, transport["continuations"]["braking-force"])
+                self.assertEqual(1, lua.globals().publications)
+
+    def test_cache_costs_quantities_and_display_order_are_live_on_all_six_families(self):
+        # Upstream PyBlock 3.3.1 cache blob 82eb78160266085cea1facbce88b740aa510b60d.
+        # Overlay its six reported economics onto the independent Py capture.
+        # Reversal and time independently demonstrate order and live duration.
+        counts = {
+            "braking-force-8": (3600, 3600), "inserter-capacity-bonus-8": (1600, 3600),
+            "laser-shooting-speed-8": (3600, 3600), "research-speed-7": (1300, 3600),
+            "weapon-shooting-speed-7": (750, 3600), "worker-robots-storage-4": (1300, 3600),
+        }
+
+        def live_terms(raw):
+            for name, (previous, last) in counts.items():
+                family, start = name.rsplit("-", 1)
+                level = int(start)
+                raw["technology"][f"{family}-{level-2}"]["unit"]["count"] = previous
+                terminal = raw["technology"][f"{family}-{level-1}"]
+                terminal["order"] = f"fixture-{family}"
+                terminal["unit"]["count"] = last
+                terminal["unit"]["time"] = 601
+                for pack in terminal["unit"]["ingredients"]:
+                    if pack[0] == "military-science-pack":
+                        pack[1] = 30
+                terminal["unit"]["ingredients"].reverse()
+
+        inherited = {
+            f"{prefix}{name.rsplit('-', 1)[0]}": {"value": 0}
+            for name in counts
+            for prefix in ("mir-cost-base-", "mir-cost-growth-", "mir-research-time-")
+        }
+        rows = self._technology_rows(self.stage("q001", startup=inherited, mutate=live_terms))
+        old = {row["name"]: row for row in self._expected_capture("q001")["published_continuations"].values()}
+        for name, (previous, last) in counts.items():
+            family = name.rsplit("-", 1)[0]
+            row = rows[name]
+            with self.subTest(family=family):
+                self.assertEqual(f"fixture-{family}", row["order"])
+                self.assertEqual(601, row["unit"]["time"])
+                self.assertTrue(math.isclose(float(row["unit"]["count_formula"].split("*")[0]),
+                                             last * max(1, last / previous), rel_tol=1e-5))
+                original_packs = dict(old[name]["unit"]["ingredients"])
+                original_packs["military-science-pack"] = 30
+                self.assertEqual(original_packs, dict(row["unit"]["ingredients"]))
+                self.assertEqual(old[name]["effects"], row["effects"])
+                self.assertEqual(set(old[name]["prerequisites"]), set(row["prerequisites"]))
+
+        rows = self._technology_rows(self.stage("q001", startup={
+            "mir-cost-base-inserter-capacity-bonus": {"value": 200},
+            "mir-cost-growth-inserter-capacity-bonus": {"value": 3.333333333333},
+            "mir-research-time-inserter-capacity-bonus": {"value": 90},
+        }, mutate=live_terms))
+        inserter = rows["inserter-capacity-bonus-8"]["unit"]
+        self.assertEqual(old["inserter-capacity-bonus-8"]["unit"]["count_formula"], inserter["count_formula"])
+        self.assertEqual(90, inserter["time"])
 
     def test_nondefault_py_stream_cost_time_and_effect_are_applied_after_preflight(self):
         rows = self._technology_rows(self.stage("q001", {

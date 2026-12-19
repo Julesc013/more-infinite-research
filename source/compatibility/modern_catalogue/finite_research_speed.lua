@@ -33,8 +33,11 @@ local function speed_effects(effects)
   return speed
 end
 
-function M.build(row, terminal, selected_ingredients, technologies)
-  if not speed_effects(terminal.effects) then error("MIR research-speed continuation has unsupported native effects", 2) end
+function M.build(row, terminal, selected_ingredients, technologies, decline)
+  if not speed_effects(terminal.effects) then
+    if decline then decline(terminal.name, "unsupported laboratory-speed effects") end
+    error("MIR research-speed continuation has unsupported native effects", 2)
+  end
   -- Keep the foreign terminal vector, then append admitted authored packs
   -- in the established order. The science pass owns source and lab policy.
   local seen, ingredient_seen = {}, {}
@@ -62,10 +65,12 @@ function M.build(row, terminal, selected_ingredients, technologies)
   local base_packs = { ["automation-science-pack"]=true, ["logistic-science-pack"]=true,
     ["chemical-science-pack"]=true, ["production-science-pack"]=true,
     ["military-science-pack"]=true, ["utility-science-pack"]=true }
-  for _, ingredient in ipairs(ingredients) do
-    local name = ingredient[1]
-    if base_packs[name] and technologies[name] ~= nil and not seen[name] then
-      prerequisites[#prerequisites + 1], seen[name] = name, true
+  if not row.live_native_terms then
+    for _, ingredient in ipairs(ingredients) do
+      local name = ingredient[1]
+      if base_packs[name] and technologies[name] ~= nil and not seen[name] then
+        prerequisites[#prerequisites + 1], seen[name] = name, true
+      end
     end
   end
 end

@@ -1,10 +1,11 @@
-"""Focused F200 native-continuation bindings from captured published rows only."""
+"""F200 live native-continuation admission over independent provider inputs."""
 import argparse
 from copy import deepcopy
 import json
 from pathlib import Path
 import sys
 import unittest
+from generator_world import complete_native_chain_subset
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -130,15 +131,17 @@ class NativeModdedContinuationTests(unittest.TestCase):
         return expected
 
     @staticmethod
-    def _values(effect_percent=0.0, research_time=None, inherit_costs=False):
+    def _values(effect_percent=0.0, research_time=None, inherit_costs=False, legacy_inserter=False):
         values = {
             "braking-force": (115, 1.333333333333, 15, 60),
-            "inserter-capacity-bonus": (200, 3.333333333333, 4, 60),
+            "inserter-capacity-bonus": (0, 0, 4, 60),
             "laser-shooting-speed": (60, 1.5, 50, 120),
             "research-speed": (60, 1.5, 60, 120),
             "weapon-shooting-speed": (60, 1.5, 40, 120),
             "worker-robots-storage": (200, 1.5, 1, 60),
         }
+        if legacy_inserter:
+            values["inserter-capacity-bonus"] = (200, 3.333333333333, 4, 60)
         streams = {}
         for family, (base_cost, growth, default_effect, default_time) in values.items():
             streams[family] = {
@@ -151,17 +154,24 @@ class NativeModdedContinuationTests(unittest.TestCase):
             }
         return {"streams": streams}
 
-    def _selected_tails(self, profile):
-        selection = self.catalogue["select"](_lua_value(self.lua, profile["active_mods"]))
-        return {row["id"]: row for row in _plain(selection["continuations"])}
-
     def _emitted_rows(self, profile, values=None):
         values = values or self._values()
-        selected = self._selected_tails(profile)
+        selection = self.catalogue["select"](_lua_value(self.lua, profile["active_mods"]),
+                                             _lua_value(self.lua, self._raw_for(profile)))
         return {
-            identifier: _plain(self.modern["continuation"](_lua_value(self.lua, definition), _lua_value(self.lua, values)))
-            for identifier, definition in selected.items()
+            definition["id"]: _plain(self.modern["continuation"](definition, _lua_value(self.lua, values)))
+            for definition in selection["continuations"].values()
         }
+
+    @staticmethod
+    def _add_lab(raw, ingredients):
+        packs = {name for name, _ in ingredients}
+        packs.update(("automation-science-pack", "space-science-pack"))
+        raw["tool"] = {pack: {} for pack in sorted(packs)}
+        raw["lab"] = {"fixture-lab": {"inputs": sorted(packs)}}
+        for pack in packs:
+            raw["technology"].setdefault(pack, {})
+        return complete_native_chain_subset(raw, "f200")
 
     def _raw_for(self, profile):
         raw = {"technology": {}, "writes": 0}
@@ -178,7 +188,7 @@ class NativeModdedContinuationTests(unittest.TestCase):
                 }
                 for name, _ in predecessor["ingredients"]:
                     raw["technology"].setdefault(name, {})
-            return raw
+            return self._add_lab(raw, predecessor["ingredients"])
 
         time = 60 if profile["id"] == "py-coal" else 600
         science = deepcopy(profile["preflight_science"])
@@ -197,61 +207,63 @@ class NativeModdedContinuationTests(unittest.TestCase):
             raw["technology"][predecessor] = native
         for name, _ in science:
             raw["technology"].setdefault(name, {})
-        return raw
+        return self._add_lab(raw, science)
 
     def test_complete_captured_rows_are_emitted_for_each_profile(self):
         for profile in self.profiles.values():
             with self.subTest(profile=profile["id"]):
-                self.assertEqual(self._expected_rows(profile), self._emitted_rows(profile))
+                explicit = self._values(legacy_inserter=True)
+                expected = self._expected_rows(profile)
+                if profile["id"] != "armor-bobwarfare":
+                    # This constructor check does not run the later dedicated
+                    # weapon-overlap policy. The captured native tail has both
+                    # extra categories before that owned publication step.
+                    expected["weapon-shooting-speed-7"]["effects"] = BASE_PREDECESSORS["weapon-shooting-speed-7"]["effects"]
+                self.assertEqual(expected, self._emitted_rows(profile, explicit))
 
-    def test_preflight_rejects_named_predecessor_and_effect_drift_without_writes(self):
+    def test_live_predecessor_and_incompatible_effect_are_handled_before_writes(self):
         for profile in self.profiles.values():
-            with self.subTest(profile=profile["id"], drift="predecessor"):
+            identifier = profile["id"]
+            active = _lua_value(self.lua, profile["active_mods"])
+            predecessor = "laser-shooting-speed-7" if identifier == "armor-bobwarfare" else "braking-force-7"
+            previous = predecessor[:-1] + "6"
+            tail = TAIL_BY_PREDECESSOR[predecessor]
+            family = predecessor[:-2]
+            with self.subTest(profile=identifier, drift="predecessor"):
                 raw = self._raw_for(profile)
+                raw["technology"][previous]["unit"]["count"] += 1
+                live_count = raw["technology"][previous]["unit"]["count"]
                 lua_raw = _lua_value(self.lua, raw)
-                untouched = _plain(lua_raw)
-                self.assertTrue(self.continuations["preflight"](
-                    _lua_value(self.lua, profile["active_mods"]), lua_raw))
-                self.assertEqual(untouched, _plain(lua_raw))
+                before = _plain(lua_raw)
+                selected = self.catalogue["select"](active, lua_raw)
+                rows = {row["id"]: row for row in _plain(selected["continuations"])}
+                self.assertEqual(live_count, rows[tail]["inheritance"]["previous_count"])
+                self.assertEqual(before, _plain(lua_raw))
 
+            with self.subTest(profile=identifier, drift="effect"):
                 bad = self._raw_for(profile)
-                previous = next(name for name in bad["technology"] if name.endswith("-6"))
-                bad["technology"][previous]["unit"]["count"] += 1
+                bad["technology"][predecessor]["effects"][0]["modifier"] = -1
                 lua_bad = _lua_value(self.lua, bad)
                 before = _plain(lua_bad)
-                with self.assertRaisesRegex(Exception, "previous inherited cost changed"):
-                    self.continuations["preflight"](_lua_value(self.lua, profile["active_mods"]), lua_bad)
-                self.assertEqual(before, _plain(lua_bad))
-
-            with self.subTest(profile=profile["id"], drift="effect"):
-                bad = self._raw_for(profile)
-                if profile["id"] == "armor-bobwarfare":
-                    predecessor = "laser-shooting-speed-7"
-                else:
-                    predecessor = "weapon-shooting-speed-6"
-                bad["technology"][predecessor]["effects"][0]["modifier"] = 999
-                lua_bad = _lua_value(self.lua, bad)
-                before = _plain(lua_bad)
-                with self.assertRaisesRegex(Exception, "predecessor effects changed"):
-                    self.continuations["preflight"](_lua_value(self.lua, profile["active_mods"]), lua_bad)
+                selected = self.catalogue["select"](active, lua_bad)
+                self.assertEqual(set(TAIL_BY_PREDECESSOR.values()) - {tail},
+                                 {row["id"] for row in _plain(selected["continuations"])})
+                self.assertIn(predecessor, selected["native_continuation_routes"][family])
                 self.assertEqual(before, _plain(lua_bad))
 
     def test_overrides_are_detached_and_inactive_catalogue_selection_does_not_load_the_body(self):
         for profile in self.profiles.values():
             with self.subTest(profile=profile["id"]):
-                first = self.continuations["continuation_overrides"](_lua_value(self.lua, profile["active_mods"]))
-                first["laser-shooting-speed-8"]["effects"] = self.lua.table()
-                if profile["id"] != "armor-bobwarfare":
-                    first["research-speed-7"]["science_amounts"]["automation-science-pack"] = -1
-                    first["research-speed-7"]["icons"][1]["icon"] = "corrupted"
-                second = _plain(self.continuations["continuation_overrides"](_lua_value(self.lua, profile["active_mods"])))
+                active = _lua_value(self.lua, profile["active_mods"])
+                first = self.continuations["continuation_overrides"](active, True)
+                first["laser-shooting-speed-8"]["live_native_terms"] = False
+                second = _plain(self.continuations["continuation_overrides"](active, True))
+                self.assertTrue(second["laser-shooting-speed-8"]["live_native_terms"])
                 if profile["id"] == "armor-bobwarfare":
                     self.assertEqual("bob-laser-rifle", second["laser-shooting-speed-8"]["effects"][1]["ammo_category"])
                 else:
-                    self.assertEqual(10 if profile["id"] == "py-coal" else 100,
-                                     second["research-speed-7"]["science_amounts"]["automation-science-pack"])
-                    self.assertEqual("__pycoalprocessinggraphics__/graphics/technology/energy-1.png",
-                                     second["research-speed-7"]["icons"][0]["icon"])
+                    self.assertEqual("space-science-pack" if profile["id"] == "py-alienlife-hightech" else None,
+                                     second["research-speed-7"].get("additional_native_science"))
 
         lua = LuaRuntime(unpack_returned_tuples=True)
         lua.globals().player_root = PLAYER.as_posix()
@@ -263,6 +275,52 @@ class NativeModdedContinuationTests(unittest.TestCase):
           require("compatibility.modern_catalogue").select({base="2.0.77"})
         ''')
         self.assertIsNone(lua.globals().package.loaded["compatibility.native_modded_continuations"])
+
+    def test_grouped_formula_reads_actual_boundary_and_scope_rejects_unsafe_inputs(self):
+        profile = self.profiles["py-coal"]
+        active = _lua_value(self.lua, profile["active_mods"])
+        self.lua.execute('''
+          helpers = {evaluate_expression = function(formula, variables)
+            assert(formula == "100*L", "malformed formula")
+            return 100 * variables.L
+          end}
+        ''')
+        raw = self._raw_for(profile)
+        stages = raw["technology"]
+        original = stages.pop("braking-force-7")
+        grouped = stages["braking-force-6"]
+        grouped["max_level"] = 7
+        grouped["unit"] = {"count_formula": "100*L", "time": 63,
+                           "ingredients": deepcopy(original["unit"]["ingredients"])}
+        selection = self.catalogue["select"](active, _lua_value(self.lua, raw))
+        rows = {row["id"]: row for row in _plain(selection["continuations"])}
+        braking = rows["braking-force-8"]
+        self.assertEqual("braking-force-6", braking["predecessor"])
+        self.assertEqual({"last_count": 700, "previous_count": 600, "research_time": 63},
+                         braking["inheritance"])
+
+        for cause in ("formula", "overlap", "missing", "pack amount", "duplicate pack"):
+            adversary = deepcopy(raw)
+            bad = adversary["technology"]
+            unit = bad["braking-force-6"]["unit"]
+            if cause == "formula":
+                unit["count_formula"] = "invalid"
+            elif cause == "overlap":
+                bad["braking-force-7"] = original
+            elif cause == "missing":
+                bad.pop("braking-force-5")
+            elif cause == "pack amount":
+                unit["ingredients"][0][1] = 0
+            else:
+                unit["ingredients"].append(unit["ingredients"][0])
+            with self.subTest(cause=cause):
+                lua_raw = _lua_value(self.lua, adversary)
+                before = _plain(lua_raw)
+                selection = self.catalogue["select"](active, lua_raw)
+                self.assertEqual(set(TAIL_BY_PREDECESSOR.values()) - {"braking-force-8"},
+                                 {row["id"] for row in _plain(selection["continuations"])})
+                self.assertIn("braking-force-", selection["native_continuation_routes"]["braking-force"])
+                self.assertEqual(before, _plain(lua_raw))
 
     def test_different_settings_preserve_profile_specific_inheritance_offsets(self):
         expected_formula = {

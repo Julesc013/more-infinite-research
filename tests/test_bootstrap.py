@@ -286,6 +286,86 @@ class BootstrapTests(unittest.TestCase):
           assert(next(gun_credit_calls)==nil and package.loaded["runtime.native_gun_credits"]==nil)
         ''')
 
+    def test_synchronous_gun_reset_holds_only_its_scope_and_reopens_verified_work(self):
+        self.lua.execute('''
+          install_modules(false,false,false,true)
+          install_runtime(nil,{["space-age"]="2.0.0"})
+          load_control()
+          local outcome=require("runtime.migration_outcome")
+          local credit=require("runtime.native_gun_credits")
+          local lifecycle=require("runtime.lifecycle")
+          local apply_caps=lifecycle.on_configuration_changed
+          local scope="research_electric_shooting_speed"
+          local reset_count, apply_count, preflights=0,0,0
+          local repaired=false
+          local gun_force={index=2}
+          local event={force=gun_force}
+          local function expected_refusal()
+            outcome.defer("gun-credit-unresolved","Unverified known gun holder shape.",2,scope)
+          end
+          local function reset()
+            handlers.events[defines.events.on_technology_effects_reset](event)
+          end
+          credit.on_technology_effects_reset=function(received)
+            assert(received==event);reset_count=reset_count+1
+            if not repaired then
+              local issue=outcome.read(expected_refusal)
+              return false,issue
+            end
+          end
+          credit.preflight=function(_,fresh,selected_force,held)
+            assert(not fresh and selected_force==nil and held==true)
+            preflights=preflights+1
+            if not repaired then expected_refusal() end
+            return {gun_force}
+          end
+          credit.on_configuration_changed=function(_,plans)
+            assert(plans[1]==gun_force)
+            apply_count=apply_count+1
+            reset()  -- Another mod's synchronous notification during application.
+          end
+          lifecycle.on_configuration_changed=function(event,plan)
+            apply_caps(event,plan)
+            assert(storage.mir_migration_report.holds.guns)
+          end
+          GUN_PENDING=true
+          handlers.load()
+          assert(handlers.events[defines.events.on_research_finished])
+          reset()
+          local held=storage.mir_migration_report
+          assert(reset_count==1 and held.holds.guns and held.entries[1].force_index==2)
+          assert(not held.holds.worker and not held.holds.recipes and not held.holds.caps)
+          assert(lifecycle_calls.effects_reset==event and scripted_calls.effects_reset==event)
+          assert(handlers.events[defines.events.on_research_finished]==nil)
+          reset(); handlers.configuration({mod_changes={}})
+          assert(reset_count==1 and apply_count==0 and preflights==1)
+          assert(storage.mir_migration_report==held)
+          repaired=true
+          handlers.configuration({mod_changes={}})
+          assert(reset_count==1 and apply_count==1 and preflights==2)
+          assert(storage.mir_migration_report==nil and handlers.events[defines.events.on_research_finished])
+          reset();assert(reset_count==2)
+          handlers.load()
+          assert(storage.mir_migration_report==nil and handlers.events[defines.events.on_research_finished])
+          assert(next(handlers.nth)==nil and handlers.events[defines.events.on_tick]==nil)
+        ''')
+
+    def test_data_stage_continuation_omissions_are_reported_without_holding_other_research(self):
+        self.lua.execute('''
+          install_modules(false,false,false,false);install_runtime()
+          local catalogue=require("runtime.catalogue")
+          catalogue.native_continuation_withheld=function()return {
+            ["worker-robots-storage"]="missing-stage",["braking-force"]="foreign-effect"}
+          end
+          load_control();handlers.init()
+          local report=storage.mir_migration_report
+          assert(report.warning and next(report.holds)==nil and #report.entries==2)
+          assert(report.entries[1].family=="braking-force" and report.entries[1].detail=="foreign-effect")
+          assert(report.entries[2].family=="worker-robots-storage" and report.entries[2].disposition=="observed")
+          handlers.configuration({mod_changes={}})
+          assert(storage.mir_migration_report==report and library_calls.configuration)
+        ''')
+
     def test_control_composes_lifecycle_library_api_legacy_interface_and_command(self):
         self.lua.execute('''
           install_modules(true); install_runtime()

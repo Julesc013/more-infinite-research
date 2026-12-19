@@ -112,7 +112,7 @@ local function complete_surface(contract)
       {
         key="inserter-capacity-bonus", locale={"technology-name.inserter-capacity-bonus"},
         order="b-000-inserter-capacity-bonus-base-inserter-capacity-bonus-",
-        defaults={enabled=true, base_cost=200, linear_increment=0, growth_factor=3.333333333333,
+        defaults={enabled=true, base_cost=0, linear_increment=0, growth_factor=0,
           max_level=0, research_time=60, effect_percent=4},
         integer_effect=true, enabled_note={"mod-setting-description.mir-note-inserter-capacity"},
       },

@@ -1,6 +1,7 @@
 -- Fixed hidden holder for the earned cannon component of MIR 1.2's combined
 -- rocket-shooting-speed stream.  The modern public rocket stream intentionally
 -- owns only rocket ammunition; this row carries no new public progression.
+local science_ingredients = require("research.science_ingredients")
 local M = {}
 
 local ID = "mir-legacy-cannon-credit-rocket-shooting-speed"
@@ -44,23 +45,6 @@ local function rocket_scalar(technology)
     return nil
   end
   return effect.modifier
-end
-
-local function selected_public_science(technology)
-  local unit = type(technology) == "table" and technology.unit or nil
-  local ingredients = type(unit) == "table" and unit.ingredients or nil
-  if type(ingredients) ~= "table" or #ingredients < 1 then return nil end
-  local selected = nil
-  for index = 1, #ingredients do
-    local ingredient = ingredients[index]
-    local name, amount = type(ingredient) == "table" and ingredient[1] or nil,
-      type(ingredient) == "table" and ingredient[2] or nil
-    if type(name) ~= "string" or name == "" or not finite_nonnegative(amount) or amount <= 0 then
-      return nil
-    end
-    if selected == nil or name < selected then selected = name end
-  end
-  return selected
 end
 
 local function named_current_rows(technologies)
@@ -107,11 +91,12 @@ function M.append(technologies, target, raw)
   if rows[MAIN_ID] == nil then return {} end
   if rows[ID] ~= nil then error("MIR legacy cannon credit identity is already owned", 2) end
   local change = rocket_scalar(rows[MAIN_ID])
-  local science = selected_public_science(rows[MAIN_ID])
+  local unit = rows[MAIN_ID].unit
+  local science = type(unit) == "table" and science_ingredients.observe(unit.ingredients)
   -- Generator retains malformed owned rows for its own complete local
   -- preflight.  Do not turn this detached migration holder into an earlier
   -- data-stage error or manufacture a replacement scalar from a default.
-  if change == nil or science == nil then return {} end
+  if change == nil or not science then return {} end
   -- This optional preservation row has no valid prototype without its exact
   -- named ammunition category. Defer that bounded raw read until the public
   -- row is genuinely selected, so inactive configurations retain their

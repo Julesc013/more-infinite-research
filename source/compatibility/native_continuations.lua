@@ -4,6 +4,7 @@
 local chain = require("compatibility.native_continuation_chain")
 local effects = require("compatibility.native_continuation_effects")
 local M = {}
+local withheld = {}
 
 local function reject(row, name, reason)
   error("MIR " .. row.family .. " continuation: " .. name .. ": " .. reason, 3)
@@ -19,14 +20,16 @@ function M.collect(rows, raw)
   return chain.collect(raw.technology, prefixes)
 end
 
-function M.observe(row, inventory)
+function M.observe(row, inventory, decline)
   local prefix = M.prefix(row)
   -- All ordinary authored native chains on these four targets begin at 1.
   -- Named providers with a different proven root can declare it explicitly.
-  local observed = chain.resolve(inventory[prefix], prefix, row.native_root or 1, row.level)
-  if not observed then reject(row, row.id, "missing native chain") end
+  local observed = chain.resolve(inventory[prefix], prefix, row.native_root or 1, row.level,
+    decline and {fail=decline})
+  local fail = decline or function(name, reason) reject(row, name, reason) end
+  if not observed then fail(row.id, "missing native chain") end
   if observed.next and observed.next.level < row.level then
-    reject(row, observed.next.id, "native chain ends before the authored continuation tier")
+    fail(observed.next.id, "native chain ends before the authored continuation tier")
   end
   return observed
 end
@@ -50,8 +53,8 @@ local function positive(value)
   return type(value) == "number" and value == value and value > 0 and value < math.huge
 end
 
-function M.admit_infinite(row, route, technology)
-  local function fail(name, reason) reject(row, name, reason) end
+function M.admit_infinite(row, route, technology, decline)
+  local fail = decline or function(name, reason) reject(row, name, reason) end
   local name = route.technology
   local prerequisites, anchored, seen = technology.prerequisites or {}, route.predecessor == nil, {}
   chain.array(prerequisites, name .. " prerequisites", fail)
@@ -94,15 +97,10 @@ function M.admit_infinite(row, route, technology)
   end
 end
 
-local function require_previous(row, observed)
+function M.boundary(row, observed, raw, evaluate, decline)
+  local fail = decline or function(name, reason) reject(row, name, reason) end
   local terminal = observed.terminal
-  if not terminal or not observed.next then reject(row, row.id, "missing finite terminal") end
-  return terminal
-end
-
-function M.boundary(row, observed, raw, evaluate)
-  local terminal = require_previous(row, observed)
-  local function fail(name, reason) reject(row, name, reason) end
+  if not terminal or not observed.next then fail(row.id, "missing finite terminal") end
   local prefix = M.prefix(row)
   local predecessor
   for _, stage in ipairs(observed.stages) do
@@ -114,31 +112,33 @@ function M.boundary(row, observed, raw, evaluate)
     predecessor = stage.name
   end
   local last = terminal.technology
-  local count = chain.count_at(last, terminal.max, evaluate, fail)
+  local count = chain.count_at(last, terminal.max, evaluate, fail, decline ~= nil)
   local previous_count
   if terminal.start < terminal.max then
-    previous_count = chain.count_at(last, terminal.max - 1, evaluate, fail)
+    previous_count = chain.count_at(last, terminal.max - 1, evaluate, fail, decline ~= nil)
   else
     local previous = observed.penultimate
     if not previous then fail(terminal.name, "missing preceding research cost") end
     -- The established finite research-speed route uses growth1 if its
     -- immediately preceding single level has formula-only economics.
-    if row.family == "research-speed" and terminal.start == 7 and previous.start == 6
+    if not row.live_native_terms and row.family == "research-speed" and terminal.start == 7 and previous.start == 6
         and previous.technology.unit and previous.technology.unit.count == nil
         and type(previous.technology.unit.count_formula) == "string" then
       previous_count = count
     else
-      previous_count = chain.count_at(previous.technology, terminal.max - 1, evaluate, fail)
+      previous_count = chain.count_at(previous.technology, terminal.max - 1, evaluate, fail, decline ~= nil)
     end
   end
   return {last_count=count, previous_count=previous_count, research_time=last.unit.time}
 end
 
-function M.adapt(row, observed, raw, evaluate, default_percent, selected_ingredients)
-  local terminal = require_previous(row, observed)
-  local inherited = M.boundary(row, observed, raw, evaluate)
+function M.adapt(row, observed, raw, evaluate, default_percent, selected_ingredients, decline, worker_facts)
+  local inherited = worker_facts or M.boundary(row, observed, raw, evaluate, decline)
+  local terminal = observed.terminal
   local last = terminal.technology
-  chain.array(last.effects, terminal.name .. " effects", function(name, reason) reject(row, name, reason) end)
+  local fail = decline or function(name, reason) reject(row, name, reason) end
+  local function effect_failure(reason) fail(terminal.name, reason) end
+  local shifted = row.id ~= observed.next.id or row.predecessor ~= observed.next.predecessor
   row.id, row.level, row.predecessor = observed.next.id, observed.next.level, observed.next.predecessor
   row.prerequisites, row.exact_prerequisites = {}, true
   for index, name in ipairs(last.prerequisites or {}) do row.prerequisites[index] = name end
@@ -147,23 +147,58 @@ function M.adapt(row, observed, raw, evaluate, default_percent, selected_ingredi
   for index, ingredient in ipairs(last.unit.ingredients) do
     row.ingredients[index] = {ingredient[1], ingredient[2]}
   end
-  row.inheritance, row.adaptive_native = inherited, true
+  row.inheritance = {last_count=inherited.last_count, previous_count=inherited.previous_count,
+    research_time=inherited.research_time}
+  row.adaptive_native = shifted or not row.live_native_terms
+  -- Named profiles keep the native quantities and their explicit additional
+  -- science policy. Generic shifted routes still use their existing builder.
+  local additions = not row.live_native_terms and selected_ingredients or nil
   if row.family == "weapon-shooting-speed" or row.family == "laser-shooting-speed" then
-    effects.gun_speed(row, last.effects, default_percent)
+    effects.gun_speed(row, last.effects, default_percent, decline and effect_failure)
   elseif row.family == "braking-force" then
-    effects.braking(row, last.effects, default_percent)
+    effects.braking(row, last.effects, default_percent, decline and effect_failure)
   elseif row.family == "inserter-capacity-bonus" then
-    effects.inserter(row, last.effects)
+    effects.inserter(row, last.effects, decline and effect_failure)
   elseif row.family == "research-speed" then
-    require("compatibility.modern_catalogue.finite_research_speed").build(row, last, selected_ingredients, raw.technology)
+    require("compatibility.modern_catalogue.finite_research_speed").build(row, last, additions, raw.technology, decline)
   elseif row.family == "worker-robots-storage" then
     require("compatibility.worker_robot_storage").apply_facts(row, {
       technology=row.id, level=row.level, predecessor=row.predecessor, terminal=last,
       last_count=inherited.last_count, previous_count=inherited.previous_count, research_time=inherited.research_time,
-    }, selected_ingredients)
+    }, additions, decline)
   else
     reject(row, terminal.name, "unknown native family")
   end
+  if row.live_native_terms then
+    if type(last.order) == "string" and last.order ~= "" then row.order = last.order end
+    if row.family == "research-speed" and last.icons ~= nil then row.icon_size = last.icon_size end
+    local packs, gates = {}, {}
+    for _, ingredient in ipairs(row.ingredients) do packs[ingredient[1]] = true end
+    for _, name in ipairs(row.prerequisites) do gates[name] = true end
+    for _, ingredient in ipairs(selected_ingredients) do
+      local name = ingredient[1]
+      local gate = raw.technology[name]
+      if name == row.additional_native_science and not packs[name] then
+        if gate == nil or gate.enabled == false then fail(terminal.name, "unavailable science " .. name) end
+        row.ingredients[#row.ingredients + 1], packs[name] = {name, ingredient[2]}, true
+      end
+      if packs[name] and not gates[name] and gate ~= nil and gate.enabled ~= false then
+        row.prerequisites[#row.prerequisites + 1], gates[name] = name, true
+      end
+    end
+  end
+end
+
+-- Only caller-supplied checks in the read-only optional continuation planner
+-- can decline one family. An unexpected Lua fault keeps its original value.
+function M.read_optional(read)
+  local function decline(name, reason)
+    error(setmetatable({message=(name .. ": " .. reason):sub(1, 512)}, withheld), 0)
+  end
+  local ok, route, worker_route = pcall(read, decline)
+  if ok then return route, worker_route end
+  if type(route) == "table" and getmetatable(route) == withheld then return nil, nil, route.message end
+  error(route, 0)
 end
 
 return M

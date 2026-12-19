@@ -141,10 +141,6 @@ local CONTINUATIONS = {
       max_level = 0,
       research_time = 60,
     },
-    formula = {
-      coefficient = "861.51212960553",
-      growth = "1.33333",
-    },
     inheritance = {
       last_count = 650,
       previous_count = 550,
@@ -186,17 +182,13 @@ local CONTINUATIONS = {
       enabled = {"mod-setting-description.mir-note-inserter-capacity"},
     },
     defaults = {
-      base_cost = 200,
+      base_cost = 0,
       effect_percent = 4,
       enabled = true,
-      growth_factor = 3.333333333333,
+      growth_factor = 0,
       linear_increment = 0,
       max_level = 0,
       research_time = 60,
-    },
-    formula = {
-      coefficient = "914488.340211249",
-      growth = "3.33333",
     },
     inheritance = {
       last_count = 600,
@@ -236,10 +228,6 @@ local CONTINUATIONS = {
       max_level = 0,
       research_time = 120,
     },
-    formula = {
-      coefficient = "1025.15625",
-      growth = "1.5",
-    },
     inheritance = {
       last_count = 450,
       previous_count = 350,
@@ -276,10 +264,6 @@ local CONTINUATIONS = {
       linear_increment = 0,
       max_level = 0,
       research_time = 120,
-    },
-    formula = {
-      coefficient = "683.4375",
-      growth = "1.5",
     },
     inheritance = {
       last_count = 500,
@@ -324,10 +308,6 @@ local CONTINUATIONS = {
       max_level = 0,
       research_time = 120,
     },
-    formula = {
-      coefficient = "683.4375",
-      growth = "1.5",
-    },
     inheritance = {
       last_count = 600,
       previous_count = 500,
@@ -364,10 +344,6 @@ local CONTINUATIONS = {
       linear_increment = 0,
       max_level = 0,
       research_time = 60,
-    },
-    formula = {
-      coefficient = "675",
-      growth = "1.5",
     },
     inheritance = {
       last_count = 450,
@@ -830,7 +806,7 @@ function M.native_owner_fallbacks(active_mods, withheld)
   return out
 end
 
-function M.select(active_mods, raw, withheld)
+function M.select(active_mods, raw, withheld, accepts_native_vector)
   local definitions = copy_definitions(BASE.definitions)
   local recipe_patches = {}
   local profile, k2so = "base", nil
@@ -1078,7 +1054,8 @@ function M.select(active_mods, raw, withheld)
   local angel_materials = {}
   if not bob_angel_f210 then angel_materials = M.angel_material_definitions(active_mods) end
   local external_continuations, worker_storage, native_routes = {}, {}, {}
-  local continuations = M.continuations(active_mods, raw, external_continuations, worker_storage, native_routes)
+  local continuations = M.continuations(active_mods, raw, external_continuations, worker_storage, native_routes,
+    accepts_native_vector)
   return {profile = profile, definitions = supported_definitions(definitions), continuations = continuations,
     external_continuations = external_continuations,
     native_continuation_routes = native_routes,
@@ -1221,7 +1198,7 @@ function M.omit_existing_continuations(rows, technology_prototypes, worker_stora
   return retained
 end
 
-function M.continuations(active_mods, raw, external_continuations, worker_storage, native_routes)
+function M.continuations(active_mods, raw, external_continuations, worker_storage, native_routes, accepts_native_vector)
   local rows = copy(CONTINUATIONS)
   local worker_route
   local bob_angel_f210 = M.bob_angel_f210_profile(active_mods)
@@ -1304,7 +1281,8 @@ function M.continuations(active_mods, raw, external_continuations, worker_storag
   if adapter then
     local known_ids = {}
     for _, row in ipairs(CONTINUATIONS) do known_ids[row.id] = true end
-    merge_continuation_fields(overrides_by_id, adapter.continuation_overrides(active_mods), known_ids)
+    merge_continuation_fields(overrides_by_id, adapter.continuation_overrides(active_mods,
+      bob_angel_f200_combined == nil), known_ids)
   end
   local participating = {}
   for _, row in ipairs(rows) do
@@ -1316,7 +1294,7 @@ function M.continuations(active_mods, raw, external_continuations, worker_storag
     -- successor would otherwise change its nominal suffix.
     if not ((bob_angel_f200_combined or M.retains_bob_native_continuations(active_mods))
         and (row.family == "inserter-capacity-bonus" or row.family == "worker-robots-storage")) then
-      append_native_weapon_categories(row, raw)
+      if not row.live_native_terms then append_native_weapon_categories(row, raw) end
       if row.family == "weapon-shooting-speed" and M.is_ironclad(active_mods) then
         row.effects[#row.effects + 1] = require("compatibility.ironclad").continuation_effect()
       end
@@ -1325,26 +1303,28 @@ function M.continuations(active_mods, raw, external_continuations, worker_storag
   end
   local policy = raw ~= nil and require("compatibility.native_continuations")
   local inventory = policy and policy.collect(participating, raw)
+  local evaluate = helpers and helpers.evaluate_expression
   local retained = {}
   for _, row in ipairs(participating) do
     local electronic = row.family == "braking-force" and M.has_electronic_locomotives(active_mods)
     local muria = row.family == "weapon-shooting-speed" and target.id == "f210"
       and type(active_mods) == "table" and active_mods.Muria ~= nil
     local secretas = row.family == "worker-robots-storage" and M.has_secretas(active_mods)
-    local observed = policy and policy.observe(row, inventory)
-    local route = observed and policy.route(row, observed)
-    local worker, worker_facts
-    if route and row.family == "worker-robots-storage" then
-      worker = require("compatibility.worker_robot_storage")
-      worker_route, worker_facts = worker.route_from_observation(observed, raw, helpers and helpers.evaluate_expression)
-    end
-    if route and not route.owned then
-      if muria then
-        error("MIR " .. row.family .. " continuation has an incompatible infinite owner " .. route.technology, 2)
+    local function admit(decline)
+      local observed = policy and policy.observe(row, inventory, decline)
+      local route = observed and policy.route(row, observed)
+      local worker, worker_facts, resolved_worker
+      if route and row.family == "worker-robots-storage" then
+        worker = require("compatibility.worker_robot_storage")
+        resolved_worker, worker_facts = worker.route_from_observation(observed, raw, evaluate, decline)
       end
-      policy.admit_infinite(row, route, observed.infinite.technology)
-      if external_continuations ~= nil then external_continuations[route.technology] = observed.infinite.technology end
-    else
+      if route and not route.owned then
+        if muria then
+          error("MIR " .. row.family .. " continuation has an incompatible infinite owner " .. route.technology, 2)
+        end
+        policy.admit_infinite(row, route, observed.infinite.technology, decline)
+        return route, resolved_worker
+      end
       local selected_ingredients = raw ~= nil and M.science_ingredients(row.science, row.science_amounts) or nil
       if electronic then
         if route and route.technology ~= "braking-force-12" then error("MIR Electronic_Locomotives continuation requires its finite route", 2) end
@@ -1355,22 +1335,39 @@ function M.continuations(active_mods, raw, external_continuations, worker_storag
       elseif secretas then
         if route and route.technology ~= "worker-robots-storage-9" then error("MIR Secretas continuation requires its finite route", 2) end
         require("compatibility.modern_catalogue.secretas").worker_continuation(row, raw)
+      elseif decline then
+        policy.adapt(row, observed, raw, evaluate, row.defaults.effect_percent, selected_ingredients, decline, worker_facts)
+        if accepts_native_vector and not accepts_native_vector(row.ingredients) then
+          decline(row.id, "no lab accepts this science vector")
+        end
       elseif route and (route.technology ~= row.id or route.predecessor ~= row.predecessor) then
         if worker_facts then
           worker.apply_facts(row, worker_facts, selected_ingredients)
           row.adaptive_native = true
         else
-          policy.adapt(row, observed, raw, helpers and helpers.evaluate_expression, row.defaults.effect_percent, selected_ingredients)
+          policy.adapt(row, observed, raw, evaluate, row.defaults.effect_percent, selected_ingredients)
         end
       end
       if route and (row.id ~= route.technology or row.predecessor ~= route.predecessor) then
         error("MIR " .. row.family .. " continuation disagrees with its native interval", 2)
       end
+      return route, resolved_worker
+    end
+    local route, resolved_worker, withheld
+    if policy and row.live_native_terms and not (electronic or muria or secretas) then
+      route, resolved_worker, withheld = policy.read_optional(admit)
+    else
+      route, resolved_worker = admit()
+    end
+    if withheld ~= nil then
+      if log then log("[more-infinite-research] withheld native continuation " .. row.family .. ": " .. withheld) end
+    elseif not route or route.owned then
       retained[#retained + 1] = row
+    elseif external_continuations ~= nil then
+      external_continuations[route.technology] = raw.technology[route.technology]
     end
-    if route then
-      if native_routes ~= nil then native_routes[row.family] = route end
-    end
+    if resolved_worker ~= nil then worker_route = resolved_worker end
+    if native_routes ~= nil then native_routes[row.family] = route or withheld end
   end
   if worker_storage ~= nil and worker_route ~= nil then
     for key, value in pairs(worker_route) do worker_storage[key] = value end

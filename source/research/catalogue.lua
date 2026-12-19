@@ -219,7 +219,7 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
         local route = native_routes[continuation.family]
         if route == nil then error("MIR missing selected continuation " .. continuation.family, 2) end
         consumed[continuation.family] = true
-        if route.owned then
+        if type(route) == "table" and route.owned then
           local old_identity = continuation.id == route.technology and continuation.predecessor == route.predecessor
             or continuation.family == "research-speed" and finite_research_speed
             or continuation.family == "worker-robots-storage" and worker_storage ~= nil

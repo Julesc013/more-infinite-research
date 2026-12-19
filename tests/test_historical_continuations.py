@@ -265,10 +265,15 @@ class HistoricalContinuationTests(unittest.TestCase):
           rows = constructor.technologies("f017", values, raw)
           assert(by_name(rows, "research-speed-7").unit.count_formula == "1*(500)")
 
-          -- The base coefficient is L=1, so zero on an inserter stream with
-          -- its default steep growth anchors from level 7 at exponent 6.
+          rows = constructor.technologies("f017", values_for("f017"), raw)
+          assert(by_name(rows, "inserter-capacity-bonus-8").unit.count_formula
+            == "1*(900.00004921875*1.5^(L-8))")
+
+          -- The base coefficient is L=1. An explicitly retained steep growth
+          -- still anchors a zero base from level 7 at exponent 6.
           values = values_for("f017", {
             ["mir-cost-base-inserter-capacity-bonus"]={value=0},
+            ["mir-cost-growth-inserter-capacity-bonus"]={value=3.333333333333},
           })
           rows = constructor.technologies("f017", values, raw)
           assert(by_name(rows, "inserter-capacity-bonus-8").unit.count_formula
@@ -413,6 +418,12 @@ class HistoricalContinuationTests(unittest.TestCase):
                         expected[identifier]["unit_count"] = definition["unit_count"]
                     else:
                         expected[identifier]["unit_count_formula"] = definition["unit_count_formula"]
+                # Keep the historical capture intact and specify the one current price correction.
+                inserter = expected["inserter-capacity-bonus-8"]
+                if inserter["numeric"]:
+                    inserter["unit_count"] = 900
+                else:
+                    inserter["unit_count_formula"] = "1*(900.00004921875*1.5^(L-8))"
                 self.lua.globals().native_expected = self._to_lua(expected)
                 permitted_extra = ', "laser-turret-speed-8"' if target == "f100" else ""
                 self.lua.execute(f'assert_projection("{target}", native_expected{permitted_extra})')
