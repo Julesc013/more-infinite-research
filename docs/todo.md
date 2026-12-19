@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-20
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -24,7 +24,7 @@ Use the [release cadence](development.md#daily-release-cadence), one coordinator
 
 The [direct-play evidence](progress.md#direct-play-regression) covers the protected 4.7.20002 predecessor, ordinary lab payment, cold loads, the player warning, the four supported stable engine lines and optional exact recovery. Keep Gamer433's original installation open for confirmation. The first 5.1 implementation slice uses published 5.0.62 as its upgrade anchor.
 
-The active [5.0.63 maintenance qualification](implementation/mir5063-maintenance.md) covers the reported science order and reset crash, PyBlock startup, inserter pricing and the held worker cargo cap. Complete the affected native and release gates on one reviewed candidate before picking the next minor implementation slice.
+The active [5.0.63 maintenance qualification](implementation/mir5063-maintenance.md) covers the reported science order and reset crash, PyBlock startup, inserter pricing and the held worker cargo cap. The private source freeze has passed the routine save matrix, direct Space Exploration and optional recovery replays, and the PyBlock gameplay tests. Complete the two weapon-credit edge replays, matched timing and final custody before picking the next minor implementation slice.
 
 ### Post-stable work queue
 
