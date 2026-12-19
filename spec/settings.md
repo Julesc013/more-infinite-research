@@ -41,6 +41,8 @@ Resolve effective values once per active definition/feature. No complete setting
 
 MIR 5 deliberately gives every active `ips-cost-growth-*` and `mir-cost-growth-*` double-setting an explicit maximum of `1000`. This is the existing profile-import and authored formula ceiling, now enforced by the startup prototype as well as effective-value resolution. It preserves each setting's name, default, minimum, and the `mir-*` zero inheritance sentinel; input above the ceiling is refused before construction rather than reaching a formula constructor and failing startup. This safety correction does not rewrite or relabel captured historical setting evidence that observed an unbounded prototype.
 
+Inserter capacity keeps the base coefficient `200` and growth `3.333333333333` as its defaults. On editions that expose `mir-cost-base-inserter-capacity-bonus` and `mir-cost-growth-inserter-capacity-bonus`, setting both to the existing inheritance value `0` uses the preceding native prices. Stock prices of 400 and 600 yield about 900 units for level 8 with 1.5 growth. Named overhaul profiles can resolve different prices. Factorio 0.13 and 0.14 keep their finite 914,489-unit row. A lower price can discard paid work when Factorio opens an existing save, so finish affected research before opting in on a copy. See [inserter capacity prices](../docs/support.md#inserter-capacity-prices).
+
 ## Disablement and caps
 
 A user-disabled new research, a hidden identity retained for saves, and a technology disabled by another mod are not interchangeable. The exact existing behavior needs its own expected result. Do not omit an established prototype merely to save load time.

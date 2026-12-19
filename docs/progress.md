@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-20
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -13,6 +13,10 @@ source_of_truth_for:
 ---
 
 # MIR 5 release progress
+
+## Private 5.0.63 maintenance candidate
+
+The [5.0.63 maintenance qualification](implementation/mir5063-maintenance.md) binds the private packages to source commit `a5a35886b46a60003ba9c222f75ad7ec951be88f` and player tree `86a593ca302a139b604f8cfd8b7ec67928aeed3f`. It records the native four-engine update matrix, five stable historical loaders, the protected Space Exploration play and recovery routes, the active and parked inserter payment witnesses, and the Py and PyBlock results. [PR #3299](https://github.com/Julesc013/more-infinite-research/pull/3299) tracks qualification. Public stable delivery remains 5.0.62.
 
 ## Published 5.0.62 playable save upgrades
 

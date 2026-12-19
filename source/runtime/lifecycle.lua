@@ -226,7 +226,8 @@ local function ensure_state()
   return value
 end
 
-local migration_protection
+local migration_protection, retained_worker_cap
+local WORKER_STORAGE_PUBLIC = "worker-robots-storage-4"
 
 -- The native split moves the old repeat levels and their force flags to the
 -- stable tail. Move the existing cap restoration right with that work; a
@@ -393,7 +394,17 @@ local function excluded_family_member(name, excluded_family)
   return family_is_excluded(family, excluded_family)
 end
 
-function M.set_migration_protection(provider) migration_protection = provider end
+function M.set_migration_protection(provider, worker_cap)
+  migration_protection, retained_worker_cap = provider, worker_cap
+end
+
+local function retained_worker_limit(force, name, excluded, state)
+  if not retained_worker_cap or excluded == true or not family_is_excluded("worker-robots-storage", excluded)
+      or name ~= nil and name ~= WORKER_STORAGE_PUBLIC then return nil end
+  local owned = state and state.owned_disabled[force.index]
+  local record = owned and owned[WORKER_STORAGE_PUBLIC]
+  return retained_worker_cap(force, type(record) == "table" and record.disabled == true)
+end
 
 local function protected_families(force, explicit)
   local migration = migration_protection and migration_protection(force)
@@ -669,6 +680,8 @@ end
 local function full_limits_for(force, include_worker, selected_owner, owner_resolved, observed, excluded_family)
   local limits, admitted = {}, {}
   if valid_force(force) then
+    local retained = observed and observed.retained_worker_limit
+    if retained ~= nil then limits[WORKER_STORAGE_PUBLIC], admitted[WORKER_STORAGE_PUBLIC] = retained, true end
     for name, row in pairs(STATIC_GENERATED_BY_ID) do
       if not excluded_family_member(name, excluded_family) and authored_generated_admitted(force, row, observed) then
         limits[name], admitted[name] = effective_limit(row, force), true
@@ -694,6 +707,8 @@ local function full_limits_for(force, include_worker, selected_owner, owner_reso
 end
 
 local function event_limits_for(force, name, include_worker, observed)
+  local retained = observed and observed.retained_worker_limit
+  if name == WORKER_STORAGE_PUBLIC and retained ~= nil then return {[name] = retained}, {[name] = true}, nil end
   local row = DECLARATION_BY_ID[name]
   if row and row.enabled then
     if row.ownership_kind == "authored_generated" and authored_generated_admitted(force, row, observed) then
@@ -715,7 +730,7 @@ end
 -- Named research events observe their subject and unavailable queued rows;
 -- rare all-force events observe the authored list. Application consumes these
 -- facts rather than repeating admission reads after an earlier force changed.
-local function preflight_cap_admissions(forces, target_name, legacy, requested, held_forces)
+local function preflight_cap_admissions(forces, target_name, legacy, requested, held_forces, skip_retained_worker)
   local planned = {}
   local current = existing_state()
   for _, force in pairs(forces or {}) do
@@ -723,6 +738,9 @@ local function preflight_cap_admissions(forces, target_name, legacy, requested, 
       local excluded_family = (held_forces and held_forces[force.index]) or protected_families(force, requested)
       local observed = {native = {}, authored = {}, disabled = {}, excluded = excluded_family}
       planned[force.index] = observed
+      if not skip_retained_worker then
+        observed.retained_worker_limit = retained_worker_limit(force, target_name, excluded_family, current)
+      end
       if excluded_family ~= true then
         local queued_competing
         local function inspect(row)
@@ -773,7 +791,9 @@ local function preflight_cap_admissions(forces, target_name, legacy, requested, 
         -- Resolve named recipe caps before allocating state or importing legacy
         -- markers as well. This is not a second native-admission observation.
         if target_name == nil then full_limits_for(force, include_worker, nil, false, observed, excluded_family)
-        elseif not excluded_family_member(target_name, excluded_family) then event_limits_for(force, target_name, include_worker, observed) end
+        elseif observed.retained_worker_limit ~= nil or not excluded_family_member(target_name, excluded_family) then
+          event_limits_for(force, target_name, include_worker, observed)
+        end
       end
     end
   end
@@ -785,7 +805,16 @@ end
 function M.cap_limits(force)
   -- Presentation is caller-driven. Include an admitted unlimited native owner
   -- so the Library can explain the zero sentinel without touching storage.
-  return full_limits_for(force, true, nil, false, nil, protected_families(force))
+  local scope = protected_families(force)
+  local limits, admitted, owner = full_limits_for(force, true, nil, false, nil, scope)
+  if valid_force(force) and retained_worker_cap and scope ~= true and family_is_excluded("worker-robots-storage", scope) then
+    local state = migration_outcome.read(existing_state)
+    if not migration_outcome.is_deferred(state) then
+      local retained = retained_worker_limit(force, nil, scope, state)
+      if retained ~= nil then limits[WORKER_STORAGE_PUBLIC], admitted[WORKER_STORAGE_PUBLIC] = retained, true end
+    end
+  end
+  return limits, admitted, owner
 end
 
 function M.caps_active()
@@ -1210,16 +1239,19 @@ local function clear_force(index, excluded_family)
   discard_empty_state(current)
 end
 
-local function reconcile_event_body(event, force, research_only, discovery_observed, clear_index, excluded_family, cancelled_name)
+local function reconcile_event_body(event, force, research_only, discovery_observed, clear_index, excluded_family,
+    cancelled_name, skip_retained_worker)
   -- One upstream discovery event can change every technology on its force.
   -- Reconcile only MIR's bounded admitted rows, rather than just the finished ID.
   if DISCOVERY_TREE and discovery_observed then research_only = false end
   local research = event and event.research
   local name = research_only and (cancelled_name or research and research.name) or nil
   if research_only and type(name) ~= "string" then return end
-  if name and excluded_family_member(name, excluded_family) then return end
+  local excluded_name = name and excluded_family_member(name, excluded_family)
+  if excluded_name and (name ~= WORKER_STORAGE_PUBLIC or skip_retained_worker) then return end
   local selected = name and COMPETING_RETIREMENTS and COMPETING_RETIREMENTS[name] and DECLARATION_BY_ID[name]
-  local observed = preflight_cap_admissions({force}, name, false, excluded_family)[force.index]
+  local observed = preflight_cap_admissions({force}, name, false, excluded_family, nil, skip_retained_worker)[force.index]
+  if excluded_name and observed.retained_worker_limit == nil then return end
   -- A failed observation must retain both source and destination rights.
   clear_force(clear_index, excluded_family)
   cancel_unavailable_research(force, observed, excluded_family)
@@ -1245,7 +1277,8 @@ local function reconcile_event(event, research_only, discovery_observed, clear_i
   if not force then return end
   local scope = protected_families(force, excluded_family)
   if scope == true then return end
-  reconcile_with_state(reconcile_event_body, event, force, research_only, discovery_observed, clear_index, scope, cancelled_name)
+  reconcile_with_state(reconcile_event_body, event, force, research_only, discovery_observed, clear_index, scope,
+    cancelled_name, family_is_excluded("worker-robots-storage", excluded_family))
 end
 
 -- Prototype admission is immutable during a runtime callback. Bootstrap can

@@ -19,6 +19,10 @@ local configuration = require("research.settings")
 local values = configuration.resolve(settings.startup, helpers, log)
 local productivity = require("research.productivity")
 local generator = require("research.generator")
+-- One stage-local lab/science view serves admission and owned publication.
+local science = require("research.science")
+local science_environment = {options=values.options, raw=data.raw, target=prerequisite_target, mods=mods, log=log}
+local science_context = science.prepare(science_environment)
 
 local gear
 if values.enabled == true then
@@ -40,7 +44,13 @@ local modern_catalogue = require("compatibility.modern_catalogue")
 local modern, modern_selection, native_owner_patches, withheld_native_owners
 if ordinary_profile or modern_catalogue.is_k2_base(mods) or modern_catalogue.is_k2so(mods) then
   modern = require("research.modern")
-  modern_selection = modern_catalogue.select(mods, data.raw)
+  local admitted_continuations = {}
+  modern_selection = modern_catalogue.select(mods, data.raw, nil, function(definition, decline)
+    if not science.has_accepting_lab(definition.ingredients, science_context) then
+      decline(definition.id, "no lab accepts this science vector")
+    end
+    admitted_continuations[definition] = modern.continuation(definition, values, decline)
+  end)
   if modern_selection.bob_native_continuations then
     require("compatibility.bob_native_continuations").preflight(data.raw)
   end
@@ -73,13 +83,10 @@ if ordinary_profile or modern_catalogue.is_k2_base(mods) or modern_catalogue.is_
   if modern_selection.ironclad then
     require("compatibility.ironclad").preflight(data.raw)
   end
-  if modern_selection.py_coal or modern_selection.py_hightech or modern_selection.bob_warfare then
-    require("compatibility.native_modded_continuations").preflight(mods, data.raw)
-  end
   -- Check every selected narrow patch before any intended technology write.
   modern.preflight_recipe_patches(modern_selection, data.raw)
   native_owner_patches, withheld_native_owners = modern.preflight_native_owner_patches(modern_selection, data.raw, values)
-  local generated = modern.technologies(modern_selection, values)
+  local generated = modern.technologies(modern_selection, values, admitted_continuations)
   modern.apply_weapon_speed_overlap(modern_selection, generated, values)
   for index = 1, #generated do technologies[#technologies + 1] = generated[index] end
 end
@@ -242,13 +249,6 @@ if modern_selection and modern_selection.bob_plates_profile then
   for index = 1, #materials do technologies[#technologies + 1] = materials[index] end
 end
 
--- One lab/science view serves this complete owned catalogue. Native owners
--- and foreign research are outside this detached publication boundary.
-local science = require("research.science")
-local science_environment = {
-  options=values.options, raw=data.raw, target=require("platform.target"), mods=mods, log=log,
-}
-local science_context = science.prepare(science_environment)
 local electric_full
 if modern_selection then electric_full = modern.retain_external_weapon_coverage(modern_selection, technologies, science_context) end
 local science_family_bindings

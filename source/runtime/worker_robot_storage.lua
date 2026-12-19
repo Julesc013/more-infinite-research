@@ -9,6 +9,7 @@ local native_queue = require("research.native_research_queue")
 local target = require("platform.target")
 local recipe_checkpoint = target.id == "f200" and require("runtime.prepared_recipe_checkpoint")
 local migration_outcome = require("runtime.migration_outcome")
+local science_ingredients = require("research.science_ingredients")
 
 local function refuse(reason, route)
   migration_outcome.defer("worker-storage-history",
@@ -588,7 +589,7 @@ local function retired_holder_reenabled(record, frame)
 end
 
 local function prepared_frames(state, configuration)
-  if private_contract() ~= state.contract then recover_error("preserved worker effect/cost/science contract changed") end
+  if not recovery.same_terms(private_contract(), state.contract) then recover_error("preserved worker effect/cost/science contract changed") end
   local out, seen = {}, {}
   for _, force in ipairs(forces()) do
     local record = state.forces[force.index]
@@ -1483,9 +1484,10 @@ local function head_gate_contract(source)
   local hidden = effect and effect.hidden
   if hidden == nil and target.id == "f200" then hidden = false end
   local scalar = source.effects[1].modifier
+  local _, public_packs = science_ingredients.observe(source.research_unit_ingredients, true)
+  local pack = science_ingredients.private_pack(ingredients)
   if not effect or effect.type ~= "worker-robot-storage" or effect.modifier ~= (scalar == 0 and 0 or -scalar)
-      or hidden ~= false or type(ingredients) ~= "table" or #ingredients ~= 1
-      or ingredients[1].name ~= source.research_unit_ingredients[1].name or ingredients[1].amount ~= 1 then
+      or hidden ~= false or not public_packs or not pack or not public_packs[pack] then
     recover_error("default head debit science/effect contract is invalid")
   end
 end
@@ -1581,7 +1583,7 @@ local function default_contract_failure(predicate, source, owner, current, owner
   recover_error("canonical4/full default4 contract or custody differs [" .. table.concat(details, " ") .. "]")
 end
 
-local function default_contract(prepared, departing_provider)
+local function default_prototypes()
   local id = recovery.ordinary_default_id
   if id ~= "mir-worker-storage-default-4" or id == recovery.canonical or id == recovery.id then
     recover_error("ordinary default identity is unavailable")
@@ -1611,8 +1613,13 @@ local function default_contract(prepared, departing_provider)
   for level = 5, 9 do
     if native_prototype("worker-robots-storage-" .. level) ~= nil then recover_error("default transfer has a foreign worker tail") end
   end
+  return source, owner, contract, current
+end
+
+local function default_contract(prepared, departing_provider)
+  local source, owner, contract, current = default_prototypes()
   if prepared then
-    if prepared.contract ~= contract then recover_error("prepared/default owner work contracts differ") end
+    if not recovery.same_terms(prepared.contract, contract) then recover_error("prepared/default owner work contracts differ") end
     -- Authenticate every force and the complete native holder before allowing
     -- any invested private row past the ordinary pristine-private guard.
     local frames = departing_provider and prepared_frames(prepared, target.id == "f210")
@@ -1782,7 +1789,7 @@ local function retained_prepared_worker(contract)
   local id = recovery.prepared_paid_id
   local holder = native_prototype(id)
   if not holder or creator(id) ~= MIR or holder.hidden ~= true or holder.enabled ~= false
-      or holder.visible_when_disabled ~= false or recovery.fingerprint(holder) ~= contract then
+      or holder.visible_when_disabled ~= false or not recovery.same_terms(recovery.fingerprint(holder), contract) then
     recover_error("the prepared native worker holder does not retain the previous research contract")
   end
   return holder
@@ -1791,7 +1798,7 @@ end
 local function plan_legacy_paid_bridge(event, state, owned, source_prototype, current_contract, context)
   if not context.configuration then return nil end
   local saved, id, legacy_kind, legacy_contract
-  if current_contract ~= owned.contract and published517_se_event(event, owned) then
+  if not recovery.same_terms(current_contract, owned.contract) and published517_se_event(event, owned) then
     id, legacy_kind = recovery.published517_se_id, "published517-se-paid"
     local _
     _, legacy_contract = published517_se_contract(source_prototype)
@@ -1811,7 +1818,7 @@ local function plan_legacy_paid_bridge(event, state, owned, source_prototype, cu
       or state ~= nil and (state.schema ~= 2 or state.kind ~= "route" or not same_fact(state.current, {kind="default"})) then
     recover_error(label .. " source route differs", nil, event, state, {kind="default"})
   end
-  if owned.contract ~= legacy_contract then
+  if not recovery.same_terms(owned.contract, legacy_contract) then
     recover_error("published517 SE paid-worker contract differs", nil, event, state, {kind="default"})
   end
   local record = clone(owned)
@@ -1833,7 +1840,7 @@ local function plan_legacy_paid_bridge(event, state, owned, source_prototype, cu
     local work = saved and engine_checkpoint.restore_addon_change_frame(saved, force, owner, legacy.technology,
       equal_plain, context.worker_checkpoint_bonus) or owner
     local action = "validate"
-    if current_contract == owned.contract then
+    if recovery.same_terms(current_contract, owned.contract) then
       if not equal_plain(frame_values(work), frame_values(owner)) then
         recover_error("the unchanged prepared worker frame differs")
       end
@@ -2194,8 +2201,9 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
   end
   if prepared and initializing then recover_error("initial default owner cannot consume prepared history") end
   local source_prototype, prototype, contract, current = default_contract(prepared and state or nil, removal)
+  local contract_changed = owned and not recovery.same_terms(owned.contract, contract)
   if owned and owned.schema == 3 and context.configuration
-      and (owned.contract ~= contract or script.active_mods[engine_checkpoint.preparation_mod] ~= nil) then
+      and (contract_changed or script.active_mods[engine_checkpoint.preparation_mod] ~= nil) then
     local bridge = plan_legacy_paid_bridge(event, state, owned, source_prototype, contract, context)
     if bridge then return bridge end
   end
@@ -2213,11 +2221,11 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     recover_error("current default configuration event is unavailable")
   end
   local current_settings = relevant_worker_configuration()
-  if prepared_space_age and (checkpoint.fingerprint ~= contract
+  if prepared_space_age and (not recovery.same_terms(checkpoint.fingerprint, contract)
       or not same_worker_configuration(checked_worker_configuration(checkpoint.settings), current_settings)) then
     recover_error("the prepared Space Age worker terms or startup settings changed")
   end
-  if owned and owned.contract ~= contract then
+  if contract_changed then
     if not context.configuration then
       recover_error("default native-owner contract changed")
     elseif automatic_owner_contract_has_invested_work(owned) then
@@ -2250,11 +2258,12 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
   end
   local record = owned and clone(owned) or {schema=3, kind="full-default", owner=id, source=recovery.canonical,
     gate=recovery.head_id, contract=contract, producer=producer, forces={}}
-  record.contract, record.settings = contract, current_settings
+  if contract_changed then record.contract = contract end
+  record.settings = current_settings
   if removal then record.kind, record.current = "full-default", nil end
   local legacy_active, legacy_contract = owned and owned.schema == 4, nil
   local legacy_id = legacy_active and owned.legacy.owner
-  local legacy_retuned = legacy_active and owned.contract ~= contract
+  local legacy_retuned = legacy_active and contract_changed
   if legacy_active then
     local legacy_prototype
     if owned.legacy.kind == "prepared-addon-paid" then
@@ -2263,7 +2272,7 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     else
       legacy_prototype, legacy_contract = published517_se_contract(source_prototype)
     end
-    if owned.legacy.contract ~= legacy_contract then
+    if not recovery.same_terms(owned.legacy.contract, legacy_contract) then
       recover_error("published517 SE paid-worker contract changed")
     end
     -- Old work keeps its fixed native holder. Only future price/time may
@@ -2710,7 +2719,7 @@ local function finite_provider_contract(route)
   if not owner or creator(recovery.ordinary_default_id) ~= MIR then recover_error("full default owner custody changed", route) end
   local contract = recovery.fingerprint(owner)
   local private = native_prototype(recovery.id)
-  if private_contract() ~= contract or private.hidden ~= true or private.enabled ~= false
+  if not recovery.same_terms(private_contract(), contract) or private.hidden ~= true or private.enabled ~= false
       or private.visible_when_disabled ~= false then recover_error("full default/private contracts or private flags differ", route) end
   -- Validate the complete new public contract without treating it as the old
   -- cost basis. Only its single worker scalar sets the cancelling head debit.
@@ -2769,7 +2778,7 @@ local function require_settled_legacy_owner(owned)
   local holder = native_prototype(id)
   if not holder or creator(id) ~= MIR or holder.name ~= id
       or holder.hidden ~= true or holder.enabled ~= false or holder.visible_when_disabled ~= false
-      or recovery.fingerprint(holder) ~= owned.legacy.contract then
+      or not recovery.same_terms(recovery.fingerprint(holder), owned.legacy.contract) then
     recover_error("published517 SE historical holder changed before provider handover")
   end
   for _, force in ipairs(forces()) do
@@ -2801,13 +2810,27 @@ local function provider_research_contract(name)
     ignore_tech_cost_multiplier=prototype.ignore_tech_cost_multiplier, prerequisites=prerequisites}
 end
 
+local function provider_research_matches(name, saved)
+  local current = provider_research_contract(name)
+  if equal_plain(current, saved) then return true end
+  if type(saved) ~= "table" or not science_ingredients.observe(saved.inputs, true)
+      or not science_ingredients.observe(current.inputs, true) or #saved.inputs ~= #current.inputs then return false end
+  local by_name = {}
+  for _, row in ipairs(saved.inputs) do by_name[row.name] = row end
+  for _, row in ipairs(current.inputs) do
+    if not equal_plain(row, by_name[row.name]) then return false end
+  end
+  current.inputs = saved.inputs
+  return equal_plain(current, saved)
+end
+
 local function provider_return_checkpoint(event, route, contract)
   local saved = storage[REMOVAL_KEY]
   if saved == nil then return nil end
   if type(saved) ~= "table" or saved.schema ~= 1 or type(saved.detached) ~= "table"
       or type(saved.forces) ~= "table" or type(saved.technologies) ~= "table"
       or type(saved.providers) ~= "table" or not equal_plain(saved.route, copy(route))
-      or saved.contract ~= contract
+      or not recovery.same_terms(saved.contract, contract)
       or not same_worker_configuration(checked_worker_configuration(saved.settings), relevant_worker_configuration()) then
     recover_error("returning provider does not match the archived worker route and settings", route)
   end
@@ -2822,7 +2845,7 @@ local function provider_return_checkpoint(event, route, contract)
   end
   if next(providers) then recover_error("returning provider archive is incomplete", route) end
   for _, name in ipairs(names) do
-    if not equal_plain(provider_research_contract(name), saved.technologies[name]) then
+    if not provider_research_matches(name, saved.technologies[name]) then
       recover_error("returning provider research contract changed: " .. name, route)
     end
   end
@@ -2922,7 +2945,7 @@ local function plan_provider_handover(event, route)
   if not owned or owned.kind ~= "full-default" or state ~= nil and (state.schema ~= 2 or state.kind ~= "route"
       or state.current.kind ~= "default") then recover_error("finite handover has no full default authority", route) end
   local current, contract, public_prototype = finite_provider_contract(route)
-  if contract ~= owned.contract then recover_error("native full default contract changed before provider handover", route) end
+  if not recovery.same_terms(contract, owned.contract) then recover_error("native full default contract changed before provider handover", route) end
   provider_addition(event, route, owned)
   local archive, returning_names = provider_return_checkpoint(event, route, contract)
   empty_private()
@@ -3206,7 +3229,8 @@ end
 local function retired_provider_current(event, route)
   local state = owner_record()
   local current, contract = finite_provider_contract(route)
-  if not state or state.kind ~= "provider-retired" or not same_fact(state.current, current) or state.contract ~= contract then
+  if not state or state.kind ~= "provider-retired" or not same_fact(state.current, current)
+      or not recovery.same_terms(state.contract, contract) then
     recover_error("retired default provider removal/changed continuation remains unqualified", route)
   end
   for _, stage in ipairs(route.finite) do
@@ -3303,11 +3327,20 @@ end
 -- worker contract. Keep the public row as loaded. Only the provably empty
 -- MIR alias can be retired without deciding anything about old paid work.
 do
-  local function public_baseline_item(force)
-    local source = snapshot(force, recovery.canonical)
-    local alias = snapshot(force, recovery.ordinary_default_id, source)
-    if not source.enabled or alias.next_level ~= 4 or alias.researched or alias.allowance ~= 0
+  local baseline_contract
+
+  local function public_baseline_frames(force, restore, finished)
+    local source = snapshot(force, recovery.canonical, nil, finished)
+    if not source.enabled and not restore then return nil end
+    local alias = snapshot(force, recovery.ordinary_default_id, source, finished)
+    if alias.next_level ~= 4 or alias.researched or alias.allowance ~= 0
         or alias.current == recovery.ordinary_default_id or gate_paid(gate_frame(force, source)) then return nil end
+    return source, alias
+  end
+
+  local function public_baseline_item(force)
+    local source, alias = public_baseline_frames(force)
+    if not source then return nil end
     return {force=force, source=frame_values(source), alias=frame_values(alias), bonus=native_bonus(force),
       technology=alias.technology}
   end
@@ -3332,6 +3365,7 @@ do
         or storage[KEY] ~= nil or storage[engine_checkpoint.key] ~= nil or storage[REMOVAL_KEY] ~= nil then return nil end
     local contract = migration_outcome.read(default_contract)
     if migration_outcome.is_deferred(contract) then return nil end
+    baseline_contract = true
     local plan = {}
     for _, force in ipairs(forces()) do
       local item = migration_outcome.read(public_baseline_item, force)
@@ -3349,8 +3383,7 @@ do
         if retire_alias(item) then changed = changed + 1 end
       end
     end
-    -- The public choice is a present-state baseline, never a producer record.
-    -- Keep old evidence and stop running the associated queue/cap writers.
+    -- This choice describes the current owner. Historical settlement stays held.
     public_baseline = plan ~= nil
     storage[DEFERRED_KEY] = {schema=1, public=public_baseline}
     deferred, route_deferred = true, true
@@ -3365,6 +3398,32 @@ do
     local item = migration_outcome.read(public_baseline_item, force)
     return item ~= nil and not migration_outcome.is_deferred(item) and (item.alias.enabled or item.alias.visible)
       and retire_alias(item) or false
+  end
+
+  local function public_cap(force, restore)
+    local source, alias = public_baseline_frames(force, restore, true)
+    if not source or alias.enabled or alias.visible then return nil end
+    local private = observe_worker(force, recovery.id, source)
+    if not pristine_default_frame(private, recovery.id) or private.visible then return nil end
+    -- If a lowered cap falls below the already paid public level, let that
+    -- exact level finish. Later occurrences still use the normal cap queue.
+    if selected_cap > 0 and source.next_level > selected_cap and (source.saved_progress > 0
+        or source.current == recovery.canonical and source.current_progress > 0) then
+      return source.next_level
+    end
+    return selected_cap
+  end
+
+  function M.deferred_public_cap(force, restore)
+    if not public_baseline or not selected_enabled or not force then return nil end
+    if storage[OWNER_KEY] ~= nil or storage[KEY] ~= nil or storage[engine_checkpoint.key] ~= nil
+        or storage[REMOVAL_KEY] ~= nil then return nil end
+    if baseline_contract == nil then
+      baseline_contract = not migration_outcome.is_deferred(migration_outcome.read(default_prototypes))
+    end
+    if not baseline_contract then return nil end
+    local limit = migration_outcome.read(public_cap, force, restore)
+    if type(limit) == "number" then return limit end
   end
 end
 
@@ -3847,7 +3906,7 @@ function M.default_owner_on_forces_merged(event)
     next_state.forces[source_index] = nil
   else
     local _, _, contract = default_contract()
-    if contract ~= state.contract then recover_error("default merge contract changed") end
+    if not recovery.same_terms(contract, state.contract) then recover_error("default merge contract changed") end
     local seen = {}
     next_state = clone(state)
     next_state.forces[source_index] = nil
@@ -3884,7 +3943,7 @@ local function plan_preparation(route)
   if not same_fact(fact(route), {kind="default"}) then recover_error("preparation requires live MIR-owned default infinite4") end
   if creator(recovery.canonical) ~= MIR then recover_error("canonical worker4 creation custody is not MIR") end
   local contract = private_contract()
-  if recovery.fingerprint(native_prototype(recovery.canonical)) ~= contract then
+  if not recovery.same_terms(recovery.fingerprint(native_prototype(recovery.canonical)), contract) then
     recover_error("canonical/private worker contracts differ")
   end
   for level = 5, 9 do
@@ -4044,7 +4103,7 @@ local function parked_provider_checkpoint(route)
   end
   if next(providers) then recover_error("parked provider version is unavailable") end
   for _, name in ipairs(names) do
-    if not equal_plain(provider_research_contract(name), saved.technologies[name]) then
+    if not provider_research_matches(name, saved.technologies[name]) then
       recover_error("parked provider research contract changed: " .. name)
     end
   end

@@ -46,6 +46,7 @@ WORLD = r'''
       finite={{name="weapon-shooting-speed-6",max_level=6}}},
     ["research-speed"]={technology="research-speed-7",level=7,predecessor="research-speed-6",owned=true,
       finite={{name="research-speed-6",max_level=6}}}}
+  require("platform.target").distribution_version="5.0.21062"
   history=require("runtime.native_continuation_history")
 
   function configured(old, changed)
