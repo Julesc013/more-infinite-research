@@ -97,7 +97,10 @@ script.on_event(defines.events.on_tick, function()
     assert(frame.current == TECH and equal(frame.queue, {TECH,FOLLOWER}))
     for pack in pairs(frame.packs) do
       local stored = storage.lab.get_stored_durability(pack)
-      assert(not stored or stored.durability == 0, "a fixture science pack was not fully paid: " .. pack)
+      local count = lab_input().get_item_count(pack)
+      local durability = stored and stored.durability or 0
+      assert(equal(count + durability, 0) or stored and count > 0 and equal(count - 1 + durability, 0),
+        "remaining science " .. pack .. " count=" .. count .. " durability=" .. durability)
     end
     storage.lab.disabled_by_script = true
     storage.source_paid = frame

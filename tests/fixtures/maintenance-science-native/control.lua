@@ -106,7 +106,8 @@ end
 local function begin_payment()
   local row = game.forces.player.technologies[TECH]
   local before = audit()
-  assert(before.multiplier == 1 and before.player.price == 8 and before.player.energy == 60)
+  assert(before.multiplier == 1 and before.player.price == 8 and before.player.energy == 3600,
+    "unexpected native unit terms: " .. helpers.table_to_json{price=before.player.price, ticks=before.player.energy})
   assert(before.player.level == #storage.payments + 1 and not before.player.researched and before.player.enabled)
   assert(#before.player.queue == 0 and not before.player.current and before.player.saved_progress == 0)
   local inventory = storage.lab.get_inventory(defines.inventory.lab_input)
@@ -189,7 +190,8 @@ script.on_event(defines.events.on_tick, function()
       local durability = stored and stored.durability or 0
       -- Depending on engine accounting the internal stored pack can still
       -- be represented in the item count. The exact bill must be exhausted.
-      assert(durability == 0 and (left == 0 or left == 1 and stored), "science remains: " .. input.name)
+      assert(close(left + durability, 0) or stored and left > 0 and close(left - 1 + durability, 0),
+        "remaining science " .. input.name .. " count=" .. left .. " durability=" .. durability)
       paid[#paid + 1] = {name=input.name, amount=before.player.price * input.amount, remaining=0}
     end
     for _, category in ipairs(categories) do

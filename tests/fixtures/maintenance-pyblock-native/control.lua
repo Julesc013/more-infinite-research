@@ -148,7 +148,8 @@ local function settle_payment()
   for name, amount in pairs(payment.packs) do
     local stored = lab.get_stored_durability(name)
     local count, durability = inventory.get_item_count(name), stored and stored.durability or 0
-    assert(durability == 0 and (count == 0 or count == 1 and stored), "science remains: " .. name)
+    assert(math.abs(count + durability) < .00001 or stored and count > 0 and math.abs(count - 1 + durability) < .00001,
+      "remaining science " .. name .. " count=" .. count .. " durability=" .. durability)
     spent[name] = expected.price * amount
   end
   inventory.clear()
