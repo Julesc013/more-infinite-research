@@ -153,15 +153,7 @@ class PyF210PipelineTests(unittest.TestCase):
         rows = self._technology_rows(self.stage(case))
         expected = self._expected_capture(case)
         published = expected_base_presentation_rows(expected["published_rows"])
-        continuations = deepcopy(expected["published_continuations"])
-        price = continuations["inserter_capacity_bonus"]["unit"]
-        captured = expected["upstream_continuations"]["inserter_capacity_bonus"]
-        previous = captured["previous"]["unit"]["count"]
-        last = captured["predecessor"]["unit"]["count"]
-        current = rows["inserter-capacity-bonus-8"]["unit"]["count_formula"]
-        self.assertTrue(math.isclose(float(current.split("*")[0]), last**2 / previous, rel_tol=1e-5))
-        self.assertEqual(f"{last / previous:.6g}^(L-8)", current.split("*")[1])
-        price["count_formula"] = current
+        continuations = expected["published_continuations"]
         actual_productivity = {
             name: row for name, row in rows.items()
             if name.startswith("recipe-prod-research_") and name != DISABLED_BATTERY
@@ -273,6 +265,32 @@ class PyF210PipelineTests(unittest.TestCase):
                 transport = lua.globals().data.raw["mod-data"]["more-infinite-research-native-adoptions"]["data"]
                 self.assertIn(reason, transport["continuations"]["braking-force"])
                 self.assertEqual(1, lua.globals().publications)
+
+    def test_unpayable_native_successor_is_local_and_a_payable_setting_keeps_it(self):
+        def extended_inserter(raw):
+            terminal = deepcopy(raw["technology"]["inserter-capacity-bonus-7"])
+            terminal.update(name="inserter-capacity-bonus-8", level=8, max_level=15,
+                            prerequisites=["inserter-capacity-bonus-7"])
+            terminal["unit"].update(count=2500)
+            raw["technology"][terminal["name"]] = terminal
+
+        family = "inserter-capacity-bonus"
+        successor = f"{family}-16"
+        lua = self.stage("q001", mutate=extended_inserter)
+        self.assertEqual(1, lua.globals().publications)
+        rows = self._technology_rows(lua)
+        self.assertEqual(CONTINUATION_IDS - {f"{family}-8"}, CONTINUATION_IDS.intersection(rows))
+        self.assertNotIn(successor, rows)
+        transport = lua.globals().data.raw["mod-data"]["more-infinite-research-native-adoptions"]["data"]
+        self.assertIn(f"{successor}: first research price is not payable", transport["continuations"][family])
+        native = lua.globals().data.raw.technology[f"{family}-8"]
+        self.assertEqual((15, 2500), (native.max_level, native.unit.count))
+
+        lua = self.stage("q001", startup={f"mir-cost-growth-{family}": {"value": 1}}, mutate=extended_inserter)
+        self.assertEqual(1, lua.globals().publications)
+        rows = self._technology_rows(lua)
+        self.assertEqual("200", rows[successor]["unit"]["count_formula"])
+        self.assertIn(f"{family}-8", rows[successor]["prerequisites"])
 
     def test_cache_costs_quantities_and_display_order_are_live_on_all_six_families(self):
         # Upstream PyBlock 3.3.1 cache blob 82eb78160266085cea1facbce88b740aa510b60d.

@@ -138,6 +138,9 @@ function M.adapt(row, observed, raw, evaluate, default_percent, selected_ingredi
   local last = terminal.technology
   local fail = decline or function(name, reason) reject(row, name, reason) end
   local function effect_failure(reason) fail(terminal.name, reason) end
+  if row.live_native_terms and (row.family == "research-speed" or row.family == "worker-robots-storage") then
+    last = effects.declared_terminal(row, last, effect_failure)
+  end
   local shifted = row.id ~= observed.next.id or row.predecessor ~= observed.next.predecessor
   row.id, row.level, row.predecessor = observed.next.id, observed.next.level, observed.next.predecessor
   row.prerequisites, row.exact_prerequisites = {}, true

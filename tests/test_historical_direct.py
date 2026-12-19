@@ -211,7 +211,7 @@ class HistoricalDirectTests(unittest.TestCase):
           end
 
           local expected_bases = {
-            ["inserter-capacity-bonus"]={0, 0, 60, 4, true,
+            ["inserter-capacity-bonus"]={200, 3.333333333333, 60, 4, true,
               "technology-name.inserter-capacity-bonus"},
             ["braking-force"]={115, 1.333333333333, 60, 15, false, "technology-name.braking-force"},
             ["research-speed"]={60, 1.5, 120, 60, false, "technology-name.research-speed"},

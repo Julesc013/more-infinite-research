@@ -322,6 +322,36 @@ class NativeModdedContinuationTests(unittest.TestCase):
                 self.assertIn("braking-force-", selection["native_continuation_routes"]["braking-force"])
                 self.assertEqual(before, _plain(lua_raw))
 
+    def test_live_lab_speed_and_worker_tails_keep_extra_effects_on_the_predecessor(self):
+        for profile_id in ("py-coal", "py-alienlife-hightech"):
+            profile = self.profiles[profile_id]
+            active = _lua_value(self.lua, profile["active_mods"])
+            values = _lua_value(self.lua, self._values(legacy_inserter=True))
+            for predecessor in ("research-speed-6", "worker-robots-storage-3"):
+                tail = TAIL_BY_PREDECESSOR[predecessor]
+                family = predecessor.rsplit("-", 1)[0]
+                with self.subTest(profile=profile_id, family=family):
+                    raw = self._raw_for(profile)
+                    finite = raw["technology"][predecessor]
+                    repeatable = deepcopy(finite["effects"])
+                    other = [{"type": "unlock-recipe", "recipe": "iron-plate"},
+                             {"type": "change-recipe-productivity", "recipe": "iron-plate", "change": 0.5}]
+                    finite["effects"].extend(other)
+                    source = _lua_value(self.lua, raw)
+                    before = _plain(source)
+                    selection = self.catalogue["select"](active, source)
+                    rows = {row["id"]: row for row in selection["continuations"].values()}
+                    self.assertEqual(set(TAIL_BY_PREDECESSOR.values()), set(rows))
+                    output = _plain(self.modern["continuation"](rows[tail], values))
+                    self.assertEqual(repeatable, output["effects"])
+                    self.assertEqual(before, _plain(source))
+
+                    finite["effects"] = other
+                    selection = self.catalogue["select"](active, _lua_value(self.lua, raw))
+                    self.assertEqual(set(TAIL_BY_PREDECESSOR.values()) - {tail},
+                                     {row["id"] for row in selection["continuations"].values()})
+                    self.assertIn(predecessor, selection["native_continuation_routes"][family])
+
     def test_different_settings_preserve_profile_specific_inheritance_offsets(self):
         expected_formula = {
             "armor-bobwarfare": "578.557886434211*1.28571^(L-8)",

@@ -10,6 +10,21 @@ local function reject(row, reason)
   error("MIR " .. row.family .. " continuation: " .. reason, 3)
 end
 
+-- A live binding can extend its declared effect even when the preceding
+-- finite technology also owns unrelated rewards.
+function M.declared_terminal(row, terminal, fail)
+  local declared, retained = {}, {}
+  for _, effect in ipairs(row.effects) do declared[effect.type] = true end
+  for _, effect in ipairs(terminal.effects) do
+    if type(effect) ~= "table" or type(effect.type) ~= "string" then fail("invalid native effect") end
+    if declared[effect.type] then retained[#retained + 1] = effect end
+  end
+  local view = {}
+  for key, value in pairs(terminal) do view[key] = value end
+  view.effects = retained
+  return view
+end
+
 function M.gun_speed(row, native, default_percent, fail)
   fail = fail or function(reason) reject(row, reason) end
   if type(native) ~= "table" or #native == 0 then fail("requires native gun-speed effects") end

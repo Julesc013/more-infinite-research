@@ -812,7 +812,7 @@ function M.native_owner_fallbacks(active_mods, withheld)
   return out
 end
 
-function M.select(active_mods, raw, withheld, accepts_native_vector)
+function M.select(active_mods, raw, withheld, build_native_candidate)
   local definitions = copy_definitions(BASE.definitions)
   local recipe_patches = {}
   local profile, k2so = "base", nil
@@ -1061,7 +1061,7 @@ function M.select(active_mods, raw, withheld, accepts_native_vector)
   if not bob_angel_f210 then angel_materials = M.angel_material_definitions(active_mods) end
   local external_continuations, worker_storage, native_routes = {}, {}, {}
   local continuations = M.continuations(active_mods, raw, external_continuations, worker_storage, native_routes,
-    accepts_native_vector)
+    build_native_candidate)
   return {profile = profile, definitions = supported_definitions(definitions), continuations = continuations,
     external_continuations = external_continuations,
     native_continuation_routes = native_routes,
@@ -1204,7 +1204,7 @@ function M.omit_existing_continuations(rows, technology_prototypes, worker_stora
   return retained
 end
 
-function M.continuations(active_mods, raw, external_continuations, worker_storage, native_routes, accepts_native_vector)
+function M.continuations(active_mods, raw, external_continuations, worker_storage, native_routes, build_native_candidate)
   local rows = copy(CONTINUATIONS)
   local worker_route
   local bob_angel_f210 = M.bob_angel_f210_profile(active_mods)
@@ -1343,9 +1343,7 @@ function M.continuations(active_mods, raw, external_continuations, worker_storag
         require("compatibility.modern_catalogue.secretas").worker_continuation(row, raw)
       elseif decline then
         policy.adapt(row, observed, raw, evaluate, row.defaults.effect_percent, selected_ingredients, decline, worker_facts)
-        if accepts_native_vector and not accepts_native_vector(row.ingredients) then
-          decline(row.id, "no lab accepts this science vector")
-        end
+        if build_native_candidate then build_native_candidate(row, decline) end
       elseif route and (route.technology ~= row.id or route.predecessor ~= row.predecessor) then
         if worker_facts then
           worker.apply_facts(row, worker_facts, selected_ingredients)

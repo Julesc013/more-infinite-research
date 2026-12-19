@@ -190,13 +190,14 @@ local function k2_imersite_technologies(values)
   return {early, continuation, carriers[1], carriers[2]}
 end
 
-local function continuation_formula(definition, stream)
+local function continuation_formula(definition, stream, decline)
   local inheritance = definition.inheritance
-  return cost.continuation(stream, definition.level, inheritance.last_count, inheritance.previous_count, definition.adaptive_native)
+  return cost.continuation(stream, definition.level, inheritance.last_count, inheritance.previous_count,
+    definition.adaptive_native or decline ~= nil, decline and function(reason) decline(definition.id, reason) end)
 end
 
 
-function M.continuation(definition, values)
+function M.continuation(definition, values, decline)
   local stream = require_stream(values, definition.family)
   local time = stream.research_time
   if time == 0 then time = definition.inheritance.research_time end
@@ -212,7 +213,7 @@ function M.continuation(definition, values)
     localised_name = localized(definition.localised_name), localised_description = localized(definition.localised_description),
     level = definition.level, upgrade = true, hidden = false, max_level = "infinite", order = definition.order,
     prerequisites = continuation_prerequisites(definition), effects = continuation_effects.build(definition, stream),
-    unit = {count_formula = continuation_formula(definition, stream), time = time,
+    unit = {count_formula = continuation_formula(definition, stream, decline), time = time,
       ingredients = definition.ingredients and copy(definition.ingredients)
         or catalogue.science_ingredients(definition.science, definition.science_amounts)}
   }
@@ -224,7 +225,7 @@ function M.continuation(definition, values)
   return output
 end
 
-function M.technologies(selection, values)
+function M.technologies(selection, values, admitted_continuations)
   if type(selection) ~= "table" then error("MIR modern selection is required", 2) end
   -- The no-BobTech adapter records this one named disabled gate privately.
   -- Do not turn this into general foreign-prerequisite planning.
@@ -242,7 +243,9 @@ function M.technologies(selection, values)
   end
   local out = {}
   for index = 1, #selection.definitions do out[#out + 1] = M.technology(selection.definitions[index], values) end
-  for index = 1, #selection.continuations do out[#out + 1] = M.continuation(selection.continuations[index], values) end
+  for _, definition in ipairs(selection.continuations) do
+    out[#out + 1] = admitted_continuations and admitted_continuations[definition] or M.continuation(definition, values)
+  end
   for _, definition in ipairs(selection.sif_retained or {}) do
     local retained = M.technology(definition, values)
     -- Hidden only: keep native levels/effects and an existing queue entry,
