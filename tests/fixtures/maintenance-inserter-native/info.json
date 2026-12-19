@@ -1,9 +1,9 @@
 {
   "name": "mir-fixture-maintenance-inserter-native",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "title": "MIR inserter price and paid research witness",
   "author": "MIR maintainers",
   "factorio_version": "2.1",
-  "description": "Private stock F210 fixture for observing active inserter payment before and after a price change.",
+  "description": "Private F210 fixture for paid active and parked inserter research through a price change.",
   "dependencies": ["base >= 2.1.23", "more-infinite-research >= 5.0.21062"]
 }

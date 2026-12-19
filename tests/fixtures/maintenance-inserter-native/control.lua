@@ -3,7 +3,12 @@ local MIR = "more-infinite-research"
 local TECH = "inserter-capacity-bonus-8"
 local FOLLOWER = "stone-wall"
 local LAB = "mir-maintenance-inserter-lab"
-local SEEDED_UNITS = 12
+local OLD_PRICE = 914488
+local NEW_PRICE = 900
+local ARMS = {
+  {name="active-over-price", force="player", units=1008, park=false},
+  {name="parked", force="mir-inserter-parked", units=12, park=true},
+}
 local cold = false
 
 local function equal(left, right)
@@ -15,33 +20,44 @@ local function equal(left, right)
   return true
 end
 
-local function observe()
-  local force = game.forces.player
+local function observe(force)
   local research = force.technologies[TECH]
-  assert(research and research.level == 8 and not research.researched)
-  local frame = {version=script.active_mods[MIR], count=research.research_unit_count,
-    formula=research.prototype.research_unit_count_formula, level=research.level, enabled=research.enabled,
+  local follower = force.technologies[FOLLOWER]
+  local frame = {version=script.active_mods[MIR], present=research ~= nil,
     base=settings.startup["mir-cost-base-inserter-capacity-bonus"].value,
     growth=settings.startup["mir-cost-growth-inserter-capacity-bonus"].value,
     move_bonus=force.inserter_stack_size_bonus, bulk_bonus=force.bulk_inserter_capacity_bonus,
-    parked=research.saved_progress, progress=force.research_progress,
-    current=force.current_research and force.current_research.name or false, queue={}, packs={}, effects={}}
+    progress=force.research_progress, current=force.current_research and force.current_research.name or false,
+    queue={}, packs={}, effects={}, follower_level=follower.level,
+    follower_researched=follower.researched, follower_parked=follower.saved_progress}
+  for index, entry in ipairs(force.research_queue) do frame.queue[index] = entry.name end
+  if not research then return frame end
+  frame.count, frame.formula = research.research_unit_count, research.prototype.research_unit_count_formula
+  frame.level, frame.enabled, frame.researched = research.level, research.enabled, research.researched
+  frame.parked = research.saved_progress
   for _, item in ipairs(research.research_unit_ingredients) do frame.packs[item.name] = item.amount end
   for _, effect in ipairs(research.prototype.effects) do frame.effects[effect.type] = effect.modifier end
-  for index, entry in ipairs(force.research_queue) do frame.queue[index] = entry.name end
-  frame.paid = frame.progress * frame.count
-  assert(frame.effects["inserter-stack-size-bonus"] == 2 and frame.effects["bulk-inserter-capacity-bonus"] == 4)
+  frame.active_paid = frame.current == TECH and frame.progress * frame.count or 0
+  frame.parked_paid = frame.parked * frame.count
+  frame.paid = frame.active_paid + frame.parked_paid
   return frame
 end
 
-local function lab_input()
-  return assert(storage.lab.get_inventory(defines.inventory.lab_input))
+local function snapshot()
+  local out = {}
+  for _, arm in ipairs(ARMS) do out[arm.name] = observe(game.forces[arm.force]) end
+  return out
+end
+
+local function trace(stage, evidence)
+  log("[MIR_INSERTER_PAYMENT] " .. stage .. " " .. helpers.table_to_json(evidence))
 end
 
 local function write_result(stage)
-  log("[MIR5_NATIVE_FIXTURE] RESULT " .. helpers.table_to_json{case=CASE, stage=stage, status="passed",
-    initial_terms=storage.initial_terms, source_paid=storage.source_paid,
-    observed=storage.observed, startup_change=storage.startup_change, on_load_read_only=stage == "reload"})
+  log("[MIR5_NATIVE_FIXTURE] RESULT " .. helpers.table_to_json{case=CASE, stage=stage, status="passed", actor="0.4.0",
+    initial_terms=storage.initial_terms, lab_payments=storage.lab_payments, source_paid=storage.source_paid,
+    configuration=storage.configuration, completion_events=storage.completion_events,
+    accounting=storage.accounting, observed=storage.observed, on_load_read_only=stage == "reload"})
 end
 
 local function save_frame(frame)
@@ -50,62 +66,195 @@ local function save_frame(frame)
   game.server_save("mir5-native-complete")
 end
 
-script.on_init(function()
-  local force = game.forces.player
-  for _, name in ipairs({TECH, FOLLOWER}) do
-    for _, prerequisite in pairs(force.technologies[name].prerequisites) do
-      prerequisite.enabled, prerequisite.researched = true, true
+local function inventory(lab)
+  return assert(lab.get_inventory(defines.inventory.lab_input))
+end
+
+local function bill(arm, row)
+  local input = inventory(row.lab)
+  for pack, amount in pairs(row.packs) do
+    local left = arm.units * amount - (row.supplied[pack] or 0)
+    if left > 0 and input.get_item_count(pack) < 32 then
+      local inserted = input.insert{name=pack,count=math.min(64, left)}
+      assert(inserted > 0, "lab refused input " .. arm.name .. "/" .. pack)
+      row.supplied[pack] = (row.supplied[pack] or 0) + inserted
     end
   end
-  storage.lab = assert(game.surfaces[1].create_entity{name=LAB,position={0,0},force=force})
-  storage.initial_terms, storage.phase = observe(), "ready"
+end
+
+local function payment(arm, row)
+  local input = inventory(row.lab)
+  local paid, failed = {}, false
+  for pack, amount in pairs(row.packs) do
+    local issued, expected = row.supplied[pack] or 0, arm.units * amount
+    local stored = row.lab.get_stored_durability(pack)
+    local capacity = assert(prototypes.item[pack].science_capacity)
+    local count, durability = input.get_item_count(pack), stored and stored.durability or 0
+    local remaining_without_internal = count + durability / capacity
+    local remaining_with_internal = stored and count > 0 and remaining_without_internal - 1 or remaining_without_internal
+    local left = equal(remaining_without_internal, 0) and remaining_without_internal or remaining_with_internal
+    paid[pack] = {issued=issued, expected=expected, consumed=issued-left, remaining=left,
+      inventory_count=count, stored_present=stored ~= nil, stored_durability=durability, capacity=capacity}
+    if issued ~= expected or not equal(left, 0) then failed = true end
+  end
+  trace("lab-payment", {arm=arm.name, payments=paid})
+  assert(not failed, "inserter lab did not use its exact native bill: " .. arm.name)
+  return paid
+end
+
+local function check_source(arm, frame, parked)
+  assert(frame.present and frame.level == 8 and frame.enabled and not frame.researched and frame.count == OLD_PRICE, arm.name)
+  assert(frame.effects["inserter-stack-size-bonus"] == 2 and frame.effects["bulk-inserter-capacity-bonus"] == 4, arm.name)
+  local current, queue = parked and FOLLOWER or TECH, parked and {FOLLOWER} or {TECH,FOLLOWER}
+  assert(frame.current == current and equal(frame.queue, queue), "native source queue differs: " .. arm.name)
+  assert(equal(frame.active_paid, parked and 0 or arm.units) and equal(frame.parked_paid, parked and arm.units or 0),
+    "the native source did not retain the paid amount in its selected slot: " .. arm.name)
+end
+
+local function source_tick()
+  local ready = true
+  for _, arm in ipairs(ARMS) do
+    local row, force = storage.arms[arm.name], game.forces[arm.force]
+    if row.phase == "paying" then
+      local research = force.technologies[TECH]
+      local paid = force.research_progress * research.research_unit_count
+      if not equal(paid, arm.units) and game.tick < storage.deadline then
+        bill(arm, row)
+      else
+        local frame = observe(force)
+        trace("source-active", {arm=arm.name, frame=frame, issued=row.supplied, tick=game.tick})
+        check_source(arm, frame, false)
+        storage.lab_payments[arm.name] = payment(arm, row)
+        row.lab.disabled_by_script = true
+        if arm.park then
+          -- Let the engine park real work through its ordinary queue setter.
+          force.research_queue = {force.technologies[FOLLOWER]}
+          row.phase, row.park_tick = "parking", game.tick
+        else row.phase = "ready" end
+      end
+    elseif row.phase == "parking" and game.tick > row.park_tick then
+      local parked = observe(force)
+      trace("source-parked", {arm=arm.name, frame=parked, tick=game.tick})
+      check_source(arm, parked, true)
+      row.phase = "ready"
+    end
+    ready = ready and row.phase == "ready"
+  end
+  if ready then
+    local frame = snapshot()
+    storage.source_paid = frame
+    save_frame(frame)
+  end
+end
+
+local function score(arm, source, after)
+  local failures = {}
+  local function require(condition, field)
+    if not condition then failures[#failures + 1] = field end
+  end
+  if not after.present then return {passed=false, failures={"technology unavailable"}, paid_before=source.paid} end
+  local retained_terms = after.base == source.base and equal(after.growth, source.growth)
+  local changed_terms = after.base == 0 and after.growth == 0
+  local price = retained_terms and OLD_PRICE or NEW_PRICE
+  local completed = after.level - source.level
+  local maximum = math.floor(source.paid / price)
+  local accounted_cost = completed == 1 and price or 0
+  local amount = after.paid + accounted_cost
+  require(retained_terms or changed_terms, "settings pair")
+  require(retained_terms == false or equal(after.formula, source.formula), "retained formula")
+  if completed == 0 then require(after.count == price, "level-eight native price")
+  elseif completed == 1 and changed_terms then require(after.count == 1350, "level-nine native price") end
+  require(completed >= 0 and completed <= maximum and completed <= 1, "earned level count")
+  require(equal(after.move_bonus, source.move_bonus + completed * 2), "inserter bonus")
+  require(equal(after.bulk_bonus, source.bulk_bonus + completed * 4), "bulk bonus")
+  require(after.enabled == source.enabled and not after.researched, "research flags")
+  require(equal(after.packs, source.packs) and equal(after.effects, source.effects), "science and effect vectors")
+  require(after.follower_level == source.follower_level and after.follower_researched == source.follower_researched
+    and equal(after.follower_parked, source.follower_parked), "unrelated research")
+  if completed == 0 then
+    require(after.current == source.current and equal(after.queue, source.queue), "queue preservation")
+    if arm.park then
+      require(equal(after.parked_paid, source.parked_paid) and after.active_paid == 0, "parked paid work")
+    else
+      require(equal(after.active_paid, source.active_paid) and after.parked_paid == 0, "active paid work")
+    end
+  else
+    require(after.current == FOLLOWER and equal(after.queue, {FOLLOWER}), "queue after justified completion")
+  end
+  if after.current == FOLLOWER then require(equal(after.progress, 0), "unrelated active progress") end
+  require(equal(amount, source.paid), "total earned and unfinished payment")
+  return {passed=#failures == 0, failures=failures, old_price=source.count, level_eight_price=price,
+    retained_price_settings=retained_terms, native_completed=completed, paid_before=source.paid,
+    paid_after=amount, active_after=after.active_paid, parked_after=after.parked_paid, difference=amount-source.paid}
+end
+
+script.on_init(function()
+  assert(script.active_mods[MIR] == "5.0.21062", "seed the new paid witness on the exact published .62")
+  storage.arms, storage.lab_payments, storage.completion_events = {}, {}, {}
+  for index, arm in ipairs(ARMS) do
+    local force = game.forces[arm.force] or game.create_force(arm.force)
+    for _, name in ipairs({TECH, FOLLOWER}) do
+      for _, prerequisite in pairs(force.technologies[name].prerequisites) do
+        prerequisite.enabled, prerequisite.researched = true, true
+      end
+    end
+    local lab = assert(game.surfaces[1].create_entity{name=LAB,position={index*5,0},force=force})
+    storage.arms[arm.name] = {lab=lab, packs=observe(force).packs, supplied={}, phase="paying"}
+  end
+  storage.initial_terms, storage.phase = snapshot(), "source-pay"
+  for _, arm in ipairs(ARMS) do
+    local force = game.forces[arm.force]
+    bill(arm, storage.arms[arm.name])
+    assert(force.add_research(TECH) and force.add_research(FOLLOWER))
+  end
+  storage.deadline = game.tick + 10800
 end)
 
 script.on_configuration_changed(function(event)
+  local change = event.mod_changes[MIR]
+  if not change then return end
   cold = false
-  if not event.mod_changes[MIR] then return end
-  assert(storage.phase == "saved" and storage.source_paid, "a protected paid source is required")
-  local recorded, observed = storage.source_paid, observe()
-  for _, field in ipairs({"level", "enabled", "move_bonus", "bulk_bonus", "parked", "current", "queue", "packs", "effects", "paid"}) do
-    assert(equal(recorded[field], observed[field]), "inserter research differs after price update: " .. field
-      .. " old=" .. serpent.line(recorded[field]) .. " new=" .. serpent.line(observed[field]))
-  end
-  storage.startup_change = event.mod_startup_settings_changed
+  local prior, entry = storage.source_paid, snapshot()
+  trace("configuration-entry", {source=prior, actual=entry, mods=event.mod_changes,
+    startup_change=event.mod_startup_settings_changed, tick=game.tick})
+  assert(storage.phase == "saved" and prior and change.old_version == "5.0.21062"
+    and change.new_version == "5.0.21063", "the protected .62 paid source is required")
+  storage.configuration = {entry=entry, startup_change=event.mod_startup_settings_changed, tick=game.tick}
   storage.phase = "successor"
+end)
+
+script.on_event(defines.events.on_research_finished, function(event)
+  if event.research.name == TECH and storage.completion_events then
+    local observation = {force=event.research.force.name, level=event.research.level,
+      by_script=event.by_script, tick=game.tick}
+    trace("native-completion", observation)
+    storage.completion_events[#storage.completion_events + 1] = observation
+  end
 end)
 
 script.on_load(function() cold = storage.phase == "saved" end)
 
 script.on_event(defines.events.on_tick, function()
   if cold then
-    assert(storage.phase == "saved" and equal(observe(), storage.observed), "saved inserter research differs on cold load")
+    local actual = snapshot()
+    if not equal(actual, storage.observed) then
+      trace("cold-difference", {expected=storage.observed, actual=actual})
+      error("saved inserter research changed on cold load")
+    end
     write_result("reload")
     cold = false
-    return
-  end
-  if storage.phase == "ready" then
-    local force = game.forces.player
-    for pack, amount in pairs(storage.initial_terms.packs) do
-      assert(lab_input().insert{name=pack,count=SEEDED_UNITS * amount} == SEEDED_UNITS * amount)
+  elseif storage.phase == "source-pay" then
+    source_tick()
+  elseif storage.phase == "successor" and game.tick >= storage.configuration.tick + 4 then
+    local after, accounting, passed = snapshot(), {}, true
+    for _, arm in ipairs(ARMS) do
+      accounting[arm.name] = score(arm, storage.source_paid[arm.name], after[arm.name])
+      passed = passed and accounting[arm.name].passed
     end
-    assert(force.add_research(TECH) and force.add_research(FOLLOWER))
-    storage.phase, storage.deadline = "paying", game.tick + 600
-  elseif storage.phase == "paying" then
-    assert(game.tick < storage.deadline, "ordinary inserter research did not consume the fixture bill")
-    local frame = observe()
-    if not equal(frame.paid, SEEDED_UNITS) then return end
-    assert(frame.current == TECH and equal(frame.queue, {TECH,FOLLOWER}))
-    for pack in pairs(frame.packs) do
-      local stored = storage.lab.get_stored_durability(pack)
-      local count = lab_input().get_item_count(pack)
-      local durability = stored and stored.durability or 0
-      assert(equal(count + durability, 0) or stored and count > 0 and equal(count - 1 + durability, 0),
-        "remaining science " .. pack .. " count=" .. count .. " durability=" .. durability)
-    end
-    storage.lab.disabled_by_script = true
-    storage.source_paid = frame
-    save_frame(frame)
-  elseif storage.phase == "successor" then
-    save_frame(observe())
+    trace("configuration-settled", {source=storage.source_paid, entry=storage.configuration.entry,
+      actual=after, accounting=accounting, completion_events=storage.completion_events, tick=game.tick})
+    assert(passed, "inserter migration changed a verified paid-work invariant; see configuration-settled observation")
+    storage.accounting = accounting
+    save_frame(after)
   end
 end)
