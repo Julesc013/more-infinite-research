@@ -266,6 +266,22 @@ class PyF210PipelineTests(unittest.TestCase):
                 self.assertIn(reason, transport["continuations"]["braking-force"])
                 self.assertEqual(1, lua.globals().publications)
 
+    def test_each_omitted_live_family_is_safe_for_downstream_publication(self):
+        for successor in sorted(CONTINUATION_IDS):
+            family, level = successor.rsplit("-", 1)
+            predecessor = f"{family}-{int(level) - 1}"
+
+            def has_only_an_unrelated_effect(raw):
+                raw["technology"][predecessor]["effects"] = [{"type": "unlock-recipe", "recipe": "iron-plate"}]
+
+            with self.subTest(family=family):
+                lua = self.stage("q001", mutate=has_only_an_unrelated_effect)
+                rows = self._technology_rows(lua)
+                self.assertEqual(CONTINUATION_IDS - {successor}, CONTINUATION_IDS.intersection(rows))
+                transport = lua.globals().data.raw["mod-data"]["more-infinite-research-native-adoptions"]["data"]
+                self.assertIn(predecessor, transport["continuations"][family])
+                self.assertEqual(1, lua.globals().publications)
+
     def test_unpayable_native_successor_is_local_and_a_payable_setting_keeps_it(self):
         def extended_inserter(raw):
             terminal = deepcopy(raw["technology"]["inserter-capacity-bonus-7"])

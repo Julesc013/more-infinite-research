@@ -541,7 +541,7 @@ function M.retain_external_weapon_coverage(selection, outputs, science_context)
   if selection.native_continuation_routes ~= nil then
     for _, family in ipairs({"weapon-shooting-speed", "laser-shooting-speed"}) do
       local route = selection.native_continuation_routes[family]
-      if route and not route.owned then admitted[route.technology] = true end
+      if type(route) == "table" and not route.owned then admitted[route.technology] = true end
     end
   else
     admitted["weapon-shooting-speed-7"], admitted["laser-shooting-speed-8"] = true, true
