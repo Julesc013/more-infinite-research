@@ -293,6 +293,12 @@ Factorio can retain a disabled research flag when you update an existing save, e
 
 This changes the selected availability flag only. It preserves completed levels, modifiers, queued or unfinished work and other forces. The command refuses externally created research, current hidden or disabled prototypes, an existing cap record, an exhausted cap, active native preparation and Discovery Tree-controlled availability. Electric and Tesla research continue to use their own paid-effect handling. If a known provider owns availability for the force, leave its flags alone and follow its recovery instructions. Check that the intended option is available before continuing and reopen the Research Library if necessary.
 
+### Inserter capacity prices
+
+To inherit a lower price in a new world, set the inserter capacity startup settings for base cost (`mir-cost-base-inserter-capacity-bonus`) and growth (`mir-cost-growth-inserter-capacity-bonus`) to `0` where the edition exposes them. On stock Factorio 2.1 this prices level 8 at about 900 research units. Overhauls and research cost multipliers can change the price.
+
+On an existing world, finish affected research with paid progress first, including progress saved after switching topics. Then try the settings on a separate copy. Factorio can discard paid progress when a level's new price is lower than the amount already spent. Keep the existing settings if there is paid work you want to preserve. Factorio 0.13 and 0.14 have a fixed inserter capacity price.
+
 ### Changing mod-extended native research
 
 Since 5.0.60, MIR keeps valid finite research supplied by other mods on Factorio 1.0, 1.1, 2.0 and 2.1 and starts its own research at the next connected level. Use the procedure that matches your save.

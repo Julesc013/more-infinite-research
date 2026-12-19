@@ -12,13 +12,12 @@ source_of_truth_for:
   - mir-563-release-notes
 ---
 
-MIR 5.0.63 fixes research compatibility with modded science and PyBlock, lowers the default price of inserter capacity in stock Factorio and checks the cargo research cap on older saves that keep the public technology.
+MIR 5.0.63 fixes research compatibility with modded science and PyBlock and checks the cargo research cap on older saves that keep the public technology.
 
 ## Changes since 5.0.62
 
 - Factorio 2.0 and 2.1. Reordered science packs and technology effect resets can be handled during an upgrade. The migration report identifies weapon research corrections that MIR skipped because the old terms were uncertain.
 - Factorio 2.0 and 2.1. Pyanodons continuations use the installed technologies' prices and science pack quantities, including in PyBlock.
-- Inserter capacity inherits its default price and growth from the preceding research. In stock Factorio 2.1, level 8 costs about 900 research units. The Factorio 0.13 and 0.14 editions use a fixed price of 900 units.
 - Older saves that keep the verified public worker robot cargo technology can still finish already paid work. MIR applies the configured cap to later levels.
 
 ## Upgrade and installation

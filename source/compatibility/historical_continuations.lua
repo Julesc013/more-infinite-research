@@ -31,7 +31,7 @@ local function inserter(id, level, science, prerequisites, numeric)
     }, science, prerequisites, "c-o-h")
   result.numeric = numeric == true
   if result.numeric then
-    result.unit_count, result.research_time = 900, 60
+    result.unit_count, result.research_time = 914489, 60
   end
   return result
 end

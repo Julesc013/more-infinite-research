@@ -182,10 +182,10 @@ local CONTINUATIONS = {
       enabled = {"mod-setting-description.mir-note-inserter-capacity"},
     },
     defaults = {
-      base_cost = 0,
+      base_cost = 200,
       effect_percent = 4,
       enabled = true,
-      growth_factor = 0,
+      growth_factor = 3.333333333333,
       linear_increment = 0,
       max_level = 0,
       research_time = 60,

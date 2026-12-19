@@ -16,11 +16,6 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 - Factorio 2.0 and 2.1: use live Pyanodons continuation costs and science amounts, including with PyBlock.
 - Factorio 2.0 and 2.1: enforce the worker robot cargo cap when an older save keeps its verified current public technology.
 
-### Changes
-
-- Inserter capacity now inherits its default cost and growth from the preceding levels. Previously configured prices still apply.
-- Factorio 0.13 and 0.14: set the finite inserter capacity upgrade to 900 research units.
-
 ## [5.0.62] - 2026-12-14
 
 ### Bugfixes

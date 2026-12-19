@@ -231,7 +231,7 @@ class TargetAdapterTests(unittest.TestCase):
           assert(data.writes == 1 and data.raw.technology["recipe-prod-research_cannon_shooting_speed-1"] == nil)
           assert(data.raw.technology["recipe-prod-research_rocket_shooting_speed-1"].enabled ~= false)
           assert(data.raw.technology["recipe-prod-research_rocket_shooting_speed-1"].unit.count == 60)
-          assert(data.raw.technology["inserter-capacity-bonus-8"].unit.count == 900)
+          assert(data.raw.technology["inserter-capacity-bonus-8"].unit.count == 914489)
           assert(data.raw.technology["worker-robots-storage-4"].unit.count_formula == nil)
           local direct, continuations = 0, 0
           for name in pairs(data.raw.technology) do

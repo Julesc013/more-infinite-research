@@ -1995,17 +1995,16 @@ class GeneratorTests(unittest.TestCase):
           end
           assert(definition)
           local startup = defaults()
-          local values = config.resolve(startup)
-          local output = modern.continuation(definition, values)
-          assert(output.unit.count_formula == "900.00004921875*1.5^(L-8)")
+          local output = modern.continuation(definition, config.resolve(startup))
+          assert(output.unit.count_formula == "914488.340211249*3.33333^(L-8)")
           assert(output.effects[1].modifier == 2 and output.effects[2].modifier == 4)
 
-          startup["mir-cost-base-inserter-capacity-bonus"].value = 200
-          startup["mir-cost-growth-inserter-capacity-bonus"].value = 3.333333333333
-          output = modern.continuation(definition, config.resolve(startup))
-          assert(output.unit.count_formula == "914488.340211249*3.33333^(L-8)")
-
           startup["mir-cost-base-inserter-capacity-bonus"].value = 0
+          startup["mir-cost-growth-inserter-capacity-bonus"].value = 0
+          output = modern.continuation(definition, config.resolve(startup))
+          assert(output.unit.count_formula == "900.00004921875*1.5^(L-8)")
+
+          startup["mir-cost-growth-inserter-capacity-bonus"].value = 3.333333333333
           output = modern.continuation(definition, config.resolve(startup))
           assert(output.unit.count_formula == "1999.986000042*3.33333^(L-8)")
         ''')
@@ -2225,10 +2224,7 @@ class GeneratorTests(unittest.TestCase):
                 row["name"]: plain_lua(row)
                 for row in self.lua.eval("profile_settings.prototypes()").values()
             }
-            expected = intended_setting_rows(profile)
-            for setting in ("mir-cost-base-inserter-capacity-bonus", "mir-cost-growth-inserter-capacity-bonus"):
-                expected[setting]["default_value"] = 0
-            self.assertEqual(actual, expected, profile["id"])
+            self.assertEqual(actual, intended_setting_rows(profile), profile["id"])
 
     def test_bob_native_infinite_owner_is_preserved_before_one_publication(self):
         facts = json.loads((ROOT / "tests/fixtures/bob-logistics-f210-native-continuation-facts.json").read_bytes())
@@ -2386,7 +2382,6 @@ class GeneratorTests(unittest.TestCase):
                 for row in self.lua.globals().published_emitted.values()
             }
             expected = expected_base_presentation_rows(dict(expected_profiles[profile]))
-            expected["inserter-capacity-bonus-8"]["unit"]["count_formula"] = "900.00004921875*1.5^(L-8)"
             if profile == "base-f210":
                 # F210 Base deliberately carries the exact F200 Base public row
                 # so engine loading retains an earned cross-target technology.
@@ -2473,7 +2468,6 @@ class GeneratorTests(unittest.TestCase):
                 row["name"]: host_row(row["row"])
                 for row in profile["published_output"]["data"]["additions"] if row["type"] == "technology"
             })
-            expected["inserter-capacity-bonus-8"]["unit"]["count_formula"] = "900.00004921875*1.5^(L-8)"
             actual = {row["name"]: plain_lua(row) for row in self.lua.globals().data.emitted.values()}
             private = native_family_preservation_rows(base_reference) if profile["id"] != "base-f200" else {}
             worker = {"mir-worker-storage-preservation-4": expected_private_worker_row(space_age=profile["id"] != "base-f200")}
