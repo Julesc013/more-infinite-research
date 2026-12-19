@@ -24,6 +24,8 @@ Use the [release cadence](development.md#daily-release-cadence), one coordinator
 
 The [direct-play evidence](progress.md#direct-play-regression) covers the protected 4.7.20002 predecessor, ordinary lab payment, cold loads, the player warning, the four supported stable engine lines and optional exact recovery. Keep Gamer433's original installation open for confirmation. The first 5.1 implementation slice uses published 5.0.62 as its upgrade anchor.
 
+The active [5.0.63 maintenance qualification](implementation/mir5063-maintenance.md) covers the reported science order and reset crash, PyBlock startup, inserter pricing and the held worker cargo cap. Complete the affected native and release gates on one reviewed candidate before picking the next minor implementation slice.
+
 ### Post-stable work queue
 
 Use one coordinator, one reusable checkout and one admitted native lane. Select the single first slice with its exact reviewed existing source, independent expected results and representative opposing case; do not restart the foundation campaign or implement the whole minor in parallel. Diagnose a failure or change an input before replay; merge completed reviewed units through all four required checks.

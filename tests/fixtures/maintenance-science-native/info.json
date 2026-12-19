@@ -1,0 +1,15 @@
+{
+  "name": "mir-fixture-maintenance-science-native",
+  "version": "0.1.0",
+  "title": "MIR maintenance science order and effects reset witness",
+  "author": "MIR maintainers",
+  "factorio_version": "2.1",
+  "description": "Private F210 fixture for native gun technology, lab payment, reset and save continuity.",
+  "dependencies": [
+    "base >= 2.1.23",
+    "space-age >= 2.1.23",
+    "more-infinite-research >= 5.0.21059",
+    "? science-tab",
+    "? PlutoniumEnergy"
+  ]
+}
