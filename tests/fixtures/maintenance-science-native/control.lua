@@ -1,5 +1,6 @@
 local CASE = "maintenance-science-native"
 local MIR = "more-infinite-research"
+local PERMUTATION = "mir-fixture-maintenance-science-permutation"
 local TECH = "recipe-prod-research_electric_shooting_speed-1"
 local LAB = "mir-maintenance-science-lab"
 local categories = {"electric", "tesla"}
@@ -145,6 +146,10 @@ script.on_configuration_changed(function(event)
       assert(holder.level == expected.holders[index].level and holder.researched == expected.holders[index].researched)
     end
   end
+  if event.mod_changes[PERMUTATION] and script.active_mods[PERMUTATION] then
+    assert(current.player.ingredients[1].name ~= prior.player.ingredients[1].name,
+      "the controlled permutation must change the first native science pack")
+  end
   storage.configurations[#storage.configurations + 1] = {
     from=change and change.old_version or script.active_mods[MIR], to=script.active_mods[MIR],
     prior_order=prior.player.ingredients, after_order=current.player.ingredients,
@@ -155,7 +160,7 @@ end)
 
 script.on_event(defines.events.on_research_finished, function(event)
   if event.research.name ~= TECH or event.research.force ~= game.forces.player then return end
-  assert(storage.phase == "paying" and event.by_script == false, "required an ordinary lab completion")
+  assert(storage.phase == "paying" and not event.by_script, "required an ordinary lab completion")
   storage.phase = "settled"
 end)
 
