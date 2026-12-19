@@ -24,7 +24,7 @@ Use the [release cadence](development.md#daily-release-cadence), one coordinator
 
 The [direct-play evidence](progress.md#direct-play-regression) covers the protected 4.7.20002 predecessor, ordinary lab payment, cold loads, the player warning, the four supported stable engine lines and optional exact recovery. Keep Gamer433's original installation open for confirmation. The first 5.1 implementation slice uses published 5.0.62 as its upgrade anchor.
 
-The active [5.0.63 maintenance qualification](implementation/mir5063-maintenance.md) covers the reported science order and reset crash, PyBlock startup, inserter pricing and the held worker cargo cap. The private source freeze has passed the routine save matrix, direct Space Exploration and optional recovery replays, and the PyBlock gameplay tests. Complete the two weapon-credit edge replays, matched timing and final custody before picking the next minor implementation slice.
+The [5.0.63 maintenance candidate](implementation/mir5063-maintenance.md) passed functional qualification, the three matched performance comparisons and package custody. Review the exact private delivery and disposition [PR #3299](https://github.com/Julesc013/more-infinite-research/pull/3299) through the checked integration and release workflow after sign-off. Keep 5.0.62 as the public upgrade anchor until verified public delivery. Select the first 5.1 implementation slice after the maintenance release decision.
 
 ### Post-stable work queue
 

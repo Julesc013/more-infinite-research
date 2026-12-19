@@ -16,7 +16,7 @@ source_of_truth_for:
 
 ## Private 5.0.63 maintenance candidate
 
-The [5.0.63 maintenance qualification](implementation/mir5063-maintenance.md) binds the private packages to source commit `a5a35886b46a60003ba9c222f75ad7ec951be88f` and player tree `86a593ca302a139b604f8cfd8b7ec67928aeed3f`. It records the native four-engine update matrix, five stable historical loaders, the protected Space Exploration play and recovery routes, the active and parked inserter payment witnesses, and the Py and PyBlock results. [PR #3299](https://github.com/Julesc013/more-infinite-research/pull/3299) tracks qualification. Public stable delivery remains 5.0.62.
+**Private candidate GO.** The final freeze passed the native four-engine update matrix, five stable historical loaders, the protected Space Exploration play and recovery routes, the signed, paid and empty-ledger gun cases, active and parked inserter preservation, and the available Py and PyBlock profiles. The independent scorers passed the 18 Foundation update launches, 41 graphical menu launches and 20 configuration and reset cases. The 17 ZIPs, two sums and matching release texts are verified at `dist/v5.0.63` on Aero. The [qualification report](implementation/mir5063-maintenance.md) binds these results to source commit `a5a35886b46a60003ba9c222f75ad7ec951be88f` and player tree `86a593ca302a139b604f8cfd8b7ec67928aeed3f`. [PR #3299](https://github.com/Julesc013/more-infinite-research/pull/3299) holds the checked forward-port pending sign-off. Public stable delivery remains 5.0.62.
 
 ## Published 5.0.62 playable save upgrades
 
