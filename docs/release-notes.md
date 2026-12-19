@@ -1,27 +1,28 @@
 ---
-title: "MIR 5.0.62 release notes"
+title: "MIR 5.0.63 release notes"
 status: current
-applies_to: "MIR 5.0.62 GitHub release"
+applies_to: "MIR 5.0.63 GitHub release"
 audience: player
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-19
 supersedes: []
 superseded_by: []
 source_of_truth_for:
-  - mir-562-release-notes
+  - mir-563-release-notes
 ---
 
-MIR 5.0.62 lets you open a world and keep playing when some older research history cannot be verified.
+MIR 5.0.63 fixes research compatibility with modded science and PyBlock, lowers the default price of inserter capacity in stock Factorio and checks the cargo research cap on older saves that keep the public technology.
 
-## Changes since 5.0.61
+## Changes since 5.0.62
 
-- MIR keeps the research it observes and skips historical adjustments it cannot verify. A dismissible warning describes the affected research. Read the details in Research Library Help or with `/mir-migration-report`.
-- Exact recovery is also available for MIR 4.7.20002 on Factorio 2.0.77 with Space Exploration 0.7.57. It can start from the original save or resume from a verified 5.0.20051 preparation with its helper and receipt.
-- Base-game saves can still carry verified 5.0.59 research from Factorio 2.1.23 to 2.1.25 when their research terms match.
+- Factorio 2.0 and 2.1. Reordered science packs and technology effect resets can be handled during an upgrade. The migration report identifies weapon research corrections that MIR skipped because the old terms were uncertain.
+- Factorio 2.0 and 2.1. Pyanodons continuations use the installed technologies' prices and science pack quantities, including in PyBlock.
+- Inserter capacity inherits its default price and growth from the preceding research. In stock Factorio 2.1, level 8 costs about 900 research units. The Factorio 0.13 and 0.14 editions use a fixed price of 900 units.
+- Older saves that keep the verified public worker robot cargo technology can still finish already paid work. MIR applies the configured cap to later levels.
 
 ## Upgrade and installation
 
-Update MIR and open the world normally. If you want a recoverable original, keep it separately and save the updated world under a new name. If you choose exact recovery, use the original save and its matching mod versions. Keep its helper while it carries unfinished or parked work. [Upgrade guide](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/docs/support.md#first-upgrade) · [Optional Space Exploration recovery](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/docs/support.md#updating-a-space-exploration-save-using-local-preparation)
+Update MIR and open your world normally. Keep a separate original and save the updated world under a new name if you want to be able to return to it. You can read migration details in Research Library Help or with `/mir-migration-report`. [Upgrade guide](https://github.com/Julesc013/more-infinite-research/blob/v5.0.63/docs/support.md#first-upgrade)
 
-[Changelog](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/CHANGELOG.md) · [Supported editions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.62/docs/support.md#mir5-editions)
+[Changelog](https://github.com/Julesc013/more-infinite-research/blob/v5.0.63/CHANGELOG.md) · [Supported editions](https://github.com/Julesc013/more-infinite-research/blob/v5.0.63/docs/support.md#mir5-editions)

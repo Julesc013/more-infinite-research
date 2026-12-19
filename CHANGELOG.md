@@ -14,6 +14,7 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 - Factorio 2.0 and 2.1: handle reordered science packs and defer uncertain weapon credit recovery without blocking play.
 - Factorio 2.0 and 2.1: use live Pyanodons continuation costs and science amounts, including with PyBlock.
+- Factorio 2.0 and 2.1: enforce the worker robot cargo cap when an older save keeps its verified current public technology.
 
 ### Changes
 

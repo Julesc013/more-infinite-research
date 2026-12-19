@@ -1583,7 +1583,7 @@ local function default_contract_failure(predicate, source, owner, current, owner
   recover_error("canonical4/full default4 contract or custody differs [" .. table.concat(details, " ") .. "]")
 end
 
-local function default_contract(prepared, departing_provider)
+local function default_prototypes()
   local id = recovery.ordinary_default_id
   if id ~= "mir-worker-storage-default-4" or id == recovery.canonical or id == recovery.id then
     recover_error("ordinary default identity is unavailable")
@@ -1613,6 +1613,11 @@ local function default_contract(prepared, departing_provider)
   for level = 5, 9 do
     if native_prototype("worker-robots-storage-" .. level) ~= nil then recover_error("default transfer has a foreign worker tail") end
   end
+  return source, owner, contract, current
+end
+
+local function default_contract(prepared, departing_provider)
+  local source, owner, contract, current = default_prototypes()
   if prepared then
     if not recovery.same_terms(prepared.contract, contract) then recover_error("prepared/default owner work contracts differ") end
     -- Authenticate every force and the complete native holder before allowing
@@ -3322,11 +3327,20 @@ end
 -- worker contract. Keep the public row as loaded. Only the provably empty
 -- MIR alias can be retired without deciding anything about old paid work.
 do
-  local function public_baseline_item(force)
-    local source = snapshot(force, recovery.canonical)
-    local alias = snapshot(force, recovery.ordinary_default_id, source)
-    if not source.enabled or alias.next_level ~= 4 or alias.researched or alias.allowance ~= 0
+  local baseline_contract
+
+  local function public_baseline_frames(force, restore, finished)
+    local source = snapshot(force, recovery.canonical, nil, finished)
+    if not source.enabled and not restore then return nil end
+    local alias = snapshot(force, recovery.ordinary_default_id, source, finished)
+    if alias.next_level ~= 4 or alias.researched or alias.allowance ~= 0
         or alias.current == recovery.ordinary_default_id or gate_paid(gate_frame(force, source)) then return nil end
+    return source, alias
+  end
+
+  local function public_baseline_item(force)
+    local source, alias = public_baseline_frames(force)
+    if not source then return nil end
     return {force=force, source=frame_values(source), alias=frame_values(alias), bonus=native_bonus(force),
       technology=alias.technology}
   end
@@ -3351,6 +3365,7 @@ do
         or storage[KEY] ~= nil or storage[engine_checkpoint.key] ~= nil or storage[REMOVAL_KEY] ~= nil then return nil end
     local contract = migration_outcome.read(default_contract)
     if migration_outcome.is_deferred(contract) then return nil end
+    baseline_contract = true
     local plan = {}
     for _, force in ipairs(forces()) do
       local item = migration_outcome.read(public_baseline_item, force)
@@ -3368,8 +3383,7 @@ do
         if retire_alias(item) then changed = changed + 1 end
       end
     end
-    -- The public choice is a present-state baseline, never a producer record.
-    -- Keep old evidence and stop running the associated queue/cap writers.
+    -- This choice describes the current owner. Historical settlement stays held.
     public_baseline = plan ~= nil
     storage[DEFERRED_KEY] = {schema=1, public=public_baseline}
     deferred, route_deferred = true, true
@@ -3384,6 +3398,32 @@ do
     local item = migration_outcome.read(public_baseline_item, force)
     return item ~= nil and not migration_outcome.is_deferred(item) and (item.alias.enabled or item.alias.visible)
       and retire_alias(item) or false
+  end
+
+  local function public_cap(force, restore)
+    local source, alias = public_baseline_frames(force, restore, true)
+    if not source or alias.enabled or alias.visible then return nil end
+    local private = observe_worker(force, recovery.id, source)
+    if not pristine_default_frame(private, recovery.id) or private.visible then return nil end
+    -- If a lowered cap falls below the already paid public level, let that
+    -- exact level finish. Later occurrences still use the normal cap queue.
+    if selected_cap > 0 and source.next_level > selected_cap and (source.saved_progress > 0
+        or source.current == recovery.canonical and source.current_progress > 0) then
+      return source.next_level
+    end
+    return selected_cap
+  end
+
+  function M.deferred_public_cap(force, restore)
+    if not public_baseline or not selected_enabled or not force then return nil end
+    if storage[OWNER_KEY] ~= nil or storage[KEY] ~= nil or storage[engine_checkpoint.key] ~= nil
+        or storage[REMOVAL_KEY] ~= nil then return nil end
+    if baseline_contract == nil then
+      baseline_contract = not migration_outcome.is_deferred(migration_outcome.read(default_prototypes))
+    end
+    if not baseline_contract then return nil end
+    local limit = migration_outcome.read(public_cap, force, restore)
+    if type(limit) == "number" then return limit end
   end
 end
 

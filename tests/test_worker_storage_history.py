@@ -5210,6 +5210,36 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
           assert(same(before,frame(player)) and storage[OWNER_KEY]==nil)
         ''')
 
+    def test_472_se_held_public_cap_admits_only_the_observed_current_owner(self):
+        lua = self.published472_se_world()
+        lua.execute(r'''
+          seed_owner()
+          local source=player.technologies[CANONICAL]
+          local alias=player.technologies[ORDINARY]
+          local protected=detached.technologies[ORDINARY]
+          protected.saved_progress=.25
+          assert(history.defer_configuration(history.preflight_deferred(nil,true,nil))>0)
+          assert(history.deferred_public_cap(detached)==nil and protected.saved_progress==.25)
+          assert(not alias.enabled and not alias.visible_when_disabled)
+          source.level=11;player.research_queue={CANONICAL,OTHER};player.research_progress=.25
+          assert(history.deferred_public_cap(player)==11, "already paid over-cap level must finish")
+          player.research_queue={OTHER};player.research_progress=.42;source.saved_progress=.25
+          assert(history.deferred_public_cap(player)==11, "parked work must retain its allowance")
+          source.saved_progress=0
+          assert(history.deferred_public_cap(player)==10)
+          source.enabled=false
+          assert(history.deferred_public_cap(player)==nil, "foreign disablement grants no cap authority")
+          local before=all_frames();writes=0;queue_writes={};progress_writes={}
+          package.loaded["runtime.worker_robot_storage"]=nil
+          history=require("runtime.worker_robot_storage");history.configure(0,true);history.on_load()
+          assert(history.deferred_public_cap(player,true)==0, "release only an existing cap right after reload")
+          assert(storage[OWNER_KEY]==nil and writes==0 and same(before,all_frames()))
+          creators[CANONICAL]="different-provider"
+          package.loaded["runtime.worker_robot_storage"]=nil
+          history=require("runtime.worker_robot_storage");history.configure(10,true);history.on_load()
+          assert(history.deferred_public_cap(player,true)==nil, "another provider owns the live canonical prototype")
+        ''')
+
     def test_472_se_checkpoint_authenticates_the_paid_native_frame(self):
         cases = ("matching", "same-version wrong price", "missing active work", "changed queue",
                  "planned conquest bonus", "different conquest bonus", "missing conquest plan",

@@ -6,6 +6,7 @@ Date: 2026-12-19
 
     - Factorio 2.0 and 2.1: handle reordered science packs and defer uncertain weapon credit recovery without blocking play.
     - Factorio 2.0 and 2.1: use live Pyanodons continuation costs and science amounts, including with PyBlock.
+    - Factorio 2.0 and 2.1: enforce the worker robot cargo cap when an older save keeps its verified current public technology.
 
   Changes:
 

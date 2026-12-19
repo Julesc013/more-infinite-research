@@ -734,6 +734,9 @@ local function on_configuration_changed(event)
   if holds.worker then
     if not worker_robot_storage.is_deferred() then
       local aliases = worker_robot_storage.defer_configuration(worker_baseline)
+      if worker_baseline and not holds.caps then
+        cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues)
+      end
       if aliases > 0 then
         add_migration_notice(entries, {code="worker-unused-alias-retired",
           message="MIR removed an unused duplicate cargo research option. The public cargo research remains available."},
@@ -1225,7 +1228,10 @@ end
 
 function M.register()
   library.set_cap_provider(lifecycle.cap_limits)
-  if lifecycle.set_migration_protection then lifecycle.set_migration_protection(cap_migration_protection) end
+  if lifecycle.set_migration_protection then
+    local current_worker_cap = WORKER_DEFAULT_SPLIT and not WORKER_EXTERNAL and worker_robot_storage.deferred_public_cap
+    lifecycle.set_migration_protection(cap_migration_protection, current_worker_cap)
+  end
   if competing_productivity and competing_productivity.set_queue_protection then
     competing_productivity.set_queue_protection(recipe_queue_held)
   end

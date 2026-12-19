@@ -287,6 +287,41 @@ class LifecycleTests(unittest.TestCase):
           assert(not head.enabled, "head cap restored another mod's disablement")
         ''')
 
+    def test_held_public_worker_cap_only_operates_on_the_admitted_current_row(self):
+        self.lua.execute(r'''
+          local name,alias_name="worker-robots-storage-4","mir-worker-storage-default-4"
+          local canonical,alias,other=technology(name,10,true),technology(alias_name,20,false),technology("outside",1,true)
+          local f=force(92,{[name]=canonical,[alias_name]=alias,outside=other},{other},other,.42)
+          canonical.force,alias.force,other.force=f,f,f
+          boot({[92]=f},3)
+          local lifecycle=require("runtime.lifecycle")
+          local limit,broad_hold=10,false
+          lifecycle.set_migration_protection(function()
+            return broad_hold or {["worker-robots-storage"]=true}
+          end,function(force,restore)
+            assert(force==f)
+            if canonical.enabled or restore then return limit end
+          end)
+          local queue=f.research_queue
+          lifecycle.on_configuration_changed({})
+          assert(canonical.enabled and lifecycle.cap_limits(f)[name]==10)
+          canonical.level=11
+          lifecycle.on_forces_merged({destination=f,source_index=99},"worker-robots-storage")
+          assert(canonical.enabled,"uncertain merge must keep its native work")
+          broad_hold=true;lifecycle.on_research_finished({research=canonical})
+          assert(canonical.enabled,"whole-force queue hold must win")
+          broad_hold=false;lifecycle.on_research_finished({research=canonical})
+          assert(not canonical.enabled and canonical.visible_when_disabled)
+          assert(storage.mir_caps.owned_disabled[f.index][name].disabled==true)
+          assert(lifecycle.cap_limits(f)[name]==10)
+          limit=12;lifecycle.on_configuration_changed({})
+          assert(canonical.enabled and not canonical.visible_when_disabled and canonical.level==11)
+          assert(not alias.enabled and alias.level==20 and not alias.visible_when_disabled)
+          assert(f.research_queue==queue and f.current_research==other and f.research_progress==.42)
+          canonical.enabled=false;lifecycle.on_configuration_changed({})
+          assert(not canonical.enabled,"foreign disablement must remain")
+        ''')
+
     def test_split_worker_cap_restoration_right_follows_the_transferred_native_work(self):
         self.lua.execute(r'''
           for _, original_level in ipairs({4, 10}) do
