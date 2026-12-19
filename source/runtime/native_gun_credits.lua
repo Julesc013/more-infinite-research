@@ -1,21 +1,18 @@
 -- Only the authored electric/tesla stream has a mixed native-owner boundary.
 -- Native holders carry paid counts; no aggregate gun modifier is read or set.
-local definitions = require("research.native_gun_credit_definitions")
+local gun_state = require("runtime.native_gun_credit_state")
 local science_ingredients = require("research.science_ingredients")
 local target = require("platform.target")
 local credit_work = require("runtime.native_credit_work")
-local native_queue = require("research.native_research_queue")
 local migration_outcome = require("runtime.migration_outcome")
 local M = {}
-local MAIN, ROWS = definitions.main_id, definitions.descriptors()
-local KEY, MAX, MIR = "mir_native_gun_credits", 4294967295, "more-infinite-research"
+local MAIN, ROWS, KEY, MAX = gun_state.main, gun_state.rows, gun_state.key, gun_state.maximum
+local MIR = "more-infinite-research"
+local refuse, integer, count, valid_force = gun_state.refuse, gun_state.integer, gun_state.count, gun_state.valid_force
+local state, unfinished_work = gun_state.read, gun_state.unfinished_work
 local pending_active = false
 local retirement_policy
 local mutating = {}
-
-local function refuse(message, force)
-  migration_outcome.defer("gun-credit-unresolved", "MIR native gun credit: " .. message, force and force.index, MAIN)
-end
 
 function M.set_retirement_policy(policy)
   retirement_policy = policy
@@ -34,55 +31,6 @@ local function reconcile_retired_work(force, record)
   if not retirement_policy or record.included.electric or record.included.tesla then return end
   local limit = record.pending > 0 and record.completed + record.pending or nil
   retirement_policy(force, MAIN, limit)
-end
-
-local function integer(value)
-  return type(value) == "number" and value >= 0 and value < MAX and value == math.floor(value)
-end
-
-local function count(technology)
-  if not technology or technology.valid == false or type(technology.researched) ~= "boolean"
-      or type(technology.level) ~= "number" or not integer(technology.level - 1) then refuse("invalid native level") end
-  local value = technology.level - 1 + (technology.researched and 1 or 0)
-  if not integer(value) then refuse("native count exceeds holder range") end
-  return value
-end
-
-local function valid_force(force)
-  return force and force.valid ~= false and integer(force.index) and force.index > 0
-end
-
-local function mask(value)
-  if type(value) ~= "table" or type(value.electric) ~= "boolean" or type(value.tesla) ~= "boolean" then
-    refuse("invalid saved category mask")
-  end
-end
-
-local function validate_record(record)
-  if type(record) ~= "table" or not integer(record.pending) or not integer(record.completed)
-      or type(record.positive) ~= "table" or type(record.negative) ~= "table" then refuse("invalid saved counts") end
-  mask(record.included); mask(record.payable)
-  for _, row in ipairs(ROWS) do
-    if not integer(record.positive[row.category]) or not integer(record.negative[row.category]) then
-      refuse("invalid saved holder counts")
-    end
-  end
-end
-
-local function state()
-  local value = storage and storage[KEY]
-  if value ~= nil then
-    if type(value) ~= "table" or value.schema ~= 1 or type(value.forces) ~= "table" then
-      refuse("unsupported saved schema")
-    end
-    -- Even an inactive force bucket can affect subscription reconstruction.
-    -- Validate the entire finite saved force ledger before any holder writes.
-    for index, record in pairs(value.forces) do
-      if not integer(index) or index < 1 then refuse("invalid saved force index") end
-      validate_record(record)
-    end
-  end
-  return value
 end
 
 local function record_for(force)
@@ -197,25 +145,6 @@ local function observe(force)
     end
   end
   return observation
-end
-
-local function queued(force)
-  local queue, reason = native_queue.validate(force.research_queue)
-  if not queue then refuse(reason .. "; reload the original save") end
-  local value, current_seen = 0, false
-  for _, technology in ipairs(queue) do
-    if technology.name == MAIN then value = value + 1 end
-    if technology == force.current_research then current_seen = true end
-  end
-  if force.current_research and force.current_research.name == MAIN and not current_seen then value = value + 1 end
-  if not integer(value) then refuse("invalid native queue length") end
-  return value
-end
-
-local function unfinished_work(force)
-  local main = force.technologies and force.technologies[MAIN]
-  if not main or main.valid == false then refuse("unfinished research is unavailable; reload the original save") end
-  return credit_work.invested_count(queued(force), main.saved_progress)
 end
 
 local function published_pair(event)

@@ -350,6 +350,68 @@ class BootstrapTests(unittest.TestCase):
           assert(next(handlers.nth)==nil and handlers.events[defines.events.on_tick]==nil)
         ''')
 
+    def test_base_after_space_age_clears_only_an_uninvested_gun_hold(self):
+        for evidence in ("absent-ledger", "empty-ledger", "detached-credit", "incomplete-holders", "public-work",
+                         "public-paid-level"):
+            with self.subTest(evidence=evidence):
+                self.setUp()
+                self.lua.globals().gun_evidence = evidence
+                self.lua.execute('''
+                  install_modules(false,false,false,true)
+                  package.preload["runtime.native_gun_credits"]=nil
+                  install_runtime(nil,{base="2.1.23"})
+                  local lifecycle=require("runtime.lifecycle")
+                  local original=lifecycle.preflight
+                  local observe_caps,caps_reopened
+                  lifecycle.set_migration_protection=function(observe) observe_caps=observe end
+                  lifecycle.preflight=function(changed,excluded,held_forces)
+                    local restriction=observe_caps(player.force)
+                    local family="research_electric_shooting_speed"
+                    caps_reopened=not (restriction==true or restriction and restriction[family]
+                      or excluded==true or excluded and excluded[family])
+                    return original(changed,excluded,held_forces)
+                  end
+                  package.preload["runtime.lifecycle"]=function() return lifecycle end
+                  load_control()
+                  local gun="recipe-prod-research_electric_shooting_speed-1"
+                  player.force.index=1
+                  player.force.research_queue={}
+                  local technology={name=gun,level=1,researched=false,saved_progress=0}
+                  player.force.technologies[gun]=technology
+                  game.forces={player.force}
+                  prototypes.technology=prototypes.technology or {}
+                  if gun_evidence=="empty-ledger" then
+                    storage.mir_native_gun_credits={schema=1,forces={}}
+                  elseif gun_evidence=="detached-credit" then
+                    local mask={electric=false,tesla=false}
+                    storage.mir_native_gun_credits={schema=1,forces={[42]={pending=0,completed=1,
+                      included=mask,payable=mask,positive={electric=1,tesla=0},negative={electric=0,tesla=0}}}}
+                  elseif gun_evidence=="incomplete-holders" then
+                    prototypes.technology["mir-native-credit-research_electric_shooting_speed-electric-positive"]={}
+                  elseif gun_evidence=="public-work" then technology.saved_progress=.25
+                  elseif gun_evidence=="public-paid-level" then technology.level=2 end
+                  local ledger=storage.mir_native_gun_credits
+                  local report=require("runtime.migration_report")
+                  report.record({{code="gun-credit-unresolved",message="Earlier credit check",
+                    scope="guns",disposition="held"}}, {guns=true})
+                  assert(package.loaded["runtime.native_gun_credits"]==nil)
+                  local runtime_require=require
+                  local test_target=require("platform.target")
+                  require=function(name)
+                    assert(name=="platform.target", "Late module load "..name)
+                    return test_target  -- The host's worker-fact observer uses this target.
+                  end
+                  handlers.configuration({mod_changes={["space-age"]={old_version="2.1.23"}}})
+                  require=runtime_require
+                  local safe=gun_evidence=="absent-ledger" or gun_evidence=="empty-ledger"
+                  assert(report.is_held("guns")==not safe and caps_reopened==safe)
+                  assert(package.loaded["runtime.native_gun_credits"]==nil)
+                  assert(storage.mir_native_gun_credits==ledger and next(gun_credit_calls)==nil)
+                  assert(technology.level==(gun_evidence=="public-paid-level" and 2 or 1))
+                  assert(technology.saved_progress==(gun_evidence=="public-work" and .25 or 0))
+                  assert(handlers.events[defines.events.on_tick]==nil and next(handlers.nth)==nil)
+                ''')
+
     def test_data_stage_continuation_omissions_are_reported_without_holding_other_research(self):
         self.lua.execute('''
           install_modules(false,false,false,false);install_runtime()

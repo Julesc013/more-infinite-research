@@ -118,6 +118,7 @@ local repair_config = {enabled = effective.passive_repair_enabled == true}
 -- The Space Age lifecycle body is absent from base-only control stages.
 local scripted_effects, native_gun_credits
 local active_mods = script and script.active_mods or mods or {}
+local gun_credit_state = target.recipe_productivity and require("runtime.native_gun_credit_state")
 local se_system_force = target.id == "f200" and active_mods["space-exploration"] == "0.7.57"
   and require("runtime.space_exploration_system_force")
 if type(active_mods) == "table" and active_mods["space-age"] ~= nil then
@@ -708,7 +709,7 @@ local function on_configuration_changed(event)
   end
   local module_credit_plan = legacy_module_credits and preflight("modules", nil, legacy_module_credits.preflight, event)
   local cannon_credit_plan = legacy_cannon_credits and preflight("cannons", nil, legacy_cannon_credits.preflight, event)
-  local gun_was_held = native_gun_credits and migration_held("guns")
+  local gun_was_held = migration_held("guns")
   local gun_credit_plan = native_gun_credits and migration_outcome.read(native_gun_credits.preflight,
     event, false, nil, gun_was_held)
   if migration_outcome.is_deferred(gun_credit_plan) then
@@ -770,11 +771,20 @@ local function on_configuration_changed(event)
       gun_hold(entries, holds, issue)
       excluded[GUN_FAMILY] = true
       if not holds.caps then cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues) end
-    elseif holds.guns == false then
-      load_holds.guns = nil
-      for index = #entries, 1, -1 do
-        if entries[index].scope == "guns" then table.remove(entries, index) end
-      end
+    end
+  end
+  if gun_was_held and holds.guns == nil and gun_credit_state then
+    -- Removing Space Age can leave the ordinary public technology with no
+    -- holder set. Re-admit current caps only when there are no credit rights.
+    if migration_outcome.read(gun_credit_state.can_release_absent_hold) == true then
+      holds.guns = false
+      if not holds.caps then cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues) end
+    end
+  end
+  if holds.guns == false then
+    load_holds.guns = nil
+    for index = #entries, 1, -1 do
+      if entries[index].scope == "guns" then table.remove(entries, index) end
     end
   end
   if not holds.caps then lifecycle.on_configuration_changed(event, cap_plan) end
