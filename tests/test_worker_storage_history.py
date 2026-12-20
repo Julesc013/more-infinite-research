@@ -1377,6 +1377,64 @@ class WorkerDefaultNativeOwnerTransferTests(unittest.TestCase):
             LuaRuntime, target=target, source_root=Path(__file__).resolve().parents[1] / "source"
         )
 
+    def test_default_head_admits_a_nonfirst_legacy_pack_and_rejects_unrelated_pack(self):
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                lua = self.world(target)
+                lua.execute(r'''
+                  local tech=prototypes.technology
+                  local original=copy(tech[CANONICAL].research_unit_ingredients)
+                  local gate=tech[HEAD].research_unit_ingredients
+                  local old=gate[1].name
+                  local packs={{name="additional-science",amount=2},original[1]}
+                  assert(original[1].name==old)
+                  for _,id in ipairs{CANONICAL,ORDINARY,ID} do tech[id].research_unit_ingredients=copy(packs) end
+                  history.on_init(nil)
+                  local frame=all_frames();writes=0
+                  gate[1].name="unrelated-science"
+                  local ok,issue=pcall(history.default_owner_on_init,nil,true)
+                  assert(not ok and tostring(issue):find("default head debit science/effect contract is invalid",1,true))
+                  assert(same(frame,all_frames()) and writes==0 and storage[OWNER_KEY]==nil)
+                  gate[1].name=old
+                  assert(history.default_owner_on_init(nil,true) and storage[OWNER_KEY])
+                ''')
+
+    def test_saved_worker_contract_accepts_reordered_packs_but_preserves_original_terms(self):
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                lua = self.world(target)
+                lua.execute(r'''
+                  local tech=prototypes.technology
+                  local recovery=require("research.worker_storage_recovery")
+                  local first=copy(tech[CANONICAL].research_unit_ingredients[1])
+                  local second={name="ordered-second-here",amount=2}
+                  for _,id in ipairs{CANONICAL,ORDINARY,ID} do
+                    tech[id].research_unit_ingredients={first,second}
+                  end
+                  init_default()
+                  finish_frame(player,"advanced",{ORDINARY,OTHER},false)
+                  assert(history.default_owner_on_research_finished(finish_event(player)))
+                  player.research_queue={ORDINARY,OTHER};player.research_progress=.2
+                  local event=owner_event(package_family=="f200" and "5.0.20011" or "5.0.21011")
+                  local archived=storage[OWNER_KEY].contract
+                  local before=all_frames()
+                  for _,id in ipairs{CANONICAL,ORDINARY,ID} do
+                    tech[id].research_unit_ingredients={second,first}
+                  end
+                  local observed=recovery.fingerprint(tech[ORDINARY])
+                  assert(archived~=observed and recovery.same_terms(archived,observed))
+                  writes=0
+                  history.default_owner_apply(history.default_owner_preflight(event,nil,true))
+                  assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY].contract==archived)
+                  assert(tech[ORDINARY].research_unit_ingredients[1]==second)
+
+                  second.amount=3
+                  assert(not recovery.same_terms(archived,recovery.fingerprint(tech[ORDINARY])))
+                  local ok,reason=pcall(history.default_owner_preflight,event,nil,true)
+                  assert(not ok and tostring(reason):find("cannot authorize changing paid worker research",1,true))
+                  assert(writes==0 and same(before,all_frames()) and storage[OWNER_KEY].contract==archived)
+                ''')
+
     def test_unrelated_research_does_not_read_the_worker_owner(self):
         lua = self.world()
         lua.execute(r'''
@@ -4305,6 +4363,27 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           assert(writes==0 and storage[removal_key]==nil)
         ''')
 
+    def test_provider_return_matches_science_terms_independent_of_each_pack_position(self):
+        self.returned_provider_world().execute(r'''
+          local original=archived_removal.technologies[tier5].inputs
+          local current={}
+          for index=#original,1,-1 do current[#current+1]=copy(original[index]) end
+          if #original==1 then
+            local extra={name="another-paid-pack",amount=2}
+            original[2]=copy(extra)
+            table.insert(current,1,extra)
+          end
+          assert(current[1].name~=original[1].name)
+          prototypes.technology[tier5].research_unit_ingredients=current
+          local untouched=all_frames()
+          local accepted=pcall(delegate,return_event,provider_route(5))
+          assert(accepted and writes==0 and same(untouched,all_frames()))
+          current[1].amount=current[1].amount+1
+          local ok,reason=pcall(delegate,return_event,provider_route(5))
+          assert(not ok and tostring(reason):find("returning provider research contract changed",1,true))
+          assert(writes==0 and same(untouched,all_frames()))
+        ''')
+
     def test_provider_return_promotes_paid_work_into_the_active_slot(self):
         for live_fraction in (0, .25):
             with self.subTest(live_fraction=live_fraction):
@@ -5129,6 +5208,36 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
           assert(same(before,frame(player)) and history.is_deferred())
           history.on_force_created({force=player});history.on_force_reset({force=player})
           assert(same(before,frame(player)) and storage[OWNER_KEY]==nil)
+        ''')
+
+    def test_472_se_held_public_cap_admits_only_the_observed_current_owner(self):
+        lua = self.published472_se_world()
+        lua.execute(r'''
+          seed_owner()
+          local source=player.technologies[CANONICAL]
+          local alias=player.technologies[ORDINARY]
+          local protected=detached.technologies[ORDINARY]
+          protected.saved_progress=.25
+          assert(history.defer_configuration(history.preflight_deferred(nil,true,nil))>0)
+          assert(history.deferred_public_cap(detached)==nil and protected.saved_progress==.25)
+          assert(not alias.enabled and not alias.visible_when_disabled)
+          source.level=11;player.research_queue={CANONICAL,OTHER};player.research_progress=.25
+          assert(history.deferred_public_cap(player)==11, "already paid over-cap level must finish")
+          player.research_queue={OTHER};player.research_progress=.42;source.saved_progress=.25
+          assert(history.deferred_public_cap(player)==11, "parked work must retain its allowance")
+          source.saved_progress=0
+          assert(history.deferred_public_cap(player)==10)
+          source.enabled=false
+          assert(history.deferred_public_cap(player)==nil, "foreign disablement grants no cap authority")
+          local before=all_frames();writes=0;queue_writes={};progress_writes={}
+          package.loaded["runtime.worker_robot_storage"]=nil
+          history=require("runtime.worker_robot_storage");history.configure(0,true);history.on_load()
+          assert(history.deferred_public_cap(player,true)==0, "release only an existing cap right after reload")
+          assert(storage[OWNER_KEY]==nil and writes==0 and same(before,all_frames()))
+          creators[CANONICAL]="different-provider"
+          package.loaded["runtime.worker_robot_storage"]=nil
+          history=require("runtime.worker_robot_storage");history.configure(10,true);history.on_load()
+          assert(history.deferred_public_cap(player,true)==nil, "another provider owns the live canonical prototype")
         ''')
 
     def test_472_se_checkpoint_authenticates_the_paid_native_frame(self):

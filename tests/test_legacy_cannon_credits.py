@@ -27,8 +27,14 @@ class LegacyCannonCreditTests(unittest.TestCase):
         cls.lua.globals().definitions_path = DEFINITIONS.as_posix()
         cls.lua.globals().runtime_path = RUNTIME.as_posix()
         cls.lua.globals().outcome_path = RUNTIME.with_name("migration_outcome.lua").as_posix()
+        cls.lua.globals().ingredients_path = DEFINITIONS.with_name("science_ingredients.lua").as_posix()
         cls.lua.execute(r'''
           local UINT32_MAX = 4294967295
+          local science_ingredients = assert(loadfile(ingredients_path))()
+
+          local function load_definitions(env)
+            return assert(loadfile(definitions_path, "t", env))()
+          end
 
           local function native_technology(state)
             local proxy = {}
@@ -102,8 +108,9 @@ class LegacyCannonCreditTests(unittest.TestCase):
             else error("unknown test target") end
             env.require = function(name)
               if name == "runtime.migration_outcome" then return assert(loadfile(outcome_path, "t", env))() end
+              if name == "research.science_ingredients" then return science_ingredients end
               if name == "research.legacy_cannon_credit_definitions" then
-                return assert(loadfile(definitions_path, "t", env))()
+                return load_definitions(env)
               end
               if name == "platform.target" then
                 if target == "f200" then return {id = "f200", recipe_productivity = true, distribution_version = "5.0.20000"} end
@@ -137,7 +144,10 @@ class LegacyCannonCreditTests(unittest.TestCase):
           end
 
           function legacy_cannon_definition_rows()
-            local definitions = assert(loadfile(definitions_path))()
+            local definitions = load_definitions(setmetatable({require=function(name)
+              assert(name=="research.science_ingredients")
+              return science_ingredients
+            end}, {__index=_G}))
             local target = {id = "f210", recipe_productivity = true}
             local inputs = { ["ammo-category"] = {["cannon-shell"] = {}} }
             local rows = {{name = "recipe-prod-research_rocket_shooting_speed-1", effects = {

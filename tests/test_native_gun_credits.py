@@ -50,7 +50,8 @@ class NativeGunCreditTests(unittest.TestCase):
               research_unit_count=hidden and 1 or 135,research_unit_energy=hidden and 60 or 3600,
               research_unit_ingredients={{name="automation-science-pack",amount=hidden and 1 or 2}},
               prototype={name=name,level=1,max_level=4294967295,hidden=hidden,upgrade=true,
-                enabled=not hidden,visible_when_disabled=not hidden,effects=effects}}
+                enabled=not hidden,visible_when_disabled=not hidden,effects=effects,
+                ignore_tech_cost_multiplier=hidden}}
           end
           function set_mask(force,electric,tesla,scalar)
             scalar=scalar or force.scalar
@@ -529,6 +530,121 @@ class NativeGunCreditTests(unittest.TestCase):
           credit.on_technology_effects_reset({force=f});assert_public(f,before)
           assert(same(storage,ledger));expect(f,.68,.68)
           assert(f.technologies[names.electric.positive].level==5)
+        ''')
+
+    def test_paid_holder_survives_public_permutations_and_old_valid_singleton(self):
+        self.lua.execute('''
+          local f=make_force(1,4,false,true)
+          local main=f.technologies[main_id]
+          local a={name="automation-science-pack",amount=2}
+          local b={name="electromagnetic-science-pack",amount=7}
+          main.research_unit_ingredients={b,a}
+          local before=public_snapshot(f)
+          configure(known_event());expect(f,.68,.68)
+          local ledger=copy(storage)
+          for _,category in ipairs({"electric","tesla"}) do
+            for _,id in pairs(names[category]) do
+              local holder=f.technologies[id]
+              holder.research_unit_ingredients={{name=b.name,amount=1}}
+              holder.enabled,holder.visible_when_disabled=true,true
+            end
+          end
+          main.research_unit_ingredients={a,b}
+          credit.on_technology_effects_reset({force=f})
+          configure({});expect(f,.68,.68);assert_public(f,before)
+          assert(main.research_unit_ingredients[1]==a and main.research_unit_ingredients[2]==b)
+          assert(same(storage,ledger))
+          local holder=f.technologies[names.electric.positive]
+          local outcome=require("runtime.migration_outcome")
+          local function rejected_reset()
+            local _,issue=credit.on_technology_effects_reset({force=f})
+            assert(outcome.is_deferred(issue) and issue.force_index==1)
+          end
+          holder.research_unit_ingredients={{name="foreign-science",amount=1}}
+          rejected_reset()
+          holder.research_unit_ingredients={{name=b.name,amount=2}}
+          rejected_reset()
+          holder.research_unit_ingredients={{name=a.name,amount=1}}
+          rejected_reset()
+          holder.research_unit_ingredients={{name=b.name,amount=1}}
+          holder.prototype.ignore_tech_cost_multiplier=false
+          rejected_reset()
+          assert_public(f,before);assert(same(storage,ledger))
+        ''')
+
+    def test_expected_event_uncertainty_precedes_all_gun_writes(self):
+        self.lua.execute('''
+          local f=make_force(1,2,true,true);credit.on_init()
+          local main=f.technologies[main_id]
+          f.research_queue={main};f.current_research=main
+          set_mask(f,false,false);configure({})
+          local holder=f.technologies[names.electric.positive]
+          holder.research_unit_count=2
+          local state=copy(storage);local before=public_snapshot(f);local completed=holder.level
+          local outcome=require("runtime.migration_outcome")
+          local opponent={
+            function() return credit.on_force_created({force=f}) end,
+            function() return credit.on_force_reset({force=f}) end,
+            function() return credit.on_forces_merged({destination=f,source_index=2}) end,
+            function() return credit.on_research_finished({research=main}) end,
+            function() return credit.on_research_cancelled({force=f,research={[main_id]=.5}}) end,
+            function() return credit.on_technology_effects_reset({force=f}) end,
+          }
+          for _,callback in ipairs(opponent) do
+            local changed,issue=callback()
+            assert(not changed and outcome.is_deferred(issue))
+            assert(same(storage,state) and holder.level==completed)
+            assert_public(f,before)
+          end
+        ''')
+
+    def test_held_work_can_resume_without_replaying_missed_native_research(self):
+        self.lua.execute('''
+          local f=make_force(1,2,true,true);credit.on_init()
+          local main=f.technologies[main_id]
+          f.research_queue={main};f.current_research=main
+          set_mask(f,false,false);configure({})
+          local state=copy(storage)
+          credit.on_configuration_changed({},credit.preflight({},false,nil,true))
+          assert(same(storage,state) and credit.needs_research_events())
+          local function missed_event()
+            return credit.preflight({},false,nil,true)
+          end
+          main.level=main.level+1
+          rejected(missed_event)
+          set_mask(f,true,true)
+          rejected(missed_event)
+          assert(same(storage,state))
+        ''')
+
+    def test_native_setter_reset_is_scoped_and_unwinds_on_write_failure(self):
+        self.lua.execute('''
+          local f=make_force(1,2,true,true);credit.on_init()
+          set_mask(f,false,true)
+          local holder=f.technologies[names.electric.positive]
+          local level=holder.level;holder.level=nil
+          local reset={force=f}
+          local failed=true
+          setmetatable(holder,{
+            __index=function(_,key) if key=="level" then return level end end,
+            __newindex=function(row,key,value)
+              if key~="level" then rawset(row,key,value);return end
+              local changed,issue=credit.on_technology_effects_reset(reset)
+              assert(not changed and not issue)
+              assert(holder.enabled,"nested reset wrote the holder")
+              if failed then error("injected native write error") end
+              level=value
+            end
+          })
+          holder.enabled=true
+          local ok,error_value=pcall(configure,{})
+          assert(not ok and tostring(error_value):find("injected native write error",1,true))
+          assert(holder.enabled and holder.level==1)
+          credit.on_technology_effects_reset(reset)
+          assert(not holder.enabled,"failed write left the force permanently guarded")
+          holder.enabled=true;failed=false;configure({})
+          assert(not holder.enabled and holder.level==3)
+          expect(f,.34,.34)
         ''')
 
     def test_on_load_is_read_only_and_reconstructs_only_pending_subscription(self):

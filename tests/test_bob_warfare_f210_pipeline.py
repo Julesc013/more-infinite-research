@@ -152,17 +152,31 @@ class BobWarfareF210PipelineTests(unittest.TestCase):
         self.assertEqual({"laser", "bob-laser-rifle"}, {effect["ammo_category"] for effect in laser})
         self.assertEqual([0.75, 0.75], [effect["modifier"] for effect in laser])
 
-    def test_changed_plate_variant_and_native_predecessor_refuse_before_publication(self):
+    def test_changed_plate_variant_refuses_but_live_native_economics_are_inherited(self):
         def bad_plate(raw):
             raw["recipe"]["bob-mech-armor-plate"]["ingredients"][1]["name"] = "steel-plate"
 
-        def bad_native(raw):
-            raw["technology"]["laser-shooting-speed-7"]["unit"]["count"] += 1
+        lua = self.stage("q005", mutate=bad_plate, expect_failure=True)
+        self.assertIn("armor route changed", str(lua.globals().message))
+        self.assertEqual(0, lua.globals().technology_publications)
 
-        for mutate, message in ((bad_plate, "armor route changed"), (bad_native, "predecessor unit changed")):
-            lua = self.stage("q005", mutate=mutate, expect_failure=True)
-            self.assertIn(message, str(lua.globals().message))
-            self.assertEqual(0, lua.globals().technology_publications)
+        def live_native(raw):
+            unit = raw["technology"]["laser-shooting-speed-7"]["unit"]
+            unit["count"] = 700
+            unit["time"] = 61
+            unit["ingredients"].reverse()
+
+        lua = self.stage("q005", mutate=live_native, startup={
+            "mir-cost-base-laser-shooting-speed": {"value": 0},
+            "mir-cost-growth-laser-shooting-speed": {"value": 0},
+            "mir-research-time-laser-shooting-speed": {"value": 0},
+        })
+        rows = _plain(lua, lua.globals().emitted)
+        laser = rows["laser-shooting-speed-8"]
+        self.assertEqual("1400*2^(L-8)", laser["unit"]["count_formula"])
+        self.assertEqual(61, laser["unit"]["time"])
+        self.assertEqual({"laser", "bob-laser-rifle"}, {effect["ammo_category"] for effect in laser["effects"]})
+        self.assertEqual(1, lua.globals().technology_publications)
 
     def test_absent_provider_does_not_import_armor_body(self):
         lua = self.stage("q083", remove_provider=True)

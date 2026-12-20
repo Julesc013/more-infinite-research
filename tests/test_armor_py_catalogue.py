@@ -260,25 +260,12 @@ class ArmorPyCatalogueTests(unittest.TestCase):
           -- Keep the real transport/descriptor boundary. Only carrier output
           -- is outside this focused material/publication-order control.
           require("research.native_credit_definitions").append=function() end
-          -- The continuation adapter has its own named-predecessor harness.
-          -- This data-final boundary check only proves its selected preflight
-          -- remains before the single publication write.
-          package.preload["compatibility.native_modded_continuations"] = function()
-            return {
-              continuation_overrides=function() return {} end,
-              preflight=function()
-                data.native_continuation_preflights = (data.native_continuation_preflights or 0) + 1
-                return true
-              end,
-            }
-          end
           require("data")
           require("data-final-fixes")
         ''')
         return (
             _plain(runtime.globals().data["installed"]),
             runtime.globals().data["writes"],
-            runtime.globals().data["native_continuation_preflights"] or 0,
         )
 
     def test_captured_rows_match_the_bounded_modern_and_material_outputs(self):
@@ -298,11 +285,10 @@ class ArmorPyCatalogueTests(unittest.TestCase):
 
     def test_data_final_preflights_the_complete_selected_batch_then_publishes_once(self):
         for identifier in self.profiles:
-            installed, writes, continuation_preflights = self._data_final_rows(identifier)
+            installed, writes = self._data_final_rows(identifier)
             observed = {row["name"]: row for row in installed if row["name"] in self._expected_rows(identifier)}
             self.assertEqual(self._expected_rows(identifier), observed)
             self.assertEqual(1, writes)
-            self.assertEqual(1, continuation_preflights)
 
         bad = self._raw("py-alienlife-hightech")
         bad["recipe"]["arqad-mk02-breeding"]["allow_productivity"] = False
@@ -555,8 +541,8 @@ class ArmorPyCatalogueTests(unittest.TestCase):
             self.py_hightech["preflight"](_lua_value(self.lua, high_raw))
 
     def test_armor_item_artwork_is_unowned_and_does_not_change_emitted_research(self):
-        baseline, writes, preflights = self._data_final_rows("armor-bobwarfare")
-        self.assertEqual((1, 1), (writes, preflights))
+        baseline, writes = self._data_final_rows("armor-bobwarfare")
+        self.assertEqual(1, writes)
         for icon, size, layers in (
             ("__fixture-art__/armor.png", 128, None),
             ("__bobwarfare__/graphics/icons/spidertron/mech-armor-plate.png", 64, None),
@@ -573,9 +559,9 @@ class ArmorPyCatalogueTests(unittest.TestCase):
             if layers is not None:
                 item["icons"] = layers
             snapshot = deepcopy(raw)
-            emitted, writes, preflights = self._data_final_rows("armor-bobwarfare", raw)
+            emitted, writes = self._data_final_rows("armor-bobwarfare", raw)
             self.assertEqual(baseline, emitted, "unconsumed item artwork changed MIR's authored research")
-            self.assertEqual((1, 1), (writes, preflights))
+            self.assertEqual(1, writes)
             self.assertEqual(snapshot, raw)
 
         missing_item = self._raw("armor-bobwarfare")
@@ -590,7 +576,7 @@ class ArmorPyCatalogueTests(unittest.TestCase):
             self._data_final_rows("armor-bobwarfare", missing_owner)
 
     def test_armor_preflight_uses_native_inherited_productivity_exclusion(self):
-        baseline, _, _ = self._data_final_rows("armor-bobwarfare")
+        baseline, _ = self._data_final_rows("armor-bobwarfare")
         # Pinned F200 ItemProductPrototype defaults ignored_by_productivity to
         # ignored_by_stats. An explicit zero overrides that inherited value.
         for stats, productivity in ((0, None), (1, 0), (7, 0)):
@@ -602,17 +588,17 @@ class ArmorPyCatalogueTests(unittest.TestCase):
                 if productivity is not None:
                     result["ignored_by_productivity"] = productivity
                 snapshot = deepcopy(raw)
-                emitted, writes, preflights = self._data_final_rows("armor-bobwarfare", raw)
+                emitted, writes = self._data_final_rows("armor-bobwarfare", raw)
                 self.assertEqual(baseline, emitted)
-                self.assertEqual((1, 1), (writes, preflights))
+                self.assertEqual(1, writes)
                 self.assertEqual(snapshot, raw)
 
         # Input statistics are independent of the result's productivity.
         raw = self._raw("armor-bobwarfare")
         raw["recipe"]["bob-mech-armor-plate"]["ingredients"][0]["ignored_by_stats"] = 5
-        emitted, writes, preflights = self._data_final_rows("armor-bobwarfare", raw)
+        emitted, writes = self._data_final_rows("armor-bobwarfare", raw)
         self.assertEqual(baseline, emitted)
-        self.assertEqual((1, 1), (writes, preflights))
+        self.assertEqual(1, writes)
 
         for stats, productivity in ((1, None), (7, None), (0, 1), (False, None), (0, False)):
             with self.subTest(stats=stats, productivity=productivity):
@@ -632,7 +618,7 @@ class ArmorPyCatalogueTests(unittest.TestCase):
     def test_py_preflight_uses_native_inherited_productivity_exclusion(self):
         active = self.active("py-coal")
         values = self._values(active)
-        baseline, _, _ = self._data_final_rows("py-coal")
+        baseline, _ = self._data_final_rows("py-coal")
         # The F200 item-product default is inherited only by a recipe result;
         # an explicit zero remains an allowed override.
         for stats, productivity in ((0, None), (1, 0), (7, 0)):
@@ -644,9 +630,9 @@ class ArmorPyCatalogueTests(unittest.TestCase):
                 if productivity is not None:
                     result["ignored_by_productivity"] = productivity
                 snapshot = deepcopy(raw)
-                emitted, writes, preflights = self._data_final_rows("py-coal", raw)
+                emitted, writes = self._data_final_rows("py-coal", raw)
                 self.assertEqual(baseline, emitted)
-                self.assertEqual((1, 1), (writes, preflights))
+                self.assertEqual(1, writes)
                 self.assertEqual(snapshot, raw)
 
         for stats, productivity in ((1, None), (7, None), (0, 1), (False, None), (0, False)):
@@ -726,42 +712,24 @@ class ArmorPyCatalogueTests(unittest.TestCase):
         specs = {spec["name"]: _plain(spec) for spec in settings["prototypes"]().values()}
         self.assertIn("hidden", specs["ips-enable-research_material_py_log"])
 
-    def test_modded_continuations_keep_captured_weights_presentation_and_policy_behavior(self):
-        coal_active = self.active("py-coal")
-        coal_selection = self.catalogue["select"](_lua_value(self.lua, coal_active))
-        coal_rows = {row["id"]: row for row in coal_selection["continuations"].values()}
-        coal = self.modern["continuation"](coal_rows["braking-force-8"], self._values(coal_active))
-        self.assertEqual("autotech-[000235]-[braking-force-7]", coal["order"])
-        self.assertEqual([
-            ["utility-science-pack", 1], ["production-science-pack", 2], ["chemical-science-pack", 3],
-            ["logistic-science-pack", 6], ["automation-science-pack", 10], ["military-science-pack", 3],
-        ], _plain(coal["unit"]["ingredients"]))
-
+    def test_science_policy_preserves_live_pack_quantities_for_py_continuations(self):
         high_active = self.active("py-alienlife-hightech")
         high_selection = self.catalogue["select"](_lua_value(self.lua, high_active))
         high_rows = {row["id"]: row for row in high_selection["continuations"].values()}
-        high = self.modern["continuation"](high_rows["research-speed-7"], self._values(high_active))
-        self.assertEqual("autotech-[000722]-[research-speed-6]", high["order"])
-        self.assertEqual(128, high["icon_size"])
-        self.assertEqual("__pycoalprocessinggraphics__/graphics/technology/energy-1.png", high["icons"][1]["icon"])
-        self.lua.globals().mods = _lua_value(self.lua, high_active)
-        declaration_catalogue = self.lua.execute('package.loaded["research.catalogue"]=nil; return require("research.catalogue")')
-        declared = {row["id"]: _plain(row) for row in declaration_catalogue["declared"]().values()}
-        self.assertEqual("autotech-[000722]-[research-speed-6]", declared["research-speed-7"]["native_order"])
-        self.assertEqual([
+        # Independent live vector from a HighTech terminal. Catalogue selection
+        # from real input is independently checked in the Py continuation tests.
+        native_packs = [
             ["utility-science-pack", 1], ["py-science-pack-4", 2], ["production-science-pack", 3],
             ["py-science-pack-3", 6], ["chemical-science-pack", 10], ["py-science-pack-2", 20],
             ["logistic-science-pack", 30], ["py-science-pack-1", 60], ["automation-science-pack", 100],
-            ["military-science-pack", 20], ["space-science-pack", 1],
-        ], _plain(high["unit"]["ingredients"]))
+            ["military-science-pack", 20],
+        ]
 
-        # HighTech's shared amount map includes its optional space pack; the
-        # non-space vector must emit only its selected names and retain weights.
-        non_space = self.catalogue["science_ingredients"](
-            "science_py_hightech", high_rows["inserter-capacity-bonus-8"]["science_amounts"]
-        )
-        self.assertEqual(10, len(non_space))
-        self.assertEqual(["military-science-pack", 20], _plain(non_space[10]))
+        def native_inserter():
+            definition = _plain(high_rows["inserter-capacity-bonus-8"])
+            definition["ingredients"] = native_packs
+            return self.modern["continuation"](_lua_value(self.lua, definition), self._values(high_active))
+
         with self.assertRaisesRegex(Exception, "authored science amount is invalid"):
             self.catalogue["science_ingredients"]("science_py_coal", _lua_value(self.lua, {
                 "utility-science-pack": 1.5,
@@ -805,7 +773,7 @@ class ArmorPyCatalogueTests(unittest.TestCase):
         # The normal policy only removes packs when asked and preserves all
         # selected source amounts.  Policy-added space science receives the
         # documented default amount rather than a stale adapter amount.
-        reduced = self.modern["continuation"](high_rows["inserter-capacity-bonus-8"], self._values(high_active))
+        reduced = native_inserter()
         result = self.science["apply"](reduced, self.lua.table(), self.science["prepare"](_lua_value(self.lua, {
             "raw": science_raw(), "options": {"mir-science-pack-ingredient-policy": "all-official"},
             "target": {"id": "f200"}, "mods": {},
@@ -816,7 +784,7 @@ class ArmorPyCatalogueTests(unittest.TestCase):
             ["logistic-science-pack", 30], ["automation-science-pack", 100], ["military-science-pack", 20],
         ], _plain(reduced["unit"]["ingredients"]))
 
-        added = self.modern["continuation"](high_rows["inserter-capacity-bonus-8"], self._values(high_active))
+        added = native_inserter()
         result = self.science["apply"](added, self.lua.table(), self.science["prepare"](_lua_value(self.lua, {
             "raw": science_raw(True), "options": {"mir-science-pack-ingredient-policy": "space"},
             "target": {"id": "f200"}, "mods": {"space-age": "2.0.77"},
@@ -824,12 +792,6 @@ class ArmorPyCatalogueTests(unittest.TestCase):
         self.assertTrue(result["enabled"])
         added_ingredients = _plain(added["unit"]["ingredients"])
         self.assertEqual(["space-science-pack", 1], added_ingredients[-1])
-
-        coal["unit"]["ingredients"][1][2] = 999
-        again = self.modern["continuation"](
-            self.catalogue["select"](_lua_value(self.lua, coal_active))["continuations"][1], self._values(coal_active)
-        )
-        self.assertEqual(1, again["unit"]["ingredients"][1][2])
 
     def test_outputs_are_detached_and_py_catalogue_declarations_keep_both_stages(self):
         active = self.active("py-coal")

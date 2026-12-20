@@ -11,13 +11,8 @@ local function fail(family, reason)
   error("MIR native continuation data: " .. tostring(family) .. ": " .. reason, 3)
 end
 
-function M.copy(value, families)
-  if value == nil then return nil end
-  if type(value) ~= "table" or getmetatable(value) ~= nil then fail("routes", "invalid routes") end
-  local out = {}
-  for family, route in pairs(value) do
-    local nominal = families[family]
-    if nominal == nil or type(route) ~= "table" or getmetatable(route) ~= nil
+local function copy_route(family, route, nominal)
+    if type(route) ~= "table" or getmetatable(route) ~= nil
         or type(route.owned) ~= "boolean" or not integer(route.level)
         or route.owned and route.level < nominal
         or route.technology ~= family .. "-" .. route.level
@@ -51,8 +46,25 @@ function M.copy(value, families)
     end
     if route.predecessor ~= previous or next_level ~= nil and route.level ~= next_level
         or previous == nil and (route.owned or route.level ~= 1) then fail(family, "disconnected continuation") end
-    out[family] = {technology=route.technology, level=route.level, predecessor=previous,
+    return {technology=route.technology, level=route.level, predecessor=previous,
       owned=route.owned, finite=finite}
+end
+
+function M.copy(value, families)
+  if value == nil then return nil end
+  if type(value) ~= "table" or getmetatable(value) ~= nil then fail("routes", "invalid routes") end
+  local out = {}
+  for family, route in pairs(value) do
+    local nominal = families[family]
+    if nominal == nil then fail(family, "invalid continuation family") end
+    if type(route) == "string" then
+      -- Explicit data-stage omission names the affected family, without an
+      -- endpoint, creation identity or entitlement for migration.
+      if route == "" or #route > 512 or route:find("\0", 1, true) then fail(family, "invalid omission reason") end
+      out[family] = route
+    else
+      out[family] = copy_route(family, route, nominal)
+    end
   end
   if next(out) == nil then fail("routes", "empty routes") end
   return out

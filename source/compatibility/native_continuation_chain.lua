@@ -69,20 +69,20 @@ function M.collect(technologies, prefix_set)
   return index
 end
 
-local function identity(prefix, stage)
+local function identity(stage, fail)
   local technology = stage.technology
   if type(technology) ~= "table" or technology.type ~= "technology" or technology.name ~= stage.name
       or technology.level ~= nil and technology.level ~= stage.start then
-    reject(prefix, "invalid native identity " .. stage.name)
+    fail(stage.name, "invalid native identity")
   end
 end
 
-local function maximum(prefix, stage)
+local function maximum(stage, fail)
   local last = stage.technology.max_level
   if last == "infinite" then return nil end
   last = last or stage.start
   if not integer(last) or last < stage.start or last >= MAX_LEVEL then
-    reject(prefix, "invalid finite maximum level " .. stage.name)
+    fail(stage.name, "invalid finite maximum level")
   end
   return last
 end
@@ -116,11 +116,12 @@ function M.resolve(index, prefix, expected_root, nominal_level, options)
       or nominal_level >= MAX_LEVEL then
     reject(prefix, "invalid declared continuation anchor")
   end
+  local fail = options and options.fail or function(name, reason) reject(prefix, reason .. " " .. name) end
   local root = index.rows[expected_root]
   if root == nil then
     for _, stage in pairs(index.rows) do
       if overlaps_root(stage, expected_root) then
-        reject(prefix, "missing expected root " .. prefix .. expected_root)
+        fail(prefix .. expected_root, "missing expected root")
       end
     end
     return nil
@@ -128,21 +129,21 @@ function M.resolve(index, prefix, expected_root, nominal_level, options)
   local stages, consumed = {}, {}
   local current = root
   while current ~= nil do
-    identity(prefix, current)
-    if consumed[current.start] then reject(prefix, "repeated connected stage " .. current.name) end
+    identity(current, fail)
+    if consumed[current.start] then fail(current.name, "repeated connected stage") end
     consumed[current.start], stages[#stages + 1] = true, current
-    local last = maximum(prefix, current)
+    local last = maximum(current, fail)
     current.max = last or "infinite"
     if last == nil then
       local extra = first_unconsumed(index, consumed, expected_root)
-      if extra then reject(prefix, "occupied identity after existing infinite stage: " .. prefix .. extra) end
+      if extra then fail(prefix .. extra, "occupied identity after existing infinite stage:") end
       return {root=root, stages=stages, infinite=current, terminal=stages[#stages - 1],
         penultimate=stages[#stages - 2], predecessor=stages[#stages - 1] and stages[#stages - 1].name}
     end
     local following = index.rows[last + 1]
     if following == nil then
       local extra = first_unconsumed(index, consumed, expected_root)
-      if extra then reject(prefix, "unconnected occupied identity " .. prefix .. extra) end
+      if extra then fail(prefix .. extra, "unconnected occupied identity") end
       -- Reduced control observes an already-published finite capped
       -- endpoint; it does not reserve or invent a new vacant successor.
       if options and options.finite_terminal == true then
@@ -151,9 +152,9 @@ function M.resolve(index, prefix, expected_root, nominal_level, options)
         return {root=root, stages=stages, terminal=terminal, penultimate=penultimate,
           finite_terminal=terminal, predecessor=penultimate and penultimate.name}
       end
-      if last + 1 >= MAX_LEVEL then reject(prefix, "no representable continuation level") end
+      if last + 1 >= MAX_LEVEL then fail(current.name, "no representable continuation level") end
       if last + 1 < nominal_level then
-        reject(prefix, "finite root ends before declared continuation floor " .. prefix .. nominal_level)
+        fail(prefix .. nominal_level, "finite root ends before declared continuation floor")
       end
       local terminal, penultimate = stages[#stages], stages[#stages - 1]
       return {root=root, stages=stages, terminal=terminal, penultimate=penultimate,
@@ -174,19 +175,28 @@ local function array(value, label, fail)
   return count
 end
 
-local function count_at(technology, level, evaluate, fail)
+local function count_at(technology, level, evaluate, fail, optional)
   local name = type(technology) == "table" and technology.name or "research"
   local unit = type(technology) == "table" and technology.unit
   if type(unit) ~= "table" then fail(name, "invalid research unit") end
-  if unit.count ~= nil then
-    if not integer(unit.count) or unit.count_formula ~= nil then fail(technology.name, "invalid research count") end
-    return unit.count
+  local count = unit.count
+  if count ~= nil then
+    if not integer(count) or unit.count_formula ~= nil then fail(name, "invalid research count") end
+  else
+    if type(unit.count_formula) ~= "string" or unit.count_formula == "" or type(evaluate) ~= "function" then
+      fail(name, "research formula requires the engine expression evaluator")
+    end
+    local variables = {L=level, l=level}
+    if optional then
+      local ok, value = pcall(evaluate, unit.count_formula, variables)
+      if not ok then fail(name, "engine rejected the research formula") end
+      count = value
+    else
+      count = evaluate(unit.count_formula, variables)
+    end
+    if not positive(count) then fail(name, "research formula gives a nonpositive or nonfinite cost") end
   end
-  if type(unit.count_formula) ~= "string" or unit.count_formula == "" or type(evaluate) ~= "function" then
-    fail(technology.name, "research formula requires the engine expression evaluator")
-  end
-  local count = evaluate(unit.count_formula, {L=level, l=level})
-  if not positive(count) then fail(technology.name, "research formula gives a nonpositive or nonfinite cost") end
+  if optional and (count < 1 or count > MAX_LEVEL) then fail(name, "research count is outside the payable range") end
   return count
 end
 

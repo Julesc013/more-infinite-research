@@ -174,7 +174,7 @@ GROWTH_SETTING_COUNTS = {
 
 
 def intended_setting_rows(profile):
-    """Apply only named retirements, the safety cap and reviewed display order."""
+    """Apply named retirements and reviewed corrections to the published settings."""
     records = profile["published_output"]["settings"]["additions"]
     retirements = {
         (item["type"], item["name"], item["field"]): item
@@ -1635,18 +1635,25 @@ class GeneratorTests(unittest.TestCase):
             and emitted["research-speed-7"], "collision handling dropped unrelated continuations")
 
           local py_mods = {pycoalprocessing="3.0.44", pyalienlife="3.0.67", pyhightech="3.0.19"}
-          local py_selection = modern_catalogue.select(py_mods, {technology=native_technology_world({[foreign.name]=foreign})})
+          local py_raw = {technology=native_technology_world({[foreign.name]=foreign}),
+            item={["automation-science-pack"]={}, ["space-science-pack"]={}},
+            lab={fixture={inputs={"automation-science-pack","space-science-pack"}}}}
+          py_raw.technology["research-speed-6"].order = "fixture-research-speed"
+          py_raw.technology["space-science-pack"] = {}
+          local py_selection = modern_catalogue.select(py_mods, py_raw)
           local py_rows = {}; for _, row in ipairs(py_selection.continuations) do py_rows[row.id] = row end
           assert(py_rows[foreign.name] == nil and py_rows["research-speed-7"]
-            and py_rows["research-speed-7"].order == "autotech-[000848]-[research-speed-6]",
+            and py_rows["research-speed-7"].order == "fixture-research-speed",
             "a colliding Py continuation refused or changed the other selected adapter rows")
 
           local warfare_foreign = {type="technology", name="braking-force-8", marker="foreign warfare owner",
             max_level="infinite", prerequisites={"braking-force-7"},
             effects={{type="train-braking-force-bonus", modifier=.15}},
             unit={count_formula="1000*2^(L-8)",time=60,ingredients={{"automation-science-pack",1}}}}
-          local warfare_rows = modern_catalogue.continuations({bobwarfare="1.2.0"},
-            {technology=native_technology_world({[warfare_foreign.name]=warfare_foreign})})
+          local warfare_rows = modern_catalogue.continuations({bobwarfare="1.2.0"}, {
+            technology=native_technology_world({[warfare_foreign.name]=warfare_foreign}),
+            item={["automation-science-pack"]={}}, lab={fixture={inputs={"automation-science-pack"}}},
+          })
           local warfare_by_id = {}; for _, row in ipairs(warfare_rows) do warfare_by_id[row.id] = row end
           assert(warfare_by_id[warfare_foreign.name] == nil and warfare_by_id["laser-shooting-speed-8"],
             "a colliding Bob Warfare override refused or dropped unrelated continuations")
@@ -1987,9 +1994,18 @@ class GeneratorTests(unittest.TestCase):
             if candidate.id == "inserter-capacity-bonus-8" then definition = candidate end
           end
           assert(definition)
-          local values = config.resolve(defaults())
-          values.streams[definition.family].base_cost = 0
-          local output = modern.continuation(definition, values)
+          local startup = defaults()
+          local output = modern.continuation(definition, config.resolve(startup))
+          assert(output.unit.count_formula == "914488.340211249*3.33333^(L-8)")
+          assert(output.effects[1].modifier == 2 and output.effects[2].modifier == 4)
+
+          startup["mir-cost-base-inserter-capacity-bonus"].value = 0
+          startup["mir-cost-growth-inserter-capacity-bonus"].value = 0
+          output = modern.continuation(definition, config.resolve(startup))
+          assert(output.unit.count_formula == "900.00004921875*1.5^(L-8)")
+
+          startup["mir-cost-growth-inserter-capacity-bonus"].value = 3.333333333333
+          output = modern.continuation(definition, config.resolve(startup))
           assert(output.unit.count_formula == "1999.986000042*3.33333^(L-8)")
         ''')
 

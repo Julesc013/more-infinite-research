@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-20
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -23,6 +23,8 @@ Use the [release cadence](development.md#daily-release-cadence), one coordinator
 **Latest public stable is [5.0.62](progress.md#published-5062-playable-save-upgrades), published at 19:46:06 AEDT on 14 December 2026.** GitHub delivery and all 21 local files are verified. #446 was closed as completed for 5.0.61. The five inactive original reports retain their individual missing-input dispositions and may resume if new evidence arrives. Preserve the earlier 5.0 stable release evidence.
 
 The [direct-play evidence](progress.md#direct-play-regression) covers the protected 4.7.20002 predecessor, ordinary lab payment, cold loads, the player warning, the four supported stable engine lines and optional exact recovery. Keep Gamer433's original installation open for confirmation. The first 5.1 implementation slice uses published 5.0.62 as its upgrade anchor.
+
+The [5.0.63 maintenance candidate](implementation/mir5063-maintenance.md) passed functional qualification, the three matched performance comparisons and package custody. Review the exact private delivery and disposition [PR #3299](https://github.com/Julesc013/more-infinite-research/pull/3299) through the checked integration and release workflow after sign-off. Keep 5.0.62 as the public upgrade anchor until verified public delivery. Select the first 5.1 implementation slice after the maintenance release decision.
 
 ### Post-stable work queue
 

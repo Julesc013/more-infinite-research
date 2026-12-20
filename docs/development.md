@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: how-to
 owner: mir-maintainers
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-20
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -327,10 +327,10 @@ If you prefer a ZIP download, extract the same pinned source snapshot into a wri
 
 ### Get the matching preparation tools
 
-For a 5.0.62 Space Exploration upgrade, [download the matching preparation source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/refs/tags/v5.0.62), extract it and open the extracted directory in PowerShell 7. You can use the ZIP without a GitHub account or Git. If you already use Git, the following fetches just the preparation sources:
+For a 5.0.63 Space Exploration upgrade, [download the matching preparation source ZIP](https://codeload.github.com/Julesc013/more-infinite-research/zip/refs/tags/v5.0.63), extract it and open the extracted directory in PowerShell 7. You can use the ZIP without a GitHub account or Git. If you already use Git, the following fetches just the preparation sources:
 
 ```powershell
-git clone --branch v5.0.62 --depth 1 --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
+git clone --branch v5.0.63 --depth 1 --filter=blob:none --sparse https://github.com/Julesc013/more-infinite-research.git mir-recovery
 git -C mir-recovery sparse-checkout set tools source/research source/compatibility
 Set-Location mir-recovery
 ```
@@ -351,18 +351,18 @@ The command checks the saved mod versions before reserving resources for Factori
 
 ### Upgrade a Space Exploration save in one command
 
-On Factorio 2.0.77 with Space Exploration 0.7.57, run the local command against the untouched MIR 4.7.20002 save. Choose a writable archive directory with the original saved mods and a fresh output directory. The command captures paid research under the original mod versions, verifies and saves each handoff through 5.0.20051 and 5.0.20059, then updates and cold-loads the final 5.0.20062 save twice. It uses matching intermediate ZIPs from the archive directory or downloads and verifies those two public assets. A successful `result.json` reports `upgraded` and names `successor_save`, `archive` and `startup_settings`. Use those three files with MIR 5.0.20062 and the same add-ons. Keep the original save and mod ZIPs.
+On Factorio 2.0.77 with Space Exploration 0.7.57, run the local command against the untouched MIR 4.7.20002 save. Choose a writable archive directory with the original saved mods and a fresh output directory. The command captures paid research under the original mod versions, verifies and saves each handoff through 5.0.20051 and 5.0.20059, then updates and cold-loads the final 5.0.20063 save twice. It uses matching intermediate ZIPs from the archive directory or downloads and verifies those two public assets. A successful `result.json` reports `upgraded` and names `successor_save`, `archive` and `startup_settings`. Use those three files with MIR 5.0.20063 and the same add-ons. Keep the original save and mod ZIPs.
 
-Open PowerShell 7 in the extracted source directory. Substitute your paths and the SHA-256 for `more-infinite-research_5.0.20062.zip` from the release's `SHA256SUMS.txt` in the command below.
+Open PowerShell 7 in the extracted source directory. Substitute your paths and the SHA-256 for `more-infinite-research_5.0.20063.zip` from the release's `SHA256SUMS.txt` in the command below.
 
 ```powershell
 & ./tools/Invoke-MIRLegacyPreparation.ps1 `
   -OriginalSave 'C:/path/to/original-save.zip' `
   -FactorioBin 'C:/path/to/Factorio-2.0.77/bin/x64/factorio.exe' `
   -ArchiveLibrary 'C:/path/to/original-mod-archives' `
-  -UpgradeArchive 'C:/path/to/more-infinite-research_5.0.20062.zip' `
+  -UpgradeArchive 'C:/path/to/more-infinite-research_5.0.20063.zip' `
   -UpgradeArchiveSha256 '<copy the SHA256 here>' `
-  -OutputRoot build/tmp/legacy-recovery-5062
+  -OutputRoot build/tmp/legacy-recovery-5063
 ```
 
 To resume an exact 5.0.20051 save produced by the earlier command, pass the saved `successor_save` as `-OriginalSave` and add `-PreparedRecoveryReceipt path/to/earlier-output/result.json`. Keep the matching helper at the path recorded in that receipt, keep the same other mods and choose a new output directory. The command verifies the save, helper and startup settings, then begins with the 5.0.20059 handoff. If the receipt or helper is missing, run from the untouched 4.7.20002 save. Retain the `recovery_handoffs` and stage logs if a load fails.
