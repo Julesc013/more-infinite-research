@@ -203,6 +203,15 @@ Inspect the host plan and use the existing pinned Lua runtime. The [continuation
 python -B tests/probe_native_continuation_boundaries.py --lua-runtime-dir $luaRuntime --cost-map f210
 python -B tests/probe_native_continuation_boundaries.py --lua-runtime-dir $luaRuntime --cost-map f210 --space-age
 python -B tests/probe_native_continuation_boundaries.py --lua-runtime-dir $luaRuntime --cost-map f110
+python -B tests/probe_native_continuation_boundaries.py --lua-runtime-dir $luaRuntime --cost-map f210 --compare-dump $baseDump
+python -B tests/probe_native_continuation_boundaries.py --lua-runtime-dir $luaRuntime --cost-map f210 --space-age --compare-dump $spaceDump
 ```
+
+Set `$baseDump` and `$spaceDump` to the corresponding files below. Bind the source to `v5.0.63:source` (`86a593ca302a139b604f8cfd8b7ec67928aeed3f`). Verify both the input digest and the number of matches. The comparator checks each selected identity against its actual numeric count, formula and time. It hashes those fields as a sorted JSON object keyed by technology ID. Additional non-catalogue prototypes are outside this assertion.
+
+| Factorio 2.1.23 capture | Matched | SHA-256 of observed terms |
+| --- | ---: | --- |
+| Base | 54 | `6788cab6997f4b1db90753b690d3f72ade8016a2fa147d6d9f80799fb65033cb` |
+| Space Age | 76 | `767aa108d110dc7f3a5fffbca064fdebe0c4205e7fec0b3f8fc6faf5a8ad8ca9` |
 
 The 2.1.23 captures under `/mnt/files/mir5-native/mir563-baseline-r02/{base62,space62}/write-data/script-output/data-raw-dump.json` use public 5.0.62 with MIR enabled. Their SHA-256 values are `DD9FEF933D7143142C72E7791092E81EA35336715B22D59BDDFC5BB49387F5C9` and `DDDDAAB7FF06D24A7CA974280A83FC89C2429B604C04A850F83EBE144F06D7FD`. The 5.0.63 source map matched formula and unit time by technology ID for all 54 Base and 76 Space Age catalogue rows. The additional native rows establish examples of installed terms. These are MIR-enabled captures, so they cannot establish which mod last modified a row. The lower-price early candidate is separate from the [qualified package and native trials](mir5063-maintenance.md#cost-audit). No new native gameplay or performance claim follows from the map.

@@ -7,6 +7,7 @@ as positive/opposing regressions in the existing suites when the repair lands.
 import argparse
 from copy import deepcopy
 from decimal import Decimal, ROUND_FLOOR
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -110,6 +111,28 @@ def cost_map(runtime, target_id, *, space_age=False):
             entry.update(defaults=terms(stream), predecessor_counts=[prior, last], formula=formula)
         rows[row.family] = entry
     return rows
+
+
+def compare_cost_map(families, technologies):
+    """Compare every selected ID, price representation and time against one stock dump."""
+    observed = {}
+    for row in families.values():
+        if row["kind"] == "settings only":
+            continue
+        name = row["technology"]
+        if name in observed:
+            raise ValueError(f"Duplicate selected technology {name}")
+        unit = technologies.get(name, {}).get("unit", {})
+        actual = [unit.get("count"), unit.get("count_formula"), unit.get("time")]
+        expected = [row.get("count"), row.get("formula", row.get("expected_formula")),
+                    row.get("time", row.get("expected_time", row.get("defaults", {}).get("research_time")))]
+        if actual != expected:
+            raise ValueError(f"{name} [count, formula, time] expected {expected!r}, got {actual!r}")
+        observed[name] = actual
+    if not observed:
+        raise ValueError("No selected technology to compare")
+    projection = json.dumps(observed, sort_keys=True, separators=(",", ":")).encode()
+    return {"matched": len(observed), "terms_sha256": hashlib.sha256(projection).hexdigest()}
 
 
 def price_terms(unit, level):
@@ -294,10 +317,12 @@ def main():
     parser.add_argument("--cost-map", metavar="TARGET",
                         help="List stock family declarations and setting defaults for a targets/editions.json ID")
     parser.add_argument("--space-age", action="store_true", help="Select the Space Age cost map")
+    parser.add_argument("--compare-dump", type=Path,
+                        help="Compare every selected cost-map price and time against a stock data-raw dump")
     parser.add_argument("--details", action="store_true", help="Include every refusal's first diagnostic line")
     args = parser.parse_args()
-    if args.space_age and not args.cost_map:
-        parser.error("--space-age requires --cost-map")
+    if (args.space_age or args.compare_dump) and not args.cost_map:
+        parser.error("--space-age and --compare-dump require --cost-map")
     if args.cost_map and (args.cost_dump or args.details):
         parser.error("--cost-map requires --lua-runtime-dir and cannot be combined with --cost-dump or --details")
     if args.cost_dump:
@@ -310,10 +335,17 @@ def main():
     if args.cost_map:
         try:
             families = cost_map(LuaRuntime, args.cost_map, space_age=args.space_age)
+            result = {"target": args.cost_map, "space_age": args.space_age, "scope": "stock declarations",
+                      "native_execution": False}
+            if args.compare_dump:
+                raw = args.compare_dump.read_bytes()
+                result.update(compare_cost_map(families, json.loads(raw)["technology"]),
+                              dump_sha256=hashlib.sha256(raw).hexdigest())
+            else:
+                result["families"] = families
         except ValueError as error:
             parser.error(str(error))
-        print(json.dumps({"target": args.cost_map, "space_age": args.space_age, "scope": "stock declarations",
-                          "native_execution": False, "families": families}, indent=2, sort_keys=True))
+        print(json.dumps(result, indent=2, sort_keys=True))
         return
 
     science, material = read_generator_fixture_inputs()

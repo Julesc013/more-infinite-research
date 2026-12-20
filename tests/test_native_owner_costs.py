@@ -7,7 +7,7 @@ import unittest
 
 from historical_sources import read_published_source
 from generator_world import lua_table
-from probe_native_continuation_boundaries import cost_map
+from probe_native_continuation_boundaries import compare_cost_map, cost_map
 import native_family_product_world as fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -170,6 +170,26 @@ class NativeOwnerCostTests(unittest.TestCase):
 
 
 class CostMapTests(unittest.TestCase):
+    def test_capture_compares_direct_and_native_terms_and_keeps_numeric_identity(self):
+        rows = {"d": {"kind": "direct", "technology": "d", "formula": "8000*2^(L-1)",
+                      "defaults": {"research_time": 60}},
+                "n": {"kind": "native owner", "technology": "n", "expected_formula": "1.5^L*1000",
+                      "expected_time": 60, "defaults": {"research_time": 90}},
+                "f": {"kind": "continuation", "technology": "f", "count": 675, "time": 60},
+                "unused": {"kind": "settings only"}}
+        stock = {"d": {"unit": {"count_formula": "8000*2^(L-1)", "time": 60}},
+                 "n": {"unit": {"count_formula": "1.5^L*1000", "time": 60}},
+                 "f": {"unit": {"count": 675, "time": 60}}}
+        self.assertEqual(3, compare_cost_map(rows, stock)["matched"])
+        for name, replacement in (("d", {"count_formula": "8000*2^(L-1)", "time": 30}),
+                                  ("d", {"count_formula": "1000", "time": 60}),
+                                  ("n", {"count_formula": "1.5^L*1000", "time": 90}),
+                                  ("f", {"count_formula": "675", "time": 60})):
+            with self.assertRaisesRegex(ValueError, f"^{name} "):
+                compare_cost_map(rows, {**stock, name: {"unit": replacement}})
+        with self.assertRaisesRegex(ValueError, "^d "):
+            compare_cost_map(rows, {})
+
     def test_declared_defaults_are_distinct_from_active_native_terms(self):
         base = cost_map(LuaRuntime, "f210")
         space = cost_map(LuaRuntime, "f210", space_age=True)
