@@ -26,6 +26,8 @@ The [direct-play evidence](progress.md#direct-play-regression) covers the protec
 
 The [maintenance qualification](implementation/mir5063-maintenance.md) and [stable delivery](progress.md#published-5063-maintenance-release) are complete. Preserve the failed automatic repricing trial alongside the successful unchanged-price upgrades.
 
+Compare the [research price options](implementation/research-costs.md#compare-the-rules) before changing settings. For a possible 5.0.64, prioritize clearer cost and reset guidance with unchanged existing prices. For 5.1, prove the paid-work boundary first, then trial inherited and explicitly selected curves against actual Base, Space Age and modded research. The diagnostic and plan alone require no player release.
+
 ### Post-stable work queue
 
 Use one coordinator, one reusable checkout and one admitted native lane. Select the single first slice with its exact reviewed existing source, independent expected results and representative opposing case; do not restart the foundation campaign or implement the whole minor in parallel. Diagnose a failure or change an input before replay; merge completed reviewed units through all four required checks.

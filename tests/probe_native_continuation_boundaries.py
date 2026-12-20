@@ -29,6 +29,89 @@ NUMBER = r"\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
 PUBLISHED_PRICE = re.compile(rf"({NUMBER})(?:\*({NUMBER})\^\(L-(\d+)\))?")
 
 
+def cost_map(runtime, target_id, *, space_age=False):
+    """Read nominal declarations, including dormant settings. No prototype world or player files."""
+    targets = json.loads((ROOT / "targets/editions.json").read_text())["targets"]
+    if target_id not in targets:
+        raise ValueError(f"Unknown target {target_id!r} in targets/editions.json")
+    target = targets[target_id]
+    if space_age and target["reduced"]:
+        raise ValueError("Space Age requires a modern target")
+    lua = runtime(unpack_returned_tuples=True)
+    env = lua.globals()
+    env.player_root = (ROOT / "source").as_posix()
+    env.target = lua_table(lua, dict(target, id=target_id))
+    names = ["base", "space-age", "elevated-rails", "quality"] if space_age else ["base"]
+    env.mods = lua_table(lua, {name: target["minimum_base"] for name in names})
+    lua.execute('''
+        package.path = player_root .. "/?.lua"
+        package.cpath = ""
+        package.loaded["platform.target"] = target
+        cost = require("research.cost")
+        if target.reduced then
+          local direct = require("compatibility.historical_direct").for_target(target.id)
+          values = require("research.historical_direct_settings").resolve(target.id, {})
+          continuations = require("compatibility.historical_continuations").for_target(target.id).rows
+          selected = {}
+          for _, row in ipairs(direct.emitted) do
+            selected[row.key] = {progression=1, id="recipe-prod-" .. row.key .. "-1"}
+          end
+        else
+          local modern = require("compatibility.modern_catalogue")
+          values = require("research.settings").resolve({})
+          continuations = modern.continuations(mods)
+          owners = modern.native_owners(mods)
+          build = require("research.modern").continuation
+          selected = {}
+          for _, row in ipairs(require("research.catalogue").declared()) do selected[row.family] = row end
+        end
+    ''')
+    owners = {row.family: row for row in env.owners.values()} if env.owners else {}
+    rows = {}
+
+    def terms(stream):
+        fields = ("enabled", "base_cost", "linear_increment", "growth_factor",
+                  "research_time", "max_level", "effect_percent")
+        return {field: stream[field] for field in fields}
+
+    values = env["values"]
+    streams = dict(values.streams.items())
+    if target["reduced"]:
+        streams.update(values.base_extensions.items())
+    for family, stream in streams.items():
+        selected = env.selected[family]
+        entry = {"kind": "settings only", "defaults": terms(stream)}
+        if selected and selected.progression == 1:
+            entry.update(kind="direct", first_level=selected.progression, technology=selected.id)
+            if family in owners:
+                # The three visible setting defaults do not set the inherited owner's cost.
+                expected = owners[family].expected
+                entry.update(kind="native owner", expected_formula=expected.count_formula,
+                             expected_time=expected.research_time)
+            elif not target["research_levels"]:
+                entry.update(count=stream.base_cost)
+            else:
+                formula = env.cost.cost(stream.base_cost, stream.linear_increment, stream.growth_factor)
+                entry.update(formula=f"1*({formula})" if target["reduced"] else formula)
+        rows[family] = entry
+
+    for row in env.continuations.values():
+        entry = dict(kind="continuation", first_level=row.level, technology=row.id)
+        if row.numeric:
+            entry.update(count=row.unit_count, time=row.research_time)
+        else:
+            stream = streams[row.family]
+            if target["reduced"]:
+                last, prior = row.expected_predecessor_count, row.expected_previous_count
+                formula = f"1*({env.cost.continuation(stream, row.level, last, prior)})"
+            else:
+                last, prior = row.inheritance.last_count, row.inheritance.previous_count
+                formula = env.build(row, values).unit.count_formula
+            entry.update(defaults=terms(stream), predecessor_counts=[prior, last], formula=formula)
+        rows[row.family] = entry
+    return rows
+
+
 def price_terms(unit, level):
     if "count" in unit:
         return Decimal(unit["count"]), Decimal(1)
@@ -208,14 +291,30 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--lua-runtime-dir", type=Path)
     mode.add_argument("--cost-dump", type=Path, help="Read nominal continuation prices from a native data-raw dump")
+    parser.add_argument("--cost-map", metavar="TARGET",
+                        help="List stock family declarations and setting defaults for a targets/editions.json ID")
+    parser.add_argument("--space-age", action="store_true", help="Select the Space Age cost map")
     parser.add_argument("--details", action="store_true", help="Include every refusal's first diagnostic line")
     args = parser.parse_args()
+    if args.space_age and not args.cost_map:
+        parser.error("--space-age requires --cost-map")
+    if args.cost_map and (args.cost_dump or args.details):
+        parser.error("--cost-map requires --lua-runtime-dir and cannot be combined with --cost-dump or --details")
     if args.cost_dump:
         with args.cost_dump.open(encoding="utf-8") as capture:
             print(json.dumps(list(audit_costs(json.load(capture)["technology"])), indent=2))
         return
     sys.path.insert(0, str(args.lua_runtime_dir.resolve(strict=True)))
     from lupa.lua52 import LuaRuntime
+
+    if args.cost_map:
+        try:
+            families = cost_map(LuaRuntime, args.cost_map, space_age=args.space_age)
+        except ValueError as error:
+            parser.error(str(error))
+        print(json.dumps({"target": args.cost_map, "space_age": args.space_age, "scope": "stock declarations",
+                          "native_execution": False, "families": families}, indent=2, sort_keys=True))
+        return
 
     science, material = read_generator_fixture_inputs()
     targets = json.loads((ROOT / "targets/editions.json").read_text())["targets"]

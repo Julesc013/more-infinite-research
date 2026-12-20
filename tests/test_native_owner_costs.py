@@ -7,6 +7,7 @@ import unittest
 
 from historical_sources import read_published_source
 from generator_world import lua_table
+from probe_native_continuation_boundaries import cost_map
 import native_family_product_world as fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -166,6 +167,35 @@ class NativeOwnerCostTests(unittest.TestCase):
         self.assertEqual(1, self.lua.globals().data.writes)
         private = self.lua.globals().data.raw["mod-data"]["more-infinite-research-native-adoptions"].data
         self.assertTrue(private.withheld["steel-plate-productivity"].generated)
+
+
+class CostMapTests(unittest.TestCase):
+    def test_declared_defaults_are_distinct_from_active_native_terms(self):
+        base = cost_map(LuaRuntime, "f210")
+        space = cost_map(LuaRuntime, "f210", space_age=True)
+        self.assertEqual(base["research_steel"]["formula"], "8000*2^(L-1)")
+        self.assertEqual(space["research_steel"]["expected_formula"], "1.5^L*1000")
+        self.assertEqual(space["research_steel"]["defaults"]["base_cost"], 8000)
+        self.assertNotIn("formula", space["research_steel"])
+        self.assertEqual(base["research_cargo_landing_pad_count"]["kind"], "settings only")
+        self.assertNotIn("formula", base["research_cargo_landing_pad_count"])
+        self.assertEqual(space["research_cargo_landing_pad_count"]["formula"], "1000000*10^(L-1)")
+        self.assertNotIn("research_cargo_landing_pad_count", cost_map(LuaRuntime, "f200", space_age=True))
+        for rows in (base, space):
+            self.assertEqual(rows["inserter-capacity-bonus"]["predecessor_counts"], [400, 600])
+            self.assertEqual(rows["inserter-capacity-bonus"]["formula"], "914488.340211249*3.33333^(L-8)")
+            self.assertEqual(rows["worker-robots-storage"]["first_level"], 4)
+            self.assertEqual(rows["worker-robots-storage"]["formula"], "675*1.5^(L-4)")
+
+    def test_older_numeric_setting_only_and_formula_boundaries(self):
+        fixed = cost_map(LuaRuntime, "f013")["inserter-capacity-bonus"]
+        self.assertEqual(fixed["count"], 914489)
+        self.assertNotIn("defaults", fixed)
+        self.assertNotIn("formula", fixed)
+        self.assertEqual(cost_map(LuaRuntime, "f015")["weapon-shooting-speed"]["kind"], "settings only")
+        self.assertEqual(cost_map(LuaRuntime, "f110")["worker-robots-storage"]["formula"], "1*(675*1.5^(L-4))")
+        with self.assertRaisesRegex(ValueError, "modern target"):
+            cost_map(LuaRuntime, "f110", space_age=True)
 
 
 if __name__ == "__main__":
