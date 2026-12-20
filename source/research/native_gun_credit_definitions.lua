@@ -1,5 +1,6 @@
 -- Detached native holders for the authored electric/tesla public stream.
 -- Runtime owns paid-level accounting; the Generator owns publication.
+local science_ingredients = require("research.science_ingredients")
 local M = {}
 
 local MAIN_ID = "recipe-prod-research_electric_shooting_speed-1"
@@ -81,17 +82,6 @@ local function effects(row)
   return out, count
 end
 
-local function ingredient_name(row)
-  plain(row.unit)
-  if dense_length(row.unit.ingredients) == 0 then refuse("requires authored science") end
-  local first = row.unit.ingredients[1]
-  if dense_length(first, 2) ~= 2 or type(first[1]) ~= "string" or first[1] == ""
-      or first[1]:find("\0", 1, true) or not finite_nonnegative(first[2]) or first[2] == 0 then
-    refuse("requires a valid first authored science ingredient")
-  end
-  return first[1]
-end
-
 local function holder(name, category, modifier, science, direction)
   return {
     type = "technology",
@@ -124,7 +114,10 @@ function M.technologies(full_row, selected_row)
   for category, modifier in pairs(selected) do
     if modifier ~= full[category] then refuse("selected effect differs from the authored scalar") end
   end
-  local science, out = ingredient_name(full_row), {}
+  plain(full_row.unit)
+  local science = science_ingredients.observe(full_row.unit.ingredients)
+  if not science then refuse("requires valid authored science") end
+  local out = {}
   for _, category in ipairs(CATEGORIES) do
     local row, modifier = descriptor(category), full[category]
     out[#out + 1] = holder(row.positive_id, category, modifier, science, "positive")

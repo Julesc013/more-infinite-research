@@ -265,10 +265,18 @@ class HistoricalContinuationTests(unittest.TestCase):
           rows = constructor.technologies("f017", values, raw)
           assert(by_name(rows, "research-speed-7").unit.count_formula == "1*(500)")
 
-          -- The base coefficient is L=1, so zero on an inserter stream with
-          -- its default steep growth anchors from level 7 at exponent 6.
+          rows = constructor.technologies("f017", values_for("f017", {
+            ["mir-cost-base-inserter-capacity-bonus"]={value=0},
+            ["mir-cost-growth-inserter-capacity-bonus"]={value=0},
+          }), raw)
+          assert(by_name(rows, "inserter-capacity-bonus-8").unit.count_formula
+            == "1*(900.00004921875*1.5^(L-8))")
+
+          -- The base coefficient is L=1. An explicitly retained steep growth
+          -- still anchors a zero base from level 7 at exponent 6.
           values = values_for("f017", {
             ["mir-cost-base-inserter-capacity-bonus"]={value=0},
+            ["mir-cost-growth-inserter-capacity-bonus"]={value=3.333333333333},
           })
           rows = constructor.technologies("f017", values, raw)
           assert(by_name(rows, "inserter-capacity-bonus-8").unit.count_formula

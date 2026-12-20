@@ -206,7 +206,21 @@ class NativeGunCreditDefinitionTests(unittest.TestCase):
           end
         ''')
 
-    def test_first_authored_science_is_required_without_default_or_search(self):
+    def test_holder_science_is_deterministic_without_reordering_public_terms(self):
+        self.lua.execute(r'''
+          local original=full(.17,.31)
+          local reordered=full(.17,.31)
+          local ingredients=reordered.unit.ingredients
+          ingredients[1],ingredients[2]=ingredients[2],ingredients[1]
+          local before=full(.17,.31).unit.ingredients
+          local rows=credit.technologies(original,selected(original,{true,true}))
+          local reordered_rows=credit.technologies(reordered,selected(reordered,{true,true}))
+          assert(same(rows,reordered_rows))
+          assert(same(original.unit.ingredients,before))
+          assert(same(reordered.unit.ingredients,{before[2],before[1]}))
+        ''')
+
+    def test_invalid_authored_science_is_rejected_without_default_or_search(self):
         self.lua.execute(r'''
           local cases={
             function(r) r.unit=nil end,
@@ -225,6 +239,8 @@ class NativeGunCreditDefinitionTests(unittest.TestCase):
             function(r) r.unit.ingredients[1][2]=0/0 end,
             function(r) r.unit.ingredients[1][2]="7" end,
             function(r) r.unit.ingredients[1]=setmetatable(r.unit.ingredients[1],{}) end,
+            function(r) r.unit.ingredients[2]={"authored-science",3} end,
+            function(r) r.unit.ingredients[2][2]=math.huge end,
           }
           for _,change in ipairs(cases) do
             local source=full(.17,.31);local public=selected(source,{})

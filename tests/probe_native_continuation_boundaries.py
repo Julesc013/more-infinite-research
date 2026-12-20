@@ -1,4 +1,4 @@
-"""Report native-chain host boundaries before/after the repair.
+"""Report native-chain host boundaries or audit captured continuation prices.
 
 This is a diagnostic using the existing host worlds. A successful report
 execution can contain refusals and incompatible emissions. Adopt the cases
@@ -6,8 +6,10 @@ as positive/opposing regressions in the existing suites when the repair lands.
 """
 import argparse
 from copy import deepcopy
+from decimal import Decimal, ROUND_FLOOR
 import json
 from pathlib import Path
+import re
 import sys
 
 import test_historical_continuations as historical
@@ -22,6 +24,56 @@ SCENARIOS = (
     "multi-stage", "numeric-alias", "missing-root", "after-infinite",
     "wrong-anchor", "forward-prerequisite", "short-chain", "exhausted",
 )
+UINT32_MAX = 2**32 - 1
+NUMBER = r"\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
+PUBLISHED_PRICE = re.compile(rf"({NUMBER})(?:\*({NUMBER})\^\(L-(\d+)\))?")
+
+
+def price_terms(unit, level):
+    if "count" in unit:
+        return Decimal(unit["count"]), Decimal(1)
+    formula = unit["count_formula"]
+    match = PUBLISHED_PRICE.fullmatch(formula)
+    if not match:
+        raise ValueError(f"price outside the audited fixed and zero-increment forms: {formula!r}")
+    first, growth, origin = match.groups()
+    if origin is None:
+        return Decimal(first), Decimal(1)
+    growth = Decimal(growth)
+    return Decimal(first) * growth ** (level - int(origin)), growth
+
+
+def audit_costs(technologies):
+    """Sample the published nominal continuation slots from a native prototype dump."""
+    for name, family in FAMILIES.items():
+        first_level = family[0]
+        first_name = f"{name}-{first_level}"
+        row = technologies.get(first_name)
+        if row is None or "unit" not in row:
+            yield {"technology": first_name, "observation": "no nominal continuation in this dump"}
+            continue
+        unit = row["unit"]
+        maximum = row.get("max_level", first_level)
+        cap = UINT32_MAX if maximum == "infinite" else first_level if maximum == "single" else int(maximum)
+        first, growth = price_terms(unit, first_level)
+        predecessors = []
+        for level in (first_level - 2, first_level - 1):
+            previous = technologies.get(f"{name}-{level}", {}).get("unit")
+            predecessors.append(str(price_terms(previous, level)[0]) if previous else None)
+        out_of_range = first_level if first > UINT32_MAX else None
+        if out_of_range is None and growth > 1:
+            limit = ((Decimal(UINT32_MAX) / first).ln() / growth.ln()).to_integral_value(rounding=ROUND_FLOOR)
+            out_of_range = first_level + int(limit) + 1
+        predecessor_ratio = str(Decimal(predecessors[1]) / Decimal(predecessors[0])) if all(predecessors) else None
+        yield {"technology": first_name, "predecessor_prices": predecessors, "predecessor_ratio": predecessor_ratio,
+               "first_step_ratio": str(first / Decimal(predecessors[-1])) if predecessors[-1] else None,
+               "price_expression": unit.get("count_formula", unit.get("count")),
+               "prices_before_native_rounding": {level: str(first * growth ** (level - first_level))
+                   for level in (first_level, first_level + 1, first_level + 5, first_level + 10) if level <= cap},
+               "cumulative_first_eleven_units": str(sum(first * growth ** offset
+                   for offset in range(min(11, cap - first_level + 1)))),
+               "first_price_above_uint32": out_of_range if out_of_range and out_of_range <= cap else None,
+               "seconds_per_unit": unit["time"], "science_per_unit": unit["ingredients"], "effects": row["effects"]}
 
 
 def input_rows(family, target, scenario):
@@ -153,9 +205,15 @@ def probe(runtime, target_id, target, family, scenario, science, material):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--lua-runtime-dir", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--lua-runtime-dir", type=Path)
+    mode.add_argument("--cost-dump", type=Path, help="Read nominal continuation prices from a native data-raw dump")
     parser.add_argument("--details", action="store_true", help="Include every refusal's first diagnostic line")
     args = parser.parse_args()
+    if args.cost_dump:
+        with args.cost_dump.open(encoding="utf-8") as capture:
+            print(json.dumps(list(audit_costs(json.load(capture)["technology"])), indent=2))
+        return
     sys.path.insert(0, str(args.lua_runtime_dir.resolve(strict=True)))
     from lupa.lua52 import LuaRuntime
 

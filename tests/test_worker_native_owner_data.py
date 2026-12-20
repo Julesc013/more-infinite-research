@@ -135,13 +135,14 @@ class WorkerNativeOwnerDataTests(unittest.TestCase):
                   end
                 ''')
 
-    def test_head_debit_is_negative_infinite_four_with_exact_first_source_science(self):
+    def test_head_debit_is_negative_infinite_four_with_order_independent_source_science(self):
         for target in ("f200", "f210"):
             with self.subTest(target=target):
                 self.stage(target).execute(r'''
                   for _,modifier in ipairs({0,1,2})do
                     local source=authored();source.effects[1].modifier=modifier
-                    source.unit.ingredients[1]={"logistic-science-pack",3};local before=deep(source)
+                    source.unit.ingredients={{"production-science-pack",3},{"logistic-science-pack",2}}
+                    local before=deep(source)
                     local expected=deep(source)
                     expected.name="mir-worker-storage-head-4";expected.level=4;expected.max_level="infinite"
                     expected.hidden,expected.enabled,expected.visible_when_disabled=true,false,false
@@ -150,8 +151,14 @@ class WorkerNativeOwnerDataTests(unittest.TestCase):
                     expected.ignore_tech_cost_multiplier=true
                     local gate=owner.head_debit(source);same(gate,expected);same(source,before)
                     assert(gate.level==4 and gate.max_level=="infinite" and gate.effects[1].modifier==-modifier)
+                    local reversed=deep(source)
+                    local ingredients=reversed.unit.ingredients
+                    ingredients[1],ingredients[2]=ingredients[2],ingredients[1]
+                    same(owner.head_debit(reversed),expected)
                     gate.unit.ingredients[1][1]="changed";gate.effects[1].modifier=99
                     same(source,before)
+                    reversed.unit.ingredients[2][1]="logistic-science-pack"
+                    assert(not pcall(owner.head_debit,reversed))
                   end
                 ''')
 
@@ -541,7 +548,10 @@ class WorkerNativeOwnerDataTests(unittest.TestCase):
                         assert(tail.unit.ingredients[i][1]==v[1] and tail.unit.ingredients[i][2]==v[2])
                       end
                       assert(gate.unit.count==1 and gate.unit.time==1 and #gate.unit.ingredients==1)
-                      assert(gate.unit.ingredients[1][1]==public.unit.ingredients[1][1])
+                      local names={}
+                      for _,item in ipairs(public.unit.ingredients) do names[#names+1]=item[1] end
+                      table.sort(names)
+                      assert(gate.unit.ingredients[1][1]==names[1] and gate.unit.ingredients[1][2]==1)
                       assert(next(gate.prerequisites)==nil)
                     ''')
 

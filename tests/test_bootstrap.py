@@ -286,6 +286,148 @@ class BootstrapTests(unittest.TestCase):
           assert(next(gun_credit_calls)==nil and package.loaded["runtime.native_gun_credits"]==nil)
         ''')
 
+    def test_synchronous_gun_reset_holds_only_its_scope_and_reopens_verified_work(self):
+        self.lua.execute('''
+          install_modules(false,false,false,true)
+          install_runtime(nil,{["space-age"]="2.0.0"})
+          load_control()
+          local outcome=require("runtime.migration_outcome")
+          local credit=require("runtime.native_gun_credits")
+          local lifecycle=require("runtime.lifecycle")
+          local apply_caps=lifecycle.on_configuration_changed
+          local scope="research_electric_shooting_speed"
+          local reset_count, apply_count, preflights=0,0,0
+          local repaired=false
+          local gun_force={index=2}
+          local event={force=gun_force}
+          local function expected_refusal()
+            outcome.defer("gun-credit-unresolved","Unverified known gun holder shape.",2,scope)
+          end
+          local function reset()
+            handlers.events[defines.events.on_technology_effects_reset](event)
+          end
+          credit.on_technology_effects_reset=function(received)
+            assert(received==event);reset_count=reset_count+1
+            if not repaired then
+              local issue=outcome.read(expected_refusal)
+              return false,issue
+            end
+          end
+          credit.preflight=function(_,fresh,selected_force,held)
+            assert(not fresh and selected_force==nil and held==true)
+            preflights=preflights+1
+            if not repaired then expected_refusal() end
+            return {gun_force}
+          end
+          credit.on_configuration_changed=function(_,plans)
+            assert(plans[1]==gun_force)
+            apply_count=apply_count+1
+            reset()  -- Another mod's synchronous notification during application.
+          end
+          lifecycle.on_configuration_changed=function(event,plan)
+            apply_caps(event,plan)
+            assert(storage.mir_migration_report.holds.guns)
+          end
+          GUN_PENDING=true
+          handlers.load()
+          assert(handlers.events[defines.events.on_research_finished])
+          reset()
+          local held=storage.mir_migration_report
+          assert(reset_count==1 and held.holds.guns and held.entries[1].force_index==2)
+          assert(not held.holds.worker and not held.holds.recipes and not held.holds.caps)
+          assert(lifecycle_calls.effects_reset==event and scripted_calls.effects_reset==event)
+          assert(handlers.events[defines.events.on_research_finished]==nil)
+          reset(); handlers.configuration({mod_changes={}})
+          assert(reset_count==1 and apply_count==0 and preflights==1)
+          assert(storage.mir_migration_report==held)
+          repaired=true
+          handlers.configuration({mod_changes={}})
+          assert(reset_count==1 and apply_count==1 and preflights==2)
+          assert(storage.mir_migration_report==nil and handlers.events[defines.events.on_research_finished])
+          reset();assert(reset_count==2)
+          handlers.load()
+          assert(storage.mir_migration_report==nil and handlers.events[defines.events.on_research_finished])
+          assert(next(handlers.nth)==nil and handlers.events[defines.events.on_tick]==nil)
+        ''')
+
+    def test_base_after_space_age_clears_only_an_uninvested_gun_hold(self):
+        for evidence in ("absent-ledger", "empty-ledger", "detached-credit", "incomplete-holders", "public-work",
+                         "public-paid-level"):
+            with self.subTest(evidence=evidence):
+                self.setUp()
+                self.lua.globals().gun_evidence = evidence
+                self.lua.execute('''
+                  install_modules(false,false,false,true)
+                  package.preload["runtime.native_gun_credits"]=nil
+                  install_runtime(nil,{base="2.1.23"})
+                  local lifecycle=require("runtime.lifecycle")
+                  local original=lifecycle.preflight
+                  local observe_caps,caps_reopened
+                  lifecycle.set_migration_protection=function(observe) observe_caps=observe end
+                  lifecycle.preflight=function(changed,excluded,held_forces)
+                    local restriction=observe_caps(player.force)
+                    local family="research_electric_shooting_speed"
+                    caps_reopened=not (restriction==true or restriction and restriction[family]
+                      or excluded==true or excluded and excluded[family])
+                    return original(changed,excluded,held_forces)
+                  end
+                  package.preload["runtime.lifecycle"]=function() return lifecycle end
+                  load_control()
+                  local gun="recipe-prod-research_electric_shooting_speed-1"
+                  player.force.index=1
+                  player.force.research_queue={}
+                  local technology={name=gun,level=1,researched=false,saved_progress=0}
+                  player.force.technologies[gun]=technology
+                  game.forces={player.force}
+                  prototypes.technology=prototypes.technology or {}
+                  if gun_evidence=="empty-ledger" then
+                    storage.mir_native_gun_credits={schema=1,forces={}}
+                  elseif gun_evidence=="detached-credit" then
+                    local mask={electric=false,tesla=false}
+                    storage.mir_native_gun_credits={schema=1,forces={[42]={pending=0,completed=1,
+                      included=mask,payable=mask,positive={electric=1,tesla=0},negative={electric=0,tesla=0}}}}
+                  elseif gun_evidence=="incomplete-holders" then
+                    prototypes.technology["mir-native-credit-research_electric_shooting_speed-electric-positive"]={}
+                  elseif gun_evidence=="public-work" then technology.saved_progress=.25
+                  elseif gun_evidence=="public-paid-level" then technology.level=2 end
+                  local ledger=storage.mir_native_gun_credits
+                  local report=require("runtime.migration_report")
+                  report.record({{code="gun-credit-unresolved",message="Earlier credit check",
+                    scope="guns",disposition="held"}}, {guns=true})
+                  assert(package.loaded["runtime.native_gun_credits"]==nil)
+                  local runtime_require=require
+                  local test_target=require("platform.target")
+                  require=function(name)
+                    assert(name=="platform.target", "Late module load "..name)
+                    return test_target  -- The host's worker-fact observer uses this target.
+                  end
+                  handlers.configuration({mod_changes={["space-age"]={old_version="2.1.23"}}})
+                  require=runtime_require
+                  local safe=gun_evidence=="absent-ledger" or gun_evidence=="empty-ledger"
+                  assert(report.is_held("guns")==not safe and caps_reopened==safe)
+                  assert(package.loaded["runtime.native_gun_credits"]==nil)
+                  assert(storage.mir_native_gun_credits==ledger and next(gun_credit_calls)==nil)
+                  assert(technology.level==(gun_evidence=="public-paid-level" and 2 or 1))
+                  assert(technology.saved_progress==(gun_evidence=="public-work" and .25 or 0))
+                  assert(handlers.events[defines.events.on_tick]==nil and next(handlers.nth)==nil)
+                ''')
+
+    def test_data_stage_continuation_omissions_are_reported_without_holding_other_research(self):
+        self.lua.execute('''
+          install_modules(false,false,false,false);install_runtime()
+          local catalogue=require("runtime.catalogue")
+          catalogue.native_continuation_withheld=function()return {
+            ["worker-robots-storage"]="missing-stage",["braking-force"]="foreign-effect"}
+          end
+          load_control();handlers.init()
+          local report=storage.mir_migration_report
+          assert(report.warning and next(report.holds)==nil and #report.entries==2)
+          assert(report.entries[1].family=="braking-force" and report.entries[1].detail=="foreign-effect")
+          assert(report.entries[2].family=="worker-robots-storage" and report.entries[2].disposition=="observed")
+          handlers.configuration({mod_changes={}})
+          assert(storage.mir_migration_report==report and library_calls.configuration)
+        ''')
+
     def test_control_composes_lifecycle_library_api_legacy_interface_and_command(self):
         self.lua.execute('''
           install_modules(true); install_runtime()

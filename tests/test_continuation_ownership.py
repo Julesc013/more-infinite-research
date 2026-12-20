@@ -164,6 +164,21 @@ class ContinuationOwnershipTests(unittest.TestCase):
           live["weapon-shooting-speed-8"].prerequisites={}
           ok,message=pcall(parse)
           assert(not ok and tostring(message):find("predecessor changed",1,true))
+          live["weapon-shooting-speed-8"].prerequisites[seven.name] = {name=seven.name}
+
+          -- An explicitly omitted family has neither runtime ownership nor
+          -- migration authority. Its explanation crosses the same transport.
+          local reason = "research-speed-6: no lab accepts this science vector"
+          marker.data.continuations["research-speed"] = reason
+          live["research-speed-7"],creator["research-speed-7"]=nil,nil
+          local with_omission = parse()
+          local after = ids(with_omission.declared())
+          assert(after["weapon-shooting-speed-8"] and not after["research-speed-7"])
+          assert(with_omission.native_continuation_routes()["research-speed"] == nil)
+          assert(with_omission.native_continuation_withheld()["research-speed"] == reason)
+          marker.data.continuations["research-speed"] = ""
+          ok,message=pcall(parse)
+          assert(not ok and tostring(message):find("invalid omission reason",1,true))
         ''')
 
     def callback_world(self, target_id="f210"):

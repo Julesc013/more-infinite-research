@@ -6,6 +6,7 @@
 -- This holder restores only completed old combined levels, with no ledger,
 -- recipe scan, research callback, tick work, or public-row mutation.
 local definitions = require("research.legacy_cannon_credit_definitions")
+local science_ingredients = require("research.science_ingredients")
 local platform_target = require("platform.target")
 local migration_outcome = require("runtime.migration_outcome")
 
@@ -68,21 +69,6 @@ local function completed(technology)
   return technology.level - 1 + (technology.researched and 1 or 0)
 end
 
-local function selected_public_science(ingredients)
-  if type(ingredients) ~= "table" or #ingredients < 1 then return nil end
-  local selected = nil
-  for index = 1, #ingredients do
-    local ingredient = ingredients[index]
-    local name, amount = type(ingredient) == "table" and ingredient.name or nil,
-      type(ingredient) == "table" and ingredient.amount or nil
-    if type(name) ~= "string" or name == "" or not finite_nonnegative(amount) or amount <= 0 then
-      return nil
-    end
-    if selected == nil or name < selected then selected = name end
-  end
-  return selected
-end
-
 local function public_rocket(technology)
   local prototype = technology and technology.prototype
   local effects = prototype and prototype.effects
@@ -99,15 +85,9 @@ local function public_rocket(technology)
     return nil
   end
   local count = completed(technology)
-  local science = selected_public_science(technology.research_unit_ingredients)
+  local science = science_ingredients.observe(technology.research_unit_ingredients, true)
   if count == nil or science == nil then return nil end
   return count, effect.modifier, science
-end
-
-local function one_selected_public_science(ingredients, science)
-  if type(ingredients) ~= "table" or #ingredients ~= 1 then return false end
-  local item = ingredients[1]
-  return type(item) == "table" and item.name == science and item.amount == 1
 end
 
 local function exact_holder_shape(technology, scalar, science)
@@ -120,7 +100,7 @@ local function exact_holder_shape(technology, scalar, science)
       or type(effects) ~= "table" or #effects ~= 1
       -- The authored unit.time is one second; LuaTechnology exposes 60 ticks.
       or technology.research_unit_count ~= 1 or technology.research_unit_energy ~= 60
-      or not one_selected_public_science(technology.research_unit_ingredients, science)
+      or science_ingredients.private_pack(technology.research_unit_ingredients) ~= science
       or type(technology.enabled) ~= "boolean" or type(technology.visible_when_disabled) ~= "boolean" then
     return false
   end

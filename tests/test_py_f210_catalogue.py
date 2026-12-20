@@ -88,7 +88,6 @@ class PyF210CatalogueTests(unittest.TestCase):
         for forbidden in ("function", "require(", "data.raw", "active_mods", "sha256", "pairs(", "ipairs("):
             self.assertNotIn(forbidden, source)
         self.assertEqual(set(self.delta), {
-            "continuation_native_facts",
             "breeding_required_target_additions",
             "exact_product_targets",
             "retained_disabled_identities",
@@ -96,34 +95,20 @@ class PyF210CatalogueTests(unittest.TestCase):
             "py_productivity",
         })
 
-    def test_f210_continuation_native_facts_and_research_speed_presentation(self):
-        expected_ids = self.facts["continuation_ids"]
-        self.assertEqual(set(self.delta["continuation_native_facts"]), set(expected_ids))
-        for key, technology_id in expected_ids.items():
-            delta = self.delta["continuation_native_facts"][key]
-            native = self.q001["upstream_continuations"][key]
-            published = self.q001["published_continuations"][key]
-            self.assertEqual(delta["id"], technology_id)
-            self.assertEqual(delta["previous"]["name"], native["previous"]["name"])
-            self.assertEqual(delta["previous"]["count"], native["previous"]["unit"]["count"])
-            self.assertEqual(delta["predecessor"]["name"], native["predecessor"]["name"])
-            self.assertEqual(delta["predecessor"]["count"], native["predecessor"]["unit"]["count"])
-            self.assertEqual(delta["predecessor"]["time"], native["predecessor"]["unit"]["time"])
-            self.assertEqual(delta["predecessor"]["ingredients"], native["predecessor"]["unit"]["ingredients"])
-            self.assertEqual(delta["predecessor"]["prerequisites"], native["predecessor"]["prerequisites"])
-            self.assertEqual(delta["predecessor"]["effects"], native["predecessor"]["effects"])
-            self.assertEqual(delta["inheritance"], {
-                "last_count": native["predecessor"]["unit"]["count"],
-                "previous_count": native["previous"]["unit"]["count"],
-                "research_time": native["predecessor"]["unit"]["time"],
-            })
-            self.assertEqual(delta["order"], published["order"])
-        presentation = self.delta["continuation_native_facts"]["research_speed"]["presentation"]
-        published = self.q001["published_continuations"]["research_speed"]
-        self.assertEqual(presentation["icon_size"], published["icon_size"])
-        self.assertEqual(presentation["icons"], published["icons"])
-        self.assertEqual(len(presentation["icons"]), 3)
-        self.assertEqual(presentation["icons"][1]["scale"], 0.7)
+    def test_historical_continuation_evidence_remains_available_as_a_fixture(self):
+        captured = self.q001["upstream_continuations"]
+        expected = {
+            "braking_force": (3300, 3600), "inserter_capacity_bonus": (1600, 3300),
+            "laser_shooting_speed": (3600, 3600), "research_speed": (1200, 3300),
+            "weapon_shooting_speed": (700, 3300), "worker_robots_storage": (1200, 3300),
+        }
+        self.assertEqual(expected, {
+            key: (row["previous"]["unit"]["count"], row["predecessor"]["unit"]["count"])
+            for key, row in captured.items()
+        })
+        icons = self.q001["published_continuations"]["research_speed"]["icons"]
+        self.assertEqual(3, len(icons))
+        self.assertEqual(0.7, icons[1]["scale"])
 
     def test_breeding_lithium_and_disabled_battery_are_exact_and_separate(self):
         f200_targets = _plain(self.f200["required_targets"]())["research_breeding"]

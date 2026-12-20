@@ -118,6 +118,7 @@ local repair_config = {enabled = effective.passive_repair_enabled == true}
 -- The Space Age lifecycle body is absent from base-only control stages.
 local scripted_effects, native_gun_credits
 local active_mods = script and script.active_mods or mods or {}
+local gun_credit_state = target.recipe_productivity and require("runtime.native_gun_credit_state")
 local se_system_force = target.id == "f200" and active_mods["space-exploration"] == "0.7.57"
   and require("runtime.space_exploration_system_force")
 if type(active_mods) == "table" and active_mods["space-age"] ~= nil then
@@ -442,29 +443,6 @@ local function add_command()
   end
 end
 
-local function on_init()
-  local native_credit_plan = native_credits and native_credits.preflight_family_transition(nil, true)
-  local cap_plan = lifecycle.preflight(false)
-  if continuation_history then continuation_history.on_init(native_continuation_routes, native_continuation_creators) end
-  if worker_robot_storage then
-    local route = worker_storage_route()
-    worker_robot_storage.on_init(route, WORKER_EXTERNAL)
-    worker_robot_storage.default_owner_on_init(route, WORKER_DEFAULT_SPLIT, WORKER_EXTERNAL)
-  end
-  if finite_research_speed then finite_research_speed.on_init(finite_research_speed_provider()) end
-  initialize_imersite()
-  lifecycle.on_init(cap_plan)
-  if native_credits then native_credits.on_init(native_credit_plan) end
-  if native_gun_credits then native_gun_credits.on_init() end
-  if competing_productivity then competing_productivity.on_init() end
-  if scripted_effects then scripted_effects.on_init() end
-  library.on_init()
-  reconcile_repair()
-  reconcile_translations()
-  if se_system_force then se_system_force.observe() end
-  if diagnostics then diagnostics.startup("MIR initialization") end
-end
-
 -- The provider can be removed between saves. No native EPR technology can be
 -- trusted after that change, so discard only this exact private schema rather
 -- than carrying an old disablement right into a later provider re-addition.
@@ -482,10 +460,12 @@ end
 local configuration_migration
 local load_holds = {}
 local load_notices = {}
+local GUN_FAMILY = "research_electric_shooting_speed"
 
 local function migration_held(scope)
-  return (configuration_migration and configuration_migration.holds[scope]) or load_holds[scope]
-    or migration_report.is_held(scope)
+  local held = configuration_migration and configuration_migration.holds[scope]
+  if held ~= nil then return held end
+  return load_holds[scope] or migration_report.is_held(scope)
 end
 
 local function recipe_queue_held(index)
@@ -513,7 +493,7 @@ local function cap_migration_protection(force)
   if speed then excluded["research-speed"] = true end
   if weapon then excluded["weapon-shooting-speed"] = true end
   if braking then excluded["braking-force"] = true end
-  if gun then excluded.research_electric_shooting_speed = true end
+  if gun then excluded[GUN_FAMILY] = true end
   if held_imersite then excluded[imersite_contract.stream] = true end
   return excluded
 end
@@ -524,12 +504,82 @@ local function add_migration_notice(entries, issue, family, disposition)
     scope=issue.scope}
 end
 
+local function report_withheld_continuations(entries)
+  local withheld = catalogue.native_continuation_withheld and catalogue.native_continuation_withheld()
+  if not withheld then return end
+  local families = {}
+  for family in pairs(withheld) do families[#families + 1] = family end
+  table.sort(families)
+  for _, family in ipairs(families) do
+    add_migration_notice(entries, {code="native-continuation-withheld", detail=withheld[family],
+      message="MIR skipped an additional continuation and retained the existing native research. If a previously offered continuation disappeared, saved work can differ."},
+      family, "observed")
+  end
+end
+
+local function gun_hold(entries, holds, issue, event)
+  add_migration_notice(entries, issue, GUN_FAMILY, "held")
+  local entry = entries[#entries]
+  local force = event and (event.force or event.destination or event.research and event.research.force)
+  entry.scope, entry.force_index = "guns", entry.force_index or force and force.index
+  holds.guns = true
+end
+
+local function gun_event(callback, event)
+  if not native_gun_credits or configuration_migration or migration_held("guns") then return end
+  local changed, issue = native_gun_credits[callback](event)
+  if issue then
+    local entries, holds = {}, {}
+    gun_hold(entries, holds, issue, event)
+    migration_report.record(entries, holds)
+  end
+  if changed or issue then bind_runtime_events(library_events_scheduled) end
+end
+
+local function on_init()
+  local entries, holds = {}, {}
+  report_withheld_continuations(entries)
+  local native_credit_plan = native_credits and native_credits.preflight_family_transition(nil, true)
+  local gun_plan = native_gun_credits and migration_outcome.read(native_gun_credits.preflight, nil, true)
+  if migration_outcome.is_deferred(gun_plan) then gun_hold(entries, holds, gun_plan); gun_plan = nil end
+  configuration_migration = {holds=holds}
+  local cap_plan = lifecycle.preflight(false)
+  if continuation_history then continuation_history.on_init(native_continuation_routes, native_continuation_creators) end
+  if worker_robot_storage then
+    local route = worker_storage_route()
+    worker_robot_storage.on_init(route, WORKER_EXTERNAL)
+    worker_robot_storage.default_owner_on_init(route, WORKER_DEFAULT_SPLIT, WORKER_EXTERNAL)
+  end
+  if finite_research_speed then finite_research_speed.on_init(finite_research_speed_provider()) end
+  initialize_imersite()
+  if gun_plan then
+    local _, issue = native_gun_credits.on_init(gun_plan)
+    if issue then
+      gun_hold(entries, holds, issue)
+      cap_plan = lifecycle.preflight(false)
+    end
+  end
+  lifecycle.on_init(cap_plan)
+  if native_credits then native_credits.on_init(native_credit_plan) end
+  if competing_productivity then competing_productivity.on_init() end
+  if scripted_effects then scripted_effects.on_init() end
+  library.on_init()
+  reconcile_repair()
+  reconcile_translations()
+  if se_system_force then se_system_force.observe() end
+  if diagnostics then diagnostics.startup("MIR initialization") end
+  migration_report.record(entries, holds)
+  configuration_migration = nil
+  if native_gun_credits or #entries > 0 then bind_runtime_events(library_events_scheduled) end
+end
+
 local function provider_added_or_removed(change)
   return type(change) == "table" and (change.old_version ~= nil) ~= (change.new_version ~= nil)
 end
 
 local function on_configuration_changed(event)
   local entries, holds, excluded = load_notices, {}, {}
+  report_withheld_continuations(entries)
   local function hold(scope, issue, family)
     holds[scope] = true
     if family then excluded[family] = true end
@@ -659,8 +709,17 @@ local function on_configuration_changed(event)
   end
   local module_credit_plan = legacy_module_credits and preflight("modules", nil, legacy_module_credits.preflight, event)
   local cannon_credit_plan = legacy_cannon_credits and preflight("cannons", nil, legacy_cannon_credits.preflight, event)
-  local gun_credit_plan = native_gun_credits and preflight("guns", "research_electric_shooting_speed",
-    native_gun_credits.preflight, event)
+  local gun_was_held = migration_held("guns")
+  local gun_credit_plan = native_gun_credits and migration_outcome.read(native_gun_credits.preflight,
+    event, false, nil, gun_was_held)
+  if migration_outcome.is_deferred(gun_credit_plan) then
+    gun_hold(entries, holds, gun_credit_plan)
+    gun_credit_plan = nil
+  elseif gun_was_held and gun_credit_plan and #gun_credit_plan > 0 then
+    -- Re-admit current operation only when the bounded credit plan established
+    -- all its historical allowances. Missing holders alone prove no repair.
+    holds.guns = false
+  end
   local competing_plan
   if competing_productivity and competing_productivity.preflight and not holds.competing then
     competing_plan = preflight("competing", nil, competing_productivity.preflight,
@@ -670,11 +729,15 @@ local function on_configuration_changed(event)
   if imersite and not holds.recipes then
     imersite_plan = preflight("imersite", imersite_contract.stream, preflight_imersite, held_queues)
   end
-  local cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues)
+  if holds.guns then excluded[GUN_FAMILY] = true end
   configuration_migration = {holds=holds, families=excluded, queues=held_queues}
+  local cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues)
   if holds.worker then
     if not worker_robot_storage.is_deferred() then
       local aliases = worker_robot_storage.defer_configuration(worker_baseline)
+      if worker_baseline and not holds.caps then
+        cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues)
+      end
       if aliases > 0 then
         add_migration_notice(entries, {code="worker-unused-alias-retired",
           message="MIR removed an unused duplicate cargo research option. The public cargo research remains available."},
@@ -702,6 +765,28 @@ local function on_configuration_changed(event)
   if holds["finite-speed"] then finite_research_speed.defer_configuration()
   elseif finite_research_speed then finite_research_speed.apply(finite_speed_plan) end
   if not holds.imersite and not holds.recipes then reconcile_imersite(nil, imersite_plan) end
+  if gun_credit_plan and not migration_held("guns") then
+    local _, issue = native_gun_credits.on_configuration_changed(event, gun_credit_plan)
+    if issue then
+      gun_hold(entries, holds, issue)
+      excluded[GUN_FAMILY] = true
+      if not holds.caps then cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues) end
+    end
+  end
+  if gun_was_held and holds.guns == nil and gun_credit_state then
+    -- Removing Space Age can leave the ordinary public technology with no
+    -- holder set. Re-admit current caps only when there are no credit rights.
+    if migration_outcome.read(gun_credit_state.can_release_absent_hold) == true then
+      holds.guns = false
+      if not holds.caps then cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues) end
+    end
+  end
+  if holds.guns == false then
+    load_holds.guns = nil
+    for index = #entries, 1, -1 do
+      if entries[index].scope == "guns" then table.remove(entries, index) end
+    end
+  end
   if not holds.caps then lifecycle.on_configuration_changed(event, cap_plan) end
   if native_credits and not holds.recipes then native_credits.on_configuration_changed(event, family_credit_plan) end
   if not holds.competing and competing_productivity then
@@ -727,7 +812,6 @@ local function on_configuration_changed(event)
   end
   if legacy_module_credits and not holds.modules then legacy_module_credits.apply(module_credit_plan) end
   if legacy_cannon_credits and not holds.cannons then legacy_cannon_credits.apply(cannon_credit_plan) end
-  if native_gun_credits and not holds.guns then native_gun_credits.on_configuration_changed(event, gun_credit_plan) end
   library.on_configuration_changed(event)
   reconcile_repair()
   reconcile_translations()
@@ -749,7 +833,7 @@ local function on_configuration_changed(event)
   migration_report.record(entries, holds)
   load_notices = {}
   configuration_migration = nil
-  if #entries > 0 then bind_runtime_events(library_events_scheduled) end
+  if native_gun_credits or #entries > 0 then bind_runtime_events(library_events_scheduled) end
 end
 
 local function on_load()
@@ -847,6 +931,7 @@ end
 
 local function on_research_finished(event)
   if not (event and event.research) or event.research.valid == false then return end
+  gun_event("on_research_finished", event)
   local worker_default_changed, worker_default_settled = false, false
   if worker_robot_storage then
     worker_default_changed, worker_default_settled =
@@ -859,7 +944,6 @@ local function on_research_finished(event)
     if rebind then bind_runtime_events(library_events_scheduled) end
     restored_recipe = restored
   end
-  if native_gun_credits and not migration_held("guns") and native_gun_credits.on_research_finished(event) then bind_runtime_events(library_events_scheduled) end
   if (lifecycle.caps_active() or competing_retirements_active(event.research.name)) and not worker_storage_mutating(event) then
     lifecycle.on_research_finished(event)
     if restored_recipe then lifecycle.on_research_finished({research=restored_recipe}) end
@@ -884,26 +968,27 @@ end
 
 local function on_technology_effects_reset(event)
   local native_credit_plan = native_credits and not migration_held("recipes") and native_credits.preflight_technology_effects_reset(event)
+  gun_event("on_technology_effects_reset", event)
   if not worker_storage_mutating(event) then lifecycle.on_technology_effects_reset(event) end
   if native_credits and not migration_held("recipes") then native_credits.on_technology_effects_reset(event, native_credit_plan) end
   if competing_productivity and not migration_held("competing") then competing_productivity.on_technology_effects_reset(event) end
   if scripted_effects then scripted_effects.on_technology_effects_reset(event) end
   if legacy_module_credits and not migration_held("modules") then legacy_module_credits.on_technology_effects_reset(event) end
   if legacy_cannon_credits and not migration_held("cannons") then legacy_cannon_credits.on_technology_effects_reset(event) end
-  if native_gun_credits and not migration_held("guns") then native_gun_credits.on_technology_effects_reset(event) end
   request_library_refresh(event)
 end
 
 local function on_research_started(event)
   if not (event and event.research) or event.research.valid == false then return end
   if worker_robot_storage and worker_robot_storage.on_research_event(event) then bind_runtime_events(library_events_scheduled) end
-  if native_gun_credits and not migration_held("guns") then native_gun_credits.on_research_queue_event(event) end
+  gun_event("on_research_queue_event", event)
   if lifecycle.caps_active() and not worker_storage_mutating(event) then lifecycle.on_research_started(event) end
   if competing_productivity and not migration_held("competing") then competing_productivity.on_research_started(event) end
   request_library_refresh(event)
 end
 
 local function on_research_cancelled(event)
+  gun_event("on_research_cancelled", event)
   if worker_robot_storage and worker_robot_storage.on_research_event(event) then bind_runtime_events(library_events_scheduled) end
   local restored_recipe
   if native_credits and not migration_held("recipes") then
@@ -911,7 +996,6 @@ local function on_research_cancelled(event)
     if rebind then bind_runtime_events(library_events_scheduled) end
     restored_recipe = restored
   end
-  if native_gun_credits and not migration_held("guns") and native_gun_credits.on_research_cancelled(event) then bind_runtime_events(library_events_scheduled) end
   if (lifecycle.caps_active() or competing_retirements_active()) and not worker_storage_mutating(event) then
     lifecycle.on_research_cancelled(event)
     if restored_recipe then lifecycle.on_research_cancelled({research=restored_recipe}) end
@@ -938,6 +1022,7 @@ end
 
 local function on_force_created(event)
   local native_credit_plan = native_credits and not migration_held("recipes") and native_credits.preflight_force_created(event)
+  gun_event("on_force_created", event)
   if worker_robot_storage then
     worker_robot_storage.on_force_created(event)
     worker_robot_storage.default_owner_on_force_created(event)
@@ -946,7 +1031,6 @@ local function on_force_created(event)
     initialize_imersite(event.force)
   end
   if native_credits and not migration_held("recipes") then native_credits.on_force_created(event, native_credit_plan) end
-  if native_gun_credits and not migration_held("guns") then native_gun_credits.on_force_created(event) end
   -- Authored prototype disablement may retain restoration rights even when
   -- all caps are unlimited. Clear those rights at existing force boundaries.
   lifecycle.on_force_created(event)
@@ -958,6 +1042,7 @@ end
 
 local function on_force_reset(event)
   local native_credit_plan = native_credits and not migration_held("recipes") and native_credits.preflight_force_reset(event)
+  gun_event("on_force_reset", event)
   if worker_robot_storage then
     worker_robot_storage.on_force_reset(event)
     worker_robot_storage.default_owner_on_force_reset(event)
@@ -966,7 +1051,6 @@ local function on_force_reset(event)
     initialize_imersite(event.force)
   end
   if native_credits and not migration_held("recipes") then native_credits.on_force_reset(event, native_credit_plan) end
-  if native_gun_credits and not migration_held("guns") then native_gun_credits.on_force_reset(event) end
   lifecycle.on_force_reset(event)
   if competing_productivity and not migration_held("competing") then competing_productivity.on_force_reset(event) end
   if scripted_effects then scripted_effects.on_force_reset(event) end
@@ -989,6 +1073,7 @@ end
 
 local function on_forces_merged(event)
   local native_credit_plan = native_credits and not migration_held("recipes") and native_credits.preflight_forces_merged(event)
+  gun_event("on_forces_merged", event)
   local worker_merge_unqualified = false
   if worker_robot_storage then
     worker_robot_storage.on_forces_merged(event)
@@ -1010,7 +1095,6 @@ local function on_forces_merged(event)
     reconcile_imersite(event.destination)
   end
   lifecycle.on_forces_merged(event, worker_merge_unqualified and "worker-robots-storage" or nil)
-  if native_gun_credits and not migration_held("guns") then native_gun_credits.on_forces_merged(event) end
   if competing_productivity and not migration_held("competing") then competing_productivity.on_forces_merged(event) end
   if scripted_effects then scripted_effects.on_forces_merged(event) end
   if legacy_module_credits and not migration_held("modules") and event and event.destination then
@@ -1026,7 +1110,7 @@ end
 local function on_research_queued(event)
   if not (event and event.research) or event.research.valid == false then return end
   if worker_robot_storage and worker_robot_storage.on_research_event(event) then bind_runtime_events(library_events_scheduled) end
-  if native_gun_credits and not migration_held("guns") then native_gun_credits.on_research_queue_event(event) end
+  gun_event("on_research_queue_event", event)
   if DISCOVERY_TREE then
     if lifecycle.caps_active() and not worker_storage_mutating(event) then lifecycle.on_discovery_tree_queue_changed(event) end
     if competing_productivity and not migration_held("competing") and competing_productivity.active() then competing_productivity.on_discovery_tree_queue_changed(event) end
@@ -1154,7 +1238,10 @@ end
 
 function M.register()
   library.set_cap_provider(lifecycle.cap_limits)
-  if lifecycle.set_migration_protection then lifecycle.set_migration_protection(cap_migration_protection) end
+  if lifecycle.set_migration_protection then
+    local current_worker_cap = WORKER_DEFAULT_SPLIT and not WORKER_EXTERNAL and worker_robot_storage.deferred_public_cap
+    lifecycle.set_migration_protection(cap_migration_protection, current_worker_cap)
+  end
   if competing_productivity and competing_productivity.set_queue_protection then
     competing_productivity.set_queue_protection(recipe_queue_held)
   end

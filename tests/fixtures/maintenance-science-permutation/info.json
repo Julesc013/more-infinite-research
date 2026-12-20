@@ -1,0 +1,9 @@
+{
+  "name": "mir-fixture-maintenance-science-permutation",
+  "version": "0.1.0",
+  "title": "MIR technology science order witness",
+  "author": "MIR maintainers",
+  "factorio_version": "2.1",
+  "description": "Private fixture that changes the electric technology's science order without changing payment terms.",
+  "dependencies": ["base >= 2.1.23", "space-age >= 2.1.23", "more-infinite-research >= 5.0.21059", "? science-tab", "? PlutoniumEnergy"]
+}

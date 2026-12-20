@@ -8,6 +8,14 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **First stable MIR 5:** The [5.0.58 release notes](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.58) summarize the changes since stable 4.7.3. The entries below retain the complete version-by-version record, including the MIR 5 beta series.
 
+## [5.0.63] - 2026-12-19
+
+### Bugfixes
+
+- Factorio 2.0 and 2.1: handle reordered science packs and defer uncertain weapon credit recovery without blocking play.
+- Factorio 2.0 and 2.1: use live Pyanodons continuation costs and science amounts, including with PyBlock.
+- Factorio 2.0 and 2.1: enforce the worker robot cargo cap when an older save keeps its verified current public technology.
+
 ## [5.0.62] - 2026-12-14
 
 ### Bugfixes
