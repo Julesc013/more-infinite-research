@@ -26,7 +26,7 @@ The [direct-play evidence](progress.md#direct-play-regression) covers the protec
 
 The [maintenance qualification](implementation/mir5063-maintenance.md) and [stable delivery](progress.md#published-5063-maintenance-release) are complete. Preserve the failed automatic repricing trial alongside the successful unchanged-price upgrades.
 
-Compare the [research price options](implementation/research-costs.md#compare-the-rules) before changing settings. For a possible 5.0.64, prioritize clearer cost and reset guidance with unchanged existing prices. For 5.1, prove the paid-work boundary first, then trial inherited and explicitly selected curves against actual Base, Space Age and modded research. The diagnostic and plan alone require no player release.
+Compare the [research price options](implementation/research-costs.md#compare-the-rules) before changing settings. For a possible 5.0.64, follow the [maintenance proposal](implementation/research-costs.md#5064-maintenance-proposal) for historical load compatibility, accurate price and import guidance, and a read-only check before changing settings. Preserve published pricing. For 5.1, prove the paid-work boundary first, then trial inherited and explicitly selected curves against actual Base, Space Age and modded research. The diagnostic and plan alone require no player release.
 
 ### Post-stable work queue
 

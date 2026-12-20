@@ -302,9 +302,16 @@ This changes the selected availability flag only. It preserves completed levels,
 
 On stock Factorio 2.1, the default level 8 price is 914,488 research units. MIR keeps that price because changing it during an upgrade can erase science already spent on the level.
 
-For a **new world**, open **Settings → Mod settings → Startup**. Under Infinite inserter capacity, set both **level-1 cost coefficient** (`mir-cost-base-inserter-capacity-bonus`) and **exponential multiplier** (`mir-cost-growth-inserter-capacity-bonus`) to `0` where available. This uses the preceding research prices. On stock Factorio 2.1, level 8 then costs about 900 units and each following level costs 1.5 times as much. Overhauls and research cost multipliers can change these prices.
+For a **new world**, open **Settings → Mod settings → Startup**. Under Infinite inserter capacity, set both **level-1 cost coefficient** (`mir-cost-base-inserter-capacity-bonus`) and **exponential multiplier** (`mir-cost-growth-inserter-capacity-bonus`) to `0` where available. Leave **additive cost per level** at 0 for this example. On stock Factorio 2.1 the selected prices are 400 and 600. Level 8 then costs about 900 units and each following level costs 1.5 times as much. Overhauls and research cost multipliers can change these prices.
 
-On an existing world, finish affected research with paid progress first, including progress saved after switching topics. Then try the settings on a separate copy. Factorio can discard paid progress when a level's new price is lower than the amount already spent. Keep the existing settings if there is paid work you want to preserve. Factorio 0.13 and 0.14 have a fixed inserter capacity price.
+On an existing world, check every force for affected research with paid progress, including progress saved after switching topics. Finish that research before lowering its price. Then try the settings on a separate copy. Factorio can discard paid progress when a level's new price is lower than the amount already spent. Keep the existing settings if there is paid work you want to preserve. Factorio 0.13 and 0.14 have a fixed inserter capacity price.
+
+### Why a price can differ from the setting
+
+- For an extension that begins at level 8, a positive level-1 cost coefficient grows seven times before the first MIR level. On stock Factorio 2.1 at normal map price, changing only the inserter coefficient to 0 gives about 2,000 units. Changing only the multiplier to 0 gives about 3,417. Set both to 0 for about 900. A multiplier of 1 stops exponential growth.
+- For Space Age steel, plastic, processing unit, low density structure and rocket fuel productivity, the stock first level costs 1,500 units with the three price settings left at their defaults. When an override is supported, changing any one of base, additive cost or multiplier uses all three MIR values together. Setting only the multiplier to 1.5 can therefore raise the first price to 8,000. To return to native pricing, restore all three defaults and check imported overrides.
+- In the Research Library, compare the selected technology’s **Research units** with **Settings**. The research count includes the current map’s price factor where applicable. The Settings tab shows the inputs. If a reset seems ineffective, check the source shown for each field. A valid imported value takes priority over a direct edit, even when that imported value is zero.
+- Before switching profiles, keep a full export and the original profile string. Clearing **Import MIR settings profile** restores the underlying direct settings for every imported key on restart. Check other worlds using those settings too.
 
 ### Changing mod-extended native research
 
@@ -402,7 +409,7 @@ To make a material's research unlimited, enable it and set its maximum level to 
 - Optional: attach error text, a screenshot, `factorio-current.log`, a settings export or a small save. Check attachments for personal information before sharing.
 
 - On Factorio 2.0/2.1, Library **Export Settings** creates a full settings profile that can help with configuration problems. If the game fails before MIR loads, send the engine log or error text instead.
-- **Export Compact** omits defaults; it can behave differently after defaults change in a later version.
+- **Export Compact** omits settings equal to their defaults. On import, omitted keys keep the receiving installation’s own settings, which can differ even on the same version. Use the full export to reproduce the effective values of shared settings.
 - Use `/mir-settings-export` or `/mir-settings-export compact` for the same exports in Factorio’s console. Enter `/help mir-settings-export` for syntax.
 - Find the settings file at `script-output/more-infinite-research/settings/mir-settings-profile.txt` in Factorio's user-data folder.
 - Check a shared string with `/mir-settings-import-check <profile-string>` before choosing to use it.
