@@ -1,7 +1,7 @@
 ---
 title: "MIR 5.0.63 maintenance qualification"
 status: current
-applies_to: "MIR 5.0.63 private maintenance candidate"
+applies_to: "MIR 5.0.63 maintenance release"
 audience: maintainer-and-contributor
 doc_type: reference
 owner: mir-maintainers
@@ -14,11 +14,11 @@ source_of_truth_for:
 
 # MIR 5.0.63 maintenance qualification
 
-**GO for the private stable candidate.** The frozen player source passed the applicable native save, compatibility, gameplay and performance checks. The 21 verified delivery files are on Aero at `C:/Projects/Factorio/more-infinite-research/dist/v5.0.63`. The task PR holds the candidate for maintainer sign-off and the normal publication workflow.
+**[Published stable](../progress.md#published-5063-maintenance-release).** The frozen player source passed the applicable native save, compatibility, gameplay and performance checks. The 21 verified delivery files are on Aero at `C:/Projects/Factorio/more-infinite-research/dist/v5.0.63`. The release record binds the reviewed source, signed tag, draft receipt and anonymous downloads.
 
 5.0.62 remains the public stable release. The maintenance branch starts from the signed tag and carries its changes onto the identical player tree on `dev`. The first verified private package set is `E:/mir5-freeze/mir563-e1f5a305-r01`, built from `e1f5a305287b45db8b4cf9e7c0a4970ebd0ac3c6` and player tree `c8e1c7d7bb34d1ea85d967b9ddef1b83f1d65ba2`. The inventory rehashed to `F2745522C4F97CE2DD953A1FF9462BF28566768BC777894321BBF800421DCCAF`. The offline verifier independently rebuilt all 17 ZIPs and both checksum assets. The source and its reconciliation are in [PR #3299](https://github.com/Julesc013/more-infinite-research/pull/3299).
 
-The second trial freeze is `E:/mir5-freeze/mir563-3eca4fbc-r02`, from commit `3eca4fbc7a18b1c86b40cc95e8bce3f16ebc32cd` and player tree `41d46a96d51f6951ed8bd4720d30ac52c573fbbc`. Its inventory digest is `0746ADCD97BFE2B6C2EA9BC1437D96FB3F744D1D2FF7C0BE6386B64117153684`. The trial's automatic price change lost paid research. Keep those packages as adverse evidence. The [draft release notes](../release-notes.md) and [upload text](../upload-text.txt) describe the candidate that restores the published price defaults.
+The second trial freeze is `E:/mir5-freeze/mir563-3eca4fbc-r02`, from commit `3eca4fbc7a18b1c86b40cc95e8bce3f16ebc32cd` and player tree `41d46a96d51f6951ed8bd4720d30ac52c573fbbc`. Its inventory digest is `0746ADCD97BFE2B6C2EA9BC1437D96FB3F744D1D2FF7C0BE6386B64117153684`. The trial's automatic price change lost paid research. Keep those packages as adverse evidence. The [release notes](../release-notes.md) and [upload text](../upload-text.txt) describe the candidate that restores the published price defaults.
 
 The price-preserving trial at `E:/mir5-freeze/mir563-c6ca5e39-r03` came from `c6ca5e399ff2d715d4fa313b18b2bc088fce1409` and player tree `ab1e8426beace767288c3ae85c47b2ae9133f010`. Its inventory file hashes to `46904BBB721D0C7A3B98FA88076CADEBE116CA624EED89AFA8DA703945D9A759`. The verifier rebuilt all 17 ZIPs and both checksum files. The release candidate supersedes that trial after review found the Py effect and price admission errors and the uninvested gun hold.
 
