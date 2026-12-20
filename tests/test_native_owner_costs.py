@@ -7,6 +7,7 @@ import unittest
 
 from historical_sources import read_published_source
 from generator_world import lua_table
+from probe_native_continuation_boundaries import compare_cost_map, cost_map
 import native_family_product_world as fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -126,6 +127,22 @@ class NativeOwnerCostTests(unittest.TestCase):
                     self.assertEqual(owner["unit"].get("count"), expected.count)
                     self.assertEqual(owner["unit"].get("count_formula"), expected.count_formula)
 
+    def test_5063_explicit_native_defaults_preserve_all_owner_prices(self):
+        # Pin the old numbers independently of the candidate's declarations.
+        # A new default must not reclassify an unchanged 5.0.63 tuple as an edit.
+        self.configure("1.5^L*1000", (8000, 0, 2))
+        self.case.pipeline()
+        for family, owner in self.case.owner_rows().items():
+            self.assertEqual(owner["unit"]["count_formula"], "1.5^L*1000", family)
+
+    def test_growth_only_edit_at_the_owners_ratio_reprices_only_the_edited_family(self):
+        self.configure("1.5^L*1000", (8000, 0, 2))
+        self.lua.globals().settings.startup["ips-cost-growth-research_steel"].value = 1.5
+        self.case.pipeline()
+        for family, owner in self.case.owner_rows().items():
+            expected = "8000*1.5^(L-1)" if family == "research_steel" else "1.5^L*1000"
+            self.assertEqual(owner["unit"]["count_formula"], expected, family)
+
     def test_each_visible_knob_activates_the_whole_effective_tuple(self):
         for values in ((200, 0, 2), (8000, 3, 2), (8000, 0, 1.25)):
             with self.subTest(values=values):
@@ -166,6 +183,55 @@ class NativeOwnerCostTests(unittest.TestCase):
         self.assertEqual(1, self.lua.globals().data.writes)
         private = self.lua.globals().data.raw["mod-data"]["more-infinite-research-native-adoptions"].data
         self.assertTrue(private.withheld["steel-plate-productivity"].generated)
+
+
+class CostMapTests(unittest.TestCase):
+    def test_capture_compares_direct_and_native_terms_and_keeps_numeric_identity(self):
+        rows = {"d": {"kind": "direct", "technology": "d", "formula": "8000*2^(L-1)",
+                      "defaults": {"research_time": 60}},
+                "n": {"kind": "native owner", "technology": "n", "expected_formula": "1.5^L*1000",
+                      "expected_time": 60, "defaults": {"research_time": 90}},
+                "f": {"kind": "continuation", "technology": "f", "count": 675, "time": 60},
+                "unused": {"kind": "settings only"}}
+        stock = {"d": {"unit": {"count_formula": "8000*2^(L-1)", "time": 60}},
+                 "n": {"unit": {"count_formula": "1.5^L*1000", "time": 60}},
+                 "f": {"unit": {"count": 675, "time": 60}}}
+        self.assertEqual(3, compare_cost_map(rows, stock)["matched"])
+        for name, replacement in (("d", {"count_formula": "8000*2^(L-1)", "time": 30}),
+                                  ("d", {"count_formula": "1000", "time": 60}),
+                                  ("n", {"count_formula": "1.5^L*1000", "time": 90}),
+                                  ("f", {"count_formula": "675", "time": 60})):
+            with self.assertRaisesRegex(ValueError, f"^{name} "):
+                compare_cost_map(rows, {**stock, name: {"unit": replacement}})
+        with self.assertRaisesRegex(ValueError, "^d "):
+            compare_cost_map(rows, {})
+
+    def test_declared_defaults_are_distinct_from_active_native_terms(self):
+        base = cost_map(LuaRuntime, "f210")
+        space = cost_map(LuaRuntime, "f210", space_age=True)
+        self.assertEqual(base["research_steel"]["formula"], "8000*2^(L-1)")
+        self.assertEqual(space["research_steel"]["expected_formula"], "1.5^L*1000")
+        self.assertEqual(space["research_steel"]["defaults"]["base_cost"], 8000)
+        self.assertNotIn("formula", space["research_steel"])
+        self.assertEqual(base["research_cargo_landing_pad_count"]["kind"], "settings only")
+        self.assertNotIn("formula", base["research_cargo_landing_pad_count"])
+        self.assertEqual(space["research_cargo_landing_pad_count"]["formula"], "1000000*10^(L-1)")
+        self.assertNotIn("research_cargo_landing_pad_count", cost_map(LuaRuntime, "f200", space_age=True))
+        for rows in (base, space):
+            self.assertEqual(rows["inserter-capacity-bonus"]["predecessor_counts"], [400, 600])
+            self.assertEqual(rows["inserter-capacity-bonus"]["formula"], "914488.340211249*3.33333^(L-8)")
+            self.assertEqual(rows["worker-robots-storage"]["first_level"], 4)
+            self.assertEqual(rows["worker-robots-storage"]["formula"], "675*1.5^(L-4)")
+
+    def test_older_numeric_setting_only_and_formula_boundaries(self):
+        fixed = cost_map(LuaRuntime, "f013")["inserter-capacity-bonus"]
+        self.assertEqual(fixed["count"], 914489)
+        self.assertNotIn("defaults", fixed)
+        self.assertNotIn("formula", fixed)
+        self.assertEqual(cost_map(LuaRuntime, "f015")["weapon-shooting-speed"]["kind"], "settings only")
+        self.assertEqual(cost_map(LuaRuntime, "f110")["worker-robots-storage"]["formula"], "1*(675*1.5^(L-4))")
+        with self.assertRaisesRegex(ValueError, "modern target"):
+            cost_map(LuaRuntime, "f110", space_age=True)
 
 
 if __name__ == "__main__":
