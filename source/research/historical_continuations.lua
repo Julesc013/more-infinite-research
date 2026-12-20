@@ -65,31 +65,41 @@ local function fixed_boundary(technology, expected, id)
   end
 end
 
--- The last finite reward can differ from the continuation's authored reward.
+-- Both finite rewards can differ from the continuation's authored reward.
 -- In particular, weapon speed also grants cannon and rocket speed at level 6.
 -- Consult these witnesses only when admitting a previously refused count pair.
 local finite_rewards = {
+  ["inserter-capacity-bonus-6"]={{"stack-inserter-capacity-bonus", 2}},
   ["inserter-capacity-bonus-7"]={{"inserter-stack-size-bonus", 1}, {"stack-inserter-capacity-bonus", 2}},
+  ["worker-robots-storage-2"]={{"worker-robot-storage", 1}},
   ["worker-robots-storage-3"]={{"worker-robot-storage", 1}},
+  ["braking-force-6"]={{"train-braking-force-bonus", .15}},
   ["braking-force-7"]={{"train-braking-force-bonus", .15}},
+  ["research-speed-5"]={{"laboratory-speed", .5}},
   ["research-speed-6"]={{"laboratory-speed", .6}},
+  ["laser-turret-speed-6"]={{"gun-speed", .4, "laser-turret"}},
   ["laser-turret-speed-7"]={{"gun-speed", .5, "laser-turret"}},
+  ["laser-shooting-speed-6"]={{"gun-speed", .4, "laser"}},
   ["laser-shooting-speed-7"]={{"gun-speed", .5, "laser"}},
+  ["weapon-shooting-speed-5"]={
+    {"gun-speed", .3, "bullet"}, {"gun-speed", .4, "shotgun-shell"},
+    {"gun-speed", .8, "cannon-shell"}, {"gun-speed", .9, "rocket"},
+  },
   ["weapon-shooting-speed-6"]={
     {"gun-speed", .4, "bullet"}, {"gun-speed", .4, "shotgun-shell"},
     {"gun-speed", 1.5, "cannon-shell"}, {"gun-speed", 1.3, "rocket"},
   },
 }
 
-local function rewards_match(row, effects)
-  local expected = finite_rewards[row.predecessor]
+local function rewards_match(id, effects, numeric)
+  local expected = finite_rewards[id]
   if not expected or type(effects) ~= "table" then return false end
   local seen, count = {}, 0
   for index, effect in pairs(effects) do
     if not integer(index) or index < 1 or index > #expected or type(effect) ~= "table" then return false end
     local modifier = effect.modifier
     -- 0.13 and 0.14 spell the storage modifier as a string.
-    if row.numeric and effect.type == "worker-robot-storage" and modifier == "1" then modifier = 1 end
+    if numeric and effect.type == "worker-robot-storage" and modifier == "1" then modifier = 1 end
     for i, reward in ipairs(expected) do
       if not seen[i] and effect.type == reward[1] and modifier == reward[2] and effect.ammo_category == reward[3] then
         seen[i], count = true, count + 1
@@ -129,7 +139,8 @@ local function preflight_source(row, raw)
     end
     predecessor_unit, previous_unit = named_unit(predecessor, row.predecessor), named_unit(previous, row.previous)
     changed_counts = predecessor_unit.count ~= row.expected_predecessor_count or previous_unit.count ~= row.expected_previous_count
-    if changed_counts and not rewards_match(row, predecessor.effects) then
+    if changed_counts and (not rewards_match(row.predecessor, predecessor.effects, row.numeric)
+        or not rewards_match(row.previous, previous.effects, row.numeric)) then
       error("MIR historical continuation has incompatible source effects for " .. row.id, 3)
     end
   end

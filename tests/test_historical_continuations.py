@@ -73,6 +73,21 @@ class HistoricalContinuationTests(unittest.TestCase):
                 icon="__base__/fake/" .. row.previous .. ".png", icon_size=64,
                 order="previous-" .. row.previous, unit={count=row.expected_previous_count, time=time},
               }
+              local earlier = {
+                ["inserter-capacity-bonus"]={{type="stack-inserter-capacity-bonus", modifier=2}},
+                ["braking-force"]={{type="train-braking-force-bonus", modifier=.15}},
+                ["worker-robots-storage"]={{type="worker-robot-storage", modifier=row.numeric and "1" or 1}},
+                ["research-speed"]={{type="laboratory-speed", modifier=.5}},
+                ["laser-shooting-speed"]={{type="gun-speed", modifier=.4,
+                  ammo_category=target == "f110" and "laser" or "laser-turret"}},
+                ["weapon-shooting-speed"]={
+                  {type="gun-speed", ammo_category="bullet", modifier=.3},
+                  {type="gun-speed", ammo_category="shotgun-shell", modifier=.4},
+                  {type="gun-speed", ammo_category="cannon-shell", modifier=.8},
+                  {type="gun-speed", ammo_category="rocket", modifier=.9},
+                },
+              }
+              raw.technology[row.previous].effects = earlier[row.family]
             end
             local function clone(value)
               if type(value) ~= "table" then return value end
@@ -359,6 +374,15 @@ class HistoricalContinuationTests(unittest.TestCase):
               raw.technology["inserter-capacity-bonus-6"].unit.count = 401
               source.effects[2].modifier = 3
             end)
+            fails(function(raw)
+              local earlier = raw.technology["inserter-capacity-bonus-6"]
+              earlier.unit.count = 401
+              earlier.effects = {{type="laboratory-speed",modifier=2}}
+            end)
+            fails(function(raw, source)
+              source.unit.count = 601
+              raw.technology["inserter-capacity-bonus-6"].effects[1].modifier = 7
+            end)
             fails(function(raw) raw.tool = {} end)
             fails(function(raw) raw.technology["inserter-capacity-bonus-7"] = nil end)
           end
@@ -378,6 +402,9 @@ class HistoricalContinuationTests(unittest.TestCase):
             local changed = constructor.technologies(target, values, raw)
             assert(same(changed, baseline), target)
             raw = raw_for(target)
+            raw.technology["inserter-capacity-bonus-6"].unit.count = 401
+            assert(same(constructor.technologies(target, values, raw), baseline), target)
+            raw = raw_for(target)
             local storage = raw.technology["worker-robots-storage-3"]
             storage.unit.count = 451
             storage.effects = {{type="worker-robot-storage", modifier=(target=="f013" or target=="f014") and "1" or 1}}
@@ -385,7 +412,20 @@ class HistoricalContinuationTests(unittest.TestCase):
             if raw.technology["braking-force-7"] then
               raw = raw_for(target)
               raw.technology["braking-force-7"].unit.count = 651
+              raw.technology["research-speed-6"].unit.count = 501
+              raw.technology["research-speed-6"].effects = {{type="laboratory-speed", modifier=.6}}
               assert(same(constructor.technologies(target, values, raw), baseline), target)
+            end
+            if target == "f018" or target == "f100" or target == "f110" then
+              raw = raw_for(target)
+              local category = target == "f110" and "laser" or "laser-turret"
+              local name = target == "f110" and "laser-shooting-speed-" or "laser-turret-speed-"
+              raw.technology[name .. "7"].effects = {{type="gun-speed", ammo_category=category, modifier=.5}}
+              local earlier = raw.technology[name .. "6"]
+              earlier.unit.count = earlier.unit.count + 1
+              assert(same(constructor.technologies(target, values, raw), baseline), target)
+              earlier.effects[1].ammo_category = "bullet"
+              assert(not pcall(constructor.technologies, target, values, raw), target)
             end
           end
 
