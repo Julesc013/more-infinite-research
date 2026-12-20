@@ -343,6 +343,22 @@ class HistoricalContinuationTests(unittest.TestCase):
               source.unit.count = 601
               source.effects = {{type="laboratory-speed",modifier=1}}
             end)
+            fails(function(_, source)
+              source.unit.count = 601
+              source.effects[1].modifier, source.effects[2].modifier = 999, .01
+            end)
+            fails(function(_, source)
+              source.unit.count = 601
+              source.effects[3] = {type="laboratory-speed", modifier=.1}
+            end)
+            fails(function(_, source)
+              source.unit.count = 601
+              source.effects[2] = source.effects[1]
+            end)
+            fails(function(raw, source)
+              raw.technology["inserter-capacity-bonus-6"].unit.count = 401
+              source.effects[2].modifier = 3
+            end)
             fails(function(raw) raw.tool = {} end)
             fails(function(raw) raw.technology["inserter-capacity-bonus-7"] = nil end)
           end
@@ -357,13 +373,38 @@ class HistoricalContinuationTests(unittest.TestCase):
             local baseline = constructor.technologies(target, values, raw_for(target))
             local raw = raw_for(target)
             raw.technology["inserter-capacity-bonus-7"].unit.count = 601
+            local effects = raw.technology["inserter-capacity-bonus-7"].effects
+            effects[1], effects[2] = effects[2], effects[1]
             local changed = constructor.technologies(target, values, raw)
             assert(same(changed, baseline), target)
+            raw = raw_for(target)
+            local storage = raw.technology["worker-robots-storage-3"]
+            storage.unit.count = 451
+            storage.effects = {{type="worker-robot-storage", modifier=(target=="f013" or target=="f014") and "1" or 1}}
+            assert(same(constructor.technologies(target, values, raw), baseline), target)
             if raw.technology["braking-force-7"] then
               raw = raw_for(target)
               raw.technology["braking-force-7"].unit.count = 651
               assert(same(constructor.technologies(target, values, raw), baseline), target)
             end
+          end
+
+          -- The finite weapon level also rewards shells and rockets. Only
+          -- the two specified MIR categories continue onto the next level.
+          for _, target in ipairs({"f017", "f018", "f100", "f110"}) do
+            local raw, values = raw_for(target), values_for(target)
+            local weapon = raw.technology["weapon-shooting-speed-6"]
+            local baseline = constructor.technologies(target, values, raw)
+            weapon.unit.count = 601
+            weapon.effects = {
+              {type="gun-speed", ammo_category="rocket", modifier=1.3},
+              {type="gun-speed", ammo_category="shotgun-shell", modifier=.4},
+              {type="gun-speed", ammo_category="cannon-shell", modifier=1.5},
+              {type="gun-speed", ammo_category="bullet", modifier=.4},
+            }
+            assert(same(constructor.technologies(target, values, raw), baseline), target)
+            weapon.effects[3].ammo_category = "bullet"
+            assert(not pcall(constructor.technologies, target, values, raw), target)
           end
 
           -- The 0.13/0.14 editions retain their historical fixed numeric
