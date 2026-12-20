@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-21
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -13,6 +13,10 @@ source_of_truth_for:
 ---
 
 # MIR 5 release progress
+
+## 5.0.64 maintenance qualification
+
+The [maintenance record](implementation/mir5064-maintenance.md) binds the player freeze, upgrade evidence, balance decisions and outstanding checks for [PR #3303](https://github.com/Julesc013/more-infinite-research/pull/3303). The first four upgrade routes from 5.0.63 passed. A stricter finite reward check changed eight historical archives.
 
 ## Published 5.0.63 maintenance release
 

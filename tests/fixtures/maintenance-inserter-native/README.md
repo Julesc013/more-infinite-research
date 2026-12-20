@@ -1,6 +1,6 @@
 ---
 title: "Inserter research payment through a price change"
-status: prepared
+status: current
 applies_to: "MIR 5.0.63 and 5.0.64 maintenance"
 audience: developer
 doc_type: reference

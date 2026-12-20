@@ -435,6 +435,37 @@ class HistoricalContinuationTests(unittest.TestCase):
           assert(inherited.unit.time == 30)
         ''')
 
+    def test_historical_cost_fixture_checks_the_constructed_terms(self):
+        fixture = TESTS / "fixtures/maintenance-historical-cost"
+        self.lua.globals().fixture_path = fixture.as_posix()
+        self.lua.execute(r'''
+          for _, target in ipairs({"f013", "f014", "f015", "f016", "f017", "f018", "f100", "f110", "f017-inherited"}) do
+            local key = target:sub(1, 4)
+            local mode = (key == "f013" or key == "f014") and "numeric"
+              or (target == key and "fixed" or "inherited")
+            package.loaded["mir-historical-price-mode"] = mode
+            data = {raw=raw_for(key)}
+            settings = {startup={}}
+            if mode == "inherited" then
+              for _, spec in ipairs(historical_settings.prototypes(key)) do
+                data.raw[spec.type] = data.raw[spec.type] or {}
+                data.raw[spec.type][spec.name] = spec
+              end
+              dofile(fixture_path .. "/settings-updates.lua")
+              for _, kind in ipairs({"int-setting", "double-setting"}) do
+                for name, spec in pairs(data.raw[kind]) do settings.startup[name] = {value=spec.default_value} end
+              end
+            end
+            dofile(fixture_path .. "/data.lua")
+            for _, technology in ipairs(constructor.technologies(key, values_for(key, settings.startup), data.raw)) do
+              data.raw.technology[technology.name] = technology
+            end
+            dofile(fixture_path .. "/data-final-fixes.lua")
+            data.raw.technology["inserter-capacity-bonus-8"].unit.count_formula = "1"
+            assert(not pcall(dofile, fixture_path .. "/data-final-fixes.lua"))
+          end
+        ''')
+
     def test_named_preflight_rejects_foreign_or_infinite_sources_before_output(self):
         self.lua.execute(r'''
           local values, raw = values_for("f110"), raw_for("f110")
