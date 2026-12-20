@@ -8,17 +8,18 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **First stable MIR 5:** The [5.0.58 release notes](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.58) summarize the changes since stable 4.7.3. The entries below retain the complete version-by-version record, including the MIR 5 beta series.
 
-## [5.0.64] - 2026-12-20
+## [5.0.64] - 2026-12-21
 
 ### Bugfixes
 
 - Factorio 2.0 and 2.1 preserve precise custom numbers when exporting MIR settings profiles.
-- Factorio 0.13 through 1.1 allow changes to the display order of earlier research in a supported chain.
+- Factorio 0.13 through 1.1 allow display reordering and compatible changes to the cost of earlier finite research.
 
 ### Changes
 
 - Clarified which settings a compact export omits and which values take priority when importing a profile.
-- The Research Library distinguishes the level 1 cost coefficient from the price of the current research level.
+- On Factorio 2.0 and 2.1, Research Library settings show the current price and active or saved work for your force.
+- Check progress before changing costs. Research prices and settings keep their previous defaults.
 
 ## [5.0.63] - 2026-12-19
 

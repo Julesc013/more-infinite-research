@@ -62,6 +62,13 @@ class HistoricalContinuationTests(unittest.TestCase):
                 localised_description={"technology-description." .. row.family},
                 order=row.order, unit={count=row.expected_predecessor_count, time=time},
               }
+              if row.family == "inserter-capacity-bonus" then
+                raw.technology[row.predecessor].effects = {
+                  {type="inserter-stack-size-bonus", modifier=1}, {type="stack-inserter-capacity-bonus", modifier=2},
+                }
+              elseif row.family == "braking-force" then
+                raw.technology[row.predecessor].effects = {{type="train-braking-force-bonus", modifier=.15}}
+              end
               raw.technology[row.previous] = {
                 icon="__base__/fake/" .. row.previous .. ".png", icon_size=64,
                 order="previous-" .. row.previous, unit={count=row.expected_previous_count, time=time},
@@ -329,9 +336,62 @@ class HistoricalContinuationTests(unittest.TestCase):
             end
             fails(function(_, source) source.unit.time = 0 end)
             fails(function(_, source) source.unit.count = 0/0 end)
+            fails(function(_, source) source.unit.count = math.huge end)
+            fails(function(_, source) source.unit.count = 600.5 end)
+            fails(function(_, source) source.unit.count = 601; source.unit.count_formula = "L" end)
+            fails(function(_, source)
+              source.unit.count = 601
+              source.effects = {{type="laboratory-speed",modifier=1}}
+            end)
             fails(function(raw) raw.tool = {} end)
             fails(function(raw) raw.technology["inserter-capacity-bonus-7"] = nil end)
           end
+        ''')
+
+    def test_finite_601_boundary_keeps_fixed_and_configured_historical_terms(self):
+        self.lua.execute(r'''
+          -- A finite source cost is not an ownership identity. Its exact
+          -- captured 600 value must not prevent the valid 601 boundary.
+          for _, target in ipairs({"f013", "f014", "f015", "f016", "f017", "f018", "f100", "f110"}) do
+            local values = values_for(target)
+            local baseline = constructor.technologies(target, values, raw_for(target))
+            local raw = raw_for(target)
+            raw.technology["inserter-capacity-bonus-7"].unit.count = 601
+            local changed = constructor.technologies(target, values, raw)
+            assert(same(changed, baseline), target)
+            if raw.technology["braking-force-7"] then
+              raw = raw_for(target)
+              raw.technology["braking-force-7"].unit.count = 651
+              assert(same(constructor.technologies(target, values, raw), baseline), target)
+            end
+          end
+
+          -- The 0.13/0.14 editions retain their historical fixed numeric
+          -- identity even though their finite source count can differ.
+          for _, target in ipairs({"f013", "f014"}) do
+            local raw = raw_for(target)
+            raw.technology["inserter-capacity-bonus-7"].unit.count = 601
+            local inserter = by_name(constructor.technologies(target, nil, raw), "inserter-capacity-bonus-8")
+            assert(inserter.unit.count == 914489 and inserter.unit.count_formula == nil, target)
+          end
+
+          -- Zero values retain their documented inheritance meaning. This
+          -- newly admitted 601/400 pair legitimately changes only the
+          -- zero/inherited formula and source-time result.
+          local startup = {
+            ["mir-cost-base-inserter-capacity-bonus"]={value=0},
+            ["mir-cost-growth-inserter-capacity-bonus"]={value=0},
+            ["mir-research-time-inserter-capacity-bonus"]={value=0},
+          }
+          local values = values_for("f017", startup)
+          local baseline = by_name(constructor.technologies("f017", values, raw_for("f017")),
+            "inserter-capacity-bonus-8")
+          local raw = raw_for("f017")
+          raw.technology["inserter-capacity-bonus-7"].unit.count = 601
+          local inherited = by_name(constructor.technologies("f017", values, raw), "inserter-capacity-bonus-8")
+          assert(inherited.unit.count_formula ~= baseline.unit.count_formula)
+          assert(string.find(inherited.unit.count_formula, "1.5025^(L-8)", 1, true))
+          assert(inherited.unit.time == 30)
         ''')
 
     def test_named_preflight_rejects_foreign_or_infinite_sources_before_output(self):
@@ -343,9 +403,9 @@ class HistoricalContinuationTests(unittest.TestCase):
           assert(raw.technology["laser-shooting-speed-7"].max_level == "infinite")
 
           raw = raw_for("f017")
-          raw.technology["braking-force-7"].unit.count = 651
+          raw.technology["braking-force-7"].unit.count = 0
           local ok, message = pcall(constructor.technologies, "f017", values_for("f017"), raw)
-          assert(not ok and string.find(message, "unexpected source costs for braking-force-8", 1, true))
+          assert(not ok and string.find(message, "no finite source count for braking-force-7", 1, true))
 
           raw = raw_for("f110")
           raw.technology["laser-shooting-speed-7"].max_level = 6
@@ -358,10 +418,10 @@ class HistoricalContinuationTests(unittest.TestCase):
           assert(not ok and string.find(message, "identity is already owned: research-speed-7", 1, true))
 
           raw = raw_for("f018")
-          raw.technology["laser-turret-speed-7"].unit.count = 451
+          raw.technology["laser-turret-speed-7"].unit.count = 0
           ok, message = pcall(constructor.technologies, "f018", values_for("f018"), raw)
           assert(not ok and string.find(message,
-            "unexpected source costs for laser-turret-speed-8", 1, true))
+            "no finite source count for laser-turret-speed-7", 1, true))
 
           raw = raw_for("f100")
           raw.technology["laser-turret-speed-7"] = nil

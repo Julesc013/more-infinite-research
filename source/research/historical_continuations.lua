@@ -43,7 +43,8 @@ end
 
 local function named_unit(technology, id)
   local unit = technology.unit
-  if type(unit) ~= "table" or not finite(unit.count) or unit.count <= 0 then
+  if type(unit) ~= "table" or not integer(unit.count) or unit.count <= 0
+      or unit.count > 4294967295 or unit.count_formula ~= nil then
     error("MIR historical continuation has no finite source count for " .. id, 3)
   end
   if not finite(unit.time) or unit.time <= 0 then
@@ -69,7 +70,7 @@ local function preflight_source(row, raw)
     error("MIR historical continuation identity is already owned: " .. row.id, 3)
   end
   local predecessor = raw_technology(raw, row.predecessor)
-  local predecessor_unit, previous_unit
+  local predecessor_unit, previous_unit, changed_counts
   if row.inheritance then
     -- Shared interval admission established the actual native boundary and
     -- its two costs, including a terminal range. Keep the legacy constructor's
@@ -92,19 +93,27 @@ local function preflight_source(row, raw)
       fixed_boundary(previous, row.level - 2, row.id)
     end
     predecessor_unit, previous_unit = named_unit(predecessor, row.predecessor), named_unit(previous, row.previous)
-    if predecessor_unit.count ~= row.expected_predecessor_count
-        or previous_unit.count ~= row.expected_previous_count then
-      error("MIR historical continuation has unexpected source costs for " .. row.id, 3)
+    -- The stock counts are a historical witness, not a reason to reject a
+    -- rebalanced chain. For a newly admitted boundary verify that it still
+    -- grants the declared rewards. Never copy unrelated rewards to infinity.
+    changed_counts = predecessor_unit.count ~= row.expected_predecessor_count or previous_unit.count ~= row.expected_previous_count
+    if changed_counts then
+      for _, expected in ipairs(row.effects) do
+        local found = false
+        for _, effect in ipairs(predecessor.effects or {}) do
+          if effect.type == expected.type and effect.ammo_category == expected.ammo_category
+              and finite(effect.modifier) and effect.modifier > 0 then found = true; break end
+        end
+        if not found then error("MIR historical continuation has incompatible source effects for " .. row.id, 3) end
+      end
     end
-    -- Named successors keep their own display order. A predecessor's sort
-    -- key establishes neither the research boundary nor its paid terms.
   end
   local has_icon = type(predecessor.icon) == "string" and predecessor.icon ~= ""
     or type(predecessor.icons) == "table" and #predecessor.icons > 0
   if not has_icon then error("MIR historical continuation has no source icon for " .. row.id, 3) end
   for _, name in ipairs(row.prerequisites) do raw_technology(raw, name) end
   for _, ingredient in ipairs(row.ingredients or row.science) do raw_science(raw, ingredient[1]) end
-  return predecessor, predecessor_unit, previous_unit
+  return predecessor, predecessor_unit, previous_unit, changed_counts
 end
 
 local function require_stream(values, row)
@@ -130,9 +139,11 @@ local function require_stream(values, row)
   return stream
 end
 
-local function formula(row, stream, predecessor_unit, previous_unit)
+local function formula(row, stream, predecessor_unit, previous_unit, changed_counts)
   -- Historical target outputs retain the engine-visible unit formula form.
-  return "1*(" .. cost.continuation(stream, row.level, predecessor_unit.count, previous_unit.count, row.adaptive_native) .. ")"
+  local inherited_change = changed_counts and (stream.base_cost == 0 or stream.growth_factor == 0)
+  return "1*(" .. cost.continuation(stream, row.level, predecessor_unit.count, previous_unit.count,
+    row.adaptive_native or inherited_change) .. ")"
 end
 
 
@@ -178,7 +189,7 @@ local function configured_maximum(row, stream)
 end
 
 local function configured_technology(row, values, raw, contract)
-  local predecessor, predecessor_unit, previous_unit = preflight_source(row, raw)
+  local predecessor, predecessor_unit, previous_unit, changed_counts = preflight_source(row, raw)
   local stream = require_stream(values, row)
   local maximum, retained_disabled = configured_maximum(row, stream)
   local research_time = stream.research_time == 0 and predecessor_unit.time or stream.research_time
@@ -188,7 +199,7 @@ local function configured_technology(row, values, raw, contract)
   local output = {
     type="technology", name=row.id, order=row.order, prerequisites=copy(row.prerequisites),
     effects=continuation_effects.build(row, stream), level=row.level, upgrade=true, max_level=maximum,
-    unit={count_formula=formula(row, stream, predecessor_unit, previous_unit),
+    unit={count_formula=formula(row, stream, predecessor_unit, previous_unit, changed_counts),
       time=research_time, ingredients=ingredients(row.ingredients or row.science)},
   }
   if contract.hidden ~= nil then output.hidden = contract.hidden end

@@ -16,6 +16,8 @@ local library_effects = require("presentation.library_effects")
 local library_localization = require("presentation.library_localization")
 local availability = require("presentation.availability")
 local target = require("platform.target")
+local progress_reader = (target.id == "f200" or target.id == "f210")
+  and require("runtime.native_continuation_history").observe_progress
 local translation_queue = require("runtime.library_translations")
 local library_production = require("runtime.library_production")
 local library_settings_detail = require("runtime.library_settings_detail")
@@ -1867,8 +1869,16 @@ local function setting_catalogue()
 
   local import_name = settings_catalog.import_setting_name
 
-  local controlled_families = {}
-  for _, declaration in ipairs(authored_declarations()) do controlled_families[declaration.family] = true end
+  local controlled_families, by_cap = {}, {}
+  for _, declaration in ipairs(authored_declarations()) do
+    controlled_families[declaration.family] = true
+    local cap = declaration.cap_setting
+    if cap then
+      -- A shared cap can span several finite stages. Do not pick a stage
+      -- by catalogue order or guess a numbered successor from a setting ID.
+      if by_cap[cap] == nil then by_cap[cap] = declaration else by_cap[cap] = false end
+    end
+  end
   local groups, ordered = {}, {}
   for index, name in ipairs(names) do
     if type(name) ~= "string" or name == "" or by_name[name] then return nil end
@@ -1896,6 +1906,17 @@ local function setting_catalogue()
     local default = spec.default_value
     local direct = setting_value(startup, name, default)
     local field_caption = stream and SETTING_FIELD_CAPTIONS[spec.key]
+    if stream and spec.key == "enabled" then group.enabled = effective[name] end
+    if stream and spec.key == "max_level" and progress_reader and not group.externally_supplied then
+      local row = by_cap[name]
+      -- Withheld owners are excluded by the runtime catalogue. An adoption
+      -- record is for extra recipes, not a receipt for a price override.
+      if row and (row.ownership_kind ~= "nativeowner" or
+          (stream.native_owner and row.id == row.native_owner_identity)) then
+        group.research_id = row.id
+        group.native_cost = row.ownership_kind == "nativeowner"
+      end
+    end
     if stream and spec.key == "effect_percent" then
       -- Preserve the authored percentage/count distinction. Continuations
       -- use the original generic label; their setting description has units.
@@ -1908,6 +1929,8 @@ local function setting_catalogue()
         or (prototype and prototype.localised_name) or name,
       description = prototype and prototype.localised_description or nil,
       effective = effective[name], direct = direct, default = default, source = origins[name],
+      inherited = stream and stream.native_continuation and effective[name] == 0
+        and (spec.key == "base_cost" or spec.key == "growth_factor" or spec.key == "research_time"),
       allowed_values = spec.allowed_values,
       order = spec.field_index or index
     }
@@ -1963,7 +1986,24 @@ local function settings_group_key(setting_name)
   return stream and type(stream.key) == "string" and stream.key or setting_name
 end
 
-local function update_settings_content(content, view, preserve_query, translations, context)
+local function render_setting_detail(player, detail, selected, width)
+  local observation, force_name
+  if progress_reader and selected and selected.scope == "research" and not selected.externally_supplied then
+    local force = player.force
+    force_name = force and (force.name or tostring(force.index)) or "?"
+    if selected.research_id and not private_credit_id(selected.research_id) then
+      observation = library_model.setting_research(force, selected.research_id, discovery_context(force), progress_reader)
+    end
+  end
+  library_settings_detail.render({
+    parent = detail, selected = selected, detail_width = width,
+    prefix = PREFIX, add = add, valid = valid, display = setting_display,
+    section = library_section, pixels = style_pixels, seconds = research_seconds,
+    observation = observation, force_name = force_name,
+  })
+end
+
+local function update_settings_content(content, player, view, preserve_query, translations, context)
   if not valid(content) then return end
   local width = content.style and content.style.maximal_width or 592
   local available_height = content.style and content.style.maximal_height or 220
@@ -2077,12 +2117,7 @@ local function update_settings_content(content, view, preserve_query, translatio
     detail.style.width, detail.style.height = panes.detail_width, panes.detail_height
     detail.style.maximal_width = panes.detail_width
   end
-  local selected = visible[selected_index]
-  library_settings_detail.render({
-    parent = detail, selected = selected, detail_width = panes.detail_width,
-    prefix = PREFIX, add = add, valid = valid, display = setting_display,
-    section = library_section, pixels = style_pixels,
-  })
+  render_setting_detail(player, detail, visible[selected_index], panes.detail_width)
 end
 
 local function queue_entries(force)
@@ -2588,7 +2623,7 @@ local function render(player, view, context, preserve_query, observed)
   elseif view.tab == "settings" then
     local translations = open_translation_cache(player, view)
     local labels = translated_labels(translations)
-    update_settings_content(content, view, preserve_query, labels, search_context())
+    update_settings_content(content, player, view, preserve_query, labels, search_context())
     dispatch_translations(player, translations)
   else
     -- A closed Research tab must not retain a local catalogue or spend more
@@ -3048,12 +3083,34 @@ function M.on_gui_click(event)
     if type(player.open_technology_gui) == "function" then player.open_technology_gui(nil) end
     return
   end
-  if element.name ~= PREFIX .. "open_native" then return end
-  if not owns_element(player, element, {
-    PREFIX .. "open_native", PREFIX .. "actions", PREFIX .. "list_pane", PREFIX .. "research_content", PREFIX .. "research_page", PREFIX .. "tabs", ROOT
-  }) then return end
-  local view = view_for(player.index)
-  local selected = technology_id(view.selected)
+  local selected, view
+  if element.name == PREFIX .. "settings_refresh" or element.name == PREFIX .. "settings_open_native" then
+    if not owns_element(player, element, {
+      element.name, PREFIX .. "settings_detail", PREFIX .. "settings_dynamic", PREFIX .. "settings_content", PREFIX .. "tabs", ROOT
+    }) then return end
+    local state = existing_state()
+    view = state and state.players[player.index]
+    if not view or view.tab ~= "settings" or view.settings_scope ~= "research" then return end
+    for _, group in ipairs(setting_catalogue() or {}) do
+      if group.scope == "research" and group.key == view.setting_selected then
+        if element.name == PREFIX .. "settings_refresh" then
+          local detail = element.parent
+          detail.clear()
+          render_setting_detail(player, detail, group, detail.style.maximal_width)
+          return
+        end
+        selected = group.research_id
+        break
+      end
+    end
+  else
+    if element.name ~= PREFIX .. "open_native" then return end
+    if not owns_element(player, element, {
+      PREFIX .. "open_native", PREFIX .. "actions", PREFIX .. "list_pane", PREFIX .. "research_content", PREFIX .. "research_page", PREFIX .. "tabs", ROOT
+    }) then return end
+    view = view_for(player.index)
+    selected = technology_id(view.selected)
+  end
   if selected == nil or private_credit_id(selected) then return end
   local technologies = player.force and player.force.technologies
   if technologies == nil then return end
