@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: specification
 owner: mir-maintainers
-last_reviewed: 2026-10-27
+last_reviewed: 2026-12-20
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -20,7 +20,7 @@ Read the actual published package, resolved prototype output and independently i
 
 ## Resolution order
 
-Recover and reproduce actual default → profile-import → user/effective-setting precedence. Do not assume raw `settings.startup` alone reproduces the previous profile-import behavior. Parse an import string once using a restricted data codec; never `load`/execute it. Unknown, malformed and out-of-range values retain documented behavior or receive an explicit reviewed correction.
+In the [modern 5.0 resolver](../source/research/settings.lua), start with the declaration default, use the direct startup value when present, then apply a valid imported value for that available key. An omitted import key leaves the receiving value in effect. Explicit false, zero and values equal to defaults can win. Equality alone cannot establish a player’s intent. Preserve historical target-specific semantics. Parse an import string once using a restricted data codec. Never execute it. Unknown, malformed and out-of-range values retain documented behavior or receive an explicit reviewed correction.
 
 MIRSET1 profiles may omit their `format` and `codec` headers for legacy raw-JSON compatibility. When either header is supplied, it must be the current exact identity (`format=1`, `codec=canonical-json-deflate-base64`); a supplied `false`, zero or other value is malformed rather than an omitted header. This header rule does not change valid setting values, including literal `false` and zero.
 
