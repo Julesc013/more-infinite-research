@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-20
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -13,6 +13,20 @@ source_of_truth_for:
 ---
 
 # MIR 5 release progress
+
+## Private 5.0.63 maintenance candidate
+
+**Private candidate GO.** The final freeze passed the native four-engine update matrix, five stable historical loaders, the protected Space Exploration play and recovery routes, the signed, paid and empty-ledger gun cases, active and parked inserter preservation, and the available Py and PyBlock profiles. The independent scorers passed the 18 Foundation update launches, 41 graphical menu launches and 20 configuration and reset cases. The 17 ZIPs, two sums and matching release texts are verified at `dist/v5.0.63` on Aero. The [qualification report](implementation/mir5063-maintenance.md) binds these results to source commit `a5a35886b46a60003ba9c222f75ad7ec951be88f` and player tree `86a593ca302a139b604f8cfd8b7ec67928aeed3f`. [PR #3299](https://github.com/Julesc013/more-infinite-research/pull/3299) holds the checked forward-port pending sign-off. Public stable delivery remains 5.0.62.
+
+## Published 5.0.62 playable save upgrades
+
+[MIR 5.0.62](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.62) published as GitHub's latest stable release at 19:46:06 AEDT on 14 December 2026, release ID `481320056`. The [checked main promotion](https://github.com/Julesc013/more-infinite-research/pull/3297) merged at `dff2aaaea92029b73a6d1ee95f3014cc8e09f11b`. The signed annotated tag `5d407a46b9d5e23cab73edd44afca14b6a6686bd` resolves to that checked commit and GitHub verified the signature. The complete release tree is `716158a8cc9edba1815f83225ba9802544923e34` and the player tree is `6f51ec99b9bf4a84b5d39a93fd37a59bbab8f575`. [Main branch policy](https://github.com/Julesc013/more-infinite-research/actions/runs/49244455376) · [Main host controls](https://github.com/Julesc013/more-infinite-research/actions/runs/49244455316)
+
+All 17 ZIPs and both checksum files matched the qualified bytes when bound to the reviewed publication tree. The publication inventory rehashed to `5237F1191F87C6944EDB4D14A4E99690CDD11CE4A2677ED72BE88E0497899AE5`. The authenticated draft and anonymous GitHub downloads independently matched all 19 files. The primary delivery at `dist/v5.0.62` contains those files and both matching release texts. The private draft receipt is `/mnt/files/mir5-native/mir562-stable-publication-r01/private-draft-readback/verified-draft.json`, SHA-256 `C5345B1367BB914E2329F8FB37EBDB602492BE47D6637064100F78341DB9A27F`. The public receipt is `build/qualification/mir562-stable-publication/public-readback/anonymous-readback.json`, SHA-256 `CEF06D70BB15996AAB1E58D7FFC7D38DE6B6672EE9C1BA410150ACC58975A868`. Both the administration preflight and the separate release-immutability check passed immediately before publication.
+
+Release preparation moved 54 verified generated duplicates totaling 36,489,787 logical bytes out of the Windows working directories into the Recycle Bin. The earlier frozen assets, native screenshots and approved delivery have verified copies. The nineteen temporary Linux draft downloads were retired after public readback, removing 12,028,462 logical bytes with a measured 13,762,560-byte increase in available space. The exact development and promotion heads are retained under their archive tags.
+
+The release delivers the [direct-play repair](#direct-play-regression), optional exact recovery and the verified Base-game skip upgrade. Gamer433's exact original installation remains open for confirmation. Use 5.0.62 as the public stable upgrade anchor. The maintainer handles Mod Portal delivery from the matching eligible ZIPs.
 
 ## 5.0.62 Space Exploration save recovery
 
@@ -76,7 +90,7 @@ All 21 files of the withdrawn delivery rehashed at `dist/held-v5.0.62-5e1af233` 
 
 Graphical closeout verified the restored libraries, display and dispatcher state, then retired 66,125,824 allocated bytes on `/home` and 215,875,584 on `/mnt/files`. Eight native evidence items retain 18,764,870 logical bytes. Automatic command review blocked deletion of 11 generated Windows review files at `%TEMP%/mir562-visual-witness-c351fa4b229d455cb1b78fdbfd2e5ab3`, totaling 12,475,580 logical bytes. The native seals retain the screenshots used for acceptance. The isolated Factorio 1.0 player seed logged a missing optional `build_version` field before the verified join and two successful GUI actions.
 
-**Native and package qualification reached GO for maintainer sign-off on 14 December 2026.** The protected representative direct upgrade passes ordinary play, lab completion, cold loads and a later configuration change. The four engine lines, exact recovery, Base skip, graphical warning and MIR removal and return have the bounded evidence above. The final publication procedure still requires the checked `dev` candidate, authorized promotion and exact-package readback. Gamer433's original installation remains open for confirmation with its save and matching inputs.
+**Native and package qualification reached GO for maintainer sign-off on 14 December 2026.** The protected representative direct upgrade passed ordinary play, lab completion, cold loads and a later configuration change. The four engine lines, exact recovery, Base skip, graphical warning and MIR removal and return have the bounded evidence above. The [stable publication record](#published-5062-playable-save-upgrades) binds these results to the checked main commit and verified public delivery. Gamer433's original installation remains open for confirmation with its save and matching inputs.
 
 ## Published 5.0.61 save-load maintenance
 

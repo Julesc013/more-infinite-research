@@ -20,7 +20,9 @@ local native_credit_scalars
 local finite_research_speed_provider
 local worker_storage
 local native_routes
+local continuation_admissions
 local native_route_creators = {}
+local native_continuation_withheld = {}
 local manufacturing_definitions = {}
 local admission_facts = {}
 if modern_target then
@@ -31,7 +33,14 @@ if modern_target then
     native_adoptions, withheld_native_owners, native_credit_groups, native_credit_scalars = native_adoption.read(adopted.data,
       native_owner_definitions, admission_facts)
     worker_storage = admission_facts.worker_storage
-    native_routes = admission_facts.continuations
+    continuation_admissions = admission_facts.continuations
+    if continuation_admissions ~= nil then
+      native_routes = {}
+      for family, route in pairs(continuation_admissions) do
+        if type(route) == "string" then native_continuation_withheld[family] = route
+        else native_routes[family] = route end
+      end
+    end
     if admission_facts.competing_retirements then
       require("compatibility.competing_productivity").validate_retirements(admission_facts.competing_retirements,
         script and script.active_mods, target)
@@ -243,11 +252,11 @@ end
 -- Factorio freezes imports for callbacks. Later callers receive detached rows
 -- from the pure catalogue's cache.
 catalogue.prepare(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
-  admission_facts.worker_default_split, native_routes)
+  admission_facts.worker_default_split, continuation_admissions)
 
 function M.declared()
   local rows = catalogue.declared(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
-    admission_facts.worker_default_split, native_routes)
+    admission_facts.worker_default_split, continuation_admissions)
   for _, definition in ipairs(manufacturing_definitions) do
     rows[#rows + 1] = catalogue.generated_definition_row(definition)
   end
@@ -304,6 +313,10 @@ end
 
 function M.native_continuation_routes()
   return native_routes, native_route_creators
+end
+
+function M.native_continuation_withheld()
+  return native_continuation_withheld
 end
 
 function M.finite_research_speed_provider()

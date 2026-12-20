@@ -494,9 +494,11 @@ class ProductTargetExtensionTests(unittest.TestCase):
           local row=generated('research_breeding', {productivity('known',.33)})
           local result=extension.extend({row}, {streams={research_breeding={effect_percent=10}}}, {
             raw=raw_with_recipes({fish=recipe({}, {product('item','raw-fish')}),
+              ['flora-cultivation']=recipe({{'native-flora',5}}, {product('item','native-flora',{amount=20})}),
               ['fish-incineration']=recipe({}, {product('item','raw-fish')}),
               ['iron-bacteria-cultivation']=recipe({}, {product('item','biter-egg')})}),mods={}})
-          assert(result.extended_effects == 1 and row.effects[2].recipe == 'fish')
+          assert(result.extended_effects == 2 and row.effects[2].recipe == 'fish'
+            and row.effects[3].recipe == 'flora-cultivation')
         ''')
 
     def test_carbon_recipe_name_does_not_admit_a_repurposed_angel_product(self):

@@ -8,6 +8,7 @@ M.published517_se_id = "mir-worker-storage-published517-4"
 M.prepared_paid_id = "mir-worker-storage-prepared-paid-4"
 local target = require("platform.target")
 local worker_contract = require("research.worker_storage_contract")
+local science_ingredients = require("research.science_ingredients")
 local MAX = 4294967295
 
 -- Old saves can come from a qualified patch below the current package minimum.
@@ -102,6 +103,7 @@ function M.provider_credit(authored, science)
 end
 
 local finite = worker_contract.finite
+M.same_terms = worker_contract.same_terms
 
 function M.fingerprint(prototype)
   return worker_contract.fingerprint(prototype, target.id == "f200")
@@ -177,7 +179,7 @@ end
 function M.matches_default(emitted, authored)
   local expected = emitted_contract(authored)
   local ok, actual = pcall(emitted_contract, emitted)
-  return ok and actual == expected
+  return ok and M.same_terms(actual, expected)
 end
 
 local function owner_copy(value, stack)
@@ -281,7 +283,7 @@ end
 function M.matches_published517_se_owner(source, owner)
   local ok, matches = pcall(function()
     assert(owner and owner.name == M.published517_se_id and owner.level == 4 and owner.max_level == MAX)
-    return M.fingerprint(owner) == M.published517_se_contract(source)
+    return M.same_terms(M.fingerprint(owner), M.published517_se_contract(source))
   end)
   return ok and matches
 end
@@ -296,7 +298,9 @@ function M.head_debit(authored, modifier)
   out.hidden, out.enabled, out.visible_when_disabled = true, false, false
   out.effects[1].modifier = modifier == 0 and 0 or -modifier
   out.prerequisites = {}
-  out.unit = {count=1, time=1, ingredients={{authored.unit.ingredients[1][1], 1}}}
+  local pack = assert(science_ingredients.observe(authored.unit.ingredients),
+    "MIR worker head debit requires valid authored science")
+  out.unit = {count=1, time=1, ingredients={{pack, 1}}}
   out.ignore_tech_cost_multiplier = true
   return out
 end
@@ -316,7 +320,7 @@ function M.matches_default_owner(source, owner)
     return M.fingerprint(owner)
   end)
   if not owner_ok then return false, "owner-fingerprint", actual end
-  if actual ~= expected then return false, "unequal-fingerprint" end
+  if not M.same_terms(actual, expected) then return false, "unequal-fingerprint" end
   return true
 end
 

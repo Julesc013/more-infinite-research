@@ -1035,6 +1035,10 @@ function M.validate_source_contract(raw, contract, expected_pack)
   return validate_source_contract(raw or {}, contract, expected_pack)
 end
 
+function M.has_accepting_lab(ingredients, context)
+  return lab_decision(context, collector(context), ingredients, {}, {}, "skip").kind == "full"
+end
+
 -- A named external owner cannot suppress MIR research just because its table
 -- exists. Check its unchanged vector against current authored pack sources and
 -- one accepting lab, using the family's existing stage-local view. Unknown
@@ -1064,7 +1068,7 @@ function M.existing_research_inputs_supported(technology, context)
     local prerequisite = (context.raw.technology or {})[name]
     if type(prerequisite) ~= "table" or prerequisite.enabled == false or prerequisite.hidden == true then return false end
   end
-  return lab_decision(context, collector(context), ingredients, {}, {}, "skip").kind == "full"
+  return M.has_accepting_lab(ingredients, context)
 end
 
 -- Apply to a single owned, detached technology before Generator publication.

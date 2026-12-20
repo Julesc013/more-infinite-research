@@ -41,20 +41,23 @@ local function copy(value, seen)
   return out
 end
 
-local function worker_storage_effect(technology, name)
+local function worker_storage_effect(technology, name, decline)
+  local reject = decline or fail
   local storage
   for _, effect in ipairs(technology.effects) do
-    if type(effect) ~= "table" or type(effect.type) ~= "string" then fail(name, "invalid research effect") end
+    if type(effect) ~= "table" or type(effect.type) ~= "string" then reject(name, "invalid research effect") end
     if effect.type == "worker-robot-storage" then
-      if storage ~= nil or not positive(effect.modifier) then fail(name, "invalid worker storage effect") end
+      if storage ~= nil or not positive(effect.modifier) then reject(name, "invalid worker storage effect") end
       storage = effect.modifier
     end
   end
-  if storage == nil then fail(name, "missing worker storage effect") end
+  if storage == nil then reject(name, "missing worker storage effect") end
   return storage
 end
 
-M.validate_effects = worker_storage_effect
+function M.validate_effects(technology, name)
+  return worker_storage_effect(technology, name)
+end
 
 function M.use_identity(row, route)
   row.id, row.level, row.predecessor = route.technology, route.level, route.predecessor
@@ -66,14 +69,14 @@ end
 -- Build a continuation from observed facts. This intentionally does not
 -- serialize a route: callers with an earlier root/range need a separately
 -- versioned admission contract before their state can cross data/control.
-function M.apply_facts(row, facts, selected_ingredients)
+function M.apply_facts(row, facts, selected_ingredients, decline)
   if type(facts) ~= "table" or type(facts.technology) ~= "string" or not integer(facts.level)
       or type(facts.predecessor) ~= "string" or type(facts.terminal) ~= "table"
       or not positive(facts.last_count) or not positive(facts.previous_count)
       or not positive(facts.research_time) then
     fail("construction", "invalid observed continuation facts")
   end
-  local modifier = worker_storage_effect(facts.terminal, facts.terminal.name)
+  local modifier = worker_storage_effect(facts.terminal, facts.terminal.name, decline)
   if facts.modifier ~= nil and facts.modifier ~= modifier then fail("construction", "inconsistent worker storage effect") end
   M.use_identity(row, facts)
   row.prerequisites, row.exact_prerequisites = {}, true
@@ -111,7 +114,7 @@ function M.adapt(row, raw, infinite_owner, evaluate, selected_ingredients)
   local first = technologies and technologies[PREFIX .. "4"]
   if type(first) ~= "table" or first.max_level == "infinite" or technologies[PREFIX .. "3"] == nil then return nil end
   local facts = continuation_chain.read_connected(technologies, {prefix=PREFIX, start_level=4,
-    predecessor=PREFIX .. "3", reject=fail, validate_effects=worker_storage_effect}, evaluate)
+    predecessor=PREFIX .. "3", reject=fail, validate_effects=M.validate_effects}, evaluate)
   if not facts.owned then
     local candidate = {id=facts.technology, level=facts.level, predecessor=facts.predecessor, effects=row.effects}
     if not infinite_owner(candidate, facts.infinite) then fail(facts.technology, "invalid existing infinite owner") end
@@ -126,11 +129,8 @@ function M.adapt(row, raw, infinite_owner, evaluate, selected_ingredients)
   return route
 end
 
-local function observation_failure(name, reason)
-  fail(name, reason)
-end
-
-local function observed_boundary(observed, raw, evaluate)
+local function observed_boundary(observed, raw, evaluate, decline)
+  local observation_failure = decline or fail
   if type(observed) ~= "table" or type(observed.stages) ~= "table" then
     fail("observation", "missing observed native stages")
   end
@@ -147,8 +147,8 @@ local function observed_boundary(observed, raw, evaluate)
       continuation_chain.validate_finite_stage(stage.technology, stage.name, stage.start, direct, observation_failure)
       continuation_chain.validate_direct_gates(stage.technology, stage.start, PREFIX, raw,
         observation_failure, observed.next ~= nil)
-      if observed.next ~= nil and stage.technology.enabled == false then fail(stage.name, "disabled finite stage") end
-      worker_storage_effect(stage.technology, stage.name)
+      if observed.next ~= nil and stage.technology.enabled == false then observation_failure(stage.name, "disabled finite stage") end
+      worker_storage_effect(stage.technology, stage.name, observation_failure)
       selected[#selected + 1] = stage
     end
     previous = stage
@@ -160,15 +160,18 @@ local function observed_boundary(observed, raw, evaluate)
   local terminal_selected = false
   for _, stage in ipairs(selected) do if stage == terminal then terminal_selected = true end end
   if not terminal_selected then fail(terminal.name, "finite terminal does not reach worker level4") end
-  local last_count = continuation_chain.count_at(terminal.technology, terminal.max, evaluate, observation_failure)
+  local last_count = continuation_chain.count_at(terminal.technology, terminal.max, evaluate, observation_failure,
+    decline ~= nil)
   local previous_count
   if terminal.start < terminal.max then
-    previous_count = continuation_chain.count_at(terminal.technology, terminal.max - 1, evaluate, observation_failure)
+    previous_count = continuation_chain.count_at(terminal.technology, terminal.max - 1, evaluate, observation_failure,
+      decline ~= nil)
   else
     if type(penultimate) ~= "table" or type(penultimate.technology) ~= "table" then
       fail(terminal.name, "missing preceding research cost")
     end
-    previous_count = continuation_chain.count_at(penultimate.technology, terminal.max - 1, evaluate, observation_failure)
+    previous_count = continuation_chain.count_at(penultimate.technology, terminal.max - 1, evaluate, observation_failure,
+      decline ~= nil)
   end
   return selected, {technology=terminal.name, level=terminal.start, predecessor=previous and previous.name,
     terminal=terminal.technology, last_count=last_count, previous_count=previous_count,
@@ -179,9 +182,9 @@ end
 -- transport. This does not scan `raw.technology`: every finite stage comes
 -- from the shared observer. A range that begins before4 is explicit current
 -- data, never proof of the old 4.7.3 one-level legacy route.
-function M.route_from_observation(observed, raw, evaluate)
+function M.route_from_observation(observed, raw, evaluate, decline)
   if type(observed) ~= "table" then fail("observation", "invalid native observation") end
-  local finite, facts = observed_boundary(observed, raw, evaluate)
+  local finite, facts = observed_boundary(observed, raw, evaluate, decline)
   if finite == nil then
     -- An earlier infinite owner has no foreign finite level4 boundary for
     -- worker history. Generic external-continuation custody owns that case.
