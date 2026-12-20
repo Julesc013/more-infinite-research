@@ -684,6 +684,49 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           assert(storage[history.key]==saved)
         ''')
 
+    def test_playable_omission_and_return_do_not_infer_old_progress_or_touch_the_other_queue(self):
+        self.lua.execute(r'''
+          local family, name = "weapon-shooting-speed", "weapon-shooting-speed-7"
+          local other = force.technologies["research-speed-7"]
+          local old = force.technologies[name]
+          old.level, old.saved_progress = 8, .35
+          force.current_research, force.research_progress = other, .42
+          force.research_queue = {other, old}
+          history.on_init(routes, creators)
+          local original = storage[history.key]
+          local endpoint, prototype, creator = routes[family], prototypes.technology[name], creators[name]
+          -- Model what is still visible when a provider change removes a prototype before the callback.
+          routes[family], prototypes.technology[name], creators[name] = nil, nil, nil
+          force.technologies[name], force.research_queue[2] = nil, nil
+          local function changed(before, after)
+            local event = {mod_changes={provider={old_version=before, new_version=after}}}
+            local previous = storage[history.key]
+            local plan = history.preflight(event, routes, creators, true)
+            assert(storage[history.key] == previous)
+            assert(plan.kind == "current-only" and plan.notice.code == "continuation-terms-changed")
+            local unknown = history.unknown_families(plan)
+            assert(unknown[family] and not unknown["research-speed"])
+            history.apply(plan)
+            for _ = 1, 2 do
+              history.on_load()
+              assert(history.historical_unknown_families()[family])
+              assert(not history.historical_unknown_families()["research-speed"])
+              assert(force.current_research == other and force.research_progress == .42)
+              assert(#force.research_queue == 1 and force.research_queue[1] == other)
+            end
+          end
+          changed("1.0.0", "1.1.0")
+          assert(original.snapshot.routes[family] and not storage[history.key].snapshot.routes[family])
+          assert(not force.technologies[name])
+          routes[family], prototypes.technology[name], creators[name] = endpoint, prototype, creator
+          local returned = {name=name, level=7, researched=false, saved_progress=0, enabled=true}
+          force.technologies[name] = returned
+          changed("1.1.0", "1.2.0")
+          assert(force.technologies[name] == returned and returned.level == 7 and returned.saved_progress == 0)
+          assert(history.preflight({mod_changes={}}, routes, creators, true) == nil)
+          assert(history.historical_unknown_families()[family])
+        ''')
+
     def test_exact_worker_bridges_defer_until_the_existing_reader_authenticates_them(self):
         self.lua.execute(r'''
           history.set_established_worker_bridge(function(event) return event.bridge end)
