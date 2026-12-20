@@ -279,6 +279,38 @@ class SettingsProfileTests(unittest.TestCase):
           assert(settings.startup[config.import_setting_name].value == "MIRSET1:incoming")
         ''')
 
+    def test_legacy_inserter_profile_keeps_the_receivers_omitted_values(self):
+        # Frozen projections of 5.0.63 exports. Do not regenerate the expected
+        # keys from the candidate defaults or missing overrides disappear.
+        self.lua.execute(r'''
+          local family = "inserter-capacity-bonus"
+          local base, growth = "mir-cost-base-" .. family, "mir-cost-growth-" .. family
+          local legacy = 3.333333333333
+          decoded.compact = {schema=1, settings={[base]=100}}
+          decoded.full = {schema=1, settings={[base]=100, [growth]=legacy}}
+          decoded.zeros = {schema=1, settings={[base]=0, [growth]=0}}
+          local definition
+          for _, row in ipairs(require("compatibility.modern_catalogue").continuations({})) do
+            if row.family == family then definition = row end
+          end
+          local build = require("research.modern").continuation
+          local function formula(receiver, profile)
+            local startup = defaults()
+            startup[base].value, startup[growth].value = receiver[1], receiver[2]
+            startup[config.import_setting_name].value = "MIRSET1:" .. profile
+            local resolved = config.resolve(startup, helpers)
+            assert(startup[base].value == receiver[1] and startup[growth].value == receiver[2])
+            return build(assert(definition), resolved).unit.count_formula
+          end
+          local old, inherited = {200, legacy}, {0, 0}
+          local pinned = "457244.170105624*3.33333^(L-8)"
+          assert(formula(old, "compact") == pinned)
+          assert(formula(inherited, "compact") == "1708.59375*1.5^(L-8)")
+          assert(formula(inherited, "full") == pinned)
+          assert(formula(old, "zeros") == "900.00004921875*1.5^(L-8)")
+          assert(formula(old, "compact") == pinned)
+        ''')
+
     def test_malformed_import_falls_back_without_executing_input(self):
         self.lua.execute(r'''
           settings.startup["ips-cost-base-research_gears"].value = 345

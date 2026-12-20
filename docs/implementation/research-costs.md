@@ -134,7 +134,7 @@ Do not rebase an inherited expression merely because the successor starts later.
 
 ## 5.0.64 maintenance proposal
 
-**Keep the published economy on upgrade.** Fix misleading information and isolate the historical display-order failure first. Offer a check while the existing prices are still loaded. Keep the first-price decision for new economies in the [5.1 design](#proposed-51-design). This is a proposal. No released formula, setting, migration, permission or player code changes here.
+**Test the whole path before changing a default.** Prepare the comparisons, fix misleading guidance and isolate the historical display-order failure. Qualify small corrections one family at a time. Protect existing choices and paid work. Reserve global adoption and conflict handling for the [5.1 design](#proposed-51-design). This proposal changes no player code, prices or saves.
 
 ### Reproductions to carry into the tests
 
@@ -166,6 +166,24 @@ For a disposable, fresh stock level-8 comparison use the current inserter settin
 
 Given an intended A and G, compare the adjacent valid integer coefficients around A/G^(N−1) through the released formatter. This approximation depends on N. Never copy a fitted coefficient into a different provider's defaults. For 5.0.64, use this only as a design and test aid.
 
+### Qualify defaults individually
+
+**A preserved number can still buy different research.** To isolate that risk, build a full and compact profile with the 5.0.63 registry. In an isolated host state set only the two inserter defaults to 0 and rebuild the registry. Populate the receiving startup table from those trial defaults, import the old profile and compare the emitted formulas. The table shows nominal first prices rounded for display. The test models a receiver with the new values. It does not predict which settings Factorio will synchronize from a save.
+
+| 5.0.63 inserter choices | Before | Compact on trial values | Full on trial values |
+| --- | ---: | ---: | ---: |
+| No edits, or explicit values equal to the defaults | 914,488 | 900 | 914,488 |
+| Coefficient 100 only | 457,244 | 1,709 | 457,244 |
+| Growth 1.4 only | 2,108 | 840 | 2,108 |
+| Coefficient 100 and growth 1.4 | 1,054 | 1,054 | 1,054 |
+| Both zero | 900 | 900 | 900 |
+
+On both Space Age targets, a separate trial changed the declared growth for steel productivity from 2 to 1.5. Replaying the full old 8,000 / 0 / 2 values selected MIR's 8,000 start. Before that change the very same values preserved the owner's 1,500 start. A compact profile with no edits kept the owner in this trial. The [settings resolver](../../source/research/settings.lua) compares effective values with the current defaults to decide whether a field is configured. A numeric snapshot alone cannot preserve the decision. The [profile](../../tests/test_settings_profile.py) and [owner](../../tests/test_native_owner_costs.py) controls pin representative old inputs independently of future declarations. They exercise the released contract with explicit receiver values. The declaration changes above are experiments only.
+
+1. **Screen each candidate.** Name the family, affected editions, provider, defect, proposed change and player benefit. Compare against the tag with unchanged defaults, explicit old values, individual edits, imports, zero, false, missing and invalid inputs. Compare actual owner, ID, level, formula or numeric count, packs, time, effects, gates and cap. Include the next ten levels or the legal remainder, stage boundaries and the map multiplier. Retain the unchanged result for every unrelated row.
+2. **Prove the transition.** Extend the [existing lab case](../../tests/fixtures/maintenance-inserter-native/README.md) in a separately identified trial. Preserve its original replay. Run the [payment matrix](#delivery-order-and-acceptance) at the candidate's actual price as well as the known 900 control. Pay below, exactly at and above the new price on active and parked forces. Confirm the credited amount before saving, at the earliest observable load stage and after settlement. Resume from cancellation, complete in labs, reconcile remaining work, actual pack use and rewards, then save and cold-load twice. An automatic switch fails if the outcome relies on reconstructing unavailable history. Reject that switch and keep the existing world playable.
+3. **Choose per family.** Ship a small default correction only after these comparisons and the applicable native cases pass. Where preservation is uncertain, retain the published default and trial the alternative explicitly on new copies. Start with inserter 0/0 against unchanged pricing and the slower 114/1.4 trial. The 900 automatic upgrade has already failed. Keep worker storage as a positive ratio control. Keep research speed as the flat-boundary counterexample. Defer global resets, new formulas and economy-wide adoption to 5.1.
+
 ### Small implementation slices
 
 1. **Make settings truthful.** Correct [Export Compact](../../source/locale/en/mir-library.cfg) and [startup help](../../source/locale/en/more-infinite-research.cfg) with the same semantics in supported translations. Compact omits default-valued keys. Each missing key keeps its receiving direct value or falls back to its declaration. A valid imported key wins, including zero, false and a value equal to the default. An export carries effective settings. It cannot establish which values were chosen manually. Keep the current import format, setting identities, bounds and order. No implicit clearing of the whole import.
@@ -187,7 +205,7 @@ Start with inserter capacity on 2.0 and 2.1. Use the existing current [route](..
 
 Branch an actual 5.0 repair from the applicable stable tag under the [maintenance policy](../development.md#development-line-and-maintenance-branches). Begin with the corresponding planned host controls for [historical continuations](../../tests/test_historical_continuations.py), [settings profiles](../../tests/test_settings_profile.py), [owner prices](../../tests/test_native_owner_costs.py), [Library](../../tests/test_library.py) and [locales](../../tests/test_locale_catalogue.py). Preserve independent historical fixtures. Compare the original output with each single-variable perturbation. Verify new and existing worlds, adding MIR, paid and parked work, actual laboratory completion and two cold restarts on affected engines. Apply the [release-tier matrix](../../spec/migrations.md#release-tier-upgrade-matrix) and [target rules](../../spec/targets.md). Confirm no new closed-Library workload and measure opening and refresh separately.
 
-Accept the maintenance change only with a demonstrated player benefit and preserved economics for existing supported configurations. Retain the [lost 1,008-unit trial](mir5063-maintenance.md#cost-audit) as a negative control. Documentation and investigation alone do not consume the patch number. Carry applicable fixes into development. Keep opt-in curve experiments, any change to published inheritance meaning and the broader architecture review separate.
+Accept the maintenance change only with a demonstrated player benefit and preserved economics for existing supported configurations. Retain the [lost 1,008-unit trial](mir5063-maintenance.md#cost-audit) as a negative control. Documentation and investigation alone do not consume the patch number. Carry applicable fixes into development. Qualify each price trial separately. Keep changes to published inheritance semantics and the broader architecture review separate.
 
 ## Proposed 5.1 design
 
@@ -228,7 +246,7 @@ Factorio resolves [startup settings before prototypes](https://lua-api.factorio.
 
 | Situation | Proposed behaviour |
 | --- | --- |
-| New world | Offer the recommended economy during startup configuration. Keep the legacy-safe compatibility default while the same installation can open invested worlds. |
+| New world | Use the recommended global starting point for a fresh setup. Verify how an existing installation selects the profile before promising a different automatic default per world. |
 | MIR added to an existing world | Use the startup choice for new MIR research. Preserve installed native and foreign terms by default. A save without MIR can still contain paid native work or previously removed providers. |
 | Normal update or reinstall | Keep existing choices and the published interpretation of old keys, including explicit custom values. Treat absent history as unknown. Do not automatically opt into repricing. |
 | Reset one family or all | Distinguish clearing an individual override, restoring released legacy values, and choosing current recommendations. Preview old and proposed prices and affected owners before changing startup values. Keep the previous profile, check active and parked work on every force, and restart on a copy. An imported profile can still override a reset field. |
@@ -236,6 +254,14 @@ Factorio resolves [startup settings before prototypes](https://lua-api.factorio.
 | Another mod changes a chain | Read the live validated boundary. Keep a compatible infinite provider. For a recognized finite extension, use the new successor and selected rule. For missing, contradictory or unsupported evidence, isolate the affected operation and report it. No duplicate identities or guessed historical ownership. |
 
 Offer an in-game explanation and read-only preview or export where feasible. Never suggest that an in-game reset changes startup prototypes immediately. Changing a profile may affect every world opened under it. Keep manual backup advice because of autosaves. For older saves that have no reliable paid record, a post-load runtime migration cannot guarantee recovery of a payment already discarded during prototype application.
+
+### Separate future defaults from existing worlds
+
+For 5.1, give a fresh setup the current global recommendation. Keep that recommendation versioned separately from a world's last chosen economy. A saved choice needs the applicable baseline, the selected owner or pricing strategy and any explicit fields, including a deliberate zero, false or value equal to the old default. Carry forward the meaning of omitted companion fields. Old profiles cannot reveal all manual choices. Preserve their effective behaviour where known and make ambiguity visible. A changed provider needs a fresh comparison before adopting new terms.
+
+- Compare the previous choice, applicable recommendation and explicit edits before switching. Offer **Keep this setup**, **Adopt recommendations for untouched families** and **Review conflicts**. If both the recommendation and any field in a coupled price group changed, keep the whole old group until reviewed. Clearing one override, restoring a previous profile and replacing every setting are separate actions. Make repeated application a no-op.
+- Test Factorio's [startup settings sync](https://wiki.factorio.com/Installing_Mods#Automatic_mod_sync_for_saves_and_multiplayer_games) before promising automatic selection. The sync can also change mod versions. Record the actual versions and the resolved settings separately. If an old save lacks the new selector or sync cannot reproduce the required terms, use an explicit compatible startup profile and restart before opening it. Keep the old interpretation available. Runtime storage can explain a mismatch only after prototypes exist.
+- On one installation alternate a custom invested world A, a fresh recommended world B, A again, then a new world C. Verify A kept the original terms, overrides and payments, B kept its own inputs, and C still gets the global recommendation. Exercise sync accepted and declined, a missing setting, active import, manual reset, server join and a direct jump from an older release. A dependency on which world was opened last rules out claiming automatic isolation. Fall back to a documented profile choice without blocking load.
 
 ## Delivery order and acceptance
 
