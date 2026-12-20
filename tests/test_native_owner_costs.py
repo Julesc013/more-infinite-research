@@ -127,6 +127,22 @@ class NativeOwnerCostTests(unittest.TestCase):
                     self.assertEqual(owner["unit"].get("count"), expected.count)
                     self.assertEqual(owner["unit"].get("count_formula"), expected.count_formula)
 
+    def test_5063_explicit_native_defaults_preserve_all_owner_prices(self):
+        # Pin the old numbers independently of the candidate's declarations.
+        # A new default must not reclassify an unchanged 5.0.63 tuple as an edit.
+        self.configure("1.5^L*1000", (8000, 0, 2))
+        self.case.pipeline()
+        for family, owner in self.case.owner_rows().items():
+            self.assertEqual(owner["unit"]["count_formula"], "1.5^L*1000", family)
+
+    def test_growth_only_edit_at_the_owners_ratio_reprices_only_the_edited_family(self):
+        self.configure("1.5^L*1000", (8000, 0, 2))
+        self.lua.globals().settings.startup["ips-cost-growth-research_steel"].value = 1.5
+        self.case.pipeline()
+        for family, owner in self.case.owner_rows().items():
+            expected = "8000*1.5^(L-1)" if family == "research_steel" else "1.5^L*1000"
+            self.assertEqual(owner["unit"]["count_formula"], expected, family)
+
     def test_each_visible_knob_activates_the_whole_effective_tuple(self):
         for values in ((200, 0, 2), (8000, 3, 2), (8000, 0, 1.25)):
             with self.subTest(values=values):
