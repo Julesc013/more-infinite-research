@@ -257,6 +257,8 @@ From 5.0.60 on Factorio 1.0, 1.1, 2.0 and 2.1, MIR extends selected native resea
 | `weapon-shooting-speed` | Yes | `60` | `1.5` | `120` | Inherit vanilla chain and add military and space science when available. | MIR can omit rocket and cannon-shell effects from its own infinite continuation when eligible dedicated research supplies them. Finite native rows keep their effects. |
 | `laser-shooting-speed` | Yes | `60` | `1.5` | `120` | Inherit vanilla chain and add military and space science when available. | Copies vanilla laser speed effects. |
 
+On stock Factorio 2.1, inserter capacity level 8 costs 914,488 research units by default. For a new world, [inherit the preceding prices](docs/support.md#inserter-capacity-prices) to start at about 900 units. Finish any paid inserter research before lowering the price on an existing save.
+
 If exact inserter hand counts matter, turn off the **Infinite inserter capacity** enable switch in startup settings (`mir-enable-inserter-capacity-bonus`) before opening a copy of your save. Check any existing bonus and affected designs on that copy. Factorio 0.13 and 0.14 provide fixed finite research rows without this switch.
 
 ## Startup Settings

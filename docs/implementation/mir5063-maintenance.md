@@ -169,7 +169,11 @@ Final Gunmetal closeout sealed the ignored files from the two remaining clean qu
 
 The event cohort's 20 exact working-save copies were retired after the scorer passed and the protected source rehashed. The retained map at `/mnt/files/mir5-native/mir563-f210-matched-events-r05/verified-working-save-custody.json` hashes to `C5957EBDC6E39570BCFF9DD2D0AFF6E942C35A8076D12028C7873B233CA5C27A`. The 12,983,100 logical bytes reclaimed 12,976,128 measured bytes. Readback confirmed both locked library controls were restored and the native lane was idle.
 
-The Aero delivery rechecked each of the 17 ZIPs and two checksum files against the final frozen inventory, plus the matching release notes and upload text. Delivery totals 12,062,484 logical bytes and consumed 12,103,680 measured bytes on C. The two text hashes are `678B49A7C7A5A42D86558F55571B54FF6857A1A27F620767BC476510F337D60A` and `27408F3283E5A21A196F17E3AE380AF522AEBCBE17E650D7290BA62EDD540415`.
+The initial private Aero delivery at `0d9d8fe47` rechecked each of the 17 ZIPs and two checksum files against the final frozen inventory, plus the matching release notes and upload text. That delivery totaled 12,062,484 logical bytes and consumed 12,103,680 measured bytes on C. The two text hashes are `678B49A7C7A5A42D86558F55571B54FF6857A1A27F620767BC476510F337D60A` and `27408F3283E5A21A196F17E3AE380AF522AEBCBE17E650D7290BA62EDD540415`.
+
+The final documentation review updated both player texts and corrected the optional Space Exploration instructions to use the tested 5.0.20063 archive. The ZIPs and checksum files are unchanged. The revised release notes and upload text hash to `17F7450713695E611C98C967B5B9AEBCB282D9E10491CB1D28CD1B3533D56B6D` and `78AEC611AB7A874B6E4DE36FD0A1AF56927239ED09551516E166D3336ED5D1BA`. The 21 files total 12,062,774 logical bytes.
+
+A second read of the retained native results matched all nine stable archive hashes to this freeze. For each of the four current engines the completed save, child result, two cold observations, paid units and unrelated queue matched the upgrade record. The historical checks are load observations. The optional recovery tool receipt is `~/.local/state/mir/native-data/mir563-se-strict-recovery-r01/result.json` on Gunmetal. The three timing results and the archived Foundation score were also read back against the recorded digests.
 
 ## Draft Mod Portal replies
 
