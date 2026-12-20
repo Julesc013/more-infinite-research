@@ -636,6 +636,44 @@ class LibraryTests(unittest.TestCase):
           assert(gear.level==3 and gear.enabled==false and player.force.research_progress==.5)
         ''')
 
+    def test_settings_use_one_profile_decode_for_values_and_sources(self):
+        self.lua.execute(r'''
+          boot()
+          local calls = 0
+          local names = {
+            "ips-enable-research_gears", "ips-cost-base-research_gears",
+            "ips-cost-linear-increment-research_gears", "ips-cost-growth-research_gears",
+            "ips-max-level-research_gears"
+          }
+          local startup = {
+            [names[1]]={value=true}, [names[2]]={value=4000},
+            [names[3]]={value=7}, [names[4]]={value=2},
+            ["mir-settings-profile-import"]={value="MIRSET1:once"}
+          }
+          settings = {startup=startup}
+          helpers = {
+            encode_string=function(v) return v end, decode_string=function(v) return v end,
+            json_to_table=function(text)
+              assert(text=="once")
+              calls=calls+1
+              return {schema=1, settings={
+                [names[1]]=false, [names[2]]=8000, [names[3]]=0,
+                [names[4]]=-1, [names[5]]=10
+              }}
+            end
+          }
+          for i=1,2 do
+            local root=library.open(player,{tab="settings",settings_scope="research",settings_search="research_gears"})
+            local detail=root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic.mir_library_settings_detail
+            assert(calls==1, "profile decoded "..calls.." times")
+            for index, origin in ipairs({"mirset1","mirset1","mirset1","direct","default"}) do
+              local field=detail.mir_library_settings_fields["mir_library_setting_"..index.."_value"]
+              assert(field.tooltip[4][1]=="mir-browser.source-"..origin, names[index])
+            end
+          end
+          assert(startup[names[1]].value and startup[names[3]].value==7 and not startup[names[5]])
+        ''')
+
     def test_settings_follow_the_authored_compact_field_value_grid(self):
         # Original8a settings_rows521-569 keeps provenance in the tooltip,
         # adds defaults only for changed values and marks imported overrides.
@@ -3663,14 +3701,23 @@ class LibraryTests(unittest.TestCase):
             "layout-larger", "layout-reset",
             "science-ingredient", "scope-startup", "setting-off", "setting-on", "setting-provenance",
             "settings", "settings-count", "settings-empty", "settings-scope-options",
-            "settings-scope-research", "source-direct", "source-mirset1",
+            "settings-scope-research", "source-direct", "source-mirset1", "source-default",
+            "export-compact-tooltip", "profile-priority", "setting-cost-base",
         }
         locales = sorted((ROOT / "source/locale").glob("*/mir-library.cfg"))
         self.assertEqual(len(locales), 50)
         for path in locales:
-            keys = {line.split("=", 1)[0] for line in path.read_text(encoding="utf-8").splitlines()
-                    if line and not line.startswith((";", "#", "[")) and "=" in line}
-            self.assertTrue(required <= keys, path)
+            strings = dict(line.split("=", 1) for line in path.read_text(encoding="utf-8").splitlines()
+                           if line and not line.startswith((";", "#", "[")) and "=" in line)
+            self.assertTrue(required <= strings.keys(), path)
+            # A change to the setting prototype itself can flag existing saves.
+            # Keep the same explanation in the startup and runtime locale files.
+            startup = (path.parent / "more-infinite-research.cfg").read_text(encoding="utf-8")
+            help_text = next(line for line in startup.splitlines()
+                             if line.startswith("mir-settings-profile-import=") and "/mir-settings-export" in line)
+            self.assertIn(strings["profile-priority"], help_text, path)
+            self.assertIn("false", strings["profile-priority"], path)
+            self.assertIn("0", strings["profile-priority"], path)
 
     def test_en_and_de_localize_the_authored_availability_reasons(self):
         required = {

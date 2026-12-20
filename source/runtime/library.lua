@@ -10,7 +10,6 @@ local settings_catalog = require("research.settings")
 -- Availability view receives its compact stream map rather than resolving a
 -- profile while the player opens or filters the Library.
 local effective_configuration = require("runtime.configuration")
-local profile_codec = require("research.settings_profile")
 local library_model = require("presentation.library_model")
 local library_layout = require("presentation.library_layout")
 local library_effects = require("presentation.library_effects")
@@ -1862,16 +1861,11 @@ local function setting_catalogue()
   if prototypes == nil then return nil end
 
   local startup = settings and settings.startup or nil
-  local effective_ok, effective = pcall(settings_catalog.effective_values, startup, helpers)
+  local origins = {}
+  local effective_ok, effective = pcall(settings_catalog.effective_values, startup, helpers, nil, origins)
   if not effective_ok or type(effective) ~= "table" then return nil end
 
-  local imported = nil
   local import_name = settings_catalog.import_setting_name
-  local imported_text = setting_value(startup, import_name, "")
-  if type(imported_text) == "string" and imported_text ~= "" then
-    local decoded_ok, profile = pcall(profile_codec.decode, imported_text, helpers)
-    if decoded_ok and type(profile) == "table" and type(profile.settings) == "table" then imported = profile.settings end
-  end
 
   local controlled_families = {}
   for _, declaration in ipairs(authored_declarations()) do controlled_families[declaration.family] = true end
@@ -1901,11 +1895,6 @@ local function setting_catalogue()
     if order and (not group.order or order < group.order) then group.order = order end
     local default = spec.default_value
     local direct = setting_value(startup, name, default)
-    local source = "direct"
-    if imported and startup and startup[name] and imported[name] ~= nil then
-      local accepted = settings_catalog.validate_value(name, imported[name])
-      if accepted then source = "mirset1" end
-    end
     local field_caption = stream and SETTING_FIELD_CAPTIONS[spec.key]
     if stream and spec.key == "effect_percent" then
       -- Preserve the authored percentage/count distinction. Continuations
@@ -1918,7 +1907,7 @@ local function setting_catalogue()
       caption = field_caption and {"mir-browser." .. field_caption}
         or (prototype and prototype.localised_name) or name,
       description = prototype and prototype.localised_description or nil,
-      effective = effective[name], direct = direct, default = default, source = source,
+      effective = effective[name], direct = direct, default = default, source = origins[name],
       allowed_values = spec.allowed_values,
       order = spec.field_index or index
     }
@@ -2005,7 +1994,7 @@ local function update_settings_content(content, view, preserve_query, translatio
       add(toolbar, {type = "button", name = PREFIX .. "export_settings", caption = {"mir-browser.export-settings"},
         tooltip = {"mir-browser.export-settings-tooltip"}})
       add(toolbar, {type = "button", name = PREFIX .. "export_compact", caption = {"mir-browser.export-compact"},
-        tooltip = {"mir-browser.export-compact-tooltip"}})
+        tooltip = {"", {"mir-browser.export-compact-tooltip"}, "\n\n", {"mir-browser.profile-priority"}}})
     end
   end
   if toolbar.style then

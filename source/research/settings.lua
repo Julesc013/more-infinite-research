@@ -287,16 +287,25 @@ local function decoded_import(startup, helpers, report)
   return nil
 end
 
-function M.effective_values(startup, helpers, report)
+-- The Library can collect field origins in the same pass. Other callers
+-- allocate no origins table and still receive just the effective values.
+function M.effective_values(startup, helpers, report, origins)
   local imported, out = decoded_import(startup, helpers, report), {}
   for _, spec in ipairs(declarations) do
-    local value = raw_value(startup, spec.name, spec.default_value)
-    local from_import = false
-    if imported and startup and startup[spec.name] and imported[spec.name] ~= nil and valid(spec, imported[spec.name], true) then
-      value, from_import = imported[spec.name], true
+    local name = spec.name
+    local direct = startup and startup[name]
+    local value = direct and direct.value
+    local origin = "direct"
+    if value == nil then
+      value, origin = spec.default_value, "default"
     end
-    assert(valid(spec, value, from_import), "MIR invalid effective setting: " .. spec.name)
-    out[spec.name] = value
+    if imported and direct and imported[name] ~= nil and valid(spec, imported[name], true) then
+      value, origin = imported[name], "mirset1"
+    else
+      assert(valid(spec, value, false), "MIR invalid effective setting: " .. name)
+    end
+    out[name] = value
+    if origins then origins[name] = origin end
   end
   return out
 end

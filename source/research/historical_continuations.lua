@@ -96,9 +96,8 @@ local function preflight_source(row, raw)
         or previous_unit.count ~= row.expected_previous_count then
       error("MIR historical continuation has unexpected source costs for " .. row.id, 3)
     end
-    if predecessor.order ~= row.order then
-      error("MIR historical continuation has unexpected source order for " .. row.id, 3)
-    end
+    -- Named successors keep their own display order. A predecessor's sort
+    -- key establishes neither the research boundary nor its paid terms.
   end
   local has_icon = type(predecessor.icon) == "string" and predecessor.icon ~= ""
     or type(predecessor.icons) == "table" and #predecessor.icons > 0

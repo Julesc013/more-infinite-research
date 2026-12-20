@@ -295,13 +295,6 @@ local function configured(stream, field)
   return type(stream.configured) == "table" and stream.configured[field] == true
 end
 
-local function planned_owner_change(stream, definition)
-  if stream.enabled ~= true then return false end
-  return definition.append_recipes ~= nil or configured(stream, "base_cost") or configured(stream, "linear_increment")
-    or configured(stream, "growth_factor") or configured(stream, "effect_percent")
-    or (configured(stream, "research_time") and stream.research_time > 0)
-end
-
 local function named_owner_effects(owner, definition, inherited_change)
   local expected, admission = definition.expected, definition.admission
   if type(owner.effects) ~= "table" then owner_error(definition, "missing effects") end
@@ -330,14 +323,12 @@ local function named_owner_effects(owner, definition, inherited_change)
   end
 end
 
-local function preflight_owner(owner, definition, stream)
+local function preflight_owner(owner, definition, cost_changed)
   local expected = definition.expected
   if type(owner) ~= "table" then owner_error(definition, "missing technology") end
   if owner.enabled ~= expected.enabled then owner_error(definition, "unexpected enabled state") end
   if owner.max_level ~= expected.max_level then owner_error(definition, "unexpected max level") end
   if type(owner.unit) ~= "table" then owner_error(definition, "missing unit") end
-  local cost_changed = configured(stream, "base_cost") or configured(stream, "linear_increment")
-    or configured(stream, "growth_factor")
   local cost_style
   local withheld = false
   if cost_changed then
@@ -376,14 +367,10 @@ local function preflight_owner(owner, definition, stream)
   return cost_style, withheld
 end
 
-local function owner_unit_plan(owner, definition, stream, cost_style)
-  local expected = definition.expected
-  local cost_changed = configured(stream, "base_cost") or configured(stream, "linear_increment")
-    or configured(stream, "growth_factor")
-  local time_changed = configured(stream, "research_time") and stream.research_time > 0
-  if not cost_changed and not time_changed then return nil end
+local function owner_unit_plan(owner, stream, cost_style, time_changed)
+  if not cost_style and not time_changed then return nil end
   local unit = copy(owner.unit)
-  if cost_changed then
+  if cost_style then
     -- Published native-owner binding treats the cost controls as one tuple:
     -- when any member changes, all three effective setting values take over.
     if cost_style == "fixed-count" and stream.linear_increment == 0 and stream.growth_factor == 1 then
@@ -434,15 +421,19 @@ function M.preflight_native_owner_patches(selection, raw, values)
   for index = 1, #selection.native_owners do
     local definition = selection.native_owners[index]
     local stream = require_stream(values, definition.family)
-    if planned_owner_change(stream, definition) then
+    local cost_changed = configured(stream, "base_cost") or configured(stream, "linear_increment")
+      or configured(stream, "growth_factor")
+    local time_changed = stream.enabled == true and configured(stream, "research_time") and stream.research_time > 0
+    if stream.enabled == true and (cost_changed or time_changed or configured(stream, "effect_percent")
+        or definition.append_recipes ~= nil) then
       local owner = raw.technology[definition.id]
-      local cost_style, unbound = preflight_owner(owner, definition, stream)
+      local cost_style, unbound = preflight_owner(owner, definition, cost_changed)
       if unbound then
         withheld[definition.id] = {family=definition.family, generated=false}
       else
         patches[#patches + 1] = {
           owner = owner,
-          unit = owner_unit_plan(owner, definition, stream, cost_style),
+          unit = owner_unit_plan(owner, stream, cost_style, time_changed),
           effects = owner_effect_plan(owner, definition, stream),
         }
       end

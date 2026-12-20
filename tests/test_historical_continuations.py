@@ -299,6 +299,41 @@ class HistoricalContinuationTests(unittest.TestCase):
             and laser.effects[1].modifier == .75)
         ''')
 
+    def test_named_continuations_ignore_a_predecessor_display_reorder(self):
+        for target in ("f013", "f014", "f015", "f016", "f017", "f018", "f100", "f110"):
+            with self.subTest(target=target):
+                self.lua.globals().target_under_test = target
+                self.lua.execute(r'''
+                  local target = target_under_test
+                  local values = values_for(target)
+                  local baseline = constructor.technologies(target, values, raw_for(target))
+                  for _, name in ipairs({"inserter-capacity-bonus-7", "worker-robots-storage-3"}) do
+                    local raw = raw_for(target)
+                    raw.technology[name].order = "modded-display-order"
+                    assert(same(constructor.technologies(target, values, raw), baseline), name)
+                    assert(raw.technology[name].order == "modded-display-order")
+                    raw.technology[name].order = nil
+                    assert(same(constructor.technologies(target, values, raw), baseline), name)
+                  end
+                ''')
+
+    def test_reordered_source_still_needs_a_usable_boundary(self):
+        self.lua.execute(r'''
+          for _, target in ipairs({"f014", "f017", "f110"}) do
+            local function fails(edit)
+              local raw = raw_for(target)
+              local source = raw.technology["inserter-capacity-bonus-7"]
+              source.order = "other"
+              edit(raw, source)
+              assert(not pcall(constructor.technologies, target, values_for(target), raw), target)
+            end
+            fails(function(_, source) source.unit.time = 0 end)
+            fails(function(_, source) source.unit.count = 0/0 end)
+            fails(function(raw) raw.tool = {} end)
+            fails(function(raw) raw.technology["inserter-capacity-bonus-7"] = nil end)
+          end
+        ''')
+
     def test_named_preflight_rejects_foreign_or_infinite_sources_before_output(self):
         self.lua.execute(r'''
           local values, raw = values_for("f110"), raw_for("f110")

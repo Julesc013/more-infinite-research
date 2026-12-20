@@ -1,4 +1,18 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.64
+Date: 2026-12-20
+
+  Bugfixes:
+
+    - Factorio 2.0 and 2.1 preserve precise custom numbers when exporting MIR settings profiles.
+    - Factorio 0.13 through 1.1 allow changes to the display order of earlier research in a supported chain.
+
+  Changes:
+
+    - Clarified which settings a compact export omits and which values take priority when importing a profile.
+    - The Research Library distinguishes the level 1 cost coefficient from the price of the current research level.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.63
 Date: 2026-12-19
 
