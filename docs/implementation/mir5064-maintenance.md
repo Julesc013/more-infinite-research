@@ -183,6 +183,21 @@ All six fell in the fast band. The observed remainder outside the nested clocks 
 
 **Independent stable verdict — HELD.** The required repeatability and reset non-regression result remains unresolved. The latest uninstrumented upgrade-engine control exceeded the 1 ms ceiling by 8.996138 ms. The six diagnostic observations cannot establish that the earlier results were artifacts of timing or that a product change is warranted. Further accepted measurement requires a specific independently reviewed change justified by evidence. Keep the same comparator, paid workload, endpoints and limits, and retain the three earlier failures. This is an ordinary maintenance candidate. A final-minor designation would require separate landmark qualification.
 
+### Simulation thread diagnostic
+
+The first diagnostic changed the Lua callback and produced six fast observations. Independently reviewed follow-up uses the exact published 5.0.63 archive, unmodified fixture and observer, paid input and headless 2.1.25 engine. Use six published-only launches under the original ordinary scheduler. A bounded external debugger places four hardware execution breakpoints on the test process after the configuration marker. Observe entry and return for the actual native reset and for the complete engine event dispatch within each of the two calls. Bind the engine SHA-256, build ID, mapped addresses, task identity and exact hit order. The debugger writes no executable instructions. Release the traced tasks after the existing aggregate marker. Keep both cold loads and confirm the original state and prototype checksum.
+
+Read the Linux thread CPU and runnable-wait counters while each boundary is stopped. An owned local target distinguished roughly 4 ms of CPU work with and without an intentional 12 ms sleep. A separate same-CPU competition probe recorded 20.947 ms of runnable wait during about 20.17 ms of CPU work. The local debugger stop processing took about 0.1 ms per stop. For each real case require at most 0.6 ms per stop, 3 ms in total, and arrival of the original marker within 45 ms after the final boundary. Retain raw elapsed readings with the debugger pauses included.
+
+Treat below 10 ms and above 12 ms as diagnostic bands only. Keep intermediate cases and close after the fixed six. Compare CPU and runnable delay only if both bands occur. Additional runnable wait indicates scheduling. Additional CPU outside dispatch points to native reset work. Additional dispatch CPU still combines engine and subscriber work. An all-one-band result provides no attribution. These readings carry no stable timing verdict.
+
+| Thread diagnostic input | SHA-256 |
+| --- | --- |
+| Plan | `CA093649890A1181B6CC121B4EF689A13F00F2A89F122E172666992F72BA602F` |
+| Policy | `1514058E1044BE6BBF2EAFAF7574C2F82B666A51AF1DA210DABAAACFB810C48D` |
+| Launcher | `2A89B02C46874ED1459FADF85BECDAE610AD40D440C73A3CD16FC8AD2142AA81` |
+| Thread observer | `457F4E128E8180DD02F57EA0B4298080104B5D02676C955213A34FFB08C32E7D` |
+
 ### Maintenance closeout
 
 The [host control plan](../../tests/Test-MIR5HostControls.ps1) selected 14 affected controls with the pinned Lua 5.2 runtime. Settings, current owner costs, historical costs and orders, Library, continuations, locales, API, package and changelog checks passed. The release adapter independently rebuilt all 17 archives and verified both sums, both target records and the unchanged player tree. The notes and upload text agree on where to read setting provenance and what a compact import keeps. The [5.1 origin example](mir5-completion-plan.md#first-paid-work-comparison) now follows the actual 5.0.63 package.
