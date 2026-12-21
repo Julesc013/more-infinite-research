@@ -16,7 +16,7 @@ source_of_truth_for:
 
 ## 5.0.64 maintenance qualification
 
-The [maintenance record](implementation/mir5064-maintenance.md) binds [PR #3303](https://github.com/Julesc013/more-infinite-research/pull/3303) to the revised player tree `b6484394ed14fc21af86876c0cd050fd921e64a5`. The two modern packages remained byte-identical while the historical checks tightened. All four paid upgrade routes from 5.0.63, the five stock historical loads and eight changed-cost and display-order cases passed on the applicable final packages. The modern exports preserved 7,178 samples per engine. The 2.0 clients kept active and parked work separate through refresh, reconnect and restart. The [queue](todo.md#post-stable-work-queue) tracks the remaining checks.
+The [maintenance record](implementation/mir5064-maintenance.md) binds [PR #3303](https://github.com/Julesc013/more-infinite-research/pull/3303) to the revised player tree `b6484394ed14fc21af86876c0cd050fd921e64a5`. The two modern packages remained byte-identical while the historical checks tightened. All four paid upgrade routes from 5.0.63, the five stock historical loads and eight changed-cost and display-order cases passed on the applicable final packages. The modern exports preserved 7,178 samples per engine. Both modern client pairs kept active and parked work separate through refresh, reconnect and restart. The installation and three-way stock profile comparisons passed. The matched update and menu controls passed. The first reset timing comparison failed its calibration and upper bound. The [queue](todo.md#post-stable-work-queue) tracks the remaining checks.
 
 ## Published 5.0.63 maintenance release
 
