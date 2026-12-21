@@ -26,7 +26,7 @@ The [direct-play evidence](progress.md#direct-play-regression) covers the protec
 
 The [maintenance qualification](implementation/mir5063-maintenance.md) and [stable delivery](progress.md#published-5063-maintenance-release) are complete. Preserve the failed automatic repricing trial alongside the successful unchanged-price upgrades.
 
-The release coordinator owns [5.0.64 qualification](implementation/mir5064-maintenance.md). Resolve the failed reset timing comparison with the separately declared full run. Require the independent verdict and publication checks before release. Keep the [price options](implementation/research-costs.md#compare-the-rules) as experiments. For 5.1, separate global recommendations from each world's existing economy and review conflicts before switching.
+The release coordinator owns [5.0.64 qualification](implementation/mir5064-maintenance.md). Preserve both adverse 2.1.23 comparisons. Run the single predeclared 2.1.25 event comparison on the upgrade engine. Require the independent verdict and publication checks before release. Keep the [price options](implementation/research-costs.md#compare-the-rules) as experiments. For 5.1, separate global recommendations from each world's existing economy and review conflicts before switching.
 
 ### Post-stable work queue
 
