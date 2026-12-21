@@ -14,6 +14,8 @@ source_of_truth_for:
 
 # MIR 5.0.64 maintenance qualification
 
+**Stable publication is on hold.** The [reset measurements](#matched-performance) failed calibration on 2.1.23 and 2.1.25. The public release remains [5.0.63](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.63).
+
 The [maintenance proposal](research-costs.md#5064-maintenance-proposal) and [implementation](https://github.com/Julesc013/more-infinite-research/pull/3303) keep all published price defaults. This patch fixes numeric export and historical load errors and lets players check their own force's current research before changing settings. It adds no migration, recurring scan, new startup setting or persisted history.
 
 ## Frozen inputs
@@ -130,3 +132,33 @@ Diagnostic invocation `70165e41918e43a3a8d395109e50ff1f` used packet `7EAE6A1D1D
 **Release engine scope.** The [upgrade matrix](#save-safety) selected 2.1.25 for the 2.1 release leg before any timing. Independent review accepted a single separate event comparison for that engine. Use Gunmetal's original unconstrained timing unit, the original uninstrumented fixture and scorer, the same 5.0.62 input and published 5.0.63 and candidate 5.0.64 archives. Run the fixed two warmups, three published pairs and six counterbalanced measured pairs. Stop after the first failed published pair. Require at most 500 ms for configuration and 1 ms for resets on each published difference and the corresponding paired 95% upper bounds. No extension, trimming, pooling, alternate engine or reuse of the diagnostic observations. This verdict can cover event non-regression on 2.1.25 only. The two 2.1.23 results remain adverse.
 
 Linux headless build 88022 hashes to `63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544`. The index of all 3,881 official data files hashes to `250C29166E6978E97DB672B4563680DB6A7D8B2289AF820F13ED7760BBA63FE1`. Plan `6AE5321B1302CA5CB2CEA54CDA0FC8492749B3133A0680F1AE77288C370BE21E` and launch policy `6030DE22C40375A46DB07037EC7DF3D5CFA041BF082746B4EC7637C9F72B3E73` pin both arms and the between-case stop check.
+
+**2.1.25 result and release hold.** Invocation `5898f2b5b5f8413e85ea8206ed6e0cd5` stopped at AA2b. The first published pair differed by 7 ms for configuration and 0.350494 ms for resets. The second differed by 18 ms and 9.996138 ms. The same 5.0.63 package took 6.916411 ms and 16.912549 ms for the two resets. The 1 ms control failed. All six completed cases matched the expected inputs, ordinary lab payment, effects and two cold reloads. The third published pair and all six measured pairs were never launched. There is no candidate estimate for this run.
+
+The stopped readback in `f210-events-r04/plan/stopped-calibration.json` hashes to `526B7B45BA2871091FA74AF922180ED845924D05A187428D487BAFFA352D541D`. The completed archive lease receipt hashes to `A9D224A2049598A40EEBD8A3D499D73725C761E69F3A276AAD561AC1E7835729`. The borrowed archive returned to its original path and hash. The library had no active profile or remaining game process. The readback checked the original input and all official data files again.
+
+| 2.1.25 event input | SHA-256 |
+| --- | --- |
+| Published 5.0.63 | `C40BCC1580B92F42891EB0D6695D1C67B165923ADE7F5294432FD12071D3F17B` |
+| Candidate 5.0.64 | `1ED308D6D5A24D6F5DFCD492C610B4C9050B8C3CE757F7F94F921305D8DA3E7D` |
+| Paid 5.0.62 save | `56075A3E05945B5627A73AF91EB5F201F46C3BD27A9F30155CB352E9698A66E0` |
+| Uninstrumented acceptance fixture | `BB98E0671128BFD80983A63D5AD5B4D84740A8B63804BDFC067DA9CCA0865BC4` |
+| Native fixture driver | `8890B1CC920E6C8F667DAA1266820E0FB4A185FF12347FD56E49E6488A17FE7C` |
+| Event controller | `DC038FA7137DFB801359F823CFE2170326ECD1ABA91EF7A403AC8804F8259BA4` |
+| Published calibration guard | `36421C8B7CA1BD3FEB5943D9499D053DE0D4F901C38D79DB832903B92768D9B7` |
+| Original scorer | `B0495E6D3F2F1CEA8B1616A24CFD03387CFD8B452C89725F5C687CA33A242935` |
+
+Independent review supports development integration and withholds stable acceptance. The published control was not repeatable on either tested engine under the agreed tolerance. The initial 2.1.23 comparison also missed the candidate interval bound. Neither result identifies a candidate regression. The bounded campaign is closed. A new comparison needs a specific independently reviewed change to the measurement method or mechanism, with the same workload, comparator, endpoint and limits. Retain all three failures. No promotion, tag or release is authorized by these results.
+
+## Retained evidence and storage
+
+The verified archive `/mnt/files/mir5-native/mir564-performance-custody-r01/verified-performance-evidence.zip` hashes to `53A1DD3EB9D79D1890BDD7BB635BCE4B0AB375BFF43AB76D3A5CAC1C578748B4`. Its `custody.json` maps 1,455 paths to 974 distinct internal bodies and verified external copies using the [functional archive convention](#evidence-custody). It retains the unmodified logs for all 40 event cases, the 41 menu responses, Foundation measurements, controllers, scores, both early stops and the separate diagnostics. Read the seven exit records in `mir564-performance/systemd-terminal-receipts.txt` under the recorded checkout path. SHA-256 `419B5AF90F7C5674A715264F4929FEB69ACC33AD515A977119670111C03061EA` binds those records. A successful execution of the first event campaign still yielded an adverse score.
+
+Keep the full private 20-file freeze at `E:/mir5-freeze/mir564-286e70a3-r03`. Resolve provisional `dist/v5.0.64` references in the functional index there by filename and verified hash while the release is held. There is no installed 5.0.64 delivery. The two earlier directories retain both distinct historical sets, their main checksums and original inventories. Resolve their unchanged 2.0, 2.1 and 0.6 through 0.12 archives and early sums in the full freeze. Each of the 60 original file entries verified after deduplication. Restore a complete separate directory by those recorded hashes before using an older freeze as a verifier input.
+
+| Volume | Measured recovery in bytes | Retained output |
+| --- | ---: | --- |
+| Primary C | 20,402,176 of graphical review scratch plus 32,322 logical bytes of preflight cache | No new delivery or test outputs. The original study, local input packages, Git history and 5.0.63 delivery remain. |
+| Freeze E | 8,019,968 | 40 files, 29,382,990 logical bytes and a 29,544,448-byte drop in free space across all three freezes and cleanup. |
+| Linux `/home` | 599,465,984 | Recovery includes 282,333,184 of interrupted Git scratch. The dispatcher retained 1,095,477 logical bytes of results and 47,801 of named control records. The reused checkout and prior inputs remain. |
+| Linux `/mnt/files` | 1,327,128,576 | The two verified archives total 241,840,120 logical bytes and occupy 242,352,128 bytes including directories. Original saves and prior campaign evidence remain. |
