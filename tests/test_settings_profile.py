@@ -304,6 +304,45 @@ class SettingsProfileTests(unittest.TestCase):
                     self.assertEqual(steel.growth_factor, value)
                     self.assertIs(steel.configured.growth_factor, value != 2)
 
+    def test_reexport_uses_the_middle_installations_effective_values(self):
+        # The second export can omit an explicitly imported default, but must
+        # carry a zero inherited from the middle installation's direct settings.
+        self.lua.globals().helpers.json_to_table = (
+            lambda text: self.lua.table_from(json.loads(text), recursive=True))
+        self.lua.execute(r'''
+          local family = "inserter-capacity-bonus"
+          local base, growth = "mir-cost-base-" .. family, "mir-cost-growth-" .. family
+          local steel = "ips-cost-growth-research_steel"
+          local build = require("research.modern").continuation
+          local definition
+          for _, row in ipairs(require("compatibility.modern_catalogue").continuations({})) do
+            if row.family == family then definition = row end
+          end
+          local function receive(wire, direct)
+            local startup = defaults()
+            startup[growth].value, startup[steel].value = direct, 1.25
+            startup[config.import_setting_name].value = wire
+            settings.startup = startup
+            local values = config.resolve(startup, helpers)
+            assert(values.streams.research_steel.growth_factor == 2 - 2^-52)
+            assert(values.streams.research_steel.configured.growth_factor)
+            assert(startup[growth].value == direct and startup[steel].value == 1.25)
+            return build(assert(definition), values).unit.count_formula
+          end
+          local inherited = "1708.59375*1.5^(L-8)"
+          local published = "457244.170105624*3.33333^(L-8)"
+          local receiving = "12800*2^(L-8)"
+          for _, first in ipairs({false, true}) do
+            settings.startup = defaults()
+            settings.startup[base].value, settings.startup[steel].value = 100, 2 - 2^-52
+            local original = facade.export_string({compact=first})
+            assert(receive(original, 0) == (first and inherited or published))
+            local compact, full = facade.export_string({compact=true}), facade.export_string()
+            assert(receive(compact, 2) == (first and inherited or receiving))
+            assert(receive(full, 2) == (first and inherited or published))
+          end
+        ''')
+
     def test_profile_numbers_round_trip_without_reformatting_ordinary_values(self):
         numbers = [x for i in range(1, 513) for x in (1 + i / 991, i / 481, 1 + i * 2**-52, 2 - i * 2**-52)]
         numbers.extend([-0.12345678901234566, 1.23e-100, 999999.9999999999, 0.0062370062370062378])

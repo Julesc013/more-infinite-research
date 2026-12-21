@@ -733,6 +733,23 @@ class LibraryTests(unittest.TestCase):
           assert(pane.mir_library_settings_warning and not pane.mir_library_settings_native)
           assert(pane.mir_library_settings_fields.mir_library_setting_2_value.caption[2][4][1]=="mir-browser.price-inherited")
           assert(force.research_queue==queue and force.current_research==tech and tech.level==13 and force.research_progress==tech.saved_progress)
+          -- Stale saved work must never replace or augment the live fraction.
+          -- Exceeding the queue observation limit hides only the count.
+          force.research_progress=1/4
+          for i=3,1000 do queue[i]=tech end
+          refresh()
+          assert(pane.mir_library_settings_queued.caption[2]==1000)
+          assert(pane.mir_library_settings_work.caption[2]=="450")
+          queue[1001]=tech
+          refresh()
+          assert(pane.mir_library_settings_queued.caption[2]=="?")
+          assert(pane.mir_library_settings_work.caption[2]=="450" and pane.mir_library_settings_warning)
+          assert(force.research_queue==queue and #queue==1001 and queue[1001]==tech and tech.saved_progress==12/1800)
+          for i=1001,3,-1 do queue[i]=nil end
+          force.research_progress=0/0
+          refresh()
+          assert(pane.mir_library_settings_work.caption[1]=="mir-browser.detail-unavailable")
+          assert(pane.mir_library_settings_queued.caption[2]==2 and pane.mir_library_settings_price.caption[2]=="1800")
           force.research_progress=1e-15
           refresh()
           assert(pane.mir_library_settings_warning and tonumber(pane.mir_library_settings_work.caption[2])>0)
