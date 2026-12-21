@@ -475,6 +475,35 @@ class HistoricalContinuationTests(unittest.TestCase):
           assert(inherited.unit.time == 30)
         ''')
 
+    def test_inheriting_changed_counts_requires_a_payable_first_level(self):
+        self.lua.execute(r'''
+          for _, target in ipairs({"f017", "f110"}) do
+            local raw = raw_for(target)
+            local prior = raw.technology["inserter-capacity-bonus-6"].unit
+            local last = raw.technology["inserter-capacity-bonus-7"].unit
+            local inherited = values_for(target, {
+              ["mir-cost-base-inserter-capacity-bonus"]={value=0},
+              ["mir-cost-growth-inserter-capacity-bonus"]={value=0},
+            })
+            local function formula(values)
+              return by_name(constructor.technologies(target, values, raw),
+                "inserter-capacity-bonus-8").unit.count_formula
+            end
+            local fixed = formula(values_for(target))
+            prior.count, last.count = 1000000000, 2000000000
+            assert(formula(inherited) == "1*(4000000000*2^(L-8))", target)
+            -- A 4x ratio would ask for 6.4 billion. Leaving the earlier level
+            -- at its stock 400 makes that ratio even larger.
+            for _, previous in ipairs({400000000, 400}) do
+              prior.count, last.count = previous, 1600000000
+              local ok, reason = pcall(formula, inherited)
+              assert(not ok and reason:find("first research price is not payable", 1, true), target)
+              assert(formula(values_for(target)) == fixed, target)
+              assert(prior.count == previous and last.count == 1600000000, target)
+            end
+          end
+        ''')
+
     def test_historical_cost_fixture_checks_the_constructed_terms(self):
         fixture = TESTS / "fixtures/maintenance-historical-cost"
         self.lua.globals().fixture_path = fixture.as_posix()
