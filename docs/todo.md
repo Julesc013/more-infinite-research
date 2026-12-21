@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-22
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -26,7 +26,7 @@ The [direct-play evidence](progress.md#direct-play-regression) covers the protec
 
 The [maintenance qualification](implementation/mir5063-maintenance.md) and [stable delivery](progress.md#published-5063-maintenance-release) are complete. Preserve the failed automatic repricing trial alongside the successful unchanged-price upgrades.
 
-The release coordinator owns [5.0.64 qualification](implementation/mir5064-maintenance.md). **Hold stable publication.** All three published reset calibrations exceeded 1 ms on at least one pair. The six-launch [simulation-thread diagnostic](implementation/mir5064-maintenance.md#simulation-thread-diagnostic) located most of the additional CPU in engine dispatch. The [receiver trace and standalone probe](implementation/mir5064-maintenance.md#engine-receiver-diagnostic) found wide same-core throughput variation outside Factorio. The [reviewed CPU power control](implementation/mir5064-maintenance.md#cpu-power-control) is ready for one attempt after private administrator authentication. The release coordinator must verify the lane and inputs, run the fixed probe on all three eligible cores before and after the comparison, stop at the first published miss and verify restoration. Score only the original complete comparison. Retain any refusal before further investigation. Preserve the comparator, paid workload, timing limits and [adverse evidence](implementation/mir5064-maintenance.md#retained-evidence-and-storage). Require a passing comparison, independent verdict and normal publication checks before promotion. Keep the [price options](implementation/research-costs.md#compare-the-rules) as experiments. For 5.1, separate global recommendations from each world's existing economy and review conflicts before switching.
+**5.0.64 has passed [maintenance qualification](implementation/mir5064-maintenance.md#controlled-factorio-comparison).** The release coordinator owns the [private handoff](implementation/mir5064-maintenance.md#release-handoff). Keep 5.0.63 public until separately instructed to publish. Before publication require a checked promotion with an identical tree, both GitHub administration checks, the canonical tag and all asset, draft and delivery checks in the [publication procedure](development.md#github-publication-after-a-reviewed-verdict). Preserve the [earlier adverse evidence](implementation/mir5064-maintenance.md#matched-performance). Keep the [price options](implementation/research-costs.md#compare-the-rules) as experiments. For 5.1, separate global recommendations from each world's existing economy and review conflicts before switching.
 
 ### Post-stable work queue
 
