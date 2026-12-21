@@ -5,7 +5,7 @@ applies_to: "MIR 5.0.64 maintenance release"
 audience: maintainer-and-contributor
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-22
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -14,7 +14,7 @@ source_of_truth_for:
 
 # MIR 5.0.64 maintenance qualification
 
-**Stable publication is on hold.** The [reset measurements](#matched-performance) failed calibration on 2.1.23 and 2.1.25. The [controlled follow-up](#cpu-power-control) awaits one private administrator sign-in. The public release remains [5.0.63](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.63).
+**Stable maintenance qualification passed for the tested player tree.** The independent [controlled comparison](#controlled-factorio-comparison) resolved the reset timing hold. This is an ordinary patch. A final 5.0 designation would require separate landmark qualification. The public release remains [5.0.63](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.63). Promotion, tagging and publication are separate decisions.
 
 The [maintenance proposal](research-costs.md#5064-maintenance-proposal) and [implementation](https://github.com/Julesc013/more-infinite-research/pull/3303) keep all published price defaults. This patch fixes numeric export and historical load errors and lets players check their own force's current research before changing settings. It adds no migration, recurring scan, new startup setting or persisted history.
 
@@ -148,7 +148,7 @@ The stopped readback in `f210-events-r04/plan/stopped-calibration.json` hashes t
 | Published calibration guard | `36421C8B7CA1BD3FEB5943D9499D053DE0D4F901C38D79DB832903B92768D9B7` |
 | Original scorer | `B0495E6D3F2F1CEA8B1616A24CFD03387CFD8B452C89725F5C687CA33A242935` |
 
-Independent review supports development integration and withholds stable acceptance. The published control was not repeatable on either tested engine under the agreed tolerance. The initial 2.1.23 comparison also missed the candidate interval bound. Neither result identifies a candidate regression. The bounded campaign is closed. A new comparison needs a specific independently reviewed change to the measurement method or mechanism, with the same workload, comparator, endpoint and limits. Retain all three failures. No promotion, tag or release is authorized by these results.
+The original review supported development integration and withheld stable acceptance. The published control was not repeatable on either tested engine under the agreed tolerance. The initial 2.1.23 comparison also missed the candidate interval bound. Neither result identifies a candidate regression. The bounded campaign is closed. A new comparison needs a specific independently reviewed change to the measurement method or mechanism, with the same workload, comparator, endpoint and limits. Retain all three failures. No promotion, tag or release is authorized by these results.
 
 ## Reset timing investigation
 
@@ -181,7 +181,7 @@ All six fell in the fast band. The observed remainder outside the nested clocks 
 
 **Offline score readback.** The original scorers reproduced the 5.0.63 pass and the first 5.0.64 adverse score exactly. Their reset upper bounds were +0.483810 and +2.852912 ms, respectively. Independent reading of the raw logs reproduced both guarded stops at 9.618916 and 9.996138 ms. The original scorer refused a missing marker, duplicate marker, wrong archive, changed active mod set, missing cold reload, changed case order and failed terminal in a read-only exercise. The copied records used for these seven controls never replaced retained results.
 
-**Independent stable verdict — HELD.** The required repeatability and reset non-regression result remains unresolved. The latest uninstrumented upgrade-engine control exceeded the 1 ms ceiling by 8.996138 ms. The six diagnostic observations cannot establish that the earlier results were artifacts of timing or that a product change is warranted. Further accepted measurement requires a specific independently reviewed change justified by evidence. Keep the same comparator, paid workload, endpoints and limits, and retain the three earlier failures. This is an ordinary maintenance candidate. A final-minor designation would require separate landmark qualification.
+**Decision after attribution — HELD.** The uninstrumented 2.1.25 control exceeded the 1 ms ceiling by 8.996138 ms. The six diagnostic observations could establish neither a measurement artifact nor a reason to change production code. Further comparison required an independently reviewed mechanism with the same comparator, paid workload, endpoints and limits.
 
 ### Simulation thread diagnostic
 
@@ -247,7 +247,7 @@ Three cases reached the high dispatch CPU band and three fell between the bands.
 
 **Standalone host probe.** After Factorio exited, an independently reviewed diagnostic ran the same register-only instruction loop twice per pair on each of two non-sibling logical CPUs. Two fixed batches each contained six pairs per CPU. The second batch reversed CPU order. Every checksum matched. All runnable-wait controls passed. The preregistered rule required at least two fast and two slow observations in both same-core batches, with the second-largest to second-smallest thread CPU ratio at least three in each. CPU 1 met that rule with ratios of 5.640413 and 5.646238. The measured extremes across the study were 1.778254 ms and 10.057388 ms. Every pair recorded at most 0.029512 ms runnable wait. Slow pairs' frequency snapshots stayed around 800 MHz. The readings rose after fast second bursts. These sampled values show a coarse association with throughput. Effective frequency throughout each interval remains unmeasured. [Linux CPU frequency documentation](https://www.kernel.org/doc/html/v6.12/admin-guide/pm/cpufreq.html#policy-interface-in-sysfs)
 
-**Independent stable verdict — HELD.** The host can exhibit more than enough on-CPU variation to overwhelm the original reset calibration even with identical instructions. The receiver campaign establishes the observed callback order and shared timing changes. It leaves the cause of each original Factorio observation unproven. The three earlier published calibration failures, including the 9.996138 ms difference on 2.1.25, remain adverse. The governed account has read-only access to the relevant host power policy. The running kernel lacks task utilization clamping. A prewarmed reset would change the required endpoint. A future attempt requires an authorized, independently reviewed host condition that stabilizes effective performance while preserving the original game, workload and observer. Begin with the original two warmups and all three published pairs, and run the six fixed counterbalanced pairs only after the original control passes. The 1 ms reset and 500 ms configuration limits and the original paired 95% upper bounds still apply. The current candidate stays in private custody.
+**Decision after receiver tracing — HELD.** The host exhibited enough on-CPU variation to overwhelm the reset calibration even with identical instructions. The trace established the callback order but left the cause of each original Factorio observation unproven. The three earlier published calibration failures, including the 9.996138 ms difference on 2.1.25, remain adverse. The native account had read-only access to the host power policy. The kernel lacked task utilization clamping. Prewarming the reset would have changed the endpoint. A further attempt required a reviewed host condition that preserved the ordinary workload and observer.
 
 The verified archive `/mnt/files/mir5-native/mir564-reset-receiver-custody-r01/verified-reset-receivers-and-host.zip` hashes to `BB35653A4951B199D874BEB93AD1AF03CF154978BE6340212FCE286F8365BE05`. The receiver readback hashes to `069752472058FC34FFEC5B6E631FED480FD27666DF64D08E0B1714C20A4AA23C` and the archive lease receipt to `835B7207074C4C1007B9A1D86E126E8FB1792319254CBEAE69C7A66F94F85C74`. The standalone plan and readback hash to `391B8CB02F44B83A865654DE40ACFB30E73D24E168A78913D92B58FAF2B42441` and `04690CFF46026A7E34ECB29A87B50840B817AFFB40F285CDC5DE44C7DCD79F88`. The read-only policy receipt hashes to `C3499F9E52B1D3747A18DEFDFD4A208344E6617213DD4146B51B0EF44FEC4489`. After verifying all references, cleanup returned 1,429,504 bytes on `/home` and 26,083,328 bytes on `/mnt/files`. The archive retains 381,824 logical bytes and uses 524,288 bytes including its directory.
 
@@ -270,11 +270,49 @@ Independent review caught two shutdown gaps before the first launch. A power fau
 
 The case plan for this follow-up hashes to `6AF38C4C4AB2EC53B51FBC19530B268A7FE8BD1CDA4B3C92EE1FF42A49418226`. The reviewed control policy hashes to `05EE4886CDE9D0DE5571142AD68C117EF54A428D8D177CFFFE64730E13530285`. The checked launcher hashes to `F7A60908734D340A4CF83B0997F058BEBF83613AA8D2276D3E9C26E837552782`. All 67 input pins and the 3,881 official data files verified before the static 20-case preflight.
 
-**Stable verdict — HELD pending authenticated execution.** The native account can inspect the host policy. Changing the six temporary limits requires the administrator to authenticate directly to Linux. The private sign-in did not complete. The coordinator closed the unattended window and checked that the administrator process had ended, all eight policies still matched their originals, the archive library was idle and no game case or real power change occurred. The independent execution review approved one attempt. The three earlier adverse comparisons remain controlling evidence.
+The first private sign-in did not complete. The unattended window was closed. Readback verified that no power change or native launch occurred during that attempt. The administrator subsequently authenticated the same reviewed packet in a private terminal.
 
-The coordinator owns the prepared `mir564-f210-events-r05` packet under the existing Linux qualification checkout. The local handoff at `build/qualification/mir5064-sol-handoff-r01/Start-ReviewedTiming.ps1` hashes to `E255AB333E4866707EB5F369E4E6287AFC7997DA11A843EB495849F1D39AB305`. Its `-VerifyOnly` path passed. Before the single run, confirm the same player tree, private freeze, native lane, allocation and pins. The maintainer authenticates only in a private terminal. The bootstrap hashes to `A15EBF9D3378763B4188011784810394BEDEEC0B3C8485351D2AD082BCBDE279`. Require a successful terminal, matching observations for every process, preflight and postflight, policy restoration and archive custody readback, the original score and independent review. Any refusal, failed control or interrupted case stays visible and blocks release.
+The consumed Windows launcher `Start-ReviewedTiming.ps1` hashes to `E255AB333E4866707EB5F369E4E6287AFC7997DA11A843EB495849F1D39AB305`. The bootstrap hashes to `A15EBF9D3378763B4188011784810394BEDEEC0B3C8485351D2AD082BCBDE279`. The controlled archive retains the launcher as `Windows-Start-ReviewedTiming.ps1` for audit.
 
-The archive `/mnt/files/mir5-native/mir564-reset-power-custody-r01/verified-reset-power.zip` hashes to `807865F0769CD32653CF01ABBF194CFF48EC0409F9373C3D0DB5C488970DEB0A`. The verified index maps 111 paths to 87 distinct internal bodies and existing evidence or private freeze files. The original designs are retained solely for audit. Only the approved launcher may run. This batch created 3,420,160 allocated bytes on Linux `/home` and reclaimed 286,720. The remaining 3,133,440 bytes hold the 59 prepared inputs and control directories, including temporary execution copies of the private package and inventory. Linux `/mnt/files` retains the archive with its directory in 262,144 bytes and empty case roots in 2,752,512 bytes. The 4,165-byte local handoff is the only new primary build output. The freeze volume was read only. Retire the prepared copies, case roots and local launcher after the single trial and verified custody or explicit retirement of the packet.
+The pre-execution archive `/mnt/files/mir5-native/mir564-reset-power-custody-r01/verified-reset-power.zip` hashes to `807865F0769CD32653CF01ABBF194CFF48EC0409F9373C3D0DB5C488970DEB0A`. Its verified index maps 111 paths to 87 distinct internal bodies and existing evidence or private freeze files. Checkpoint preparation used 3,420,160 allocated bytes on Linux `/home` and recovered 286,720 before execution. Linux `/mnt/files` retained the archive with its directory in 262,144 bytes and empty case roots in 2,752,512 bytes. The 4,165-byte local launcher was the only new primary build output at this stage. The freeze volume was read only.
+
+### Controlled Factorio comparison
+
+On 21–22 December 2026, the administrator authenticated privately for the temporary policy on Gunmetal. The game ran under the ordinary native account. Invocation `19a727725bda4010953008f223221aa3` used the [reviewed plan](#cpu-power-control) and power service `17d3c06a9f154a3886b5e93f5c4d8467`. The extra process used in the 16-block diagnostic was absent. The Factorio 2.1.25 engine, original paid world, startup values, mod selection, production observer and two synchronous resets were unchanged from the [earlier comparison](#matched-performance). Arm A used the public 5.0.63 ZIP and B used the tested 5.0.64 ZIP. Both unscored warmups and the three A/A pairs preceded the six fixed pairs AB, BA, AB, BA, AB, BA. No observation was excluded or added.
+
+| Endpoint in ms | Three published absolute differences | Published mean | Candidate mean | Paired change | Paired 95% interval | Limit |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Two synchronous resets | 0.003402, 0.002217, 0.001787 | 4.014236 | 4.018258 | +0.004022 | −0.054077 to +0.062121 | 1 |
+| Configuration response | 7, 24, 4 | 190.000 | 200.167 | +10.167 | −19.325 to +39.659 | 500 |
+
+The original scorer and independent raw-log readback passed both endpoints. Each published difference and the corresponding upper confidence bound stayed below its limit. The paired intervals use the six candidate-minus-published differences and the original Student t critical value. The result supports maintenance non-regression on this controlled host. It establishes neither a speedup nor the exact cause of each earlier slow reading. Preserve all three adverse comparisons. No second-machine performance claim is made.
+
+| Observed control | Before | After |
+| --- | ---: | ---: |
+| CPU 1 full burst ratio | 1.005982 | 1.004752 |
+| CPU 2 full burst ratio | 1.017355 | 1.004610 |
+| CPU 3 full burst ratio | 1.003787 | 1.075299 |
+| Maximum runnable wait | 7.390 µs | 3.889 µs |
+
+All 60 observed game process identities and CPU masks matched the launch records. The maximum temperature at case entry or exit was 55 °C. No throttle count changed. The native unit exited successfully, the temporary service ended and all eight policies matched the original readings, including 0.8–4.5 GHz bounds, governor and energy preference. The direct library lease completed and the original archives, save and 3,881 official data files rehashed correctly.
+
+A supplemental check initially assumed every process would exit zero. The [fixture](../../tools/Invoke-NativeFixture.ps1) and [governor](../../tools/lib/validation/ResourceGovernor.ps1) require the live server to reach its completion condition before the controller stops it. All 20 server runs recorded that event and exit 137, matching the prior accepted 5.0.63 comparison and the six cases of the stopped 2.1.25 comparison. All 40 cold reloads exited zero. Every case kept its two eight-unit payments, research snapshot and observer facts through both reloads. Each arm had one completed save digest across its cases, and each reload preserved its own completed save byte for byte.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Original score | `7E2D70A841F4C5A11D2F5E9BAAB5394D3A697A9946C159CD51279B84C86081A7` |
+| Process, power and restoration readback | `11E08E5B3A3118610CD81F442CADF34F64AA9A6E689266C4483D4627FB9E9168` |
+| Independent log, save and cold readback | `E3AC9090B3C5FC497108B99F0DAE8CDCC28E055DD8EB51D7ADDB796352471D06` |
+| Completed direct library lease | `F0F0AC927327BF4BD5E84B468D7F551FADEFFA8C984E43238AD35B8288017610` |
+| Controlled comparison archive | `B7D717C2287ADF88714A220B867AA86F0F64924D3AD23BE88B68598AFEBDF5CA` |
+
+The verified archive `/mnt/files/mir5-native/mir564-controlled-events-custody-r01/verified-controlled-events.zip` maps 475 paths to 316 internal bodies and verified external copies. It preserves the successful terminal, exact plans, original scorer, Windows launcher, case logs, resource ledgers, saves, reloads and both readbacks. Follow `custody.json` and the [verified-copy convention](#evidence-custody). The earlier power-control archive retains the diagnostic and simulated failures separately.
+
+### Additional maintenance checks
+
+[PR #3309](https://github.com/Julesc013/more-infinite-research/pull/3309) tests profile re-export across three independent sets of startup values in Lua 5.2. The four combinations of compact and full transfer preserved a one-step difference from the default steel multiplier. The inserter result reflected the receiving installation when a default field was omitted, while an explicit zero still selected inheritance. The Library kept active work separate from stale saved work and hid an incomplete queue count beyond 1,000 entries. The historical tests accepted a four-billion-unit first level and rejected a 6.4-billion-unit inherited level, including a separate refusal with only one changed predecessor. The fixed-price control stayed unchanged. All 218 selected tests passed with pinned Lua 5.2.
+
+An independent ZIP inspection checked all 1,730 members across the 17 archives, including path and case collisions, manifest hashes, edition identities and intact published changelog history and licences. All 1,007 packaged locale files decoded as UTF-8. The six new pricing labels kept their required placeholders in all 50 languages in each modern edition. Those 600 checks establish structural consistency. Translation quality still requires language-specific review.
 
 ### Maintenance closeout
 
@@ -294,7 +332,7 @@ This batch recovered 2,641,920 bytes on Linux `/home` and 26,083,328 bytes on `/
 
 The verified archive `/mnt/files/mir5-native/mir564-performance-custody-r01/verified-performance-evidence.zip` hashes to `53A1DD3EB9D79D1890BDD7BB635BCE4B0AB375BFF43AB76D3A5CAC1C578748B4`. Its `custody.json` maps 1,455 paths to 974 distinct internal bodies and verified external copies using the [functional archive convention](#evidence-custody). It retains the unmodified logs for all 40 event cases, the 41 menu responses, Foundation measurements, controllers, scores, both early stops and the separate diagnostics. Read the seven exit records in `mir564-performance/systemd-terminal-receipts.txt` under the recorded checkout path. SHA-256 `419B5AF90F7C5674A715264F4929FEB69ACC33AD515A977119670111C03061EA` binds those records. A successful execution of the first event campaign still yielded an adverse score.
 
-Keep the full private 20-file freeze at `E:/mir5-freeze/mir564-286e70a3-r03`. Resolve provisional `dist/v5.0.64` references in the functional index there by filename and verified hash while the release is held. There is no installed 5.0.64 delivery. The two earlier directories retain both distinct historical sets, their main checksums and original inventories. Resolve their unchanged 2.0, 2.1 and 0.6 through 0.12 archives and early sums in the full freeze. Each of the 60 original file entries verified after deduplication. Restore a complete separate directory by those recorded hashes before using an older freeze as a verifier input.
+The tested player ZIPs and the original 20-file inventory came from `E:/mir5-freeze/mir564-286e70a3-r03`. The two earlier directories retain their distinct historical editions, main checksums and inventories. All 60 file references were verified. The final documentation and test commits leave the player tree, release adapter, package tool and edition records unchanged.
 
 | Volume | Measured recovery in bytes | Retained output |
 | --- | ---: | --- |
@@ -302,3 +340,14 @@ Keep the full private 20-file freeze at `E:/mir5-freeze/mir564-286e70a3-r03`. Re
 | Freeze E | 8,019,968 | 40 files, 29,382,990 logical bytes and a 29,544,448-byte drop in free space across all three freezes and cleanup. |
 | Linux `/home` | 599,465,984 | Recovery includes 282,333,184 of interrupted Git scratch. The dispatcher retained 1,095,477 logical bytes of results and 47,801 of named control records. The reused checkout and prior inputs remain. |
 | Linux `/mnt/files` | 1,327,128,576 | The functional and performance archives alone total 241,840,120 logical bytes and occupy 242,352,128 bytes including directories. The attribution, thread and receiver archives add 4,216,028 logical bytes and occupy 4,849,664 bytes including directories. Original saves and prior campaign evidence remain. |
+
+
+### Release handoff
+
+Use `E:/mir5-freeze/mir564-reviewed-r04` for the private handoff once the documentation merge has passed all checks. Verify its complete tree against the checked commit and its 17 ZIPs, both checksum files, per-member records, target records and controller against the tested inventory. The handoff receipt outside the release directory binds the exact inventory digest and evidence. No 5.0.64 distribution is installed in `dist` during qualification.
+
+Keep `MIR5ReleaseAssetInventoryV1.json` and the two ZIPs `more-infinite-research_5.0.20064.zip` and `more-infinite-research_5.0.21064.zip` in `E:/mir5-freeze/mir564-286e70a3-r03` at their original paths. The immutable evidence indexes rely on those locations. Their respective SHA-256 prefixes are `3E0ED84A`, `28E7D937` and `1ED308D6`. Preserve the published 5.0.63 comparator (`C40BCC15`), every distinct earlier archive and all receipts.
+
+Only the other 15 ZIPs for Factorio 0.6 through 1.1 and the two files `SHA256SUMS.txt` and `SHA256SUMS-early.txt` in that r03 directory qualify for cleanup. Require matching names, full SHA-256 values from the original inventory and byte equality in the verified handoff. Record the replacement paths in `E:/mir5-freeze/mir564-reviewed-r04-readback.json` before removing those duplicates. Resolve shared files from the earlier provisional freezes and provisional `dist/v5.0.64` references by filename and verified hash in the final handoff.
+
+The controlled trial and its preparation used 3,739,648 allocated bytes on Linux `/home` and 86,638,592 on `/mnt/files` before cleanup. These totals include the previously prepared inputs and empty roots. Cleanup released both allocations. The controlled archive occupies 1,310,720 bytes including its directory on `/mnt/files`. The consumed Windows launcher was retired after its archived SHA-256 matched, reclaiming 4,165 logical bytes on C. The existing handoff documents, original saves, published local delivery and adverse records remain intact.
