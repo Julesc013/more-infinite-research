@@ -636,6 +636,44 @@ class LibraryTests(unittest.TestCase):
           assert(gear.level==3 and gear.enabled==false and player.force.research_progress==.5)
         ''')
 
+    def test_settings_use_one_profile_decode_for_values_and_sources(self):
+        self.lua.execute(r'''
+          boot()
+          local calls = 0
+          local names = {
+            "ips-enable-research_gears", "ips-cost-base-research_gears",
+            "ips-cost-linear-increment-research_gears", "ips-cost-growth-research_gears",
+            "ips-max-level-research_gears"
+          }
+          local startup = {
+            [names[1]]={value=true}, [names[2]]={value=4000},
+            [names[3]]={value=7}, [names[4]]={value=2},
+            ["mir-settings-profile-import"]={value="MIRSET1:once"}
+          }
+          settings = {startup=startup}
+          helpers = {
+            encode_string=function(v) return v end, decode_string=function(v) return v end,
+            json_to_table=function(text)
+              assert(text=="once")
+              calls=calls+1
+              return {schema=1, settings={
+                [names[1]]=false, [names[2]]=8000, [names[3]]=0,
+                [names[4]]=-1, [names[5]]=10
+              }}
+            end
+          }
+          for i=1,2 do
+            local root=library.open(player,{tab="settings",settings_scope="research",settings_search="research_gears"})
+            local detail=root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic.mir_library_settings_detail
+            assert(calls==1, "profile decoded "..calls.." times")
+            for index, origin in ipairs({"mirset1","mirset1","mirset1","direct","default"}) do
+              local field=detail.mir_library_settings_fields["mir_library_setting_"..index.."_value"]
+              assert(field.tooltip[4][1]=="mir-browser.source-"..origin, names[index])
+            end
+          end
+          assert(startup[names[1]].value and startup[names[3]].value==7 and not startup[names[5]])
+        ''')
+
     def test_settings_follow_the_authored_compact_field_value_grid(self):
         # Original8a settings_rows521-569 keeps provenance in the tooltip,
         # adds defaults only for changed values and marks imported overrides.
@@ -666,7 +704,103 @@ class LibraryTests(unittest.TestCase):
           assert(gear.level==3 and gear.enabled==false and player.force.research_progress==.5)
         ''')
 
-    def test_stateless_settings_detail_renderer_keeps_the_pre_extraction_tree_and_unavailable_path(self):
+    def test_settings_read_only_price_uses_the_selected_force_and_shifted_route(self):
+        self.lua.execute('''
+          boot()
+          local id = "inserter-capacity-bonus-12"
+          local cap = "mir-max-level-inserter-capacity-bonus"
+          library_declarations = {{id=id, family="inserter-capacity-bonus", cap_setting=cap}}
+          settings.startup["mir-cost-base-inserter-capacity-bonus"]={value=0}
+          local force = player.force
+          force.name = "North"
+          local tech = {valid=true, name=id, level=13, research_unit_count=1800, research_unit_energy=2700,
+            research_unit_ingredients={{name="logistic-science-pack",amount=2}}, saved_progress=12/1800}
+          local queue = {tech, tech}
+          force.technologies[id], force.current_research, force.research_queue = tech, tech, queue
+          force.research_progress = 12/1800
+          local root=library.open(player,{tab="settings", settings_scope="research", settings_search="inserter-capacity-bonus"})
+          local pane=root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic.mir_library_settings_detail
+          local state=storage.mir_library.players[1]
+          local function refresh()
+            library.on_gui_click{player_index=1,element=pane.mir_library_settings_refresh}
+            assert(storage.mir_library.players[1]==state)
+          end
+          assert(pane.mir_library_settings_force.caption[2]=="North")
+          assert(pane.mir_library_settings_level.caption[2]==id)
+          assert(pane.mir_library_settings_price.caption[2]=="1800" and pane.mir_library_settings_price.caption[3]+0==45)
+          assert(pane.mir_library_settings_queued.caption[2]==2 and pane.mir_library_settings_packs.caption[3]:find("logistic",1,true))
+          assert(pane.mir_library_settings_work.caption[1]=="mir-browser.price-active" and pane.mir_library_settings_work.caption[2]=="12")
+          assert(pane.mir_library_settings_warning and not pane.mir_library_settings_native)
+          assert(pane.mir_library_settings_fields.mir_library_setting_2_value.caption[2][4][1]=="mir-browser.price-inherited")
+          assert(force.research_queue==queue and force.current_research==tech and tech.level==13 and force.research_progress==tech.saved_progress)
+          force.research_progress=1e-15
+          refresh()
+          assert(pane.mir_library_settings_warning and tonumber(pane.mir_library_settings_work.caption[2])>0)
+          local second={name="South",index=2,current_research=gear,technologies={[id]=tech},research_queue={gear},research_progress=.75}
+          player.force=second
+          refresh()
+          assert(pane.mir_library_settings_force.caption[2]=="South" and pane.mir_library_settings_queued.caption[2]==0)
+          assert(pane.mir_library_settings_work.caption[1]=="mir-browser.price-parked" and pane.mir_library_settings_work.caption[2]=="12")
+          assert(second.research_queue[1]==gear and second.research_progress==.75 and tech.saved_progress==12/1800)
+          tech.saved_progress=nil
+          refresh()
+          assert(pane.mir_library_settings_work.caption[2]=="0" and not pane.mir_library_settings_warning)
+          setmetatable(tech,{__index=function(_,key) if key=="saved_progress" then error("unreadable") end end})
+          second.research_queue=nil
+          refresh()
+          assert(pane.mir_library_settings_work.caption[1]=="mir-browser.detail-unavailable" and pane.mir_library_settings_queued.caption[2]=="?")
+          second.current_research={name=id,level=12}
+          refresh()
+          assert(pane.mir_library_settings_work.caption[1]=="mir-browser.detail-unavailable")
+          second.technologies[id]=nil
+          refresh()
+          assert(pane.mir_library_settings_unavailable and not pane.mir_library_settings_open_native)
+          second.technologies[id]=tech
+          refresh()
+          library.on_gui_click{player_index=1,element=pane.mir_library_settings_open_native}
+          assert(player.opened_technology==tech and tech.level==13 and force.research_queue==queue)
+        ''')
+
+    def test_settings_only_explain_the_cost_tuple_for_an_available_native_owner(self):
+        self.lua.execute('''
+          script = {active_mods={base="2.1.23", ["space-age"]="2.1.23"}}
+          package.loaded["research.settings"] = nil
+          boot()
+          local id="steel-plate-productivity"
+          local steel={name=id,level=1,valid=true,research_unit_count=1500,research_unit_energy=3600}
+          player.force.technologies[id]=steel
+          library_declarations={{id=id,family="research_steel",cap_setting="ips-max-level-research_steel",
+            ownership_kind="nativeowner",native_owner_identity=id}}
+          local function inspect()
+            local root=library.open(player,{tab="settings",settings_scope="research",settings_search="research_steel"})
+            return root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic.mir_library_settings_detail
+          end
+          local pane=inspect()
+          assert(pane.mir_library_settings_price.caption[2]=="1500" and pane.mir_library_settings_native)
+          assert(pane.mir_library_settings_fields.mir_library_setting_2_value.caption=="8000")
+          steel.research_unit_count=8000
+          library.on_gui_click{player_index=1,element=pane.mir_library_settings_refresh}
+          assert(pane.mir_library_settings_price.caption[2]=="8000")
+          package.loaded["runtime.library"]=nil
+          library_declarations={}
+          library=require("runtime.library")
+          pane=inspect()
+          assert(pane.mir_library_settings_unavailable and not pane.mir_library_settings_native)
+        ''')
+
+    def test_settings_do_not_guess_an_ambiguous_price(self):
+        self.lua.execute('''
+          boot()
+          local cap="ips-max-level-research_gears"
+          library_declarations={{id=gear.name,family="research_gears",cap_setting=cap},
+            {id=foreign.name,family="research_gears",cap_setting=cap}}
+          gear.research_unit_count=100
+          local root=library.open(player,{tab="settings",settings_scope="research",settings_search="research_gears"})
+          local pane=root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic.mir_library_settings_detail
+          assert(pane.mir_library_settings_unavailable and not pane.mir_library_settings_price)
+        ''')
+
+    def test_stateless_settings_detail_renderer_keeps_field_order_and_unavailable_path(self):
         self.lua.execute(r'''
           local renderer = require("runtime.library_settings_detail")
           local original, calls, supplied = renderer.render, 0, nil
@@ -702,6 +836,7 @@ class LibraryTests(unittest.TestCase):
           assert(calls == 1 and supplied.parent == detail and supplied.selected.fields[1]
             and supplied.detail_width == detail.style.maximal_width)
           local expected = {"mir_library_settings_title", "mir_library_settings_scope",
+            "mir_library_settings_force", "mir_library_settings_unavailable", "mir_library_settings_refresh",
             "mir_library_settings_effective_divider", "mir_library_settings_effective",
             "mir_library_settings_fields", "mir_library_settings_source_divider",
             "mir_library_settings_source", "mir_library_settings_source_summary"}
@@ -1705,7 +1840,14 @@ class LibraryTests(unittest.TestCase):
             return {[gear.name]=revealed}
           end)
 
-          for _, tab in ipairs{"settings", "help", "availability"} do
+          gear.research_unit_count = 400
+          local settings_root = library.open(player, {tab="settings", settings_search="research_gears"})
+          local pane = settings_root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic.mir_library_settings_detail
+          assert(pane.mir_library_settings_unavailable and not pane.mir_library_settings_price)
+          assert(cap_reads == 0 and discovery_reads == 1, "Selected price needs only its discovery observation")
+          discovery_reads = 0
+          assert(library.open(player, {tab="settings", settings_scope="options"}))
+          for _, tab in ipairs{"help", "availability"} do
             assert(library.open(player, {tab=tab, settings_search="gear"}))
             assert(cap_reads == 0 and discovery_reads == 0, tab .. " read unrelated force data")
           end
@@ -1772,7 +1914,8 @@ class LibraryTests(unittest.TestCase):
             }
           end
 
-          local observe_native_queue = require("presentation.library_model").observe_queue
+          local native_model = require("presentation.library_model")
+          local observe_native_queue = native_model.observe_queue
           package.loaded["presentation.library_model"] = nil
           package.preload["presentation.library_model"] = function()
             local function copy(row, technology, queued_count, queue_index, current, display_name)
@@ -1807,6 +1950,7 @@ class LibraryTests(unittest.TestCase):
             end
             return {
               observe_queue = observe_native_queue,
+              setting_research = native_model.setting_research,
               prepare_declarations = function(rows) return {rows = rows} end,
               normalize = function(view)
                 local mode = type(view.mode) == "number" and view.mode or 1
@@ -3663,14 +3807,23 @@ class LibraryTests(unittest.TestCase):
             "layout-larger", "layout-reset",
             "science-ingredient", "scope-startup", "setting-off", "setting-on", "setting-provenance",
             "settings", "settings-count", "settings-empty", "settings-scope-options",
-            "settings-scope-research", "source-direct", "source-mirset1",
+            "settings-scope-research", "source-direct", "source-mirset1", "source-default",
+            "export-compact-tooltip", "profile-priority", "setting-cost-base",
         }
         locales = sorted((ROOT / "source/locale").glob("*/mir-library.cfg"))
         self.assertEqual(len(locales), 50)
         for path in locales:
-            keys = {line.split("=", 1)[0] for line in path.read_text(encoding="utf-8").splitlines()
-                    if line and not line.startswith((";", "#", "[")) and "=" in line}
-            self.assertTrue(required <= keys, path)
+            strings = dict(line.split("=", 1) for line in path.read_text(encoding="utf-8").splitlines()
+                           if line and not line.startswith((";", "#", "[")) and "=" in line)
+            self.assertTrue(required <= strings.keys(), path)
+            # A change to the setting prototype itself can flag existing saves.
+            # Keep the same explanation in the startup and runtime locale files.
+            startup = (path.parent / "more-infinite-research.cfg").read_text(encoding="utf-8")
+            help_text = next(line for line in startup.splitlines()
+                             if line.startswith("mir-settings-profile-import=") and "/mir-settings-export" in line)
+            self.assertIn(strings["profile-priority"], help_text, path)
+            self.assertIn("false", strings["profile-priority"], path)
+            self.assertIn("0", strings["profile-priority"], path)
 
     def test_en_and_de_localize_the_authored_availability_reasons(self):
         required = {

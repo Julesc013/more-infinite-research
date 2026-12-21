@@ -3,6 +3,12 @@ local MIR = "more-infinite-research"
 local TECH = "inserter-capacity-bonus-8"
 local FOLLOWER = "stone-wall"
 local LAB = "mir-maintenance-inserter-lab"
+local actor = script.active_mods["mir-fixture-maintenance-inserter-native"]
+local route = assert(({
+  ["0.4.0"]={"5.0.21062", "5.0.21063"},
+  ["0.5.0"]={"5.0.21063", "5.0.21064"},
+  ["0.6.0"]={"5.0.20063", "5.0.20064", tools=true},
+})[actor], "unknown paid inserter witness")
 local OLD_PRICE = 914488
 local NEW_PRICE = 900
 local ARMS = {
@@ -38,8 +44,8 @@ local function observe(force)
   for _, item in ipairs(research.research_unit_ingredients) do frame.packs[item.name] = item.amount end
   for _, effect in ipairs(research.prototype.effects) do frame.effects[effect.type] = effect.modifier end
   frame.active_paid = frame.current == TECH and frame.progress * frame.count or 0
-  frame.parked_paid = frame.parked * frame.count
-  frame.paid = frame.active_paid + frame.parked_paid
+  frame.parked_paid = (frame.parked or 0) * frame.count
+  frame.paid = frame.current == TECH and frame.active_paid or frame.parked_paid
   return frame
 end
 
@@ -54,7 +60,7 @@ local function trace(stage, evidence)
 end
 
 local function write_result(stage)
-  log("[MIR5_NATIVE_FIXTURE] RESULT " .. helpers.table_to_json{case=CASE, stage=stage, status="passed", actor="0.4.0",
+  log("[MIR5_NATIVE_FIXTURE] RESULT " .. helpers.table_to_json{case=CASE, stage=stage, status="passed", actor=actor,
     initial_terms=storage.initial_terms, lab_payments=storage.lab_payments, source_paid=storage.source_paid,
     configuration=storage.configuration, completion_events=storage.completion_events,
     accounting=storage.accounting, observed=storage.observed, on_load_read_only=stage == "reload"})
@@ -87,9 +93,18 @@ local function payment(arm, row)
   local paid, failed = {}, false
   for pack, amount in pairs(row.packs) do
     local issued, expected = row.supplied[pack] or 0, arm.units * amount
-    local stored = row.lab.get_stored_durability(pack)
-    local capacity = assert(prototypes.item[pack].science_capacity)
-    local count, durability = input.get_item_count(pack), stored and stored.durability or 0
+    -- The entire bill was supplied. On 2.0 even a partly used tool would
+    -- still occupy a stack, so the inventory must be empty for this pack.
+    local count = input.get_item_count(pack)
+    local stored, capacity
+    if route.tools then
+      assert(prototypes.item[pack].type == "tool" and count == 0, "unspent science tool: "..pack)
+      capacity = 1
+    else
+      stored = row.lab.get_stored_durability(pack)
+      capacity = assert(prototypes.item[pack].science_capacity)
+    end
+    local durability = stored and stored.durability or 0
     local remaining_without_internal = count + durability / capacity
     local remaining_with_internal = stored and count > 0 and remaining_without_internal - 1 or remaining_without_internal
     local left = equal(remaining_without_internal, 0) and remaining_without_internal or remaining_with_internal
@@ -189,7 +204,7 @@ local function score(arm, source, after)
 end
 
 script.on_init(function()
-  assert(script.active_mods[MIR] == "5.0.21062", "seed the new paid witness on the exact published .62")
+  assert(script.active_mods[MIR] == route[1], "seed the paid witness on " .. route[1])
   storage.arms, storage.lab_payments, storage.completion_events = {}, {}, {}
   for index, arm in ipairs(ARMS) do
     local force = game.forces[arm.force] or game.create_force(arm.force)
@@ -217,8 +232,8 @@ script.on_configuration_changed(function(event)
   local prior, entry = storage.source_paid, snapshot()
   trace("configuration-entry", {source=prior, actual=entry, mods=event.mod_changes,
     startup_change=event.mod_startup_settings_changed, tick=game.tick})
-  assert(storage.phase == "saved" and prior and change.old_version == "5.0.21062"
-    and change.new_version == "5.0.21063", "the protected .62 paid source is required")
+  assert(storage.phase == "saved" and prior and change.old_version == route[1]
+    and change.new_version == route[2], "the protected paid source is required")
   storage.configuration = {entry=entry, startup_change=event.mod_startup_settings_changed, tick=game.tick}
   storage.phase = "successor"
 end)
@@ -250,6 +265,11 @@ script.on_event(defines.events.on_tick, function()
     for _, arm in ipairs(ARMS) do
       accounting[arm.name] = score(arm, storage.source_paid[arm.name], after[arm.name])
       passed = passed and accounting[arm.name].passed
+      if actor ~= "0.4.0" then
+        local entry = score(arm, storage.source_paid[arm.name], storage.configuration.entry[arm.name])
+        assert(entry.passed and entry.retained_price_settings and accounting[arm.name].retained_price_settings,
+          "payment or settings changed at configuration entry: " .. arm.name)
+      end
     end
     trace("configuration-settled", {source=storage.source_paid, entry=storage.configuration.entry,
       actual=after, accounting=accounting, completion_events=storage.completion_events, tick=game.tick})

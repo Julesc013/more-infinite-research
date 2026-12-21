@@ -694,6 +694,29 @@ local function copy_cost(technology)
   return result, ok and complete or false
 end
 
+-- Settings needs the selected native price without building effects, recipe
+-- benefits or a second catalogue. The engine count already includes map rules.
+function M.setting_research(force, id, context, read_progress)
+  if not force or not id or private_credit(context, id) then return nil end
+  local ok, technology = pcall(technology_for, force, id)
+  if not ok or not technology or native_read(technology, "valid") == false
+      or native_read(technology, "name") ~= id or not M.technology_visible(technology, id, context) then return nil end
+  local level = native_read(technology, "level")
+  if not finite_integer(level) or level < 1 then return nil end
+  local cost, complete = copy_cost(technology)
+  if not finite_number(cost.count) or cost.count <= 0 then return nil end
+  local row = {id=id, level=level, cost=cost, ingredients_complete=complete}
+  local observed, fraction, active = pcall(read_progress, force, technology)
+  if observed and finite_number(fraction) and fraction >= 0 and fraction < 1 then
+    row.active, row.fraction = active, fraction
+  end
+  local queued = 0
+  if M.observe_queue(force, function(_, name)
+    if name == id then queued = queued + 1 end
+  end, 1000) then row.queued = queued end
+  return row
+end
+
 -- Detail reads one selected native technology directly. It never builds the
 -- full native catalogue or asks Factorio to translate, navigate, or mutate.
 function M.detail(force, catalogue, view, translations, context)

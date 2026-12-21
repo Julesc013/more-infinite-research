@@ -50,20 +50,8 @@ end
 function M.capture_export(command)
   command = command or {}
   local compact, filename = export_options(command.parameter)
-  local effective = catalogue.effective_values(settings.startup, helpers)
   local player = player_for(command)
-  local profile = codec.current_profile({
-    names = catalogue.registered_names(),
-    value_resolver = function(name) return effective[name] end,
-    is_default = catalogue.is_default_value,
-    compact = compact,
-    metadata = {
-      mir_version = script.active_mods["more-infinite-research"],
-      factorio_version = helpers and helpers.game_version or nil,
-      exported_by = player and player.name or "server",
-      import_setting = catalogue.import_setting_name
-    }
-  })
+  local profile = profiles.current_profile(compact, player and player.name or "server")
   local encoded, err = codec.encode(profile, helpers)
   if not encoded then return nil, err end
   return encoded, filename, profile

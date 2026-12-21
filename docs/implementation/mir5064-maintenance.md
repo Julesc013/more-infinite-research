@@ -1,0 +1,164 @@
+---
+title: "MIR 5.0.64 maintenance qualification"
+status: current
+applies_to: "MIR 5.0.64 maintenance release"
+audience: maintainer-and-contributor
+doc_type: reference
+owner: mir-maintainers
+last_reviewed: 2026-12-21
+supersedes: []
+superseded_by: []
+source_of_truth_for:
+  - mir-5064-maintenance-qualification
+---
+
+# MIR 5.0.64 maintenance qualification
+
+**Stable publication is on hold.** The [reset measurements](#matched-performance) failed calibration on 2.1.23 and 2.1.25. The public release remains [5.0.63](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.63).
+
+The [maintenance proposal](research-costs.md#5064-maintenance-proposal) and [implementation](https://github.com/Julesc013/more-infinite-research/pull/3303) keep all published price defaults. This patch fixes numeric export and historical load errors and lets players check their own force's current research before changing settings. It adds no migration, recurring scan, new startup setting or persisted history.
+
+## Frozen inputs
+
+The first package source was `e9dbe9c1661f3ba7dd0674a0e666d46c1a2a23d8`, player tree `96a570c50004672f76b8ab7371dfaf77d38b7958`, inventory file SHA-256 `126EE1E82467433FC432133B930B22840746246701384779543E1C83776BE250`. Commit `a81704c4315a70a5bf1e077415975f0f4f9a6ad9` binds both modern payment fixtures to that tree. Review reproduced a changed cost with an unrelated reward amount and an old storage reward written as a string. The correction checks the complete finite reward independently of the authored successor whenever a named cost pair differs. For example, weapon speed's finite predecessor grants four bonuses and only the two authored categories continue. Previously accepted cost pairs retain their behavior.
+
+The revised source is `8eb83389661795ff84953663b42752eafd73ff34`, player tree `846d03154f3b221f05fec1e6aeea400b0f84f8e8`. An independent rebuild verified 17 archives and both checksum files in `E:/mir5-freeze/mir564-8eb83389-r02`. The inventory file hashes to `EA16C84AD10534014C36B680BCD1AFDF1E6CD12D92CED5E70712C08FE787804B`. The execution account rehashed all ten main distributions. Only 0.13 through 1.1 changed. Both freezes have SHA-256 `28E7D937D6DEEDB23794736AD813A246FC6805C01F4361DC0D22498E30A3EABD` for 2.0 and `1ED308D6D5A24D6F5DFCD492C610B4C9050B8C3CE757F7F94F921305D8DA3E7D` for 2.1.
+
+Testing the other finite level independently exposed another counterexample. Changing the pair from 400/600 to 401/600 and substituting an unrelated reward at level 6 still reached inheritance. Commit `286e70a31b751a4ebe99b23e488b893f7647088a` verifies both finite reward vectors when either cost changes. The [isolated case and opposing controls](../../tests/test_historical_continuations.py) passed with pinned Lua 5.2. The resulting player tree `b6484394ed14fc21af86876c0cd050fd921e64a5` produced the independently rebuilt 17 archives and both sums in `E:/mir5-freeze/mir564-286e70a3-r03`, inventory SHA-256 `3E0ED84AB0C96CA4B2B725C2C9557A594759B45DFFF96945184D6D8CAB0C5775`. Only 0.13 through 1.1 changed again. Reuse the exact modern bodies above.
+
+## Balance and compatibility decisions
+
+| Question | Decision and evidence |
+| --- | --- |
+| Should a continuation inherit new defaults? | Retain all six curves. The 18 single-family trials across 2.0 and 2.1 Base and Space Age changed 27, 20 and 32 of 48 constructed compact cases per selection for coefficient, growth and both respectively. All 48 corresponding full cases in each group stayed equal. These counts describe sensitivity to omitted fields. They cannot predict how many players would be affected. |
+| Should inserters start at 900 or 1,201? | Keep 914,488 at stock level 8. The [native trial at 900](mir5063-maintenance.md#cost-audit) lost 1,008 paid units. A first price above that single payment cannot establish that every larger payment survives. Neither proposed curve qualifies for automatic adoption. |
+| Should braking and weapon speed use the last increment or lasers use a live ratio? | Earlier steps alone cannot establish the intended next research bill. Preserve existing inheritance and custom combinations. Keep research speed and worker storage unchanged as well. |
+| Should cargo and productivity get discounts? | At stock settings the first three landing pad levels total 111,000,000 units at 240 seconds per unit and unloading distance totals 1,300,000 at 120 seconds. The ordinary 8,000 doubling curve totals 56,000 against 7,125 for a native 1,500 curve growing by 1.5. Pack sets, limits and benefits differ. Only the [declared settings and formula comparison](research-costs.md#compare-the-rules) are established here. Changing a default can also change which native formula wins. Keep the prices and defer global adoption and conflict resolution to 5.1. |
+
+## Historical compatibility
+
+The stock Base and MIR controls created and verified new saves on 0.13.20, 0.14.23, 0.15.40, 0.16.51 and 0.17.79. The independent checks verified the actual selected versions, archive hashes and restored library. Packet `mir564-historical-load-r03` SHA-256 `96AD984B64EACB53F255EF4FC1F547C9822A4DB3052AD4E15F667C687B1640B2` yielded matching owner and dispatcher SHA-256 `5F963024ADEF18BBD18BFC24B88A1F93A2DDA5CB2DB60008CB1FC132FD570BE4`.
+
+The [finite-cost and order fixture](../../tests/fixtures/maintenance-historical-cost/README.md) raised the finite inserter count from 600 to 601 and changed the unrelated storage display order. All seven supported historical engines passed the independent data-stage checks, including the fixed numeric results on 0.13 and 0.14. A separate 0.17.79 run with both inputs explicitly zero selected the live 601/400 ratio. The original fixed-price controls held. The fixture and the release archives were separately selected and verified. Packet `mir564-historical-cost-r02` SHA-256 `F108A4CF61865137DAE344AD4EF716A8097598D03F1B1C17048B40451D8F5154` produced result `6D38E3DE53F20BE09A6290775B8D2AA232EA629228983F9C3EBEEF6B7059685E`. The overlay restricts the extra archive to the named fixture and its exact version and hash. All eight runs restored the library.
+
+The host controls include 0.18. An exact 0.18 engine was unavailable, so the 0.18.47 package retains its experimental best-effort limit. The seven 0.6 through 0.12 packages have integrity checks only in this campaign.
+
+## Save safety
+
+The only applicable origin was 5.0.63. The four independent legs in `mir564-routine-matrix-r01` used 1.0.0, 1.1.110, 2.0.77 and 2.1.25. Each paid for a level, carried about 4.0167 units of the next 16-unit level across the upgrade, read it back before further lab work and completed that level. The controls checked science accounting, queued braking, earned mining speed, settings and separate fixture-seeded foreign state. All eight stages passed two cold reloads. Direct library controls were restored. Packet SHA-256 `5BC45F80C00D33AFD50863467A882A9D1249FDD091902BB53312F5A740051DD6` produced matching owner and dispatcher result SHA-256 `5268FBC1E5611B7975C83BAD732AB0414BE006A40A6A91D62BDDE0C305E0E88A`. Retain only the two modern legs for the revised packages.
+
+For 1.0.0 and 1.1.110, the intermediate check `mir564-routine-matrix-r02` passed only on the superseded `8eb83389` packages, result `D9C2F9D992E343D295BEB1CF5C78445D37ED104906381961E5BA334B1F0181C2`. The final `mir564-routine-matrix-r03` repeated both paid routes from the published origin on the two revised `286e70a3` archives, including two cold reloads of each stage. All four stages passed and restored the direct controls. Packet `A72685B460FE3F9A621FC92F9F1AE8B20F2B91E6174E669BB087385DCEB9E46F` produced matching owner and dispatcher result `4AA8D46421FAC04B89E26388FAEF98309F62380A0A68A72C4F02DCBD82ACDF3B`.
+
+The [two-force payment fixture](../../tests/fixtures/maintenance-inserter-native/README.md) passed on 2.0.77 and 2.1.23 Base. The laboratory spent the exact science bill under 5.0.63. At configuration entry, settlement and two cold reloads under 5.0.64 the active force retained 1,008 units and the second force retained 12 parked units outside the queue. Both kept the 914,488 price, level 8, existing bonuses, queued work and original startup terms. No free completion occurred. The 2.0 fixture counted tool stacks and the 2.1 fixture accounted for remaining science capacity. Both stages on both engines passed two reloads. Packet `mir564-paid-inserter-r01` SHA-256 `231B3697B4B4F502AFF905B554078DFE589B52AF3CB44CF34D3A2C97653D6912` produced matching owner and dispatcher SHA-256 `64B5B02349E0586E8D39E2C1B81041697B11B8D1EB22B84016C2AD4A80A7CB7E`.
+
+An independent installation test began with MIR absent on 2.0.77 and 2.1.23 Base. A separate lab actor paid 48 units on active native inserter level 7 and 12 units on the other force, then parked the latter outside the queue. Adding MIR preserved the native 600-unit level and both paid amounts, the follower, the bonuses and the queues at configuration entry and settlement. The new level 8 was unresearched at 914,488. Both original and installed stages on both engines passed two cold reloads. The exact fixture overlays use level 7 in the existing paid controller with optional MIR, versions 0.8.0 and 0.7.0 respectively. Packet `mir564-paid-install-r01` SHA-256 `EB35E6E711C690ADAE64C26D149E993AD557DA6815B20EC8C32FDB8E6822255B` produced owner result `930CC6B5D2185D928CE0EE6BF227276B3137BA7D3AB749BE162D23C5A77EFF7E`.
+
+## Native profile transfer
+
+The published 5.0.63 sender on 2.0.77 and 2.1.23 Space Age priced steel at 8,000 with growth `1.9999999999999998`. Both exports decoded to `2`. Import over a direct growth of 1.25 then selected the native 1,500 price. Retain the original initial and two cold observations at `mir564-settings-r01/{f200-source-02,f210-source-02,f200-receive-01,f210-receive-02}` on the native evidence volume. Precision already lost in an old export cannot be recovered from that string.
+
+The packaged 5.0.64 senders preserved the original value and round-tripped 7,178 numeric samples apiece. Independent full and compact receivers on each engine returned 8,000 at initial load and both cold restarts. With an inserter coefficient of 100 and direct receiving growth of zero, the native compact result was 1,708 and the full result was 457,244. The [nominal comparison](research-costs.md#qualify-defaults-individually) rounds the first 1,708.59375 to 1,709 for display. Use the observed integer for the in-game bill.
+
+| Packet | Scope | Receipt |
+| --- | --- | --- |
+| `mir564-profile-transfer-r01` | 2.0 sender and compact receiver passed. The next process failed to supply an ownership receipt within two seconds. | Failed owner `9C407A2800DE1C8D3B86AB1F6FDE0BA46309525BA227545560C4C0B468AD13B8`, restored lease `BC38B568440E782032745638299C11FE930E39EF09EA9669162C2D8E1BC1A127` |
+| `mir564-profile-transfer-r02` | Pinned the earlier verified results, wires and unchanged actor hashes. Completed the 2.0 full receiver and all three 2.1 cases. | Packet `D1AD1980ADF4A490A7EE1E52200ECE6B218DCAB11EF8A7937342E9C6CA6F119F`, owner and dispatcher `4CFF43BAF66416D9FC7A65F1F65C464088D7136F3D995A1648748FD12FE97AC6` |
+
+## Stock comparisons
+
+On 2.0.77 and 2.1.23 Space Age, separate disposable new saves and two cold restarts per save gave the same integer counts. The injector changes only the direct startup inputs in the designated trials. The production declarations are unchanged. In the last row, the steel edit is independent of the inserter edit.
+
+| Inserter coefficient and growth | Inserter level 8 | Steel growth setting | First steel level |
+| --- | ---: | ---: | ---: |
+| 200 and 3.333333333333 | 914,488 | 2 | 1,500 |
+| 0 and 0 | 900 | 2 | 1,500 |
+| 114 and 1.4 | 1,201 | 1.5 | 8,000 |
+
+The slower inserter formula starts at 1,201.7139456. Factorio charged 1,201. The two-zero formula starts at 900.00004921875. Neither fresh-world result qualifies repricing invested saves. Changing only steel's growth switches the price from the native formula to MIR even though the same 1.5 ratio is requested. Packet `mir564-stock-prices-r01` SHA-256 `F7462538CC4987B8D01C92910FFED0A24399750E868EA389DFA62D1A7B099D6D` produced result `865BC2F13A3458E74413F83B72B4328772ED740C76C2E4F820223A77EEB73CD1`.
+
+Using those actual strings, both engines passed all three receiving cases at initial load and two cold restarts. A receiving installation with both direct inputs set to zero kept 900 after a stock compact transfer and returned to 914,488 after a stock full transfer. A compact transfer with explicit zeros over the published direct defaults selected 900. Steel stayed at 1,500 throughout these receiving controls. Packet `mir564-stock-receive-r01` SHA-256 `6B5C428EB1F03FC80787E595700315C2321FE00F65A2B4FF7683A2F741CB436F` produced result `994AA84AE19ABF7B490BDEDE0041E2276366D5CE24B51CDB9734C63753E442BF`.
+
+## Library and client safety
+
+Use a private copy of the verified paid Base save and the same payment actor. Join two real graphical clients on a matching dedicated server. The English player belongs to the active force. The second client uses German to check localization on the force with parked work. Open Settings from the public Library interface and search for inserter capacity. The test changes one GUI label on the English client, clicks the visible **Refresh observations** button and verifies restoration of the real label. Compare each force's actual research, price, level, progress, saved work, bonuses, enablement and queue before opening, after the click, after both clients rejoin and after restarting the saved server. No observation reads another force for the player. The independent test controller reads both for comparison.
+
+On 2.0.77 both clients rendered the expected personal rows at 1280 by 720. The English capture showed level 8, 914,488 units at 60 seconds, all five science packs, one queued entry, about 1,008 active units and a warning to finish or retain the terms. The German client's field values showed 12 parked units and zero queue entries. All four readbacks matched the protected states. The host restart used save `3B2F134034C227B3B5EE8062535B964762A44F45D02CA07383B1DB70B77179B9`. The shared library was restored.
+
+| Test | Evidence |
+| --- | --- |
+| 2.0.77 controller failures | Retain `mir564-f200-paid-library-r03` result `7EA45D1EDE82139971A1F8CD3EA79B51B51CD1D128BBE038B4211497F944460B` for the display-root disagreement and `r04` result `A9014B290D9B3976DBF8BBD4848EBCCF71D7FA117963E246724DF806AF5D18B6` for the empty initial reply. No client joined in either case. Corrected path resolution, added a readiness probe and checked both native version logs. |
+| 2.0.77 complete | `mir564-f200-paid-library-r05` packet `9179F9494055365ADA809BBE289BFD1BC55E3CF052EE38C15C32ED1DB6A9CD2C`, owner and dispatcher `0AB40D20800D5B1887CB8B44097C27026AA524E32A6E215D109B9B123F3F3E9F`. The initial English and German opens took 52.75 and 18.10 ms in the native profiler. The refresh took 1,974 ms from the physical input helper's start to the observed field update over loopback. This includes test infrastructure and cannot isolate Lua execution. |
+
+For the 2.1 client check the payment save came from 2.1.23. The dedicated server and both graphical clients use 2.1.24. The activation guard rejected the 2.1.23 fixture dependency before launching the first attempt, result `0A7192DDB914067EF24EB10179BBFB4E66108558AA5DCB4F2C0664E96DDE56E9`. The revised controller verifies dependencies before activation. The only changed fixture content is its exact Base dependency. The original fixture archive `3AA3A3FEE3C973C4CF322B72EF1820C3E9A9BDBADDF7513367C311EB4DDC43A3` and graphical overlay `ED9F1A08E9F17C988D0B4C2D8A7DA61DC5D40297951F89344E45FC9B904E31DF` contain byte-identical Lua. The input save and player ZIP are unchanged.
+
+Two further 2.1 test-controller failures remain in custody. Run `mir564-f210-paid-library-r02` used the older profiler API and stopped before opening the Library, result `B6FDF7377B99847FCC45B18EBED3360E5663798FC2676F06385BDABF2675A99F`. With the correct helper, `r03` opened both clients. The 2560 by 1440 English and German captures showed 1,008 active units and 12 parked units respectively. The German warning wrapped without obscuring the controls. The older 1280 by 720 click limit refused the larger coordinates before sending any input, result `BF0CDC0E37F4A4892923CBCF45501F7BDA7BEF8B32B51B9806E91D2A16906E10`. The corrected controller checks the actual bound resolution, the observed position and all four edge refusals in preflight.
+
+Run `mir564-f210-paid-library-r04` passed the 2.1.24 click, personal observations, rejoin and restart checks with the native version-specific profiler. The English and German initial opens took 94.20 and 6.39 ms. The input-to-readback interval was 2,197 ms with the same scope as on 2.0. The restarted save hashed to `CBE90F2D9B73379C73C53088FB4401AC7C40F2C7A4CBA0280121C46668F55113`. All four states matched both forces and the library was restored. Packet `B6F34F781EE5AD12C0A0445F3DB5F40C533E38454CC49052B447A26385A119E7` produced matching owner and dispatcher `2B8986F4511540D73FD37363CB9BBB5CD781E712EEF84F379366D1E11F24002E`. These are individual interaction observations. The new observation path runs only on demand. It adds no periodic work to a closed Library.
+
+## Evidence custody
+
+The functional evidence archive at `/mnt/files/mir5-native/mir564-functional-custody-r01/verified-functional-evidence.zip` rehashed to `B56AA572F0DE33B7D03F149BE9D27A580D5C3C5ED559A31BD5ABCF45189F52E7`. Its `custody.json` maps 1,844 original paths to 1,336 distinct retained bodies and previously verified package or dispatch records. Resolve a body by its uppercase SHA-256 under `bodies/`, or follow the row's verified-copy locator. The archive preserves failed runs separately from completed checks, the exact overlays, screenshots, native saves and receipt hashes. The three freezes above identify the tested archives. The dispatcher keeps successful result files under `~/.local/state/mir/native-dispatch-results/<request>/result.json`. The earlier published-version reproductions stay in `/mnt/files/mir5-native/mir564-settings-r01`.
+
+## Matched performance
+
+The comparison used one governed Linux host (Gunmetal), the published 5.0.63 packages and the matching 5.0.64 archives above. No independent second-machine timing is claimed. These are patch non-regression controls. The point estimates do not establish an improvement over 5.0.63.
+
+An initial Foundation composition stopped before launching Factorio. Invocation `b821bee113da49349fd2f06006815030`, packet `35BF206D94B539688523991B31BACC9358609DF32A8D94D1D6B4F395F39296CC`, failed the resource governor's output-root check. The corrected plans use the checkout's admitted build directory for controls. All 24 paths passed the real governor's check, and the menu and event plans passed non-launching preflight again. The comparison inputs, schedules and scoring rules stayed fixed.
+
+**Foundation III.** All 18 launches of 601 updates passed, including the three same-build pairs. Checksums were stable within each arm. Over six pairs the means were 11.0610 ms per update on the published version and 11.0662 ms on the candidate. The change was +0.0052 ms with a 95% interval from -0.0666 to +0.0769 ms, under the +1 ms ceiling. The native controls were restored. The working save was identical to the verified original before disposal.
+
+| Measurement | Invocation | Plan SHA-256 | Independent score SHA-256 |
+| --- | --- | --- | --- |
+| Foundation III | `213f85666df04b8d9313304656a79ab6` | `BED5D3A8AEFE31F4689205E2CCA81A3511AFD6D2434A5D665062174CEF882A93` | `08A96E90A71950FD73070287E1AFB027EF968CBE09F60568CD57F8EFC7F43CB3` |
+| Responsive menu | `a07c0d1a06524f2d8f90badccf743df9` | `F536ED79EFDF67B22B037260D23835BC474BE728AF6D11C38C2506A479099397` | `E10B6BDFEC5257F3E75D89990C115BFF4394504680004FC0F5EF547CB9A50A6B` |
+| Configuration and resets, adverse | `be31087c8f1f4f4d881e10bab2562368` | `F9F46B9329E60F4A4DBD05D2E7080050D1BC5ADED401223723CEE62519A199EE` | `94A00693FD797E352F0029B2886D8E1E30BE38E24CE1D2126E04CE9EDD93E94B` |
+
+**Responsive menu.** All 41 graphical launches on 2.1.24 and the same-build check passed. The endpoint was a distinct Settings response. Across 12 blocks the direct mean change was -0.0189 seconds with a 95% interval from -0.2828 to +0.2451 seconds. Its upper end was below +0.5 seconds. The mean added time against the matching no-MIR control was 0.1650 seconds on the published version and 0.1461 seconds on the candidate. The archive lease completed.
+
+**Configuration and effects, initial comparison.** On 2.1.23 the 20 cases used the 5.0.62 paid source, Science group 1.13.0, Plutonium Energy 1.9.2, both exact maintenance packages, ordinary research completion, two synchronous force resets and two cold reloads. The payment and reset outcomes agreed. The configuration interval from map load to the fixture's configuration-ready marker passed with a paired mean difference of -0.17 ms and a 95% interval from -16.03 to +15.70 ms.
+
+**The reset comparison failed.** Published and candidate means of 8.344 and 6.765 ms gave a paired mean change of -1.579 ms with a 95% interval from -6.011 to +2.853 ms. Both the upper bound and a same-build pair missed the 1 ms ceiling. The same-build differences were 0.059, 9.674 and 0.017 ms. The published warmup, AA2a and A6 took 17.310, 16.872 and 16.731 ms while the other measured calls took about 6 to 7 ms. The logs do not identify a cause. Keep every reading. These measurements cannot qualify the candidate.
+
+**Second comparison plan.** Constrain only the transient timing unit to logical CPUs 1, 2 and 3 on distinct physical cores. Exclude CPU 0 and select at most one hardware thread per core. This tests sensitivity to scheduling. It neither eliminates contention from other processes nor attributes the earlier spikes to scheduling. Use a single new 20-case run. Keep the engine, arms, fixture, settings, order, controls, observers and scorer byte-identical, with separate fresh output paths. Require both same-build limits and the paired 95% upper bounds of +500 ms for configuration and +1 ms for the two synchronous resets. Report both comparisons separately, without trimming or pooling. Plan SHA-256 `7A61D98560807881D33550DEAB144CB0980DEE37F599057CB528869431700251` and timing policy `93BF73D449840B24BA96DA18BB11AD93F74BDB25F92ED25A458C55C6D8FCAC4E` bind this comparison before execution.
+
+**Second comparison result.** The published reset control failed again. Unit `2c7b2165c9984aca924af56d7379683a` stopped after two warmups and three published pairs. Their configuration differences were 55, 4 and 3 ms. Their reset differences were 0.179464, 0.055982 and 9.618916 ms. AA3a measured 16.931508 ms and AA3b measured 7.312592 ms on the same published package. All 24 process receipts matched the selected CPU mask. Each case preserved the paid work and completed two cold reloads. The lease closed and the borrowed archive rehashed correctly. The 12 scored launches never ran. These observations do not provide a paired estimate or establish the cause of the variation on 2.1.23.
+
+The checked launch policy `5D1B72C4FD98862640FACEC6292CF11C49CD125BBA2A40C4678DAFECB04019A2` binds the original policy, topology, process observer and stop condition. The readback in `f210-events-r03/plan/stopped-calibration.json` hashes to `DD1F42498695CC67B146D3802FAD43F474DE7DAFAF43F562C48D60F685105002`.
+
+**Published-only diagnosis on 2.1.23.** Six separate 5.0.63 launches divided the same two calls with temporary timers and log markers. Only the diagnostic fixture changed. Each launch matched the control prototype checksum `3257493326`, payment, effects and two cold reloads. Five recorded 8.61–8.89 ms for the player and 8.26–8.43 ms for the companion. The other recorded 4.53 and 1.80 ms. Process CPU time between the outer markers was approximately 13–19 ms for the five slower pairs and 8 ms for the other pair. These samples cover all threads and have imprecise boundaries. Individual thread readings were unavailable. There is no evidence for subtracting a fixed wait or assigning the difference to a particular handler. These instrumented cases do not enter either score.
+
+Diagnostic invocation `70165e41918e43a3a8d395109e50ff1f` used packet `7EAE6A1D1D1EA93E2BC5D2132E5165D6D06809367727E28902E8F4C2FECD0CF4` and policy `2417F6BD24F98D50A0CE97201A3F5F7D700426401ED25137654D29980973137C`. The readback in `f210-events-diag01/plan/diagnostic-readback.json` hashes to `F5957FDD1B3993BE0C1B3B08953090CE3A46FB46CE13FDE0E8EF813E39B09F1C`.
+
+**Release engine scope.** The [upgrade matrix](#save-safety) selected 2.1.25 for the 2.1 release leg before any timing. Independent review accepted a single separate event comparison for that engine. Use Gunmetal's original unconstrained timing unit, the original uninstrumented fixture and scorer, the same 5.0.62 input and published 5.0.63 and candidate 5.0.64 archives. Run the fixed two warmups, three published pairs and six counterbalanced measured pairs. Stop after the first failed published pair. Require at most 500 ms for configuration and 1 ms for resets on each published difference and the corresponding paired 95% upper bounds. No extension, trimming, pooling, alternate engine or reuse of the diagnostic observations. This verdict can cover event non-regression on 2.1.25 only. The two 2.1.23 results remain adverse.
+
+Linux headless build 88022 hashes to `63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544`. The index of all 3,881 official data files hashes to `250C29166E6978E97DB672B4563680DB6A7D8B2289AF820F13ED7760BBA63FE1`. Plan `6AE5321B1302CA5CB2CEA54CDA0FC8492749B3133A0680F1AE77288C370BE21E` and launch policy `6030DE22C40375A46DB07037EC7DF3D5CFA041BF082746B4EC7637C9F72B3E73` pin both arms and the between-case stop check.
+
+**2.1.25 result and release hold.** Invocation `5898f2b5b5f8413e85ea8206ed6e0cd5` stopped at AA2b. The first published pair differed by 7 ms for configuration and 0.350494 ms for resets. The second differed by 18 ms and 9.996138 ms. The same 5.0.63 package took 6.916411 ms and 16.912549 ms for the two resets. The 1 ms control failed. All six completed cases matched the expected inputs, ordinary lab payment, effects and two cold reloads. The third published pair and all six measured pairs were never launched. There is no candidate estimate for this run.
+
+The stopped readback in `f210-events-r04/plan/stopped-calibration.json` hashes to `526B7B45BA2871091FA74AF922180ED845924D05A187428D487BAFFA352D541D`. The completed archive lease receipt hashes to `A9D224A2049598A40EEBD8A3D499D73725C761E69F3A276AAD561AC1E7835729`. The borrowed archive returned to its original path and hash. The library had no active profile or remaining game process. The readback checked the original input and all official data files again.
+
+| 2.1.25 event input | SHA-256 |
+| --- | --- |
+| Published 5.0.63 | `C40BCC1580B92F42891EB0D6695D1C67B165923ADE7F5294432FD12071D3F17B` |
+| Candidate 5.0.64 | `1ED308D6D5A24D6F5DFCD492C610B4C9050B8C3CE757F7F94F921305D8DA3E7D` |
+| Paid 5.0.62 save | `56075A3E05945B5627A73AF91EB5F201F46C3BD27A9F30155CB352E9698A66E0` |
+| Uninstrumented acceptance fixture | `BB98E0671128BFD80983A63D5AD5B4D84740A8B63804BDFC067DA9CCA0865BC4` |
+| Native fixture driver | `8890B1CC920E6C8F667DAA1266820E0FB4A185FF12347FD56E49E6488A17FE7C` |
+| Event controller | `DC038FA7137DFB801359F823CFE2170326ECD1ABA91EF7A403AC8804F8259BA4` |
+| Published calibration guard | `36421C8B7CA1BD3FEB5943D9499D053DE0D4F901C38D79DB832903B92768D9B7` |
+| Original scorer | `B0495E6D3F2F1CEA8B1616A24CFD03387CFD8B452C89725F5C687CA33A242935` |
+
+Independent review supports development integration and withholds stable acceptance. The published control was not repeatable on either tested engine under the agreed tolerance. The initial 2.1.23 comparison also missed the candidate interval bound. Neither result identifies a candidate regression. The bounded campaign is closed. A new comparison needs a specific independently reviewed change to the measurement method or mechanism, with the same workload, comparator, endpoint and limits. Retain all three failures. No promotion, tag or release is authorized by these results.
+
+## Retained evidence and storage
+
+The verified archive `/mnt/files/mir5-native/mir564-performance-custody-r01/verified-performance-evidence.zip` hashes to `53A1DD3EB9D79D1890BDD7BB635BCE4B0AB375BFF43AB76D3A5CAC1C578748B4`. Its `custody.json` maps 1,455 paths to 974 distinct internal bodies and verified external copies using the [functional archive convention](#evidence-custody). It retains the unmodified logs for all 40 event cases, the 41 menu responses, Foundation measurements, controllers, scores, both early stops and the separate diagnostics. Read the seven exit records in `mir564-performance/systemd-terminal-receipts.txt` under the recorded checkout path. SHA-256 `419B5AF90F7C5674A715264F4929FEB69ACC33AD515A977119670111C03061EA` binds those records. A successful execution of the first event campaign still yielded an adverse score.
+
+Keep the full private 20-file freeze at `E:/mir5-freeze/mir564-286e70a3-r03`. Resolve provisional `dist/v5.0.64` references in the functional index there by filename and verified hash while the release is held. There is no installed 5.0.64 delivery. The two earlier directories retain both distinct historical sets, their main checksums and original inventories. Resolve their unchanged 2.0, 2.1 and 0.6 through 0.12 archives and early sums in the full freeze. Each of the 60 original file entries verified after deduplication. Restore a complete separate directory by those recorded hashes before using an older freeze as a verifier input.
+
+| Volume | Measured recovery in bytes | Retained output |
+| --- | ---: | --- |
+| Primary C | 20,402,176 of graphical review scratch plus 32,322 logical bytes of preflight cache | No new delivery or test outputs. The original study, local input packages, Git history and 5.0.63 delivery remain. |
+| Freeze E | 8,019,968 | 40 files, 29,382,990 logical bytes and a 29,544,448-byte drop in free space across all three freezes and cleanup. |
+| Linux `/home` | 599,465,984 | Recovery includes 282,333,184 of interrupted Git scratch. The dispatcher retained 1,095,477 logical bytes of results and 47,801 of named control records. The reused checkout and prior inputs remain. |
+| Linux `/mnt/files` | 1,327,128,576 | The two verified archives total 241,840,120 logical bytes and occupy 242,352,128 bytes including directories. Original saves and prior campaign evidence remain. |

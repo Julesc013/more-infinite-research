@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-21
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -26,7 +26,7 @@ The [direct-play evidence](progress.md#direct-play-regression) covers the protec
 
 The [maintenance qualification](implementation/mir5063-maintenance.md) and [stable delivery](progress.md#published-5063-maintenance-release) are complete. Preserve the failed automatic repricing trial alongside the successful unchanged-price upgrades.
 
-Compare the [research price options](implementation/research-costs.md#compare-the-rules) before changing settings. For a possible 5.0.64, follow the [maintenance proposal](implementation/research-costs.md#5064-maintenance-proposal) for historical load compatibility, accurate price and import guidance, and a read-only check before changing settings. Test each candidate default against old profiles and invested worlds before adopting a small correction. Retain the published choice wherever that comparison fails. For 5.1, separate global recommendations from each world's existing economy and review conflicts before switching. The diagnostic and plan alone require no player release.
+The release coordinator owns [5.0.64 qualification](implementation/mir5064-maintenance.md). **Hold stable publication.** All three published reset calibrations exceeded 1 ms on at least one pair. The bounded campaign is closed. Require a concrete, independently reviewed change in method or mechanism before further measurement. Preserve the comparator, paid workload, timing limits and [adverse evidence](implementation/mir5064-maintenance.md#retained-evidence-and-storage). Require a passing comparison, independent verdict and normal publication checks before promotion. Keep the [price options](implementation/research-costs.md#compare-the-rules) as experiments. For 5.1, separate global recommendations from each world's existing economy and review conflicts before switching.
 
 ### Post-stable work queue
 

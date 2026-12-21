@@ -164,6 +164,8 @@ For a disposable, fresh stock level-8 comparison use the current inserter settin
 | 85 | 1.4 | 896.01 | Near the 900 experiment at slower growth |
 | 114 | 1.4 | 1,201.71 | Near the 1,200 experiment without adding a setting |
 
+For actual integer prices, see the [5.0.64 stock comparisons](mir5064-maintenance.md#stock-comparisons) on Factorio 2.0.77 and 2.1.23. The game charged 1,201 for 114 and 1.4. In the [compact transfer](mir5064-maintenance.md#native-profile-transfer) with coefficient 100 and inherited growth it charged 1,708. The nominal tables round for display.
+
 Given an intended A and G, compare the adjacent valid integer coefficients around A/G^(N−1) through the released formatter. This approximation depends on N. Never copy a fitted coefficient into a different provider's defaults. For 5.0.64, use this only as a design and test aid.
 
 ### Qualify defaults individually
