@@ -475,7 +475,7 @@ class HistoricalContinuationTests(unittest.TestCase):
           assert(inherited.unit.time == 30)
         ''')
 
-    def test_inheriting_two_changed_counts_requires_a_payable_first_level(self):
+    def test_inheriting_changed_counts_requires_a_payable_first_level(self):
         self.lua.execute(r'''
           for _, target in ipairs({"f017", "f110"}) do
             local raw = raw_for(target)
@@ -492,12 +492,15 @@ class HistoricalContinuationTests(unittest.TestCase):
             local fixed = formula(values_for(target))
             prior.count, last.count = 1000000000, 2000000000
             assert(formula(inherited) == "1*(4000000000*2^(L-8))", target)
-            -- Each source is legal, but their 4x ratio would ask for 6.4 billion.
-            prior.count, last.count = 400000000, 1600000000
-            local ok, reason = pcall(formula, inherited)
-            assert(not ok and reason:find("first research price is not payable", 1, true), target)
-            assert(formula(values_for(target)) == fixed, target)
-            assert(prior.count == 400000000 and last.count == 1600000000, target)
+            -- A 4x ratio would ask for 6.4 billion. Leaving the earlier level
+            -- at its stock 400 makes that ratio even larger.
+            for _, previous in ipairs({400000000, 400}) do
+              prior.count, last.count = previous, 1600000000
+              local ok, reason = pcall(formula, inherited)
+              assert(not ok and reason:find("first research price is not payable", 1, true), target)
+              assert(formula(values_for(target)) == fixed, target)
+              assert(prior.count == previous and last.count == 1600000000, target)
+            end
           end
         ''')
 
