@@ -198,6 +198,23 @@ Treat below 10 ms and above 12 ms as diagnostic bands only. Keep intermediate ca
 | Launcher | `2A89B02C46874ED1459FADF85BECDAE610AD40D440C73A3CD16FC8AD2142AA81` |
 | Thread observer | `457F4E128E8180DD02F57EA0B4298080104B5D02676C955213A34FFB08C32E7D` |
 
+**Result.** Invocation `ec3dbd3420284d31bc1fbcf278d7d990` completed the six fixed launches. Every debugger receipt met the stated observation limits. The exact profile, loaded archive hashes, prototype checksum, ordinary lab payments, force state and both cold reloads verified. The six output saves share SHA-256 `FF880EEDD90F70C723BA88B3A52CBFAF1217E23F9EC9433EFCD46D05FE97A50A`. The direct library lease closed and returned the borrowed archive with matching bytes.
+
+| Case | Original elapsed resets (ms) | Player reset CPU (ms) | Player dispatch CPU (ms) | Companion reset CPU (ms) | Companion dispatch CPU (ms) | Runnable wait in both resets (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 19.280171 | 8.909 | 6.494 | 8.538 | 6.337 | 0 |
+| 2 | 19.487158 | 8.961 | 6.575 | 8.664 | 6.421 | 0 |
+| 3 | 10.963602 | 8.053 | 5.648 | 1.849 | 1.257 | 0.007170 |
+| 4 | 10.962577 | 8.069 | 5.699 | 1.823 | 1.256 | 0 |
+| 5 | 19.247065 | 8.839 | 6.464 | 8.514 | 6.278 | 0 |
+| 6 | 7.235616 | 4.874 | 2.544 | 1.798 | 1.237 | 0 |
+
+Three launches were slow, two intermediate and one fast. In the slow cases the pair used 17.353–17.625 ms of CPU against 6.672 ms in the fast case. Dispatch accounted for 8.96–9.22 ms of the 10.68–10.95 ms excess. CPU before dispatch stayed at 2.319–2.395 ms for the player. The companion used 2.164–2.206 ms before dispatch in the slow cases and 0.552–0.582 ms in the other three. The intermediate cases combine a longer player reset and a shorter companion reset in the same process. Every slow case recorded zero runnable wait. The evidence locates additional on-CPU work within engine dispatch and native companion preparation. Dispatch includes engine overhead and all runtime subscribers. The elapsed values include debugger overhead and carry no acceptance score.
+
+The independent review ruled out a scored retry on the available evidence. A change in 5.0.64 cannot alter a comparison of two published 5.0.63 launches. The next discriminator is a bounded, published-only observation at the exact engine receiver calls. It must verify named receiver identity and distinguish receiver CPU from the native work between receivers. The earlier adverse results and acceptance limits remain authoritative.
+
+The verified archive `/mnt/files/mir5-native/mir564-reset-thread-custody-r01/verified-reset-thread.zip` hashes to `362B8369F08546531B5D2562F2D5F224B0E5066250EA6E4377F38ED813E89516`. The readback hashes to `B7F46315B8A1EDBD88F48D542C5E08F03A0EB82264DBE327074E676AE08CA5B7` and the restore receipt to `F0C5A008A83CC68EDB3708CC1CBB8876C3D1CDDD2626EC8A1610488476ED1F69`. After hash readback, cleanup recovered 1,257,472 bytes on `/home` and 26,083,328 bytes on `/mnt/files`. The archive retains 1,202,924 logical bytes, using 1,441,792 measured bytes including its directory.
+
 ### Maintenance closeout
 
 The [host control plan](../../tests/Test-MIR5HostControls.ps1) selected 14 affected controls with the pinned Lua 5.2 runtime. Settings, current owner costs, historical costs and orders, Library, continuations, locales, API, package and changelog checks passed. The release adapter independently rebuilt all 17 archives and verified both sums, both target records and the unchanged player tree. The notes and upload text agree on where to read setting provenance and what a compact import keeps. The [5.1 origin example](mir5-completion-plan.md#first-paid-work-comparison) now follows the actual 5.0.63 package.
