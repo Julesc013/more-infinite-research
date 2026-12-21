@@ -150,6 +150,53 @@ The stopped readback in `f210-events-r04/plan/stopped-calibration.json` hashes t
 
 Independent review supports development integration and withholds stable acceptance. The published control was not repeatable on either tested engine under the agreed tolerance. The initial 2.1.23 comparison also missed the candidate interval bound. Neither result identifies a candidate regression. The bounded campaign is closed. A new comparison needs a specific independently reviewed change to the measurement method or mechanism, with the same workload, comparator, endpoint and limits. Retain all three failures. No promotion, tag or release is authorized by these results.
 
+## Reset timing investigation
+
+The passing 5.0.63 campaign used 5.0.62 as its published arm. Its seven 5.0.63 candidate observations, including the warmup, spanned 6.698398 to 7.197462 ms. Rebinding those observations to the 5.0.63 arm of the first 5.0.64 campaign matches the exact archive, engine, input save, effective profile, active mod selection, fixture members, observer, native driver and full initial state. The production log and controller readback found different output paths and inactive archive inventories. The active mods and prototype output matched. The same-version slow and fast logs within the newer campaign show no identified work difference. The scorer changes only the plan and result type names. The older result remains a prior comparison with 5.0.62.
+
+**Diagnostic plan.** Independently reviewed six fixed launches on the 2.1.25 upgrade engine will measure the two reset calls and the complete MIR callback for each force. The original aggregate clock and both reset operations stay in place. Report the callback and per-force intervals after the timed calls. The original released package stays in custody. The private diagnostic derivative changes only its reset observation in `runtime/bootstrap.lua`. The fixture changes only `control.lua`. Keep the paid save, exact selected dependency bytes and default inputs. Require the expected prototype checksum, both payments, all research state and two cold reloads.
+
+For attribution only, below 10 ms defines the fast band and above 12 ms the slow band. Keep all readings, including intermediate values. An increase in the MIR subtotal that accounts for the extra time supports inspecting the handler. A flat subtotal directs investigation outside it. These intervals cannot distinguish every native or scheduling cause. Stop after six launches. If either band is absent, the diagnostic is inconclusive. The data will not be scored against the acceptance limits.
+
+| Diagnostic input | SHA-256 |
+| --- | --- |
+| Plan | `6F425D067F75BB4CA41F4F9C435DEE9619E7E5DEF126DFFBA0F003840FFDF998` |
+| Policy | `4A273070CDE06FE0F856E8312E6446C311CC9AE21D0177B67C2FEF3D2BF93DF3` |
+| Launcher | `53EFD0AA906AF85046C16989B3ECD4A54A08D9002E004127CB9551C3AD5CA985` |
+| Private 5.0.63 derivative | `385AE234046F33EE9EA9CE85DB913F27E2CB3BD70A260B79C00A5D1B2794FC08` |
+| Instrumented fixture | `3B619205043B13265966A4651B6883D18875A8DE0944F362FA45783622842F6D` |
+
+**Diagnostic result.** Invocation `9d393a67027d4a8cb9eff71707e2a7d1` completed all six planned launches. Every run matched the 2.1.25 functional witness and the prototype checksum `3759576292`. Each completed both cold reloads and retained the original research terms. Both forces reset on tick 481 with Library refresh work inactive.
+
+| Launch | Aggregate ms | Player reset ms | Companion reset ms | MIR callback total ms |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 7.097105 | 5.316033 | 1.779125 | 4.194429 |
+| 2 | 7.107169 | 5.310587 | 1.794475 | 4.149342 |
+| 3 | 6.540705 | 4.790729 | 1.747695 | 3.645917 |
+| 4 | 6.951644 | 5.138206 | 1.811275 | 4.003319 |
+| 5 | 6.465818 | 4.693734 | 1.770027 | 3.590895 |
+| 6 | 7.105996 | 5.183735 | 1.920285 | 4.125896 |
+
+All six fell in the fast band. The observed remainder outside the nested clocks ranged from 2.875 to 2.980 ms. The earlier slow observations remain unattributed. The diagnostic completed its fixed scope and cannot resolve the failed calibration. The completed lease returned the original inputs and removed both diagnostic archives from the direct library.
+
+**Offline score readback.** The original scorers reproduced the 5.0.63 pass and the first 5.0.64 adverse score exactly. Their reset upper bounds were +0.483810 and +2.852912 ms, respectively. Independent reading of the raw logs reproduced both guarded stops at 9.618916 and 9.996138 ms. The original scorer refused a missing marker, duplicate marker, wrong archive, changed active mod set, missing cold reload, changed case order and failed terminal in a read-only exercise. The copied records used for these seven controls never replaced retained results.
+
+**Independent stable verdict — HELD.** The required repeatability and reset non-regression result remains unresolved. The latest uninstrumented upgrade-engine control exceeded the 1 ms ceiling by 8.996138 ms. The six diagnostic observations cannot establish that the earlier results were artifacts of timing or that a product change is warranted. Further accepted measurement requires a specific independently reviewed change justified by evidence. Keep the same comparator, paid workload, endpoints and limits, and retain the three earlier failures. This is an ordinary maintenance candidate. A final-minor designation would require separate landmark qualification.
+
+### Maintenance closeout
+
+The [host control plan](../../tests/Test-MIR5HostControls.ps1) selected 14 affected controls with the pinned Lua 5.2 runtime. Settings, current owner costs, historical costs and orders, Library, continuations, locales, API, package and changelog checks passed. The release adapter independently rebuilt all 17 archives and verified both sums, both target records and the unchanged player tree. The notes and upload text agree on where to read setting provenance and what a compact import keeps. The [5.1 origin example](mir5-completion-plan.md#first-paid-work-comparison) now follows the actual 5.0.63 package.
+
+The repository had twelve open PRs and no open issues at this review. The older [review dispositions](../progress.md#post-stable-dormant-review-branch-reconciliation) still govern preservation of contributors’ heads and dependent evidence. #3304 proposes later pricing policy. #2741 still needs a measured benefit. The worker and Space Exploration chains retain their distinct witnesses under #2312, #2227/#2232, #2142/#2152, #2021, #1878/#2169 and #1810. None identifies a new in-scope regression on the current package.
+
+The observed [Electronic Locomotives collision](https://github.com/Julesc013/more-infinite-research/pull/2616) is addressed in the existing 8–11 to 12 continuation. The [opposing tests](../../tests/test_continuation_ownership.py) cover a disconnected tail, mixed rewards and existing or unavailable successor ownership. Retained qualification used a controlled 4.1 source projection. The exact original upstream 4.1.0 archive and reporter setup remain unavailable. The existing original-input follow-ups retain their [individual limits](../progress.md#9-december-original-report-support-dispositions). The public [Portal discussions](https://mods.factorio.com/mod/more-infinite-research/discussion) still describe the earlier high price, known science-group reset problem, PyBlock issue and save-load reports. The public discussion review supplies no new current reproduction. The candidate keeps all tested prices. Agent release readiness is independent of the maintainer’s Portal work.
+
+### Diagnostic custody
+
+The verified archive `/mnt/files/mir5-native/mir564-reset-attribution-custody-r01/verified-reset-attribution.zip` hashes to `A9490DD20C09C32F6FD27E6CA7A4B7BFB334A4F13472B141F087C76B68CAC5BB`. Its index maps 122 paths to 94 internal bodies and the retained original save. It contains the private instrumented archives, exact patches, plan, restore receipt, logs, completed save and cold-load records. `plan/readback.json` hashes to `8604DDF321A076896FD6047DCC45839C9D86D5440F9A59C4B12E4116504AC792`. `plan/offline-score-readback.json` hashes to `9B8CAB420FFD17DE13FECF8E069F53F736A710B06592161C54E4B1C90A68EEEE`. The archived replay script uses the prior authoritative archives and recorded terminal lines.
+
+This batch recovered 2,641,920 bytes on Linux `/home` and 26,083,328 bytes on `/mnt/files` after hash readback. The sole new Linux archive occupies 2,883,584 bytes including its directory. The Windows deterministic rebuild used an admitted 32 MiB allowance and closed with zero retained build growth. The full freeze on E and the published local delivery remain verified. Both earlier Linux custody archives remain available.
+
 ## Retained evidence and storage
 
 The verified archive `/mnt/files/mir5-native/mir564-performance-custody-r01/verified-performance-evidence.zip` hashes to `53A1DD3EB9D79D1890BDD7BB635BCE4B0AB375BFF43AB76D3A5CAC1C578748B4`. Its `custody.json` maps 1,455 paths to 974 distinct internal bodies and verified external copies using the [functional archive convention](#evidence-custody). It retains the unmodified logs for all 40 event cases, the 41 menu responses, Foundation measurements, controllers, scores, both early stops and the separate diagnostics. Read the seven exit records in `mir564-performance/systemd-terminal-receipts.txt` under the recorded checkout path. SHA-256 `419B5AF90F7C5674A715264F4929FEB69ACC33AD515A977119670111C03061EA` binds those records. A successful execution of the first event campaign still yielded an adverse score.
