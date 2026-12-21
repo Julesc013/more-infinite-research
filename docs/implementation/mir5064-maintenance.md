@@ -150,6 +150,22 @@ The stopped readback in `f210-events-r04/plan/stopped-calibration.json` hashes t
 
 Independent review supports development integration and withholds stable acceptance. The published control was not repeatable on either tested engine under the agreed tolerance. The initial 2.1.23 comparison also missed the candidate interval bound. Neither result identifies a candidate regression. The bounded campaign is closed. A new comparison needs a specific independently reviewed change to the measurement method or mechanism, with the same workload, comparator, endpoint and limits. Retain all three failures. No promotion, tag or release is authorized by these results.
 
+## Reset timing investigation
+
+The passing 5.0.63 campaign used 5.0.62 as its published arm. Its seven 5.0.63 candidate observations, including the warmup, spanned 6.698398 to 7.197462 ms. Rebinding those observations to the 5.0.63 arm of the first 5.0.64 campaign matches the exact archive, engine, input save, effective profile, active mod selection, fixture members, observer, native driver and full initial state. The production log and controller readback found different output paths and inactive archive inventories. The active mods and prototype output matched. The same-version slow and fast logs within the newer campaign show no identified work difference. The scorer changes only the plan and result type names. The older result remains a prior comparison with 5.0.62.
+
+**Diagnostic plan.** Independently reviewed six fixed launches on the 2.1.25 upgrade engine will measure the two reset calls and the complete MIR callback for each force. The original aggregate clock and both reset operations stay in place. Report the callback and per-force intervals after the timed calls. The original released package stays in custody. The private diagnostic derivative changes only its reset observation in `runtime/bootstrap.lua`. The fixture changes only `control.lua`. Keep the paid save, exact selected dependency bytes and default inputs. Require the expected prototype checksum, both payments, all research state and two cold reloads.
+
+For attribution only, below 10 ms defines the fast band and above 12 ms the slow band. Keep all readings, including intermediate values. An increase in the MIR subtotal that accounts for the extra time supports inspecting the handler. A flat subtotal directs investigation outside it. These intervals cannot distinguish every native or scheduling cause. Stop after six launches. If either band is absent, the diagnostic is inconclusive. The data will not be scored against the acceptance limits.
+
+| Diagnostic input | SHA-256 |
+| --- | --- |
+| Plan | `6F425D067F75BB4CA41F4F9C435DEE9619E7E5DEF126DFFBA0F003840FFDF998` |
+| Policy | `4A273070CDE06FE0F856E8312E6446C311CC9AE21D0177B67C2FEF3D2BF93DF3` |
+| Launcher | `53EFD0AA906AF85046C16989B3ECD4A54A08D9002E004127CB9551C3AD5CA985` |
+| Private 5.0.63 derivative | `385AE234046F33EE9EA9CE85DB913F27E2CB3BD70A260B79C00A5D1B2794FC08` |
+| Instrumented fixture | `3B619205043B13265966A4651B6883D18875A8DE0944F362FA45783622842F6D` |
+
 ## Retained evidence and storage
 
 The verified archive `/mnt/files/mir5-native/mir564-performance-custody-r01/verified-performance-evidence.zip` hashes to `53A1DD3EB9D79D1890BDD7BB635BCE4B0AB375BFF43AB76D3A5CAC1C578748B4`. Its `custody.json` maps 1,455 paths to 974 distinct internal bodies and verified external copies using the [functional archive convention](#evidence-custody). It retains the unmodified logs for all 40 event cases, the 41 menu responses, Foundation measurements, controllers, scores, both early stops and the separate diagnostics. Read the seven exit records in `mir564-performance/systemd-terminal-receipts.txt` under the recorded checkout path. SHA-256 `419B5AF90F7C5674A715264F4929FEB69ACC33AD515A977119670111C03061EA` binds those records. A successful execution of the first event campaign still yielded an adverse score.
