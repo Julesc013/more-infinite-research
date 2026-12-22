@@ -134,6 +134,8 @@ Do not rebase an inherited expression merely because the successor starts later.
 
 ## 5.0.64 maintenance proposal
 
+**Historical test plan.** The [5.0.64 qualification](mir5064-maintenance.md) records delivered behaviour and limits. Preserve the pricing controls, recent [native profile transfer](mir5064-maintenance.md#native-profile-transfer) and [Library observations](mir5064-maintenance.md#library-and-client-safety) as regression inputs. A rounded export cannot recover the original choice. Re-export from the intact configuration where possible.
+
 **Test the whole path before changing a default.** Prepare the comparisons, fix misleading guidance and isolate the historical display-order failure. Qualify small corrections one family at a time. Protect existing choices and paid work. Reserve global adoption and conflict handling for the [5.1 design](#proposed-51-design). This proposal changes no player code, prices or saves.
 
 ### Reproductions to carry into the tests
@@ -248,7 +250,7 @@ Factorio resolves [startup settings before prototypes](https://lua-api.factorio.
 
 | Situation | Proposed behaviour |
 | --- | --- |
-| New world | Use the recommended global starting point for a fresh setup. Verify how an existing installation selects the profile before promising a different automatic default per world. |
+| New world | Offer the recommended starting point for a fresh setup. Verify how an existing installation selects the profile before promising a different automatic default per world. |
 | MIR added to an existing world | Use the startup choice for new MIR research. Preserve installed native and foreign terms by default. A save without MIR can still contain paid native work or previously removed providers. |
 | Normal update or reinstall | Keep existing choices and the published interpretation of old keys, including explicit custom values. Treat absent history as unknown. Do not automatically opt into repricing. |
 | Reset one family or all | Distinguish clearing an individual override, restoring released legacy values, and choosing current recommendations. Preview old and proposed prices and affected owners before changing startup values. Keep the previous profile, check active and parked work on every force, and restart on a copy. An imported profile can still override a reset field. |
@@ -259,11 +261,88 @@ Offer an in-game explanation and read-only preview or export where feasible. Nev
 
 ### Separate future defaults from existing worlds
 
-For 5.1, give a fresh setup the current global recommendation. Keep that recommendation versioned separately from a world's last chosen economy. A saved choice needs the applicable baseline, the selected owner or pricing strategy and any explicit fields, including a deliberate zero, false or value equal to the old default. Carry forward the meaning of omitted companion fields. Old profiles cannot reveal all manual choices. Preserve their effective behaviour where known and make ambiguity visible. A changed provider needs a fresh comparison before adopting new terms.
+For 5.1, offer the current recommendation when configuring a fresh setup. Keep that recommendation versioned separately from a world's last chosen economy. A saved choice needs the applicable baseline, the selected owner or pricing strategy and any explicit fields, including a deliberate zero, false or value equal to the old default. Carry forward the meaning of omitted companion fields. Old profiles cannot reveal all manual choices. Preserve their effective behaviour where known and make ambiguity visible. A changed provider needs a fresh comparison before adopting new terms.
 
 - Compare the previous choice, applicable recommendation and explicit edits before switching. Offer **Keep this setup**, **Adopt recommendations for untouched families** and **Review conflicts**. If both the recommendation and any field in a coupled price group changed, keep the whole old group until reviewed. Clearing one override, restoring a previous profile and replacing every setting are separate actions. Make repeated application a no-op.
 - Test Factorio's [startup settings sync](https://wiki.factorio.com/Installing_Mods#Automatic_mod_sync_for_saves_and_multiplayer_games) before promising automatic selection. The sync can also change mod versions. Record the actual versions and the resolved settings separately. If an old save lacks the new selector or sync cannot reproduce the required terms, use an explicit compatible startup profile and restart before opening it. Keep the old interpretation available. Runtime storage can explain a mismatch only after prototypes exist.
 - On one installation alternate a custom invested world A, a fresh recommended world B, A again, then a new world C. Verify A kept the original terms, overrides and payments, B kept its own inputs, and C still gets the global recommendation. Exercise sync accepted and declined, a missing setting, active import, manual reset, server join and a direct jump from an older release. A dependency on which world was opened last rules out claiming automatic isolation. Fall back to a documented profile choice without blocking load.
+
+### Separate the entry price from later growth
+
+The design question for inserters is how quickly the next improvement should compete with other research. Level 8 doubles the previous absolute reward but costs about 1,524 times as many sets. It also doubles seconds per set. That is about 762 times the sets per extra item, 1,524 times the unmodified lab seconds per extra item and 3,048 times the total lab seconds. These comparisons treat the ordinary and bulk reward separately. They do not price changes in pack mix or predict throughput.
+
+Vary **one parameter at a time**. Compare the four exact trial curves below with unchanged 5.0.63. Treat levels 8–18 as a common comparison window. None of these trials authorises a price change on upgrade.
+
+| First price A | Later ratio G | L9 | L13 | L18 | Total L8–18 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 900 | 1.5 | 1,350 | 6,834 | 51,899 | 153,896 |
+| 900 | 1.4 | 1,260 | 4,840 | 26,033 | 88,865 |
+| 1,200 | 1.5 | 1,800 | 9,113 | 69,198 | 205,194 |
+| 1,200 | 1.4 | 1,680 | 6,454 | 34,711 | 118,487 |
+
+Round only the reported totals and samples, with halves rounded up. At fixed G, the premium adds a third at every level. At fixed A, moving from 1.5 to 1.4 reduces the total by about 42%. The 1,200 × 1.4 option becomes cheaper per level at 13 and cumulatively at 14 than 900 × 1.5. The existing 0 / 1.4 inputs give roughly **840**, so they cannot isolate that comparison.
+
+1. Use identical fresh setups with the same packs, research speed, productivity, lab uptime, effect and map multiplier. Record actual level counts, lab payments and elapsed ticks. First compare 900 × 1.5 with 1,200 × 1.4, then use the other two cases to identify which change produced the difference.
+2. At **equal completed levels** compare the level 7 and 8 factory on direct insertion, train loading, belt-limited service and a circuit threshold. Record delivered items, idle time and overfill. The same reward should give the same result across price variants. Use this test to evaluate the effect.
+3. At **equal science and time budgets** measure which level is reachable, output gained and the next competing research forgone. Use this test to choose the entry price and repeat cadence. Repeat against a provider with a different boundary. Record which trade-off the maintainer chooses before changing a recommendation. Leave +2 / +4, the cap and pack policy fixed during price trials.
+
+### Resolve one family and keep its meaning
+
+Use the existing [settings resolver](../../source/research/settings.lua), selected provider binding and [cost constructor](../../source/research/cost.lua). Extend their inputs only where a second caller or a preservation case requires it. Keep 5.0 interpretation as an explicit path. Do not translate legacy zero into a generic missing value.
+
+| Decision in evaluation order | Example or guard |
+| --- | --- |
+| Is this operation allowed? | Resolve target, enabled state, actual owner, supported capabilities and the affected identity. An existing infinite owner keeps its terms unless a specifically supported change was requested and admitted. Never activate an absent integration through a preset. |
+| Which defaults apply? | Choose a named, versioned startup baseline. Apply the eligible family declaration in that baseline. An optional global custom rule fills only fields the family delegates. Show exceptions. Keep the game’s own cost multiplier separate. |
+| What was chosen explicitly? | Resolve the selected family strategy, then its specified fields. A valid import wins for the fields it supplies under the relevant format. Keep zero, false, explicit equality and absence distinct. A manual reset removes an override at its own source. A remaining import still wins. |
+| What is the price? | Preserve a valid owner expression in absolute L, or resolve the admitted finite boundary and emit one native count or expression. For new curves use A at N, then growth relative to N. Validate bounds, stage joins and rounding on that target. |
+| What actually happened? | Separately report requested terms, admitted action and observable native result. A later provider can change the result. Show an unknown source when attribution cannot be established. The Library reads the current force's native price. |
+
+For example, a stock recommendation could select the last ratio for the **start** and 1.4 for **later** levels. With Q = 400 and P = 600 the constructor emits the equivalent of `900*1.4^(L-8)`. A custom first price of 1,200 changes A only. Clearing that one field restores 900 under this baseline. A shift to a different N or provider invalidates the comparison. Re-evaluate a fresh setup and review an established one. A new family using this rule supplies its declaration, activation, localisation and tests. The same inputs from an admitted API companion should reach the same constructor.
+
+Keep two different meanings of “add 100 and multiply by 1.5” distinct. With A = 900, MIR's mixed curve gives (900 + 100) × 1.5 = 1,500 next. A recurrence C(n+1) = r C(n) + d gives 1,450. The latter has closed form A r^n + d (r^n − 1)/(r − 1), with the linear branch A + dn at r = 1. Test near-one precision and overflow before adopting it. Retain it as an analysis option until a family needs it. Never execute user text or add a per-level Lua evaluator.
+
+### Compare an existing setup with a proposed baseline
+
+Use an explicit startup choice such as **Compatible 5.0** or **Recommended 1**. Names are illustrative. A recommendation revision pins a policy and its family data. Changing its meaning in place would recreate the default problem. Keep compatible behaviour when the selector is absent or the installation's history is ambiguous. Make the recommended option easy to select before starting a new world. Test automatic selection independently. Choosing a new world and opening an old one can share the same startup settings.
+
+In a proposed versioned transfer distinguish a **snapshot** (baseline, family strategy, relevant resolved fields and explicit choices) from an **overlay** (a named parent plus selected fields). Check the parent before applying an overlay. Never fill a missing parent from the latest recommendation silently. Preserve the old decoder for MIRSET1, including receiver-dependent omissions. A value equal to a legacy default cannot prove that the family was untouched. Exporting or inspecting a legacy profile must not convert it.
+
+Compare the old baseline, effective local choice and proposed baseline per family. Carry provenance only where needed for a decision. A comparison can include provider identity, target, N, selected rules, fields and their sources. Keep the price group together where inputs are coupled. Preserve effect, time, pack policy and cap independently unless a capability actually links them. A profile is evidence of settings intent only. It confers no authority over history, force state or paid work.
+
+| Evidence before adoption | Proposed result |
+| --- | --- |
+| Same effective terms, different label | Show the source change. No research mutation or new migration record. |
+| Known untouched group and a new recommendation | Offer adoption in a preview. Keep the old terms until selected and checked. |
+| Explicit edit with unchanged parent | Carry its meaning across. Preserve the original parent if the omitted fields depend on it. |
+| Both sides changed a coupled group, or parent unknown | Keep the group together for review. Show the old, current and proposed effective prices and the origin of any import. |
+| Missing provider, changed boundary, unsupported edition or unreachable old terms | State which fact is absent. Preserve the unaffected families. Offer the previous working setup where available. Never promise that restoring an absent technology will recover a payment. |
+| Invested, uncertain or incomplete force coverage | Recommend keeping those terms. Show the affected scope and how to finish the work or check the old copy. No automatic conversion. A clean check in this world says nothing about other saves. |
+
+Apply the comparison **before** loading with changed startup values. An old-world check can describe the present setup. It cannot know a future provider graph. Label projected changes as conditional until the restarted copy confirms them. Where exact comparison needs different mod versions, use a separate test configuration. Keep an untouched save and its matching startup profile. Rolling back only a setting after a destructive load may leave the loss in place.
+
+### Give players a short decision path
+
+Start with the existing Library and startup controls. Keep ordinary play quiet. Make advanced arithmetic available on demand.
+
+| Where | Default experience | Advanced action or limit |
+| --- | --- | --- |
+| Startup, shared by installations using this settings file | Choose a versioned economy. Explain which research it can affect and that a restart is required. | Retain existing keys and an explicit import. Expose only supported changes. Prototype a profile editor before multiplying the seven settings per family. A startup control cannot show save-specific payments. |
+| Research detail, current force | Show next level, cost in sets, pack quantities, seconds, effect, cap, queue and any visible invested work. | **Why this price?** shows owner where known, applicable baseline, override source, start, current raw formula where available and whether the map factor applies. Mark unavailable data explicitly. |
+| Settings and comparison | Show **Current**, **Proposed**, **What changes** and **What to do** for the selected family. Default to a list of differences. | Offer **Clear my override**, **Restore a saved profile** and **Use recommendations** as distinct preview actions. Explain any import still in effect. Export a proposal only on request. Require a restart and verify the resulting native terms on a copy. |
+| Map or server | Reserve shared runtime policy for administrator-controlled report scope if needed. | Never use a per-map or per-force runtime setting to promise a different prototype price. Server settings govern multiplayer. |
+| Player | Keep existing personal views, search and pins where supported. Offer simple units and an expandable explanation. | Persist only durable preferences where useful. Invalidate force data on transfer or merge, and UI references on close, reconnect, locale or configuration change. |
+
+A useful message is **“Inserter capacity 8 has work in progress. Finish it before switching prices, or keep your current settings. Other forces were not checked.”** Show the safe action first. Keep warnings dismissible and scoped to the affected operation. Distinguish an unavailable observation from zero investment, and withheld adjustments from failed research. One uncertain historical record should not suppress a separately authorised future cap. Preserve paid exceptions and foreign disablement.
+
+Reuse [diagnostics](../../source/runtime/diagnostics.lua) for a bounded, opt-in explanation. Include a stable reason code, build and edition, family, stage, observed state, requested and applied action, relevant mod versions and inspection scope. Omit raw profiles, personal identifiers, paths and unrelated force data. Let the player review and copy a local summary. No automatic upload, unbounded history or repeated log per tick. Preserve the detailed cause for support even if a notification is dismissed. Check translated labels, keyboard access, small screens, reconnect and simultaneous players. Exercise a deliberately long locale and a missing translation.
+
+### Delete work as each change lands
+
+- **WP-05/06.** Use the [first paid-work comparison](mir5-completion-plan.md#first-paid-work-comparison). Share only the arithmetic proved equivalent. Keep historical readers and native observation separate from the single authorised writer. At an event boundary, verify what a current item means before combining it with queued and parked work. Never grant a level from a price estimate.
+- **WP-07/08/11.** Start with one unchanged ordinary row, the inserter continuation and an existing Space Age owner. Compare exact emitted terms before introducing policy changes. Reuse the same path for both bundled families and the independent companion. A narrow new provider binding should leave the Generator and saved schemas alone. Retain immutable historical readers when retiring a duplicate live path. For any deliberate break, list affected versions, old and new meaning, conversion, rollback and the specific maintainer decision.
+- **WP-09/10.** Reuse the prepared declaration index and static family choices. Share a queue observation only within one unchanged render. Re-read after an action or invalidation. Keep the window closed during the idle control. Measure lookups, queue reads, widget updates, first and warm open, translation bursts and retained memory separately. Reject a cache that hides changed native data.
+- **WP-12/13/14/15.** Use one portable comparison command through the existing host plan. Keep independently frozen expected results outside production declarations. Compare edit spread, removed implementations, time, peak disk and remaining scratch per change. Use one reusable test area and retire only verified disposable output. Keep protected saves, failed evidence and exact input hashes. Re-run the applicable full gates at integration.
 
 ## Delivery order and acceptance
 
