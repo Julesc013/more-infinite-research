@@ -1,11 +1,11 @@
 ---
 title: "Research prices, defaults and upgrades"
 status: proposed
-applies_to: "MIR 5.0.63 evidence, possible 5.0.64 maintenance and 5.1 design"
+applies_to: "MIR 5.0.63 evidence, 5.0.64 maintenance and 5.1 design"
 audience: maintainer-and-contributor
 doc_type: implementation-plan
 owner: mir-maintainers
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-22
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -16,7 +16,7 @@ source_of_truth_for:
 
 **Decision under review.** Preserve an existing owner’s valid price. When a finite series ends, carry an explicit expression across the boundary only if it remains valid there. For individually priced tiers, declare the economic rule per family and resolve it against the installed provider. Let a player compare that recommendation with their current prices before opting in. Keep the six released curves available. No player settings, formulas, effects or save data change in this study.
 
-The [5.0.63 release](../progress.md#published-5063-maintenance-release) remains the baseline. This study supplies evidence and proposals to [WP-05 through WP-11 and WP-13](mir5-completion-plan.md#work-packages). [Settings](../../spec/settings.md), [construction](../../spec/generator.md) and [migration](../../spec/migrations.md) remain the current contracts.
+The price study uses [5.0.63](../progress.md#published-5063-maintenance-release) as its baseline. [5.0.64](../progress.md#published-5064-maintenance-release) is the public upgrade origin for 5.1. This study supplies evidence and proposals to [WP-05 through WP-11 and WP-13](mir5-completion-plan.md#work-packages). [Settings](../../spec/settings.md), [construction](../../spec/generator.md) and [migration](../../spec/migrations.md) remain the current contracts.
 
 ## The six continuations
 
@@ -267,7 +267,7 @@ For 5.1, give a fresh setup the current global recommendation. Keep that recomme
 
 ## Delivery order and acceptance
 
-**5.0.64 if warranted.** See the [maintenance proposal](#5064-maintenance-proposal) for regressions, the read-only check and release boundaries.
+**5.0.64 delivered.** The [maintenance record](mir5064-maintenance.md) documents the read-only check, corrections and upgrade comparisons. All six price curves remain unchanged. The [original proposal](#5064-maintenance-proposal) records the alternatives.
 
 **5.1 implementation.** First freeze the paid-work comparison in WP-05/06. Keep observations, arithmetic and ownership-specific writes separate. Next in WP-07/08 unify direct and continuation formatting where semantics match. Reuse the existing material and provider declarations and remove duplicate equivalent computations only after parity. Add explicit opt-in recommendations and versioned overrides. Then reuse the same constructor for an ordinary new family, another provider and the public companion in WP-11. WP-09 reports current terms. WP-10 and WP-13 measure performance and preserve independent oracles. Deprecate redundant internal fields after mapping readers, writers and rollback requirements. A future breaking default needs its own evidence and decision.
 
