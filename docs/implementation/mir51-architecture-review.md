@@ -31,6 +31,18 @@ Count physical lines including blanks and comments under `source/` at each publi
 
 The three directory columns are subsets. Generator and continuation history are individual files within them. Runtime accounts for 2,990 of 3,561 net new lines (84%). Besides `native_continuation_history.lua`, bootstrap grew by 357, migration reporting by 281 and worker storage by 274. The finalizer grew by one. A file-size rule could conceal complexity elsewhere. These deltas point first to preservation and recovery. They cannot establish why an author chose a boundary or whether any given line is redundant.
 
+The earlier betas tell a different part of the story. The [initial canonical Generator](https://github.com/Julesc013/more-infinite-research/commit/c7c815d831c434a45d1965fe7e4acc1f0de3786d) already received native tables. Its later edits on the development history improved [collision diagnostics](https://github.com/Julesc013/more-infinite-research/commit/cd0abb121572b67468883497612f890f14fb02cb) and [error classification](https://github.com/Julesc013/more-infinite-research/commit/bee38b3c8eb734a9f32b4abbd02131cd0bc1c554). Review upstream responsibilities even where this file is unchanged.
+
+| Selected source file | 5.0.0 | 5.0.28 | 5.0.58 | 5.0.64 |
+| --- | ---: | ---: | ---: | ---: |
+| `research/generator.lua` | 128 | 143 | 143 | 143 |
+| `data-final-fixes.lua` | 265 | 497 | 513 | 514 |
+| `research/modern.lua` | 480 | 685 | 686 | 635 |
+| `compatibility/modern_catalogue.lua` | 1,173 | 1,412 | 1,463 | 1,403 |
+| `api/v1/data.lua` | 340 | 335 | 335 | 335 |
+
+The finalizer grew by 249 lines from the first public beta. Of these, 232 were already present as net growth by 5.0.28. It holds consequential family decisions. The immediate question is which decisions it can stop making. Moving everything into the Generator would retain the same complexity and mix distinct stages.
+
 In 5.0.64, worker storage (4,478), the Library controller (3,555) and native credits (2,151) make up 10,184 of 20,767 runtime lines. A literal `require` scan of source-local dotted module names finds 411 distinct caller/target pairs and 79 files with one apparent caller. It misses dynamic, SDK and engine entry points. Never use zero or one caller alone as permission to delete.
 
 A second screen trims lines, skips blank and `--`-prefixed lines, groups equal windows of ten remaining lines in different files and counts each covered source position once. There are 879 covered positions in 21 files. Four modern catalogue variants account for 580. Runtime accounts for 88, with zero in the three largest controllers. This cross-file screen excludes repeats confined to one file. It cannot find the same decision written differently. Preserve intentionally distinct authored balance and historical fixtures even where text happens to match.
@@ -46,6 +58,20 @@ A second screen trims lines, skips blank and `--`-prefixed lines, groups equal w
 | Worker storage, native credits and history | Keep a visible lifecycle owner. Isolate frozen interpretation when it can leave the ordinary path. Reuse existing queue observations, counts and readback where event contracts agree. Move current family facts to declarations. | Do not collapse completion, unsettled queue, active and parked progress into a generic record. The historical reader cannot issue writes. Keep compatible schemas and the current exact recovery path. |
 | Library | Keep event routing, view ownership and closely coupled widget work together until a change shows independent demand. Keep detached presentation in `presentation/library_model.lua`. Test reuse before extracting anything. A cold reader for earlier personal state is a candidate if package and load behaviour improve. | Preserve personal selection, hidden rows, localisation lifetimes, force changes, reconnect, unavailable states and the closed-view budget. Keep GUI handles and native objects outside reusable declarations. |
 | Provider catalogues | Compare common Base/Space Age and SE/K2+SE entries by identity, activation, packs, costs, effects, settings and order. Share an exact common row only when both use the same rule for the same reason. Bind deliberate differences at selection. | No universal catalogue plus a sequence of patches. A provider adding one known semantic should change its facts, activation, locale and focused evidence. A novel operation needs an explicit implementation and opposing example. |
+
+## Worked example of a boundary worth changing
+
+At [5.0.64 in the finalizer](https://github.com/Julesc013/more-infinite-research/blob/v5.0.64/source/data-final-fixes.lua#L254-L367), worker preparation straddles the main science pass. The finalizer selects baseline mods, searches a list of continuations for default level four, copies two settings maps when a stream is absent, constructs the authored contract, searches the output batch, checks finite prerequisites and ingredients, chooses the holder and later adds credit, ordinary owner and debit rows. The decision is distributed across the finalizer, modern constructor and recovery helpers. The retained historical contract and the currently visible continuation can have different terms even under the same name.
+
+Try an explicit default declaration lookup and a constructor accepting one resolved stream. Have the selected builder return the named public candidate with its output instead of scanning the batch again. Use this only when it costs less than the existing bounded searches. Keep default authorship independent from foreign selections. The existing science context still owns the main pass. Keep the required order visible in the finalizer.
+
+| Point | Contract to preserve |
+| --- | --- |
+| Before science selection | Resolve the authored default and verify public and finite availability. Missing input can justify only the existing uninvested identity. A foreign row cannot establish historical terms. |
+| At the science boundary | Apply the intended player policy to eligible rows. Keep the disabled provider credit's mechanism independent. Compare the detached default and recovery holder after adaptation, including SE and prepared histories. |
+| After adaptation | Construct the owner and head debit using their own rules. Preserve the unit linkage between the validated public default and its paired ordinary owner. Keep the debit free of unrelated end-game requirements. |
+
+There is an intentional assignment `owner.unit = worker_default_public.unit`. An in-place change to that unit reaches both outputs. Replacing one entire unit table is different. Test both behaviours, plus an independent caller/template mutation, hidden finite fallback, unavailable stream and deliberately changed pack quantity. Keep external inputs detached. The paired rows do not justify sharing ordinary arrays elsewhere. Both `runtime/worker_robot_storage.lua` and `runtime/worker_storage_producer.lua` import `research/worker_storage_recovery.lua`, so adding a heavy data-stage dependency there would also affect runtime. Compare keeping its shared checks pure and placing construction alongside the existing data-only constructor. Reject any change that merely relocates the searches or makes a live path load the Generator.
 
 ## Compute at the earliest valid point
 

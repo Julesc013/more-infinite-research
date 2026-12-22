@@ -65,6 +65,8 @@ Reject NaN, infinity, invalid ranges and unsupported shapes in consumed values. 
 
 `GEN-03` — The illustrative assignment `effects = definition.effects` is not sufficient isolation when either side can be mutated later. Build fresh effect/prerequisite/science arrays or transfer exclusive ownership explicitly. A shared reusable template must remain unaffected by output mutation and vice versa.
 
+Distinguish an intentionally linked pair of owned outputs from a mutable input template. Characterise the [worker owner case](../docs/implementation/mir51-architecture-review.md#worked-example-of-a-boundary-worth-changing) before changing copy behaviour. It grants no exception for caller-owned inputs or unrelated output rows.
+
 Owned internal input need not be hashed or copied repeatedly. At the external API boundary, make one bounded plain-data copy or construct owned fields once; reject cycles, metatables and executable values. Do not build a separate validated descriptor plus a second full output copy if one owned native result suffices.
 
 For a finite family, precheck its names and required fields before making its first write. For a patch, inspect only relevant expected fields, preserve all unrelated fields, compute new values locally, then assign the declared fields. No speculative mutation followed by a generic rollback engine.
