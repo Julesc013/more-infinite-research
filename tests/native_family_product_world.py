@@ -36,20 +36,22 @@ def read_product_producer(repo_root):
 
 
 class NativeFamilyProductWorld:
-    def __init__(self, runtime_factory, *, source_root, producer):
+    def __init__(self, runtime_factory, *, source_root, producer, target=None):
         self.runtime_factory = runtime_factory
         self.source_root = source_root
         self.producer = producer
+        self.target = target
         self.boot()
 
     def boot(self):
         self.lua = build_generator_world(
             self.runtime_factory, source_root=self.source_root,
             science_sources=SCIENCE_SOURCE_ORACLE["profiles"],
-            material_native=K2SO_MATERIAL_NATIVE,
+            material_native=K2SO_MATERIAL_NATIVE, target=self.target,
         )
         self.lua.execute('''
-          mods={base="2.1.23",["space-age"]="2.1.23"}
+          local version = require("platform.target").minimum_base
+          mods={base=version,["space-age"]=version}
           package.loaded["research.settings"]=nil
           local config=require("research.settings");local startup={}
           for _,row in ipairs(config.prototypes()) do startup[row.name]={value=row.default_value} end

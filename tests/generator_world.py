@@ -181,11 +181,16 @@ def lua_table(lua, value):
     return value
 
 
-def build_generator_world(runtime_factory, *, source_root, science_sources, material_native):
+def build_generator_world(runtime_factory, *, source_root, science_sources, material_native, target=None):
     """Construct the existing bounded world from explicit caller-owned inputs."""
     source_root = Path(source_root)
     lua = runtime_factory(unpack_returned_tuples=True)
     lua.globals().player_root = source_root.as_posix()
+    if target is not None:
+        # Select the package adapter before any consumer can cache it. The
+        # stock science tables below remain shared synthetic scaffold.
+        lua.globals().selected_target = lua_table(lua, target)
+        lua.execute('package.loaded["platform.target"] = selected_target')
     lua.execute('''
           package.path = player_root .. "/?.lua;" .. player_root .. "/?/init.lua"
           package.cpath = ""
@@ -331,7 +336,7 @@ def build_generator_world(runtime_factory, *, source_root, science_sources, mate
     lua.globals().native_chain_worlds = lua_table(lua, {
         target: native_chain_world(target) for target in ("f200", "f210", "f100", "f110")
     })
-    install_native_chain_world(lua)
+    install_native_chain_world(lua, target["id"] if target is not None else "f210")
     lua.globals().source_worlds = lua_table(lua, science_sources)
     lua.globals().k2so_material_native = lua_table(lua, material_native)
     return lua

@@ -43,7 +43,8 @@ end
 
 local function named_unit(technology, id)
   local unit = technology.unit
-  if type(unit) ~= "table" or not finite(unit.count) or unit.count <= 0 then
+  if type(unit) ~= "table" or not integer(unit.count) or unit.count <= 0
+      or unit.count > 4294967295 or unit.count_formula ~= nil then
     error("MIR historical continuation has no finite source count for " .. id, 3)
   end
   if not finite(unit.time) or unit.time <= 0 then
@@ -64,12 +65,57 @@ local function fixed_boundary(technology, expected, id)
   end
 end
 
+-- Both finite rewards can differ from the continuation's authored reward.
+-- In particular, weapon speed also grants cannon and rocket speed at level 6.
+-- Consult these witnesses only when admitting a previously refused count pair.
+local finite_rewards = {
+  ["inserter-capacity-bonus-6"]={{"stack-inserter-capacity-bonus", 2}},
+  ["inserter-capacity-bonus-7"]={{"inserter-stack-size-bonus", 1}, {"stack-inserter-capacity-bonus", 2}},
+  ["worker-robots-storage-2"]={{"worker-robot-storage", 1}},
+  ["worker-robots-storage-3"]={{"worker-robot-storage", 1}},
+  ["braking-force-6"]={{"train-braking-force-bonus", .15}},
+  ["braking-force-7"]={{"train-braking-force-bonus", .15}},
+  ["research-speed-5"]={{"laboratory-speed", .5}},
+  ["research-speed-6"]={{"laboratory-speed", .6}},
+  ["laser-turret-speed-6"]={{"gun-speed", .4, "laser-turret"}},
+  ["laser-turret-speed-7"]={{"gun-speed", .5, "laser-turret"}},
+  ["laser-shooting-speed-6"]={{"gun-speed", .4, "laser"}},
+  ["laser-shooting-speed-7"]={{"gun-speed", .5, "laser"}},
+  ["weapon-shooting-speed-5"]={
+    {"gun-speed", .3, "bullet"}, {"gun-speed", .4, "shotgun-shell"},
+    {"gun-speed", .8, "cannon-shell"}, {"gun-speed", .9, "rocket"},
+  },
+  ["weapon-shooting-speed-6"]={
+    {"gun-speed", .4, "bullet"}, {"gun-speed", .4, "shotgun-shell"},
+    {"gun-speed", 1.5, "cannon-shell"}, {"gun-speed", 1.3, "rocket"},
+  },
+}
+
+local function rewards_match(id, effects, numeric)
+  local expected = finite_rewards[id]
+  if not expected or type(effects) ~= "table" then return false end
+  local seen, count = {}, 0
+  for index, effect in pairs(effects) do
+    if not integer(index) or index < 1 or index > #expected or type(effect) ~= "table" then return false end
+    local modifier = effect.modifier
+    -- 0.13 and 0.14 spell the storage modifier as a string.
+    if numeric and effect.type == "worker-robot-storage" and modifier == "1" then modifier = 1 end
+    for i, reward in ipairs(expected) do
+      if not seen[i] and effect.type == reward[1] and modifier == reward[2] and effect.ammo_category == reward[3] then
+        seen[i], count = true, count + 1
+        break
+      end
+    end
+  end
+  return count == #expected
+end
+
 local function preflight_source(row, raw)
   if raw and raw.technology and raw.technology[row.id] ~= nil then
     error("MIR historical continuation identity is already owned: " .. row.id, 3)
   end
   local predecessor = raw_technology(raw, row.predecessor)
-  local predecessor_unit, previous_unit
+  local predecessor_unit, previous_unit, changed_counts
   if row.inheritance then
     -- Shared interval admission established the actual native boundary and
     -- its two costs, including a terminal range. Keep the legacy constructor's
@@ -92,12 +138,10 @@ local function preflight_source(row, raw)
       fixed_boundary(previous, row.level - 2, row.id)
     end
     predecessor_unit, previous_unit = named_unit(predecessor, row.predecessor), named_unit(previous, row.previous)
-    if predecessor_unit.count ~= row.expected_predecessor_count
-        or previous_unit.count ~= row.expected_previous_count then
-      error("MIR historical continuation has unexpected source costs for " .. row.id, 3)
-    end
-    if predecessor.order ~= row.order then
-      error("MIR historical continuation has unexpected source order for " .. row.id, 3)
+    changed_counts = predecessor_unit.count ~= row.expected_predecessor_count or previous_unit.count ~= row.expected_previous_count
+    if changed_counts and (not rewards_match(row.predecessor, predecessor.effects, row.numeric)
+        or not rewards_match(row.previous, previous.effects, row.numeric)) then
+      error("MIR historical continuation has incompatible source effects for " .. row.id, 3)
     end
   end
   local has_icon = type(predecessor.icon) == "string" and predecessor.icon ~= ""
@@ -105,7 +149,7 @@ local function preflight_source(row, raw)
   if not has_icon then error("MIR historical continuation has no source icon for " .. row.id, 3) end
   for _, name in ipairs(row.prerequisites) do raw_technology(raw, name) end
   for _, ingredient in ipairs(row.ingredients or row.science) do raw_science(raw, ingredient[1]) end
-  return predecessor, predecessor_unit, previous_unit
+  return predecessor, predecessor_unit, previous_unit, changed_counts
 end
 
 local function require_stream(values, row)
@@ -131,9 +175,11 @@ local function require_stream(values, row)
   return stream
 end
 
-local function formula(row, stream, predecessor_unit, previous_unit)
+local function formula(row, stream, predecessor_unit, previous_unit, changed_counts)
   -- Historical target outputs retain the engine-visible unit formula form.
-  return "1*(" .. cost.continuation(stream, row.level, predecessor_unit.count, previous_unit.count, row.adaptive_native) .. ")"
+  local inherited_change = changed_counts and (stream.base_cost == 0 or stream.growth_factor == 0)
+  return "1*(" .. cost.continuation(stream, row.level, predecessor_unit.count, previous_unit.count,
+    row.adaptive_native or inherited_change) .. ")"
 end
 
 
@@ -179,7 +225,7 @@ local function configured_maximum(row, stream)
 end
 
 local function configured_technology(row, values, raw, contract)
-  local predecessor, predecessor_unit, previous_unit = preflight_source(row, raw)
+  local predecessor, predecessor_unit, previous_unit, changed_counts = preflight_source(row, raw)
   local stream = require_stream(values, row)
   local maximum, retained_disabled = configured_maximum(row, stream)
   local research_time = stream.research_time == 0 and predecessor_unit.time or stream.research_time
@@ -189,7 +235,7 @@ local function configured_technology(row, values, raw, contract)
   local output = {
     type="technology", name=row.id, order=row.order, prerequisites=copy(row.prerequisites),
     effects=continuation_effects.build(row, stream), level=row.level, upgrade=true, max_level=maximum,
-    unit={count_formula=formula(row, stream, predecessor_unit, previous_unit),
+    unit={count_formula=formula(row, stream, predecessor_unit, previous_unit, changed_counts),
       time=research_time, ingredients=ingredients(row.ingredients or row.science)},
   }
   if contract.hidden ~= nil then output.hidden = contract.hidden end
