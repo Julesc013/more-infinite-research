@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: specification
 owner: mir-maintainers
-last_reviewed: 2026-10-27
+last_reviewed: 2026-12-22
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -17,6 +17,8 @@ source_of_truth_for:
 ## Contract
 
 `GEN-01` — The Generator constructs selected native research. It does not discover research subjects, infer factory routes, solve global progression, choose between unrelated owners, host third-party callbacks, or produce proof artifacts.
+
+Small describes the set of decisions. There is no file-length budget. Shared construction of resolved values can live beside validation and publication if their dependencies and activation agree. Count the work callers must perform before and after this boundary when assessing simplicity.
 
 It executes during the Factorio **prototype/data stage**, not only offline. A complete arbitrary mod configuration is not known when MIR is packaged. Build-time tooling may extract/verify definitions and prepare fixed target files, but players never need to run a precompiler. Runtime, migrations and Library do not load the Generator.
 

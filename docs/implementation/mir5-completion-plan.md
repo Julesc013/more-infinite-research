@@ -64,6 +64,8 @@ The normative refinements are in [architecture](../../spec/architecture.md), [mi
 
 ### Rules for decomposition
 
+Use the [5.1 architecture review](mir51-architecture-review.md) for the 5.0.59–64 comparison, merge and deletion candidates, and opposing examples. Apply these rules to consolidation as well as extraction.
+
 1. Name the responsibility, its owner, readers/writes and actual second consumer or safety boundary before extracting it.
 2. Preserve public entry points and saved identities behind a small facade while moving one cohesive responsibility at a time.
 3. Keep historical readers separate from live operations and independently frozen expectations separate from candidate declarations.
