@@ -32,6 +32,8 @@ For 5.1, start from the verified 5.0.64 packages. Keep the [price options](imple
 
 **Planning is active on `dev-5.1`.** Use the [planning handoff](roadmap.md#planning-and-handoff) before starting the implementation queue below. Keep 5.0.64 as the ordinary maintenance reference. Reserve a 5.0.65 repair for a confirmed supported defect. Design work, upstream failures and an outstanding balance trial alone do not consume a patch number.
 
+**Before handoff** review the [merge and deletion candidates](implementation/mir51-architecture-review.md), [incident and alpha order](implementation/mir5-completion-plan.md#from-the-last-maintenance-fixes-to-first-beta) and [API/SDK coverage](../spec/api.md#proposed-51-integration-coverage). Record scope decisions in the owning document. Preserve the existing request and continuity IDs. No engineering result follows from approving a plan.
+
 Use one coordinator, one reusable checkout and one admitted native lane. Select the single first slice with its exact reviewed existing source, independent expected results and representative opposing case; do not restart the foundation campaign or implement the whole minor in parallel. Diagnose a failure or change an input before replay; merge completed reviewed units through all four required checks.
 
 | Next unit | Owner and first action | Required closure |
