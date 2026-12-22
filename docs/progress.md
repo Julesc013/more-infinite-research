@@ -14,13 +14,23 @@ source_of_truth_for:
 
 # MIR 5 release progress
 
+## Published 5.0.64 maintenance release
+
+[MIR 5.0.64](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.64) became GitHub's latest stable release at 19:10:43 AEDT on 22 December 2026, release ID `492455342`. GitHub verified the signed annotated tag `f30b125f4edbcb7ece7cd5e60e40a36f6309727e` at [main](https://github.com/Julesc013/more-infinite-research/commit/99965f78878375986f80ef05f389543124e3c052) commit `99965f78878375986f80ef05f389543124e3c052`.
+
+The reviewed [development merge](https://github.com/Julesc013/more-infinite-research/pull/3310) at `d79d378c2c3192a96e05d845d91e8edfc19faeba`, [promotion](https://github.com/Julesc013/more-infinite-research/pull/3311) head `c744c453b26a4279a6c84459ad61c0de29a62931` and main share tree `f173741a6da23704b66b5b308cf2092513724504`. All four required checks passed at each stage. [Main branch policy](https://github.com/Julesc013/more-infinite-research/actions/runs/51005168864) · [Main host and tooling controls](https://github.com/Julesc013/more-infinite-research/actions/runs/51005168837)
+
+Administration and separate mutability probes passed immediately before publication. The same draft ID, asset IDs, labels, sizes and SHA-256 values survived publication. Authenticated draft and anonymous public downloads matched the [reviewed inventory](implementation/mir5064-maintenance.md#release-handoff) for all 17 ZIPs and both checksum files. The verified delivery in `dist/v5.0.64` includes the tagged notes and upload text, 21 files totaling 12,223,904 bytes. The maintainer handles the nine eligible Portal packages. Experimental editions through 0.18 remain GitHub-only.
+
+The draft receipt at `/mnt/files/mir5-native/mir564-f210-stable-2128-r01/draft-readback/verified-draft.json` has SHA-256 `282D97F837E787306A9F55BA861987189D64A0CB1D9D0AD5DD2C8E4ABE25F972`. The public receipt at `build/qualification/mir564-stable-publication/public-readback/anonymous-readback.json` has SHA-256 `019970F8BC94B6A8AF4318990A389E0BA8CCDAE6B56E5B5A480D73531203085A`. The [custody record](implementation/mir5064-maintenance.md#release-handoff) covers cleanup and retained copies.
+
 ## 5.0.64 maintenance qualification
 
 **5.0.64 passed stable maintenance qualification.** The [maintenance record](implementation/mir5064-maintenance.md) binds [PR #3303](https://github.com/Julesc013/more-infinite-research/pull/3303) and [additional regression tests](https://github.com/Julesc013/more-infinite-research/pull/3309) to player tree `b6484394ed14fc21af86876c0cd050fd921e64a5`. Four paid upgrade routes, five historical stock loads, eight historical cost and display-order cases, two modern client pairs, independent installation, profile transfer and stock comparisons passed. Each modern engine preserved 7,178 numeric samples. The maintenance patch keeps published price defaults.
 
 The [original event comparisons](implementation/mir5064-maintenance.md#matched-performance) failed published calibration three times. The first candidate interval also missed its limit. The [simulation thread](implementation/mir5064-maintenance.md#simulation-thread-diagnostic), [receiver trace](implementation/mir5064-maintenance.md#engine-receiver-diagnostic) and [fixed-work tests](implementation/mir5064-maintenance.md#cpu-power-control) justified a single controlled comparison. The temporary host policy was restored after all 20 cases. The [independent timing review](implementation/mir5064-maintenance.md#controlled-factorio-comparison) passed the original 1 ms and 500 ms bounds. The paired upper bounds were +0.062121 ms for resets and +39.659 ms for configuration. The earlier failed observations remain available. Matched update and menu controls had already passed.
 
-This decision covers an ordinary maintenance release. [Handoff and custody](implementation/mir5064-maintenance.md#release-handoff) describe the exact private candidate. Publication is separate. The public release is still 5.0.63.
+The [additional 2.1.28 upgrades](implementation/mir5064-maintenance.md#factorio-2128-upgrades) passed independent review on Base and Space Age. The verdict covers this ordinary maintenance release. A final 5.0 designation requires separate landmark qualification.
 
 ## Published 5.0.63 maintenance release
 
