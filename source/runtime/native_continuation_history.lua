@@ -458,6 +458,22 @@ local function read_saved_progress(force, technology, name)
   return saved
 end
 
+-- A local inspection must not read the migration ledger or create a marker.
+-- The active and durable fields may describe the same work. Never add them.
+function M.observe_progress(force, technology)
+  local current = force.current_research
+  if current ~= nil then
+    if current.valid == false or type(current.name) ~= "string" or current.name == "" then return nil end
+    if current.name == technology.name then
+      if current.level ~= technology.level then return nil end
+      local value = force.research_progress
+      if progress(value) then return value, true end
+      return nil
+    end
+  end
+  return read_saved_progress(force, technology, technology.name), false
+end
+
 local function queue_frame(force)
   local native, reason = queue.validate(field(force, "research_queue", "native queue"), 1000)
   if not native then fail(reason) end

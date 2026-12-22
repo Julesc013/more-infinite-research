@@ -1,11 +1,14 @@
 """MIRSET1 settings-profile host controls (Lua 5.2; not native evidence)."""
 import argparse
+import base64
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import sys
 import unittest
+import zlib
 
 from test_locale_catalogue import parse_cfg
 
@@ -277,6 +280,184 @@ class SettingsProfileTests(unittest.TestCase):
           assert(result.research_time == 60 and result.passive_repair_enabled == true)
           assert(result.unrestricted_modules == false)
           assert(settings.startup[config.import_setting_name].value == "MIRSET1:incoming")
+        ''')
+
+    def test_profile_keeps_exact_price_override_at_the_native_default_boundary(self):
+        growth = "ips-cost-growth-research_steel"
+        self.lua.globals().helpers.json_to_table = (
+            lambda text: self.lua.table_from(json.loads(text), recursive=True))
+        sender = self.lua.globals().settings.startup
+        for value in (math.nextafter(2, 1), math.nextafter(2, 3), 1.5, 2.0):
+            for compact in (False, True):
+                with self.subTest(value=value, compact=compact):
+                    sender[growth].value = value
+                    token = self.lua.globals().facade.export_string(self.lua.table_from({"compact": compact}))
+                    profile = json.loads(token.removeprefix("MIRSET1:"))
+                    if compact and value == 2:
+                        self.assertNotIn(growth, profile["settings"])
+                    else:
+                        self.assertEqual(profile["settings"][growth], value)
+                    receiver = self.lua.eval("defaults()")
+                    receiver["mir-settings-profile-import"].value = token
+                    values = self.lua.globals().config.resolve(receiver, self.lua.globals().helpers)
+                    steel = values.streams.research_steel
+                    self.assertEqual(steel.growth_factor, value)
+                    self.assertIs(steel.configured.growth_factor, value != 2)
+
+    def test_reexport_uses_the_middle_installations_effective_values(self):
+        # The second export can omit an explicitly imported default, but must
+        # carry a zero inherited from the middle installation's direct settings.
+        self.lua.globals().helpers.json_to_table = (
+            lambda text: self.lua.table_from(json.loads(text), recursive=True))
+        self.lua.execute(r'''
+          local family = "inserter-capacity-bonus"
+          local base, growth = "mir-cost-base-" .. family, "mir-cost-growth-" .. family
+          local steel = "ips-cost-growth-research_steel"
+          local build = require("research.modern").continuation
+          local definition
+          for _, row in ipairs(require("compatibility.modern_catalogue").continuations({})) do
+            if row.family == family then definition = row end
+          end
+          local function receive(wire, direct)
+            local startup = defaults()
+            startup[growth].value, startup[steel].value = direct, 1.25
+            startup[config.import_setting_name].value = wire
+            settings.startup = startup
+            local values = config.resolve(startup, helpers)
+            assert(values.streams.research_steel.growth_factor == 2 - 2^-52)
+            assert(values.streams.research_steel.configured.growth_factor)
+            assert(startup[growth].value == direct and startup[steel].value == 1.25)
+            return build(assert(definition), values).unit.count_formula
+          end
+          local inherited = "1708.59375*1.5^(L-8)"
+          local published = "457244.170105624*3.33333^(L-8)"
+          local receiving = "12800*2^(L-8)"
+          for _, first in ipairs({false, true}) do
+            settings.startup = defaults()
+            settings.startup[base].value, settings.startup[steel].value = 100, 2 - 2^-52
+            local original = facade.export_string({compact=first})
+            assert(receive(original, 0) == (first and inherited or published))
+            local compact, full = facade.export_string({compact=true}), facade.export_string()
+            assert(receive(compact, 2) == (first and inherited or receiving))
+            assert(receive(full, 2) == (first and inherited or published))
+          end
+        ''')
+
+    def test_profile_numbers_round_trip_without_reformatting_ordinary_values(self):
+        numbers = [x for i in range(1, 513) for x in (1 + i / 991, i / 481, 1 + i * 2**-52, 2 - i * 2**-52)]
+        numbers.extend([-0.12345678901234566, 1.23e-100, 999999.9999999999, 0.0062370062370062378])
+        self.lua.globals().samples = self.lua.table_from(numbers)
+        wire = self.lua.eval('codec.encode({settings={samples=samples,low=0,normal=1.5,high=3.333333333333}},helpers)')
+        self.assertEqual(json.loads(wire.removeprefix("MIRSET1:"))["settings"]["samples"], numbers)
+        self.assertIn('"high":3.333333333333,"low":0,"normal":1.5,', wire)
+
+    def test_5063_profile_transfers_across_inherited_price_trials(self):
+        # Real MIR sender and receiver, Python stand-ins for the engine codecs.
+        # Freeze the old coefficients separately from the receiver. The counts
+        # measure changes in deliberately chosen examples, not player incidence.
+        targets = json.loads((ROOT / "targets/editions.json").read_bytes())["targets"]
+        for target in ("f200", "f210"):
+            for space in (False, True):
+                with self.subTest(target=target, space_age=space):
+                    lua = LuaRuntime(unpack_returned_tuples=True)
+                    env = lua.globals()
+                    env.player_root = (ROOT / "source").as_posix()
+                    env.target = lua.table_from(dict(targets[target], id=target))
+                    env.space = space
+                    env.pack = lambda s: base64.b64encode(zlib.compress(s.encode())).decode()
+                    env.unpack_profile = lambda s: zlib.decompress(base64.b64decode(s)).decode()
+                    env.parse = lambda s: lua.table_from(json.loads(s), recursive=True)
+                    lua.execute(r'''
+                      package.path, package.cpath = player_root .. "/?.lua", ""
+                      package.loaded["platform.target"] = target
+                      local mods = {base=target.minimum_base}
+                      if space then
+                        mods["space-age"], mods.quality, mods["elevated-rails"] = mods.base, mods.base, mods.base
+                      end
+                      script = {active_mods=mods}
+                      helpers = {encode_string=pack, decode_string=unpack_profile, json_to_table=parse}
+                      local config = require("research.settings")
+                      local codec = require("research.settings_profile")
+                      local facade = require("runtime.settings_profile")
+                      local build = require("research.modern").continuation
+                      local rows = require("compatibility.modern_catalogue").continuations(mods)
+                      local old = {
+                        ["braking-force"]={115,1.333333333333}, ["inserter-capacity-bonus"]={200,3.333333333333},
+                        ["laser-shooting-speed"]={60,1.5}, ["research-speed"]={60,1.5},
+                        ["weapon-shooting-speed"]={60,1.5}, ["worker-robots-storage"]={200,1.5},
+                      }
+                      local startup, defaults = {}, {}
+                      for _,spec in ipairs(config.prototypes()) do
+                        startup[spec.name]={value=spec.default_value}
+                        defaults[spec.name]=spec.default_value
+                      end
+                      settings = {startup=startup}
+                      local diffs = {0,0,0}
+                      assert(#rows == 6)
+                      for _, row in ipairs(rows) do
+                        local family = row.family
+                        local b,g,d = "mir-cost-base-"..family,"mir-cost-growth-"..family,
+                          "mir-cost-linear-increment-"..family
+                        local B,G = old[family][1],old[family][2]
+                        local function set(base,growth,increment,token)
+                          startup[b].value, startup[g].value, startup[d].value = base, growth, increment
+                          startup[config.import_setting_name].value=token or ""
+                        end
+                        local function formula()
+                          return build(row, config.resolve(startup, helpers)).unit.count_formula
+                        end
+                        for _, input in ipairs({{}, {B,G}, {100}, {B,1.4}, {100,1.4}, {0,0}, {B,G,7}, {B,2}}) do
+                          set(input[1] or defaults[b],input[2] or defaults[g],input[3] or 0)
+                          local original = formula()
+                          local small, full = facade.export_string({compact=true}), facade.export_string()
+                          local subset, all = codec.decode(small,helpers).settings,codec.decode(full,helpers).settings
+                          for _, key in ipairs({b,g,d}) do
+                            assert(all[key] == startup[key].value, key)
+                            assert((subset[key] == nil) == (startup[key].value == defaults[key]), key)
+                          end
+                          for index, trial in ipairs({{0,G},{B,0},{0,0}}) do
+                            set(trial[1],trial[2],0,small)
+                            if formula() ~= original then diffs[index]=diffs[index]+1 end
+                            set(trial[1],trial[2],0,full)
+                            assert(formula()==original, family)
+                            assert(startup[b].value==trial[1] and startup[g].value==trial[2])
+                          end
+                        end
+                        set(B,G,0)
+                      end
+                      assert(table.concat(diffs,",")=="27,20,32", table.concat(diffs,","))
+                    ''')
+
+    def test_legacy_inserter_profile_keeps_the_receivers_omitted_values(self):
+        # Frozen projections of 5.0.63 exports. Do not regenerate the expected
+        # keys from the candidate defaults or missing overrides disappear.
+        self.lua.execute(r'''
+          local family = "inserter-capacity-bonus"
+          local base, growth = "mir-cost-base-" .. family, "mir-cost-growth-" .. family
+          local legacy = 3.333333333333
+          decoded.compact = {schema=1, settings={[base]=100}}
+          decoded.full = {schema=1, settings={[base]=100, [growth]=legacy}}
+          decoded.zeros = {schema=1, settings={[base]=0, [growth]=0}}
+          local definition
+          for _, row in ipairs(require("compatibility.modern_catalogue").continuations({})) do
+            if row.family == family then definition = row end
+          end
+          local build = require("research.modern").continuation
+          local function formula(receiver, profile)
+            local startup = defaults()
+            startup[base].value, startup[growth].value = receiver[1], receiver[2]
+            startup[config.import_setting_name].value = "MIRSET1:" .. profile
+            local resolved = config.resolve(startup, helpers)
+            assert(startup[base].value == receiver[1] and startup[growth].value == receiver[2])
+            return build(assert(definition), resolved).unit.count_formula
+          end
+          local old, inherited = {200, legacy}, {0, 0}
+          local pinned = "457244.170105624*3.33333^(L-8)"
+          assert(formula(old, "compact") == pinned)
+          assert(formula(inherited, "compact") == "1708.59375*1.5^(L-8)")
+          assert(formula(inherited, "full") == pinned)
+          assert(formula(old, "zeros") == "900.00004921875*1.5^(L-8)")
+          assert(formula(old, "compact") == pinned)
         ''')
 
     def test_malformed_import_falls_back_without_executing_input(self):

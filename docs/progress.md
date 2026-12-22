@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-22
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -14,9 +14,23 @@ source_of_truth_for:
 
 # MIR 5 release progress
 
-## Private 5.0.63 maintenance candidate
+## 5.0.64 maintenance qualification
 
-**Private candidate GO.** The final freeze passed the native four-engine update matrix, five stable historical loaders, the protected Space Exploration play and recovery routes, the signed, paid and empty-ledger gun cases, active and parked inserter preservation, and the available Py and PyBlock profiles. The independent scorers passed the 18 Foundation update launches, 41 graphical menu launches and 20 configuration and reset cases. The 17 ZIPs, two sums and matching release texts are verified at `dist/v5.0.63` on Aero. The [qualification report](implementation/mir5063-maintenance.md) binds these results to source commit `a5a35886b46a60003ba9c222f75ad7ec951be88f` and player tree `86a593ca302a139b604f8cfd8b7ec67928aeed3f`. [PR #3299](https://github.com/Julesc013/more-infinite-research/pull/3299) holds the checked forward-port pending sign-off. Public stable delivery remains 5.0.62.
+**5.0.64 passed stable maintenance qualification.** The [maintenance record](implementation/mir5064-maintenance.md) binds [PR #3303](https://github.com/Julesc013/more-infinite-research/pull/3303) and [additional regression tests](https://github.com/Julesc013/more-infinite-research/pull/3309) to player tree `b6484394ed14fc21af86876c0cd050fd921e64a5`. Four paid upgrade routes, five historical stock loads, eight historical cost and display-order cases, two modern client pairs, independent installation, profile transfer and stock comparisons passed. Each modern engine preserved 7,178 numeric samples. The maintenance patch keeps published price defaults.
+
+The [original event comparisons](implementation/mir5064-maintenance.md#matched-performance) failed published calibration three times. The first candidate interval also missed its limit. The [simulation thread](implementation/mir5064-maintenance.md#simulation-thread-diagnostic), [receiver trace](implementation/mir5064-maintenance.md#engine-receiver-diagnostic) and [fixed-work tests](implementation/mir5064-maintenance.md#cpu-power-control) justified a single controlled comparison. The temporary host policy was restored after all 20 cases. The [independent timing review](implementation/mir5064-maintenance.md#controlled-factorio-comparison) passed the original 1 ms and 500 ms bounds. The paired upper bounds were +0.062121 ms for resets and +39.659 ms for configuration. The earlier failed observations remain available. Matched update and menu controls had already passed.
+
+This decision covers an ordinary maintenance release. [Handoff and custody](implementation/mir5064-maintenance.md#release-handoff) describe the exact private candidate. Publication is separate. The public release is still 5.0.63.
+
+## Published 5.0.63 maintenance release
+
+[MIR 5.0.63](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.63) published as GitHub’s latest stable release at 16:35:48 AEDT on 20 December 2026, release ID `489737993`. The signed annotated tag `8c622fc3f07fc6ddc497bb79871c59c9903e5694` resolves to [checked main](https://github.com/Julesc013/more-infinite-research/pull/3300) at `ead9fa38753a0a988a37b1084985696b2e1c8e00`. GitHub verified the signature. The reviewed [development merge](https://github.com/Julesc013/more-infinite-research/pull/3299) at `3e9fbf6ce782193657695dd244a57150f7428c1b`, archived promotion head `6c15d1acd384242521e1e73f811933c4b19b142e` and main have identical tree `85e0e05ea4ae974f9444e970e160c9db3128212a`. All four required checks passed on each. [Main branch policy](https://github.com/Julesc013/more-infinite-research/actions/runs/50585173218) · [Main host controls](https://github.com/Julesc013/more-infinite-research/actions/runs/50585173221)
+
+Both administration and separate mutability checks passed immediately before publication. The publication inventory `1c305c6b4c2ab80a292bde3d741f51dc0e59d9f1f467f1778479880002cf2dda` binds the unchanged accepted package and controller records to the reviewed tree. Private and anonymous downloads verified all 17 archives and both checksum files. The local draft notes included repository front matter. Replacing only that verified copy with the tagged public body and resuming the verified stage reconciled all 21 files at `dist/v5.0.63` (12,062,509 bytes). The maintainer handles the nine eligible Portal packages. Factorio 0.18 and earlier best-effort editions remain GitHub-only.
+
+The private receipt at `/mnt/files/mir5-native/mir563-stable-publication-r01/private-draft-readback/verified-draft.json` hashes to `19B9518A704F0B288C36DB781BE17E87B3F8AD26E6CF6DC23C5C699FE017A3DE`. The public receipt at `build/qualification/mir563-stable-publication/public-readback/anonymous-readback.json` hashes to `E6FFAEE912D2E435DFFCDE3A2022BDAAAA78AFA30BB37CB18401C9C4C749C172`. Retiring the 19 verified private duplicates removed 12,058,777 logical bytes and recovered 13,762,560 bytes of available space. Public staging was retired after installation. The reviewed inventory, receipts, adverse trials and accepted packages remain in custody.
+
+**Qualification.** The final freeze passed the native four-engine update matrix, five stable historical loaders, the protected Space Exploration play and recovery routes, the signed, paid and empty-ledger gun cases, active and parked inserter preservation, and the available Py and PyBlock profiles. The independent scorers passed the 18 Foundation update launches, 41 graphical menu launches and 20 configuration and reset cases. The 17 ZIPs, two sums and matching release texts are verified at `dist/v5.0.63` on Aero. The [qualification report](implementation/mir5063-maintenance.md) binds these results to source commit `a5a35886b46a60003ba9c222f75ad7ec951be88f` and player tree `86a593ca302a139b604f8cfd8b7ec67928aeed3f`.
 
 ## Published 5.0.62 playable save upgrades
 

@@ -62,10 +62,32 @@ class HistoricalContinuationTests(unittest.TestCase):
                 localised_description={"technology-description." .. row.family},
                 order=row.order, unit={count=row.expected_predecessor_count, time=time},
               }
+              if row.family == "inserter-capacity-bonus" then
+                raw.technology[row.predecessor].effects = {
+                  {type="inserter-stack-size-bonus", modifier=1}, {type="stack-inserter-capacity-bonus", modifier=2},
+                }
+              elseif row.family == "braking-force" then
+                raw.technology[row.predecessor].effects = {{type="train-braking-force-bonus", modifier=.15}}
+              end
               raw.technology[row.previous] = {
                 icon="__base__/fake/" .. row.previous .. ".png", icon_size=64,
                 order="previous-" .. row.previous, unit={count=row.expected_previous_count, time=time},
               }
+              local earlier = {
+                ["inserter-capacity-bonus"]={{type="stack-inserter-capacity-bonus", modifier=2}},
+                ["braking-force"]={{type="train-braking-force-bonus", modifier=.15}},
+                ["worker-robots-storage"]={{type="worker-robot-storage", modifier=row.numeric and "1" or 1}},
+                ["research-speed"]={{type="laboratory-speed", modifier=.5}},
+                ["laser-shooting-speed"]={{type="gun-speed", modifier=.4,
+                  ammo_category=target == "f110" and "laser" or "laser-turret"}},
+                ["weapon-shooting-speed"]={
+                  {type="gun-speed", ammo_category="bullet", modifier=.3},
+                  {type="gun-speed", ammo_category="shotgun-shell", modifier=.4},
+                  {type="gun-speed", ammo_category="cannon-shell", modifier=.8},
+                  {type="gun-speed", ammo_category="rocket", modifier=.9},
+                },
+              }
+              raw.technology[row.previous].effects = earlier[row.family]
             end
             local function clone(value)
               if type(value) ~= "table" then return value end
@@ -299,6 +321,220 @@ class HistoricalContinuationTests(unittest.TestCase):
             and laser.effects[1].modifier == .75)
         ''')
 
+    def test_named_continuations_ignore_a_predecessor_display_reorder(self):
+        for target in ("f013", "f014", "f015", "f016", "f017", "f018", "f100", "f110"):
+            with self.subTest(target=target):
+                self.lua.globals().target_under_test = target
+                self.lua.execute(r'''
+                  local target = target_under_test
+                  local values = values_for(target)
+                  local baseline = constructor.technologies(target, values, raw_for(target))
+                  for _, name in ipairs({"inserter-capacity-bonus-7", "worker-robots-storage-3"}) do
+                    local raw = raw_for(target)
+                    raw.technology[name].order = "modded-display-order"
+                    assert(same(constructor.technologies(target, values, raw), baseline), name)
+                    assert(raw.technology[name].order == "modded-display-order")
+                    raw.technology[name].order = nil
+                    assert(same(constructor.technologies(target, values, raw), baseline), name)
+                  end
+                ''')
+
+    def test_reordered_source_still_needs_a_usable_boundary(self):
+        self.lua.execute(r'''
+          for _, target in ipairs({"f014", "f017", "f110"}) do
+            local function fails(edit)
+              local raw = raw_for(target)
+              local source = raw.technology["inserter-capacity-bonus-7"]
+              source.order = "other"
+              edit(raw, source)
+              assert(not pcall(constructor.technologies, target, values_for(target), raw), target)
+            end
+            fails(function(_, source) source.unit.time = 0 end)
+            fails(function(_, source) source.unit.count = 0/0 end)
+            fails(function(_, source) source.unit.count = math.huge end)
+            fails(function(_, source) source.unit.count = 600.5 end)
+            fails(function(_, source) source.unit.count = 601; source.unit.count_formula = "L" end)
+            fails(function(_, source)
+              source.unit.count = 601
+              source.effects = {{type="laboratory-speed",modifier=1}}
+            end)
+            fails(function(_, source)
+              source.unit.count = 601
+              source.effects[1].modifier, source.effects[2].modifier = 999, .01
+            end)
+            fails(function(_, source)
+              source.unit.count = 601
+              source.effects[3] = {type="laboratory-speed", modifier=.1}
+            end)
+            fails(function(_, source)
+              source.unit.count = 601
+              source.effects[2] = source.effects[1]
+            end)
+            fails(function(raw, source)
+              raw.technology["inserter-capacity-bonus-6"].unit.count = 401
+              source.effects[2].modifier = 3
+            end)
+            fails(function(raw)
+              local earlier = raw.technology["inserter-capacity-bonus-6"]
+              earlier.unit.count = 401
+              earlier.effects = {{type="laboratory-speed",modifier=2}}
+            end)
+            fails(function(raw, source)
+              source.unit.count = 601
+              raw.technology["inserter-capacity-bonus-6"].effects[1].modifier = 7
+            end)
+            fails(function(raw) raw.tool = {} end)
+            fails(function(raw) raw.technology["inserter-capacity-bonus-7"] = nil end)
+          end
+        ''')
+
+    def test_finite_601_boundary_keeps_fixed_and_configured_historical_terms(self):
+        self.lua.execute(r'''
+          -- A finite source cost is not an ownership identity. Its exact
+          -- captured 600 value must not prevent the valid 601 boundary.
+          for _, target in ipairs({"f013", "f014", "f015", "f016", "f017", "f018", "f100", "f110"}) do
+            local values = values_for(target)
+            local baseline = constructor.technologies(target, values, raw_for(target))
+            local raw = raw_for(target)
+            raw.technology["inserter-capacity-bonus-7"].unit.count = 601
+            local effects = raw.technology["inserter-capacity-bonus-7"].effects
+            effects[1], effects[2] = effects[2], effects[1]
+            local changed = constructor.technologies(target, values, raw)
+            assert(same(changed, baseline), target)
+            raw = raw_for(target)
+            raw.technology["inserter-capacity-bonus-6"].unit.count = 401
+            assert(same(constructor.technologies(target, values, raw), baseline), target)
+            raw = raw_for(target)
+            local storage = raw.technology["worker-robots-storage-3"]
+            storage.unit.count = 451
+            storage.effects = {{type="worker-robot-storage", modifier=(target=="f013" or target=="f014") and "1" or 1}}
+            assert(same(constructor.technologies(target, values, raw), baseline), target)
+            if raw.technology["braking-force-7"] then
+              raw = raw_for(target)
+              raw.technology["braking-force-7"].unit.count = 651
+              raw.technology["research-speed-6"].unit.count = 501
+              raw.technology["research-speed-6"].effects = {{type="laboratory-speed", modifier=.6}}
+              assert(same(constructor.technologies(target, values, raw), baseline), target)
+            end
+            if target == "f018" or target == "f100" or target == "f110" then
+              raw = raw_for(target)
+              local category = target == "f110" and "laser" or "laser-turret"
+              local name = target == "f110" and "laser-shooting-speed-" or "laser-turret-speed-"
+              raw.technology[name .. "7"].effects = {{type="gun-speed", ammo_category=category, modifier=.5}}
+              local earlier = raw.technology[name .. "6"]
+              earlier.unit.count = earlier.unit.count + 1
+              assert(same(constructor.technologies(target, values, raw), baseline), target)
+              earlier.effects[1].ammo_category = "bullet"
+              assert(not pcall(constructor.technologies, target, values, raw), target)
+            end
+          end
+
+          -- The finite weapon level also rewards shells and rockets. Only
+          -- the two specified MIR categories continue onto the next level.
+          for _, target in ipairs({"f017", "f018", "f100", "f110"}) do
+            local raw, values = raw_for(target), values_for(target)
+            local weapon = raw.technology["weapon-shooting-speed-6"]
+            local baseline = constructor.technologies(target, values, raw)
+            weapon.unit.count = 601
+            weapon.effects = {
+              {type="gun-speed", ammo_category="rocket", modifier=1.3},
+              {type="gun-speed", ammo_category="shotgun-shell", modifier=.4},
+              {type="gun-speed", ammo_category="cannon-shell", modifier=1.5},
+              {type="gun-speed", ammo_category="bullet", modifier=.4},
+            }
+            assert(same(constructor.technologies(target, values, raw), baseline), target)
+            weapon.effects[3].ammo_category = "bullet"
+            assert(not pcall(constructor.technologies, target, values, raw), target)
+          end
+
+          -- The 0.13/0.14 editions retain their historical fixed numeric
+          -- identity even though their finite source count can differ.
+          for _, target in ipairs({"f013", "f014"}) do
+            local raw = raw_for(target)
+            raw.technology["inserter-capacity-bonus-7"].unit.count = 601
+            local inserter = by_name(constructor.technologies(target, nil, raw), "inserter-capacity-bonus-8")
+            assert(inserter.unit.count == 914489 and inserter.unit.count_formula == nil, target)
+          end
+
+          -- Zero values retain their documented inheritance meaning. This
+          -- newly admitted 601/400 pair legitimately changes only the
+          -- zero/inherited formula and source-time result.
+          local startup = {
+            ["mir-cost-base-inserter-capacity-bonus"]={value=0},
+            ["mir-cost-growth-inserter-capacity-bonus"]={value=0},
+            ["mir-research-time-inserter-capacity-bonus"]={value=0},
+          }
+          local values = values_for("f017", startup)
+          local baseline = by_name(constructor.technologies("f017", values, raw_for("f017")),
+            "inserter-capacity-bonus-8")
+          local raw = raw_for("f017")
+          raw.technology["inserter-capacity-bonus-7"].unit.count = 601
+          local inherited = by_name(constructor.technologies("f017", values, raw), "inserter-capacity-bonus-8")
+          assert(inherited.unit.count_formula ~= baseline.unit.count_formula)
+          assert(string.find(inherited.unit.count_formula, "1.5025^(L-8)", 1, true))
+          assert(inherited.unit.time == 30)
+        ''')
+
+    def test_inheriting_changed_counts_requires_a_payable_first_level(self):
+        self.lua.execute(r'''
+          for _, target in ipairs({"f017", "f110"}) do
+            local raw = raw_for(target)
+            local prior = raw.technology["inserter-capacity-bonus-6"].unit
+            local last = raw.technology["inserter-capacity-bonus-7"].unit
+            local inherited = values_for(target, {
+              ["mir-cost-base-inserter-capacity-bonus"]={value=0},
+              ["mir-cost-growth-inserter-capacity-bonus"]={value=0},
+            })
+            local function formula(values)
+              return by_name(constructor.technologies(target, values, raw),
+                "inserter-capacity-bonus-8").unit.count_formula
+            end
+            local fixed = formula(values_for(target))
+            prior.count, last.count = 1000000000, 2000000000
+            assert(formula(inherited) == "1*(4000000000*2^(L-8))", target)
+            -- A 4x ratio would ask for 6.4 billion. Leaving the earlier level
+            -- at its stock 400 makes that ratio even larger.
+            for _, previous in ipairs({400000000, 400}) do
+              prior.count, last.count = previous, 1600000000
+              local ok, reason = pcall(formula, inherited)
+              assert(not ok and reason:find("first research price is not payable", 1, true), target)
+              assert(formula(values_for(target)) == fixed, target)
+              assert(prior.count == previous and last.count == 1600000000, target)
+            end
+          end
+        ''')
+
+    def test_historical_cost_fixture_checks_the_constructed_terms(self):
+        fixture = TESTS / "fixtures/maintenance-historical-cost"
+        self.lua.globals().fixture_path = fixture.as_posix()
+        self.lua.execute(r'''
+          for _, target in ipairs({"f013", "f014", "f015", "f016", "f017", "f018", "f100", "f110", "f017-inherited"}) do
+            local key = target:sub(1, 4)
+            local mode = (key == "f013" or key == "f014") and "numeric"
+              or (target == key and "fixed" or "inherited")
+            package.loaded["mir-historical-price-mode"] = mode
+            data = {raw=raw_for(key)}
+            settings = {startup={}}
+            if mode == "inherited" then
+              for _, spec in ipairs(historical_settings.prototypes(key)) do
+                data.raw[spec.type] = data.raw[spec.type] or {}
+                data.raw[spec.type][spec.name] = spec
+              end
+              dofile(fixture_path .. "/settings-updates.lua")
+              for _, kind in ipairs({"int-setting", "double-setting"}) do
+                for name, spec in pairs(data.raw[kind]) do settings.startup[name] = {value=spec.default_value} end
+              end
+            end
+            dofile(fixture_path .. "/data.lua")
+            for _, technology in ipairs(constructor.technologies(key, values_for(key, settings.startup), data.raw)) do
+              data.raw.technology[technology.name] = technology
+            end
+            dofile(fixture_path .. "/data-final-fixes.lua")
+            data.raw.technology["inserter-capacity-bonus-8"].unit.count_formula = "1"
+            assert(not pcall(dofile, fixture_path .. "/data-final-fixes.lua"))
+          end
+        ''')
+
     def test_named_preflight_rejects_foreign_or_infinite_sources_before_output(self):
         self.lua.execute(r'''
           local values, raw = values_for("f110"), raw_for("f110")
@@ -308,9 +544,9 @@ class HistoricalContinuationTests(unittest.TestCase):
           assert(raw.technology["laser-shooting-speed-7"].max_level == "infinite")
 
           raw = raw_for("f017")
-          raw.technology["braking-force-7"].unit.count = 651
+          raw.technology["braking-force-7"].unit.count = 0
           local ok, message = pcall(constructor.technologies, "f017", values_for("f017"), raw)
-          assert(not ok and string.find(message, "unexpected source costs for braking-force-8", 1, true))
+          assert(not ok and string.find(message, "no finite source count for braking-force-7", 1, true))
 
           raw = raw_for("f110")
           raw.technology["laser-shooting-speed-7"].max_level = 6
@@ -323,10 +559,10 @@ class HistoricalContinuationTests(unittest.TestCase):
           assert(not ok and string.find(message, "identity is already owned: research-speed-7", 1, true))
 
           raw = raw_for("f018")
-          raw.technology["laser-turret-speed-7"].unit.count = 451
+          raw.technology["laser-turret-speed-7"].unit.count = 0
           ok, message = pcall(constructor.technologies, "f018", values_for("f018"), raw)
           assert(not ok and string.find(message,
-            "unexpected source costs for laser-turret-speed-8", 1, true))
+            "no finite source count for laser-turret-speed-7", 1, true))
 
           raw = raw_for("f100")
           raw.technology["laser-turret-speed-7"] = nil

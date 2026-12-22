@@ -45,13 +45,42 @@ local function finite(value)
   return value == value and value < math.huge and value > -math.huge
 end
 
+local function number_text(value)
+  local text = tostring(value)
+  if tonumber(text) == value then return text end
+  text = string.format("%.17g", value)
+  if tonumber(text) == value then return text end
+  -- Factorio can read the nearest 17-digit spelling as a neighbour.
+  -- Only explicit exports pay for this bounded search.
+  for _, format in ipairs({"%.16g", "%.18g", "%.19g", "%.20g"}) do
+    local other = string.format(format, value)
+    if tonumber(other) == value then return other end
+  end
+  -- Change only low decimal digits so the 17-digit integer never has to
+  -- fit in a Lua double. Accept a spelling only if it reads back exactly.
+  local mantissa, exponent = string.format("%.16e", math.abs(value)):match("^(.-)e([+-]%d+)$")
+  local digits = mantissa:gsub("%.", "")
+  local prefix = (value < 0 and "-" or "") .. digits:sub(1, -4)
+  local tail = tonumber(digits:sub(-3))
+  for distance = 1, 12 do
+    for delta = -distance, distance, 2 * distance do
+      local adjusted = tail + delta
+      if adjusted >= 0 and adjusted < 1000 then
+        local candidate = prefix .. string.format("%03d", adjusted) .. "e" .. (tonumber(exponent) - 16)
+        if tonumber(candidate) == value then return candidate end
+      end
+    end
+  end
+  return nil, "profile number cannot be represented exactly"
+end
+
 local function encode_json(value, seen)
   local value_type = type(value)
   if value_type == "nil" then return "null" end
   if value_type == "boolean" then return value and "true" or "false" end
   if value_type == "number" then
     if not finite(value) then return nil, "profile contains a non-finite number" end
-    return tostring(value)
+    return number_text(value)
   end
   if value_type == "string" then return json_escape(value) end
   if value_type ~= "table" then return json_escape(tostring(value)) end
