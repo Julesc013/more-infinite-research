@@ -6,6 +6,7 @@ local KEY, MIR, PREFIX = "mir_worker_storage_route", "more-infinite-research", "
 local DEFERRED_KEY = "mir_worker_storage_deferred"
 local engine_checkpoint = require("research.worker_storage_checkpoint")
 local native_queue = require("research.native_research_queue")
+local credit_work = require("runtime.native_credit_work")
 local target = require("platform.target")
 local recipe_checkpoint = target.id == "f200" and require("runtime.prepared_recipe_checkpoint")
 local migration_outcome = require("runtime.migration_outcome")
@@ -536,7 +537,7 @@ local function snapshot(force, id, queue_frame, finished_context, queued_observa
       and not (default_finished and waiting_after_finish and frame.saved_progress == 0) then
     recover_error("completed worker row has ambiguous unfinished work")
   end
-  frame.allowance = math.max(frame.occurrences, (frame.saved_progress > 0 or current == id and value > 0) and 1 or 0)
+  frame.allowance = credit_work.invested_count(frame.occurrences, frame.saved_progress, current == id and value)
   return frame
 end
 

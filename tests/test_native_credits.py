@@ -22,11 +22,12 @@ class NativeCreditRuntimeTests(unittest.TestCase):
         work = self.lua.eval('require("runtime.native_credit_work")')
         # Observers have already selected the subject and admitted the frame.
         # No fractional payment is a second copy of the first queued level.
-        for queued, saved, expected in (
-            (0, 0, 0), (0, .42, 1), (1, 0, 1), (1, .42, 1),
-            (2, .42, 2), (10, .999, 10),
+        for queued, saved, active, expected in (
+            (0, 0, None, 0), (0, .42, None, 1), (0, 0, .42, 1),
+            (0, .42, .42, 1), (1, 0, None, 1), (1, .42, .42, 1),
+            (2, .42, .42, 2), (10, .999, None, 10),
         ):
-            self.assertEqual(work.invested_count(queued, saved), expected)
+            self.assertEqual(work.invested_count(queued, saved, active), expected)
 
     def test_cancellation_cannot_mint_an_obligation_or_erase_retained_payment(self):
         cancel = self.lua.eval('require("runtime.native_credit_work").remaining_after_cancellation')
