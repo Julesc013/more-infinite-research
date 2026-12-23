@@ -2,6 +2,7 @@
 import argparse
 import ast
 import hashlib
+from itertools import product
 from pathlib import Path
 import subprocess
 import sys
@@ -7721,10 +7722,11 @@ class WorkerDefaultEditionContinuityTests(unittest.TestCase):
         return build_full_default_provider_handover_world(LuaRuntime, target=target, source_root=ROOT / "source")
 
     def test_current_paid_owner_survives_minor_update(self):
-        for target, edition in (("f200", "200"), ("f210", "210")):
-            with self.subTest(target=target):
+        editions = (("f200", "200"), ("f210", "210"))
+        for origin, (target, edition) in product(("5.0.28", "5.0.64"), editions):
+            with self.subTest(origin=origin, target=target):
                 lua = self.world(target)
-                lua.globals().previous_version = alias_for("5.0.28", target).distribution_version
+                lua.globals().previous_version = alias_for(origin, target).distribution_version
                 lua.globals().candidate_version = f"5.1.{edition}00"
                 lua.globals().future_versions = lua.table_from([
                     f"5.1.{edition}01", f"5.2.{edition}00", f"6.1.{edition}00",

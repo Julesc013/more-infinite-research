@@ -18,6 +18,27 @@ class NativeCreditRuntimeTests(unittest.TestCase):
             LuaRuntime, target="f210", source_root=PLAYER
         )
 
+    def test_queue_occurrences_and_investment_describe_the_same_first_level(self):
+        work = self.lua.eval('require("runtime.native_credit_work")')
+        # Observers have already selected the subject and admitted the frame.
+        # No fractional payment is a second copy of the first queued level.
+        for queued, saved, expected in (
+            (0, 0, 0), (0, .42, 1), (1, 0, 1), (1, .42, 1),
+            (2, .42, 2), (10, .999, 10),
+        ):
+            self.assertEqual(work.invested_count(queued, saved), expected)
+
+    def test_cancellation_cannot_mint_an_obligation_or_erase_retained_payment(self):
+        cancel = self.lua.eval('require("runtime.native_credit_work").remaining_after_cancellation')
+        for before in range(7):
+            for saved in (0, .42):
+                remaining = before
+                for cancelled in range(8):
+                    with self.subTest(before=before, saved=saved, cancelled=cancelled):
+                        self.assertEqual(cancel(before, cancelled, saved), remaining)
+                    if remaining > 1 or (remaining and not saved):
+                        remaining -= 1
+
     def test_prepared_complete_fixed_absence_retires_only_witnessed_empty_rows(self):
         self.lua = build_native_credit_runtime_world(LuaRuntime, target="f200", source_root=PLAYER)
         self.lua.execute(r'''

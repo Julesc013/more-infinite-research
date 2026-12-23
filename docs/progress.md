@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-23
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -13,6 +13,14 @@ source_of_truth_for:
 ---
 
 # MIR 5 release progress
+
+## 5.1 implementation on dev-5.1
+
+On 23 December the maintainer authorised implementation on [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) through [integration review](roadmap.md#planning-and-handoff). The [active queue](todo.md#post-stable-work-queue) starts with compatible ownership. [5.0.64](#published-5064-maintenance-release) is the public baseline. No 5.1 release has been selected. Investigate [#3314](https://github.com/Julesc013/more-infinite-research/issues/3314) separately against the published package.
+
+### Paid ownership before refactoring
+
+With player tree `b6484394ed14fc21af86876c0cd050fd921e64a5` unchanged, the worker history, recipe credits, gun credits and family paid-credit controls passed 441 host tests under Lupa 2.6 and Lua 5.2. The worker control now crosses 5.0.28 and 5.0.64 producer metadata with F200 and F210. All four transitions to simulated 5.1.0 kept the admitted producer, paid state and force frames with zero native writes. The cancellation control checks all 112 combinations in the [accounting comparison](implementation/mir51-architecture-review.md#where-shared-counting-stops). The [protected inserter controls and unfinished payment](implementation/mir5-completion-plan.md#first-paid-work-comparison) still need actual minor replay.
 
 ## Published 5.0.64 maintenance release
 

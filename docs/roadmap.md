@@ -5,7 +5,7 @@ applies_to: "MIR5 stable completion and compatible 5.x evolution"
 audience: maintainer-and-contributor
 doc_type: roadmap
 owner: mir-maintainers
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-23
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -65,16 +65,16 @@ The [selected 5.1 work](implementation/mir5-completion-plan.md#concrete-51-verti
 
 ### Planning and handoff
 
-Use temporary `dev-5.1` from `dev` for planning. Commit a coherent decision or investigation at a time. Update the owning design and one next action, recording the evidence, decision status, superseded assumption, work package, affected users and acceptance case. Capture unresolved alternatives with a deciding experiment. Keep the [completion plan](implementation/mir5-completion-plan.md#integration-order) as the work breakdown, [TODO](todo.md#post-stable-work-queue) as the active queue, the specs as contracts and [progress](progress.md) as execution evidence. Avoid a parallel backlog.
+**Implementation decision, 23 December 2026.** Keep [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) open. Use temporary `dev-5.1` for implementation, integration and testing throughout major development. This replaces the earlier plan to merge the design first. Commit and push small reviewable changes, starting with WP-05/06. Keep the [completion plan](implementation/mir5-completion-plan.md#integration-order) as the work breakdown, [TODO](todo.md#post-stable-work-queue) as the queue, the specs as contracts and [progress](progress.md) as evidence.
 
-At the end of planning, reconcile intervening 5.0 changes against the current `dev` tree, including any open overlapping drafts. Review the exact plan diff, resolve outstanding scope decisions, run all required checks and integrate through the normal checked PR into `dev`. Verify the resulting tree and documentation links. Only then begin implementation on task branches into `dev`. Retire the temporary branch once its commits are accounted for and no active review depends on it. Keep 5.0 support independently releasable from the appropriate stable tag.
+Keep `dev` and `main` available for 5.0 maintenance. Before handoff, reconcile every applicable stable correction, outstanding review and upgrade origin. Require a coherent build, substantial feature completion, independent review, tested representative upgrades and extension cases, and all four checks at the exact head. Report any gaps in qualification, risks and the proposed prerelease sequence. Stop for the maintainer's integration decision before merging into `dev` or publishing 5.1. Verify the resulting tree and release inputs again after any later integration.
 
 ### Development stages and publication
 
 | Stage | Evidence to advance | Distribution |
 | --- | --- | --- |
-| Planning | Reconcile the release baseline, interfaces, adverse cases, intended breaks and first experiment. | Documentation branch only. |
-| Alpha | Demonstrate a narrow end-to-end change on a protected copy, original contracts and opposing cases. Every merge leaves a coherent build. | Iterate privately. Publish a numeric GitHub prerelease only when the public gates below pass and outside testing will answer a specific question. |
+| Planning | Reconcile the release baseline, interfaces, adverse cases, intended breaks and first experiment. | Private development on `dev-5.1`. |
+| Alpha | Demonstrate each change on protected copies and opposing cases. Integrate and test the full programme on `dev-5.1`. | Iterate privately through handoff. After approved integration, consider a numeric GitHub prerelease when the public gates below pass and outside testing will answer a specific question. |
 | Beta | Exercise the integrated systems with real worlds, providers, old consumers and independent SDK users. Document known limits, feedback needed and recovery options. | GitHub prerelease. Include actual tested scope and exact inputs. Triage reports into the existing queue. |
 | Release candidate | Freeze features and public contracts. Verify the exact package inventory against the full intended stable matrix. Reopen affected evidence for every change. | Internal or GitHub prerelease. Use a fresh number for another public build. |
 | Stable | Complete the integrated verdict, normal promotion, integrity and delivery checks. | Normal GitHub stable release, then the maintainer uploads the identical eligible ZIPs to the Portal. |

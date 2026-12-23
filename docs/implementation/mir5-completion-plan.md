@@ -5,7 +5,7 @@ applies_to: "MIR5 completion and compatible 5.x development"
 audience: maintainer-and-contributor
 doc_type: implementation-plan
 owner: mir-maintainers
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-23
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -91,7 +91,7 @@ The [5.1 review](mir51-architecture-review.md#decisions-by-responsibility) propo
 
 | Review | First independent proof | Decision before moving on |
 | --- | --- | --- |
-| Planning exit, WP-01/14/15 | Check the exact diff against current `dev`, active reviews, late maintenance, direct origins, proposed breaks and the [release stages](../roadmap.md#development-stages-and-publication). | Integrate the reviewed plan only. Select the first protected copy and keep its original untouched. |
+| Implementation entry, WP-01/14/15 | Check the exact diff against current `dev`, active reviews, late maintenance, direct origins, proposed breaks and the [release stages](../roadmap.md#development-stages-and-publication). | Use `dev-5.1` for all sixteen packages through [integration readiness](../roadmap.md#planning-and-handoff). Select the first protected copy and keep its original untouched. |
 | Alpha, WP-05/06/02 | First PR adds or strengthens independent tests on unchanged code. Cover 5.0.64, 5.0.62 held work, the pre-minor record reader, cancelled work, a transient finish, a stale observation and an unrelated force. | Next PR shares only the paid count after caller-specific validation, if justified. Keep prices and saved shapes unchanged. Retire the duplicate calculation only after the [paid-work comparison](#first-paid-work-comparison). |
 | Alpha, WP-03/04/05/06 | Exercise one ambiguous ownership case alongside one unrelated valid one. Distinguish prove, preserve without adjustment, and refuse an unsafe mutation. Repeat after load and with the provider changed. | Demonstrate that historical uncertainty cannot inadvertently disable an independently authorised future cap. Keep one writer and a bounded explanation for every hold. |
 | Alpha, WP-07/08/11 | Start with identical output for an ordinary family, a continuation and a retained native formula. Trial the gear construction cleanup separately. Prove both bundled zirconium cases and one outside companion. | Record the next addition's actual edit spread. Only then evaluate optional pricing changes against both a protected world and a new world. Choose or reject each policy separately. |

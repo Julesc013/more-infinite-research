@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-23
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -30,11 +30,11 @@ For 5.1, start from the verified 5.0.64 packages. Keep the [price options](imple
 
 ### Post-stable work queue
 
-**Planning is active on `dev-5.1`.** Use the [planning handoff](roadmap.md#planning-and-handoff) before starting the implementation queue below. Keep 5.0.64 as the ordinary maintenance reference. Reserve a 5.0.65 repair for a confirmed supported defect. Design work, upstream failures and an outstanding balance trial alone do not consume a patch number.
+**Implementation is active on `dev-5.1`.** Keep [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) open through the [integration readiness review](roadmap.md#planning-and-handoff). Investigate [#3314, Angels with Space Age Galore](https://github.com/Julesc013/more-infinite-research/issues/3314), against published 5.0.64 independently. Reserve 5.0.65 for a confirmed supported defect.
 
 **Before handoff** review the [construction and Library experiments](implementation/mir51-architecture-review.md#exploratory-checks-on-5064), [incident and alpha order](implementation/mir5-completion-plan.md#from-the-last-maintenance-fixes-to-first-beta) and [API/SDK coverage](../spec/api.md#proposed-51-integration-coverage). Record scope decisions in the owning document. Preserve the existing request and continuity IDs. No engineering result follows from approving a plan.
 
-Use one coordinator, one reusable checkout and one admitted native lane. Select the single first slice with its exact reviewed existing source, independent expected results and representative opposing case; do not restart the foundation campaign or implement the whole minor in parallel. Diagnose a failure or change an input before replay; merge completed reviewed units through all four required checks.
+Use one coordinator, one reusable checkout and one admitted native lane. Select a bounded change with its exact reviewed source, independent expected results and representative opposing case. Diagnose a failure or change an input before replay. Push reviewable units to the temporary branch and verify all four required checks at handoff.
 
 | Next unit | Owner and first action | Required closure |
 | --- | --- | --- |
