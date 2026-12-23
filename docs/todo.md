@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-23
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -26,18 +26,22 @@ The [direct-play evidence](progress.md#direct-play-regression) covers the protec
 
 The [5.0.64 maintenance qualification](implementation/mir5064-maintenance.md) includes [additional Factorio 2.1.28 upgrades](implementation/mir5064-maintenance.md#factorio-2128-upgrades). Preserve the [failed automatic repricing trial](implementation/mir5063-maintenance.md#cost-audit), the [original timing failures](implementation/mir5064-maintenance.md#matched-performance) and the failed Space Age preparation alongside the passing evidence.
 
-For 5.1, start from the verified 5.0.64 packages. Keep the [price options](implementation/research-costs.md#compare-the-rules) as experiments. Separate global recommendations from each world's existing economy and review conflicts before switching.
+For 5.1, start from the verified 5.0.64 packages. Keep the [price options](implementation/research-costs.md#compare-the-rules) as experiments. Test [entry price and growth independently](implementation/research-costs.md#separate-the-entry-price-from-later-growth) and [review existing profiles and payments](implementation/research-costs.md#compare-an-existing-setup-with-a-proposed-baseline) before switching.
 
 ### Post-stable work queue
 
-Use one coordinator, one reusable checkout and one admitted native lane. Select the single first slice with its exact reviewed existing source, independent expected results and representative opposing case; do not restart the foundation campaign or implement the whole minor in parallel. Diagnose a failure or change an input before replay; merge completed reviewed units through all four required checks.
+**Implementation is active on `dev-5.1`.** Keep [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) open through the [integration readiness review](roadmap.md#planning-and-handoff). Investigate [#3314, Angels with Space Age Galore](https://github.com/Julesc013/more-infinite-research/issues/3314), against published 5.0.64 independently. Reserve 5.0.65 for a confirmed supported defect.
+
+**Before handoff** review the [construction and Library experiments](implementation/mir51-architecture-review.md#exploratory-checks-on-5064), [incident and alpha order](implementation/mir5-completion-plan.md#from-the-last-maintenance-fixes-to-first-beta) and [API/SDK coverage](../spec/api.md#proposed-51-integration-coverage). Record scope decisions in the owning document. Preserve the existing request and continuity IDs. No engineering result follows from approving a plan.
+
+Use one coordinator, one reusable checkout and one admitted native lane. Select a bounded change with its exact reviewed source, independent expected results and representative opposing case. Diagnose a failure or change an input before replay. Push reviewable units to the temporary branch and verify all four required checks at handoff.
 
 | Next unit | Owner and first action | Required closure |
 | --- | --- | --- |
-| **WP-05/06 — first 5.1 compatible record and ownership slice** | Start with the [paid-work comparison](implementation/mir5-completion-plan.md#first-paid-work-comparison). Authenticate the public 5.0.64 archive and a protected save, record independent expectations, then run affected host controls on unchanged code. | Record which calculation can be shared and any counterexample. Preserve producer and owner identity, original prices and progress, levels, queue order and foreign work. Exercise actual native payment and two cold loads on the private minor build. Track exact-release qualification separately. |
-| Following 5.1 dependency order | After the first slice, proceed through the selected ordinary BZ declaration/provider pair, independent public native infinite-family consumer and second declaration, prepared competing-provider replacement and read-only URQ Library integration in the [completion plan](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented). | Integrated compatible platform; public API 1.0 consumer and optional-absence continuity, ordinary native gameplay and module responsibilities demonstrated. Each work package retains its own acceptance. |
-| Minor qualification and release | Follow the [stable-only decision](roadmap.md#compatible-5x-evolution) and [first stable matrix](../spec/migrations.md#release-tier-upgrade-matrix). Update the source list after every intervening 5.0 release. | Keep 5.1 internal until [all integrated criteria](implementation/mir5-completion-plan.md#first-public-510-decision) pass. Preserve the normal checked publication, anonymous hash verification and primary delivery. |
-| Standing 5.0 support | If a credible reproducible supported defect emerges, reactivate its own incident or branch a bounded compatible repair from the applicable public stable tag. The original unavailable configurations remain explicitly unverified under [report resolution](../spec/verification.md#report-resolution). | Do not reopen unrelated completed gates or claim silence as a fix. Qualify/document the actual affected scope and ship a repair only when warranted. |
+| **WP-05/06 — verify paid work in Factorio** | Follow the [paid-work comparison](implementation/mir5-completion-plan.md#first-paid-work-comparison) from the [host checkpoint](progress.md#first-51-architecture-checkpoint). Authenticate or create a partially paid worker or recipe save with ordinary labs on published 5.0.64. Keep the protected inserter price controls and the prepared mining-speed fixture separate. | Freeze the private 5.1 inputs, upgrade a copy, finish the paid level and cold-load twice. Check original prices, earned effects, progress, ownership, order, repeats and unrelated work. Compare clean and deferred histories. Retain any failure and track exact-release qualification separately. |
+| Following 5.1 dependency order | After the first slice, compare [unchanged pricing and ownership](implementation/mir5-completion-plan.md#economics-and-player-choices) before opt-in trials. Proceed through the selected ordinary BZ declaration/provider pair, independent public native infinite-family consumer and second declaration, prepared competing-provider replacement and read-only URQ Library integration in the [completion plan](implementation/mir5-completion-plan.md#concrete-51-vertical-slice). | Integrated compatible platform; public API 1.0 consumer and optional-absence continuity, ordinary native gameplay and module responsibilities demonstrated. Each work package retains its own acceptance. |
+| Minor qualification and release | Apply the [GitHub prerelease and Portal policy](roadmap.md#development-stages-and-publication) and [release-tier matrix](../spec/migrations.md#release-tier-upgrade-matrix). Refresh origins after every public build and hotfix. | First prerelease and first stable each have landmark obligations. Require [all integrated criteria](implementation/mir5-completion-plan.md#first-stable-51-decision) for stable. Verify promotion, packages, anonymous readback and delivery for every published version. |
+| Standing 5.0 support | Use the [PyBlock comparison](implementation/mir5-completion-plan.md#pyblock-dependency-and-save-checks) to distinguish an upstream loading failure from a MIR regression. Keep unavailable configurations explicitly unverified under [report resolution](../spec/verification.md#report-resolution). | If a supported defect reproduces, reactivate its incident or branch a bounded repair from the applicable stable tag. Qualify the affected scope and ship a repair only when warranted. |
 | Human Portal and custody | The maintainer delivers the nine eligible ZIPs from [verified 5.0.64](progress.md#published-5064-maintenance-release) and reconciles the earlier 0.18 Portal listing. Official release-deputy and custody training remain human responsibilities. | Verify Portal delivery against the GitHub hashes and keep experimental editions GitHub-only. |
 
 <a id="5060-weapon-speed-hotfix"></a>
@@ -50,7 +54,7 @@ The [first-freeze qualification](progress.md#frozen-5060-ready-for-maintainer-au
 
 ### Integrated train preparation
 
-The [concrete 5.1 vertical-slice brief](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) is the accepted next implementation selection, not an implemented capability. Preserve its dependency order, shared canonical systems, one finite deliverable and independent native expectations. 5.2+ remain unassigned until independently justified capabilities emerge.
+The [concrete 5.1 vertical-slice brief](implementation/mir5-completion-plan.md#concrete-51-vertical-slice) guides implementation. The [checkpoint](progress.md#first-51-architecture-checkpoint) distinguishes the verified work from the remaining gates. Preserve its dependency order, shared canonical systems, one finite deliverable and independent native expectations. 5.2+ remain unassigned until independently justified capabilities emerge.
 
 ## First-stable work record
 

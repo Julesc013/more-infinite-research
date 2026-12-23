@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-22
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -86,7 +86,7 @@ The [completion plan](implementation/mir5-completion-plan.md) includes a real co
 | Caps and Library | Native research queries; creation alone does not enroll MIR family services | Defined cap semantics and intended family/details presentation, proved against actual research state |
 | Saves and upgrades | Existing qualified subset and literal native-name queries | Ordinary paid research, physical effect, save/cold reload and applicable extension/MIR upgrade; explicit absence/removal limits |
 
-Use native Factorio definitions for needs outside the current helper subset; they remain a valid integration route, but do not automatically obtain MIR-owned caps, presentation or migrations. The new capability will reuse supported construction semantics and preserve existing API consumers. An extension continues to own its namespace, settings, event handlers and saved fields. Neither a dependency nor a declaration grants permission to repair foreign state. The SDK will publish working examples and exact capability checks when implementation is accepted; no proposed method name is a current API promise.
+The [proposed 5.1 coverage matrix](../spec/api.md#proposed-51-integration-coverage) also tracks an independent provider, Library participation, version changes and SDK-only conformance. It is a design for review. Use native Factorio definitions for needs outside the current helper subset; they remain a valid integration route, but do not automatically obtain MIR-owned caps, presentation or migrations. The new capability will reuse supported construction semantics and preserve existing API consumers. An extension continues to own its namespace, settings, event handlers and saved fields. Neither a dependency nor a declaration grants permission to repair foreign state. The SDK will publish working examples and exact capability checks when implementation is accepted; no proposed method name is a current API promise.
 
 ## Tested scope and remaining limits
 

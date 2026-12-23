@@ -1950,6 +1950,50 @@ class GeneratorTests(unittest.TestCase):
           end
         ''')
 
+    def test_first_purchasable_price_and_later_growth_are_independent(self):
+        self.lua.execute(r'''
+          local costs = require("research.cost")
+          local defaults = {entry="last-ratio", growth=1.5, increment=0, time=60, enabled=true, max_level=0}
+          local prior = {previous=400, last=600}
+          -- Independently calculated pack samples at levels 9, 13, 18 and
+          -- total for 8..18. Round only the comparison, never the formula.
+          local expected = {
+            {{}, "900*1.5^(L-8)", 1350, 6834, 51899, 153896},
+            {{growth=1.4}, "900*1.4^(L-8)", 1260, 4840, 26033, 88865},
+            {{entry=1200}, "1200*1.5^(L-8)", 1800, 9113, 69198, 205194},
+            {{entry=1200,growth=1.4}, "1200*1.4^(L-8)", 1680, 6454, 34711, 118487},
+          }
+          local function rounded(x) return math.floor(x+.5) end
+          for _, trial in ipairs(expected) do
+            local row = costs.resolve_curve(8, defaults, trial[1], prior)
+            assert(row.formula == trial[2], row.formula)
+            local total = 0
+            for k=0,10 do
+              local price = row.entry*row.growth^k
+              total = total+price
+              if k==1 then assert(rounded(price)==trial[3]) end
+              if k==5 then assert(rounded(price)==trial[4]) end
+              if k==10 then assert(rounded(price)==trial[5]) end
+            end
+            assert(rounded(total)==trial[6])
+          end
+          local chosen = costs.resolve_curve(8, defaults, {entry=1200,increment=100,max_level=10,time=60},
+            prior, {entry="last-ratio",enabled=false,max_level=0})
+          assert(chosen.formula=="(900+100*(L-8))*1.5^(L-8)" and chosen.enabled==false and chosen.max_level==0)
+          assert(chosen.source.entry=="import" and chosen.source.time=="override" and chosen.source.growth=="default")
+          assert(defaults.entry=="last-ratio" and defaults.enabled and prior.previous==400)
+          assert(costs.resolve_curve(4, defaults, {entry="last", growth="last-ratio"},
+            {previous=800, last=500}).formula=="500")
+          assert(costs.resolve_curve(1, defaults, {entry=800, growth=1, increment=50}).formula=="800+50*(L-1)")
+          for _, bad in ipairs({{entry=0},{entry=4294967296},{increment=-1},{growth=0},{growth=math.huge},
+              {time=0},{max_level=7},{max_level=4294967295},{enabled=0},{unknown=true}}) do
+            assert(not pcall(costs.resolve_curve,8,defaults,bad,prior))
+          end
+          assert(not pcall(costs.resolve_curve,8,defaults,{},nil))
+          assert(not pcall(costs.resolve_curve,8,defaults,{}, {previous=0,last=600}))
+          assert(not pcall(costs.resolve_curve,8,defaults,{}, {previous=1,last=1000000}))
+        ''')
+
     def test_cost_variants_and_nonfinite(self):
         self.lua.execute('''
           assert(productivity.cost(100, 0, 1) == "100")
@@ -2690,6 +2734,62 @@ class GeneratorTests(unittest.TestCase):
           generator.install({build()}, environment, facts)
           assert(environment.writes == 1 and next(facts) == nil,
             "successful publication retained a rejection or changed write count")
+        ''')
+
+    def test_generator_preflight_is_reusable_and_install_remains_single_write(self):
+        self.lua.execute('''
+          local row, environment = build(), world()
+          local original_effect = row.effects[1]
+          local checked = generator.preflight({row}, environment)
+          assert(checked[1] == row and row.effects[1] == original_effect,
+            "preflight changed the authored construction row")
+          assert(environment.writes == 0, "reusable preflight published a prototype")
+          local published = generator.install(checked, environment)
+          assert(published[1] == row and environment.writes == 1,
+            "publication did not use the checked authored row exactly once")
+
+          local duplicate, facts = world(), {}
+          duplicate.raw.technology[row.name] = {name=row.name}
+          local ok = pcall(generator.preflight, {build()}, duplicate, facts)
+          assert(not ok and facts.reason == "duplicate_identity" and duplicate.writes == 0,
+            "shared preflight lost duplicate identity protection")
+        ''')
+
+    def test_productivity_binding_creates_detached_effects_without_recipe_projection(self):
+        self.lua.execute('''
+          local values = {effect_percent=10, base_cost=8000, linear_increment=0,
+            growth_factor=2, research_time=60, enabled=true}
+          local binding = {icon="__provider__/gear.png", recipes={"first-gear", "second-gear"}}
+          local row = productivity.gears(values, binding)
+          assert(#row.effects == 2 and row.effects[1].recipe == "first-gear"
+            and row.effects[2].recipe == "second-gear" and row.effects[1].change == .1)
+          row.effects[1].recipe, row.effects[2].change = "mutated", 9
+          assert(binding.recipes[1] == "first-gear" and binding.recipes[2] == "second-gear",
+            "provider binding was retained by generated effects")
+          assert(productivity.gears(values).effects[1].recipe == "iron-gear-wheel",
+            "default gear declaration changed while constructing provider effects")
+        ''')
+
+    def test_ordinary_and_continuation_constructors_share_the_native_shape_builder(self):
+        self.lua.execute('''
+          local values, selection = config.resolve(defaults()), modern_catalogue.select({})
+          local ordinary, continuation = selection.definitions[1], selection.continuations[1]
+          local original, calls = generator.construct_native_technology, {}
+          generator.construct_native_technology = function(name, body)
+            calls[#calls + 1] = {name=name, body=body}
+            return original(name, body)
+          end
+          local first = modern.technology(ordinary, values)
+          local second = modern.continuation(continuation, values)
+          generator.construct_native_technology = original
+          assert(#calls == 2 and calls[1].name == first.name and calls[2].name == second.name,
+            "built-in constructors bypassed the shared native technology builder")
+          assert(calls[1].body == first and calls[2].body == second and first ~= second)
+          local finite = original("companion-level-2", {max_level=3, disabled=true})
+          assert(finite.max_level == 3 and finite.enabled == false and finite.disabled == nil)
+          assert(first.type == "technology" and first.max_level == "infinite" and first.upgrade
+            and second.type == "technology" and second.max_level == "infinite" and second.upgrade
+            and second.hidden == false, "shared builder changed the distinct built-in contracts")
         ''')
 
     def test_all_family_failures_precede_first_write(self):

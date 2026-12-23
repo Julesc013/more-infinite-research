@@ -1,13 +1,15 @@
 """Worker continuation identity guards; host doubles are not native save proof."""
 import argparse
 import ast
-import hashlib
+from functools import lru_cache
+from itertools import product
 from pathlib import Path
 import subprocess
 import sys
 import unittest
 
 from bootstrap_control_world import build_bootstrap_control_world
+from historical_sources import read_captured_source
 from mir_test_versions import alias_for
 from worker_storage_default_world import (
     DEFAULT_WORKER_RUNTIME_CONFIGURATION,
@@ -1369,6 +1371,11 @@ class WorkerStorageRecoveryTests(unittest.TestCase):
           assert(not pcall(history.preflight,{},provider_route(5)) and writes==0,"actual detached work was ignored")
         ''')
 
+# These three immutable 5.0.17 bodies are used by every cap and ownership
+# variant. Share only verified bytes. Each world still loads its own Lua state.
+_published517_source = lru_cache(maxsize=3)(read_captured_source)
+
+
 class WorkerDefaultNativeOwnerTransferTests(unittest.TestCase):
     """Independent native contribution and exact-work controls for full4 ownership."""
 
@@ -1528,9 +1535,7 @@ class WorkerDefaultNativeOwnerTransferTests(unittest.TestCase):
         }
         historical = {}
         for name, expected in pins.items():
-            body = subprocess.run(["git", "show", revision + ":source/" + name.replace(".", "/") + ".lua"],
-                                  cwd=ROOT, check=True, capture_output=True).stdout
-            self.assertEqual(expected, hashlib.sha256(body).hexdigest().upper(), name)
+            body = _published517_source(ROOT, revision, "source/" + name.replace(".", "/") + ".lua", expected)
             historical[name] = body.decode("utf-8")
         lua = self.world("f200")
         install_published_default_reader(lua, historical_sources=historical)
@@ -6487,11 +6492,9 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                 if selection == "space-age-engine-patch-with-graphics":
                     baselines = []
                     for version, commit, digest, diagnostic in PUBLISHED_210_WORKER_BASELINES:
-                        published = subprocess.check_output(
-                            ["git", "--no-replace-objects", "show",
-                             f"{commit}:source/runtime/worker_robot_storage.lua"], cwd=ROOT
+                        published = read_captured_source(
+                            ROOT, commit, "source/runtime/worker_robot_storage.lua", digest.upper()
                         )
-                        self.assertEqual(hashlib.sha256(published).hexdigest(), digest, version)
                         baselines.append(lua.table_from({
                             "version": version, "source": published.decode("utf-8"), "diagnostic": diagnostic,
                         }))
@@ -7557,6 +7560,40 @@ class WorkerRecordedDefaultModChangeTests(unittest.TestCase):
                       assert(not message:find("rejecting_mod_name=",1,true))
                     ''')
 
+    def test_recorded_default_validates_the_mod_list_once_without_scanning_legacy_routes(self):
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                lua = self.world(target)
+                lua.execute(r'''
+                  seed_owner()
+                  storage.mir_worker_storage_route={schema=2,kind="route",current={kind="default"}}
+                  local old=package_family=="f200" and "5.0.20064" or "5.0.21064"
+                  local new=package_family=="f200" and "5.1.20000" or "5.1.21000"
+                  require("platform.target").distribution_version=new
+                  script.active_mods["more-infinite-research"]=new
+                  local event=owner_event(old)
+                  for i=1,32 do
+                    local name="ordinary-addon-"..i
+                    script.active_mods[name]="1.0.1"
+                    event.mod_changes[name]={old_version=i%2==0 and "1.0.0" or nil,new_version="1.0.1"}
+                  end
+                  local observations,pairs_before=0,pairs
+                  pairs=function(value)
+                    if value==event.mod_changes then observations=observations+1 end
+                    return pairs_before(value)
+                  end
+                  local before=all_frames()
+                  writes=0
+                  local plan=history.plan_default_owner_transfer(event,nil,false)
+                  pairs=pairs_before
+                  assert(plan and writes==0 and same(before,all_frames()) and storage[OWNER_KEY]==nil)
+                  -- One validation and one detached event for apply-time readback.
+                  assert(observations==2,"whole mod-change traversals: "..observations)
+                  local name="ordinary-addon-32"
+                  event.mod_changes[name].new_version="9.9.9"
+                  assert(plan.event.mod_changes[name].new_version=="1.0.1")
+                ''')
+
     def test_default_origin_reuses_the_already_observed_native_route(self):
         for target in ("f200", "f210"):
             with self.subTest(target=target):
@@ -7721,10 +7758,11 @@ class WorkerDefaultEditionContinuityTests(unittest.TestCase):
         return build_full_default_provider_handover_world(LuaRuntime, target=target, source_root=ROOT / "source")
 
     def test_current_paid_owner_survives_minor_update(self):
-        for target, edition in (("f200", "200"), ("f210", "210")):
-            with self.subTest(target=target):
+        editions = (("f200", "200"), ("f210", "210"))
+        for origin, (target, edition) in product(("5.0.28", "5.0.64"), editions):
+            with self.subTest(origin=origin, target=target):
                 lua = self.world(target)
-                lua.globals().previous_version = alias_for("5.0.28", target).distribution_version
+                lua.globals().previous_version = alias_for(origin, target).distribution_version
                 lua.globals().candidate_version = f"5.1.{edition}00"
                 lua.globals().future_versions = lua.table_from([
                     f"5.1.{edition}01", f"5.2.{edition}00", f"6.1.{edition}00",

@@ -192,6 +192,10 @@ function M.prepare_declarations(catalogue)
   return {rows = rows, by_id = by_id}
 end
 
+local function is_prepared(index)
+  return type(index) == "table" and type(index.rows) == "table" and type(index.by_id) == "table"
+end
+
 -- The runtime host supplies this compact exact set from its authored
 -- catalogue. It intentionally names only MIR's hidden migration-credit
 -- holders: foreign hidden technologies remain available to all/external
@@ -565,12 +569,13 @@ function M.rows(force, catalogue, view, translations, context, prepared)
   local normalized = M.normalize(view, context)
   -- Separator normalization cannot introduce a missing word or lengthen the text.
   normalized.required_search_term = normalized.search:match("[^ ]+$")
-  local index = prepared or M.prepare_declarations(catalogue)
+  local index = is_prepared(prepared) and prepared or M.prepare_declarations(catalogue)
   local declared, by_id = index.rows, index.by_id
   local queue_count, queue_index, current = queue_facts(force)
-  if queue_count == nil and normalized.status == 4 then return {}, "queue" end
+  local observation = {queue_count = queue_count, queue_index = queue_index, current = current}
+  if queue_count == nil and normalized.status == 4 then return {}, "queue", observation end
   local technologies = native_read(force, "technologies")
-  if technologies == nil then return {}, "research" end
+  if technologies == nil then return {}, "research", observation end
   local candidates = {}
   local ok = pcall(function()
     if wants_native_catalogue(normalized.family) then
@@ -588,7 +593,7 @@ function M.rows(force, catalogue, view, translations, context, prepared)
       end
     end
   end)
-  if not ok then return {}, "research" end
+  if not ok then return {}, "research", observation end
 
   -- Explicit mode and status filters still run before the fallback recipe search.
   local search_first = normalized.search ~= "" and normalized.mode == 1 and normalized.status == 1
@@ -609,14 +614,14 @@ function M.rows(force, catalogue, view, translations, context, prepared)
         populate_row_state(row, force, declaration, technology, queue_count, queue_index, current, context)
         row.hidden = hidden
         local matched = search_first or row_matches(row, normalized, technology, context)
-        if matched == nil then return {}, "research-requirements" end
+        if matched == nil then return {}, "research-requirements", observation end
         if matched then selected[#selected + 1] = row end
       end
     end
   end
   table.sort(selected, function(left, right) return ordered(left, right, normalized.sort) end)
-  if queue_count == nil then return selected, "queue" end
-  return selected
+  if queue_count == nil then return selected, "queue", observation end
+  return selected, nil, observation
 end
 
 local function copy_effect_description(value, budget, depth)
@@ -719,20 +724,32 @@ end
 
 -- Detail reads one selected native technology directly. It never builds the
 -- full native catalogue or asks Factorio to translate, navigate, or mutate.
-function M.detail(force, catalogue, view, translations, context)
+function M.detail(force, catalogue, view, translations, context, prepared, observation)
   local id = type(view) == "table" and bounded_string(view.selected, MAX_SEARCH) or nil
   if id == nil then return nil, "no_selection" end
   if private_credit(context, id) then return nil, "technology_not_found" end
-  local queue_count, queue_index, current = queue_facts(force)
+  local queue_count, queue_index, current
+  if type(observation) == "table" then
+    queue_count, queue_index, current = observation.queue_count, observation.queue_index, observation.current
+  else
+    queue_count, queue_index, current = queue_facts(force)
+  end
   local observed, technology = pcall(technology_for, force, id)
   if not observed then return nil, "research_unavailable" end
   if technology == nil or not M.technology_visible(technology, id, context) then return nil, "technology_not_found" end
+  -- Detail and list projection share this immutable configuration index when
+  -- the host has prepared one.  Preserve the narrow direct-call lookup: a
+  -- standalone detail must not inspect unrelated declaration payloads.
   local declaration
-  for index = 1, type(catalogue) == "table" and #catalogue or 0 do
-    local entry = catalogue[index]
-    if type(entry) == "table" and entry.id == id then
-      declaration = copy_declaration(entry)
-      if declaration then break end
+  if is_prepared(prepared) then
+    declaration = prepared.by_id[id]
+  else
+    for index = 1, type(catalogue) == "table" and #catalogue or 0 do
+      local entry = catalogue[index]
+      if type(entry) == "table" and entry.id == id then
+        declaration = copy_declaration(entry)
+        if declaration then break end
+      end
     end
   end
   local row = row_identity(declaration, id, translations)

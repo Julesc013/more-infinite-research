@@ -748,6 +748,31 @@ class LibraryModelTests(unittest.TestCase):
           assert(unrelated.order == "a[foreign]" and gear.level == 10)
         ''')
 
+    def test_prepared_detail_reuses_the_list_queue_observation_and_declaration(self):
+        self.lua.execute('''
+          local id = "recipe-prod-research_gears-1"
+          local gear = technology(id, {level = 3})
+          local declarations = {{id = id, family = "research_gears", progression = 7}}
+          local prepared = model.prepare_declarations(declarations)
+          local queue_reads, queue = 0, {gear}
+          local force = setmetatable({
+            technologies = {[id] = gear}, current_research = gear
+          }, {__index = function(_, key)
+            if key == "research_queue" then queue_reads = queue_reads + 1; return queue end
+          end})
+          local rows, reason, observation = model.rows(force, declarations, {selected = id}, {}, nil, prepared)
+          assert(reason == nil and #rows == 1 and queue_reads == 1)
+          assert(rows[1].family == "research_gears" and rows[1].queued_count == 1 and rows[1].current)
+          -- The prepared copy remains the render's authoritative immutable
+          -- declaration even if the host's discarded input is later changed.
+          declarations[1].family = "corrupted"
+          queue = {}
+          local detail = assert(model.detail(force, declarations, {selected = id}, {}, nil, prepared, observation))
+          assert(queue_reads == 1, "detail reread the native queue")
+          assert(detail.family == "research_gears" and detail.queued_count == 1 and detail.current)
+          assert(gear.level == 3 and declarations[1].family == "corrupted")
+        ''')
+
     def test_authored_family_descriptor_filters_declared_rows_without_native_discovery(self):
         self.lua.execute('''
           local id = "recipe-prod-research_gears-1"

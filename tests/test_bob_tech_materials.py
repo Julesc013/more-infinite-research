@@ -528,7 +528,7 @@ class BobTechMaterialTests(unittest.TestCase):
               is_f200_non_k2_space_exploration=function() return false end,
               retains_bob_native_continuations=function() return false end,
               native_owner_fallbacks=function() return {} end,
-              continuations=function() return {{id="worker-robots-storage-4",defaults={
+              continuations=function() return {{id="worker-robots-storage-4",family="worker-robots-storage",defaults={
                 enabled=true,base_cost=200,effect_percent=1,growth_factor=1.5,
                 linear_increment=0,max_level=0,research_time=60}}} end,
               select=function() return {bob_angel=false, bob_tech_materials=true, definitions={}, continuations={}} end}
@@ -538,8 +538,9 @@ class BobTechMaterialTests(unittest.TestCase):
               native_owner_product_targets=function() return {} end, preflight_collected_native_owner_targets=function() end,
               technologies=function() return {} end, apply_weapon_speed_overlap=function() end,
               continuation=function(definition, values)
-                assert(definition.id=="worker-robots-storage-4"
-                  and values.streams["worker-robots-storage"].effect_percent==1)
+                assert(definition.id=="worker-robots-storage-4" and definition.family=="worker-robots-storage")
+                assert(values.streams[definition.family]==definition.defaults and definition.defaults.effect_percent==1)
+                assert(fixture_values.streams[definition.family]==nil, "recovery changed the resolved profile")
                 return fixture_worker
               end,
               retain_external_weapon_coverage=function(selection, rows, context)

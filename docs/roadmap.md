@@ -5,7 +5,7 @@ applies_to: "MIR5 stable completion and compatible 5.x evolution"
 audience: maintainer-and-contributor
 doc_type: roadmap
 owner: mir-maintainers
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-23
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -23,7 +23,7 @@ Milestones 0–2 established the programme and qualified first stable. The Facto
 | Train | Purpose | Release target |
 | --- | --- | --- |
 | 5.0.x foundation complete | Preserve the qualified foundation and its shared continuation repair across six research families. | [5.0.64 delivered](progress.md#published-5064-maintenance-release). Use the applicable stable tag for supported maintenance. |
-| 5.1.x — next | One compatible platform: shared preservation, declarative families, public infinite-family API/SDK, selected wider interoperability and Library integration. | One integrated first stable minor, with maintenance patches as needed; [concrete first slice](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) reviewed and next, not yet implemented. |
+| 5.1.x — next | One compatible platform: shared preservation, declarative families, public infinite-family API/SDK, selected wider interoperability and Library integration. | One integrated first stable minor, with maintenance patches as needed; [concrete first slice](implementation/mir5-completion-plan.md#concrete-51-vertical-slice) reviewed and next, not yet implemented. |
 | Later 5.x | Maintain the platform and add independently justified capabilities. | No reserved 5.2, 5.3 or later thematic release. |
 
 Design the trains together and integrate bounded, independently reviewed changes. Do not defer a qualified urgent 5.0 repair until new capabilities are finished.
@@ -59,9 +59,29 @@ Aim to deliver the major compatible platform changes together in 5.1. Prepare th
 | Research Library and player integration (WP-09/10/11) | Read-only research projection and native queue authority; select real external query/presentation or queue integration with a usable upstream contract. | New declared families participate in intended views; existing UI behavior and localizations survive. Qualify any named external interface on actual mod/client inputs. Bound closed-view work, latency and retained memory. |
 | Sustainable engineering (WP-10/12/13/14/15) | One implemented portable workflow and independent expected results; continue safe consolidation across both trains. | An independent contributor reproduces a modification, check, SDK use, freeze and evidence recovery through the [handoff exercise](../CONTRIBUTING.md#maintainer-handoff). Measure edit spread, duplicated owners, elapsed time and peak output. Record actual publication/custody access separately. |
 
-After the .60 work closes, the [selected 5.1 work](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) defines the integrated scope. Keep the original request IDs and first-stable obligations. Record any proposed scope change, its user impact and the maintainer's decision before changing acceptance. An unavailable input remains open whenever a required claim depends on it. A demonstrated limitation may satisfy a predeclared refusal case. It cannot count as successful interoperability. WP-16 visibility research remains independent.
+The [selected 5.1 work](implementation/mir5-completion-plan.md#concrete-51-vertical-slice) defines the integrated scope. Review [research economics and player choices](implementation/mir5-completion-plan.md#economics-and-player-choices) within that programme. Keep the original request IDs and first-stable obligations. Record any proposed scope change, its user impact and the maintainer's decision before changing acceptance. An unavailable input remains open whenever a required claim depends on it. A demonstrated limitation may satisfy a predeclared refusal case. It cannot count as successful interoperability. WP-16 visibility research remains independent.
 
-**Development decision, 11 December 2026: the first public 5.1 release is 5.1.0 stable.** Develop through checked PRs into `dev`. Keep candidate packages internal. No public 5.1 beta, RC, prerelease, release tag or Portal upload precedes full stable acceptance. A review date never forces publication. The [completion criteria](implementation/mir5-completion-plan.md#first-public-510-decision) apply to the entire integrated candidate. Keep 5.0 maintenance available independently. Preserve published bytes and use a new version for any subsequent public correction.
+**Maintainer direction, 22 December 2026.** GitHub prereleases are part of 5.1 development. Only an integrated stable release goes to the Mod Portal. This supersedes the 11 December decision to keep every pre-stable build private. A review date never forces a release. [Stable acceptance](implementation/mir5-completion-plan.md#first-stable-51-decision) still covers the entire agreed product.
+
+### Planning and handoff
+
+**Implementation decision, 23 December 2026.** Keep [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) open. Use temporary `dev-5.1` for implementation, integration and testing throughout major development. This replaces the earlier plan to merge the design first. Commit and push small reviewable changes, starting with WP-05/06. Keep the [completion plan](implementation/mir5-completion-plan.md#integration-order) as the work breakdown, [TODO](todo.md#post-stable-work-queue) as the queue, the specs as contracts and [progress](progress.md) as evidence.
+
+Keep `dev` and `main` available for 5.0 maintenance. Before handoff, reconcile every applicable stable correction, outstanding review and upgrade origin. Require a coherent build, substantial feature completion, independent review, tested representative upgrades and extension cases, and all four checks at the exact head. Report any gaps in qualification, risks and the proposed prerelease sequence. Stop for the maintainer's integration decision before merging into `dev` or publishing 5.1. Verify the resulting tree and release inputs again after any later integration.
+
+### Development stages and publication
+
+| Stage | Evidence to advance | Distribution |
+| --- | --- | --- |
+| Planning | Reconcile the release baseline, interfaces, adverse cases, intended breaks and first experiment. | Private development on `dev-5.1`. |
+| Alpha | Demonstrate each change on protected copies and opposing cases. Integrate and test the full programme on `dev-5.1`. | Iterate privately through handoff. After approved integration, consider a numeric GitHub prerelease when the public gates below pass and outside testing will answer a specific question. |
+| Beta | Exercise the integrated systems with real worlds, providers, old consumers and independent SDK users. Document known limits, feedback needed and recovery options. | GitHub prerelease. Include actual tested scope and exact inputs. Triage reports into the existing queue. |
+| Release candidate | Freeze features and public contracts. Verify the exact package inventory against the full intended stable matrix. Reopen affected evidence for every change. | Internal or GitHub prerelease. Use a fresh number for another public build. |
+| Stable | Complete the integrated verdict, normal promotion, integrity and delivery checks. | Normal GitHub stable release, then the maintainer uploads the identical eligible ZIPs to the Portal. |
+
+Alpha, beta and release candidate describe readiness. They never enter the source version, tag or ZIP name. For example, if `v5.1.0` is a public prerelease, its Factorio 2.1 ZIP is `5.1.21000`. The next public build is `v5.1.1` with `5.1.21001`. The first stable number depends on the actual sequence. Never reuse an earlier version or silently relabel a public candidate. Reserve space for stable and maintenance within the existing patch range. A new stable number needs matching metadata, packages and qualification.
+
+Every public build needs the applicable [upgrade matrix](../spec/migrations.md#release-tier-upgrade-matrix), exact reviewed inputs, checks, supported save safety, package integrity, honest disclosure of outstanding work, checked promotion, tag verification and anonymous readback under the [publication procedure](development.md#github-publication-after-a-reviewed-verdict). The first public prerelease is a landmark release. No 5.0 beta deferral carries forward automatically. Use GitHub prerelease metadata and keep the stable release marked latest. Test on protected copies. A return to stable starts from the original matching save and setup.
 
 ## Version and release policy
 

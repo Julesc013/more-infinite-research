@@ -275,11 +275,9 @@ if prerequisite_target.id == "f200" or prerequisite_target.id == "f210" then
   local recovery_values = values
   local missing_stream = values.streams["worker-robots-storage"] == nil
   if missing_stream then
-    recovery_values = {}
-    for key, value in pairs(values) do recovery_values[key] = value end
-    recovery_values.streams = {}
-    for key, value in pairs(values.streams) do recovery_values.streams[key] = value end
-    recovery_values.streams["worker-robots-storage"] = definition.defaults
+    -- The continuation constructor consumes only its selected stream.  Do
+    -- not clone every resolved setting just to author this private default.
+    recovery_values = {streams = {[definition.family] = definition.defaults}}
   end
   local authored = require("research.modern").continuation(definition, recovery_values)
   -- Capture the full MIR work contract before constructing or adapting any

@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-10-27
+last_reviewed: 2026-12-22
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -15,6 +15,8 @@ source_of_truth_for:
 # Implementation reading guide
 
 Read the implementation and its governing contract together. The [specification index](../../spec/README.md) owns requirements, `source/` owns implementation, tests own independent expectations and [progress](../progress.md) owns exact qualification status.
+
+For planned changes, see the [5.1 architecture review](mir51-architecture-review.md) and the [integrated work packages](mir5-completion-plan.md#work-packages).
 
 | Responsibility | Implementation | Contract or check |
 |---|---|---|

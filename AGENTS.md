@@ -15,6 +15,7 @@ For the consolidated completion programme, start with [docs/todo.md](docs/todo.m
 
 ## Workflow and custody
 
+- Work in the primary checkout by default. Switch to the required branch there after checking for changes and active jobs. Use a linked worktree only for genuinely concurrent checkouts or to protect unfinished work. Follow the [checkout and cleanup procedure](docs/development.md#start-with-a-bounded-task) and remove each completed disposable worktree in the same task. Temporary and build folders may be cleared between sessions.
 - `dev` is dedicated to MIR5 in the canonical layout. Future MIR4.7 maintenance uses separate task branches from published tags; follow [the development and maintenance policy](docs/development.md#development-line-and-maintenance-branches).
 - Maintainer standing authorization covers branches, pushes, PRs, normal checked merges into `dev`, local synchronization and removal of completed clean disposable work branches. No repeated permission is needed. Enforced branch rules and required checks remain mandatory.
 - Commit and push completed reviewable units with detailed validation and limitations; merge frequently through PRs and read back exact remote trees. Preserve each contributor's original commits and separate review branches. Never reset, clean, force-push or rebase shared work as a synchronization shortcut.

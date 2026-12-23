@@ -540,7 +540,7 @@ class BobCoreMaterialTests(unittest.TestCase):
               is_f200_non_k2_space_exploration=function() return false end,
               retains_bob_native_continuations=function() return false end,
               native_owner_fallbacks=function() return {} end,
-              continuations=function() return {{id="worker-robots-storage-4",defaults={
+              continuations=function() return {{id="worker-robots-storage-4",family="worker-robots-storage",defaults={
                 enabled=true,base_cost=200,effect_percent=1,growth_factor=1.5,
                 linear_increment=0,max_level=0,research_time=60}}} end,
               select=function() return {bob_angel=false, definitions={}, continuations={}} end}

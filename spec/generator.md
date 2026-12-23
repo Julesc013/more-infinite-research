@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: specification
 owner: mir-maintainers
-last_reviewed: 2026-10-27
+last_reviewed: 2026-12-22
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -17,6 +17,8 @@ source_of_truth_for:
 ## Contract
 
 `GEN-01` — The Generator constructs selected native research. It does not discover research subjects, infer factory routes, solve global progression, choose between unrelated owners, host third-party callbacks, or produce proof artifacts.
+
+Small describes the set of decisions. There is no file-length budget. Shared construction of resolved values can live beside validation and publication if their dependencies and activation agree. Count the work callers must perform before and after this boundary when assessing simplicity.
 
 It executes during the Factorio **prototype/data stage**, not only offline. A complete arbitrary mod configuration is not known when MIR is packaged. Build-time tooling may extract/verify definitions and prepare fixed target files, but players never need to run a precompiler. Runtime, migrations and Library do not load the Generator.
 
@@ -62,6 +64,8 @@ Reject NaN, infinity, invalid ranges and unsupported shapes in consumed values. 
 ## Data ownership and writes
 
 `GEN-03` — The illustrative assignment `effects = definition.effects` is not sufficient isolation when either side can be mutated later. Build fresh effect/prerequisite/science arrays or transfer exclusive ownership explicitly. A shared reusable template must remain unaffected by output mutation and vice versa.
+
+Distinguish an intentionally linked pair of owned outputs from a mutable input template. Characterise the [worker owner case](../docs/implementation/mir51-architecture-review.md#worked-example-of-a-boundary-worth-changing) before changing copy behaviour. It grants no exception for caller-owned inputs or unrelated output rows.
 
 Owned internal input need not be hashed or copied repeatedly. At the external API boundary, make one bounded plain-data copy or construct owned fields once; reject cycles, metatables and executable values. Do not build a separate validated descriptor plus a second full output copy if one owned native result suffices.
 
