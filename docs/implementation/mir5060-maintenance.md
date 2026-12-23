@@ -14,7 +14,7 @@ source_of_truth_for:
 
 # MIR 5.0.60 maintenance
 
-**Decision, 11 December 2026:** finish the bounded 5.0 repair and qualify a stable 5.0.60 before starting 5.1 player implementation. [5.0.59](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.59) remains the latest released stable and the maintenance origin. The previous foundation designation records its then-reviewed scope; the new intake reopens this particular obligation. The [5.1 completion plan](mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) remains the next train after delivery. Neither this plan nor the preparatory host experiment qualifies a release.
+**Decision, 11 December 2026:** finish the bounded 5.0 repair and qualify a stable 5.0.60 before starting 5.1 player implementation. [5.0.59](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.59) remains the latest released stable and the maintenance origin. The previous foundation designation records its then-reviewed scope; the new intake reopens this particular obligation. The [5.1 completion plan](mir5-completion-plan.md#concrete-51-vertical-slice) remains the next train after delivery. Neither this plan nor the preparatory host experiment qualifies a release.
 
 **Qualification, 13 December 2026:** the [first frozen report](../progress.md#frozen-5060-ready-for-maintainer-authorization) records the earlier scope and assets. The [revised audit verdict](../progress.md#5060-qualification-reopened-by-the-december-audit) qualifies the corrected candidate through affected research, protected saved work, the latest stable engine anchor and matched performance. The maintainer authorized GitHub delivery after qualification and checked release verification.
 
