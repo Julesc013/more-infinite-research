@@ -84,6 +84,16 @@ local function authored_declarations()
   return declaration_cache.rows
 end
 
+-- Declarations and their family descriptors are fixed for one loaded
+-- configuration.  Native research and translated captions remain per-render.
+local function prepared_declarations()
+  local authored = authored_declarations()
+  if declaration_cache.prepared == nil then
+    declaration_cache.prepared = library_model.prepare_declarations(authored)
+  end
+  return declaration_cache.prepared
+end
+
 M.translation_maintenance_ticks = TRANSLATION_MAINTENANCE_TICKS
 M.native_refresh_ticks = 1
 
@@ -189,24 +199,36 @@ local AGGREGATE_FAMILY_CAPTIONS = {
 -- family descriptors.  These values come only from the compact declaration
 -- catalogue; a force's native technologies never create GUI selectors.
 local function family_values()
-  local values, known = {"mir", "all", "external"}, {mir = true, all = true, external = true}
+  local cached = declaration_cache and declaration_cache.families
+  if cached then return cached.values, cached.positions end
+  local values, positions = {"mir", "all", "external"}, {mir = 1, all = 2, external = 3}
+  -- Check the raw bound before projecting any row. A queue-only view of an
+  -- oversized catalogue needs neither the full index nor native captions.
   local ok, declared = pcall(authored_declarations)
-  if not ok or type(declared) ~= "table" or #declared > MAX_FAMILY_DESCRIPTORS then return values, known end
-  local extras = {}
-  for index = 1, #declared do
-    local row = declared[index]
-    local family = type(row) == "table" and technology_id(row.family) or nil
-    if family and not known[family] then
-      if #extras >= MAX_FAMILY_DESCRIPTORS then
-        return {"mir", "all", "external"}, {mir = true, all = true, external = true}
+  if not ok or type(declared) ~= "table" then return values, positions end
+  local candidates = {}
+  if #declared <= MAX_FAMILY_DESCRIPTORS then
+    local extras = {}
+    for _, row in ipairs(declared) do
+      local family = type(row) == "table" and technology_id(row.family) or nil
+      if family and not positions[family] then
+        local ids = candidates[family]
+        if not ids then
+          ids = {}
+          candidates[family] = ids
+          extras[#extras + 1] = family
+        end
+        ids[#ids + 1] = row.id
       end
-      known[family] = true
-      extras[#extras + 1] = family
+    end
+    table.sort(extras)
+    for _, family in ipairs(extras) do
+      values[#values + 1] = family
+      positions[family] = #values
     end
   end
-  table.sort(extras)
-  for _, family in ipairs(extras) do values[#values + 1] = family end
-  return values, known
+  declaration_cache.families = {values = values, positions = positions, candidates = candidates}
+  return values, positions
 end
 
 local function family_option(value)
@@ -221,39 +243,33 @@ local function family_from_index(value)
   return whole_option(value, 1, #values) and values[value] or nil
 end
 
-local function family_caption(family, native_names)
+local function family_caption(family, native_name)
   local aggregate_caption = AGGREGATE_FAMILY_CAPTIONS[family]
   if aggregate_caption then return {aggregate_caption} end
   -- Authored technology names can require localized parameters. Use the
   -- engine's complete name rather than invoking its locale key without them.
-  if native_names[family] ~= nil then return native_names[family] end
+  if native_name ~= nil then return native_name end
   return family:gsub("^research_", ""):gsub("[-_]", " "):gsub("^%l", string.upper)
 end
 
-local function family_items(values, player)
-  local native_names = {}
-  -- Only choices following the three aggregate entries use native captions.
-  local declarations = #values > 3 and authored_declarations() or {}
-  for _, row in ipairs(declarations) do
-    local family = type(row) == "table" and technology_id(row.family) or nil
-    if family and native_names[family] == nil then
-      local ok, name = pcall(function()
-        local technology = player.force.technologies[row.id]
-        return technology and technology.localised_name or nil
-      end)
-      if ok then native_names[family] = name end
-    end
-  end
-  local items = {}
-  for index, family in ipairs(values) do items[index] = family_caption(family, native_names) end
-  return items
+local function native_family_caption(player, id)
+  local technology = player.force.technologies[id]
+  return technology and technology.localised_name or nil
 end
 
-local function family_index(values, family)
-  for index, candidate in ipairs(values) do
-    if candidate == family then return index end
+local function family_items(values, player)
+  local items = {}
+  for index, family in ipairs(values) do
+    local caption
+    if index > 3 then
+      for _, id in ipairs(declaration_cache.families.candidates[family]) do
+        local ok, name = pcall(native_family_caption, player, id)
+        if ok and name then caption = name; break end
+      end
+    end
+    items[index] = family_caption(family, caption)
   end
-  return nil
+  return items
 end
 
 -- Personal hiding remains a view-local filter.  The published third choice
@@ -1018,19 +1034,16 @@ local function rows_for(player, view, context, labels)
   local authored = authored_declarations()
   -- Keep the full authored rows for stage labels. Reuse the list's detached
   -- projection for this configuration.
-  if declaration_cache.prepared == nil then
-    declaration_cache.prepared = library_model.prepare_declarations(authored)
-  end
-  local rows, unavailable = library_model.rows(player.force, authored, model_view(view),
-    labels or EMPTY_TRANSLATIONS, context, declaration_cache.prepared)
-  if type(rows) ~= "table" then return {}, "research" end
-  return rows, unavailable
+  local rows, unavailable, observation = library_model.rows(player.force, authored, model_view(view),
+    labels or EMPTY_TRANSLATIONS, context, prepared_declarations())
+  if type(rows) ~= "table" then return {}, "research", observation end
+  return rows, unavailable, observation
 end
 
-local function selected_detail(player, view, context, labels)
+local function selected_detail(player, view, context, labels, observation)
   if not view.selected then return nil end
   return library_model.detail(player.force, authored_declarations(), {selected = view.selected},
-    labels or EMPTY_TRANSLATIONS, context)
+    labels or EMPTY_TRANSLATIONS, context, prepared_declarations(), observation)
 end
 
 local function set_shortcut(player, toggled)
@@ -1688,11 +1701,11 @@ local function update_research_content(content, player, view, context, translati
     content.clear()
   end
 
-  local rows, unavailable
+  local rows, unavailable, observation
   if observed and observed.family == view.family and observed.labels == translations then
-    rows, unavailable = observed.rows, observed.unavailable
+    rows, unavailable, observation = observed.rows, observed.unavailable, observed.observation
   else
-    rows, unavailable = rows_for(player, view, context, translations)
+    rows, unavailable, observation = rows_for(player, view, context, translations)
   end
   local stages = stage_annotations()
   local item_labels = {}
@@ -1786,7 +1799,7 @@ local function update_research_content(content, player, view, context, translati
     results.scroll_to_item(selected_index, "in-view")
   end
   local detail, reason
-  if selected then detail, reason = selected_detail(player, view, context, translations) end
+  if selected then detail, reason = selected_detail(player, view, context, translations, observation) end
   local detail_row = selected
   if reason == "research_unavailable" then
     detail_row, unavailable = nil, "research"
@@ -2590,10 +2603,10 @@ local function render(player, view, context, preserve_query, observed)
   local query = valid(filters) and filters[PREFIX .. "query"] or nil
   if valid(query) and not preserve_query then query.text = view.query end
   local family = research_filter_control(filters, "family")
-  local families = family_values()
-  local selected_family = family_index(families, view.family)
+  local families, positions = family_values()
+  local selected_family = positions[view.family]
   if selected_family == nil then
-    view.family, selected_family = "mir", family_index(families, "mir") or 1
+    view.family, selected_family = "mir", positions.mir
   end
   if valid(family) then
     update_list_items(family, family_items(families, player), selected_family)
@@ -2863,14 +2876,16 @@ function M.on_gui_selection_state_changed(event)
     local view = view_for(player.index)
     local context = research_context(player.force)
     local labels = translated_labels(translation_caches[player.index])
-    local rows, unavailable = rows_for(player, view, context, labels)
+    local rows, unavailable, observation = rows_for(player, view, context, labels)
     local index = element.selected_index
     local row = type(index) == "number" and rows[index] or nil
     if row then
       view.selected = row.id
       view.scroll, view.scroll_to_selection = index, true
       -- The detail render can reuse this observation within the same event.
-      render(player, view, context, nil, {family = view.family, labels = labels, rows = rows, unavailable = unavailable})
+      render(player, view, context, nil, {
+        family = view.family, labels = labels, rows = rows, unavailable = unavailable, observation = observation
+      })
     end
   elseif element.name == PREFIX .. "recipe_list" then
     local ordinary = owns_element(player, element, {
