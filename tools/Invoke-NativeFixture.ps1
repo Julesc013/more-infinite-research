@@ -86,18 +86,34 @@ function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MI
   $anchor=$Profile['release_anchor']
   $sameActor=$anchor -is [Collections.IDictionary] -and $anchor['same_actor'] -eq $true
   if($sameActor){
-    $sourceVersion='5.0.'+$row.ccc+'59';$successorVersion='5.0.'+$row.ccc+'60'
+    $minorPaidMining=[string]$anchor['route'] -ceq 'minor-paid-mining'
+    if($minorPaidMining){
+      # The first 5.1 paid-work witness keeps the existing same-actor protocol
+      # while pinning the public 5.0.64 F210 package and its 2.1.28 engine.
+      # It is deliberately one direct mining-speed path, rather than a generic
+      # future-minor selector.
+      Assert-Fixture ($target -ceq 'f210') 'minor paid mining anchor target differs'
+      $row=@{line='2.1';engine='2.1.28';engine_sha='2903BC4C02F4FE2E00098156B4C6BF63DEABD33B61768EB3ECA3239BED3ADA56';source_sha='1ED308D6D5A24D6F5DFCD492C610B4C9050B8C3CE757F7F94F921305D8DA3E7D'}
+      $sourceVersion='5.0.21064';$successorVersion='5.1.21000'
+      $projection='f210-5064-510'
+    }else{
+      Assert-Fixture ([string]$anchor['route'] -ceq '') 'same-actor stable anchor route differs'
+      $sourceVersion='5.0.'+$row.ccc+'59';$successorVersion='5.0.'+$row.ccc+'60'
+      $projection=$target+'-5960'
+    }
     $mirVersion=if($successor){$successorVersion}else{$sourceVersion}
     $fixtureName='mir-fixture-mir5-stable-anchor-upgrade';$fixtureVersion=[string]$anchor['fixture_version']
-    $projection=$target+'-5960'
     # The rolling 5.0.59 -> 5.0.60 check also needs the stable 2.1.25
     # distribution. Keep the earlier 2.1.26 actor and its receipts intact.
-    if($target -ceq 'f210' -and $Profile['engine'] -is [Collections.IDictionary] -and
+    if(-not $minorPaidMining -and $target -ceq 'f210' -and $Profile['engine'] -is [Collections.IDictionary] -and
         [string]$Profile.engine.version -ceq '2.1.25'){
       $row.engine='2.1.25'
       $row.engine_sha='63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544'
       $projection='f210-5960-2125'
       Assert-Fixture ($fixtureVersion -ceq '0.13.0') 'same-actor stable 2.1.25 fixture version differs'
+    }
+    if($minorPaidMining){
+      Assert-Fixture ($fixtureVersion -ceq '0.14.0') 'minor paid mining fixture version differs'
     }
     $fixtureArchive=$fixtureName+'_'+$fixtureVersion+'.zip';$mirArchive='more-infinite-research_'+$mirVersion+'.zip'
     Assert-Fixture ($Profile['factorio_line'] -ceq $row.line -and $Profile['settings_mode'] -ceq 'Defaults' -and
@@ -120,10 +136,11 @@ function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MI
     Assert-Fixture ($wanted.Count -eq 0 -and $archives -is [Collections.IDictionary] -and $archives.Count -eq 2 -and
       [string]$archives[$mirArchive] -ceq $expectedMIRSha -and $MIRSha.ToUpperInvariant() -ceq $expectedMIRSha -and
       [string]$archives[$fixtureArchive] -ceq [string]$anchor['fixture_archive_sha256']) 'same-actor stable anchor archive authority differs'
+    $route=if($minorPaidMining){'minor-paid-mining'}else{''}
     return [ordered]@{target=$target;role=$role;line=$row.line;engine=$row.engine;engine_sha256=$row.engine_sha;mir=$mirVersion;
       source_mir=$sourceVersion;successor_mir=$successorVersion;same_actor=$true;fixture_name=$fixtureName;fixture_version=$fixtureVersion;projection=$projection;
       fixture_archive_sha256=[string]$anchor['fixture_archive_sha256'];source_archive_sha256=$row.source_sha;
-      successor_archive_sha256=[string]$anchor['successor_archive_sha256'];protected_input_sha256=$InputSha.ToUpperInvariant();legacy=$target -in @('f100','f110')}
+      successor_archive_sha256=[string]$anchor['successor_archive_sha256'];protected_input_sha256=$InputSha.ToUpperInvariant();legacy=$target -in @('f100','f110');route=$route}
   }
   Assert-Fixture ($Profile['factorio_line'] -ceq $row.line -and $Profile['settings_mode'] -ceq 'Defaults' -and
     $Profile['engine'] -is [Collections.IDictionary] -and $Profile.engine.version -ceq $row.engine -and
@@ -166,12 +183,20 @@ function Assert-StableAnchorSameActorProjection([string]$Repo,$Fixture,$Selectio
   Assert-Fixture (@(Get-ChildItem -LiteralPath $source -Directory -Force).Count -eq 0 -and $actual.Count -eq $members.Count -and (($actual -join "`n") -ceq (($members.Keys|Sort-Object) -join "`n"))) 'same-actor stable anchor projection membership differs'
   $head=(& git -C $root rev-parse HEAD).Trim()
   Assert-Fixture ($LASTEXITCODE -eq 0 -and $head -cmatch '^[0-9a-f]{40}$') 'same-actor stable anchor revision is unavailable'
-  foreach($name in $members.Keys){
+  # Resolve the ordered member set in two Git processes. A missing member
+  # or partial command result cannot be accepted as a successful projection.
+  $names=@($members.Keys)
+  $specs=foreach($name in $names){
     $expected=(Resolve-Path -LiteralPath $members[$name]).Path
-    $relative=([IO.Path]::GetRelativePath($root,$expected)).Replace('\','/')
-    $expectedBlob=(& git -C $root rev-parse ($head+':'+$relative)).Trim()
-    $actualBlob=(& git hash-object --no-filters (Join-Path $source $name)).Trim()
-    Assert-Fixture ($LASTEXITCODE -eq 0 -and $expectedBlob -cmatch '^[0-9a-f]{40}$' -and $actualBlob -ceq $expectedBlob) "same-actor stable anchor projected raw member differs: $name"
+    $head+':'+([IO.Path]::GetRelativePath($root,$expected)).Replace('\','/')
+  }
+  $paths=foreach($name in $names){Join-Path $source $name}
+  $expectedBlobs=@(& git -C $root rev-parse @specs)
+  Assert-Fixture ($LASTEXITCODE -eq 0 -and $expectedBlobs.Count -eq $names.Count) 'same-actor stable anchor canonical members unavailable'
+  $actualBlobs=@(& git hash-object --no-filters -- @paths)
+  Assert-Fixture ($LASTEXITCODE -eq 0 -and $actualBlobs.Count -eq $names.Count) 'same-actor stable anchor projected members unavailable'
+  for($i=0;$i -lt $names.Count;$i++){
+    Assert-Fixture ($expectedBlobs[$i] -cmatch '^[0-9a-f]{40}$' -and $actualBlobs[$i] -ceq $expectedBlobs[$i]) "same-actor stable anchor projected raw member differs: $($names[$i])"
   }
   $info=Get-Content -LiteralPath (Join-Path $source 'info.json') -Raw|ConvertFrom-Json -AsHashtable
   Assert-Fixture ([string]$info.name -ceq $Selection.fixture_name -and [string]$info.version -ceq $Selection.fixture_version -and
@@ -182,6 +207,9 @@ function Assert-StableAnchorSameActorProjection([string]$Repo,$Fixture,$Selectio
     ('successor_mir="'+$Selection.successor_mir+'"'),('source_archive_sha256="'+$Selection.source_archive_sha256+'"'),
     ('fixture="'+$Selection.fixture_name+'"'),('version="'+$Selection.fixture_version+'"'),'same_actor=true')){
     Assert-Fixture ($plan.Contains($literal)) "same-actor stable anchor plan differs: $literal"
+  }
+  if($Selection.route -ceq 'minor-paid-mining'){
+    Assert-Fixture ($plan.Contains('minor_paid_mining=true')) 'minor paid mining anchor plan differs'
   }
 }
 function Assert-StableAnchorWitness($Witness,$Selection,[string]$Stage) {
