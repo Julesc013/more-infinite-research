@@ -185,6 +185,7 @@ end
 
 local recovery = require("research.worker_storage_recovery")
 local producer_history = require("runtime.worker_storage_producer")
+local ENGINE_MODS = producer_history.engine_mods
 local caps = require("runtime.caps")
 local effective_values = require("runtime.configuration")
 local configuration_context = require("runtime.configuration_change_context")
@@ -206,36 +207,6 @@ local function clone(value)
   local out = {}
   for key, item in pairs(value) do out[key] = clone(item) end
   return out
-end
-
--- Only the selected modern engine family and synchronized official patch
--- versions can accompany an otherwise unchanged producer/mod selection.
-local ENGINE_MODS = {base=true, ["space-age"]=true, quality=true, ["elevated-rails"]=true, recycler=true}
-local function same_family_engine_patch(event)
-  local active = script and script.active_mods or {}
-  local changes = type(event) == "table" and event.mod_changes
-  local floor = engine_checkpoint.engine_patch(target.id, recovery.minimum_source_base[target.id])
-  local minimum = engine_checkpoint.engine_patch(target.id, target.minimum_base)
-  local current = engine_checkpoint.engine_patch(target.id, active.base)
-  if not floor or not minimum or not current or current < floor or current < minimum
-      or type(changes) ~= "table" then return false end
-  local base = changes.base
-  local previous = type(base) == "table" and engine_checkpoint.engine_patch(target.id, base.old_version)
-  if base ~= nil and (not previous or base.new_version ~= active.base or previous < floor
-      or previous > current) then return false end
-  for name in pairs(ENGINE_MODS) do
-    if active[name] ~= nil and active[name] ~= active.base then return false end
-    local change = changes[name]
-    if name ~= "base" and active[name] ~= nil and base and base.old_version ~= base.new_version
-        and change == nil then return false end
-    if change ~= nil then
-      if type(change) ~= "table" or type(change.old_version) ~= "string" or change.new_version ~= active[name]
-          or type(change.new_version) ~= "string" then return false end
-      if change.old_version ~= change.new_version and (not base or change.old_version ~= base.old_version
-          or change.new_version ~= base.new_version) then return false end
-    end
-  end
-  return true
 end
 
 local function history_context(event, route, state, current, rejected)
@@ -652,7 +623,7 @@ local function unchanged_unrecorded_secretas(event, route)
   local mir = changes[MIR]
   if not mir then return false end
   local old = mir.old_version
-  if not same_family_engine_patch(event) then return false end
+  if not producer_history.same_family_engine_patch(target, script.active_mods, changes) then return false end
   local official_patch = event.mod_startup_settings_changed == false
   local published10 = old == "5.0.21010" or old == "5.0.20010"
   if not published10 then
@@ -838,21 +809,6 @@ local UNINVESTED_DEFAULT_PRODUCERS = {
   ["published503-sif-empty-default"]="Space Is Fake removal requires every native worker4 to be uninvested",
   ["archived-uninvested-default"]="archived default source has earned, queued or unfinished worker work",
 }
-local function exact_base_hop(event, old_version, owned)
-  local active = script and script.active_mods or {}
-  local changes = event and event.mod_changes
-  local base = type(changes) == "table" and changes.base
-  local old_edition, old_order = producer_history.decode_version(old_version)
-  local new_edition, new_order = producer_history.decode_version(target.distribution_version)
-  local known = old_version == producer_history.published473.f200 or producer_history.direct_default_hops[old_version]
-    or owned and old_edition == "f200" and new_edition == "f210" and old_order <= new_order
-  if not known or target.id ~= "f210"
-      or not engine_checkpoint.f200_f210_engine_hop(active.base, base, target.minimum_base) then return false end
-  for name in pairs(active) do if name ~= "base" and name ~= MIR then return false end end
-  for name in pairs(changes) do if name ~= "base" and name ~= MIR then return false end end
-  return true
-end
-
 local function equal_plain(left, right)
   if type(left) ~= type(right) then return false end
   if type(left) ~= "table" then return left == right end
@@ -1117,7 +1073,7 @@ end
 
 local function older_default_origin(event, change, active, base_hop, state, current, empty_source, standalone_rails)
   local source_edition = change.old_version == producer_history.published473.f210 and "f210" or "f200"
-  local same_edition = target.id == source_edition and same_family_engine_patch(event)
+  local same_edition = target.id == source_edition and producer_history.same_family_engine_patch(target, active, event.mod_changes)
   if not base_hop and (not same_edition or event.mod_startup_settings_changed ~= false and not empty_source) then
     default_origin_error("older default source requires its qualified Base engine and unchanged settings", event, state, current)
   end
@@ -1231,7 +1187,7 @@ local function published11_empty_origin(event, change, active)
       if type(addition) ~= "table" or addition.old_version ~= nil or addition.new_version ~= version then return nil end
     end
   end
-  if not same_family_engine_patch(event) then return nil end
+  if not producer_history.same_family_engine_patch(target, active, event.mod_changes) then return nil end
   return {kind="published511-empty-default", old_version=change.old_version, new_version=active[MIR]}
 end
 
@@ -1286,7 +1242,7 @@ local function default_origin(event, initializing, state, current, prepared_form
     default_origin_error("default transfer requires unchanged startup settings", event, state, current)
   end
   local change = event.mod_changes[MIR]
-  if change ~= nil and (type(change) ~= "table" or change.new_version ~= active[MIR]) then
+  if change ~= nil and (type(change) ~= "table" or getmetatable(change) ~= nil or change.new_version ~= active[MIR]) then
     default_origin_error("default transfer package-change event is inconsistent", event, state, current)
   end
   local base_change = event.mod_changes.base
@@ -1295,41 +1251,47 @@ local function default_origin(event, initializing, state, current, prepared_form
       .. "Open a copy in 1.1, update MIR there, run /mir-worker-storage-recovery prepare and save it under a new name",
       event, state, current)
   end
-  local base_hop = change and exact_base_hop(event, change.old_version)
+  local base_hop = change and producer_history.exact_base_hop(target, active, event.mod_changes, change.old_version)
+  if state ~= nil then
+    local origin, reason = producer_history.recorded_origin(target, active, event.mod_changes, state, base_hop)
+    if not origin then default_origin_error(reason, event, state, current) end
+    return origin
+  end
   local new_selection = false
   for name, item in pairs(event.mod_changes) do
     -- Refuse malformed event rows below without invoking their metamethods.
     if name ~= MIR and type(item) == "table" and getmetatable(item) == nil and rawget(item, "old_version") == nil then
       new_selection = true
+      break
     end
   end
-  if state == nil and (event.mod_startup_settings_changed == true or new_selection) then
+  if (event.mod_startup_settings_changed == true or new_selection) then
     local empty = published11_empty_origin(event, change, active)
     if empty then return empty end
   end
   -- The settings flag covers every mod. The all-force plan requires
   -- the predecessor's worker levels, queued work and paid progress to be empty.
-  if state == nil and change and event.mod_startup_settings_changed == true
+  if change and event.mod_startup_settings_changed == true
       and (target.id == "f200" and active.base == "2.0.77" or target.id == "f210")
       and change.old_version == producer_history.published473[target.id] then
     return older_default_origin(event, change, active, false, state, current, true)
   end
-  if state == nil and change and change.old_version == "5.0.20003" then
+  if change and change.old_version == "5.0.20003" then
     local empty = published503_sif_removal_origin(event, change, active, current)
     if empty then return empty end
   end
-  if state == nil and change and change.old_version == "3.1.9" then
+  if change and change.old_version == "3.1.9" then
     return published319_empty_origin(event, change, active, current)
   end
-  if state == nil and event.mod_startup_settings_changed ~= false
+  if event.mod_startup_settings_changed ~= false
       and not (base_hop and change.old_version == "4.7.20003") then
     default_origin_error("unrecorded default source requires unchanged startup settings", event, state, current)
   end
-  if state == nil and change and change.old_version == "4.7.20002"
+  if change and change.old_version == "4.7.20002"
       and active["space-exploration"] ~= nil then
     return published472_se_origin(event, change, active, state, current, prepared_formula)
   end
-  if state == nil and change and (change.old_version == producer_history.published473.f200
+  if change and (change.old_version == producer_history.published473.f200
       or change.old_version == producer_history.published473.f210 or change.old_version == "5.0.20001" and new_selection) then
     -- Unchanged addons and current editor history cannot authenticate paid
     -- predecessor work. Reuse the all-force empty-worker preflight.
@@ -1342,47 +1304,9 @@ local function default_origin(event, initializing, state, current, prepared_form
       and unchanged_worker_addon_selection(event, change, active, nil, standalone_rails)
     return older_default_origin(event, change, active, base_hop, state, current, idle_addons, idle_addons and standalone_rails)
   end
-  local engine_patch_valid = same_family_engine_patch(event)
+  local engine_patch_valid = producer_history.same_family_engine_patch(target, active, event.mod_changes)
   if not base_hop and not engine_patch_valid then
     default_origin_error("default transfer requires a supported same-family engine patch", event, state, current)
-  end
-  if state ~= nil then
-    local prepared = state.kind == "prepared" and state.phase == "default"
-    if state.schema ~= 2 or state.kind ~= "route" and not prepared or state.current.kind ~= "default" then
-      default_origin_error("legacy prepared/finite conversion is not a default-owner transfer", event, state, current)
-    end
-    if prepared and base_hop then
-      default_origin_error("prepared default engine hop remains unqualified", event, state, current)
-    end
-    if prepared and (not change or change.old_version ~= producer_history.published511[target.id]) then
-      default_origin_error("prepared default requires its published11 producer package event", event, state, current)
-    end
-    -- This saved fact authenticates the old MIR default. The caller also
-    -- checks the surviving full native contract and every force's work.
-    -- Other mods may change without invalidating those independent facts.
-    for name, item in pairs(event.mod_changes) do
-      if type(name) ~= "string" or name == "" or type(item) ~= "table" or getmetatable(item) ~= nil then
-        default_origin_error("recorded default has an invalid mod-change entry", event, state, current)
-      end
-      local old, new = item.old_version, item.new_version
-      if old ~= nil and (type(old) ~= "string" or old == "")
-          or new ~= nil and (type(new) ~= "string" or new == "")
-          or old == nil and new == nil or new ~= active[name] then
-        default_origin_error("recorded default mod-change entry disagrees with active mods", event, state, current)
-      end
-      if base_hop and name ~= MIR and name ~= "base" and old ~= new then
-        default_origin_error("recorded default engine hop requires the unchanged Base-only selection", event, state, current)
-      end
-    end
-    if change and type(change.old_version) ~= "string" then
-      default_origin_error("recorded default source cannot be a first-install event", event, state, current)
-    end
-    local old = change and change.old_version or active[MIR]
-    if producer_history.decode_version(old) ~= (base_hop and "f200" or target.id)
-        or not producer_history.recorded_default_versions_match(old, active[MIR]) then
-      default_origin_error("recorded default source has an inconsistent producer event", event, state, current)
-    end
-    return {kind=prepared and "prepared-default" or "recorded-default", old_version=old, new_version=active[MIR]}
   end
   for name, item in pairs(event.mod_changes) do
     local plain = type(item) == "table" and getmetatable(item) == nil
@@ -1430,15 +1354,8 @@ local function default_origin(event, initializing, state, current, prepared_form
     end
     return {kind=kind, old_version=change.old_version, new_version=active[MIR]}
   end
-  if not change or not producer_history.known_default_origin(change.old_version, target.id) or not engine_patch_valid then
+  if not change or not engine_patch_valid or not producer_history.known_default_origin(change.old_version, target.id) then
     default_origin_error("unrecorded default source has no qualified MIR5 producer", event, state, current)
-  end
-  for name, version in pairs(active) do
-    -- The unchanged-selection check above covers added, removed and updated
-    -- mods. Unrelated unchanged names do not invalidate surviving native work.
-    if ENGINE_MODS[name] and version ~= active.base then
-      default_origin_error("unrecorded default source requires matching official engine versions", event, state, current)
-    end
   end
   return {kind="unchanged-mir5-default", old_version=change.old_version, new_version=active[MIR]}
 end
@@ -2251,7 +2168,7 @@ function M.plan_default_owner_transfer(event, route, initializing, context)
     if base.old_version ~= base.new_version and not same_family then
       local _, previous_order = producer_history.decode_version(type(mir) == "table" and mir.old_version)
       if type(mir) ~= "table" or mir.new_version ~= script.active_mods[MIR]
-          or not exact_base_hop(event, mir.old_version, true)
+          or not producer_history.exact_base_hop(target, script.active_mods, event.mod_changes, mir.old_version, true)
           or previous_order == nil or previous_order < owned_order then
         recover_error("owned default has an unsupported engine transition")
       end
