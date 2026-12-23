@@ -1950,6 +1950,50 @@ class GeneratorTests(unittest.TestCase):
           end
         ''')
 
+    def test_first_purchasable_price_and_later_growth_are_independent(self):
+        self.lua.execute(r'''
+          local costs = require("research.cost")
+          local defaults = {entry="last-ratio", growth=1.5, increment=0, time=60, enabled=true, max_level=0}
+          local prior = {previous=400, last=600}
+          -- Independently calculated pack samples at levels 9, 13, 18 and
+          -- total for 8..18. Round only the comparison, never the formula.
+          local expected = {
+            {{}, "900*1.5^(L-8)", 1350, 6834, 51899, 153896},
+            {{growth=1.4}, "900*1.4^(L-8)", 1260, 4840, 26033, 88865},
+            {{entry=1200}, "1200*1.5^(L-8)", 1800, 9113, 69198, 205194},
+            {{entry=1200,growth=1.4}, "1200*1.4^(L-8)", 1680, 6454, 34711, 118487},
+          }
+          local function rounded(x) return math.floor(x+.5) end
+          for _, trial in ipairs(expected) do
+            local row = costs.resolve_curve(8, defaults, trial[1], prior)
+            assert(row.formula == trial[2], row.formula)
+            local total = 0
+            for k=0,10 do
+              local price = row.entry*row.growth^k
+              total = total+price
+              if k==1 then assert(rounded(price)==trial[3]) end
+              if k==5 then assert(rounded(price)==trial[4]) end
+              if k==10 then assert(rounded(price)==trial[5]) end
+            end
+            assert(rounded(total)==trial[6])
+          end
+          local chosen = costs.resolve_curve(8, defaults, {entry=1200,increment=100,max_level=10,time=60},
+            prior, {entry="last-ratio",enabled=false,max_level=0})
+          assert(chosen.formula=="(900+100*(L-8))*1.5^(L-8)" and chosen.enabled==false and chosen.max_level==0)
+          assert(chosen.source.entry=="import" and chosen.source.time=="override" and chosen.source.growth=="default")
+          assert(defaults.entry=="last-ratio" and defaults.enabled and prior.previous==400)
+          assert(costs.resolve_curve(4, defaults, {entry="last", growth="last-ratio"},
+            {previous=800, last=500}).formula=="500")
+          assert(costs.resolve_curve(1, defaults, {entry=800, growth=1, increment=50}).formula=="800+50*(L-1)")
+          for _, bad in ipairs({{entry=0},{entry=4294967296},{increment=-1},{growth=0},{growth=math.huge},
+              {time=0},{max_level=7},{max_level=4294967295},{enabled=0},{unknown=true}}) do
+            assert(not pcall(costs.resolve_curve,8,defaults,bad,prior))
+          end
+          assert(not pcall(costs.resolve_curve,8,defaults,{},nil))
+          assert(not pcall(costs.resolve_curve,8,defaults,{}, {previous=0,last=600}))
+          assert(not pcall(costs.resolve_curve,8,defaults,{}, {previous=1,last=1000000}))
+        ''')
+
     def test_cost_variants_and_nonfinite(self):
         self.lua.execute('''
           assert(productivity.cost(100, 0, 1) == "100")
