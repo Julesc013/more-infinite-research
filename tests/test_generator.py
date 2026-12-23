@@ -2692,6 +2692,62 @@ class GeneratorTests(unittest.TestCase):
             "successful publication retained a rejection or changed write count")
         ''')
 
+    def test_generator_preflight_is_reusable_and_install_remains_single_write(self):
+        self.lua.execute('''
+          local row, environment = build(), world()
+          local original_effect = row.effects[1]
+          local checked = generator.preflight({row}, environment)
+          assert(checked[1] == row and row.effects[1] == original_effect,
+            "preflight changed the authored construction row")
+          assert(environment.writes == 0, "reusable preflight published a prototype")
+          local published = generator.install(checked, environment)
+          assert(published[1] == row and environment.writes == 1,
+            "publication did not use the checked authored row exactly once")
+
+          local duplicate, facts = world(), {}
+          duplicate.raw.technology[row.name] = {name=row.name}
+          local ok = pcall(generator.preflight, {build()}, duplicate, facts)
+          assert(not ok and facts.reason == "duplicate_identity" and duplicate.writes == 0,
+            "shared preflight lost duplicate identity protection")
+        ''')
+
+    def test_productivity_binding_creates_detached_effects_without_recipe_projection(self):
+        self.lua.execute('''
+          local values = {effect_percent=10, base_cost=8000, linear_increment=0,
+            growth_factor=2, research_time=60, enabled=true}
+          local binding = {icon="__provider__/gear.png", recipes={"first-gear", "second-gear"}}
+          local row = productivity.gears(values, binding)
+          assert(#row.effects == 2 and row.effects[1].recipe == "first-gear"
+            and row.effects[2].recipe == "second-gear" and row.effects[1].change == .1)
+          row.effects[1].recipe, row.effects[2].change = "mutated", 9
+          assert(binding.recipes[1] == "first-gear" and binding.recipes[2] == "second-gear",
+            "provider binding was retained by generated effects")
+          assert(productivity.gears(values).effects[1].recipe == "iron-gear-wheel",
+            "default gear declaration changed while constructing provider effects")
+        ''')
+
+    def test_ordinary_and_continuation_constructors_share_the_native_shape_builder(self):
+        self.lua.execute('''
+          local values, selection = config.resolve(defaults()), modern_catalogue.select({})
+          local ordinary, continuation = selection.definitions[1], selection.continuations[1]
+          local original, calls = generator.construct_native_technology, {}
+          generator.construct_native_technology = function(name, body)
+            calls[#calls + 1] = {name=name, body=body}
+            return original(name, body)
+          end
+          local first = modern.technology(ordinary, values)
+          local second = modern.continuation(continuation, values)
+          generator.construct_native_technology = original
+          assert(#calls == 2 and calls[1].name == first.name and calls[2].name == second.name,
+            "built-in constructors bypassed the shared native technology builder")
+          assert(calls[1].body == first and calls[2].body == second and first ~= second)
+          local finite = original("companion-level-2", {max_level=3, disabled=true})
+          assert(finite.max_level == 3 and finite.enabled == false and finite.disabled == nil)
+          assert(first.type == "technology" and first.max_level == "infinite" and first.upgrade
+            and second.type == "technology" and second.max_level == "infinite" and second.upgrade
+            and second.hidden == false, "shared builder changed the distinct built-in contracts")
+        ''')
+
     def test_all_family_failures_precede_first_write(self):
         self.lua.execute('''
           local a, b = build(), build(); b.name = "second-1"; b.effects[1].recipe = "missing"
