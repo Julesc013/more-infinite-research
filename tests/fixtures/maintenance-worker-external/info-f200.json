@@ -1,0 +1,9 @@
+{
+  "name": "mir-fixture-maintenance-worker-external",
+  "version": "0.2.0",
+  "title": "MIR paid external worker storage witness",
+  "author": "MIR maintainers",
+  "factorio_version": "2.0",
+  "description": "Private fixture for ordinary lab work on an external infinite worker storage level four.",
+  "dependencies": ["base >= 2.0.77", "(?) more-infinite-research"]
+}
