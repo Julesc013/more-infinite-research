@@ -5589,6 +5589,63 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   end
                   assert(ok,plan)
                   assert(plan.record.producer.kind=="published473-prepared-space-age")
+                  local continuation,adoption
+                  if checkpoint_case=="paid" or checkpoint_case=="next engine patch" then
+                    continuation=require("runtime.native_continuation_history")
+                    continuation.set_established_worker_bridge(function(observed)
+                      assert(observed==event)
+                      return "published473-f210"
+                    end)
+                    local function research_speed(level, maximum)
+                      local id="research-speed-"..level
+                      prototypes.technology[id]={name=id,level=level,max_level=maximum,
+                        research_unit_count=500,research_unit_energy=1800,
+                        research_unit_ingredients={{name="automation-science-pack",amount=1}},
+                        effects={{type="laboratory-speed",modifier=.1}},prerequisites={}}
+                      return prototypes.technology[id]
+                    end
+                    research_speed(6,6)
+                    research_speed(7,4294967295).prerequisites={{name="research-speed-6"}}
+                    local routes={["research-speed"]={technology="research-speed-7",level=7,owned=true,
+                      predecessor="research-speed-6",finite={{name="research-speed-6",max_level=6}}}}
+                    local creators={["research-speed-6"]="base",["research-speed-7"]=mir}
+                    local deferred=continuation.preflight(event,routes,creators,true)
+                    assert(deferred.kind=="deferred-worker-bridge" and deferred.bridge=="published473-f210")
+                    local function reject(mutator, bridge)
+                      local opponent={kind=plan.kind,from_preparation_mod=plan.from_preparation_mod,
+                        checkpoint=copy(plan.checkpoint),record={producer=copy(plan.record.producer)}}
+                      mutator(opponent)
+                      local accepted,reason=pcall(continuation.authorize_deferred,bridge or deferred,opponent,true)
+                      assert(not accepted and tostring(reason):find("published 4.7 worker bridge",1,true),tostring(reason))
+                      assert(writes==0 and same(before,all_frames()) and next(storage)==nil)
+                    end
+                    reject(function(opponent) opponent.record.producer.kind="f110-prepared-default" end)
+                    reject(function(opponent) opponent.kind="published517-se-paid-bridge" end)
+                    reject(function(opponent) opponent.checkpoint=nil end)
+                    reject(function(opponent) opponent.from_preparation_mod=false end)
+                    reject(function(opponent) opponent.checkpoint.purpose="addon-change" end)
+                    reject(function(opponent) opponent.checkpoint.mir="4.7.20003" end)
+                    reject(function(opponent) opponent.record.producer.old_version="4.7.20003" end)
+                    reject(function(opponent) opponent.record.producer.new_version="5.0.21059" end)
+                    local foreign=copy(deferred)
+                    foreign.bridge="published473-f200"
+                    reject(function() end,foreign)
+                    local provider="external-worker-provider"
+                    local foreign_event=copy(event)
+                    foreign_event.mod_changes[provider]={new_version="1.0"}
+                    script.active_mods[provider]="1.0"
+                    local external=history.generic_external({technology=CANONICAL,owned=false,level=4,
+                      finite={{name="worker-robots-storage-1",max_level=1},{name="worker-robots-storage-2",max_level=2},
+                        {name="worker-robots-storage-3",max_level=3}}},{[CANONICAL]=provider})
+                    local outcome=require("runtime.migration_outcome")
+                    local held=outcome.read(history.default_owner_preflight,foreign_event,nil,true,nil,external)
+                    assert(outcome.is_deferred(held)
+                      and held.message:find("worker engine checkpoint requires the ordinary worker owner",1,true))
+                    assert(writes==0 and same(before,all_frames()) and next(storage)==nil)
+                    script.active_mods[provider]=nil
+                    adoption=continuation.authorize_deferred(deferred,plan,true)
+                    assert(adoption.kind=="adopt" and writes==0 and same(before,all_frames()) and next(storage)==nil)
+                  end
                   if checkpoint_case=="later force mutation" then
                     after_first_level_write(player.technologies[ORDINARY],function()
                       saved.forces[detached.index].saved_progress=.71
@@ -5599,6 +5656,13 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                     return
                   end
                   assert(history.default_owner_apply(plan))
+                  if adoption then
+                    assert(storage[continuation.key]==nil)
+                    continuation.apply(adoption)
+                    local recorded=storage[continuation.key]
+                    assert(recorded.kind=="current" and recorded.snapshot.routes["research-speed"].level==7)
+                    assert(recorded.historical_unknown==nil and recorded.retained_history==nil)
+                  end
                   for _,force in pairs(game.forces) do
                     local after,old=frame(force),before[force.index]
                     local expected_queue={}
