@@ -63,6 +63,8 @@ Treat this as an ordinary 5.0 patch. Start with the independently useful worker 
 
 ### Smallest native proof
 
+The [2.1.23 fresh maps](../progress.md#fresh-map-controls) now isolate the published failure with a synthetic external level 4. Both controls created maps. The combined launch produced the reported stack even with no previous save. Retain the launch error text alongside the mod list and log. In this run the trace appeared only on standard output. The exact 2.1.28 installation, other setting position and invested saves remain open.
+
 On 2.1.28 create a minimal provider with an ordinary infinite level 4 after Base 1–3. Protect a provider-only save with real paid work before adding MIR. The broken combination cannot be relied on to create its own predecessor. Compare no MIR, published 5.0.21064 and the candidate on separate copies, with fresh starts and an independent Base plus MIR control. Repeat the affected path on 2.0.77, and cover Space Age and the two setting positions. Preserve the early refusal log. Capture first tick, callbacks, actual robot cargo, levels, lab bill and completion exactly once, partial and parked progress, ordered repeated and unrelated queue entries, cap ownership, other-force state, resave and two independent cold loads. Exercise a joining client after restart.
 
 Separately upgrade a working 5.0.64 save. Check addition, removal, replacement, return, cancellation, reset and merge with both invested and empty histories. Verify that uncertainty holds only the affected work and leaves other gameplay usable. Use the existing prepared path when Factorio can discard prior terms before a writable callback. Direct load without earned rights is insufficient evidence. The available WorkerRobotCargoSizeResearch 1.0.0 archive always supplies a finite fourth level, even with its infinite option. Use it as an opposing case.
@@ -128,6 +130,53 @@ The strongest lead is a **changed productivity flag on an existing recipe**. In 
 **Repair rule.** Report the profile, family, recipe and failed field with expected and observed values. Compare effective values only where the engine gives equivalent semantics. Separate recipe module permission from the utility of a technology reward. Admit supported variants only after checking the actual bonus. Keep unaffected valid effects and foreign state. For an unsafe optional route, omit only the unearned contribution and provide a reason if the remaining technology is valid. Preserve paid identities and effects by a tested rule before changing existing worlds. Verify actual crafting, earned levels, reload and the existing [Galore carbon and sulfur credit case](../../tests/test_native_credits.py) independently.
 
 **Bounded audit.** Compare the pure Angel flag check with [combined Angel's result checks](../../source/compatibility/modern_catalogue/bob_angel_f210.lua), [BobTech's owner checks](../../source/compatibility/bob_tech_materials.lua) and [Bob Plates' effective field handling](../../source/compatibility/bob_plates_materials.lua). Include order-only pack or prerequisite changes, hidden or disabled routes, changed quantities, missing owners, duplicate effects and exhausted caps. Preserve a strict error for ambiguous ownership, invalid required references, inconsistent transport or an unsafe partial write. Use [scoped deferral](../../spec/runtime.md#lifecycle-and-ownership) only at an admitted read boundary. No blanket error handler, global productivity override or silent loss of a saved identity.
+
+## Further research failures
+
+The [13 direct engine observations](../progress.md#research-admission-audit-on-28-december) use the published packages. Twelve completed. The thirteenth isolates a startup refusal. The companion [host diagnostic](../../tests/probe_research_admission.py) exercises the same decisions on both development lines. Check the following cases separately before selecting the patch. None identifies the unknown mod selection in either player report.
+
+### A second startup refusal
+
+On Base 2.1.23, add a finite copy of braking force 7 with its predecessor set to 7. Factorio completes a prototype dump with either `braking-force-8` or `braking-force-08`. With MIR 5.0.21064 the former gains MIR9. The latter stops in [number collection](../../source/compatibility/native_continuation_chain.lua#L44-L65), before [family admission](../../source/compatibility/modern_catalogue.lua#L1311). On the Py HighTech host capture the same refusal pre-empts the optional policy. This controlled provider has no known player occurrence.
+
+**5.0 decision before freeze.** [Fresh map creation](../progress.md#fresh-map-controls) confirmed that each provider works alone and only the padded spelling fails with MIR. Treat this as a second load blocker for scope review. Read back the actual level and prerequisite from the provider-only map. Test the other selected prefixes where the same reader applies, including a genuine occupied-level conflict. Retain the exact foreign name. Never trim it and write an invented predecessor or silently create another level 8. Where the binding permits withholding, carry the conflict to its family and explain the omission. Keep required references and ambiguous paid ownership strict. This failure precedes worker control import and needs its own test.
+
+### Two owners of the same bonus
+
+The [documented lab](../../README.md#L233) and [battery](../../README.md#L245) exceptions have [specific historical predicates](https://github.com/Julesc013/more-infinite-research/blob/v4.7.3/source/prototypes/streams/direct-effects.lua#L94-L112). In three real provider selections, both the provider and MIR technologies are enabled, visible and infinite in the final prototypes.
+
+| Provider | Foreign research | Additional MIR offer |
+| --- | --- | --- |
+| Research Productivity 1.1.3 on 2.0.77 and 1.1.4 on 2.1.23 | `laboratory-productivity-4`, +10% per level | `recipe-prod-research_lab_productivity-1`, +10% |
+| Better Bot Battery 2 1.2.0 on 2.0.77 | `worker-robots-battery-6`, +70% per level | `recipe-prod-research_robot_battery-1`, +10% |
+
+With Base alone, MIR supplies both offers as intended. Space Age exposes the opposite risk. [Selection](../../source/compatibility/modern_catalogue/space_age.lua#L4-L11) omits MIR lab productivity by DLC. [Availability](../../source/presentation/availability.lua#L217-L266) separately recognises a single +10% effect. In the host model a finite, hidden or disabled owner still gives the native-owner explanation. A missing owner or +5% effect leaves no explanation. These are distinct questions about ownership, current access and useful future levels.
+
+**5.0 repair.** Restore bounded checks on the named technologies, actual effects and infinite tail. Distinguish a deliberately disabled foreign owner from absence. Preserve previously published MIR identities while testing provider addition, removal and return with MIR-only, foreign-only and mixed paid histories. Check earned values, both next prices, partial and queued work, caps, reset and two cold loads. Do not delete one chain to correct the offer before accounting for both. The dumps do not measure stacking or actual lab or battery performance.
+
+### Enabled oil research with only hidden targets
+
+Four profile and research combinations expose a level-one cost of 8,000 and a +10% effect per level. All target recipes are hidden, disabled at start and lack an enabled visible direct unlock. No fixed-recipe machine was found for those targets. [Factorio hides these recipes from selection lists](https://lua-api.factorio.com/latest/prototypes/RecipePrototype.html#hidden). Scripted access and actual factory output remain open.
+
+| 2.1.23 selection | Oil processing | Oil cracking |
+| --- | --- | --- |
+| Base control | Three visible recipes | Two visible recipes |
+| Angel Base | Three hidden recipes | Two hidden recipes |
+| Angel Space Age | Visible simple coal liquefaction | Two hidden recipes |
+| Bob and Angel Base | Three hidden recipes | Disabled holder |
+| Bob and Angel Space Age | Visible simple coal liquefaction | Disabled holder |
+
+[Base definitions](../../source/compatibility/modern_catalogue/base.lua#L928-L995) already contain effects. [Collecting additional matches](../../source/research/product_target_extension.lua#L399-L451) can leave those original effects intact even when the collector filters hidden recipes. The [combined override](../../source/compatibility/modern_catalogue/bob_angel_f210.lua#L207) already treats cracking differently. A test of the collector alone misses the final offer.
+
+**5.0 repair.** Prioritise these offers alongside tin and zinc. Compare the visible Angel refining and steam-cracking routes with their actual outputs, coproducts, unlocks and existing rewards. Measure ordinary production before and after lab payment. Keep useful mixed families such as Base Angel plastic and the Space Age simple-coal route separate from wholly unavailable families. Preserve existing oil credits and queues. Explain any safely withheld future work. Do not redirect historical payments to an economically different recipe by name.
+
+### Missing settings outcomes beyond materials
+
+Base 2.0.77 and 2.1.23 each expose seven armour component and seven breeding fields with enabled defaults and no corresponding MIR technology. The [historical fields](../../source/research/historical_settings.lua#L296-L304) outlive [profile eligibility](../../source/compatibility/bob_warfare_profile.lua#L7-L18). In pure Angel Base and Space Age, flipping armour changes no technology and returns no Availability reason. In both combined profiles the same switch changes only the armour component technology. Angel breeding is present.
+
+**5.0 repair.** Check known absence at settings time and explain unresolved final eligibility in the Library. Preserve keys and saved values. Include plain Base and the useful provider cases in the same outcome tests as the twenty material families.
+
+**5.1 acceptance.** WP-06 should keep the observed identity separate from its numeric level. WP-07 should use one named owner decision and verify the complete emitted reward vector, including pre-existing effects. WP-08/09 should consume that outcome for API and Library views, separating ownership from availability on a particular force. Require these examples and their working controls in the [simplification experiments](mir5-completion-plan.md#simplification-experiments). Keep the checks local to the selected declarations and the existing bounded collection pass.
 
 ## Two-machine qualification and release
 

@@ -12,6 +12,7 @@ import sys
 
 import test_angel_f210_pipeline as angel
 import test_bob_angel_f210_pipeline as combined
+import test_py_f210_pipeline as py
 import test_worker_storage_continuation as worker
 from generator_world import native_chain_rows
 
@@ -80,6 +81,20 @@ def worker_imports():
                        error=None if ok else message.splitlines()[0])
 
 
+def availability(lua):
+    # Keep order and duplicate explanations. The native force is only a model.
+    rows = lua.execute('''
+        local force = {technologies=setmetatable({}, {__index=function(_, name)
+            local p = data.raw.technology[name]
+            if p then return {valid=true, prototype=p, enabled=p.enabled~=false,
+                              visible=p.hidden~=true, level=p.level or 1} end
+        end})}
+        return require("presentation.availability").rows(
+            mods, require("platform.target"), force, nil, require("runtime.configuration").streams)
+    ''')
+    return [(rows[i].family, rows[i].reason) for i in range(1, len(rows) + 1)]
+
+
 def material_switches():
     case = combined.BobAngelF210PipelineTests()
     case.setUpClass()
@@ -88,22 +103,84 @@ def material_switches():
     for profile in ("base", "space_age"):
         lua = case.stage(profile, startup=enabled)
         baseline, settings = case._rows(lua), case._setting_rows(lua)
-        reasons = lua.execute('''
-            local by_family = {}
-            local force = {technologies=data.raw.technology}
-            local streams = require("runtime.configuration").streams
-            local availability = require("presentation.availability")
-            for _,row in ipairs(availability.rows(mods,require("platform.target"),force,nil,streams)) do
-                by_family[row.family] = row.reason
-            end
-            return by_family
-        ''')
+        reasons = availability(lua)
         for family in families:
             fields = [settings[prefix + family] for prefix in combined.MATERIAL_SETTING_PREFIXES]
             other = case._rows(case.stage(profile, startup={**enabled, "ips-enable-" + family: False}))
+            matches = [reason for key, reason in reasons if key == family]
             yield dict(profile=profile, family=family, visible=sum(not row.get("hidden") for row in fields),
-                       reason=reasons[family], changed=sorted(name for name in baseline.keys() | other.keys()
-                                                              if baseline.get(name) != other.get(name)))
+                       reason=matches[-1] if matches else None, reasons=matches,
+                       changed=sorted(name for name in baseline.keys() | other.keys()
+                                      if baseline.get(name) != other.get(name)))
+
+
+def research_offers():
+    family = "research_armor_components"
+    key = "ips-enable-" + family
+    for suite, case in (("angel", angel.AngelF210PipelineTests()),
+                        ("bob-angel", combined.BobAngelF210PipelineTests())):
+        case.setUpClass()
+        for profile in ("base", "space_age"):
+            lua = case.stage(profile, {key: True})
+            other = case.stage(profile, {key: False})
+            before = angel._plain(lua.globals().data.raw.technology)
+            after = angel._plain(other.globals().data.raw.technology)
+            settings = lua.globals().setting_rows if suite == "angel" else lua.globals().settings_rows
+            yield dict(suite=suite, profile=profile, family=family,
+                       visible=sum(not settings[prefix + family].hidden for prefix in combined.MATERIAL_SETTING_PREFIXES),
+                       changed=sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k)),
+                       reasons=[r for f, r in availability(lua) if f == family])
+            for process in ("oil_cracking", "oil_processing"):
+                name = "recipe-prod-research_" + process + "_productivity-1"
+                row = before.get(name)
+                targets = []
+                for effect in (row or {}).get("effects", []):
+                    if effect["type"] == "change-recipe-productivity":
+                        recipe = lua.globals().data.raw.recipe[effect["recipe"]]
+                        targets.append(dict(recipe=effect["recipe"], change=effect["change"],
+                                            hidden=None if recipe is None else recipe.hidden is True,
+                                            enabled_at_start=None if recipe is None else recipe.enabled is not False))
+                yield dict(suite=suite, profile=profile, technology=name, present=row is not None,
+                           offered=bool(row and row.get("enabled", True) and not row.get("hidden")), targets=targets)
+
+
+def lab_visibility():
+    case = angel.AngelF210PipelineTests()
+    case.setUpClass()
+    for change in ("stock", "finite", "disabled", "hidden", "half", "absent"):
+        raw = deepcopy(case.context["cases"]["space_age"]["raw"])
+        owner = raw["technology"]["research-productivity"]
+        if change == "absent":
+            del raw["technology"]["research-productivity"]
+        elif change == "finite":
+            owner["max_level"] = 1
+        elif change == "hidden":
+            owner["hidden"] = True
+        elif change == "disabled":
+            owner["enabled"] = False
+        elif change == "half":
+            owner["effects"][0]["modifier"] = .05
+        lua = case.stage("space_age", raw_override=raw)
+        yield dict(change=change, mir_present="recipe-prod-research_lab_productivity-1" in lua.globals().data.raw.technology,
+                   reasons=[r for f, r in availability(lua) if f == "research_lab_productivity"])
+
+
+def braking_names():
+    case = py.PyF210PipelineTests()
+    case.setUpClass()
+    for name in (None, "braking-force-8", "braking-force-08"):
+        def extend(raw):
+            if name:
+                rows = raw["technology"]
+                rows[name] = dict(deepcopy(rows["braking-force-7"]), name=name, prerequisites=["braking-force-7"])
+
+        try:
+            lua = case.stage("q001", mutate=extend)
+        except LuaError as exc:
+            yield dict(provider=name, error=str(exc).splitlines()[0])
+        else:
+            yield dict(provider=name, publications=lua.globals().publications,
+                       added=sorted(k for k in lua.globals().emitted.technology if k.startswith("braking-force-")))
 
 
 def angel_routes():
@@ -112,7 +189,8 @@ def angel_routes():
     fish = "angels-liquid-fish-oil-refining"
     for profile in ("base", "space_age"):
         for change in ("unchanged", "missing", "enabled", "allow", "deny", "no results", "amount",
-                       "hidden", "zero probability", "fully ignored", "mineral only", "both allowed"):
+                       "hidden", "zero probability", "zero independent probability", "fully ignored",
+                       "stats alias", "explicit override", "mineral only", "both allowed"):
             raw = deepcopy(case.context["cases"][profile]["raw"])
             recipe = raw["recipe"][fish]
             result = next(row for row in recipe["results"] if row["name"] == "lubricant")
@@ -128,6 +206,12 @@ def angel_routes():
                 result["amount"] += 1
             elif change == "zero probability":
                 result["probability"] = 0
+            elif change == "zero independent probability":
+                result["independent_probability"] = 0
+            elif change in ("stats alias", "explicit override"):
+                result["ignored_by_stats"] = result["amount"]
+                if change == "explicit override":
+                    result["ignored_by_productivity"] = 0
             elif change == "fully ignored":
                 result["ignored_by_productivity"] = result["amount"]
             if change in ("mineral only", "both allowed"):
@@ -145,7 +229,8 @@ def angel_routes():
 
 
 if __name__ == "__main__":
-    probes = {"worker": worker_imports, "materials": material_switches, "angel": angel_routes}
+    probes = {"worker": worker_imports, "materials": material_switches, "angel": angel_routes,
+              "offers": research_offers, "lab": lab_visibility, "braking": braking_names}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lua-runtime-dir", type=Path, required=True)
     parser.add_argument("case", choices=probes)
@@ -153,6 +238,6 @@ if __name__ == "__main__":
     sys.path.insert(0, str(args.lua_runtime_dir.resolve(strict=True)))
     from lupa.lua52 import LuaError, LuaRuntime
 
-    worker.LuaRuntime = combined.LuaRuntime = angel.LuaRuntime = LuaRuntime
+    worker.LuaRuntime = combined.LuaRuntime = angel.LuaRuntime = py.LuaRuntime = LuaRuntime
     for observation in probes[args.case]():
         print(json.dumps(observation, sort_keys=True))

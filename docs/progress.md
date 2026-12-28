@@ -14,6 +14,65 @@ source_of_truth_for:
 
 # MIR 5 release progress
 
+## Research admission audit on 28 December
+
+**One additional startup failure and four groups of research findings.** The [assessment and decisions](implementation/mir5065-maintenance.md#further-research-failures) distinguish native data-stage results from host experiments. No player release, save, client, timing or physical reward verdict follows. The worker report and its provider remain separate.
+
+### Published prototype observations
+
+Black Glass ran [the governed prototype capture](../tools/Invoke-PrototypeCapture.ps1) at `64258c2dd0211c62e6a4f2480ccf7d677ecea9f5` on the standalone Windows engines with defaults and the active-mods observer 0.1.0. The player tree was `b6484394ed14fc21af86876c0cd050fd921e64a5`. The package and executable hashes below bind the runs. Each selection used the existing direct library, an isolated English configuration, a fresh output directory and `--dump-data`. Only the two fixture controls named below omitted MIR.
+
+| Engine | Executable SHA-256 | Published ZIP and SHA-256 |
+| --- | --- | --- |
+| 2.0.77 | `D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B` | 5.0.20064 `28E7D937D6DEEDB23794736AD813A246FC6805C01F4361DC0D22498E30A3EABD` |
+| 2.1.23 | `8DC3979B88784C111D51EC942F04345554635A1B93B7BD7CF536A1E7E903DB38` | 5.0.21064 `1ED308D6D5A24D6F5DFCD492C610B4C9050B8C3CE757F7F94F921305D8DA3E7D` |
+
+| Selections | Result |
+| --- | --- |
+| Two Base controls | The lab and battery MIR technologies are present. Fourteen armour and breeding settings are visible with no matching public row. |
+| Three single-provider additions | Research_Productivity 1.1.3 on 2.0.77 and 1.1.4 on 2.1.23 each coexist with MIR's infinite lab bonus. On 2.0.77 better-bot-battery2 1.2.0 coexists with MIR's infinite battery bonus. |
+| Four Angel and Bob/Angel selections | Used the archives and selections of the [Angel](../tests/profiles/angel-full-base-f210-2123.json) and [combined](../tests/profiles/bob-angel-full-base-f210-2123.json) Base and Space Age profiles with the standalone engine hash above. The combined profiles exposed 140 material fields and emitted one family on Base and zero on Space Age. Across the four profiles, four enabled infinite oil offers targeted only hidden recipes. |
+| Four finite braking controls | On 2.1.23 a small fixture copied `braking-force-7` at data-updates, set the copy's sole prerequisite to the original, and set its name to `braking-force-8` or `braking-force-08`. Both controls without MIR completed. With MIR the former added `braking-force-9`. The latter exited 1 at `modern_catalogue.lua:1311` with `invalid numbered identity braking-force-08`. The final active-mods log confirms the adverse selection. No Py package was in these four native runs. |
+
+The local archive `build/qualification/mir565-research-admission-r01.zip` has SHA-256 `E9A4A0AE5A64015D62CEB2E1C37CB029346842F133FDC50BAF4892E02F0B57EA`. It retains the 13 profiles, both small fixtures, exact selected archive hashes, settings dumps, logs, controller results and 12 completed prototype dumps. All 13 observer lists matched the intended selection. The failed run retains its original process refusal and log. Both direct libraries restored their original control files or absence. No dependency payloads were copied, linked or unpacked.
+
+All 131 files matched the retained archive on independent SHA-256 readback. Removing the verified scratch recovered 302,882,816 bytes on D, from 260,493,058,048 to 260,795,940,864 free. The retained archive uses 14,016,229 bytes. No native output was created on Gunmetal.
+
+### Fresh map controls
+
+A separate [native fixture](../tools/Invoke-NativeFixture.ps1) batch at `a7077faa34a78a77b993f4d81a5eee7ab6218a11` used `-CreateOnly` on the same standalone 2.1.23 executable, default settings and observer. The selected MIR package was the same published 5.0.21064 ZIP. All seven launches used new isolated destinations. No player save or existing force was loaded.
+
+| Selection | Native map result |
+| --- | --- |
+| Base with MIR, no competing provider | Created a save and loaded MIR control. |
+| External worker level 4 alone | Created a save. The fixture copied Base `worker-robots-storage-3` in data-updates, named it `worker-robots-storage-4`, required level 3, set an infinite maximum and replaced the fixed count with `1000*2^(L-4)`. Fixture SHA-256 `A6E367B840F1A504524F06E7E6B72F1F2298E9783CFDE289B4B89A43B2D5D90E`. |
+| Same worker provider with MIR | Exited 1 during control import. Standard output records `worker_robot_storage.lua:55`, `invalid generic external worker continuation`, `bootstrap.lua:91` and `control.lua:4`. The game log shows the selection but omits the traceback. Preserve the actual error window or process output as well as the failed-launch log. |
+| Each braking fixture alone, then each with MIR | Both providers alone and canonical 8 with MIR created saves. Padded 08 with MIR exited 1 in data-final-fixes at `modern_catalogue.lua:1311`. The fixture archives matched the prototype observations byte for byte. |
+
+The local archive `build/qualification/mir565-research-maps-r01.zip` has SHA-256 `6BADDCE35A8770D4E53B51104601E08CDAFE70EB1B962C09D1134FB4A32EF702`. Its 77 files retain the exact execution inputs for the two experiments, including the same braking fixtures needed for the comparison, observer projection, profiles, five saves, both adverse outputs and restoration receipts. Verified all active selections and restored controls, all retained file hashes and the CRCs and hashes of all five archived saves. Retiring scratch recovered 4,169,728 bytes on D, from 260,784,246,784 to 260,788,416,512 free. The archive uses 3,602,167 bytes.
+
+This reproduces the worker stack without historical data and demonstrates an independent braking startup failure. The synthetic providers do not identify a player's mod. No current-engine, payment, earned effect, reload, upgrade or repair result is implied.
+
+### Cross-branch observations
+
+The six selected Angel, Bob and Angel, Bob Plates, BobTech, Py and product-target host controls passed on the unchanged player code. After inspecting the host plan, use the [opt-in diagnostic](../tests/probe_research_admission.py) with the pinned Lupa 2.6 Lua 5.2 runtime. The original [intake observations](#maintenance-investigation-on-28-december) retain their original case counts.
+
+```powershell
+foreach ($case in 'offers','lab','braking','angel') {
+    python -B tests/probe_research_admission.py --lua-runtime-dir $lua $case
+}
+```
+
+The 12 offer, 6 lab, 3 braking and 30 Angel observations matched exactly between the published 5.0.21064 Lua and the same modules with changes from `a65a3f42ed86c975983281d7f1496f621644f0b8` loaded in memory. That minor player tree remains `35882aad41ab0c2f0ad6247a5ce164c912bde8c7`. The intervening planning updates changed neither player tree. The lab experiment uses synthetic Space Age deviations. The braking probe uses the captured Py HighTech world. The Angel probe now distinguishes the 2.1 independent probability, the older probability field, the stats alias and an explicit productivity override. Rejections are observations, never success criteria.
+
+Separately, an independent host replay executed the lab and battery provider technology declarations from the actual three local archives on both lines. Both offers survived. With no provider, a finite tail or a changed effect, the MIR offer also remained. Disabling MIR left the provider intact. The native observations above establish the published default cases. The minor and altered cases remain host-only.
+
+### Gunmetal follow-up
+
+The coordinator verified the saved SSH host identity and governed Linux account. The 2.1.28 headless executable and [retained upgrade archive](implementation/mir5064-maintenance.md#factorio-2128-upgrades) match their recorded SHA-256 values. All 204 archive entries passed CRC checks. All 32 selected 2.1 Angel and combined dependency or observer ZIPs and the three direct provider archives matched Black Glass. The exact Galore pair was absent from the inspected 2.1 libraries.
+
+The dispatcher path and timer were waiting. No Factorio process, pending pointer, active profile journal or held native-heavy lock was observed at the checks. The last dispatcher terminal visible to this account was an older 5.0.58 job. Reconcile current ownership again under the [two-machine procedure](development.md#two-machine-start-and-recovery) before scheduling. Free space observed was 4,361,383,936 bytes on the home filesystem and 250,326,810,624 on the data volume. Budget both separately and check the governing reserves. The data volume cannot cover a home-volume shortfall. No remote job was submitted.
+
 ## Branch and diagnostic review on 28 December
 
 **Planning evidence only.** Public [5.0.64](#published-5064-maintenance-release) remains the comparison. The [maintenance investigation](#maintenance-investigation-on-28-december) and [execution plan](implementation/mir5065-maintenance.md#two-machine-qualification-and-release) are separate from release acceptance. The minor continues on [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313). No player change, native execution or package verdict follows from this review.

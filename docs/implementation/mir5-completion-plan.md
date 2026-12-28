@@ -126,6 +126,8 @@ Count declaration visits, queue reads and widget updates for the same fixed inpu
 
 ### Simplification experiments
 
+Use the [additional research cases](mir5065-maintenance.md#further-research-failures) as independent tests of WP-06 through WP-09. Preserve the exact foreign spelling and the numeric level separately, resolve the direct bonus owner once, and check the final research offer after both authored and collected effects are present. A provider switch must protect previously paid work on either chain. Confirm each affected visible setting and each Library explanation in the actual profile. Keep the [published data-stage evidence](../progress.md#research-admission-audit-on-28-december) distinct from native payment, gameplay and save comparisons.
+
 **Decision on 28 December.** Optimise for the work needed to add and maintain the next research family, including a real save upgrade. The first minor checkpoint remains a starting point. These comparisons describe experiments under the existing work packages. Keep 5.0 repairs independent and bring their regression cases forward. See [measured baselines](../progress.md#branch-and-diagnostic-review-on-28-december) and the [three maintenance incidents](mir5065-maintenance.md).
 
 #### Can Factorio own the ordinary case?
