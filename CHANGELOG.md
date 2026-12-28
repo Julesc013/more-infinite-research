@@ -13,6 +13,7 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 ### Bugfixes
 
 - Factorio 2.0 and 2.1 open worlds with valid early infinite worker robot cargo research supplied by another mod.
+- Preserve paid MIR worker cargo research, queues and earned bonuses during a verified level-four provider change.
 - Restore paid cargo research when upgrading a supported prepared MIR 4.7.21003 Space Age save on Factorio 2.1.
 - Continue modern train braking research from a compatible finite level named braking-force-08.
 - Keep a prepared worker cargo upgrade on hold if a different research owner is active.

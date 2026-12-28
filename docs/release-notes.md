@@ -5,7 +5,7 @@ applies_to: "MIR 5.0.65 GitHub release"
 audience: player
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-28
+last_reviewed: 2026-12-29
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -17,6 +17,7 @@ MIR 5.0.65 fixes world-load failures involving worker robot cargo and train brak
 ## Changes since 5.0.64
 
 - Worlds can open when another mod supplies a valid infinite continuation from levels 1 through 4. That mod keeps control of its research.
+- MIR can retain paid cargo research and its queue when a new mod supplies infinite cargo level 4. The upgrade report shows when competing research is on hold and when MIR's cargo controls resume.
 - The prepared MIR 4.7.21003 Space Age upgrade preserves paid worker cargo research and the following queue.
 - A compatible finite braking level named `braking-force-08` can lead to MIR’s level 9. The provider keeps its level 8.
 - If a prepared worker cargo upgrade opens with an unexpected research owner, MIR holds the transfer. The Research Library reports the hold.
