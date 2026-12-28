@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: how-to
 owner: mir-maintainers
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-28
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -537,9 +537,9 @@ GitHub's `prerelease` flag is the maturity decision. Select and review it explic
 
 ### Daily release cadence
 
-At the daily 18:00 Australia/Sydney review, identify the next deciding check and any eligible maintenance release. An urgent qualified fix may ship earlier. For [MIR 5.1.0](roadmap.md#compatible-5x-evolution), this is a progress checkpoint only until the complete stable verdict passes. The general GitHub prerelease procedure does not apply to the first public 5.1 release.
+At the daily 18:00 Australia/Sydney review, identify the next deciding check and any eligible maintenance release. An urgent qualified fix may ship earlier. For [5.1](roadmap.md#compatible-5x-evolution) this is a progress checkpoint only. Keep the temporary integration branch and draft separate until the maintainer decides on handoff.
 
-The [bounded 5.0.60 maintenance assignment](implementation/mir5060-maintenance.md) is complete and [5.0.64 is the stable baseline for 5.1](progress.md#published-5064-maintenance-release). Develop 5.1 through reviewed changes into `dev`. For an urgent 5.0 defect, reproduce it on the affected published package and branch the repair from the applicable stable tag. Reconcile later stable fixes and intentional changes on `main` before promotion. Keep 5.1 changes out of the repair. Qualify and deliver the repair independently, then carry its regression and the applicable correction into `dev`. Refresh the actual release origins and reassess affected candidate evidence before resuming the 5.1 freeze.
+While `dev` carries 5.0 maintenance, start bounded review branches from synchronized `dev` and check its player, target and package changes against the affected published tag. [5.0.64](progress.md#published-5064-maintenance-release) is the current stable anchor. Keep [5.0.65 work](implementation/mir5065-maintenance.md) independent of `dev-5.1`. If `dev` has moved to the minor, branch a required 5.0 repair from the applicable stable tag instead. Reconcile later stable changes and `main` before promotion. Carry accepted regression cases and applicable corrections into the active minor branch, refresh upgrade origins and reassess affected evidence.
 
 At freeze, classify the candidate by the [release-tier upgrade matrix](../spec/migrations.md#release-tier-upgrade-matrix). Before first stable, routine patches focus on recent MIR5 under Factorio 2.1 plus affected engine/history cases; after first stable, batch the most recent public stable MIR5 and every intervening public release to the candidate independently on Factorio 1.0, 1.1, 2.0 and 2.1. The first stable and first prerelease/first stable/designated final stable of each new minor have additional applicable historical-major and cross-engine modded-save coverage. Use exact latest/final stable game versions for each family, the actual published MIR artifacts and retained source saves; run the affected checks first on the governed headless Linux lane, preserve original inputs and two cold reloads, and avoid an exhaustive historical Cartesian product. Test cumulative first-stable→latest where inexpensive without turning optional coverage into a routine release hold. Known required failures and other acceptance gates remain decisive.
 

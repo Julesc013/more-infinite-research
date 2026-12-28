@@ -5,7 +5,7 @@ applies_to: "MIR5 stable completion and compatible 5.x evolution"
 audience: maintainer-and-contributor
 doc_type: roadmap
 owner: mir-maintainers
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-28
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -18,12 +18,12 @@ source_of_truth_for:
 
 ## Milestones
 
-Milestones 0–2 established the programme and qualified first stable. The Factorio+ report led to the bounded [5.0.60 repair](implementation/mir5060-maintenance.md), which passed the reopened scope and the planned foundation gates. The next train is the single compatible 5.1 platform.
+Milestones 0–2 established the programme and qualified first stable. The [5.0.60 repair](implementation/mir5060-maintenance.md) addressed Factorio+ and passed its recorded gates. The [December incident review](implementation/mir5065-maintenance.md) identifies a worker case outside that coverage. Keep stable maintenance on `dev` and the compatible minor on `dev-5.1`.
 
 | Train | Purpose | Release target |
 | --- | --- | --- |
-| 5.0.x foundation complete | Preserve the qualified foundation and its shared continuation repair across six research families. | [5.0.64 delivered](progress.md#published-5064-maintenance-release). Use the applicable stable tag for supported maintenance. |
-| 5.1.x — next | One compatible platform: shared preservation, declarative families, public infinite-family API/SDK, selected wider interoperability and Library integration. | One integrated first stable minor, with maintenance patches as needed; [concrete first slice](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) reviewed and next, not yet implemented. |
+| 5.0.x maintenance | [5.0.64 delivered](progress.md#published-5064-maintenance-release). Address worker storage first, material availability and the Angel preflight as independently reviewed fixes. | Target 5.0.65 for the first qualified repair. Split slower work into another 5.0 patch where safe. |
+| 5.1.x in development | Shared preservation, declarative families, public infinite-family API and SDK, wider interoperability and Library work. | Keep [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) separate. Reconcile [maintenance regressions](implementation/mir5065-maintenance.md#carry-forward-to-51) before integration review. |
 | Later 5.x | Maintain the platform and add independently justified capabilities. | No reserved 5.2, 5.3 or later thematic release. |
 
 Design the trains together and integrate bounded, independently reviewed changes. Do not defer a qualified urgent 5.0 repair until new capabilities are finished.
@@ -59,9 +59,9 @@ Aim to deliver the major compatible platform changes together in 5.1. Prepare th
 | Research Library and player integration (WP-09/10/11) | Read-only research projection and native queue authority; select real external query/presentation or queue integration with a usable upstream contract. | New declared families participate in intended views; existing UI behavior and localizations survive. Qualify any named external interface on actual mod/client inputs. Bound closed-view work, latency and retained memory. |
 | Sustainable engineering (WP-10/12/13/14/15) | One implemented portable workflow and independent expected results; continue safe consolidation across both trains. | An independent contributor reproduces a modification, check, SDK use, freeze and evidence recovery through the [handoff exercise](../CONTRIBUTING.md#maintainer-handoff). Measure edit spread, duplicated owners, elapsed time and peak output. Record actual publication/custody access separately. |
 
-After the .60 work closes, the [selected 5.1 work](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) defines the integrated scope. Keep the original request IDs and first-stable obligations. Record any proposed scope change, its user impact and the maintainer's decision before changing acceptance. An unavailable input remains open whenever a required claim depends on it. A demonstrated limitation may satisfy a predeclared refusal case. It cannot count as successful interoperability. WP-16 visibility research remains independent.
+The [selected 5.1 work](implementation/mir5-completion-plan.md#concrete-51-vertical-slice) defines the integrated scope. Keep the original request IDs and first-stable obligations. Record any proposed scope change, its user impact and the maintainer's decision before changing acceptance. An unavailable input remains open whenever a required claim depends on it. A demonstrated limitation may satisfy a predeclared refusal case. It cannot count as successful interoperability. WP-16 visibility research remains independent.
 
-**Development decision, 11 December 2026: the first public 5.1 release is 5.1.0 stable.** Develop through checked PRs into `dev`. Keep candidate packages internal. No public 5.1 beta, RC, prerelease, release tag or Portal upload precedes full stable acceptance. A review date never forces publication. The [completion criteria](implementation/mir5-completion-plan.md#first-public-510-decision) apply to the entire integrated candidate. Keep 5.0 maintenance available independently. Preserve published bytes and use a new version for any subsequent public correction.
+**Integration boundary.** The [22 and 23 December decisions](https://github.com/Julesc013/more-infinite-research/blob/6ba44f682ed5336ec73533803fdb946b686cad91/docs/roadmap.md#planning-and-handoff) supersede the 11 December stable-first assumption. Keep development private on temporary `dev-5.1` through handoff. GitHub prereleases are part of the minor programme. Present the proposed sequence, qualification gaps and maintenance reconciliation for the maintainer's decision before integration or publication. Only an integrated stable release goes to the Portal. Apply the [completion criteria](implementation/mir5-completion-plan.md#first-stable-51-decision) to the first stable and retain all applicable landmark gates.
 
 ## Version and release policy
 
