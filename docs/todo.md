@@ -30,6 +30,8 @@ The [5.0.64 maintenance qualification](implementation/mir5064-maintenance.md) in
 
 ### Post-stable work queue
 
+The [worker correction](https://github.com/Julesc013/more-infinite-research/pull/3317) is merged. The [exact candidate record](progress.md#5065-worker-maintenance-qualification) tracks the native results, the compatibility split and outstanding stable acceptance. Finish the independently reviewed worker scope through checked delivery. Keep unfinished compatibility work outside that candidate.
+
 **28 December decision. Develop on `dev`.** [5.0.64](progress.md#published-5064-maintenance-release) remains the release anchor. Start with the [worker comparison](implementation/mir5065-maintenance.md#first-repair-and-regression). Use the [two-machine procedure](development.md#two-machine-start-and-recovery) and record verified capacity, unresolved gates and any split under the [release decision](implementation/mir5065-maintenance.md#release-decision) at the next daily review or earlier if ready. This planning update supplies no release verdict.
 
 | Next unit | Owner and first action | Required closure |
