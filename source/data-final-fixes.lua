@@ -253,7 +253,7 @@ local electric_full
 if modern_selection then electric_full = modern.retain_external_weapon_coverage(modern_selection, technologies, science_context) end
 local science_family_bindings
 local worker_storage = modern_selection and modern_selection.worker_storage
-local worker_default_authored, worker_default_available, worker_default_public
+local worker_default_authored, worker_default_available, worker_default_public, worker_retains_owner
 if worker_storage and worker_storage.owned then
   local binding = require("compatibility.science_bindings").conditions_for("worker-robots-storage")
   binding.inherit_worker_storage_prerequisites = not modern_catalogue.has_secretas(mods)
@@ -293,24 +293,36 @@ if prerequisite_target.id == "f200" or prerequisite_target.id == "f210" then
     end
   end
   local finite_available = worker_storage and worker_storage.finite and #worker_storage.finite > 0
-  if finite_available then
-    -- Only the finite route's available authored default inputs may support
-    -- old default work. No foreign unit/effect is a source for this holder.
+  local routes = modern_selection and modern_selection.native_continuation_routes
+  local route = routes and routes["worker-robots-storage"]
+  local public_head = data.raw.technology[recovery.canonical]
+  local effects = public_head and public_head.effects
+  local effect = effects and #effects == 1 and effects[1]
+  -- Factorio can load a saved default head into a new foreign level-four
+  -- prototype. Keep the old native pair without claiming that public head.
+  local external_four = type(route) == "table" and not route.owned and route.technology == recovery.canonical
+    and effect and effect.type == "worker-robot-storage" and type(effect.modifier) == "number"
+    and effect.modifier >= 0 and effect.modifier < math.huge
+  local external_available = finite_available or external_four
+  if external_available then
+    -- Only available authored default inputs may support old default work.
+    -- The foreign head supplies only the effect that the earned debit cancels.
     for _, name in ipairs(authored.prerequisites) do
-      if not data.raw.technology[name] then finite_available = false; break end
+      if not data.raw.technology[name] then external_available = false; break end
     end
     for _, ingredient in ipairs(authored.unit.ingredients) do
       -- Factorio2.0 science packs are tools; Factorio2.1 uses ordinary items.
       local name = ingredient[1]
       if not ((data.raw.tool and data.raw.tool[name]) or (data.raw.item and data.raw.item[name])) then
-        finite_available = false; break
+        external_available = false; break
       end
     end
   end
   -- A same-name SE/overhaul row can have a different work contract; settings
   -- identity or its mere emission does not establish an available default4.
-  local unavailable = missing_stream or not public_default and not finite_available
-  worker_default_authored, worker_default_available = authored, not unavailable
+  local unavailable = missing_stream or not public_default and not external_available
+  worker_default_authored, worker_retains_owner = authored, not unavailable
+  worker_default_available = not unavailable and (public_default ~= nil or finite_available == true)
   worker_default_public = not unavailable and public_default or nil
   local row = unavailable and recovery.uninvested(authored, gear.unit.ingredients[1][1]) or recovery.prototype(authored)
   technologies[#technologies + 1] = row
@@ -326,7 +338,7 @@ if worker_default_authored then
   local recovery = require("research.worker_storage_recovery")
   technologies[#technologies + 1] = recovery.provider_credit(worker_default_authored, gear.unit.ingredients[1][1])
 end
-if worker_default_available then
+if worker_retains_owner then
   local recovery = require("research.worker_storage_recovery")
   -- The detached default follows the same science policy as the legacy
   -- holder. Construct the first-level debit afterwards: it must not acquire
@@ -351,7 +363,7 @@ if worker_default_available then
     -- must reach the ordinary owner before Factorio freezes the prototypes.
     owner.unit = worker_default_public.unit
   else
-    -- Current finite profiles retain the old contract without offering a
+    -- Current external profiles retain the old contract without offering a
     -- second ordinary infinite route. Runtime retirement remains explicit.
     owner.hidden, owner.enabled, owner.visible_when_disabled = true, false, false
   end
