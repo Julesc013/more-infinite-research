@@ -14,6 +14,32 @@ source_of_truth_for:
 
 # MIR 5 release progress
 
+
+## 5.0.65 worker maintenance qualification
+
+**The worker repair is merged. Stable delivery awaits the exact candidate verdict.** The [reviewed change](https://github.com/Julesc013/more-infinite-research/pull/3317) is in `dev` at `b949baa11241258bc5e3ad0c9c78c6773f845524`. The [worker release candidate](https://github.com/Julesc013/more-infinite-research/pull/3319) passed all four required checks at head `9614b73a041ef2433a5a724c5674a0b4c744ff96`, tree `33a2b99d1d1b245c36b7bce2e9b589fd07463a70` and player tree `27fd0382347f38b2f767015e84a3b0de902489e2`. The offline freeze came from commit `7d3930667558bbaa8d17d8efaeb7cfb13af40e63`, which shares the checked head's full and player trees. It rebuilt and verified 17 ZIPs and two checksum files. Inventory SHA-256 is `EAA48368DBBA607D7318CD3E1530A92260706112355E3B74E4284F6CE50E8E79`.
+
+The original worker controller rejected external infinite levels 2–4 when the shared validator correctly supplied a preceding finite chain. The fix checks the observed starting level and retains dedicated handling for foreign finite work at level 4. It keeps a prepared investment held when the observed owner is external and earlier ownership cannot be authenticated. The regression tests run actual data-final publication, transport and control import with independently selected creators. The original implementation reproduced 20 expected refusals. The corrected implementation accepts 36 supported imports and rejects 18 opposing routes. All 370 tests in the three selected host controls passed.
+
+| Native comparison | Exact observations | Result SHA-256 |
+| --- | --- | --- |
+| Factorio 2.0.77, external level 4 | The provider-only save earned the first infinite level, spent seven units toward the next and parked five on another force. Published 5.0.20064 refused the protected copy. The candidate preserved the creator, terms, effects, parked work and queues, spent the remaining 17 lab units and applied the next bonus once. Actual cargo went from six to eight iron plates. Both independent cold loads and the clean Base selection passed. | `3C92CB4B5F90AD2E592366811A66B9D67FFE5771BE49C9AEF10BEB2E2868F725` |
+| Factorio 2.1.28, external level 4 | The provider-only control produced the protected paid save. Published 5.0.21064 refused it. The candidate spent the remaining 17 units, applied one bonus increase, took cargo from six to eight plates and preserved both queues and the other force. Two independent cold loads and the clean Base selection passed. | `6F4CB53C36F526793096B411C3BCDA0599FB8E84A11A5DEB906944A1ED9DAE87` |
+| Public stable upgrade | Separate ordinary paid upgrades from 5.0.64 passed on 1.0.0, 1.1.110, 2.0.77 and 2.1.28. They verified staged work, unrelated research and two cold loads in each successor. | `CA234EE737349CD4F9BE6D02C2167E49C3B08642429370BCC5724D9F9BDB3CEC` |
+| Historical loaders | Factorio 0.13.20, 0.14.23, 0.15.40, 0.16.51 and 0.17.79 each created and closed a Base-plus-candidate save. The first attempt refused the library location before Factorio ran. Its successor used an empty checkout-local flat library and the same exact archive. | `B23272259ED4564D47488F2833A91C691F6CAA58B2805C5FE9CC734F53363A98` |
+
+The exact candidate F200 and F210 archive hashes are `C170AB523F16A98843CED97596E9A8675D2A73BD002F5B67C1E08AA3B750DF33` and `EB40E2FC554A27D1E5A678676FF071B21FB77BB8DDCB40BD50F332786753B2AC`. The protected provider-only inputs rehashed to `9A1727A9F7FA774478CBDEC589CC1D199C6E6360DAAC60506924A3AA47852531` and `7E163C1FEE48B93ADF80BA5907450A3A9D5ABC5021DF456A7560BD2867FD1905`. AwwwwYiss's reported MIR-only failure remains unverified without the original failed-launch log and effective selection. Genuine prepared-history and removal/return paths retain separate qualification obligations.
+
+### Compatibility investigations for subsequent maintenance
+
+- The [Bob and Angel availability draft](https://github.com/Julesc013/more-infinite-research/pull/3318) accounts for seven fields in each of 20 families on both captured profiles. Copper-tungsten responds to all seven fields on Base. The draft explains the other 19 Base omissions and all 20 Space Age omissions. Its 168 focused controls passed. The two Angel casting routes for each of tin and zinc bind to the actual products in the captures. Finite levels 1–3 constructed through the host catalogue. The materials work still needs an English settings and Library review, ordinary lab payment and measured output from all four routes, a protected invested upgrade and two cold loads. The availability draft and restoration are outside the worker freeze.
+- [Angel's Galore #3314](https://github.com/Julesc013/more-infinite-research/issues/3314) remains open. In retained Angel prototypes, productivity permission changes can independently trip the fish-oil and mineral-oil restrictions. The exact 1.3.12 and 1.0.5 pair and effective dependency closure are unavailable to the governed test library. Replay that selection on 2.1.28 before admitting a repair. Record both final recipes and verify their yields, paid research and cold loads.
+- A synthetic predecessor with a padded braking suffix loaded under both modern Base engines and failed the published MIR preflight. The next test must record the native level and prerequisite, use unpadded and overlap controls and preserve previously funded work. Track this case independently of the worker repair.
+
+### Remaining candidate acceptance
+
+Complete the English client state and fresh join after server restart, genuine prepared-history cases and applicable matched performance comparisons at the original limits. Preserve adverse test-controller receipts. The Factorio 0.18.47 experimental loader input remains unavailable. The separate early build-only archives passed offline verification.
+
 ## Research admission audit on 28 December
 
 **One additional startup failure and four groups of research findings.** The [assessment and decisions](implementation/mir5065-maintenance.md#further-research-failures) distinguish native data-stage results from host experiments. No player release, save, client, timing or physical reward verdict follows. The worker report and its provider remain separate.
