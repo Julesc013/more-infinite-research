@@ -673,7 +673,7 @@ local function on_configuration_changed(event)
     end
   end
   local worker_default_caps, worker_baseline
-  if worker_robot_storage and not holds.worker then
+  if worker_robot_storage and not holds.worker and not worker_external_resume then
     worker_default_caps = preflight("worker", "worker-robots-storage",
       lifecycle.preflight_worker_storage_split_caps, worker_default_plan)
   end
@@ -751,7 +751,9 @@ local function on_configuration_changed(event)
   if holds.worker then
     if worker_external_hold then
       worker_robot_storage.apply_external_default_hold(worker_external_hold)
-    elseif not worker_robot_storage.is_deferred() then
+    elseif worker_robot_storage.is_deferred() then
+      worker_robot_storage.invalidate_external_default_resume()
+    else
       local aliases = worker_robot_storage.defer_configuration(worker_baseline)
       if worker_baseline and not holds.caps then
         cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues)
