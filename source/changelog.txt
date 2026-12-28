@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.65
+Date: 2026-12-28
+
+  Bugfixes:
+
+    - Factorio 2.0 and 2.1 open worlds with valid early infinite worker robot cargo research supplied by another mod.
+    - Keep a prepared worker cargo upgrade on hold if a different research owner is active.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.64
 Date: 2026-12-21
 

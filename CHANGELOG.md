@@ -8,6 +8,13 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **First stable MIR 5:** The [5.0.58 release notes](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.58) summarize the changes since stable 4.7.3. The entries below retain the complete version-by-version record, including the MIR 5 beta series.
 
+## [5.0.65] - 2026-12-28
+
+### Bugfixes
+
+- Factorio 2.0 and 2.1 open worlds with valid early infinite worker robot cargo research supplied by another mod.
+- Keep a prepared worker cargo upgrade on hold if a different research owner is active.
+
 ## [5.0.64] - 2026-12-21
 
 ### Bugfixes
