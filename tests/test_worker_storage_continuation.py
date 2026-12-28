@@ -561,12 +561,25 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         self.pipeline(lua)
         self.assertEqual("infinite", lua.globals().data.raw.technology["worker-robots-storage-4"].max_level)
         self.assertIsNone(lua.globals().data.raw.technology["worker-robots-storage-5"])
+        original_owner = plain_lua(lua.globals().data.raw.technology["mir-worker-storage-default-4"])
         inputs = finite_chain()
         inputs["worker-robots-storage-4"]["max_level"] = "infinite"
+        inputs["worker-robots-storage-4"]["effects"][0]["modifier"] = 2
         lua = self.stage(inputs)
         self.pipeline(lua)
         self.assertEqual(inputs["worker-robots-storage-4"], plain_lua(
             lua.globals().data.raw.technology["worker-robots-storage-4"]))
+        technologies = lua.globals().data.raw.technology
+        retained_owner = plain_lua(technologies["mir-worker-storage-default-4"])
+        for field in ("level", "max_level", "prerequisites", "unit", "effects"):
+            self.assertEqual(original_owner[field], retained_owner[field])
+        self.assertTrue(retained_owner["hidden"])
+        self.assertFalse(retained_owner["enabled"])
+        self.assertFalse(retained_owner["visible_when_disabled"])
+        retained_head = plain_lua(technologies["mir-worker-storage-head-4"])
+        self.assertEqual([{"type": "worker-robot-storage", "modifier": -2}], retained_head["effects"])
+        self.assertTrue(retained_head["hidden"])
+        self.assertFalse(retained_head["enabled"])
 
     def control_world(self, target, start, ranged=False, enabled=True):
         family = "worker-robots-storage"
@@ -632,6 +645,8 @@ class WorkerStorageContinuationTests(unittest.TestCase):
                         self.assertEqual(start is None, lua.globals().route.owned)
                         if start is not None:
                             self.assertEqual(start == 5, lua.globals().transport.worker_storage is not None)
+                            if start == 4:
+                                self.assertIsNone(lua.globals().transport.worker_default_split)
                             catalogue = lua.eval('require("runtime.catalogue")')
                             routes, creators = catalogue.native_continuation_routes()
                             self.assertEqual(endpoint, routes["worker-robots-storage"].technology)

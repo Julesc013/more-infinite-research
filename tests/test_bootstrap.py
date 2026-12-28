@@ -1054,6 +1054,44 @@ class BootstrapTests(unittest.TestCase):
           assert(force.research_progress==.42 and active.saved_progress==.27 and active.level==8)
         ''')
 
+    def test_verified_worker_return_clears_only_the_scoped_hold(self):
+        self.lua.execute(r'''
+          install_modules(false, false, false, false)
+          install_runtime()
+          game.forces = {}
+          load_control()
+          local worker = require("runtime.worker_robot_storage")
+          local lifecycle = require("runtime.lifecycle")
+          local report = require("runtime.migration_report")
+          local plan = {kind="default-native-owner-transfer", items={}}
+          worker.defer_configuration(nil)
+          report.record({
+            {code="worker-ordinary-research-retained", message="Held worker work.", scope="worker", disposition="held"},
+            {code="other-held", message="Unrelated hold.", scope="caps-weapons", disposition="held"},
+          }, {worker=true, ["caps-weapons"]=true})
+          local event = {mod_startup_settings_changed=false, mod_changes={provider={old_version="1.0"}}}
+          local resumed = false
+          worker.preflight_external_default_resume = function(observed)
+            assert(observed == event and report.is_held("worker"))
+            return plan
+          end
+          worker.default_owner_preflight = function() error("Verified return re-entered ordinary migration") end
+          worker.preflight = function() error("Verified return re-entered provider migration") end
+          lifecycle.preflight_worker_storage_split_caps = function() error("Verified return entered split transfer") end
+          worker.apply_external_default_resume = function(observed)
+            assert(observed == plan and report.is_held("worker"))
+            storage.mir_worker_storage_deferred = nil
+            resumed = true
+          end
+          handlers.configuration(event)
+          assert(resumed and not report.is_held("worker") and report.is_held("caps-weapons"))
+          assert(library_calls.configuration == event)
+          local entries = {}
+          for _, row in ipairs(storage.mir_migration_report.entries) do entries[row.code] = true end
+          assert(entries["worker-ordinary-research-resumed"] and entries["other-held"])
+          assert(not entries["worker-ordinary-research-retained"])
+        ''')
+
     def test_only_pending_private_work_binds_completion_and_cancellation(self):
         self.lua.execute('''
           install_modules(false,false,false,true);install_runtime();load_control()
