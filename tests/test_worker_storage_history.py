@@ -3506,6 +3506,102 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
             LuaRuntime, target=target, source_root=ROOT / "source"
         )
 
+    def external_four_world(self, target):
+        lua = self.world(target)
+        lua.execute(r'''
+          full_source(1, true)
+          original_frames = all_frames()
+          external_four = {technology=CANONICAL, level=4, provider="provider"}
+          script.active_mods.provider = "1.0"
+          creators[CANONICAL] = "provider"
+          local owner = prototypes.technology[ORDINARY]
+          owner.hidden, owner.enabled = true, false
+          prototypes.technology[CANONICAL].effects[1].modifier = 2
+          prototypes.technology[HEAD].effects[1].modifier = -2
+          for _, force in pairs(game.forces) do
+            if force.technologies[HEAD].level == 5 then
+              force.technologies[HEAD].enabled = true
+              force.technologies[CANONICAL].enabled = true
+            end
+          end
+          function remove_external_four()
+            script.active_mods.provider = nil
+            creators[CANONICAL] = "more-infinite-research"
+            owner.hidden, owner.enabled = false, true
+            prototypes.technology[CANONICAL].effects[1].modifier = 1
+            prototypes.technology[HEAD].effects[1].modifier = -1
+            return {mod_startup_settings_changed=false, mod_changes={provider={old_version="1.0"}}}
+          end
+          writes = 0
+        ''')
+        return lua
+
+    def test_external_four_holds_and_resumes_the_existing_native_owner(self):
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                self.external_four_world(target).execute(r'''
+                  local original_owner = storage[OWNER_KEY]
+                  local hold = history.default_owner_preflight(provider_event(), nil, false, nil, external_four)
+                  assert(hold.kind == "external-default-hold" and writes == 0)
+                  history.apply_external_default_hold(hold)
+                  assert(history.is_deferred() and history.force_events() and not history.needs_research_events())
+                  assert(same(original_frames, all_frames()) and storage[OWNER_KEY] == original_owner)
+                  assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                  local saved = storage.mir_worker_storage_deferred
+                  package.loaded["runtime.worker_robot_storage"] = nil
+                  history = require("runtime.worker_robot_storage")
+                  local old_game, old_prototypes = game, prototypes
+                  game = setmetatable({}, {__index=function() error("on_load game read") end})
+                  prototypes = setmetatable({}, {__index=function() error("on_load prototype read") end})
+                  history.on_load(); history.default_owner_on_load()
+                  game, prototypes = old_game, old_prototypes
+                  assert(history.is_deferred() and storage.mir_worker_storage_deferred == saved)
+                  local event = remove_external_four()
+                  writes = 0
+                  local resume = history.preflight_external_default_resume(event, nil, true)
+                  assert(resume and writes == 0)
+                  history.apply_external_default_resume(resume)
+                  assert(not history.is_deferred() and history.needs_research_events())
+                  assert(storage.mir_worker_storage_deferred == nil and same(original_frames, all_frames()))
+                  assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                  assert(not pcall(history.apply_external_default_resume, resume))
+                ''')
+
+    def test_external_four_refuses_unproved_addition_or_return(self):
+        for case in ("updated-provider", "foreign-work", "changed-terms", "legacy-hold",
+                     "wrong-version", "new-force", "changed-force", "force-reset", "foreign-earned"):
+            with self.subTest(case=case):
+                lua = self.external_four_world("f210")
+                lua.globals().opponent = case
+                lua.execute(r'''
+                  local event = provider_event()
+                  if opponent == "updated-provider" then event.mod_changes.provider.old_version = "0.9" end
+                  if opponent == "foreign-work" then player.technologies[CANONICAL].saved_progress = .2 end
+                  if opponent == "changed-terms" then prototypes.technology[ORDINARY].research_unit_energy = 17 end
+                  local before = all_frames()
+                  writes = 0
+                  local ok, hold = pcall(history.default_owner_preflight, event, nil, false, nil, external_four)
+                  if opponent == "updated-provider" or opponent == "foreign-work" or opponent == "changed-terms" then
+                    assert(not ok and writes == 0 and storage.mir_worker_storage_deferred == nil)
+                    assert(same(before, all_frames()))
+                    return
+                  end
+                  assert(ok and hold.kind == "external-default-hold")
+                  history.apply_external_default_hold(hold)
+                  if opponent == "legacy-hold" then storage.mir_worker_storage_deferred = {schema=1, public=false} end
+                  if opponent == "force-reset" then history.on_force_reset({force=detached}) end
+                  if opponent == "foreign-earned" then player.technologies[CANONICAL].level = 6 end
+                  local removal = remove_external_four()
+                  if opponent == "wrong-version" then removal.mod_changes.provider.old_version = "0.9" end
+                  if opponent == "changed-force" then storage.mir_worker_storage_deferred.external_default.forces[1].name = "previous" end
+                  local new_forces = opponent == "new-force" and {[7]="other"} or nil
+                  before = all_frames()
+                  writes = 0
+                  local valid, plan = pcall(history.preflight_external_default_resume, removal, nil, true, nil, new_forces)
+                  assert(not (valid and plan) and writes == 0 and same(before, all_frames()))
+                  assert(history.is_deferred() and storage.mir_worker_storage_deferred ~= nil)
+                ''')
+
     def test_published517_provider_handover_waits_for_old_work_then_retires_the_legacy_schema(self):
         lua=self.world("f200")
         lua.execute(r'''

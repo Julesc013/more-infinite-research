@@ -611,11 +611,27 @@ local function on_configuration_changed(event)
   local secretas = type(changes) == "table" and changes.secretas
   local existing_mir = type(mir) ~= "table" or mir.old_version ~= nil
   local worker_route = worker_storage_route()
-  local worker_default_plan, prepared_recipes
+  local worker_default_plan, prepared_recipes, worker_external_hold, worker_external_resume
   if worker_robot_storage then
-    worker_default_plan, prepared_recipes = preflight("worker", "worker-robots-storage",
-      worker_robot_storage.default_owner_preflight, event, worker_route, WORKER_DEFAULT_SPLIT,
-      se_system_force_plan and se_system_force_plan.worker_storage_bonus, WORKER_EXTERNAL, configuration_new_forces)
+    if migration_report.is_held("worker") and not load_holds.worker then
+      local observed = migration_outcome.read(worker_robot_storage.preflight_external_default_resume,
+        event, worker_route, WORKER_DEFAULT_SPLIT, WORKER_EXTERNAL, configuration_new_forces)
+      if observed and not migration_outcome.is_deferred(observed) then
+        worker_default_plan, worker_external_resume = observed, true
+        holds.worker = false
+      end
+    end
+    if not worker_external_resume then
+      worker_default_plan, prepared_recipes = preflight("worker", "worker-robots-storage",
+        worker_robot_storage.default_owner_preflight, event, worker_route, WORKER_DEFAULT_SPLIT,
+        se_system_force_plan and se_system_force_plan.worker_storage_bonus, WORKER_EXTERNAL, configuration_new_forces)
+      if worker_default_plan and worker_default_plan.kind == "external-default-hold" then
+        worker_external_hold, worker_default_plan = worker_default_plan, nil
+        hold("worker", {code="worker-ordinary-research-retained",
+          message="MIR kept existing worker cargo research and its paid progress. The new cargo research is paused for these forces. Restore the prior mod selection to resume MIR's cargo controls."},
+          "worker-robots-storage")
+      end
+    end
   end
   if continuation_history then
     continuation_plan = continuation_history.authorize_deferred(continuation_plan, worker_default_plan, true)
@@ -634,7 +650,7 @@ local function on_configuration_changed(event)
     and worker_robot_storage.default_owner_delegated(worker_default_plan)
   local worker_prepared_default = worker_default_plan and worker_default_plan.prepared_default == true
   local worker_storage_plan
-  if worker_robot_storage and not worker_prepared_default and not holds.worker then
+  if worker_robot_storage and not worker_prepared_default and not worker_external_resume and not holds.worker then
     worker_storage_plan = preflight("worker", "worker-robots-storage", worker_robot_storage.preflight, event,
       worker_route, worker_provider_handover and worker_default_plan or nil, WORKER_EXTERNAL)
   end
@@ -733,7 +749,9 @@ local function on_configuration_changed(event)
   configuration_migration = {holds=holds, families=excluded, queues=held_queues}
   local cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues)
   if holds.worker then
-    if not worker_robot_storage.is_deferred() then
+    if worker_external_hold then
+      worker_robot_storage.apply_external_default_hold(worker_external_hold)
+    elseif not worker_robot_storage.is_deferred() then
       local aliases = worker_robot_storage.defer_configuration(worker_baseline)
       if worker_baseline and not holds.caps then
         cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues)
@@ -745,7 +763,13 @@ local function on_configuration_changed(event)
       end
     end
   elseif worker_robot_storage then
-    if worker_prepared_default then
+    if worker_external_resume then
+      worker_robot_storage.apply_external_default_resume(worker_default_plan)
+      add_migration_notice(entries, {code="worker-ordinary-research-resumed",
+        message="MIR restored its worker cargo controls. Earned levels, paid progress and queues remain on their original research."},
+        "worker-robots-storage", "applied")
+      if not holds.caps then cap_plan = preflight("caps", nil, lifecycle.preflight, true, excluded, held_queues) end
+    elseif worker_prepared_default then
       worker_robot_storage.default_owner_apply(worker_default_plan)
     elseif worker_provider_handover then
       -- Native setters can raise scripted callbacks. Keep the old route until
