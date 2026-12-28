@@ -628,7 +628,7 @@ local function on_configuration_changed(event)
       if worker_default_plan and worker_default_plan.kind == "external-default-hold" then
         worker_external_hold, worker_default_plan = worker_default_plan, nil
         hold("worker", {code="worker-ordinary-research-retained",
-          message="MIR kept existing worker cargo research and its paid progress. The new cargo research is paused for these forces. Restore the prior mod selection to resume MIR's cargo controls."},
+          message="MIR kept existing worker cargo research and its paid progress. The new cargo research is paused for these forces. MIR can recheck the hold when the prior mod selection returns."},
           "worker-robots-storage")
       end
     end

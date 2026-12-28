@@ -3569,7 +3569,7 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
 
     def test_external_four_refuses_unproved_addition_or_return(self):
         for case in ("updated-provider", "foreign-work", "changed-terms", "legacy-hold",
-                     "wrong-version", "new-force", "changed-force", "force-reset", "foreign-earned"):
+                     "wrong-version", "new-force", "changed-force", "force-reset", "foreign-earned", "invalidated-plan"):
             with self.subTest(case=case):
                 lua = self.external_four_world("f210")
                 lua.globals().opponent = case
@@ -3598,6 +3598,12 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                   before = all_frames()
                   writes = 0
                   local valid, plan = pcall(history.preflight_external_default_resume, removal, nil, true, nil, new_forces)
+                  if opponent == "invalidated-plan" then
+                    assert(valid and plan)
+                    history.invalidate_external_default_resume()
+                    valid, plan = pcall(history.apply_external_default_resume, plan)
+                    assert(not valid)
+                  end
                   assert(not (valid and plan) and writes == 0 and same(before, all_frames()))
                   assert(history.is_deferred() and storage.mir_worker_storage_deferred ~= nil)
                 ''')

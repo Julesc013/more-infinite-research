@@ -3494,10 +3494,13 @@ do
     local public, owner = native_prototype(recovery.canonical), native_prototype(recovery.ordinary_default_id)
     if not public or public.level ~= 4 or public.max_level ~= 4294967295 or creator(recovery.canonical) ~= external.provider
         or not owner or creator(recovery.ordinary_default_id) ~= MIR or owner.hidden ~= true or owner.enabled ~= false
-        or owner.visible_when_disabled ~= false or not recovery.same_terms(recovery.fingerprint(owner), owned.contract) then
+        or owner.visible_when_disabled ~= false then
       recover_error("external level four does not retain the ordinary worker contract")
     end
-    recovery.fingerprint(public)
+    local owner_ok, terms = pcall(recovery.fingerprint, owner)
+    if not owner_ok or not recovery.same_terms(terms, owned.contract) or not pcall(recovery.fingerprint, public) then
+      recover_error("external level four does not retain verifiable worker research terms")
+    end
     head_gate_contract({effects=public.effects, research_unit_ingredients=owner.research_unit_ingredients})
     empty_private()
     local items, recorded = {}, {}
@@ -3568,13 +3571,24 @@ do
     for index in pairs(record.forces) do
       if not owned.forces[index] then recover_error("returning ordinary worker force roster changed") end
     end
-    resume_plans[plan] = held
+    resume_plans[plan] = {hold=held, record=record, snapshot=clone(record)}
     return plan
   end
 
   function M.apply_external_default_resume(plan)
-    local held = resume_plans[plan]
-    if held == nil or held ~= storage[DEFERRED_KEY] then recover_error("stale ordinary worker hold release") end
+    local authority = resume_plans[plan]
+    if not authority or authority.hold ~= storage[DEFERRED_KEY] or authority.hold.external_default ~= authority.record
+        or not equal_plain(authority.snapshot, authority.record) then recover_error("stale ordinary worker hold release") end
+    local current = M.preflight_external_default_resume(plan.event, nil, true)
+    if not current or current.prior_owner ~= plan.prior_owner then recover_error("stale ordinary worker hold release") end
+    for index, item in ipairs(current.items) do
+      local prior = plan.items[index]
+      if not prior or prior.force ~= item.force or prior.action ~= item.action or prior.bonus ~= item.bonus
+          or prior.gate_enabled ~= item.gate_enabled or not equal_plain(frame_values(prior.source), frame_values(item.source))
+          or not equal_plain(technology_values(prior.destination), technology_values(item.destination)) then
+        recover_error("ordinary worker return changed after preflight")
+      end
+    end
     M.apply_default_owner_transfer(plan)
     storage[DEFERRED_KEY] = nil
     deferred, route_deferred, public_baseline = false, false, false
