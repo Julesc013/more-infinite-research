@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import unittest
 
-from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
+from generator_world import build_generator_world, lua_table, native_chain_rows, plain_lua, read_generator_fixture_inputs
 from worker_storage_recovery_fixture import expected_private_worker_row
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,7 +54,8 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         lua.execute('''
           local target=require("platform.target")
           for key,value in pairs(selected_target)do target[key]=value end
-          mods={base=target.minimum_base,["unnamed-planet-provider"]="1.0.0"}
+          mods={base=target.minimum_base}
+          if next(foreign_rows) then mods["unnamed-planet-provider"]="1.0.0" end
           for name,version in pairs(extra_mods)do mods[name]=version end
           package.loaded["research.settings"]=nil
           local config=require("research.settings");settings={startup={}}
@@ -84,8 +85,17 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         ''')
         return lua
 
-    def pipeline(self, lua):
-        lua.execute("dofile(data_final_path)")
+    def pipeline(self, lua, creators=None):
+        lua.globals().fixture_creators = lua_table(lua, creators or {})
+        lua.execute('''
+          -- Capture the fixture's independent history before publication.
+          input_creators={}
+          for name in pairs(data.raw.technology) do
+            input_creators[name]=fixture_creators[name]
+                or (foreign_rows[name] and "unnamed-planet-provider" or "base")
+          end
+          dofile(data_final_path)
+        ''')
 
     def f200_se_stage(self, rows=None, changes=None, extra_mods=None):
         mods = {"space-exploration": "0.7.57"}
@@ -108,35 +118,16 @@ class WorkerStorageContinuationTests(unittest.TestCase):
     def runtime(self, lua):
         lua.execute('''
           native_prototypes,native_creators={},{}
-          local mir,provider="more-infinite-research","unnamed-planet-provider"
-          local emitted,finite_routes,endpoint_routes,worker_finite={},{},{},{}
+          local emitted={}
           for _,row in ipairs(data.emitted or {})do emitted[row.name]=true end
-          local transport=data.raw["mod-data"]["more-infinite-research-native-adoptions"].data
-          for _,route in pairs(transport.continuations or {})do
-            endpoint_routes[route.technology]=route.owned and mir or provider
-            for _,stage in ipairs(route.finite)do finite_routes[stage.name]=provider end
-          end
-          for _,stage in ipairs(transport.worker_storage and transport.worker_storage.finite or {})do
-            worker_finite[stage.name]=true
-          end
-          local prefixes={"braking-force-","inserter-capacity-bonus-","laser-shooting-speed-",
-            "research-speed-","weapon-shooting-speed-","worker-robots-storage-"}
           for name,row in pairs(data.raw.technology)do
-            local selected=name=="mir-worker-storage-default-4"
-                or name=="mir-worker-storage-head-4"
-            for _,prefix in ipairs(prefixes)do
-              if name:match("^"..prefix:gsub("%-","%%-").."%d+$")then selected=true end
-            end
-            if selected then
-              local level=tonumber(name:match("(%d+)$")) or 1
-              local prerequisites={}
-              for _,prerequisite in ipairs(row.prerequisites or {})do prerequisites[prerequisite]=true end
-              native_prototypes[name]={name=name,level=level,enabled=row.enabled~=false,
-                max_level=row.max_level=="infinite" and 4294967295 or row.max_level or level,
-                effects=row.effects,prerequisites=prerequisites}
-              native_creators[name]=emitted[name] and mir or endpoint_routes[name] or finite_routes[name]
-                or foreign_rows[name] and provider or mir
-            end
+            local level=row.level or tonumber(name:match("(%d+)$")) or 1
+            local prerequisites={}
+            for _,prerequisite in ipairs(row.prerequisites or {})do prerequisites[prerequisite]=true end
+            native_prototypes[name]={name=name,level=level,enabled=row.enabled~=false,
+              max_level=row.max_level=="infinite" and 4294967295 or row.max_level or level,
+              effects=row.effects,prerequisites=prerequisites}
+            native_creators[name]=emitted[name] and "more-infinite-research" or assert(input_creators[name],name)
           end
           script={active_mods=mods}
           history_reads={}
@@ -145,11 +136,7 @@ class WorkerStorageContinuationTests(unittest.TestCase):
               data=data.raw["mod-data"]["more-infinite-research-native-adoptions"].data}},
             get_history=function(kind,name)
               assert(kind=="technology");history_reads[name]=(history_reads[name]or 0)+1
-              local created
-              if worker_finite[name] then created=foreign_rows[name] and provider or mir
-              else created=foreign_rows[name] and provider or native_creators[name] or mir end
-              return {created=created,
-                changed={"science-spread"}}
+              return {created=native_creators[name],changed={"science-spread"}}
             end}
           function parse_worker_catalogue()
             for _,id in ipairs({"research.catalogue","runtime.catalogue","runtime.configuration","runtime.lifecycle"})do
@@ -581,6 +568,105 @@ class WorkerStorageContinuationTests(unittest.TestCase):
         self.assertEqual(inputs["worker-robots-storage-4"], plain_lua(
             lua.globals().data.raw.technology["worker-robots-storage-4"]))
 
+    def control_world(self, target, start, ranged=False, enabled=True):
+        family = "worker-robots-storage"
+        changes = {"mir-enable-worker-robots-storage": enabled}
+        creators = {}
+        if start is None:
+            lua = self.stage(target_id=target, changes=changes)
+        else:
+            _, _, stock = native_chain_rows(family, target)
+            stock.update(finite_chain(start))
+            if ranged:
+                intervals = [(1, 2), (3, 4)] if start == 5 else [(1, start - 1)]
+            else:
+                intervals = [(level, level) for level in range(1, start)]
+            rows, previous = {}, None
+            for level, maximum in [*intervals, (start, "infinite")]:
+                name = f"{family}-{level}"
+                stock[name].update(max_level=maximum, prerequisites=[previous] if previous else [])
+                rows[name], previous = stock[name], name
+            lua = self.stage(rows, target, changes=changes)
+            for name in stock.keys() - rows.keys():
+                lua.globals().data.raw.technology[name] = None
+            # Model mixed creation custody and a Base-created endpoint which
+            # another mod edits to infinite without changing its creator.
+            creators.update({f"{family}-{level}": "base" for level, _ in intervals if level < 3})
+            if start == 2:
+                creators[previous] = "base"
+        self.pipeline(lua, creators)
+        self.runtime(lua)
+        lua.execute('''
+          callbacks={}
+          script.on_init=function(callback)callbacks.init=callback end
+          script.on_load=function(callback)callbacks.load=callback end
+          script.on_configuration_changed=function(callback)callbacks.configure=callback end
+          script.on_event=function(id,callback)callbacks[id]=callback end
+          script.on_nth_tick=function()end
+          defines={events={on_tick=1,on_player_joined_game=2}}
+          remote={interfaces={},add_interface=function(name,members)remote.interfaces[name]=members end}
+          commands={add_command=function()end}
+          storage=setmetatable({}, {__newindex=function()error("storage write during control import")end})
+          transport=prototypes.mod_data["more-infinite-research-native-adoptions"].data
+          route=transport.continuations["worker-robots-storage"]
+        ''')
+        return lua
+
+    def test_supported_worker_intervals_import_real_control(self):
+        spans = ((None, False), (1, False), (2, False), (3, False), (3, True),
+                 (4, False), (4, True), (5, False), (5, True))
+        for target in ("f200", "f210"):
+            for enabled in (True, False):
+                for start, ranged in spans:
+                    with self.subTest(target=target, enabled=enabled, start=start, ranged=ranged):
+                        lua = self.control_world(target, start, ranged, enabled)
+                        lua.execute('dofile(player_root.."/control.lua")')
+                        lua.execute('''
+                          assert(type(callbacks.init)=="function" and type(callbacks.load)=="function"
+                            and type(callbacks.configure)=="function" and type(callbacks[2])=="function")
+                          assert(type(remote.interfaces["more-infinite-research.api.v1"].get_research)=="function")
+                          assert(callbacks[1]==nil and next(storage)==nil)
+                        ''')
+                        endpoint = f"worker-robots-storage-{start if start is not None else 4}"
+                        self.assertEqual(endpoint, lua.globals().route.technology)
+                        self.assertEqual(start is None, lua.globals().route.owned)
+                        if start is not None:
+                            self.assertEqual(start == 5, lua.globals().transport.worker_storage is not None)
+                            catalogue = lua.eval('require("runtime.catalogue")')
+                            routes, creators = catalogue.native_continuation_routes()
+                            self.assertEqual(endpoint, routes["worker-robots-storage"].technology)
+                            self.assertEqual("base" if start == 2 else "unnamed-planet-provider", creators[endpoint])
+                            self.assertTrue(catalogue.externally_supplied_continuation(endpoint))
+                            self.assertFalse(any(row["family"] == "worker-robots-storage"
+                                for row in plain_lua(catalogue.declared())))
+
+    def test_bad_worker_transport_or_live_custody_refuses_real_control(self):
+        cases = [
+            (4, "route.predecessor=nil", "disconnected continuation"),
+            (4, "route.finite[1].max_level=2", "invalid finite interval"),
+            (4, "table.remove(route.finite,2)", "invalid finite interval"),
+            (4, "route.finite={}", "disconnected continuation"),
+            (4, "route.finite[1].max_level=0", "invalid finite interval"),
+            (4, "native_prototypes[route.technology].max_level=4", "ownership changed"),
+            (4, "native_prototypes[route.technology].prerequisites={}", "predecessor changed"),
+            (4, 'native_creators[route.technology]="more-infinite-research"', "ownership changed"),
+            (5, "transport.worker_storage=nil; transport.worker_default_split=nil", "generic external"),
+        ]
+        for target in ("f200", "f210"):
+            for start, corruption, reason in cases:
+                with self.subTest(target=target, corruption=corruption):
+                    lua = self.control_world(target, start)
+                    lua.execute(corruption)
+                    with self.assertRaisesRegex(LuaError, reason) as raised:
+                        lua.execute('dofile(player_root.."/control.lua")')
+                    self.assertTrue(lua.eval("next(storage)==nil and next(callbacks)==nil"))
+                    if start == 5:
+                        self.assertIn("the chain has a finite level 4 and requires its dedicated route",
+                                      str(raised.exception))
+                        self.assertIn("[MIR-WORKER-ADMISSION technology=worker-robots-storage-5 level=5"
+                                      " creator=unnamed-planet-provider]", str(raised.exception))
+                        self.assertNotIn("restore the previous mod selection", str(raised.exception))
+
     def test_malformed_finite_inputs_refuse_before_publication_or_foreign_mutation(self):
         cases = []
         for field, value in (("prerequisites", []), ("effects", []), ("max_level", 3), ("level", 8)):
@@ -740,8 +826,8 @@ class WorkerStorageContinuationTests(unittest.TestCase):
                   if mode=="wrong-id"then value.technology="worker-robots-storage-8"
                   elseif mode=="wrong-endpoint"then value.finite[1].max_level=7
                   elseif mode=="extra-field"then value.finite[1].provider="invented"
-                  elseif mode=="foreign-created-tail"then foreign_rows["worker-robots-storage-5"]={}
-                  elseif mode=="mir-created-finite"then foreign_rows["worker-robots-storage-4"]=nil
+                  elseif mode=="foreign-created-tail"then native_creators["worker-robots-storage-5"]="unnamed-planet-provider"
+                  elseif mode=="mir-created-finite"then native_creators["worker-robots-storage-4"]="more-infinite-research"
                   elseif mode=="missing-tail"then native_prototypes["worker-robots-storage-5"]=nil
                   elseif mode=="missing-finite"then native_prototypes["worker-robots-storage-4"]=nil
                   elseif mode=="finite-tail"then native_prototypes["worker-robots-storage-5"].max_level=5

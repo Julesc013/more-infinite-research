@@ -199,6 +199,17 @@ class WorkerStorageHistoryTests(unittest.TestCase):
               mod_changes={["more-infinite-research"]={old_version=old,new_version="5.0.21009"}}}
           end
           history=require("runtime.worker_robot_storage")
+          function external_worker(level, provider)
+            local family="worker-robots-storage"
+            local finite={}
+            for n=1,level-1 do finite[n]={name=family.."-"..n,max_level=n} end
+            local name=family.."-"..level
+            local route={technology=name,level=level,owned=false,finite=finite,
+              predecessor=finite[#finite] and finite[#finite].name}
+            local validated=require("research.native_continuation_routes").copy(
+              {[family]=route},{[family]=4})
+            return history.generic_external(validated[family],{[name]=provider or "foreign-infinite"})
+          end
         ''')
         self.lua.execute(MINIMAL_NATIVE_FACTS)
         self.lua.execute('game={forces={}};install_worker_recovery_facts()')
@@ -229,20 +240,17 @@ class WorkerStorageHistoryTests(unittest.TestCase):
     def test_generic_earlier_infinite_is_external_only_and_cold_loads_exactly(self):
         self.lua.execute(r'''
           local name="worker-robots-storage-3"
-          local external=history.generic_external({technology=name,level=3,predecessor="worker-robots-storage-2",
-            owned=false,finite={}}, {[name]="foreign-infinite"})
+          local external=external_worker(3)
           local plan=history.preflight(upgrade(nil),nil,nil,external)
           assert(plan.recovery and storage.mir_worker_storage_route==nil)
           history.apply(plan)
           local saved=storage.mir_worker_storage_route
           assert(saved.schema==2 and saved.kind=="route" and saved.current.kind=="external"
             and saved.current.technology==name and saved.current.level==3 and saved.current.provider=="foreign-infinite")
-          for i=1,2 do history.on_load(nil,external);assert(storage.mir_worker_storage_route==saved) end
+          for i=1,2 do history.on_load();assert(storage.mir_worker_storage_route==saved) end
           local repeat_plan=history.preflight(upgrade("5.0.21008"),nil,nil,external)
           assert(repeat_plan.recovery and repeat_plan.state==saved and storage.mir_worker_storage_route==saved)
-          local canonical=history.generic_external({technology="worker-robots-storage-4",level=4,
-            predecessor="worker-robots-storage-3",owned=false,finite={}},
-            {["worker-robots-storage-4"]="foreign-infinite"})
+          local canonical=external_worker(4)
           assert(canonical.level==4 and canonical.provider=="foreign-infinite")
           -- A generic prepared roster can include a force created by another
           -- mod. It has no authority when this family is externally owned.
@@ -251,9 +259,7 @@ class WorkerStorageHistoryTests(unittest.TestCase):
 
     def test_generic_external_cannot_replace_an_existing_worker_route(self):
         self.lua.execute(r'''
-          local name="worker-robots-storage-3"
-          local external=history.generic_external({technology=name,level=3,predecessor="worker-robots-storage-2",
-            owned=false,finite={}}, {[name]="foreign-infinite"})
+          local external=external_worker(3)
           local saved={schema=2,kind="route",current={kind="default"}}
           storage.mir_worker_storage_route=saved
           local writes=0
@@ -261,6 +267,31 @@ class WorkerStorageHistoryTests(unittest.TestCase):
           local ok,message=pcall(history.preflight,upgrade("5.0.21008"),nil,nil,external)
           assert(not ok and tostring(message):find("unprepared worker route changed",1,true))
           assert(writes==0 and storage.mir_worker_storage_route==saved)
+        ''')
+
+    def test_generic_external_preserves_explicit_and_legacy_prior_witnesses(self):
+        self.lua.execute(r'''
+          local earlier, later = external_worker(2), external_worker(4)
+          history.on_init(nil,earlier)
+          local saved=storage.mir_worker_storage_route
+          local event=upgrade("5.0.21064")
+          local ok,message=pcall(history.preflight,event,nil,nil,later)
+          assert(not ok and message:find("unprepared worker route changed",1,true))
+          assert(saved.current.level==2 and saved.current.technology==earlier.technology)
+          assert(storage.mir_worker_storage_route==saved)
+
+          -- The old representation has no evidence for either origin level.
+          local legacy={schema=2,kind="route",current={kind="external",provider="foreign-infinite"}}
+          storage.mir_worker_storage_route=legacy
+          for _, route in ipairs{earlier,later} do
+            local plan=history.preflight(event,nil,nil,route)
+            assert(plan.state==legacy)
+            history.apply(plan)
+            assert(storage.mir_worker_storage_route==legacy and legacy.current.level==nil)
+          end
+          local replaced=external_worker(4,"different-provider")
+          assert(not pcall(history.preflight,event,nil,nil,replaced))
+          assert(storage.mir_worker_storage_route==legacy)
         ''')
 
     def test_changed_endpoint_creator_ownership_and_removal_refuse_without_writes(self):
@@ -5244,7 +5275,7 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
         cases = ("matching", "same-version wrong price", "missing active work", "changed queue",
                  "planned conquest bonus", "different conquest bonus", "missing conquest plan",
                  "preparation mod", "uncapped preparation", "missing preparation", "changed preparation selection",
-                 "later checkpoint row", "later preparation row", "later checkpoint pause")
+                 "later checkpoint row", "later preparation row", "later checkpoint pause", "unexpected external owner")
         for case in cases:
             with self.subTest(case=case):
                 lua = self.published472_se_world()
@@ -5327,11 +5358,24 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   local before = all_frames()
                   local stored = storage[checkpoint.key]
                   writes = 0
+                  if checkpoint_case == "unexpected external owner" then
+                    local outcome = require("runtime.migration_outcome")
+                    local external = {technology=CANONICAL,level=4,provider="foreign-infinite"}
+                    local held = outcome.read(history.default_owner_preflight,
+                      older_event("4.7.20002"),nil,false,nil,external)
+                    assert(outcome.is_deferred(held) and held.message:find("engine checkpoint requires the ordinary worker owner",1,true),
+                      "a generic owner bypassed the paid engine checkpoint")
+                    assert(writes == 0 and same(before,all_frames()) and storage[checkpoint.key] == stored)
+                    assert(storage.mir_worker_storage_route == nil and storage[OWNER_KEY] == nil)
+                    -- Replaying the original held checkpoint and admitted
+                    -- destination below must still spend it exactly once.
+                  end
                   local ok,plan = pcall(history.default_owner_preflight,older_event("4.7.20002"),nil,true,planned)
                   assert(writes == 0 and same(before,all_frames()) and storage[checkpoint.key] == stored)
                   local changed_during_apply = checkpoint_case:sub(1,6) == "later "
                   if checkpoint_case ~= "matching" and checkpoint_case ~= "planned conquest bonus"
                       and checkpoint_case ~= "preparation mod" and checkpoint_case ~= "uncapped preparation"
+                      and checkpoint_case ~= "unexpected external owner"
                       and not changed_during_apply then
                     local reason = checkpoint_case == "same-version wrong price" and "work contract differs"
                       or check_conquest and "worker cargo changed"
