@@ -73,7 +73,8 @@ if target.id == "f200" or target.id == "f210" then
   finite_research_speed = require("runtime.finite_research_speed")
   worker_robot_storage = require("runtime.worker_robot_storage")
   for _, name in ipairs({"default_owner_completion_pending_tick", "default_owner_on_completion_tick",
-      "prepared_queue_pending", "on_prepared_queue_tick"}) do
+      "prepared_queue_pending", "on_prepared_queue_tick", "needs_external_default_effects_reset",
+      "reconcile_external_default_effects_reset"}) do
     required_runtime_export(worker_robot_storage, "worker storage", name)
   end
   local worker_values = effective.streams and effective.streams["worker-robots-storage"]
@@ -241,6 +242,7 @@ local report_events_scheduled
 local credit_events_scheduled
 local gun_credit_events_scheduled
 local worker_events_scheduled
+local worker_effects_reset_scheduled
 local worker_completion_tick_scheduled
 local library_refresh_scheduled
 local browser_families = {all = true, external = true, mir = true}
@@ -1001,6 +1003,9 @@ local function on_technology_effects_reset(event)
   if scripted_effects then scripted_effects.on_technology_effects_reset(event) end
   if legacy_module_credits and not migration_held("modules") then legacy_module_credits.on_technology_effects_reset(event) end
   if legacy_cannon_credits and not migration_held("cannons") then legacy_cannon_credits.on_technology_effects_reset(event) end
+  if worker_effects_reset_scheduled then
+    worker_robot_storage.reconcile_external_default_effects_reset(event, WORKER_EXTERNAL)
+  end
   request_library_refresh(event)
 end
 
@@ -1156,6 +1161,7 @@ bind_runtime_events = function(library_open)
   local gun_credit_pending = native_gun_credits and not migration_held("guns") and native_gun_credits.needs_research_events() or false
   credit_pending = credit_pending or gun_credit_pending
   local worker_pending = worker_robot_storage and worker_robot_storage.needs_research_events() or false
+  local worker_effects_reset = WORKER_EXTERNAL and worker_robot_storage.needs_external_default_effects_reset(WORKER_EXTERNAL) or false
   local worker_completion_tick = worker_robot_storage
     and (worker_robot_storage.default_owner_completion_pending_tick() or worker_robot_storage.prepared_queue_pending()) or nil
   credit_pending = credit_pending or worker_pending
@@ -1164,12 +1170,14 @@ bind_runtime_events = function(library_open)
   local report_subscription_changed = report_events_scheduled ~= report_open
   if not library_subscription_changed and not report_subscription_changed and credit_events_scheduled == credit_pending
       and gun_credit_events_scheduled == gun_credit_pending
-      and worker_events_scheduled == worker_pending and worker_completion_tick_scheduled == worker_completion_tick then return end
+      and worker_events_scheduled == worker_pending and worker_effects_reset_scheduled == worker_effects_reset
+      and worker_completion_tick_scheduled == worker_completion_tick then return end
   library_events_scheduled = library_open
   report_events_scheduled = report_open
   credit_events_scheduled = credit_pending
   gun_credit_events_scheduled = gun_credit_pending
   worker_events_scheduled = worker_pending
+  worker_effects_reset_scheduled = worker_effects_reset
   worker_completion_tick_scheduled = worker_completion_tick
   local events = defines and defines.events or {}
   -- Shortcuts and the remote open interface reconcile after creating a view.
@@ -1241,7 +1249,7 @@ bind_runtime_events = function(library_open)
   end
   if events.on_technology_effects_reset then
     local active = lifecycle.caps_active() or native_credits ~= nil or native_gun_credits ~= nil
-      or competing_active or (scripted_effects and scripted_effects.events_active()) or library_open
+      or competing_active or (scripted_effects and scripted_effects.events_active()) or library_open or worker_effects_reset
     script.on_event(events.on_technology_effects_reset, active and on_technology_effects_reset or nil)
   end
   if events.on_research_queued then
@@ -1300,6 +1308,7 @@ function M.register()
   credit_events_scheduled = nil
   gun_credit_events_scheduled = nil
   worker_events_scheduled = nil
+  worker_effects_reset_scheduled = nil
   worker_completion_tick_scheduled = nil
   bind_runtime_events(false)
   script.on_nth_tick(library.native_refresh_ticks, nil)

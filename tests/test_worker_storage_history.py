@@ -7,7 +7,7 @@ import subprocess
 import sys
 import unittest
 
-from bootstrap_control_world import build_bootstrap_control_world
+from bootstrap_control_world import build_bootstrap_control_world, install_bootstrap_control_world
 from mir_test_versions import alias_for
 from worker_storage_default_world import (
     DEFAULT_WORKER_RUNTIME_CONFIGURATION,
@@ -3565,6 +3565,129 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                   assert(storage.mir_worker_storage_deferred == nil and same(original_frames, all_frames()))
                   assert(next(queue_writes) == nil and next(progress_writes) == nil)
                   assert(not pcall(history.apply_external_default_resume, resume))
+                ''')
+
+    def test_external_four_effect_reset_through_bootstrap_preserves_the_paid_hold(self):
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                lua = self.external_four_world(target)
+                lua.execute(r'''
+                  history.apply_external_default_hold(history.default_owner_preflight(provider_event(), nil, false, nil, external_four))
+                  held_world = {game=game, prototypes=prototypes, storage=storage, active=script.active_mods, player=player,
+                    target=require("platform.target"), config=require("runtime.configuration")}
+                ''')
+                install_bootstrap_control_world(lua, source_root=ROOT / "source")
+                lua.execute(r'''
+                  install_modules(false, false, false, false)
+                  install_runtime(nil, held_world.active)
+                  game, prototypes, storage, player = held_world.game, held_world.prototypes, held_world.storage, held_world.player
+                  package.loaded["platform.target"] = held_world.target
+                  package.loaded["runtime.configuration"] = held_world.config
+                  package.loaded["runtime.worker_robot_storage"] = nil
+                  local catalogue = require("runtime.catalogue")
+                  catalogue.worker_storage_route = function() return nil end
+                  catalogue.worker_default_split = function() return false end
+                  catalogue.native_continuation_routes = function()
+                    return {["worker-robots-storage"]={technology=CANONICAL, level=4, owned=false, finite={
+                      {name="worker-robots-storage-1", level=1, max_level=1, provider="base"},
+                      {name="worker-robots-storage-2", level=2, max_level=2, provider="base"},
+                      {name="worker-robots-storage-3", level=3, max_level=3, provider="base"},
+                    }}}, {[CANONICAL]="provider"}
+                  end
+                  script.on_event = function(id, callback) handlers.events[id] = callback end
+                  require("control")
+                  local reset = defines.events.on_technology_effects_reset
+                  assert(handlers.events[reset] == nil, "worker reset was subscribed before saved state was loaded")
+                  local held = storage.mir_worker_storage_deferred
+                  local owner = storage[OWNER_KEY]
+                  local previous_game, previous_prototypes = game, prototypes
+                  game = setmetatable({}, {__index=function() error("on_load game read") end})
+                  prototypes = setmetatable({}, {__index=function() error("on_load prototype read") end})
+                  writes = 0
+                  handlers.load()
+                  assert(writes == 0 and storage.mir_worker_storage_deferred == held and storage[OWNER_KEY] == owner)
+                  game, prototypes = previous_game, previous_prototypes
+                  assert(type(handlers.events[reset]) == "function", "typed hold did not bind the effects reset")
+                  assert(handlers.events[defines.events.on_tick] == nil)
+
+                  -- This event exposes the two engine-reenabled flags. A
+                  -- different force can have the same state and is untouched.
+                  local expected = all_frames()
+                  assert(not expected[player.index].source.enabled and not expected[player.index].debit.enabled)
+                  uninvested.technologies[CANONICAL].enabled = true
+                  expected[uninvested.index].source.enabled = true
+                  player.technologies[CANONICAL].enabled, player.technologies[HEAD].enabled = true, true
+                  writes = 0
+                  handlers.events[reset]({force=player})
+                  assert(writes == 2 and same(expected, all_frames()))
+                  assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                  writes = 0
+                  handlers.events[reset]({force=player})
+                  assert(writes == 0 and same(expected, all_frames()))
+
+                  handlers.events[defines.events.on_force_reset]({force=detached})
+                  assert(held.external_default == nil and handlers.events[reset] == nil)
+                ''')
+
+    def test_held_effects_reset_refuses_unproved_authority_or_competing_work(self):
+        for case in ("plain-hold", "provider", "provider-version", "force-name", "public-level", "owner-terms",
+                     "debit-effect", "active-public", "parked-public", "queued-debit", "parked-debit", "private-work"):
+            with self.subTest(case=case):
+                lua = self.external_four_world("f210")
+                lua.globals().opponent = case
+                lua.execute(r'''
+                  history.apply_external_default_hold(history.default_owner_preflight(provider_event(), nil, false, nil, external_four))
+                  local hold = storage.mir_worker_storage_deferred
+                  local authority = hold.external_default
+                  local owner = storage[OWNER_KEY]
+                  local public, debit = player.technologies[CANONICAL], player.technologies[HEAD]
+                  public.enabled, debit.enabled = true, true
+                  if opponent == "plain-hold" then history.invalidate_external_default_resume() end
+                  if opponent == "provider" then external_four.provider = "other-provider" end
+                  if opponent == "provider-version" then script.active_mods.provider = "1.1" end
+                  if opponent == "force-name" then authority.forces[player.index].name = "previous" end
+                  if opponent == "public-level" then public.level = 6 end
+                  if opponent == "owner-terms" then prototypes.technology[ORDINARY].research_unit_energy = 17 end
+                  if opponent == "debit-effect" then prototypes.technology[HEAD].effects[1].modifier = -3 end
+                  if opponent == "active-public" then
+                    player.research_queue = {CANONICAL, OTHER}
+                    player.research_progress = .36
+                    assert(player.current_research == public)
+                  end
+                  if opponent == "parked-public" then public.saved_progress = .27 end
+                  if opponent == "queued-debit" then
+                    player.research_queue = {ORDINARY, HEAD, OTHER}
+                    assert(player.research_queue[2] == debit)
+                  end
+                  if opponent == "parked-debit" then debit.saved_progress = .18 end
+                  if opponent == "private-work" then player.technologies[ID].saved_progress = .19 end
+                  local before = all_frames()
+                  local recorded = copy(hold)
+                  writes = 0
+                  queue_writes, progress_writes = {}, {}
+                  history.reconcile_external_default_effects_reset({force=player}, external_four)
+                  assert(writes == 0 and next(queue_writes) == nil and next(progress_writes) == nil)
+                  assert(same(before, all_frames()) and same(recorded, hold) and storage[OWNER_KEY] == owner)
+                  assert(public.enabled and debit.enabled)
+                ''')
+
+    def test_effects_reset_leaves_a_fresh_generic_owner_in_control(self):
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                self.world(target).execute(r'''
+                  script.active_mods.provider = "1.0"
+                  creators[CANONICAL] = "provider"
+                  local external = {technology=CANONICAL, level=4, provider="provider"}
+                  history.on_init(nil, external)
+                  player.research_queue = {CANONICAL, OTHER}
+                  player.research_progress = .36
+                  assert(player.current_research == player.technologies[CANONICAL])
+                  assert(storage[OWNER_KEY] == nil and storage.mir_worker_storage_deferred == nil)
+                  local before = all_frames()
+                  writes = 0
+                  assert(not history.needs_external_default_effects_reset(external))
+                  history.reconcile_external_default_effects_reset({force=player}, external)
+                  assert(writes == 0 and same(before, all_frames()))
                 ''')
 
     def test_external_four_refuses_unproved_addition_or_return(self):

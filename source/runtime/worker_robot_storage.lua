@@ -3486,11 +3486,7 @@ do
     return removed_version or change.new_version
   end
 
-  function M.preflight_external_default_hold(event, external)
-    if external.technology ~= recovery.canonical or storage[DEFERRED_KEY] ~= nil then return end
-    local owned = external_default_origin()
-    local version = external_default_change(event, owned, external.provider)
-    if not version then return end
+  local function external_default_prototypes(external, owned)
     local public, owner = native_prototype(recovery.canonical), native_prototype(recovery.ordinary_default_id)
     if not public or public.level ~= 4 or public.max_level ~= 4294967295 or creator(recovery.canonical) ~= external.provider
         or not owner or creator(recovery.ordinary_default_id) ~= MIR or owner.hidden ~= true or owner.enabled ~= false
@@ -3502,6 +3498,14 @@ do
       recover_error("external level four does not retain verifiable worker research terms")
     end
     head_gate_contract({effects=public.effects, research_unit_ingredients=owner.research_unit_ingredients})
+  end
+
+  function M.preflight_external_default_hold(event, external)
+    if external.technology ~= recovery.canonical or storage[DEFERRED_KEY] ~= nil then return end
+    local owned = external_default_origin()
+    local version = external_default_change(event, owned, external.provider)
+    if not version then return end
+    external_default_prototypes(external, owned)
     empty_private()
     local items, recorded = {}, {}
     for _, force in ipairs(forces()) do
@@ -3551,9 +3555,77 @@ do
     storage[DEFERRED_KEY].external_default = fresh.record
   end
 
-  function M.preflight_external_default_resume(event, route, split_current, external, new_forces)
+  local function external_default_hold()
     local held = storage[DEFERRED_KEY]
-    local record = type(held) == "table" and held.schema == 1 and held.public == false and held.external_default
+    if type(held) == "table" and getmetatable(held) == nil and held.schema == 1 and held.public == false then
+      return held.external_default, held
+    end
+  end
+
+  function M.needs_external_default_effects_reset(external)
+    if not deferred or not external or external.level ~= 4 or external.technology ~= recovery.canonical then return false end
+    local record = external_default_hold()
+    return type(record) == "table" and getmetatable(record) == nil and provider(record.provider)
+      and external.provider == record.provider and type(record.version) == "string"
+      and script.active_mods[record.provider] == record.version and script.active_mods[MIR] == target.distribution_version
+      and type(record.forces) == "table" and getmetatable(record.forces) == nil
+  end
+
+  local function external_default_reset_frame(force, external)
+    local record = external_default_hold()
+    fields(record, {provider=true, version=true, forces=true})
+    local prior = record.forces[force.index]
+    if type(prior) ~= "table" then return end
+    fields(prior, {name=true, level=true})
+    if prior.name ~= force.name then return end
+    local owned = external_default_origin()
+    local owned_force = owned.forces[force.index]
+    if not owned_force then return end
+    external_default_prototypes(external, owned)
+    local worker = snapshot(force, recovery.ordinary_default_id)
+    local source = snapshot(force, recovery.canonical, worker)
+    local gate = gate_frame(force, worker, true)
+    if source.next_level ~= prior.level or not full_pair(source, worker, gate, owned_force.retired_flags.disabled_by_mir) then return end
+    local preserved = observe_worker(force, recovery.id, worker)
+    if creator(recovery.id) ~= MIR or not pristine_default_frame(preserved, recovery.id) or preserved.visible then return end
+    return {worker=worker, source=source, gate=gate, paid=gate_paid(gate), bonus=native_bonus(force)}
+  end
+
+  function M.reconcile_external_default_effects_reset(event, external)
+    local force = event and event.force
+    if not force or force.valid == false or not integer(force.index) or M.default_owner_mutating(event)
+        or not M.needs_external_default_effects_reset(external) then return end
+    local technologies = force.technologies
+    if not technologies then return end
+    local source, gate = technologies[recovery.canonical], technologies[recovery.head_id]
+    if not (source and source.enabled or gate and gate.enabled) then return end
+    local frame = migration_outcome.read(external_default_reset_frame, force, external)
+    if not frame or migration_outcome.is_deferred(frame) then return end
+
+    -- The reset may re-enable already earned competing rows. The hold proves
+    -- only their disabled flags; the ordinary holder retains the native work.
+    local expected = technology_values(frame.source)
+    expected.enabled = false
+    local previous = default_mutating_force
+    default_mutating_force = force.index
+    local ok, message = pcall(function()
+      if frame.source.enabled then frame.source.technology.enabled = false end
+      if frame.gate.enabled then frame.gate.enabled = false end
+    end)
+    default_mutating_force = previous
+    if not ok then error(message, 0) end
+
+    local worker = snapshot(force, recovery.ordinary_default_id)
+    local public = snapshot(force, recovery.canonical, worker)
+    if not equal_plain(frame_values(frame.worker), frame_values(worker))
+        or not equal_plain(expected, technology_values(public)) or gate_paid(gate_frame(force, worker)) ~= frame.paid
+        or native_bonus(force) ~= frame.bonus then
+      recover_error("ordinary worker effects reset changed native research")
+    end
+  end
+
+  function M.preflight_external_default_resume(event, route, split_current, external, new_forces)
+    local record, held = external_default_hold()
     if type(record) ~= "table" or route ~= nil or split_current ~= true or external ~= nil
         or has_configuration_new_forces(new_forces) then return end
     fields(record, {provider=true, version=true, forces=true})
