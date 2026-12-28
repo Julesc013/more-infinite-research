@@ -83,8 +83,28 @@ local function snapshot_force(force)
 end
 
 local function inspect_holders(force)
-  assert(not force.technologies[OWNER] and not force.technologies[DEBIT],
-    "MIR installed a worker owner or debit alongside external research")
+  local dormant = {}
+  for _, name in ipairs({OWNER, DEBIT}) do
+    local research = force.technologies[name]
+    if research then
+      local occurrences = 0
+      for _, entry in ipairs(force.research_queue) do
+        if entry.name == name then occurrences = occurrences + 1 end
+      end
+      local active = force.current_research and force.current_research.name == name or false
+      local observed = {present=true, creator=creator(name), prototype_level=research.prototype.level,
+        hidden=research.prototype.hidden, enabled=research.enabled,
+        visible_when_disabled=research.visible_when_disabled, level=research.level,
+        researched=research.researched, saved=research.saved_progress or 0, occurrences=occurrences,
+        active=active, active_progress=active and force.research_progress or 0}
+      compare("dormant worker identity " .. force.name .. "/" .. name, observed,
+        {present=true, creator=MIR, prototype_level=4, hidden=true, enabled=false, visible_when_disabled=false,
+          level=4, researched=false, saved=0, occurrences=0, active=false, active_progress=0})
+      dormant[name] = observed
+    else
+      dormant[name] = {present=false}
+    end
+  end
   for _, name in ipairs(HOLDERS) do
     local research = force.technologies[name]
     if research then
@@ -95,13 +115,13 @@ local function inspect_holders(force)
       end
     end
   end
+  return dormant
 end
 
 local function snapshot()
   local player, parked = game.forces.player, assert(game.forces[PARKED])
-  inspect_holders(player)
-  inspect_holders(parked)
-  return {player=snapshot_force(player), parked=snapshot_force(parked)}
+  local holders = {player=inspect_holders(player), parked=inspect_holders(parked)}
+  return {player=snapshot_force(player), parked=snapshot_force(parked)}, holders
 end
 
 local function validate_terms(frame, level)
@@ -284,10 +304,12 @@ local function begin_cargo(role, observed)
 end
 
 local function result(stage)
+  local holders = {player=inspect_holders(game.forces.player), parked=inspect_holders(game.forces[PARKED])}
   log("[MIR5_NATIVE_FIXTURE] RESULT " .. helpers.table_to_json{
     case=CASE, stage=stage, status="passed", base=storage.engine, mir=script.active_mods[MIR] or false,
     role=storage.role, bills=storage.bills, completion_events=storage.completions,
     source=storage.source, configuration=storage.configuration, observed=storage.saved, cargo=storage.cargo_reports,
+    dormant_holders=holders,
     on_load_read_only=stage == "reload",
   })
 end
@@ -362,8 +384,9 @@ script.on_configuration_changed(function(event)
     "use the protected fixture source on the same Factorio version")
   for name in pairs(changes) do assert(name == MIR, "unexpected selection change: " .. name) end
   cold = false
-  local entry = snapshot()
-  trace("configuration-entry", {observed=entry, tick=game.tick, startup_change=event.mod_startup_settings_changed})
+  local entry, holders = snapshot()
+  trace("configuration-entry", {observed=entry, dormant_holders=holders,
+    tick=game.tick, startup_change=event.mod_startup_settings_changed})
   compare("configuration-entry paid frame", entry, storage.source)
   compare("configuration-entry delivered cargo", cargo_frame(), storage.cargo.closed)
   storage.configuration = {entry=entry, tick=game.tick, startup_change=event.mod_startup_settings_changed}
@@ -371,7 +394,9 @@ script.on_configuration_changed(function(event)
 end)
 
 script.on_event(defines.events.on_research_finished, function(event)
-  if event.research.name ~= TECH then return end
+  local name = event.research.name
+  assert(name ~= OWNER and name ~= DEBIT, "dormant MIR identity completed research: " .. name)
+  if name ~= TECH then return end
   local expected = storage.phase == "pay-first" and 1 or storage.phase == "successor-pay" and 2
   assert(expected and #storage.completions == expected - 1 and event.research.force.name == "player"
     and event.by_script == false, "unexpected worker completion")
@@ -429,8 +454,8 @@ script.on_event(defines.events.on_tick, function()
     storage.source = frame
     begin_cargo("source", frame)
   elseif storage.phase == "successor-read" and game.tick >= storage.configuration.tick + 4 then
-    local observed = snapshot()
-    trace("configuration-settled", {observed=observed, tick=game.tick})
+    local observed, holders = snapshot()
+    trace("configuration-settled", {observed=observed, dormant_holders=holders, tick=game.tick})
     compare("configuration-settled paid frame", observed, storage.source)
     compare("configuration-settled delivered cargo", cargo_frame(), storage.cargo.closed)
     storage.configuration.settled = observed
