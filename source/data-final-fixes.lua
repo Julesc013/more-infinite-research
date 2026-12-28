@@ -295,14 +295,16 @@ if prerequisite_target.id == "f200" or prerequisite_target.id == "f210" then
   local finite_available = worker_storage and worker_storage.finite and #worker_storage.finite > 0
   local routes = modern_selection and modern_selection.native_continuation_routes
   local route = routes and routes["worker-robots-storage"]
-  local public_head = data.raw.technology[recovery.canonical]
-  local effects = public_head and public_head.effects
-  local effect = effects and #effects == 1 and effects[1]
   -- Factorio can load a saved default head into a new foreign level-four
   -- prototype. Keep the old native pair without claiming that public head.
-  local external_four = type(route) == "table" and not route.owned and route.technology == recovery.canonical
-    and effect and effect.type == "worker-robot-storage" and type(effect.modifier) == "number"
-    and effect.modifier >= 0 and effect.modifier < math.huge
+  local external_four
+  if type(route) == "table" and route.owned == false and route.technology == recovery.canonical then
+    local public = data.raw.technology[recovery.canonical]
+    local effects = public and public.effects
+    local effect = effects and #effects == 1 and effects[1]
+    external_four = effect and effect.type == "worker-robot-storage" and type(effect.modifier) == "number"
+      and effect.modifier >= 0 and effect.modifier < math.huge
+  end
   local external_available = finite_available or external_four
   if external_available then
     -- Only available authored default inputs may support old default work.
