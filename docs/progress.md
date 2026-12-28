@@ -38,6 +38,21 @@ The local archive `build/qualification/mir565-research-admission-r01.zip` has SH
 
 All 131 files matched the retained archive on independent SHA-256 readback. Removing the verified scratch recovered 302,882,816 bytes on D, from 260,493,058,048 to 260,795,940,864 free. The retained archive uses 14,016,229 bytes. No native output was created on Gunmetal.
 
+### Fresh map controls
+
+A separate [native fixture](../tools/Invoke-NativeFixture.ps1) batch at `a7077faa34a78a77b993f4d81a5eee7ab6218a11` used `-CreateOnly` on the same standalone 2.1.23 executable, default settings and observer. The selected MIR package was the same published 5.0.21064 ZIP. All seven launches used new isolated destinations. No player save or existing force was loaded.
+
+| Selection | Native map result |
+| --- | --- |
+| Base with MIR, no competing provider | Created a save and loaded MIR control. |
+| External worker level 4 alone | Created a save. The fixture copied Base `worker-robots-storage-3` in data-updates, named it `worker-robots-storage-4`, required level 3, set an infinite maximum and replaced the fixed count with `1000*2^(L-4)`. Fixture SHA-256 `A6E367B840F1A504524F06E7E6B72F1F2298E9783CFDE289B4B89A43B2D5D90E`. |
+| Same worker provider with MIR | Exited 1 during control import. Standard output records `worker_robot_storage.lua:55`, `invalid generic external worker continuation`, `bootstrap.lua:91` and `control.lua:4`. The game log shows the selection but omits the traceback. Preserve the actual error window or process output as well as the failed-launch log. |
+| Each braking fixture alone, then each with MIR | Both providers alone and canonical 8 with MIR created saves. Padded 08 with MIR exited 1 in data-final-fixes at `modern_catalogue.lua:1311`. The fixture archives matched the prototype observations byte for byte. |
+
+The local archive `build/qualification/mir565-research-maps-r01.zip` has SHA-256 `6BADDCE35A8770D4E53B51104601E08CDAFE70EB1B962C09D1134FB4A32EF702`. Its 77 files retain the exact execution inputs for the two experiments, including the same braking fixtures needed for the comparison, observer projection, profiles, five saves, both adverse outputs and restoration receipts. Verified all active selections and restored controls, all retained file hashes and the CRCs and hashes of all five archived saves. Retiring scratch recovered 4,169,728 bytes on D, from 260,784,246,784 to 260,788,416,512 free. The archive uses 3,602,167 bytes.
+
+This reproduces the worker stack without historical data and demonstrates an independent braking startup failure. The synthetic providers do not identify a player's mod. No current-engine, payment, earned effect, reload, upgrade or repair result is implied.
+
 ### Cross-branch observations
 
 The six selected Angel, Bob and Angel, Bob Plates, BobTech, Py and product-target host controls passed on the unchanged player code. After inspecting the host plan, use the [opt-in diagnostic](../tests/probe_research_admission.py) with the pinned Lupa 2.6 Lua 5.2 runtime. The original [intake observations](#maintenance-investigation-on-28-december) retain their original case counts.
