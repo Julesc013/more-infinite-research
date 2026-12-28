@@ -272,14 +272,19 @@ local function preparation_snapshot(active)
   return remote.call(M.preparation_mod, "checkpoint")
 end
 
-function M.read_legacy_preparation(event, target)
+function M.legacy_preparation_requested(event, target)
   local changes = type(event) == "table" and event.mod_changes
   local change = type(changes) == "table" and changes[MIR]
-  if type(change) ~= "table" then return nil end
-  local space_age = target.id == "f210" and change.old_version == M.published_space_age_mir
-  if not space_age and (target.id ~= "f200" or change.old_version ~= M.legacy_mir) then return nil end
+  return type(change) == "table"
+    and (target.id == "f210" and change.old_version == M.published_space_age_mir
+      or target.id == "f200" and change.old_version == M.legacy_mir)
+    and script.active_mods[M.preparation_mod] ~= nil
+end
+
+function M.read_legacy_preparation(event, target)
+  if not M.legacy_preparation_requested(event, target) then return nil end
+  local space_age = target.id == "f210"
   local active = script.active_mods
-  if active[M.preparation_mod] == nil then return nil end
   local saved = preparation_snapshot(active)
   local prepared = type(saved) == "table" and (space_age and saved.purpose == M.published_space_age
     or not space_age and saved.formula ~= nil and saved.purpose ~= M.published_space_age)
