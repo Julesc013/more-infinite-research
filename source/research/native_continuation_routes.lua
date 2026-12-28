@@ -1,5 +1,6 @@
 -- Current data/control custody for the six authored numbered families.
 -- This detached interval record establishes no historical saved authority.
+local native_identity = require("research.native_continuation_identity")
 local M = {}
 local MAX_LEVEL = 4294967295
 
@@ -31,9 +32,11 @@ local function copy_route(family, route, nominal)
     if count ~= #route.finite then fail(family, "sparse finite array") end
     local prefix = family .. "-"
     for index, stage in ipairs(route.finite) do
-      local start = type(stage) == "table" and type(stage.name) == "string"
-        and stage.name:sub(1, #prefix) == prefix and tonumber(stage.name:sub(#prefix + 1))
-      if not integer(start) or getmetatable(stage) ~= nil or stage.name ~= prefix .. start or not integer(stage.max_level)
+      local suffix = type(stage) == "table" and type(stage.name) == "string"
+        and stage.name:sub(1, #prefix) == prefix and stage.name:sub(#prefix + 1)
+      local start = suffix and tonumber(suffix)
+      if not integer(start) or getmetatable(stage) ~= nil or not integer(stage.max_level)
+          or suffix ~= tostring(start) and not native_identity.padded_finite_braking_eight(prefix, suffix, stage.max_level)
           or stage.max_level < start or index == 1 and start ~= 1
           or next_level ~= nil and start ~= next_level then
         fail(family, "invalid finite interval")
