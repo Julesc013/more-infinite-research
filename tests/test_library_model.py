@@ -1640,8 +1640,9 @@ class LibraryModelTests(unittest.TestCase):
         self.assertNotIn("Generator", source)
         # Only the small pure selection facts are shared. Presentation must
         # not import a profile constructor, Generator or runtime authority.
-        self.assertEqual(availability.count("require("), 1)
-        self.assertIn('require("compatibility.bob_core_selection")', availability)
+        self.assertEqual(availability.count("require("), 3)
+        for selector in ("bob_core_selection", "bob_angel_profile", "bob_angel_f210_profile"):
+            self.assertIn(f'require("compatibility.{selector}")', availability)
         selection = (ROOT / "source/compatibility/bob_core_selection.lua").read_text(encoding="utf-8")
         for forbidden in ("require(", "game.", "storage.", "data.raw", "prototypes."):
             self.assertNotIn(forbidden, selection)

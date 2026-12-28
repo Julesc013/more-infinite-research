@@ -644,22 +644,39 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         self.assertEqual(first["source_icon"], direct["icon"])
         self.assertEqual(first["source_icon_size"], direct.get("icon_size"))
 
-    def test_full_bob_angel_material_settings_keep_the_b6_visible_absence_and_partial_closure_hidden(self):
+    def test_full_bob_angel_material_settings_have_research_or_an_explanation(self):
         for case in ("base", "space_age"):
             with self.subTest(case=case):
                 source = self.context["cases"][case]
                 receipt = PUBLISHED_SETTINGS_RECEIPTS[case]
                 self.assertTrue(all(len(receipt[field]) == 64 for field in receipt))
-                active = self._setting_rows(self.stage(case))
+                lua = self.stage(case)
+                active = self._setting_rows(lua)
                 partial_mods = deepcopy(source["selection"])
                 partial_mods.pop("bobtech")
-                partial = self._setting_rows(self.stage(case, mods=partial_mods))
+                partial_lua = self.stage(case, mods=partial_mods)
+                partial = self._setting_rows(partial_lua)
                 expected_names = {
                     f"{prefix}research_material_{family}"
                     for family in BOB_ANGEL_MATERIAL_FAMILIES
                     for prefix in MATERIAL_SETTING_PREFIXES
                 }
                 self.assertEqual(140, len(expected_names))
+                rows = self._rows(lua)
+                expected_available = ["copper_tungsten"] if case == "base" else []
+                expected_missing = [family for family in BOB_ANGEL_MATERIAL_FAMILIES
+                                    if family not in expected_available]
+                self.assertEqual(
+                    expected_available,
+                    [family for family in BOB_ANGEL_MATERIAL_FAMILIES
+                     if f"recipe-prod-research_material_{family}-1" in rows],
+                )
+                self.assertEqual(
+                    [{"family": f"research_material_{family}", "status": "not-added",
+                      "reason": "not-available-in-bob-angel-profile"} for family in expected_missing],
+                    self._material_availability(lua),
+                )
+                self.assertEqual([], self._material_availability(partial_lua))
                 for family in BOB_ANGEL_MATERIAL_FAMILIES:
                     for prefix in MATERIAL_SETTING_PREFIXES:
                         name = f"{prefix}research_material_{family}"
@@ -672,6 +689,71 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                             {key: value for key, value in partial[name].items() if key != "hidden"},
                             name,
                         )
+
+    def _material_availability(self, lua):
+        return _plain(lua.execute(r'''
+          local values = require("research.settings").resolve(settings.startup, helpers)
+          return require("presentation.availability").rows(
+            mods, require("platform.target"), {technologies=data.raw.technology}, "material", values.streams)
+        ''')) or []
+
+    def test_combined_availability_uses_effective_disablement_and_observed_technology(self):
+        lua = self.stage("space_age", {"ips-enable-research_material_glycerol": False})
+        rows = self._material_availability(lua)
+        self.assertNotIn("research_material_glycerol", [row["family"] for row in rows])
+        self.assertIn("research_material_titanium", [row["family"] for row in rows])
+        unknown = lua.execute(r'''
+          local technologies = setmetatable({}, {__index=function() error("unreadable lookup") end})
+          return #require("presentation.availability").rows(
+            mods, require("platform.target"), {technologies=technologies}, "material")
+        ''')
+        self.assertEqual(0, unknown)
+
+    def test_fluid_availability_captions_match_the_startup_setting_titles(self):
+        lua = self.stage("space_age")
+        comparison = lua.execute(r'''
+          local label = require("presentation.availability").localised_name
+          local spec = require("research.settings").spec
+          local pairs_by_family = {}
+          for index, suffix in ipairs({"glycerol", "hydrochloric_acid", "hydrofluoric_acid", "nitric_acid"}) do
+            local family = "research_material_" .. suffix
+            pairs_by_family[index] = {label(family), spec("ips-enable-" .. family).stream.technology_locale}
+          end
+          return pairs_by_family
+        ''')
+        for actual, startup in _plain(comparison):
+            self.assertEqual(startup, actual)
+
+    def test_base_copper_tungsten_projects_each_setting_without_changing_unrelated_research(self):
+        family = "research_material_copper_tungsten"
+        early_id, late_id = (f"recipe-prod-{family}-{level}" for level in (1, 4))
+        baseline = _plain(self.stage("base").globals().emitted)
+        for prefix, value in zip(MATERIAL_SETTING_PREFIXES, (False, 250, 3, 3, 2, 45, 25), strict=True):
+            with self.subTest(setting=prefix):
+                lua = self.stage("base", {prefix + family: value})
+                actual = _plain(lua.globals().emitted)
+                expected = deepcopy(baseline)
+                early, late = expected[early_id], expected[late_id]
+                if prefix == "ips-enable-":
+                    early["enabled"] = late["enabled"] = False
+                elif prefix == "ips-cost-base-":
+                    early["unit"]["count_formula"] = "250*2^(L-1)"
+                    late["unit"]["count_formula"] = "2000+250*(L-4)"
+                elif prefix == "ips-cost-linear-increment-":
+                    early["unit"]["count_formula"] = "(200+3*(L-1))*2^(L-1)"
+                    late["unit"]["count_formula"] = "1672+200*(L-4)"
+                elif prefix == "ips-cost-growth-":
+                    early["unit"]["count_formula"] = "200*3^(L-1)"
+                    late["unit"]["count_formula"] = "5400+200*(L-4)"
+                elif prefix == "ips-max-level-":
+                    late["localised_description"][-1] = "2"
+                elif prefix == "ips-research-time-":
+                    early["unit"]["time"] = late["unit"]["time"] = 45
+                elif prefix == "ips-effect-per-level-":
+                    early["effects"][0]["change"] = late["effects"][0]["change"] = 0.25
+                    late["localised_description"][-1] = "12"
+                self.assertEqual(expected, actual)
+                self.assertNotIn(family, [row["family"] for row in self._material_availability(lua)])
 
     def test_carbon_keeps_published_products_when_angel_repurposes_the_recipe(self):
         raw = self.context["cases"]["space_age"]["raw"]

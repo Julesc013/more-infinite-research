@@ -5,6 +5,8 @@
 -- reproduce the historical compiler's broad skip ledger.
 local M = {}
 local bob_core_selection = require("compatibility.bob_core_selection")
+local bob_angel_profile = require("compatibility.bob_angel_profile")
+local bob_angel_f210_profile = require("compatibility.bob_angel_f210_profile")
 
 local SPACE_AGE = "space-age"
 local NATIVE_RESEARCH_PRODUCTIVITY = "research-productivity"
@@ -62,6 +64,20 @@ local F210_BOBTECH_ANGEL_WITHHELD = {
   withheld_material("research_material_nitinol", "not-available-in-bobtech-angel-profile"),
   withheld_material("research_material_silver", "not-available-in-bobtech-angel-profile"),
   withheld_material("research_material_titanium", "not-available-in-bobtech-angel-profile"),
+}
+
+local F210_COMBINED_WITHHELD = {}
+for index, family in bob_angel_profile.material_families() do
+  F210_COMBINED_WITHHELD[index] = withheld_material(family, "not-available-in-bob-angel-profile")
+end
+
+-- These four families use Angel's fluid captions in their startup settings,
+-- and have no MIR technology-name captions.
+local BOB_ANGEL_FLUID_NAMES = {
+  research_material_glycerol = "angels-liquid-glycerol",
+  research_material_hydrochloric_acid = "angels-liquid-hydrochloric-acid",
+  research_material_hydrofluoric_acid = "angels-liquid-hydrofluoric-acid",
+  research_material_nitric_acid = "angels-liquid-nitric-acid",
 }
 
 local F210_BOB_CORE_WITHHELD = {
@@ -166,6 +182,8 @@ local function normalized(value)
 end
 
 function M.localised_name(family)
+  local fluid = BOB_ANGEL_FLUID_NAMES[family]
+  if fluid then return {"", {"description.productivity-bonus"}, ": ", {"fluid-name." .. fluid}} end
   return {"technology-name.more-infinite-research." .. family}
 end
 
@@ -265,6 +283,8 @@ function M.rows(active_mods, target, force, query, effective_streams)
   end
   if is_f200_bob_angel(active_mods, target) then
     append_withheld(rows, F200_BOB_ANGEL_WITHHELD, force, effective_streams)
+  elseif bob_angel_f210_profile.select(active_mods, target) then
+    append_withheld(rows, F210_COMBINED_WITHHELD, force, effective_streams)
   elseif is_f210_bobtech_angel(active_mods, target) then
     append_withheld(rows, F210_BOBTECH_ANGEL_WITHHELD, force, effective_streams)
   elseif is_f210_bob_core(active_mods, target) then
