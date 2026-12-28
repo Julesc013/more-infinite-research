@@ -14,10 +14,10 @@ function M.prefix(row)
   return assert(row.id:match("^(.*%-)%d+$"), "MIR continuation needs a numbered authored identity")
 end
 
-function M.collect(rows, raw)
+function M.collect(rows, raw, allow_padded_braking)
   local prefixes = {}
   for _, row in ipairs(rows) do prefixes[M.prefix(row)] = true end
-  return chain.collect(raw.technology, prefixes)
+  return chain.collect(raw.technology, prefixes, allow_padded_braking)
 end
 
 function M.observe(row, inventory, decline)
