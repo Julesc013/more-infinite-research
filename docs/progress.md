@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-28
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -13,6 +13,40 @@ source_of_truth_for:
 ---
 
 # MIR 5 release progress
+
+## Maintenance investigation on 28 December
+
+**Development recommended. No player changes or release.** The [5.0.65 assessment](implementation/mir5065-maintenance.md) covers [AwwwwYiss](https://mods.factorio.com/mod/more-infinite-research/discussion/6b31ae379b711e60422d15ca), [Player1x](https://mods.factorio.com/mod/more-infinite-research/discussion/6b3185272fa1e01a07c68314) and [#3314](https://github.com/Julesc013/more-infinite-research/issues/3314). The posts and issue were checked directly. No original save, failed launch log or exact settings were available in those reports. Preserve the reports independently. Check retained custody, then seek the failed `factorio-current.log`, actual mod and DLC versions, `mod-settings.dat` and a protected save if shareable. For Player1x also distinguish the native research screen and Library, and capture the effective MIR profile if the game opens. The [collector](../scripts/Collect-MIRPlayerReport.ps1) can retain these inputs privately. No player correspondence was sent.
+
+At intake `dev` was `a64f2f34936af1a8a56699bdb417298a5cd30e18`. Its seven-file diff from [published 5.0.64](#published-5064-maintenance-release) was documentation only. Both shared player tree `b6484394ed14fc21af86876c0cd050fd921e64a5`. [Draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) remained on `dev-5.1` at `6ba44f682ed5336ec73533803fdb946b686cad91`, player tree `35882aad41ab0c2f0ad6247a5ce164c912bde8c7`. The linked prior scratch files were unavailable here. This replay used the repository fixtures, public packages and the stated one-condition proposal.
+
+### Host comparison
+
+Black Glass ran the selected controls under Lupa 2.6 and Lua 5.2. All six passed on unchanged code. The [diagnostic](../tests/probe_research_admission.py) reports observations, including failures, without asserting current behavior as an expected result. Run the same three cases on each reviewed revision with the pinned runtime directory in `$lua`.
+
+```powershell
+$selection = @('tests/test_continuation_ownership.py','tests/test_worker_storage_continuation.py','tests/test_worker_storage_history.py','tests/test_angel_f210_pipeline.py','tests/test_bob_tech_materials.py','tests/test_bob_angel_f210_pipeline.py')
+./tests/Test-MIR5HostControls.ps1 -Plan -ControlPath $selection
+./tests/Test-MIR5HostControls.ps1 -LuaRuntimeDir $lua -ControlPath $selection
+foreach ($case in 'worker','materials','angel') {
+    python -B tests/probe_research_admission.py --lua-runtime-dir $lua $case
+}
+```
+
+| Host observation | Result and limit |
+| --- | --- |
+| Worker import | Per target, 18 valid inputs cover a synthetic MIR-selected endpoint and foreign starts 1–5, including compressed prefixes for 3–5, on and off. Eight imported and ten failed on each of 2.0 and 2.1. Seven malformed inputs per target failed. The probe executes data and control with mocked history and callback registration. No real map or restored storage is involved. |
+| Separate in-memory comparison | Loaded Lua members from the two verified 5.0.64 ZIPs, then overlaid the changed minor Lua sources from the exact Git head for the second comparison. Used the same synthetic target worlds. On each branch and target, changing only `#route.finite ~= 0` to `route.level > 4` gave 18/18 valid imports and 7/7 refusals, including a generic level 5 with the dedicated and split metadata removed. Across the four arms valid imports rose from 32/72 to 72/72. An early creator mutation changed every family and was discarded as evidence of worker endpoint custody. The corrected case changed that endpoint alone. The probe reads current source and never applies a patch. |
+| Combined materials | With all twenty enables true, disable each individually and compare all final technologies, counting seven visible settings per family. The [2.1.23 capture](../tests/fixtures/bob-angel-f210-upstream-context.json.gz) SHA-256 is `ce1a0c0551c2c461b305e2c990811dcc316dcffc12923166d0a27a4172a32598`. The table deltas and omission counts in the [assessment](implementation/mir5065-maintenance.md#where-the-promise-diverges) agreed across both source selections. Availability used the model with a synthetic force. |
+| Pure Angel | The [2.1.23 Angel capture](../tests/fixtures/angel-f210-upstream-context.json.gz) SHA-256 is `ab2e9286d4664c1c2bc116c8f57f7b469b33f9ce392862ccc6e5d8deabdda024`. Of 12 variants per profile, eight failed and four retained the public lubricant effects. These are controlled data-stage observations on the maintenance source. No Galore package was run. |
+
+### Inputs for the next execution
+
+The primary checkout lacked `dist/v5.0.64`. The reviewed freeze path recorded on the previous publication machine was also absent here. Recovered the 19 public assets anonymously from release `492455342`, checked the remote tag, public body, per-asset sizes and digests, both published sums, ZIP integrity, roots and versions, and restored the two matching texts from the tag. All 21 files passed local hash readback. The 16 MiB admitted batch added 12,223,904 logical bytes on D. Before and after free space was 260,823,494,656 and 260,811,223,040 bytes. No disposable checkout or persistent scratch was created and no space was reclaimed. This restores the public comparison inputs. It does not replace the historical private freeze or repeat publication.
+
+Black Glass executable metadata and SHA-256 were checked without launching Factorio. The standalone engines inspected were 1.0.0 (`99F1CE20`), 1.1.110 (`B7B4B834`), 2.0.77 (`D3BCFCA4`), 2.1.23 (`8DC3979B`) and 2.1.24 (`421DA29B`). Steam 2.1.23 (`FE4A1DA3`) matches the four capture profiles. These abbreviations are locators. Bind full engine and content hashes again before execution. All 32 distinct dependency and observer ZIPs matched the two [full Bob/Angel](../tests/profiles/bob-angel-full-space-age-f210-2123.json) and two [pure Angel](../tests/profiles/angel-full-space-age-f210-2123.json) Base and Space Age profile hash lists in the 2.1 direct library. No Galore ZIP was found there.
+
+The 2.1.28 executable was not found in the inspected Black Glass engine locations. Gun Metal did not resolve by short or local hostname. Its current availability, job ownership, archives, protected saves and free space remain unverified. The [prior 2.1.28 Linux record](implementation/mir5064-maintenance.md#factorio-2128-upgrades) gives the exact engine hash and retained archive. Confirm the governed endpoint and inputs or use the [equivalent execution route](implementation/mir5065-maintenance.md#two-machine-qualification-and-release). Aero 15X is out of the plan. No native, graphical, multiplayer, timing or successor delivery verdict is claimed.
 
 ## Published 5.0.64 maintenance release
 

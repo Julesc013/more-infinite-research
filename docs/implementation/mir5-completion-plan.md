@@ -5,7 +5,7 @@ applies_to: "MIR5 completion and compatible 5.x development"
 audience: maintainer-and-contributor
 doc_type: implementation-plan
 owner: mir-maintainers
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-28
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -84,6 +84,8 @@ The [roadmap](../roadmap.md#milestones) retains the completed .59 qualification 
 For every change, update the affected tests, documentation and tooling in the same review. Distinguish a test that characterises working behaviour from a regression that must fail on the old code. Keep structural moves separate from behavioural corrections. Review the original and proposed code, remove superseded implementations, run affected controls and require normal checked integration. Record the exact inputs, outcome, adverse cases and outstanding native obligations in [progress](../progress.md). A merged change can still have open release obligations. Stop an extraction when it adds indirection without reducing duplicated decisions, repeated work or the cost of the next comparable change.
 
 ### Concrete 5.1 vertical slice (planning, not implemented)
+
+The original planning sequence below is retained for traceability. [Draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) has reached its [first host checkpoint](https://github.com/Julesc013/more-infinite-research/blob/6ba44f682ed5336ec73533803fdb946b686cad91/docs/progress.md#first-51-architecture-checkpoint) on `dev-5.1`. Keep [maintenance](mir5065-maintenance.md) independent on `dev`. Carry each accepted correction into the minor before handoff and recheck every affected upgrade origin.
 
 The [verified 5.0.60 stable delivery](../progress.md#published-5060-final-planned-stable) closes the Factorio+ maintenance scope. The [5.0.64 maintenance release](../progress.md#published-5064-maintenance-release) is the current public upgrade anchor. Keep [5.0.62](../progress.md#published-5062-playable-save-upgrades) as an independent paid-work regression origin. Preserve the historical [first stable 5.0.58](../progress.md#published-5058-first-stable), [5.0.59 delivery](../progress.md#published-5059-final-planned-stable), and [87-request/17-subject reconciliation](../progress.md#post-stable-foundation-obligation-reconciliation) within their original scopes. The first 5.1 implementation unit is WP-05/06. Authenticate a public 5.0 ZIP and a protected paid save, then isolate the shared ownership rule their transition actually exercises. Freeze proposed identities, terms, capability bounds and independent native expectations before implementation. Disposition any failed preflight while preserving existing supported rights.
 
@@ -177,6 +179,8 @@ Exercise the existing numeric edition and version reader against real previous-m
 
 ### WP-06: Worker and shared native-work boundaries
 
+Include the [worker control-import regression](mir5065-maintenance.md#first-repair-and-regression) at the real caller boundary before changing ownership code. Separate current provider recognition from earlier entitlement. Demonstrate an ordinary externally owned path without MIR native writes and a changed, invested path that still protects paid work.
+
 **Priority:** first structural implementation after the relevant counterexamples/frames are preserved; continue in bounded slices. **Depends on:** WP-02 and WP-05's contract, not a big-bang rewrite. **Contracts:** `ARCH-02/07/10/12`, `RUN-02/03`, `MIG-01`.
 
 Separate frozen origin readers, current observations, admission, native application and operator/lifecycle commands behind the existing worker entry points. Move family policy out of bootstrap where it obscures event composition. Reuse queue/paid-work primitives in other actual consumers only after comparing their full semantics; worker economics and provider-specific history do not become Generator responsibilities. Ordinary completion should observe only the affected force/family when valid; configuration still preflights every affected force before dependent writes.
@@ -186,6 +190,8 @@ Explicitly settle provider removal -> force merge/reset while absent -> provider
 **Exit per slice:** one reason to change is isolated, the old duplicate active implementation is removed, callers retain their public/saved identities, adversarial histories still differ correctly, and applicable configuration/completion/provider/force/save/client cases pass. Native mutation retains pre-write revalidation and post-write observations. Record logic/declaration/import/state/work deltas; fewer files or shorter functions alone do not complete the package.
 
 ### WP-07: Current declarations and compatibility composition
+
+Use the [twenty-family review](mir5065-maintenance.md#twenty-family-route-review) and [Angel preflight opponents](mir5065-maintenance.md#angels-galore-and-nearby-preflights) as required examples with WP-09/13. Compare each visible setting to its effective outcome through construction, ownership and Library presentation. Include finite-only, continued, disabled, external and unavailable outcomes. Preserve historical evidence separately from current acceptance.
 
 **Priority:** fix required supported behavior before stable; wider additive integrations follow the roadmap. **Contracts:** `ARCH-06/09/10/12`, `COMP-01..03`, `SET-01/04`, `CONT-01/02/04/05/12`.
 
@@ -277,7 +283,7 @@ Keep nine stable edition subsets (F013-F017, F100, F110, F200, F210) distinct fr
 
 Build one coherent candidate and assemble independent verdicts for feature parity, supported-profile usefulness, migration/client safety, performance improvement, non-regression/determinism and package/delivery identity. Record reused evidence with its original identity plus the consumed-input argument; execute changed/uncertain paths. Review release notes and support limits against those verdicts. Continue using the existing package/freeze/release tools, administration and immutability checks, full draft inventory, anonymous hash readback and primary delivery procedure.
 
-**Exit:** apply the [stable-only decision](../roadmap.md#compatible-5x-evolution) to 5.1.0. Review progress at 18:00 Australia/Sydney and keep urgent 5.0 maintenance independent. Check the numeric source version against actual public releases at freeze. Internal builds consume no public version. Agent-managed publication remains GitHub-only. The maintainer owns Portal upload and readback.
+**Exit:** respect the [5.1 handoff boundary](../roadmap.md#compatible-5x-evolution). Review progress at 18:00 Australia/Sydney and keep urgent 5.0 maintenance independent. Check the numeric source version against actual public releases at freeze. Internal builds consume no public version. Agent-managed publication remains GitHub-only. The maintainer owns Portal upload and readback.
 
 Repository readiness is also an explicit stable obligation: retire completed non-permanent branches and disposable worktrees, reconcile redundant build/test/caches across all three machines and leave clean synchronized primary source with verified delivery. Confirm exact merged PR/head and actual local worktree state, preserve unmerged/dirty/unique commits, original saves and active/adverse evidence, retain one verified copy and locator before duplication retirement, and account for reclaimed/retained bytes per volume. A branch name or old output directory alone is not authorization to destroy unique work.
 
