@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-28
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -101,4 +101,6 @@ The [scoped API 1.0 decision](../spec/evidence/api1-documented-subset-qualificat
 
 The [consumer audit](../spec/evidence/api-consumer-available-archive-audit-chain.json) covers the inspected archives; computed names and outside consumers remain unknown. Existing runtime bridges remain preserved. The [documented-subset matrix](../spec/evidence/api-documented-subset-matrix-aero-r01.json) separates native observations, host controls and unresolved cases.
 
-MIR 5 is available as a GitHub beta. Stable product qualification, affected save/client state and the legacy Settings-search interaction remain separate work. Review changed consumed inputs before reusing old evidence. Unknown historical capabilities, arbitrary third-party methods and untested overhaul combinations remain outside the linked qualification; foreign-interface collision currently has host controls only.
+The released v1 contract remains the compatibility baseline. Keep the [release record](progress.md#published-5064-maintenance-release) separate from these individual consumer observations. Review changed inputs before reusing evidence. Foreign-interface collision has host coverage only. Unknown historical capabilities, arbitrary third-party methods and untested overhaul combinations remain outside the linked evidence.
+
+For a new mod, use only the capabilities documented above and check the advertised version. The [5.1 contributor experiment](implementation/mir5-completion-plan.md#can-a-contributor-add-a-mod-with-data-alone) is a design target. A proposed infinite-family interface gives a current companion no right to assume its presence or to change another provider's saved work.
