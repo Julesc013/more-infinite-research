@@ -3506,10 +3506,20 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
             LuaRuntime, target=target, source_root=ROOT / "source"
         )
 
-    def external_four_world(self, target):
+    def external_four_world(self, target, *, add_pristine_force=False):
         lua = self.world(target)
         lua.execute(r'''
           full_source(1, true)
+          if ... then
+            for offset, name in ipairs{"neutral", "empty"} do
+              local force = make_force(name, 4 + offset)
+              install_force(force)
+              game.forces[name] = force
+              history.on_force_created({force=force})
+              assert(history.default_owner_on_force_created({force=force}))
+            end
+            neutral = game.forces.neutral
+          end
           original_frames = all_frames()
           external_four = {technology=CANONICAL, level=4, provider="provider"}
           script.active_mods.provider = "1.0"
@@ -3533,7 +3543,7 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
             return {mod_startup_settings_changed=false, mod_changes={provider={old_version="1.0"}}}
           end
           writes = 0
-        ''')
+        ''', add_pristine_force)
         return lua
 
     def test_external_four_holds_and_resumes_the_existing_native_owner(self):
@@ -3567,35 +3577,145 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                   assert(not pcall(history.apply_external_default_resume, resume))
                 ''')
 
+    def external_four_control_world(self, target):
+        lua = self.external_four_world(target, add_pristine_force=True)
+        lua.execute(r'''
+          held_world = {game=game, prototypes=prototypes, storage=storage, active=script.active_mods, player=player,
+            target=require("platform.target"), config=require("runtime.configuration")}
+        ''')
+        install_bootstrap_control_world(lua, source_root=ROOT / "source")
+        lua.execute(r'''
+          install_modules(false, false, false, false)
+          function load_worker_control(provider)
+            install_runtime(nil, held_world.active)
+            game, prototypes, storage, player = held_world.game, held_world.prototypes, held_world.storage, held_world.player
+            package.loaded["platform.target"] = held_world.target
+            package.loaded["runtime.configuration"] = held_world.config
+            for _, module in ipairs{"control", "runtime.bootstrap", "runtime.worker_robot_storage"} do
+              package.loaded[module] = nil
+            end
+            local catalogue = require("runtime.catalogue")
+            catalogue.worker_storage_route = function() return nil end
+            catalogue.worker_default_split = function() return provider == nil end
+            catalogue.native_continuation_routes = function()
+              if not provider then return {}, {} end
+              return {["worker-robots-storage"]={technology=CANONICAL, level=4, owned=false, finite={
+                {name="worker-robots-storage-1", level=1, max_level=1, provider="base"},
+                {name="worker-robots-storage-2", level=2, max_level=2, provider="base"},
+                {name="worker-robots-storage-3", level=3, max_level=3, provider="base"},
+              }}}, {[CANONICAL]=provider}
+            end
+            script.on_configuration_changed = function(callback) handlers.configuration = callback end
+            script.on_event = function(id, callback) handlers.events[id] = callback end
+            require("control")
+          end
+        ''')
+        return lua
+
+    def test_external_four_return_after_force_reset_keeps_competing_rows_retired(self):
+        for target in ("f200", "f210"):
+            for case in ("paused", "normal-resume", "different-removal-version", "plain-hold", "public-work",
+                         "debit-work", "changed-returned-terms", "replacement-provider", "changed-active-provider-version"):
+                with self.subTest(target=target, case=case):
+                    self.external_four_control_world(target).execute(r'''
+                  local case = ...
+                  load_worker_control("provider")
+                  handlers.configuration(provider_event())
+                  local report = require("runtime.migration_report")
+                  local held = storage.mir_worker_storage_deferred
+                  assert(report.is_held("worker") and held and held.external_default,
+                    "provider configuration did not establish the authenticated hold")
+                  local owner = storage[OWNER_KEY]
+                  if case ~= "normal-resume" and case ~= "different-removal-version" then
+                    local live = all_frames()
+                    handlers.events[defines.events.on_force_reset]({force=neutral})
+                    assert(held.external_default == nil, "force reset did not revoke resume authority")
+                    assert(same(live, all_frames()), "neutral force reset changed the retained research")
+                  end
+                  if case == "plain-hold" then storage.mir_worker_storage_deferred = {schema=1, public=false} end
+                  local removal = remove_external_four()
+                  if case == "different-removal-version" then removal.mod_changes.provider.old_version = "0.9" end
+                  if case == "changed-returned-terms" then
+                    prototypes.technology[CANONICAL].research_unit_energy = 3600
+                    prototypes.technology[ORDINARY].research_unit_energy = 3600
+                  end
+                  local replacement
+                  if case == "replacement-provider" then
+                    replacement = "replacement-provider"
+                    removal.mod_changes[replacement] = {new_version="1.0"}
+                    script.active_mods[replacement] = "1.0"
+                  elseif case == "changed-active-provider-version" then
+                    replacement = "provider"
+                    removal.mod_changes[replacement] = {old_version="1.0", new_version="1.1"}
+                    script.active_mods[replacement] = "1.1"
+                  end
+                  if replacement then
+                    creators[CANONICAL] = replacement
+                    prototypes.technology[ORDINARY].hidden, prototypes.technology[ORDINARY].enabled = true, false
+                    prototypes.technology[CANONICAL].effects[1].modifier = 2
+                    prototypes.technology[HEAD].effects[1].modifier = -2
+                  end
+                  load_worker_control(replacement)
+                  handlers.load()
+                  local expected = all_frames()
+                  local active, parked = expected[player.index], expected[suspended.index]
+                  assert(active.current == ORDINARY and active.progress == .375 and active.bonus == 24
+                    and same(active.queue, {ORDINARY, OTHER}) and not active.source.enabled and not active.debit.enabled)
+                  assert(parked.current == OTHER and parked.progress == .42 and parked.owner.saved == .27
+                    and parked.bonus == 23 and same(parked.queue, {OTHER, ORDINARY}))
+                  -- Model the engine re-enabling the two paid competing rows before the callback.
+                  player.technologies[CANONICAL].enabled, player.technologies[HEAD].enabled = true, true
+                  if case == "public-work" then player.technologies[CANONICAL].saved_progress = .25 end
+                  if case == "debit-work" then player.technologies[HEAD].saved_progress = .25 end
+                  local reopened = all_frames()
+                  writes = 0
+                  handlers.configuration(removal)
+                  local pause_reclosed = case == "paused" or case == "different-removal-version"
+                  if pause_reclosed or case == "normal-resume" then
+                    assert(not player.technologies[CANONICAL].enabled and not player.technologies[HEAD].enabled,
+                      "provider removal reopened retired public worker research or its debit")
+                    assert(same(expected, all_frames()))
+                    assert(prototypes.technology[ORDINARY].hidden == false, "native return visibility was changed")
+                  else
+                    expected = reopened
+                    assert(writes == 0 and same(expected, all_frames()), "unproved pause changed native research")
+                  end
+                  assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                  if case == "normal-resume" then
+                    assert(not report.is_held("worker") and storage.mir_worker_storage_deferred == nil)
+                  else
+                    if pause_reclosed then assert(writes == 2, "authenticated pause did not write exactly two flags") end
+                    assert(report.is_held("worker") and storage[OWNER_KEY] == owner
+                      and storage.mir_worker_storage_deferred.external_default == nil)
+                  end
+                  load_worker_control(replacement)
+                  local previous_game, previous_prototypes = game, prototypes
+                  game = setmetatable({}, {__index=function() error("on_load game read") end})
+                  if case ~= "normal-resume" then
+                    prototypes = setmetatable({}, {__index=function() error("held on_load prototype read") end})
+                  end
+                  writes = 0
+                  handlers.load()
+                  game, prototypes = previous_game, previous_prototypes
+                  assert(writes == 0 and same(expected, all_frames()))
+                  assert(report.is_held("worker") == (case ~= "normal-resume"))
+                  if case == "paused" then
+                    local reset = handlers.events[defines.events.on_technology_effects_reset]
+                    assert(type(reset) == "function", "held default return lost the effects reset observer on load")
+                    player.technologies[CANONICAL].enabled, player.technologies[HEAD].enabled = true, true
+                    writes = 0
+                    reset({force=player})
+                    assert(writes == 2 and same(expected, all_frames()), "late effects reset reopened the retired pair")
+                    assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                  end
+                ''', case)
+
     def test_external_four_effect_reset_through_bootstrap_preserves_the_paid_hold(self):
         for target in ("f200", "f210"):
             with self.subTest(target=target):
-                lua = self.external_four_world(target)
-                lua.execute(r'''
+                self.external_four_control_world(target).execute(r'''
                   history.apply_external_default_hold(history.default_owner_preflight(provider_event(), nil, false, nil, external_four))
-                  held_world = {game=game, prototypes=prototypes, storage=storage, active=script.active_mods, player=player,
-                    target=require("platform.target"), config=require("runtime.configuration")}
-                ''')
-                install_bootstrap_control_world(lua, source_root=ROOT / "source")
-                lua.execute(r'''
-                  install_modules(false, false, false, false)
-                  install_runtime(nil, held_world.active)
-                  game, prototypes, storage, player = held_world.game, held_world.prototypes, held_world.storage, held_world.player
-                  package.loaded["platform.target"] = held_world.target
-                  package.loaded["runtime.configuration"] = held_world.config
-                  package.loaded["runtime.worker_robot_storage"] = nil
-                  local catalogue = require("runtime.catalogue")
-                  catalogue.worker_storage_route = function() return nil end
-                  catalogue.worker_default_split = function() return false end
-                  catalogue.native_continuation_routes = function()
-                    return {["worker-robots-storage"]={technology=CANONICAL, level=4, owned=false, finite={
-                      {name="worker-robots-storage-1", level=1, max_level=1, provider="base"},
-                      {name="worker-robots-storage-2", level=2, max_level=2, provider="base"},
-                      {name="worker-robots-storage-3", level=3, max_level=3, provider="base"},
-                    }}}, {[CANONICAL]="provider"}
-                  end
-                  script.on_event = function(id, callback) handlers.events[id] = callback end
-                  require("control")
+                  load_worker_control("provider")
                   local reset = defines.events.on_technology_effects_reset
                   assert(handlers.events[reset] == nil, "worker reset was subscribed before saved state was loaded")
                   local held = storage.mir_worker_storage_deferred
@@ -3625,12 +3745,73 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                   handlers.events[reset]({force=player})
                   assert(writes == 0 and same(expected, all_frames()))
 
-                  handlers.events[defines.events.on_force_reset]({force=detached})
-                  assert(held.external_default == nil and handlers.events[reset] == nil)
+                  handlers.events[defines.events.on_force_reset]({force=neutral})
+                  assert(held.external_default == nil and type(handlers.events[reset]) == "function")
+                  player.technologies[CANONICAL].enabled, player.technologies[HEAD].enabled = true, true
+                  writes = 0
+                  handlers.events[reset]({force=player})
+                  assert(writes == 2 and same(expected, all_frames()))
                 ''')
 
+    def test_reset_or_recreated_empty_force_loses_only_its_pause_proof(self):
+        for target in ("f200", "f210"):
+            for case in ("reset", "reset-after-reset", "create-after-reset"):
+                with self.subTest(target=target, case=case):
+                    self.external_four_control_world(target).execute(r'''
+                  local case = ...
+                  load_worker_control("provider")
+                  handlers.configuration(provider_event())
+                  assert(storage.mir_worker_storage_deferred.external_default, "initial hold was not authenticated")
+                  if case ~= "reset" then
+                    handlers.events[defines.events.on_force_reset]({force=neutral})
+                    assert(storage.mir_worker_storage_deferred.external_default == nil)
+                    load_worker_control("provider")
+                    handlers.load()
+                  end
+
+                  local empty = game.forces.empty
+                  local original = frame(empty)
+                  assert(original.source.level == 4 and original.owner.level == 4 and original.debit.level == 4
+                    and not original.source.enabled and original.source.saved == 0 and #original.queue == 0)
+                  local event = defines.events.on_force_reset
+                  if case == "create-after-reset" then
+                    event = defines.events.on_force_created
+                    local recreated = make_force(empty.name, empty.index)
+                    install_force(recreated)
+                    game.forces.empty = recreated
+                    empty = recreated
+                  end
+                  empty.technologies[CANONICAL].enabled = true
+                  empty.technologies[ORDINARY].enabled = false
+                  local reopened = all_frames()
+                  writes = 0
+                  assert(type(handlers.events[event]) == "function", "held world lost its force boundary observer")
+                  handlers.events[event]({force=empty})
+                  local effects = defines.events.on_technology_effects_reset
+                  assert(type(handlers.events[effects]) == "function", "unchanged siblings lost the effects reset observer")
+                  handlers.events[effects]({force=empty})
+                  assert(writes == 0 and same(reopened, all_frames()), "new force frame reused its old pause proof")
+
+                  player.technologies[CANONICAL].enabled, player.technologies[HEAD].enabled = true, true
+                  writes = 0
+                  handlers.events[effects]({force=player})
+                  assert(writes == 2 and same(reopened, all_frames()), "unchanged paid sibling lost its pause proof")
+
+                  local removal = remove_external_four()
+                  load_worker_control()
+                  handlers.load()
+                  local returned = all_frames()
+                  player.technologies[CANONICAL].enabled, player.technologies[HEAD].enabled = true, true
+                  writes = 0
+                  handlers.configuration(removal)
+                  assert(writes == 2 and same(returned, all_frames()), "removal reused stale proof or lost unchanged proof")
+                  assert(require("runtime.migration_report").is_held("worker")
+                    and storage.mir_worker_storage_deferred.external_default == nil)
+                  assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                ''', case)
+
     def test_held_effects_reset_refuses_unproved_authority_or_competing_work(self):
-        for case in ("plain-hold", "provider", "provider-version", "force-name", "public-level", "owner-terms",
+        for case in ("plain-hold", "provider", "provider-version", "force-name", "public-level", "public-price", "owner-terms",
                      "debit-effect", "active-public", "parked-public", "queued-debit", "parked-debit", "private-work"):
             with self.subTest(case=case):
                 lua = self.external_four_world("f210")
@@ -3642,11 +3823,15 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
                   local owner = storage[OWNER_KEY]
                   local public, debit = player.technologies[CANONICAL], player.technologies[HEAD]
                   public.enabled, debit.enabled = true, true
-                  if opponent == "plain-hold" then history.invalidate_external_default_resume() end
+                  if opponent == "plain-hold" then
+                    hold = {schema=1, public=false}
+                    storage.mir_worker_storage_deferred = hold
+                  end
                   if opponent == "provider" then external_four.provider = "other-provider" end
                   if opponent == "provider-version" then script.active_mods.provider = "1.1" end
                   if opponent == "force-name" then authority.forces[player.index].name = "previous" end
                   if opponent == "public-level" then public.level = 6 end
+                  if opponent == "public-price" then public.prototype.research_unit_count_formula = "125*2^(L-4)" end
                   if opponent == "owner-terms" then prototypes.technology[ORDINARY].research_unit_energy = 17 end
                   if opponent == "debit-effect" then prototypes.technology[HEAD].effects[1].modifier = -3 end
                   if opponent == "active-public" then
