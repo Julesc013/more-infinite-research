@@ -74,7 +74,7 @@ if target.id == "f200" or target.id == "f210" then
   worker_robot_storage = require("runtime.worker_robot_storage")
   for _, name in ipairs({"default_owner_completion_pending_tick", "default_owner_on_completion_tick",
       "prepared_queue_pending", "on_prepared_queue_tick", "needs_external_default_effects_reset",
-      "reconcile_external_default_effects_reset"}) do
+      "reconcile_external_default_effects_reset", "reconcile_external_default_pause"}) do
     required_runtime_export(worker_robot_storage, "worker storage", name)
   end
   local worker_values = effective.streams and effective.streams["worker-robots-storage"]
@@ -85,8 +85,10 @@ local function worker_storage_route()
   return worker_storage_route_export()
 end
 local WORKER_DEFAULT_SPLIT = worker_robot_storage and worker_default_split_export() or false
+local configured_worker_route = worker_storage_route()
+local WORKER_ORDINARY_DEFAULT = WORKER_DEFAULT_SPLIT and configured_worker_route == nil
 local WORKER_EXTERNAL
-if worker_robot_storage and not worker_storage_route() and native_continuation_routes then
+if worker_robot_storage and configured_worker_route == nil and native_continuation_routes then
   local route = native_continuation_routes["worker-robots-storage"]
   if route and not route.owned then
     WORKER_EXTERNAL = worker_robot_storage.generic_external(route, native_continuation_creators)
@@ -243,6 +245,7 @@ local credit_events_scheduled
 local gun_credit_events_scheduled
 local worker_events_scheduled
 local worker_effects_reset_scheduled
+local worker_held_force_events_scheduled
 local worker_completion_tick_scheduled
 local library_refresh_scheduled
 local browser_families = {all = true, external = true, mir = true}
@@ -630,7 +633,7 @@ local function on_configuration_changed(event)
       if worker_default_plan and worker_default_plan.kind == "external-default-hold" then
         worker_external_hold, worker_default_plan = worker_default_plan, nil
         hold("worker", {code="worker-ordinary-research-retained",
-          message="MIR kept existing worker cargo research and its paid progress. The new cargo research is paused for these forces. MIR can recheck the hold when the prior mod selection returns."},
+          message="MIR kept existing worker cargo research and its paid progress. Automatic cargo research changes are on hold until ownership can be verified."},
           "worker-robots-storage")
       end
     end
@@ -755,6 +758,7 @@ local function on_configuration_changed(event)
       worker_robot_storage.apply_external_default_hold(worker_external_hold)
     elseif worker_robot_storage.is_deferred() then
       worker_robot_storage.invalidate_external_default_resume()
+      worker_robot_storage.reconcile_external_default_pause(WORKER_EXTERNAL, WORKER_ORDINARY_DEFAULT)
     else
       local aliases = worker_robot_storage.defer_configuration(worker_baseline)
       if worker_baseline and not holds.caps then
@@ -1004,7 +1008,7 @@ local function on_technology_effects_reset(event)
   if legacy_module_credits and not migration_held("modules") then legacy_module_credits.on_technology_effects_reset(event) end
   if legacy_cannon_credits and not migration_held("cannons") then legacy_cannon_credits.on_technology_effects_reset(event) end
   if worker_effects_reset_scheduled then
-    worker_robot_storage.reconcile_external_default_effects_reset(event, WORKER_EXTERNAL)
+    worker_robot_storage.reconcile_external_default_effects_reset(event, WORKER_EXTERNAL, WORKER_ORDINARY_DEFAULT)
   end
   request_library_refresh(event)
 end
@@ -1161,7 +1165,10 @@ bind_runtime_events = function(library_open)
   local gun_credit_pending = native_gun_credits and not migration_held("guns") and native_gun_credits.needs_research_events() or false
   credit_pending = credit_pending or gun_credit_pending
   local worker_pending = worker_robot_storage and worker_robot_storage.needs_research_events() or false
-  local worker_effects_reset = WORKER_EXTERNAL and worker_robot_storage.needs_external_default_effects_reset(WORKER_EXTERNAL) or false
+  local worker_effects_reset = worker_robot_storage
+    and worker_robot_storage.needs_external_default_effects_reset(WORKER_EXTERNAL, WORKER_ORDINARY_DEFAULT) or false
+  local worker_held_force_events = worker_robot_storage and worker_robot_storage.is_deferred()
+    and worker_robot_storage.force_events() or false
   local worker_completion_tick = worker_robot_storage
     and (worker_robot_storage.default_owner_completion_pending_tick() or worker_robot_storage.prepared_queue_pending()) or nil
   credit_pending = credit_pending or worker_pending
@@ -1171,6 +1178,7 @@ bind_runtime_events = function(library_open)
   if not library_subscription_changed and not report_subscription_changed and credit_events_scheduled == credit_pending
       and gun_credit_events_scheduled == gun_credit_pending
       and worker_events_scheduled == worker_pending and worker_effects_reset_scheduled == worker_effects_reset
+      and worker_held_force_events_scheduled == worker_held_force_events
       and worker_completion_tick_scheduled == worker_completion_tick then return end
   library_events_scheduled = library_open
   report_events_scheduled = report_open
@@ -1178,6 +1186,7 @@ bind_runtime_events = function(library_open)
   gun_credit_events_scheduled = gun_credit_pending
   worker_events_scheduled = worker_pending
   worker_effects_reset_scheduled = worker_effects_reset
+  worker_held_force_events_scheduled = worker_held_force_events
   worker_completion_tick_scheduled = worker_completion_tick
   local events = defines and defines.events or {}
   -- Shortcuts and the remote open interface reconcile after creating a view.
@@ -1309,6 +1318,7 @@ function M.register()
   gun_credit_events_scheduled = nil
   worker_events_scheduled = nil
   worker_effects_reset_scheduled = nil
+  worker_held_force_events_scheduled = nil
   worker_completion_tick_scheduled = nil
   bind_runtime_events(false)
   script.on_nth_tick(library.native_refresh_ticks, nil)
