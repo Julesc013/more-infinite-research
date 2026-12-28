@@ -5,7 +5,7 @@ applies_to: "MIR5 completion and compatible 5.x development"
 audience: maintainer-and-contributor
 doc_type: implementation-plan
 owner: mir-maintainers
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-28
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -124,6 +124,8 @@ For support, lead with what the player can do, what was preserved, and the one a
 3. **Separate payment from pricing.** Use a private projection of the [historical fixture](../../tests/fixtures/maintenance-pyblock-native/README.md) only after the baseline is understood. Pin the runner, dependencies, metadata and runtime version checks together. The proposed version checks accepted the intended inputs up to the first missing technology in a host double and rejected eight adverse selections. Try a fresh world and adding MIR to a copy of a world without it. Verify six ordinary completions, exact bills, one reward each, unrelated modifiers, queue and two cold loads. Its two-unit price and accelerated lab cannot prove published prices or existing investments.
 4. **Protect existing worlds.** Start from fresh copies for an upstream-only change and a MIR-only upgrade at published prices. Check active and parked work on separate forces, repeated entries, owners and effects at entry, settlement and two cold loads. Pay the remainder once. For a pre-3.1.9 world with a delivery in flight, first check the [Biofluid migration](https://github.com/pyanodon/pyalienlife/blob/v3.1.9/migrations/3.1.9.lua) with only upstream changes. Require the intended fluid, amount and temperature to arrive exactly once. Keep a missing save or failed fixture selector distinct from a supported MIR regression.
 
+<a id="concrete-51-vertical-slice-planning-not-implemented"></a>
+
 ### Concrete 5.1 vertical slice
 
 Implementation is under way on `dev-5.1`. The [first architecture checkpoint](../progress.md#first-51-architecture-checkpoint) records the working subset. The table below gives acceptance criteria for the complete slice. Start the next session with a paid 5.0.64 worker or recipe save. The direct mining fixture exercises a different path.
@@ -177,6 +179,50 @@ After the unchanged paid-work comparison, test [one price decision](research-cos
 ### Library measurement
 
 Count declaration visits, queue reads and widget updates for the same fixed inputs before comparing native latency and retained memory. Keep the prepared index and static choices scoped to the configuration. Keep live queue facts within one unchanged render. Exercise repeated entries, unavailable observations, translated search, close and reopen, force changes, configuration changes, reconnect and two independent client views. Confirm closed views schedule no ongoing work. Keep the simpler implementation when extra caching fails to earn its memory or invalidation cost.
+
+### Simplification experiments
+
+**Decision on 28 December.** Optimise for the work needed to add and maintain the next research family, including a real save upgrade. The first minor checkpoint remains a starting point. These comparisons describe experiments under the existing work packages. Keep 5.0 repairs independent and bring their regression cases forward. See [measured baselines](../progress.md#branch-and-diagnostic-review-on-28-december) and the [three maintenance incidents](mir5065-maintenance.md).
+
+#### Can Factorio own the ordinary case?
+
+WP-02/05/06 should compare three implementations against the same independently observed outcomes. First establish real paid 5.0.64 inputs and add every later applicable stable origin. Exercise the current split path as the control. Build alternatives as bounded experiments outside delivered ZIPs until their claims hold. A same-name public prototype edit can destroy progress before control runs. Factorio selects prototypes before it restores a particular save. Test a single installed package against both clean and invested histories. A runtime choice cannot restore a prototype that was already removed.
+
+| Case | Smallest implementation to try | Deciding counterexample |
+| --- | --- | --- |
+| Ordinary external infinite owner | Classify the already validated complete chain once. Leave research, queue, cap and bonuses to the owner. Retain only the proven minimum observation needed for a later transition. | A Base-created stage modified by another mod, same provider moving its start, foreign prerequisite, or an unexpected prepared record. Current ownership alone grants no transfer authority. |
+| Ordinary MIR continuation | Try one public native research identity with the existing explicit cost and effect. Compare with the current public, owner and debit arrangement. Keep required historic identities available in the same installed build. | Completion of 4 needed by a foreign dependent, bonus 0 or +2, a cap at 4, duplicate queue entries, scripted grant, reset, and both completion representations. If a single ID violates these obligations, record the smallest failing example and retain only the needed mechanism. |
+| Invested or changing provider | Decode frozen producer formats independently, compare observed current state, plan only a proved change, revalidate before writes and verify afterward. | Stale prices, paid active and parked work, pending finish, provider absent at reset or merge, force index reuse, cancellation, return, interrupted preparation and replay. Test in-place edits and replacement of the shared unit table. |
+
+In the [measured first checkpoint](../progress.md#ordinary-worker-completion-work) a coherent later completion still plans a full transfer twice. Start by separating unchanged local completion from configuration, preparation and handover in [worker storage](../../source/runtime/worker_robot_storage.lua). On the ordinary unchanged path require zero unrelated force technology or queue reads, no whole-roster clone, no cross-force writes, no duplicate grant and no new tick registration. Test 1, 2, 4, 8 and 32 forces, including another force with a pending legacy finish. Count calls and visits separately from native timings. Confirm a mutation between validation and application still invalidates a real transfer. A missing fact should withhold only dependent changes where the world remains coherent. Do not catch unexpected faults indiscriminately.
+
+Separate the current route, the evidence of past payment and the right to change it. One observation can serve diagnostics and ownership without becoming a new permanent ledger. Keep the dedicated finite boundary explicit where a range covers 4. If only one legacy transition needs a special reader, put the decision there and remove the corresponding ordinary branch. Keep old readers and disabled prototypes while any supported save, force or external prerequisite consumes them.
+
+#### Can a contributor add a mod with data alone?
+
+Use WP-07/08/11 with one small, explicit research definition for each supported behaviour. The intended ordinary record names the family, stable setting and technology IDs, applicability, owner and stage boundaries, named recipes and expected products, unlocks, science quantities, progression, effect, ceiling and localisation. Reuse existing literals and typed operations where their meaning agrees. A finite stage can stand alone. An absent continuation must never imply an infinite one. Express exceptional transfer work as a separately reviewed operation with its own proof. Do not expose an executable callback language, arbitrary native writes or a second compiler in the definition.
+
+| Phase | Resolve once | Independent check |
+| --- | --- | --- |
+| Settings | Possible stages from target and available mod facts. Keep explicit overrides and saved sentinels. | A visible switch has a specified enabled and disabled outcome. Distinguish a future conditional recipe from a known unsupported target. |
+| Final prototypes | Validate only named candidates or reuse an existing bounded index. Select the effective owner, eligible contributions, terms and reasons before publication. | Compare actual emitted IDs, full effect vectors, science amounts, costs and gates. Reject crossed switches and duplicate ownership. Keep an earned vector intact where a partial omission would remove rights. |
+| Runtime | Verify transported facts against live identities at the existing boundary. Keep historical admission separate. | Demonstrate one bonus per contribution and one owner for cap and transfer decisions across reset, update, removal and return. |
+| Library, support and public queries | Derive the explanation from the same effective outcome, with bounded read-only data per request. | Match actual level availability, finite stop, owner, disablement or specific omission. An unreadable observation stays unknown. Avoid per-open prototype rediscovery. |
+
+**Test the claim with a held-back mod.** First implement the selected BZ pair. Freeze the constructor, activation mechanism, SDK and expected edit boundary. Then give a second author a same-class provider from a different namespace, with independently fixed expected behaviour. For a bundled integration allow only literal family data, explicit registration and dependency metadata, locale or art, independent expectations and documentation. Require zero edits to shared behaviour, settings algorithms, bootstrap, packager, migration algorithms, Library handlers or API dispatch. Verify edition membership because [the packager](../../tools/package.py) follows literal imports. For an external companion the MIR ZIP must stay byte-identical. Demonstrate the same outcome using the documented public surface alone. Include a provider-absent launch, conflicting owner, late override, bad amount, unreachable stage, lab payment, output, upgrade, two cold loads and multiplayer where affected. Record changed files by role, first failed step, diagnostics, author time, idle work and active cost.
+
+A required core edit falsifies data-only support for that class. Explain the missing operation, implement it once if justified, remove the displaced path and repeat with a fresh unseen instance. A new effect type, a novel payment transfer or a lifecycle feature beyond Factorio's capabilities deserves an explicit scope decision. Do not promise arbitrary mod support from a successful recipe example.
+
+#### What gets deleted?
+
+| Surface | First comparison and retirement rule |
+| --- | --- |
+| Catalogue and materials | Compare [BobTech rows and the shared row builder](../../source/research/catalogue.lua) with the guarded-return option off. Verify row order, early-only tin, recipe lists, ceilings, caps and disabled or returning behaviour. Remove the duplicate builder when equal. Preserve explicit limits of [the existing material stages](../../source/research/material_stages.lua), including single-amount packs and the 1–3 to 4 price step. Test non-unit quantities and a different first level before generalising. |
+| Public API and SDK | Preserve finite v1 behaviour, error and absence contracts. A constructor that defaults a missing maximum to infinity or forces upgrade flags cannot take finite v1 input unchanged. Compare equivalent native bodies field by field, package a required and optional companion, and test conflict and load order. Reuse admitted construction after boundary validation. Remove duplicated assembly only after old consumers and new capabilities pass. |
+| Economics and profiles | Run unchanged-price and earned-work comparisons before opt-in policies. Separate first price from growth, native formula from fallback, explicit settings from defaults and shared economy from presentation. Test below, at and above the proposed price before switching. Preserve the legacy choice if a direct transition cannot recover prior work. |
+| Library, diagnostics and tools | Move selection out of rendering only where a real duplicate goes away. Measure closed, open, filter, navigation, locale change, join and stale-cache invalidation. Keep one implementation per workflow and thin platform launchers where needed. Verify clean-checkout build and recovery before retiring scripts. Preserve original reports, adverse results and their reproducible inputs. |
+
+For each replacement name the old caller, the predicate or traversal removed, what still requires special treatment and the executable case that proves it. Report the total change across callers, helpers, data, tests, modules loaded, generated packages, retained state, reads, writes and timings. Reject a second live implementation with no retirement point. A smaller file or favourable average alone cannot justify deleting a protected path. Keep a reversible commit boundary and the last qualified package for comparison.
 
 ## Work packages
 
@@ -237,6 +283,8 @@ Exercise the existing numeric edition and version reader against real previous-m
 
 **Priority:** first structural implementation after the relevant counterexamples/frames are preserved; continue in bounded slices. **Depends on:** WP-02 and WP-05's contract, not a big-bang rewrite. **Contracts:** `ARCH-02/07/10/12`, `RUN-02/03`, `MIG-01`.
 
+Include the [worker control-import regression](mir5065-maintenance.md#first-repair-and-regression) at the real caller boundary before changing ownership code. Separate current provider recognition from earlier entitlement. Demonstrate an ordinary externally owned path without MIR native writes and a changed, invested path that still protects paid work.
+
 Separate frozen origin readers, current observations, admission, native application and operator/lifecycle commands behind the existing worker entry points. Move family policy out of bootstrap where it obscures event composition. Reuse queue/paid-work primitives in other actual consumers only after comparing their full semantics; worker economics and provider-specific history do not become Generator responsibilities. Ordinary completion should observe only the affected force/family when valid; configuration still preflights every affected force before dependent writes.
 
 Explicitly settle provider removal -> force merge/reset while absent -> provider return. Define source/destination ownership, archival remapping/retirement and repeated application using native evidence; do not assume bonuses or histories add. A deleted/reused force index must not revive another force's work.
@@ -246,6 +294,8 @@ Explicitly settle provider removal -> force merge/reset while absent -> provider
 ### WP-07: Current declarations and compatibility composition
 
 **Priority:** fix required supported behavior before stable; wider additive integrations follow the roadmap. **Contracts:** `ARCH-06/09/10/12`, `COMP-01..03`, `SET-01/04`, `CONT-01/02/04/05/12`.
+
+Use the [twenty-family review](mir5065-maintenance.md#twenty-family-route-review) and [Angel preflight opponents](mir5065-maintenance.md#angels-galore-and-nearby-preflights) as required examples with WP-09/13. Compare each visible setting to its effective outcome through construction, ownership and Library presentation. Include finite-only, continued, disabled, external and unavailable outcomes. Preserve historical evidence separately from current acceptance.
 
 Consolidate current identity/settings facts that must change together, equivalent recipe/product validators and reusable native cost/science operations. Keep tuple/named ingredients, catalyst/probability, difficulty and return-value differences explicit until equivalence is proven. Replace incidental packaging-floor, icon or table-order predicates only when they are not part of the required economic/ownership contract. Harmless rename/order/cosmetic opponents and truly changed economics must produce different decisions.
 
@@ -337,7 +387,7 @@ Build one coherent candidate and assemble independent verdicts for feature parit
 
 **Exit.** Apply the [5.1 release policy](../roadmap.md#development-stages-and-publication) to the actual candidate. Review progress at 18:00 Australia/Sydney and keep urgent 5.0 maintenance independent. Check the numeric source version against actual public releases at freeze. Internal builds consume no public version. Agent-managed publication remains GitHub-only. The maintainer owns Portal upload and readback.
 
-Repository readiness is also an explicit stable obligation: retire completed non-permanent branches and disposable worktrees, reconcile redundant build/test/caches across all three machines and leave clean synchronized primary source with verified delivery. Confirm exact merged PR/head and actual local worktree state, preserve unmerged/dirty/unique commits, original saves and active/adverse evidence, retain one verified copy and locator before duplication retirement, and account for reclaimed/retained bytes per volume. A branch name or old output directory alone is not authorization to destroy unique work.
+Repository readiness is also an explicit stable obligation: retire completed non-permanent branches and disposable worktrees, reconcile redundant outputs on participating machines and leave clean synchronized primary source with verified delivery. Keep offline locations explicitly unverified and outside the release dependency chain. Confirm exact merged PR/head and actual local worktree state, preserve unmerged/dirty/unique commits, original saves and active/adverse evidence, retain one verified copy and locator before duplication retirement, and account for reclaimed/retained bytes per volume. A branch name or old output directory alone is not authorization to destroy unique work.
 
 ### WP-16: Release visibility and growth research
 

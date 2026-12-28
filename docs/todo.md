@@ -5,7 +5,7 @@ applies_to: "MIR5 dev execution"
 audience: maintainer-and-contributor
 doc_type: task-list
 owner: mir-maintainers
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-28
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -26,19 +26,21 @@ The [direct-play evidence](progress.md#direct-play-regression) covers the protec
 
 The [5.0.64 maintenance qualification](implementation/mir5064-maintenance.md) includes [additional Factorio 2.1.28 upgrades](implementation/mir5064-maintenance.md#factorio-2128-upgrades). Preserve the [failed automatic repricing trial](implementation/mir5063-maintenance.md#cost-audit), the [original timing failures](implementation/mir5064-maintenance.md#matched-performance) and the failed Space Age preparation alongside the passing evidence.
 
-For 5.1, start from the verified 5.0.64 packages. Keep the [price options](implementation/research-costs.md#compare-the-rules) as experiments. Test [entry price and growth independently](implementation/research-costs.md#separate-the-entry-price-from-later-growth) and [review existing profiles and payments](implementation/research-costs.md#compare-an-existing-setup-with-a-proposed-baseline) before switching.
+For 5.1 preserve the direct [5.0.64 origin](progress.md#published-5064-maintenance-release) and add actual later releases before integration. Keep the [price options](implementation/research-costs.md#compare-the-rules) experimental. Hold existing explicit settings and invested prices through the control comparisons.
 
 ### Post-stable work queue
 
-**Implementation is active on `dev-5.1`.** Keep [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) open through the [integration readiness review](roadmap.md#planning-and-handoff). Investigate [#3314, Angels with Space Age Galore](https://github.com/Julesc013/more-infinite-research/issues/3314), against published 5.0.64 independently. Reserve 5.0.65 for a confirmed supported defect.
+**Implementation is active on `dev-5.1`.** Keep [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) open through [integration readiness review](roadmap.md#planning-and-handoff). `dev` owns the [5.0.65 worker correction and separate compatibility investigations](implementation/mir5065-maintenance.md#release-decision). Bring accepted fixes, their original failures and qualified origins forward. Never pull unfinished minor code into a maintenance candidate.
 
 **Before handoff** review the [construction and Library experiments](implementation/mir51-architecture-review.md#exploratory-checks-on-5064), [incident and alpha order](implementation/mir5-completion-plan.md#from-the-last-maintenance-fixes-to-first-beta) and [API/SDK coverage](../spec/api.md#proposed-51-integration-coverage). Record scope decisions in the owning document. Preserve the existing request and continuity IDs. No engineering result follows from approving a plan.
 
-Use one coordinator, one reusable checkout and one admitted native lane. Select a bounded change with its exact reviewed source, independent expected results and representative opposing case. Diagnose a failure or change an input before replay. Push reviewable units to the temporary branch and verify all four required checks at handoff.
+Use the same [two-machine lane](development.md#two-machine-start-and-recovery) as 5.0. Coordinate an actual free slot with the maintenance owner. Continue independent host and review work while a different machine times a comparison. Verify all four required checks at the exact handoff head.
 
 | Next unit | Owner and first action | Required closure |
 | --- | --- | --- |
 | **WP-05/06 — verify paid work in Factorio** | Follow the [paid-work comparison](implementation/mir5-completion-plan.md#first-paid-work-comparison) from the [host checkpoint](progress.md#first-51-architecture-checkpoint). Authenticate or create a partially paid worker or recipe save with ordinary labs on published 5.0.64. Keep the protected inserter price controls and the prepared mining-speed fixture separate. | Freeze the private 5.1 inputs, upgrade a copy, finish the paid level and cold-load twice. Check original prices, earned effects, progress, ownership, order, repeats and unrelated work. Compare clean and deferred histories. Retain any failure and track exact-release qualification separately. |
+| WP-06 — ordinary worker path | Compare the [observed callback work](progress.md#ordinary-worker-completion-work) to the [native alternatives](implementation/mir5-completion-plan.md#can-factorio-own-the-ordinary-case). Include the 5.0 worker boundary examples and pending work on a different force. | No unrelated queue or technology access on an ordinary unchanged completion. Keep revalidation for transfers. Record the smallest failing case for any special path retained. |
+| WP-07/08/09/11/13 — onboarding | Bring over the [twenty-family cases](implementation/mir5065-maintenance.md#twenty-family-route-review) and [Angel controls](implementation/mir5065-maintenance.md#angels-galore-and-nearby-preflights). Freeze the supported operation after the selected BZ pair and exercise an independent provider and companion. | Verify the [held-back provider](implementation/mir5-completion-plan.md#can-a-contributor-add-a-mod-with-data-alone), packaged imports, observable settings, preserved rights and unchanged MIR ZIP for the external case. |
 | Following 5.1 dependency order | After the first slice, compare [unchanged pricing and ownership](implementation/mir5-completion-plan.md#economics-and-player-choices) before opt-in trials. Proceed through the selected ordinary BZ declaration/provider pair, independent public native infinite-family consumer and second declaration, prepared competing-provider replacement and read-only URQ Library integration in the [completion plan](implementation/mir5-completion-plan.md#concrete-51-vertical-slice). | Integrated compatible platform; public API 1.0 consumer and optional-absence continuity, ordinary native gameplay and module responsibilities demonstrated. Each work package retains its own acceptance. |
 | Minor qualification and release | Apply the [GitHub prerelease and Portal policy](roadmap.md#development-stages-and-publication) and [release-tier matrix](../spec/migrations.md#release-tier-upgrade-matrix). Refresh origins after every public build and hotfix. | First prerelease and first stable each have landmark obligations. Require [all integrated criteria](implementation/mir5-completion-plan.md#first-stable-51-decision) for stable. Verify promotion, packages, anonymous readback and delivery for every published version. |
 | Standing 5.0 support | Use the [PyBlock comparison](implementation/mir5-completion-plan.md#pyblock-dependency-and-save-checks) to distinguish an upstream loading failure from a MIR regression. Keep unavailable configurations explicitly unverified under [report resolution](../spec/verification.md#report-resolution). | If a supported defect reproduces, reactivate its incident or branch a bounded repair from the applicable stable tag. Qualify the affected scope and ship a repair only when warranted. |
@@ -57,6 +59,9 @@ The [first-freeze qualification](progress.md#frozen-5060-ready-for-maintainer-au
 The [concrete 5.1 vertical-slice brief](implementation/mir5-completion-plan.md#concrete-51-vertical-slice) guides implementation. The [checkpoint](progress.md#first-51-architecture-checkpoint) distinguishes the verified work from the remaining gates. Preserve its dependency order, shared canonical systems, one finite deliverable and independent native expectations. 5.2+ remain unassigned until independently justified capabilities emerge.
 
 ## First-stable work record
+
+<details>
+<summary>Historical decisions, original assignments and unresolved evidence through first stable. The post-stable queue above supersedes prior machine assignments.</summary>
 
 The following first-stable assessments and earlier machine assignments preserve the evidence, open incidents and custody decisions that led to .58. For current execution use the queue above and the named unresolved items. Published milestones are dated results.
 
@@ -95,11 +100,15 @@ The [two-history comparison](progress.md#different-paid-histories-at-the-direct-
 - **Client and performance:** prior Library functional/export correction, exact combined Library 32/32 controls and scored endpoints, R10 active runtime and B760 Foundation load/RSS/update passed their respective measured bodies. The exact current F200 Foundation load/RSS 27-launch, steady-update 18-launch and 12-session Library symmetric R03 passed. The exact frozen .48 member readback binds the F200 current bodies; the [actual F210 R11 repeat](progress.md#frozen-5048-exact-modern-package-qualification) passed all 16 existing time/memory gates, unchanged 68-launch schedule. Do not repeat an unchanged current F200 campaign. The [exact public .21048 two-client Worker Queue replay and two read-only cold loads](progress.md#published-5048-current-worker-queue-clients-and-cold-loads) passed all 25 physical input steps, four protected force frames and both localized native handoffs; the named final-current join/queue/earned-private-state witness is closed. Preserve the controller adverse and exact scopes.
 - **Delivery:** exact .56 checked main and prerelease, all 19 anonymous asset bytes and exact 21-file primary delivery verified. The subsequent [5.0.58 stable delivery](progress.md#published-5058-first-stable) closed the first-stable verdict.
 
-## Work by machine
+<a id="work-by-machine"></a>
 
-| Machine | Current assignment | Handoff |
+## Historical first-stable assignments
+
+This record describes the original first-stable campaign. It assigns no current work. Use the [active queue](#post-stable-work-queue) and [Black Glass and Gunmetal procedure](development.md#two-machine-start-and-recovery). Aero 15X is offline indefinitely.
+
+| Machine | Historical assignment | Handoff at that time |
 | --- | --- | --- |
-| Aero 15X | Coordinate exact releases, landmark applicability and remote custody. | Coordinate actual-owner and historical landmark decisions, final exact stable freeze/applicability and branch custody; latest .58 first stable published and exact primary delivery verified; next scoped 5.x work. |
+| Aero 15X | Coordinated exact releases, landmark applicability and remote custody. | Coordinated actual-owner and historical landmark decisions, final exact stable freeze/applicability and branch custody; latest .58 first stable published and exact primary delivery verified; next scoped 5.x work. |
 | Black Glass | Independent visual and evidence review, primary package delivery and custody. | .55 exact delivery complete; .57 rolling and the applicable .56 independent visual/locale checks passed. Exact .58 stable primary delivery complete; next independent stable-anchor scope and custody; actual-owner kit transferred, qualified and retired; independently review current evidence and continue completed-worktree cleanup while Gunmetal owns native. |
 | Gunmetal | Governed Linux native execution, graphical client when needed, and final performance. | .56 Base hops, paid-family, rolling and both visual scopes passed. Actual-owner direct preservation, representative modded successor and seven exact .57 native loaders passed; all final measured gates and .58 native rolling+repeat passed; stable release closed, next governed same-engine four-family stable-anchor tests for changed candidates, one active native assignment and at most one pending. Other governed machines may supply equivalent observations without waiting for Gunmetal; retain actual terminal, score, verified custody and cleanup before handoff. |
 
@@ -227,6 +236,8 @@ The [actual-provider 5.0.47 R02/R03 result](progress.md#actual-provider-discover
 
   The [5.0.43 prepared bridge replay](progress.md#prepared-factorio-11-bridge-on-published-5043) and [5.0.43 Base cap round trips](progress.md#base-cap-round-trip-on-published-5043) now cover the changed worker preflight with ordinary labs, four bridge cold loads and eight cap cold loads. Aero 15X rechecks the consumed inputs at the stable freeze. Gunmetal replays changed or uncovered routes.
 - [ ] **WP-16 — Retain the growth-research question separately.** Validate metric semantics and an ethical, bounded observational design before collecting data. It is not a stable gate or authorization for a scheduler or rank-refresh release.
+
+</details>
 
 ## Completing a task
 

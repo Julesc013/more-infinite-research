@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-28
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -13,6 +13,62 @@ source_of_truth_for:
 ---
 
 # MIR 5 release progress
+
+## Branch and diagnostic review on 28 December
+
+**Planning evidence only.** Public [5.0.64](#published-5064-maintenance-release) remains the comparison. The [maintenance investigation](#maintenance-investigation-on-28-december) and [execution plan](implementation/mir5065-maintenance.md#two-machine-qualification-and-release) are separate from release acceptance. The minor continues on [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313). No player change, native execution or package verdict follows from this review.
+
+A source inventory at [dev 64258c2d](https://github.com/Julesc013/more-infinite-research/commit/64258c2dd0211c62e6a4f2480ccf7d677ecea9f5) and [dev-5.1 6ba44f68](https://github.com/Julesc013/more-infinite-research/commit/6ba44f682ed5336ec73533803fdb946b686cad91) checked Git blob identities and counted physical lines using Python `splitlines()` on every UTF-8 Lua file under `source/`. Each tree has 176 files. Total lines were 48,755 and 48,862, including 20,767 and 20,795 under runtime. The worker controller and producer together went from 4,564 to 4,575. The eight paths containing `library` went from 5,221 to 5,253. These counts describe edit scope. Compare actual caller work and independent decisions in the [5.1 experiments](implementation/mir5-completion-plan.md#simplification-experiments) before judging cost.
+
+### Ordinary worker completion work
+
+At the same two heads a Lua 5.2.4 experiment ran 120 fresh interpreter cases. Used the unchanged [default owner world](../tests/worker_storage_default_world.py) and [recovery fixture](../tests/worker_storage_recovery_fixture.py) with their synthetic targets. Cross both branches, F200 and F210, 1, 2, 4, 8 and 32 total forces, empty and invested other forces, and the three calls below. Count only during `default_owner_on_research_finished`. Wrap `plan_default_owner_transfer` and the other forces' `__index` for `technologies` and `research_queue`. The simulated bonus accessor also reads technology tables. These are host field accesses including the fixture's own lookups, not unique technologies, native API counts or elapsed times.
+
+| Event with 32 total forces | Plans | Other forces touched | Other technology table reads | Other queue reads | Fixture technology writes, all forces |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First ordinary completion | 2 | 31 | 868 | 155 | 6 |
+| Later ordinary completion, already coherent | 2 | 31 | 620 | 124 | 0 |
+| Later completion after re-enabling debit | 2 | 31 | 868 | 155 | 1 |
+
+To repeat, resize the fixture with `make_force` and `install_force` before `init_default()`. Use the advanced first completion representation and an empty player queue. For later cases first settle that completion outside measurement, advance the ordinary cursor to 6 and optionally enable the head. In invested runs set the other queues to `{OTHER, ORDINARY}`, progress to 0.42 and ordinary saved progress to 0.27. Reset counters before each measured callback. Both branches and targets showed two plans per call. For the no-write event each added force introduced 20 technology table reads and four queue reads at every sampled size. Other force frames and the player's effective bonus were unchanged. No queue or progress setter fired. This is a case for comparing a local event path under WP-06, never a reason to remove revalidation from a real transfer.
+
+### Angel probability and permission
+
+**Angel cross-check.** Used [Lua 5.2.4](https://github.com/lua/lua/tree/4324904b60db5243ede68d0922c1bf3c0dd05986), the exact Angel fixture below and the [fixture's data-stage Lua body](../tests/test_angel_f210_pipeline.py#L91-L123) with its synthetic target. Ran each input in a fresh interpreter with the matching source modules, including the minor finalizer on the minor branch. For each branch and Base or Space Age capture, cross raw fish recipe `allow_productivity` absent, false and true with six separate lubricant result edits. Use unchanged, `independent_probability=0`, legacy `probability=0`, `ignored_by_productivity=60`, `ignored_by_stats=60`, and `ignored_by_stats=60` with explicit `ignored_by_productivity=0`. In 72 host runs, all 24 omitted-flag cases retained the fish and mineral effects. All 48 explicit-flag cases stopped on the fish-oil diagnostic. This reproduces the raw check, including the correct F210 zero-probability field. It establishes neither engine acceptance of each edited row nor physical yields. Keep the [original probe](https://github.com/Julesc013/more-infinite-research/blob/64258c2dd0211c62e6a4f2480ccf7d677ecea9f5/tests/probe_research_admission.py#L109-L144) separate from this cross-check and apply the [native controls](implementation/mir5065-maintenance.md#angels-galore-and-nearby-preflights) before attributing #3314.
+
+## Maintenance investigation on 28 December
+
+**Development recommended. No player changes or release.** The [5.0.65 assessment](implementation/mir5065-maintenance.md) covers [AwwwwYiss](https://mods.factorio.com/mod/more-infinite-research/discussion/6b31ae379b711e60422d15ca), [Player1x](https://mods.factorio.com/mod/more-infinite-research/discussion/6b3185272fa1e01a07c68314) and [#3314](https://github.com/Julesc013/more-infinite-research/issues/3314). The posts and issue were checked directly. No original save, failed launch log or exact settings were available in those reports. Preserve the reports independently. Check retained custody, then seek the failed `factorio-current.log`, actual mod and DLC versions, `mod-settings.dat` and a protected save if shareable. For Player1x also distinguish the native research screen and Library, and capture the effective MIR profile if the game opens. The [collector](../scripts/Collect-MIRPlayerReport.ps1) can retain these inputs privately. No player correspondence was sent.
+
+At intake `dev` was `a64f2f34936af1a8a56699bdb417298a5cd30e18`. Its seven-file diff from [published 5.0.64](#published-5064-maintenance-release) was documentation only. Both shared player tree `b6484394ed14fc21af86876c0cd050fd921e64a5`. [Draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) remained on `dev-5.1` at `6ba44f682ed5336ec73533803fdb946b686cad91`, player tree `35882aad41ab0c2f0ad6247a5ce164c912bde8c7`. The linked prior scratch files were unavailable here. This replay used the repository fixtures, public packages and the stated one-condition proposal.
+
+### Host comparison
+
+Black Glass ran the selected controls under Lupa 2.6 and Lua 5.2. All six passed on unchanged code. The [diagnostic](../tests/probe_research_admission.py) reports observations, including failures, without asserting current behavior as an expected result. Run the same three cases on each reviewed revision with the pinned runtime directory in `$lua`.
+
+```powershell
+$selection = @('tests/test_continuation_ownership.py','tests/test_worker_storage_continuation.py','tests/test_worker_storage_history.py','tests/test_angel_f210_pipeline.py','tests/test_bob_tech_materials.py','tests/test_bob_angel_f210_pipeline.py')
+./tests/Test-MIR5HostControls.ps1 -Plan -ControlPath $selection
+./tests/Test-MIR5HostControls.ps1 -LuaRuntimeDir $lua -ControlPath $selection
+foreach ($case in 'worker','materials','angel') {
+    python -B tests/probe_research_admission.py --lua-runtime-dir $lua $case
+}
+```
+
+| Host observation | Result and limit |
+| --- | --- |
+| Worker import | Per target, 18 valid inputs cover a synthetic MIR-selected endpoint and foreign starts 1–5, including compressed prefixes for 3–5, on and off. Eight imported and ten failed on each of 2.0 and 2.1. Seven malformed inputs per target failed. The probe executes data and control with mocked history and callback registration. No real map or restored storage is involved. |
+| Separate in-memory comparison | Loaded Lua members from the two verified 5.0.64 ZIPs, then overlaid the changed minor Lua sources from the exact Git head for the second comparison. Used the same synthetic target worlds. On each branch and target, changing only `#route.finite ~= 0` to `route.level > 4` gave 18/18 valid imports and 7/7 refusals, including a generic level 5 with the dedicated and split metadata removed. Across the four arms valid imports rose from 32/72 to 72/72. An early creator mutation changed every family and was discarded as evidence of worker endpoint custody. The corrected case changed that endpoint alone. The probe reads current source and never applies a patch. |
+| Combined materials | With all twenty enables true, disable each individually and compare all final technologies, counting seven visible settings per family. The [2.1.23 capture](../tests/fixtures/bob-angel-f210-upstream-context.json.gz) SHA-256 is `ce1a0c0551c2c461b305e2c990811dcc316dcffc12923166d0a27a4172a32598`. The table deltas and omission counts in the [assessment](implementation/mir5065-maintenance.md#where-the-promise-diverges) agreed across both source selections. Availability used the model with a synthetic force. |
+| Pure Angel | The [2.1.23 Angel capture](../tests/fixtures/angel-f210-upstream-context.json.gz) SHA-256 is `ab2e9286d4664c1c2bc116c8f57f7b469b33f9ce392862ccc6e5d8deabdda024`. Of 12 variants per profile, eight failed and four retained the public lubricant effects. These are controlled data-stage observations on the maintenance source. No Galore package was run. |
+
+### Inputs for the next execution
+
+The primary checkout lacked `dist/v5.0.64`. The reviewed freeze path recorded on the previous publication machine was also absent here. Recovered the 19 public assets anonymously from release `492455342`, checked the remote tag, public body, per-asset sizes and digests, both published sums, ZIP integrity, roots and versions, and restored the two matching texts from the tag. All 21 files passed local hash readback. The 16 MiB admitted batch added 12,223,904 logical bytes on D. Before and after free space was 260,823,494,656 and 260,811,223,040 bytes. No disposable checkout or persistent scratch was created and no space was reclaimed. This restores the public comparison inputs. It does not replace the historical private freeze or repeat publication.
+
+Black Glass executable metadata and SHA-256 were checked without launching Factorio. The standalone engines inspected were 1.0.0 (`99F1CE20`), 1.1.110 (`B7B4B834`), 2.0.77 (`D3BCFCA4`), 2.1.23 (`8DC3979B`) and 2.1.24 (`421DA29B`). Steam 2.1.23 (`FE4A1DA3`) matches the four capture profiles. These abbreviations are locators. Bind full engine and content hashes again before execution. All 32 distinct dependency and observer ZIPs matched the two [full Bob/Angel](../tests/profiles/bob-angel-full-space-age-f210-2123.json) and two [pure Angel](../tests/profiles/angel-full-space-age-f210-2123.json) Base and Space Age profile hash lists in the 2.1 direct library. No Galore ZIP was found there.
+
+The 2.1.28 executable was not found in the inspected Black Glass engine locations. Gun Metal did not resolve by short or local hostname. Its current availability, job ownership, archives, protected saves and free space remain unverified. The [prior 2.1.28 Linux record](implementation/mir5064-maintenance.md#factorio-2128-upgrades) gives the exact engine hash and retained archive. Confirm the governed endpoint and inputs or use the [equivalent execution route](implementation/mir5065-maintenance.md#two-machine-qualification-and-release). Aero 15X is out of the plan. No native, graphical, multiplayer, timing or successor delivery verdict is claimed.
 
 ## 5.1 implementation on dev-5.1
 

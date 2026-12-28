@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-28
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -16,7 +16,7 @@ source_of_truth_for:
 
 Read the implementation and its governing contract together. The [specification index](../../spec/README.md) owns requirements, `source/` owns implementation, tests own independent expectations and [progress](../progress.md) owns exact qualification status.
 
-For planned changes, see the [5.1 architecture review](mir51-architecture-review.md) and the [integrated work packages](mir5-completion-plan.md#work-packages).
+For the current patch start with the [worker reproduction](mir5065-maintenance.md#first-repair-and-regression) and [release decision](mir5065-maintenance.md#release-decision). For the private minor use the [simplification experiments](mir5-completion-plan.md#simplification-experiments) and [work packages](mir5-completion-plan.md#work-packages) alongside the [architecture review](mir51-architecture-review.md). The [queue](../todo.md#post-stable-work-queue) owns order and [progress](../progress.md#branch-and-diagnostic-review-on-28-december) records observations.
 
 | Responsibility | Implementation | Contract or check |
 |---|---|---|
