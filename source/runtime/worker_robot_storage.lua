@@ -43,18 +43,35 @@ local function provider(value)
   return type(value) == "string" and value ~= "" and value ~= MIR
 end
 
--- The generic continuation transport has already checked the data-stage
--- interval against live prototype custody. It is not a worker finite route:
--- an earlier infinite owns the family, and grants MIR no debit, handover or
--- legacy authority.
+local function admission_field(value)
+  if type(value) == "string" and #value <= 128 and value:match("^[%w_.%-]+$") then return value end
+  return "unobserved"
+end
+
+-- The transport has verified the entire interval against live prototypes.
+-- An external infinite beginning by level 4 grants MIR no debit or transfer.
+-- A finite interval reaching level 4 uses the dedicated worker route.
 function M.generic_external(route, creators)
   if route == nil then return nil end
-  if type(route) ~= "table" or route.owned ~= false or not integer(route.level)
-      or route.technology ~= PREFIX .. route.level or type(route.finite) ~= "table"
-      or #route.finite ~= 0 or type(creators) ~= "table" or not provider(creators[route.technology]) then
-    refuse("invalid generic external worker continuation")
+  local observed = type(route) == "table" and route or {}
+  local technology, level = observed.technology, observed.level
+  local creator = type(creators) == "table" and type(technology) == "string" and creators[technology] or nil
+  local reason
+  if type(route) ~= "table" or observed.owned ~= false or not integer(level)
+      or technology ~= PREFIX .. level or type(observed.finite) ~= "table" then
+    reason = "invalid external route identity or interval"
+  elseif level > 4 then
+    reason = "the chain has a finite level 4 and requires its dedicated route"
+  elseif not provider(creator) then
+    reason = "the creator is unavailable or belongs to MIR"
   end
-  return {technology=route.technology, level=route.level, provider=creators[route.technology]}
+  if reason then
+    error("MIR worker storage control: invalid generic external continuation (" .. reason .. ")"
+      .. " [MIR-WORKER-ADMISSION technology=" .. admission_field(technology)
+      .. " level=" .. (integer(level) and tostring(level) or "unobserved")
+      .. " creator=" .. admission_field(creator) .. "]", 2)
+  end
+  return {technology=technology, level=level, provider=creator}
 end
 
 local function checked(value, saved)
@@ -3456,11 +3473,14 @@ function M.default_owner_preflight(event, route, split_current, planned_bonus, e
   if storage[DEFERRED_KEY] ~= nil then recover_error("historical worker ownership remains unresolved") end
   local owned = owner_record()
   local has_new_forces = has_configuration_new_forces(configuration_new_forces)
+  local engine_saved = storage[engine_checkpoint.key]
   if external ~= nil then
     if owned ~= nil then recover_error("generic external worker continuation cannot replace the native default owner") end
+    if engine_saved ~= nil or engine_checkpoint.legacy_preparation_requested(event, target) then
+      recover_error("worker engine checkpoint requires the ordinary worker owner")
+    end
     return nil
   end
-  local engine_saved = storage[engine_checkpoint.key]
   local prepared = not engine_saved and engine_checkpoint.read_legacy_preparation(event, target)
   if has_new_forces and (engine_saved or prepared) then
     recover_error("configuration-created default force roster has no worker checkpoint authority")
