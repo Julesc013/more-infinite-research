@@ -5275,7 +5275,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
         cases = ("matching", "same-version wrong price", "missing active work", "changed queue",
                  "planned conquest bonus", "different conquest bonus", "missing conquest plan",
                  "preparation mod", "uncapped preparation", "missing preparation", "changed preparation selection",
-                 "later checkpoint row", "later preparation row", "later checkpoint pause", "unexpected external owner")
+                 "later checkpoint row", "later preparation row", "later checkpoint pause", "unexpected external owner",
+                 "unexpected external preparation")
         for case in cases:
             with self.subTest(case=case):
                 lua = self.published472_se_world()
@@ -5358,7 +5359,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   local before = all_frames()
                   local stored = storage[checkpoint.key]
                   writes = 0
-                  if checkpoint_case == "unexpected external owner" then
+                  local unexpected_external = checkpoint_case:match("^unexpected external") ~= nil
+                  if unexpected_external then
                     local outcome = require("runtime.migration_outcome")
                     local external = {technology=CANONICAL,level=4,provider="foreign-infinite"}
                     local held = outcome.read(history.default_owner_preflight,
@@ -5367,6 +5369,7 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                       "a generic owner bypassed the paid engine checkpoint")
                     assert(writes == 0 and same(before,all_frames()) and storage[checkpoint.key] == stored)
                     assert(storage.mir_worker_storage_route == nil and storage[OWNER_KEY] == nil)
+                    assert(reads == 0, "conflicting owner opened the preparation helper")
                     -- Replaying the original held checkpoint and admitted
                     -- destination below must still spend it exactly once.
                   end
@@ -5375,7 +5378,7 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   local changed_during_apply = checkpoint_case:sub(1,6) == "later "
                   if checkpoint_case ~= "matching" and checkpoint_case ~= "planned conquest bonus"
                       and checkpoint_case ~= "preparation mod" and checkpoint_case ~= "uncapped preparation"
-                      and checkpoint_case ~= "unexpected external owner"
+                      and not unexpected_external
                       and not changed_during_apply then
                     local reason = checkpoint_case == "same-version wrong price" and "work contract differs"
                       or check_conquest and "worker cargo changed"

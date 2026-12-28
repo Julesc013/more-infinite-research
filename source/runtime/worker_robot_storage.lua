@@ -3476,7 +3476,9 @@ function M.default_owner_preflight(event, route, split_current, planned_bonus, e
   local engine_saved = storage[engine_checkpoint.key]
   if external ~= nil then
     if owned ~= nil then recover_error("generic external worker continuation cannot replace the native default owner") end
-    if engine_saved ~= nil then recover_error("worker engine checkpoint requires the ordinary worker owner") end
+    if engine_saved ~= nil or engine_checkpoint.legacy_preparation_requested(event, target) then
+      recover_error("worker engine checkpoint requires the ordinary worker owner")
+    end
     return nil
   end
   local prepared = not engine_saved and engine_checkpoint.read_legacy_preparation(event, target)
