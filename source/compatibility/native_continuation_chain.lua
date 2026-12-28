@@ -1,5 +1,6 @@
 -- Observe only explicitly selected native numbered-technology namespaces.
 -- This is a data-stage reader: it never mutates a provider or publishes rows.
+local native_identity = require("research.native_continuation_identity")
 local M = {}
 local MAX_LEVEL = 4294967295
 
@@ -41,7 +42,7 @@ end
 -- Read every actual matching prototype exactly once. `prefix_set` is either
 -- an array of prefixes or a `{[prefix]=true}` set. This deliberately does not
 -- inspect an unselected technology name or synthesize absent numeric levels.
-function M.collect(technologies, prefix_set)
+function M.collect(technologies, prefix_set, allow_padded_braking)
   if type(technologies) ~= "table" then
     error("MIR native continuation requires data.raw.technology", 2)
   end
@@ -55,7 +56,9 @@ function M.collect(technologies, prefix_set)
           local suffix = name:sub(#prefix + 1)
           if suffix:match("^%d+$") then
             local level = tonumber(suffix)
-            if not integer(level) or level >= MAX_LEVEL or tostring(level) ~= suffix then
+            if not integer(level) or level >= MAX_LEVEL
+                or tostring(level) ~= suffix and not (allow_padded_braking and type(technology) == "table"
+                  and native_identity.padded_finite_braking_eight(prefix, suffix, technology.max_level)) then
               reject(prefix, "invalid numbered identity " .. name)
             end
             local family = index[prefix]
