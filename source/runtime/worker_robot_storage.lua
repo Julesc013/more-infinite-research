@@ -790,7 +790,9 @@ function M.needs_research_events() return pending or default_head_pending end
 function M.force_events()
   if deferred then
     local saved = storage[DEFERRED_KEY]
-    return public_baseline or type(saved) == "table" and saved.external_default ~= nil
+    return public_baseline or type(saved) == "table" and getmetatable(saved) == nil
+      and saved.schema == 1 and saved.public == false
+      and (saved.external_default ~= nil or saved.external_default_pause ~= nil)
   end
   if not native_prototype(recovery.id) then recover_error("MIR preservation prototype is missing from this package") end
   return true -- New/reset native forces must receive the empty disabled holder.
@@ -3494,10 +3496,12 @@ do
       recover_error("external level four does not retain the ordinary worker contract")
     end
     local owner_ok, terms = pcall(recovery.fingerprint, owner)
-    if not owner_ok or not recovery.same_terms(terms, owned.contract) or not pcall(recovery.fingerprint, public) then
+    local public_ok, public_terms = pcall(recovery.fingerprint, public)
+    if not owner_ok or not recovery.same_terms(terms, owned.contract) or not public_ok then
       recover_error("external level four does not retain verifiable worker research terms")
     end
     head_gate_contract({effects=public.effects, research_unit_ingredients=owner.research_unit_ingredients})
+    return public_terms
   end
 
   function M.preflight_external_default_hold(event, external)
@@ -3505,7 +3509,7 @@ do
     local owned = external_default_origin()
     local version = external_default_change(event, owned, external.provider)
     if not version then return end
-    external_default_prototypes(external, owned)
+    local contract = external_default_prototypes(external, owned)
     empty_private()
     local items, recorded = {}, {}
     for _, force in ipairs(forces()) do
@@ -3524,7 +3528,7 @@ do
       if not recorded[index] then recover_error("external level four changed the ordinary worker force roster") end
     end
     return {kind="external-default-hold", event=event, external=external, owned=owned, items=items,
-      record={provider=external.provider, version=version, forces=recorded}}
+      record={provider=external.provider, version=version, contract=contract, forces=recorded}}
   end
 
   function M.apply_external_default_hold(plan)
@@ -3562,26 +3566,50 @@ do
     end
   end
 
-  function M.needs_external_default_effects_reset(external)
-    if not deferred or not external or external.level ~= 4 or external.technology ~= recovery.canonical then return false end
-    local record = external_default_hold()
-    return type(record) == "table" and getmetatable(record) == nil and provider(record.provider)
-      and external.provider == record.provider and type(record.version) == "string"
-      and script.active_mods[record.provider] == record.version and script.active_mods[MIR] == target.distribution_version
-      and type(record.forces) == "table" and getmetatable(record.forces) == nil
+  local function external_default_pause_record(external, ordinary_default)
+    if not deferred then return end
+    local authority, held = external_default_hold()
+    local record = authority or held and held.external_default_pause
+    if type(record) ~= "table" or getmetatable(record) ~= nil or not provider(record.provider)
+        or type(record.version) ~= "string" or type(record.forces) ~= "table" or getmetatable(record.forces) ~= nil
+        or script.active_mods[MIR] ~= target.distribution_version then return end
+    local active_version = script.active_mods[record.provider]
+    if external then
+      if external.level == 4 and external.technology == recovery.canonical
+          and external.provider == record.provider and active_version == record.version then return record end
+    elseif authority == nil and ordinary_default and active_version == nil then
+      return record
+    end
   end
 
-  local function external_default_reset_frame(force, external)
-    local record = external_default_hold()
-    fields(record, {provider=true, version=true, forces=true})
+  function M.needs_external_default_effects_reset(external, ordinary_default)
+    return external_default_pause_record(external, ordinary_default) ~= nil
+  end
+
+  local function external_default_pause_origin(record, external)
+    fields(record, {provider=true, version=true, contract=true, forces=true})
+    local owned = external_default_origin()
+    if external then
+      if not recovery.same_terms(external_default_prototypes(external, owned), record.contract) then return end
+    else
+      local _, _, terms = default_prototypes()
+      if not recovery.same_terms(terms, owned.contract) then return end
+    end
+    return owned
+  end
+
+  local function external_default_pause_frame(force, record, external, owned)
+    local technologies = force.technologies
+    if not technologies then return end
+    local public, debit = technologies[recovery.canonical], technologies[recovery.head_id]
+    if not (public and public.enabled or debit and debit.enabled) then return end
     local prior = record.forces[force.index]
     if type(prior) ~= "table" then return end
     fields(prior, {name=true, level=true})
     if prior.name ~= force.name then return end
-    local owned = external_default_origin()
-    local owned_force = owned.forces[force.index]
+    owned = owned or external_default_pause_origin(record, external)
+    local owned_force = owned and owned.forces[force.index]
     if not owned_force then return end
-    external_default_prototypes(external, owned)
     local worker = snapshot(force, recovery.ordinary_default_id)
     local source = snapshot(force, recovery.canonical, worker)
     local gate = gate_frame(force, worker, true)
@@ -3591,19 +3619,12 @@ do
     return {worker=worker, source=source, gate=gate, paid=gate_paid(gate), bonus=native_bonus(force)}
   end
 
-  function M.reconcile_external_default_effects_reset(event, external)
-    local force = event and event.force
-    if not force or force.valid == false or not integer(force.index) or M.default_owner_mutating(event)
-        or not M.needs_external_default_effects_reset(external) then return end
-    local technologies = force.technologies
-    if not technologies then return end
-    local source, gate = technologies[recovery.canonical], technologies[recovery.head_id]
-    if not (source and source.enabled or gate and gate.enabled) then return end
-    local frame = migration_outcome.read(external_default_reset_frame, force, external)
+  local function restore_external_default_pause(force, record, external, owned)
+    local frame = migration_outcome.read(external_default_pause_frame, force, record, external, owned)
     if not frame or migration_outcome.is_deferred(frame) then return end
 
-    -- The reset may re-enable already earned competing rows. The hold proves
-    -- only their disabled flags; the ordinary holder retains the native work.
+    -- Factorio can re-enable competing rows at a configuration boundary or
+    -- effects reset. The ordinary holder retains the native work.
     local expected = technology_values(frame.source)
     expected.enabled = false
     local previous = default_mutating_force
@@ -3620,15 +3641,31 @@ do
     if not equal_plain(frame_values(frame.worker), frame_values(worker))
         or not equal_plain(expected, technology_values(public)) or gate_paid(gate_frame(force, worker)) ~= frame.paid
         or native_bonus(force) ~= frame.bonus then
-      recover_error("ordinary worker effects reset changed native research")
+      recover_error("restoring ordinary worker pause changed native research")
     end
+  end
+
+  function M.reconcile_external_default_pause(external, ordinary_default)
+    local record = external_default_pause_record(external, ordinary_default)
+    if not record then return end
+    local owned = migration_outcome.read(external_default_pause_origin, record, external)
+    if not owned or migration_outcome.is_deferred(owned) then return end
+    for _, force in ipairs(forces()) do restore_external_default_pause(force, record, external, owned) end
+  end
+
+  function M.reconcile_external_default_effects_reset(event, external, ordinary_default)
+    local force = event and event.force
+    if not force or force.valid == false or not integer(force.index) or M.default_owner_mutating(event) then return end
+    local record = external_default_pause_record(external, ordinary_default)
+    if not record then return end
+    restore_external_default_pause(force, record, external)
   end
 
   function M.preflight_external_default_resume(event, route, split_current, external, new_forces)
     local record, held = external_default_hold()
     if type(record) ~= "table" or route ~= nil or split_current ~= true or external ~= nil
         or has_configuration_new_forces(new_forces) then return end
-    fields(record, {provider=true, version=true, forces=true})
+    fields(record, {provider=true, version=true, contract=true, forces=true})
     if not provider(record.provider) or type(record.version) ~= "string" or type(record.forces) ~= "table" then return end
     local owned = external_default_origin()
     if not external_default_change(event, owned, record.provider, record.version) then return end
@@ -3667,9 +3704,20 @@ do
     reconnect(checked_state())
   end
 
-  function M.invalidate_external_default_resume()
-    local held = storage[DEFERRED_KEY]
-    if type(held) == "table" and held.external_default ~= nil then held.external_default = nil end
+  function M.invalidate_external_default_resume(retired_force_index)
+    local record, held = external_default_hold()
+    if not held then return end
+    if record ~= nil then
+      -- Keep the proof for disablement after losing authority to resume.
+      held.external_default_pause = record
+      held.external_default = nil
+    end
+    local pause = held.external_default_pause
+    if integer(retired_force_index) and type(pause) == "table" and getmetatable(pause) == nil
+        and type(pause.forces) == "table" and getmetatable(pause.forces) == nil then
+      pause.forces[retired_force_index] = nil
+      if next(pause.forces) == nil then held.external_default_pause = nil end
+    end
   end
 end
 
@@ -4587,7 +4635,7 @@ function M.on_force_created(event)
   local force = event and event.force
   if not force then return end
   if deferred then
-    M.invalidate_external_default_resume()
+    M.invalidate_external_default_resume(force.index)
     M.reconcile_deferred_force(force)
     return
   end
@@ -4611,7 +4659,10 @@ function M.on_force_reset(event)
 end
 
 function M.on_forces_merged(event)
-  if deferred then M.invalidate_external_default_resume(); return end
+  if deferred then
+    M.invalidate_external_default_resume(event and event.source_index)
+    return
+  end
   local state = checked_state()
   local destination = event and event.destination
   if not state or state.schema ~= 2 or state.kind ~= "prepared" or not destination then return end
