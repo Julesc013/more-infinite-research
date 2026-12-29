@@ -882,15 +882,23 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           end
           local mir="more-infinite-research"
           local target=require("platform.target")
-          local function transition(source,destination,recorded)
+          local function transition(source,destination,recorded,base_prerequisites)
             storage[history.key]=nil
             if recorded then
               install_reduced("f100")
+              if base_prerequisites then
+                prototypes.technology["laser-turret-speed-1"].prerequisites={
+                  ["laser-turrets"]={name="laser-turrets"}}
+              end
               target.id,target.distribution_version="f100",source
               script.active_mods={base="1.0.0",[mir]=source}
               history.reduced_on_init("f100")
             end
             install_reduced("f110")
+            if base_prerequisites then
+              prototypes.technology["laser-shooting-speed-1"].prerequisites={
+                laser={name="laser"}, ["military-science-pack"]={name="military-science-pack"}}
+            end
             target.id,target.distribution_version="f110",destination
             script.active_mods={base="1.1.110",[mir]=destination}
             local row=force.technologies["laser-shooting-speed-8"]
@@ -904,8 +912,10 @@ class NativeContinuationHistoryTests(unittest.TestCase):
             {"5.0.10065","5.0.11065"},
             {"5.0.10065","5.1.11000"},
             {"5.1.10000","5.1.11000"},
+            {"5.0.10065","5.0.11066",true},
+            {"5.0.10065","5.1.11000",true},
           }) do
-            local event,row=transition(versions[1],versions[2],true)
+            local event,row=transition(versions[1],versions[2],true,versions[3])
             local plan=history.reduced_preflight(event,"f110")
             assert(plan.kind=="reduced-canonical-laser")
             history.apply(plan)
@@ -925,8 +935,8 @@ class NativeContinuationHistoryTests(unittest.TestCase):
             assert(force.research_queue[1]==row and row.level==9 and row.saved_progress==.25)
           end
 
-          local function held(source,destination,recorded,alter,code)
-            local event,row=transition(source,destination,recorded)
+          local function held(source,destination,recorded,alter,code,base_prerequisites)
+            local event,row=transition(source,destination,recorded,base_prerequisites)
             alter(event)
             local prior=storage[history.key]
             local plan=history.reduced_preflight(event,"f110",true)
@@ -944,6 +954,20 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           held("5.0.10065","5.1.11000",true,function()
             prototypes.technology["laser-shooting-speed-8"].research_unit_energy=61
           end,changed_terms)
+          local function base_opponent(alter)
+            held("5.0.10065","5.1.11000",true,alter,changed_terms,true)
+          end
+          base_opponent(function(event) event.mod_changes.base=nil end)
+          base_opponent(function(event) event.mod_changes.base.old_version="1.0.1" end)
+          base_opponent(function()
+            prototypes.technology["laser-shooting-speed-1"].prerequisites["military-science-pack"]=nil
+          end)
+          base_opponent(function()
+            prototypes.technology["laser-shooting-speed-1"].prerequisites.foreign={name="foreign"}
+          end)
+          base_opponent(function()
+            prototypes.technology["laser-shooting-speed-1"].research_unit_count=101
+          end)
           held("5.0.10059","5.1.11000",false,function(event)
             event.mod_changes["removed-provider"]={old_version="1.0.0"}
           end,missing_history)
