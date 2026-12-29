@@ -757,8 +757,7 @@ local function on_configuration_changed(event)
     if worker_external_hold then
       worker_robot_storage.apply_external_default_hold(worker_external_hold)
     elseif worker_robot_storage.is_deferred() then
-      worker_robot_storage.invalidate_external_default_resume()
-      worker_robot_storage.reconcile_external_default_pause(WORKER_EXTERNAL, WORKER_ORDINARY_DEFAULT)
+      worker_robot_storage.reconcile_external_default_pause(event, WORKER_EXTERNAL, WORKER_ORDINARY_DEFAULT, configuration_new_forces)
     else
       local aliases = worker_robot_storage.defer_configuration(worker_baseline)
       if worker_baseline and not holds.caps then
