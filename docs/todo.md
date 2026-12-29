@@ -61,7 +61,7 @@ The [first-freeze qualification](progress.md#frozen-5060-ready-for-maintainer-au
 
 ### Integrated train preparation
 
-The [concrete 5.1 vertical-slice brief](implementation/mir5-completion-plan.md#concrete-51-vertical-slice-planning-not-implemented) is the accepted next implementation selection, not an implemented capability. Preserve its dependency order, shared canonical systems, one finite deliverable and independent native expectations. 5.2+ remain unassigned until independently justified capabilities emerge.
+The [concrete 5.1 vertical slice](implementation/mir5-completion-plan.md#concrete-51-vertical-slice) and the [post-5.0.65 results](progress.md#51-development-after-5065) record the current state. Finish the remaining native worker and laser paths before adding a new transfer mechanism. Use the BZ findings to define and test which declarations the Generator, settings, cap and Library consumers share. 5.2 and later remain unassigned.
 
 ## First-stable work record
 
