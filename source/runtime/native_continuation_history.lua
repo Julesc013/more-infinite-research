@@ -1367,13 +1367,28 @@ local function f100_f110_version_change(event)
 end
 
 local function canonical_f100_f110(previous, current, event)
-  if previous.target ~= "f100" or current.target ~= "f110" or not f100_f110_version_change(event) then return false end
+  if previous.target ~= "f100" or current.target ~= "f110" then return false end
+  local change, active = f100_f110_version_change(event)
+  if change == nil then return false end
   -- The published migration renames the old laser identity.  This is the one
   -- qualified reduced transition that can preserve an invested row without a
   -- new empty-state preparation; normalize only that exact nomenclature and
   -- its Base ammo-category rename, then demand every other observed term.
   local normalized = substitute(previous, "laser%-turret%-speed", "laser-shooting-speed")
   normalized.target = "f110"
+  local base = event.mod_changes.base
+  if type(base) == "table" and base.old_version == "1.0.0"
+      and base.new_version == "1.1.110" and active.base == base.new_version then
+    -- Base replaced the finite first level's unlock and added a science
+    -- prerequisite. The research bill and all other terms must still match.
+    local old = normalized.terms["laser-shooting-speed-1"]
+    local new = current.terms["laser-shooting-speed-1"]
+    local expected = {laser=true, ["military-science-pack"]=true}
+    if old and new and equal(old.prerequisites, {["laser-turrets"]=true})
+        and equal(new.prerequisites, expected) then
+      old.prerequisites = expected
+    end
+  end
   return equal(normalized, current)
 end
 
