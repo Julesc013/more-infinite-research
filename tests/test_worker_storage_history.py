@@ -3063,6 +3063,56 @@ class WorkerDefaultNativeLifecycleTests(unittest.TestCase):
                   assert(not history.default_owner_on_research_finished(event)and writes==0 and same(after,all_frames()))
                 ''')
 
+    def test_later_ordinary_completion_reads_only_its_own_native_force(self):
+        for target, (count, completed) in product(("f200", "f210"), ((4, True), (32, False))):
+            with self.subTest(target=target, count=count, completed=completed):
+                lua = self.world(target)
+                lua.globals().force_count = count
+                lua.globals().completed = completed
+                lua.execute(r'''
+                  for index=5,force_count do
+                    local force=make_force("unrelated-"..index,index)
+                    game.forces[force.name]=force
+                    install_force(force)
+                  end
+                  init_default();finish_frame(player,"advanced",{},false)
+                  assert(history.default_owner_on_research_finished(finish_event(player)))
+                  suspended.technologies[ORDINARY].saved_progress=.27
+                  suspended.research_queue={OTHER,ORDINARY};suspended.research_progress=.42
+                  local owner=player.technologies[ORDINARY]
+                  owner.level=completed and 6 or 7
+                  owner.researched=completed
+                  player.research_queue={OTHER,ORDINARY,OTHER}
+                  player.technologies[OTHER].saved_progress=.19
+                  gaps[player.index]=completed
+                  player.research_progress=completed and 0 or .2
+                  local before,record,event=all_frames(),storage[OWNER_KEY],finish_event(player)
+                  local reads,plans,restore=0,0,{}
+                  for _,force in pairs(game.forces) do
+                    if force~=player then
+                      local meta=getmetatable(force)
+                      local read=meta.__index
+                      restore[meta]=read
+                      meta.__index=function(subject,key)
+                        if key=="technologies" or key=="research_queue" then reads=reads+1 end
+                        return read(subject,key)
+                      end
+                    end
+                  end
+                  local plan=history.plan_default_owner_transfer
+                  history.plan_default_owner_transfer=function(...)
+                    plans=plans+1
+                    return plan(...)
+                  end
+                  writes=0;queue_writes={};progress_writes={}
+                  local changed,settled=history.default_owner_on_research_finished(event)
+                  for meta,read in pairs(restore) do meta.__index=read end
+                  assert(reads==0 and plans==0, "ordinary later completion built "..plans..
+                    " transfers and read unrelated native state "..reads.." times")
+                  assert(not changed and not settled and writes==0 and same(before,all_frames()))
+                  assert(storage[OWNER_KEY]==record and next(queue_writes)==nil and next(progress_writes)==nil)
+                ''')
+
     def test_later_ordinary_completion_retires_only_the_owned_reenabled_debit_flag(self):
         # The 2.1.26 paired native control reproduced the .21047 Cargo size 6
         # refusal with this flag alone; all economic facts were unchanged.

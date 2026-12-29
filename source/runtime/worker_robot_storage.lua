@@ -546,6 +546,24 @@ local function requeueable(force, frame, moved, infinite_first)
   if moved and frame.occurrences > 0 and not frame.enabled then recover_error("disabled worker queue cannot be transferred") end
 end
 
+local function empty_private_force(force, observed)
+  local value = force.technologies and force.technologies[recovery.id]
+  if not value or value.level ~= 4 or value.researched ~= false or value.saved_progress ~= 0
+      or type(value.enabled) ~= "boolean" or type(value.visible_when_disabled) ~= "boolean" then
+    recover_error("unrecorded private worker investment")
+  end
+  if observed then
+    if observed.current == recovery.id then recover_error("unrecorded private worker current work") end
+    if observed.queued_saved[recovery.id] ~= nil then recover_error("unrecorded private worker queued work") end
+  else
+    if force.current_research and force.current_research.name == recovery.id then recover_error("unrecorded private worker current work") end
+    for _, technology in ipairs(observed_queue(force)) do
+      if technology.name == recovery.id then recover_error("unrecorded private worker queued work") end
+    end
+  end
+  return value
+end
+
 local function empty_private(include_all)
   local prototype = native_prototype(recovery.id)
   if not prototype then recover_error("MIR preservation prototype is missing from this package") end
@@ -553,15 +571,7 @@ local function empty_private(include_all)
   recovery.fingerprint(prototype)
   local out = {}
   for _, force in ipairs(forces()) do
-    local value = force.technologies and force.technologies[recovery.id]
-    if not value or value.level ~= 4 or value.researched ~= false or value.saved_progress ~= 0
-        or type(value.enabled) ~= "boolean" or type(value.visible_when_disabled) ~= "boolean" then
-      recover_error("unrecorded private worker investment")
-    end
-    if force.current_research and force.current_research.name == recovery.id then recover_error("unrecorded private worker current work") end
-    for _, technology in ipairs(observed_queue(force)) do
-      if technology.name == recovery.id then recover_error("unrecorded private worker queued work") end
-    end
+    local value = empty_private_force(force)
     if include_all or value.enabled or value.visible_when_disabled then out[#out + 1] = {force=force, technology=value} end
   end
   return out
@@ -3955,6 +3965,25 @@ function M.default_owner_on_completion_tick(event, record_completed_worker_cap)
   return apply_published517_completion_transition(state, pending, record_completed_worker_cap), settled
 end
 
+local function ordinary_completion_is_current(state, force)
+  if state.schema ~= 3 or state.kind ~= "full-default" or state.forces[force.index].phase ~= "owned"
+      or storage[engine_checkpoint.key] ~= nil or script.active_mods[engine_checkpoint.preparation_mod] ~= nil
+      or not (game and game.forces and game.forces[force.name] == force) then return false end
+  local route = checked_state()
+  if route and (route.kind ~= "route" or route.current.kind ~= "default") then return false end
+  if not state.settings or not same_worker_configuration(state.settings, relevant_worker_configuration()) then return false end
+  local _, _, contract = default_prototypes()
+  if not recovery.same_terms(state.contract, contract) then return false end
+  local source = default_frame(force, recovery.canonical, true)
+  local owner = default_frame(force, recovery.ordinary_default_id, true, source)
+  local gate = gate_frame(force, source, true)
+  if gate.enabled or not full_pair(source, owner, gate) then return false end
+  private_contract()
+  empty_private_force(force, source)
+  native_bonus(force)
+  return true
+end
+
 function M.default_owner_on_research_finished(event, record_completed_worker_cap)
   local force, research = event and event.research and event.research.force, event and event.research
   if not default_head_pending or not force or M.default_owner_mutating(event) then return false, false end
@@ -3979,6 +4008,12 @@ function M.default_owner_on_research_finished(event, record_completed_worker_cap
     recover_error("full default completion has no native earned first level")
   end
   local first = owner.level + (owner.researched and 1 or 0) == 5
+  -- A later native award on a coherent ordinary pair has nothing to settle.
+  -- Keep the full preflight for scripted awards, historical holders and any
+  -- completion that still needs a flag or first-level credit reconciled.
+  if not first and event.by_script == false and research == owner and ordinary_completion_is_current(state, force) then
+    return false, false
+  end
   local plan = M.plan_default_owner_transfer(nil, nil, false,
     {finished_force=force.index, scripted_public_grant=scripted_public, ordinary_completion=event.by_script == false})
   local changed = M.apply_default_owner_transfer(plan)
