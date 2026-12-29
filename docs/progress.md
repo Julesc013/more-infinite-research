@@ -14,6 +14,14 @@ source_of_truth_for:
 
 # MIR 5 release progress
 
+## Published 5.0.65 maintenance release
+
+**MIR 5.0.65 was published as an ordinary stable GitHub release on 29 December 2026.** Independent stable GO covered the full reviewed tree `6331efb8025e04d79d39a4102ad8c1386c4dae99` and frozen inventory file SHA-256 `ADA9AE1CA6811B6BE49D150989BE62398380B1F453E4AEC41224EE2594602842`. The development merge `45250e862a88517267864b8f504147eb6952c299` and promoted main commit `1307cb0ed0d8fa4b48642cf7c145606568fb39f8` have that exact tree. All four required post-merge checks on main passed. The canonical `v5.0.65` tag is annotated and unsigned. [Development merge #3319](https://github.com/Julesc013/more-infinite-research/pull/3319) · [Main promotion #3326](https://github.com/Julesc013/more-infinite-research/pull/3326).
+
+The verified draft and stable publication used the same release ID `501959277`. Anonymous readback verified all 17 ZIPs and both checksum files. The primary `dist/v5.0.65` delivery contains those 19 exact assets plus both tagged texts. The authenticated draft receipt SHA-256 is `123F357161399B3AEA5D4039FFF9DD2E6DA1A343DE86AD813097C15936D29728`. The anonymous delivery receipt SHA-256 is `38430603B9BC3B0876323B19D2D03BA9458B22C66B8BC717B81C51DAC5E2E980`. The nine stable edition ZIPs are ready for the maintainer's Mod Portal handoff. The experimental 0.18.47 and seven build-only editions remain GitHub-only. [Release and checksums](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.65).
+
+The tested external worker launch failure, paid research preservation, prepared upgrades and padded braking repair are delivered. The original MIR-only launch report remains open pending its effective selection and failed-launch log. The Bob and Angel material work and Angel's Galore issue retain their own follow-up tests. [5.0 maintenance queue](todo.md#post-stable-work-queue).
+
 
 ## 5.0.65 worker maintenance qualification
 

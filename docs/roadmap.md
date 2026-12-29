@@ -14,7 +14,7 @@ source_of_truth_for:
 
 # MIR5 roadmap
 
-[MIR 5.0.58](progress.md#published-5058-first-stable) was the first public stable release. [MIR 5.0.59](progress.md#published-5059-final-planned-stable) closed the earlier foundation scope, and [MIR 5.0.60](progress.md#published-5060-final-planned-stable) completed the planned foundation qualification. **[MIR 5.0.64](progress.md#published-5064-maintenance-release) is the latest public stable release. 5.1 remains the next minor milestone.** The [completion plan](implementation/mir5-completion-plan.md) owns the 16 work packages, [TODO](todo.md#post-stable-work-queue) selects the next work, and [progress](progress.md) records the results.
+[MIR 5.0.58](progress.md#published-5058-first-stable) was the first public stable release. [MIR 5.0.59](progress.md#published-5059-final-planned-stable) closed the earlier foundation scope, and [MIR 5.0.60](progress.md#published-5060-final-planned-stable) completed the planned foundation qualification. **[MIR 5.0.65](progress.md#published-5065-maintenance-release) is the latest public stable release. 5.1 remains the next minor milestone.** The [completion plan](implementation/mir5-completion-plan.md) owns the 16 work packages, [TODO](todo.md#post-stable-work-queue) selects the next work, and [progress](progress.md) records the results.
 
 ## Milestones
 
