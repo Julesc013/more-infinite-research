@@ -1351,14 +1351,20 @@ local function substitute(value, old_prefix, new_prefix)
   return out
 end
 
-local function canonical_f100_f110(previous, current, event)
-  if previous.target ~= "f100" or current.target ~= "f110" or type(event) ~= "table"
-      or event.mod_startup_settings_changed ~= false or type(event.mod_changes) ~= "table" then return false end
+local function f100_f110_version_change(event)
+  if target.id ~= "f110" or type(event) ~= "table" or event.mod_startup_settings_changed ~= false
+      or type(event.mod_changes) ~= "table" then return nil end
   local active, change = active_mods(), event.mod_changes[MIR]
-  if type(change) ~= "table" or type(change.old_version) ~= "string" or not change.old_version:match("^5%.0%.100%d%d$")
-      or change.new_version ~= active[MIR] or type(active[MIR]) ~= "string" or not active[MIR]:match("^5%.0%.110%d%d$") then
-    return false
-  end
+  if type(change) ~= "table" or type(change.old_version) ~= "string" or type(change.new_version) ~= "string"
+      or change.new_version ~= active[MIR] or change.new_version ~= target.distribution_version then return nil end
+  local from = change.old_version:match("^5%.([01])%.100%d%d$")
+  local to = change.new_version:match("^5%.([01])%.110%d%d$")
+  if from == nil or to == nil or (from == "1" and to == "0") then return nil end
+  return change, active
+end
+
+local function canonical_f100_f110(previous, current, event)
+  if previous.target ~= "f100" or current.target ~= "f110" or not f100_f110_version_change(event) then return false end
   -- The published migration renames the old laser identity.  This is the one
   -- qualified reduced transition that can preserve an invested row without a
   -- new empty-state preparation; normalize only that exact nomenclature and
@@ -1375,14 +1381,9 @@ function M.reduced_on_init(target_id)
 end
 
 local function published_f100_f110_bridge(event, current)
-  if not reduced_nominal_route(current, "f110") or type(event) ~= "table"
-      or event.mod_startup_settings_changed ~= false or type(event.mod_changes) ~= "table" then return false end
-  local change = type(event) == "table" and type(event.mod_changes) == "table" and event.mod_changes[MIR]
-  local active = active_mods()
-  if not (type(change) == "table" and type(change.old_version) == "string"
-    and change.old_version:match("^5%.0%.100%d%d$") ~= nil and predates_generic_history(change.old_version)
-    and change.new_version == active[MIR] and type(active[MIR]) == "string"
-    and active[MIR]:match("^5%.0%.110%d%d$") ~= nil) then return false end
+  local change, active = f100_f110_version_change(event)
+  if change == nil or not predates_generic_history(change.old_version)
+      or not reduced_nominal_route(current, "f110") then return false end
   -- F100's published upgrade crosses the exact Base 1.0.0 -> 1.1.110
   -- boundary.  Every other observed selection must be unchanged; a removed
   -- or newly added provider is not evidence for a no-marker adoption.
