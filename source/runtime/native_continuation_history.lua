@@ -1351,20 +1351,44 @@ local function substitute(value, old_prefix, new_prefix)
   return out
 end
 
-local function canonical_f100_f110(previous, current, event)
-  if previous.target ~= "f100" or current.target ~= "f110" or type(event) ~= "table"
-      or event.mod_startup_settings_changed ~= false or type(event.mod_changes) ~= "table" then return false end
+local function f100_f110_version_change(event)
+  if target.id ~= "f110" or type(event) ~= "table" or event.mod_startup_settings_changed ~= false
+      or type(event.mod_changes) ~= "table" then return nil end
   local active, change = active_mods(), event.mod_changes[MIR]
-  if type(change) ~= "table" or type(change.old_version) ~= "string" or not change.old_version:match("^5%.0%.100%d%d$")
-      or change.new_version ~= active[MIR] or type(active[MIR]) ~= "string" or not active[MIR]:match("^5%.0%.110%d%d$") then
-    return false
-  end
+  if type(change) ~= "table" or type(change.old_version) ~= "string" or type(change.new_version) ~= "string"
+      or change.new_version ~= active[MIR] or change.new_version ~= target.distribution_version then return nil end
+  local from_minor, from_patch = change.old_version:match("^5%.([01])%.100(%d%d)$")
+  local to_minor, to_patch = change.new_version:match("^5%.([01])%.110(%d%d)$")
+  -- Edition digits increase during the game upgrade even if the MIR source
+  -- release goes backwards. Compare the source minor and patch separately.
+  if from_minor == nil or to_minor == nil or from_minor > to_minor
+      or (from_minor == to_minor and from_patch > to_patch) then return nil end
+  return change, active
+end
+
+local function canonical_f100_f110(previous, current, event)
+  if previous.target ~= "f100" or current.target ~= "f110" then return false end
+  local change, active = f100_f110_version_change(event)
+  if change == nil then return false end
   -- The published migration renames the old laser identity.  This is the one
   -- qualified reduced transition that can preserve an invested row without a
   -- new empty-state preparation; normalize only that exact nomenclature and
   -- its Base ammo-category rename, then demand every other observed term.
   local normalized = substitute(previous, "laser%-turret%-speed", "laser-shooting-speed")
   normalized.target = "f110"
+  local base = event.mod_changes.base
+  if type(base) == "table" and base.old_version == "1.0.0"
+      and base.new_version == "1.1.110" and active.base == base.new_version then
+    -- Base replaced the finite first level's unlock and added a science
+    -- prerequisite. The research bill and all other terms must still match.
+    local old = normalized.terms["laser-shooting-speed-1"]
+    local new = current.terms["laser-shooting-speed-1"]
+    local expected = {laser=true, ["military-science-pack"]=true}
+    if old and new and equal(old.prerequisites, {["laser-turrets"]=true})
+        and equal(new.prerequisites, expected) then
+      old.prerequisites = expected
+    end
+  end
   return equal(normalized, current)
 end
 
@@ -1375,14 +1399,9 @@ function M.reduced_on_init(target_id)
 end
 
 local function published_f100_f110_bridge(event, current)
-  if not reduced_nominal_route(current, "f110") or type(event) ~= "table"
-      or event.mod_startup_settings_changed ~= false or type(event.mod_changes) ~= "table" then return false end
-  local change = type(event) == "table" and type(event.mod_changes) == "table" and event.mod_changes[MIR]
-  local active = active_mods()
-  if not (type(change) == "table" and type(change.old_version) == "string"
-    and change.old_version:match("^5%.0%.100%d%d$") ~= nil and predates_generic_history(change.old_version)
-    and change.new_version == active[MIR] and type(active[MIR]) == "string"
-    and active[MIR]:match("^5%.0%.110%d%d$") ~= nil) then return false end
+  local change, active = f100_f110_version_change(event)
+  if change == nil or not predates_generic_history(change.old_version)
+      or not reduced_nominal_route(current, "f110") then return false end
   -- F100's published upgrade crosses the exact Base 1.0.0 -> 1.1.110
   -- boundary.  Every other observed selection must be unchanged; a removed
   -- or newly added provider is not evidence for a no-marker adoption.
