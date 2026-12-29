@@ -13,7 +13,7 @@ end
 
 local function check_closure()
   local mods = script.active_mods
-  assert(mods.base == "2.0.77" and mods[MOD] == "0.1.0"
+  assert(mods.base == "2.0.77" and mods[MOD] == "0.1.1"
     and (mods[MIR] == "5.0.20066" or mods[MIR] == "5.0.20065"), "wrong fixture closure")
   for name in pairs(mods) do assert(name == "base" or name == MOD or name == MIR, "extra fixture mod") end
 end
@@ -71,7 +71,7 @@ end
 script.on_init(function()
   check_closure()
   local force = game.forces.player
-  force.research_queue_enabled = true
+  assert(#force.research_queue == 0, "unexpected queue in the fresh fixture")
   for _, row in ipairs(rows) do
     local technology = assert(force.technologies[row.id], "authored native technology is absent")
     assert(technology.name == row.id and technology.enabled and not technology.researched, "wrong native row")

@@ -1,6 +1,6 @@
 {
   "name": "a-mir-fixture-library-row-identity",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "title": "MIR Library native row identity witness",
   "author": "MIR maintainers",
   "factorio_version": "2.0",

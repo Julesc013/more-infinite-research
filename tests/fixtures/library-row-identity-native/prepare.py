@@ -17,7 +17,7 @@ BASE = "2.0.77"
 ENGINE = "D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B"
 BASE_SHA = "FE566A0B08B331D7CFBD13A5857D7F6F2414591EFA26723A6F8DBD3781AC4786"
 MIR, VERSION = "more-infinite-research", "5.0.20066"
-ACTOR, ACTOR_VERSION = "a-mir-fixture-library-row-identity", "0.1.0"
+ACTOR, ACTOR_VERSION = "a-mir-fixture-library-row-identity", "0.1.1"
 FILES = ("info.json", "rows.lua", "data.lua", "data-final-fixes.lua", "control.lua")
 TOOLS = {
     "tools/Invoke-NativeFixture.ps1": "8890B1CC920E6C8F667DAA1266820E0FB4A185FF12347FD56E49E6488A17FE7C",
@@ -97,6 +97,10 @@ def main(args):
     output.mkdir(parents=True, exist_ok=False)
     mir, preview = write_preview(output)
     fixture = write_actor(output)
+    fixture_source = output / "fixture-source"
+    fixture_source.mkdir()
+    for name in FILES:
+        (fixture_source / name).write_bytes((HERE / name).read_bytes())
     archives = {path.name: digest(path) for path in (mir, fixture)}
     profile = output / "seed-profile.json"
     write_json(profile, {"schema": 1, "kind": "mir-library-row-identity-native", "target": "f200",
@@ -114,7 +118,7 @@ def main(args):
                         "profile": {"path": str(profile), "sha256": digest(profile)},
                         "preview": {"path": str(preview), "sha256": digest(preview)},
                         "seed_runner_arguments": {"RepoRoot": str(REPO), "FactorioBin": str(engine), "ProfilePath": str(profile),
-                                                  "CaseName": "library-row-identity-native", "FixtureSources": [str(HERE)],
+                                                  "CaseName": "library-row-identity-native", "FixtureSources": [str(fixture_source)],
                                                   "ActiveModsObserver": ACTOR, "ExpectedMIRArchiveSha256": archives[mir.name],
                                                   "ConsumerMarkers": ["MIR5_LIBRARY_IDENTITY_SEED"],
                                                   "CreateOnly": True, "Headless": True, "MaxNewOutputMiB": 64,
