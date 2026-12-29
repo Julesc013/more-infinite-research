@@ -24,6 +24,7 @@ local continuation_admissions
 local native_route_creators = {}
 local native_continuation_withheld = {}
 local manufacturing_definitions = {}
+local combined_base_tin_id, combined_base_tin_admitted
 local admission_facts = {}
 if modern_target then
   local native_data = prototypes and prototypes.mod_data
@@ -51,6 +52,15 @@ if modern_target then
     live_technologies = prototypes.technology
   elseif game ~= nil then
     live_technologies = game.technology_prototypes
+  end
+  if modern.bob_angel_f210_profile(script and script.active_mods) == "base" then
+    local combined = require("compatibility.modern_catalogue.bob_angel_f210")
+    combined_base_tin_id = combined.base_tin_id()
+    local tin = live_technologies and live_technologies[combined_base_tin_id]
+    if tin ~= nil then
+      local stream = require("runtime.configuration").streams.research_material_tin
+      combined_base_tin_admitted = combined.admits_base_tin(tin, prototypes and prototypes.get_history, stream.effect_percent)
+    end
   end
   if live_technologies ~= nil then
     foreign_technology_prototypes = {}
@@ -257,6 +267,11 @@ catalogue.prepare(foreign_technology_prototypes, withheld_native_owners, finite_
 function M.declared()
   local rows = catalogue.declared(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
     admission_facts.worker_default_split, continuation_admissions)
+  if combined_base_tin_id and not combined_base_tin_admitted then
+    for index, row in ipairs(rows) do
+      if row.id == combined_base_tin_id then table.remove(rows, index); break end
+    end
+  end
   for _, definition in ipairs(manufacturing_definitions) do
     rows[#rows + 1] = catalogue.generated_definition_row(definition)
   end

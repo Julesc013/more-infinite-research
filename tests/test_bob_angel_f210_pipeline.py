@@ -663,7 +663,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 }
                 self.assertEqual(140, len(expected_names))
                 rows = self._rows(lua)
-                expected_available = ["copper_tungsten"] if case == "base" else []
+                expected_available = ["copper_tungsten", "tin"] if case == "base" else []
                 expected_missing = [family for family in BOB_ANGEL_MATERIAL_FAMILIES
                                     if family not in expected_available]
                 self.assertEqual(
@@ -733,6 +733,9 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         expected = deepcopy(baseline)
                         for level in (1, 4):
                             expected[f"recipe-prod-{family}-{level}"]["enabled"] = False
+                    elif case == "base" and suffix == "tin":
+                        expected = deepcopy(baseline)
+                        expected[f"recipe-prod-{family}-1"]["enabled"] = False
                     self.assertEqual(expected, self._rows(disabled))
                     self.assertEqual(
                         [row for row in omitted if row["family"] != family],
@@ -827,6 +830,192 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         ''')
         for actual, startup in _plain(comparison):
             self.assertEqual(startup, actual)
+
+    def test_base_tin_reuses_the_published_finite_economy_and_both_angel_unlocks(self):
+        family = "research_material_tin"
+        early_id, late_id = (f"recipe-prod-{family}-{level}" for level in (1, 4))
+        recipe_ids = ("angels-plate-tin", "angels-plate-tin-2")
+        source = self.context["cases"]["base"]["raw"]
+        expected_routes = (
+            ("angels-liquid-molten-tin", "fluid", 40, "angels-tin-smelting-1"),
+            ("angels-roll-tin", "item", 1, "angels-tin-casting-2"),
+        )
+        for recipe, (ingredient, ingredient_type, amount, owner) in zip(recipe_ids, expected_routes, strict=True):
+            observed = source["recipe"][recipe]
+            self.assertEqual([{"type": ingredient_type, "name": ingredient, "amount": amount}],
+                             observed["ingredients"])
+            self.assertEqual([{"type": "item", "name": "bob-tin-plate", "amount": 4}], observed["results"])
+            self.assertIs(observed["allow_productivity"], True)
+            self.assertFalse(observed.get("hidden", False))
+            self.assertEqual(1, source["technology"][owner]["effects"].count(
+                {"type": "unlock-recipe", "recipe": recipe}))
+
+        lua = self.stage("base")
+        rows = self._rows(lua)
+        row = rows[early_id]
+        self.assertNotIn(late_id, rows)
+        self.assertEqual(1, row["level"])
+        self.assertEqual(3, row["max_level"])
+        self.assertEqual(["automation-science-pack", "angels-tin-smelting-1", "angels-tin-casting-2"],
+                         row["prerequisites"])
+        self.assertEqual({"ingredients": [["automation-science-pack", 1]],
+                          "count_formula": "200*2^(L-1)", "time": 30}, row["unit"])
+        self.assertEqual([{"type": "change-recipe-productivity", "recipe": name, "change": 0.02}
+                          for name in recipe_ids], row["effects"])
+        self.assertNotIn(family, [entry["family"] for entry in self._material_availability(lua)])
+        declared = {entry["id"]: entry for entry in _plain(lua.globals().declared_runtime)}
+        self.assertNotIn(late_id, declared)
+        self.assertEqual(list(recipe_ids), declared[early_id]["productivity_recipes"])
+        self.assertEqual(f"ips-max-level-{family}", declared[early_id]["cap_setting"])
+
+        configured = {f"ips-cost-base-{family}": 250, f"ips-cost-linear-increment-{family}": 3,
+                      f"ips-cost-growth-{family}": 3, f"ips-effect-per-level-{family}": 25,
+                      f"ips-research-time-{family}": 45, f"ips-max-level-{family}": 2}
+        active = self._rows(self.stage("base", configured))
+        expected = deepcopy(rows)
+        expected[early_id]["unit"].update(count_formula="(250+3*(L-1))*3^(L-1)", time=45)
+        for effect in expected[early_id]["effects"]:
+            effect["change"] = 0.25
+        self.assertEqual(expected, active)
+        off = self._rows(self.stage("base", configured | {f"ips-enable-{family}": False}))
+        expected[early_id]["enabled"] = False
+        self.assertEqual(expected, off)
+
+    def test_runtime_catalogue_checks_final_tin_custody_before_admitting_cap_authority(self):
+        lua = self.stage("base", {"ips-max-level-research_material_tin": 2})
+        lua.execute(r'''
+          local id = "recipe-prod-research_material_tin-1"
+          local emitted_tin = assert(emitted[id])
+          script = {active_mods=mods}
+          local function read(technology, creator)
+            package.loaded["runtime.catalogue"] = nil
+            package.loaded["runtime.lifecycle"] = nil
+            local reads = 0
+            prototypes = {
+              technology={[id]=technology},
+              recipe={["angels-plate-tin"]={maximum_productivity=3},
+                ["angels-plate-tin-2"]={maximum_productivity=3}},
+              get_history=function(kind, name)
+                assert(kind == "technology" and name == id)
+                reads = reads + 1
+                if creator == "unreadable" then error("missing creation history") end
+                return {created=creator, changed={"more-infinite-research"}}
+              end
+            }
+            local rows = require("runtime.catalogue").declared()
+            local tin, copper
+            for _, row in ipairs(rows) do
+              if row.id == id then tin = row end
+              if row.id == "recipe-prod-research_material_copper_tungsten-1" then copper = row end
+            end
+            assert(copper ~= nil, "optional tin admission changed copper-tungsten")
+            local force = {index=1, technologies={[id]={name=id, prototype=technology}}}
+            local limits = require("runtime.lifecycle").cap_limits(force)
+            local expected = tin and technology.enabled and 2 or nil
+            assert(limits[id] == expected, "incorrect cap authority for final native tin")
+            return tin, reads
+          end
+          assert(read(nil, "more-infinite-research") == nil)
+          local native = {
+            name=id, valid=true, hidden=false, enabled=true, level=emitted_tin.level,
+            max_level=emitted_tin.max_level, effects=emitted_tin.effects,
+          }
+          assert(read(native, "bobtech") == nil, "an exact foreign collision acquired MIR authority")
+          assert(read(native, "unreadable") == nil)
+          local tin, reads = read(native, "more-infinite-research")
+          assert(reads == 1 and tin and tin.ownership_kind == "authored_generated"
+            and tin.cap_setting == "ips-max-level-research_material_tin"
+            and tin.productivity_recipes[1] == "angels-plate-tin"
+            and tin.productivity_recipes[2] == "angels-plate-tin-2")
+          native.enabled = false
+          assert(read(native, "more-infinite-research") ~= nil, "disabled MIR stage lost its catalogue identity")
+          native.max_level = 4
+          assert(read(native, "more-infinite-research") == nil, "changed finite frontier acquired cap authority")
+          native.max_level, native.hidden = 3, true
+          assert(read(native, "more-infinite-research") == nil, "hidden final stage acquired cap authority")
+          native.hidden = false
+          native.effects = {{type="change-recipe-productivity",recipe="angels-plate-tin",change=0.02}}
+          assert(read(native, "more-infinite-research") == nil, "partial final vector acquired cap authority")
+          native.effects[2] = {type="change-recipe-productivity",recipe="angels-plate-tin-2",change=0.03}
+          assert(read(native, "more-infinite-research") == nil, "rebalanced final effect acquired cap authority")
+        ''')
+
+    def test_captured_material_return_adverse_is_distinct_from_a_productive_route(self):
+        # This contract asks only if an input can be reached in the existing
+        # conservative return check. It does not establish quantitative gain.
+        for profile in ("base", "space_age"):
+            with self.subTest(profile=profile):
+                lua = self.stage(profile)
+                result = _plain(lua.execute(r'''
+                  local returns = require("compatibility.material_returns")
+                  local index = returns.prepare(data.raw)
+                  local result = {}
+                  for _, id in ipairs({"angels-plate-tin", "angels-plate-tin-2",
+                                      "angels-plate-zinc", "angels-plate-zinc-2"}) do
+                    local row = data.raw.recipe[id]
+                    result[#result+1] = returns.find_return(data.raw, row.results, row.ingredients, index, id) or false
+                  end
+                  return result
+                '''))
+                if profile == "base":
+                    self.assertEqual([False, False, False, False], result)
+                else:
+                    self.assertEqual([
+                        "angels-plate-tin returns to fluid:angels-liquid-molten-tin",
+                        "angels-plate-tin-2 returns to item:angels-roll-tin",
+                        "angels-plate-zinc returns to fluid:angels-liquid-molten-zinc",
+                        "angels-plate-zinc-2 returns to item:angels-roll-zinc",
+                    ], result)
+                    self.assertNotIn("recipe-prod-research_material_tin-1", self._rows(lua))
+                    self.assertIn("research_material_tin",
+                                  [row["family"] for row in self._material_availability(lua)])
+
+    def test_tin_withholds_failed_recipe_admission_and_foreign_owner_before_publication(self):
+        family = "research_material_tin"
+        early_id, late_id = (f"recipe-prod-{family}-{level}" for level in (1, 4))
+        source = self.context["cases"]["base"]["raw"]
+        baseline = _plain(self.stage("base").globals().emitted)
+        self.assertTrue(early_id in baseline, "the adverse cases must exercise an otherwise admitted stage")
+        unchanged = {name: row for name, row in baseline.items() if name != early_id}
+
+        def effect_owner(raw, identity):
+            raw["technology"][identity] = {
+                "type": "technology", "name": identity, "prerequisites": ["automation-science-pack"],
+                "effects": [{"type": "change-recipe-productivity", "recipe": "angels-plate-tin-2", "change": 0.02}],
+            }
+
+        def return_route(raw):
+            raw["recipe"]["fixture-tin-rolling-return"] = {
+                "ingredients": [{"type": "item", "name": "bob-tin-plate", "amount": 4}],
+                "results": [{"type": "item", "name": "angels-roll-tin", "amount": 1}],
+            }
+
+        cases = {
+            "hidden second source": lambda raw: raw["recipe"]["angels-plate-tin-2"].update(hidden=True),
+            "missing first source": lambda raw: raw["recipe"].pop("angels-plate-tin"),
+            "permission denied": lambda raw: raw["recipe"]["angels-plate-tin"].update(allow_productivity=False),
+            "excluded output": lambda raw: raw["recipe"]["angels-plate-tin"]["results"][0].update(ignored_by_stats=4),
+            "wrong product": lambda raw: raw["recipe"]["angels-plate-tin"]["results"][0].update(name="bob-zinc-plate"),
+            "hidden named owner": lambda raw: raw["technology"]["angels-tin-casting-2"].update(hidden=True),
+            "missing named unlock": lambda raw: raw["technology"]["angels-tin-casting-2"]["effects"].pop(),
+            "foreign productivity technology": lambda raw: effect_owner(raw, "fixture-tin-productivity"),
+            "foreigner at exact early identity": lambda raw: effect_owner(raw, early_id),
+            "foreigner at exact late identity": lambda raw: effect_owner(raw, late_id),
+            "reachable recipe return": return_route,
+        }
+        for name, mutate in cases.items():
+            with self.subTest(opponent=name):
+                raw = deepcopy(source)
+                mutate(raw)
+                lua = self.stage("base", raw=raw)
+                self.assertEqual(unchanged, _plain(lua.globals().emitted))
+                if early_id in raw["technology"]:
+                    self.assertEqual(raw["technology"][early_id], self._rows(lua)[early_id])
+        raw = deepcopy(source)
+        cases["missing first source"](raw)
+        off = self.stage("base", {f"ips-enable-{family}": False}, raw=raw)
+        self.assertEqual(unchanged, _plain(off.globals().emitted))
+        self.assertNotIn(family, [entry["family"] for entry in self._material_availability(off)])
 
     def test_base_copper_tungsten_projects_each_setting_without_changing_unrelated_research(self):
         family = "research_material_copper_tungsten"
