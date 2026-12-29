@@ -68,7 +68,9 @@ local F210_BOBTECH_ANGEL_WITHHELD = {
 
 local F210_COMBINED_WITHHELD = {}
 for index, family in bob_angel_profile.material_families() do
-  F210_COMBINED_WITHHELD[index] = withheld_material(family, "not-available-in-bob-angel-profile")
+  local row = withheld_material(family, "not-available-in-bob-angel-profile")
+  row.continuation_id = "recipe-prod-" .. family .. "-4"
+  F210_COMBINED_WITHHELD[index] = row
 end
 
 -- These four families use Angel's fluid captions in their startup settings,
@@ -153,19 +155,20 @@ local function is_f210_bob_core(active_mods, target)
   return bob_core_selection.status(active_mods, target) == "selected"
 end
 
--- Only a direct lookup by the exact authored early-stage identity is allowed.
--- A malformed force table is not evidence that an absent row should be shown.
+-- Look up only the exact named stage. An unavailable technology collection
+-- cannot establish absence. Legacy pure calls may still project without a force.
 local function emitted_technology_state(force, name)
   if force == nil then return false end
-  local ok, technology = pcall(function()
+  local ok, technology, observed = pcall(function()
     local technologies = force.technologies
-    return technologies and technologies[name] or nil
+    if force.valid == false or technologies == nil then return nil, false end
+    return technologies[name], true
   end)
-  if not ok then return nil end
+  if not ok or not observed then return nil end
   if technology == nil then return false end
   local ok_valid, valid = pcall(function() return technology.valid end)
   if not ok_valid then return nil end
-  return valid ~= false
+  return valid ~= false, technology
 end
 
 -- Profile decoding belongs to the parse-time configuration boundary. The
@@ -217,6 +220,42 @@ local function append_withheld(rows, definitions, force, effective_streams)
     if emitted_technology_state(force, row.emitted_id) == false
         and not is_explicitly_disabled(row, effective_streams) then
       rows[#rows + 1] = copy(row)
+    end
+  end
+end
+
+-- A name alone cannot classify an existing stage. A positively identified
+-- hidden, disabled MIR stage has no public research here. This observation
+-- neither claims it contains earned work nor grants any rights to write it.
+local function combined_stage_disposition(force, name)
+  local present, technology = emitted_technology_state(force, name)
+  if present == false and technology == nil then return "absent" end
+  if present ~= true then return nil end
+  local ok, withheld = pcall(function()
+    if technology.valid ~= true or technology.enabled ~= false then return false end
+    local prototype = technology.prototype
+    if prototype == nil or prototype.valid ~= true or prototype.hidden ~= true or prototype.enabled ~= false then
+      return false
+    end
+    local history = prototypes and prototypes.get_history("technology", name)
+    return type(history) == "table" and history.created == "more-infinite-research"
+  end)
+  if ok and withheld then return "withheld" end
+end
+
+local function append_combined_withheld(rows, force, effective_streams)
+  if force == nil then return end
+  for _, row in ipairs(F210_COMBINED_WITHHELD) do
+    if not is_explicitly_disabled(row, effective_streams) then
+      local early = combined_stage_disposition(force, row.emitted_id)
+      local late = early and combined_stage_disposition(force, row.continuation_id)
+      -- An existing public or ambiguous stage is sufficient to withhold a
+      -- family-wide explanation. Finite research need not have a continuation.
+      if early and late then
+        local entry = copy(row)
+        if early == "withheld" or late == "withheld" then entry.status = "withheld" end
+        rows[#rows + 1] = entry
+      end
     end
   end
 end
@@ -284,7 +323,7 @@ function M.rows(active_mods, target, force, query, effective_streams)
   if is_f200_bob_angel(active_mods, target) then
     append_withheld(rows, F200_BOB_ANGEL_WITHHELD, force, effective_streams)
   elseif bob_angel_f210_profile.select(active_mods, target) then
-    append_withheld(rows, F210_COMBINED_WITHHELD, force, effective_streams)
+    append_combined_withheld(rows, force, effective_streams)
   elseif is_f210_bobtech_angel(active_mods, target) then
     append_withheld(rows, F210_BOBTECH_ANGEL_WITHHELD, force, effective_streams)
   elseif is_f210_bob_core(active_mods, target) then

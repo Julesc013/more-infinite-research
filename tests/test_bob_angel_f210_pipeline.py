@@ -693,8 +693,17 @@ class BobAngelF210PipelineTests(unittest.TestCase):
     def _material_availability(self, lua):
         return _plain(lua.execute(r'''
           local values = require("research.settings").resolve(settings.startup, helpers)
+          local technologies = setmetatable({}, {
+            __index = function(_, name)
+              local prototype = data.raw.technology[name]
+              if prototype then
+                return {valid=true, enabled=prototype.enabled ~= false, prototype=prototype}
+              end
+            end,
+            __pairs = function() error("availability iterated technology prototypes") end,
+          })
           return require("presentation.availability").rows(
-            mods, require("platform.target"), {technologies=data.raw.technology}, "material", values.streams)
+            mods, require("platform.target"), {technologies=technologies}, "material", values.streams)
         ''')) or []
 
     def test_combined_availability_uses_effective_disablement_and_observed_technology(self):
@@ -708,6 +717,101 @@ class BobAngelF210PipelineTests(unittest.TestCase):
             mods, require("platform.target"), {technologies=technologies}, "material")
         ''')
         self.assertEqual(0, unknown)
+
+    def test_each_combined_material_switch_has_the_expected_independent_outcome(self):
+        for case in ("base", "space_age"):
+            baseline_lua = self.stage(case)
+            baseline = self._rows(baseline_lua)
+            omitted = self._material_availability(baseline_lua)
+            for suffix in BOB_ANGEL_MATERIAL_FAMILIES:
+                with self.subTest(profile=case, family=suffix):
+                    family = f"research_material_{suffix}"
+                    settings = {f"ips-enable-{family}": False}
+                    disabled = self.stage(case, settings)
+                    expected = baseline
+                    if case == "base" and suffix == "copper_tungsten":
+                        expected = deepcopy(baseline)
+                        for level in (1, 4):
+                            expected[f"recipe-prod-{family}-{level}"]["enabled"] = False
+                    self.assertEqual(expected, self._rows(disabled))
+                    self.assertEqual(
+                        [row for row in omitted if row["family"] != family],
+                        self._material_availability(disabled),
+                    )
+
+    def test_combined_availability_requires_positive_evidence_before_classifying_existing_stages(self):
+        lua = self.stage("space_age")
+        lua.execute(r'''
+          local availability = require("presentation.availability")
+          local target = require("platform.target")
+          local family = "research_material_tin"
+          local early = "recipe-prod-research_material_tin-1"
+          local late = "recipe-prod-research_material_tin-4"
+          local enabled = {[family]={enabled=true}}
+          local observed = {}
+          local histories = {}
+          local reads, history_reads = {}, {}
+          prototypes = {get_history=function(kind, name)
+            assert(kind == "technology")
+            history_reads[#history_reads+1] = name
+            if histories[name] == "unreadable" then error("fixture lacks creation history") end
+            return histories[name]
+          end}
+          local force = {valid=true, technologies=setmetatable({}, {
+            __index=function(_, id)
+              reads[#reads+1] = id
+              if observed[id] == "unreadable" then error("fixture cannot read the named technology") end
+              return observed[id]
+            end,
+            __pairs=function() error("availability enumerated technologies") end,
+            __newindex=function() error("availability wrote technologies") end,
+          })}
+          local function probe()
+            local rows = availability.rows(mods, target, force, "research material tin", enabled)
+            assert(#rows <= 1)
+            if rows[1] then
+              assert(rows[1].family == family and rows[1].reason == "not-available-in-bob-angel-profile"
+                and rows[1].emitted_id == nil and rows[1].native_owner == nil)
+              return rows[1].status
+            end
+          end
+
+          assert(probe() == "not-added", "absent stages need the normal profile explanation")
+          local holder = {valid=true, enabled=false, researched=true,
+            prototype={valid=true, hidden=true, enabled=false}}
+          observed[early] = holder
+          histories[early] = {created="more-infinite-research", changed={}}
+          assert(probe() == "withheld", "an owned hidden disabled stage is not playable and was not absent")
+          assert(history_reads[#history_reads] == early and holder.researched and holder.enabled == false)
+
+          enabled[family].enabled = false
+          reads,history_reads = {},{}
+          assert(probe() == nil, "a disabled MIR switch must not receive an omission explanation")
+          for _, id in ipairs(reads) do assert(id ~= early and id ~= late) end
+          assert(#history_reads == 0)
+          enabled[family].enabled = true
+
+          observed[late] = {valid=true, enabled=true, prototype={valid=true, hidden=false, enabled=true}}
+          assert(probe() == nil, "a playable continuation defeats a family-wide omission")
+          observed[early], observed[late] = observed[late], nil
+          assert(probe() == nil, "a playable finite stage defeats a family-wide omission")
+          observed[early].enabled = false
+          assert(probe() == nil, "a public stage disabled on one force could be capped or gated")
+          observed[early] = holder
+
+          histories[early] = {created="bobtech", changed={"more-infinite-research"}}
+          assert(probe() == nil, "a foreign-created row is not an authenticated MIR holder")
+          histories[early] = "unreadable"
+          assert(probe() == nil, "unavailable creation history cannot establish a holding disposition")
+          histories[early] = {created="more-infinite-research", changed={}}
+          observed[late] = "unreadable"
+          assert(probe() == nil, "an unobservable later stage could still be playable")
+          observed[early] = "unreadable"
+          observed[late] = nil
+          assert(probe() == nil, "unavailable named technology cannot establish absence")
+          assert(#availability.rows(mods, target, {valid=true}, "research material tin", enabled) == 0,
+            "a missing technology collection cannot establish absence")
+        ''')
 
     def test_fluid_availability_captions_match_the_startup_setting_titles(self):
         lua = self.stage("space_age")
