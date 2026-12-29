@@ -184,10 +184,16 @@ function Assert-StableAnchorSameActorProjection([string]$Repo,$Fixture,$Selectio
   Assert-Fixture (@(Get-ChildItem -LiteralPath $source -Directory -Force).Count -eq 0 -and $actual.Count -eq $members.Count -and (($actual -join "`n") -ceq (($members.Keys|Sort-Object) -join "`n"))) 'same-actor stable anchor projection membership differs'
   $head=(& git -C $root rev-parse HEAD).Trim()
   Assert-Fixture ($LASTEXITCODE -eq 0 -and $head -cmatch '^[0-9a-f]{40}$') 'same-actor stable anchor revision is unavailable'
+  $historicalProjection=$Selection.projection -cin @('f100-5960','f110-5960','f200-5960','f210-5960','f210-5960-2125')
   foreach($name in $members.Keys){
-    $expected=(Resolve-Path -LiteralPath $members[$name]).Path
-    $relative=([IO.Path]::GetRelativePath($root,$expected)).Replace('\','/')
-    $expectedBlob=(& git -C $root rev-parse ($head+':'+$relative)).Trim()
+    if($historicalProjection -and $name -ceq 'control.lua'){
+      # Preserve the qualified .59 to .60 body by identity, even in a shallow checkout.
+      $expectedBlob='ebbf95e6c071df52f1e6fb2f027b1eabf0150a13'
+    }else{
+      $expected=(Resolve-Path -LiteralPath $members[$name]).Path
+      $relative=([IO.Path]::GetRelativePath($root,$expected)).Replace('\','/')
+      $expectedBlob=(& git -C $root rev-parse ($head+':'+$relative)).Trim()
+    }
     $actualBlob=(& git hash-object --no-filters (Join-Path $source $name)).Trim()
     Assert-Fixture ($LASTEXITCODE -eq 0 -and $expectedBlob -cmatch '^[0-9a-f]{40}$' -and $actualBlob -ceq $expectedBlob) "same-actor stable anchor projected raw member differs: $name"
   }

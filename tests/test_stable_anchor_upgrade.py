@@ -264,6 +264,12 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
   $refused=$false;try{Assert-StableAnchorSameActorProjection -Repo $env:MIR_TEST_REPO -Fixture $binding -Selection $selection}catch{$refused=$_.Exception.Message.Contains('projected raw member differs')}
   [IO.File]::WriteAllBytes($member,$body)
   if(-not$refused){throw 'same-actor accepted changed raw projection'}
+  $member=Join-Path $projected 'control.lua';$body=[IO.File]::ReadAllBytes($member)
+  $otherControl=if($pinned){$env:MIR_TEST_HISTORICAL_CONTROL}else{Join-Path $env:MIR_TEST_REPO 'tests/fixtures/stable-anchor-upgrade/control.lua'}
+  [IO.File]::Copy($otherControl,$member,$true)
+  $refused=$false;try{Assert-StableAnchorSameActorProjection -Repo $env:MIR_TEST_REPO -Fixture $binding -Selection $selection}catch{$refused=$_.Exception.Message.EndsWith('projected raw member differs: control.lua')}
+  [IO.File]::WriteAllBytes($member,$body)
+  if(-not$refused){throw "same-actor accepted the other cohort control for $($case.projection)"}
   $opponents=@('origin-hash','fixture-hash','engine-hash','same-actor','fixture-version','mir','archive','input')
   if($successor-or$pinned){$opponents+=@('candidate-hash')}
   if($pinned){$opponents+=@('coherent-wrong-fixture','other-candidate-version')}
@@ -304,6 +310,10 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
         with tempfile.TemporaryDirectory(prefix="mir-stable-anchor-projection-") as work:
             repo = Path(work) / "repo"
             canonical = repo / "tests/fixtures/stable-anchor-upgrade"
+            historical_control = Path(work) / "historical-control.lua"
+            historical_control.write_bytes(subprocess.check_output([
+                "git", "-C", str(ROOT), "cat-file", "blob", "ebbf95e6c071df52f1e6fb2f027b1eabf0150a13",
+            ]))
             shutil.copytree(FIXTURE, canonical)
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             subprocess.run(["git", "-C", str(repo), "config", "core.autocrlf", "false"], check=True)
@@ -316,11 +326,14 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
                 projection.mkdir(parents=True)
                 for name in ("info.json", "plan.lua", "control.lua", "settings-updates.lua", "data-final-fixes.lua"):
                     parent = canonical / case["projection"] if name in ("info.json", "plan.lua") else canonical
-                    shutil.copyfile(parent / name, projection / name)
+                    body = historical_control if name == "control.lua" and not case["candidate_sha"] else parent / name
+                    shutil.copyfile(body, projection / name)
             result = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", script],
                                     env=dict(os.environ, MIR_TEST_RUNNER=str(ROOT / "tools/Invoke-NativeFixture.ps1"),
                                              MIR_TEST_REPO=str(repo), MIR_TEST_SAME_ACTORS=json.dumps(cases),
-                                             MIR_TEST_PROFILES=str(ROOT / "tests/profiles")), text=True, capture_output=True)
+                                             MIR_TEST_PROFILES=str(ROOT / "tests/profiles"),
+                                             MIR_TEST_HISTORICAL_CONTROL=str(historical_control)),
+                                    text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
