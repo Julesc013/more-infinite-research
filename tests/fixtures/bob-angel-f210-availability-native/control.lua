@@ -10,7 +10,10 @@ local function native_stage(force, name)
   assert(tech.valid and proto.valid and history and history.created,"incomplete native stage: "..name)
   local effects = {}
   for index, effect in ipairs(proto.effects) do
-    effects[index] = {type=effect.type,recipe=effect.recipe,modifier=effect.modifier}
+    if effect.type == "change-recipe-productivity" then
+      assert(type(effect.change) == "number","native recipe productivity has no numeric change: "..name)
+    end
+    effects[index] = {type=effect.type,recipe=effect.recipe,change=effect.change}
   end
   return {name=tech.name,creator=history.created,enabled=tech.enabled,prototype_enabled=proto.enabled,
     hidden=proto.hidden,visible_when_disabled=tech.visible_when_disabled,level=tech.level,max_level=proto.max_level,

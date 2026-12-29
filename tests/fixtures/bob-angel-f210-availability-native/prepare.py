@@ -2,6 +2,7 @@
 import argparse
 from hashlib import file_digest, sha256
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -18,7 +19,8 @@ RUNNER = "8890B1CC920E6C8F667DAA1266820E0FB4A185FF12347FD56E49E6488A17FE7C"
 BASE = "2.1.23"
 MIR, STABLE, CANDIDATE = "more-infinite-research", "5.0.21065", "5.0.21066"
 STABLE_SHA = "3F193162F2F4F328E887012179DE5445AAEA9A385E6B27B26B4EAEAE8CCA629B"
-ACTOR, PASSIVE, ACTOR_VERSION = "mir-fixture-bob-angel-availability-native", "mir-fixture-mir5-active-mods-observer", "0.1.0"
+ACTOR, PASSIVE = "mir-fixture-bob-angel-availability-native", "mir-fixture-mir5-active-mods-observer"
+ACTOR_VERSION, PASSIVE_VERSION = "0.1.1", "0.1.0"
 CASE, MARKER = "bob-angel-f210-availability-native", "MIR5_BOB_ANGEL_MATERIALS"
 FORMS = {
     "base": ("bob-angel-full-base-f210-2123.json", "760945672E7D5F03BEBE25CA477A68C95D54AA359C62D34AE69D55BF9161372F"),
@@ -38,6 +40,14 @@ OLD_SPACE_AGE = ("aluminium", "brass", "bronze", "cobalt_steel", "copper_tungste
                  "nitinol", "silver", "titanium")
 SETTINGS = ("ips-enable-", "ips-cost-base-", "ips-cost-linear-increment-", "ips-cost-growth-",
             "ips-max-level-", "ips-research-time-", "ips-effect-per-level-")
+COPPER_CHANGE = 0.02
+RETAINED_PACKET = "A4E12A57E79F76C8DC6C1EA3DAF29A87193DD732CF715A11DA4C872A12C97BC2"
+RETAINED_RESULTS = {
+    "base-published": "D45B2A3037310564DBA588E6D54ABE29F1AF5579DB1876D2960589C2B57C89DB",
+    "base-candidate": "AEFF893E3ECAB4C24FF795B48B105F5A4B1389366B255FB389C026E3E980CC75",
+    "space_age-published": "6A1DCE1FD6CDC773239DD027AE446A662A6A0862EBE8C2329360EE14A46DF0C6",
+    "space_age-candidate": "1FE6A49BC339D57FA19D3F5EEFA54EB5E3AF97C290EBD5E3FD982C033C615BF5",
+}
 
 
 def need(condition, message):
@@ -86,7 +96,7 @@ def compose_preview(output):
 
 
 def project_actor(output, library, full_selection):
-    passive_root = f"{PASSIVE}_{ACTOR_VERSION}"
+    passive_root = f"{PASSIVE}_{PASSIVE_VERSION}"
     passive_archive = library / (passive_root+".zip")
     passive = output / "passive"
     passive.mkdir()
@@ -188,13 +198,17 @@ def prepare(args):
     print(json.dumps({"path": str(packet), "sha256": digest(packet), "native_execution": False}, indent=2))
 
 
-def verify_arm(result_path, plan, arm):
+def verify_arm(result_path, plan, arm, retained=False):
     raw = result_path.read_bytes()
+    result_sha = sha256(raw).hexdigest().upper()
+    if retained:
+        need(result_sha == RETAINED_RESULTS[arm], f"{arm} retained native body differs")
     result = json.loads(raw)
     row = plan["arms"][arm]
     mir_name = f"{MIR}_{row['mir']}.zip"
-    actor_sha = plan["private_and_public"][f"{ACTOR}_{ACTOR_VERSION}.zip"]["sha256"]
-    passive_sha = plan["provider_pins"][f"{PASSIVE}_{ACTOR_VERSION}.zip"]
+    version = "0.1.0" if retained else ACTOR_VERSION
+    actor_sha = plan["private_and_public"][f"{ACTOR}_{version}.zip"]["sha256"]
+    passive_sha = plan["provider_pins"][f"{PASSIVE}_{PASSIVE_VERSION}.zip"]
     creation = result["create"]
     need(result["status"] == "passed-private-native-runtime-load-only" and result["case"] == CASE
          and result["headless_requested"] is True and result["source_dirty"] is False
@@ -206,6 +220,7 @@ def verify_arm(result_path, plan, arm):
          and result["library_control_restoration"]["status"] == "restored-direct-library-controls",
          f"{arm} native closure or custody differs")
     digest(Path(creation["log"]), creation["log_sha256"])
+    digest(result_path.parent / "write-data/saves/seed.zip", result["seed_sha256"])
     witness = creation["consumers"][MARKER]
     need((witness["stage"], witness["profile"], witness["mir"], witness["base"], witness["force"])
          == ("init", row["profile"], row["mir"], BASE, "player"), f"{arm} observation identity differs")
@@ -213,6 +228,7 @@ def verify_arm(result_path, plan, arm):
     need(set(materials) == set(FAMILIES), f"{arm} did not observe exactly twenty material families")
     public = row["mir"] == STABLE
     base = row["profile"] == "base"
+    changes = {}
     for name, material in materials.items():
         need(material["effective_enabled"] is True and material["settings"]["ips-enable-"] is True
              and set(material["settings"]) == set(SETTINGS), f"{arm} settings differ for {name}")
@@ -221,9 +237,19 @@ def verify_arm(result_path, plan, arm):
             if base and name == "copper_tungsten":
                 need(native["name"] == f"recipe-prod-research_material_copper_tungsten-{level}"
                      and native["creator"] == MIR and native["enabled"] and native["prototype_enabled"]
-                     and not native["hidden"] and native["level"] == level
-                     and any(e["type"] == "change-recipe-productivity" and e["recipe"] == "bob-copper-tungsten-alloy"
-                             and e["modifier"] > 0 for e in native["effects"]), f"{arm} early/late copper-tungsten differs")
+                     and not native["hidden"] and native["level"] == level and len(native["effects"]) == 1
+                     and material["settings"]["ips-effect-per-level-"] == 2,
+                     f"{arm} early/late copper-tungsten differs")
+                effect, = native["effects"]
+                identity = {"type": "change-recipe-productivity", "recipe": "bob-copper-tungsten-alloy"}
+                if retained:
+                    need(effect == identity, f"{arm} original observation was expected to lack the amount")
+                else:
+                    change = effect.get("change")
+                    need(effect == {**identity, "change": change} and type(change) in (int, float)
+                         and math.isclose(change, COPPER_CHANGE, rel_tol=0, abs_tol=1e-7),
+                         f"{arm} {stage} copper-tungsten must add 0.02 recipe productivity")
+                    changes[stage] = change
             else:
                 need(native is False, f"{arm} has an unexpected native stage {name}/{stage}")
     families = (() if base else OLD_SPACE_AGE) if public else tuple(
@@ -231,21 +257,37 @@ def verify_arm(result_path, plan, arm):
     reason = "not-available-in-bobtech-angel-profile" if public else "not-available-in-bob-angel-profile"
     expected = [{"family": "research_material_"+name, "status": "not-added", "reason": reason} for name in families]
     need((witness["reasons"] or []) == expected, f"{arm} native material explanations differ")
-    return materials, {"reasons": len(expected), "receipt_sha256": sha256(raw).hexdigest().upper(),
-                       "seed_sha256": result["seed_sha256"]}
+    return materials, {"reasons": len(expected), "receipt_sha256": result_sha, "seed_sha256": result["seed_sha256"],
+                       "copper_tungsten_change": changes or None, "retained_observer": retained}
 
 
 def verify(args):
-    digest(args.packet, args.packet_sha256.upper())
+    packet_sha = digest(args.packet, args.packet_sha256.upper())
     plan = json.loads(args.packet.read_bytes())
     need(plan["kind"] == "MIRBobAngelAvailabilityNativePlanV1" and plan["native_execution"] is False, "wrong packet")
+    old = packet_sha == RETAINED_PACKET
+    need(bool(args.retained_packet) == bool(args.retained_run_root) and (not old or not args.retained_packet),
+         "supply both retained inputs only when scoring the corrected packet")
+    previous = None
+    if args.retained_packet:
+        digest(args.retained_packet, RETAINED_PACKET)
+        previous = json.loads(args.retained_packet.read_bytes())
+        need(previous["provider_pins"] == plan["provider_pins"]
+             and all(previous["private_and_public"][f"{MIR}_{release}.zip"]["sha256"]
+                     == plan["private_and_public"][f"{MIR}_{release}.zip"]["sha256"] for release in (STABLE, CANDIDATE)),
+             "retained Space Age package or provider custody differs")
     result = {}
     for profile in FORMS:
         public, candidate = (f"{profile}-{kind}" for kind in ("published", "candidate"))
-        selected = {arm: verify_arm(args.run_root / arm / "result.json", plan, arm) for arm in (public, candidate)}
+        retain_space_age = previous is not None and profile == "space_age"
+        selected_root = args.retained_run_root if retain_space_age else args.run_root
+        selected_plan = previous if retain_space_age else plan
+        selected = {arm: verify_arm(selected_root / arm / "result.json", selected_plan, arm, old or retain_space_age)
+                    for arm in (public, candidate)}
         need(selected[public][0] == selected[candidate][0], f"{profile} technology or settings changed between packages")
         result.update({arm: observation[1] for arm, observation in selected.items()})
-    print(json.dumps({"status": "verified-native-observations", "arms": result}, indent=2))
+    status = "verified-retained-availability-copper-quantity-unobserved" if old else "verified-native-observations"
+    print(json.dumps({"status": status, "arms": result}, indent=2))
 
 
 if __name__ == "__main__":
@@ -259,6 +301,8 @@ if __name__ == "__main__":
     readback.add_argument("--packet", type=Path, required=True)
     readback.add_argument("--packet-sha256", required=True)
     readback.add_argument("--run-root", type=Path, required=True)
+    readback.add_argument("--retained-packet", type=Path)
+    readback.add_argument("--retained-run-root", type=Path)
     readback.set_defaults(action=verify)
     args = cli.parse_args()
     args.action(args)

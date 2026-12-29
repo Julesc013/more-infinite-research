@@ -15,7 +15,7 @@ The fixture enables the twenty material startup defaults in its own settings sta
 
 | Profile | Published 5.0.65 expectation | Draft 5.0.66 expectation | Native production rows |
 | --- | --- | --- | --- |
-| Full Base | No material explanation from the prior profile branches | Nineteen combined Bob and Angel explanations | Both copper-tungsten stages exist, are public and enabled, and apply productivity to the Bob copper-tungsten alloy recipe |
+| Full Base | No material explanation from the prior profile branches | Nineteen combined Bob and Angel explanations | Both copper-tungsten stages are public and enabled. Each adds 0.02 productivity to the Bob copper-tungsten alloy recipe. |
 | Full Space Age | Eleven narrower BobTech and Angel explanations | Twenty combined Bob and Angel explanations | All forty named material stages are absent |
 
 Fresh captured omissions expect `not-added`. A genuinely existing hidden stage would require separate observed `withheld` evidence. No such stage is synthesized. The independent scorer compares the two packages' entire observed material/settings frame, checks the ordered explanations, and retains the original public results under their own identities.
@@ -33,3 +33,7 @@ python -B ./tests/fixtures/bob-angel-f210-availability-native/prepare.py verify 
 ```
 
 Retain each exact engine log, native result, seed hash and original custody record. If native package/module import or prototype admission refuses, retain that stage as evidence and inspect it before resubmission. This packet observes presentation data in a real engine. It cannot establish GUI rendering, reporter reproduction, material restoration, a later engine, an upgrade, or stable release qualification.
+
+The retained 0.1.0 probe verified both full profile closures and availability counts. Its copper-tungsten projection omitted the quantitative field. Factorio's installed 2.1.23 Runtime Docs define `change` as the amount for `change-recipe-productivity`. The 0.1.1 probe reads that exact field, with an independently fixed 0.02 expectation per stage from the authored 2% effect and unit scale. A missing, nonnumeric or different effect fails verification. The existing 0.1.0 passive mod observer remains byte-identical.
+
+The two corrected Base arms can be scored with the exact retained Space Age arms by passing `--retained-packet` and `--retained-run-root`. The verifier rehashes the original packet, retained result, log and seed bytes, and requires the same MIR ZIPs and provider hashes for reuse. Verifying the four old arms with their original packet records availability and explicitly flags the copper-tungsten quantity as unobserved. Keep that observation and the original results.
