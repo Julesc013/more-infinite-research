@@ -17,7 +17,7 @@ BASE = "2.0.77"
 ENGINE = "D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B"
 BASE_SHA = "FE566A0B08B331D7CFBD13A5857D7F6F2414591EFA26723A6F8DBD3781AC4786"
 MIR, VERSION = "more-infinite-research", "5.0.20066"
-ACTOR, ACTOR_VERSION = "a-mir-fixture-library-row-identity", "0.1.1"
+ACTOR, ACTOR_VERSION = "a-mir-fixture-library-row-identity", "0.1.2"
 FILES = ("info.json", "rows.lua", "data.lua", "data-final-fixes.lua", "control.lua")
 TOOLS = {
     "tools/Invoke-NativeFixture.ps1": "8890B1CC920E6C8F667DAA1266820E0FB4A185FF12347FD56E49E6488A17FE7C",

@@ -13,7 +13,7 @@ end
 
 local function check_closure()
   local mods = script.active_mods
-  assert(mods.base == "2.0.77" and mods[MOD] == "0.1.1"
+  assert(mods.base == "2.0.77" and mods[MOD] == "0.1.2"
     and (mods[MIR] == "5.0.20066" or mods[MIR] == "5.0.20065"), "wrong fixture closure")
   for name in pairs(mods) do assert(name == "base" or name == MOD or name == MIR, "extra fixture mod") end
 end
@@ -77,7 +77,7 @@ script.on_init(function()
     assert(technology.name == row.id and technology.enabled and not technology.researched, "wrong native row")
   end
   storage.phase = "prepare"
-  log("[MIR5_LIBRARY_IDENTITY_SEED] "..helpers.table_to_json{engine="2.0.77",mir=script.active_mods[MIR],ids={A,B,N161,N200}})
+  log("[MIR5_LIBRARY_IDENTITY_SEED] RESULT "..helpers.table_to_json{stage="init",engine="2.0.77",mir=script.active_mods[MIR],ids={A,B,N161,N200}})
 end)
 script.on_load(function() reloaded = true end)
 script.on_configuration_changed(function() error("this fresh fixture disallows configuration changes") end)
