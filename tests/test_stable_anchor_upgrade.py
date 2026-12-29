@@ -48,7 +48,7 @@ F100_ROLLING_PAIR = {
     "source_sha": "2C2B53920B6B391AF23442B1599AA8616B9C241B01D88383F19C39741D62DD6A",
     "successor_mir": "5.0.10066",
     "candidate_sha": "13807D7C03C4B629C997202855CB3B30D580E78CDD6FB1559476B846C623359A",
-    "fixture_version": "0.14.0",
+    "fixture_version": "0.14.0", "historical_fixture": "0.9.0",
     "fixture_sha": "B40403A8DB56E7FCA76730D421367766CFB5B4DF03D6FD9BDC74C4CFF4C142A3",
 }
 F110_ROLLING_PAIR = {
@@ -58,9 +58,20 @@ F110_ROLLING_PAIR = {
     "source_sha": "B78C97CACA2F039AAF33CE8A08AD6AD10B6BA5FD989B8217AC09EE516BF5944A",
     "successor_mir": "5.0.11066",
     "candidate_sha": "8CD59DAD686FA331F103F55C149413960F3AD3A7334268992939175AFDC52422",
-    "fixture_version": "0.15.0",
+    "fixture_version": "0.15.0", "historical_fixture": "0.10.0",
     "fixture_sha": "3D3ABCADDE07657096F824C9AE7A7CA12B34236BFE404563761560EEC362FDDF",
 }
+F200_ROLLING_PAIR = {
+    "target": "f200", "projection": "f200-6566", "engine": "2.0.77",
+    "engine_sha": "D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B",
+    "source_mir": "5.0.20065",
+    "source_sha": "5FEF0EA01C97D89195517D0E0B7EC64DDAE36A809324F2D3D97823CF14657712",
+    "successor_mir": "5.0.20066",
+    "candidate_sha": "869D55B6A4A4CE7A82EA2736C4765F568B9A15DD4954106AFB145034C45366D8",
+    "fixture_version": "0.16.0", "historical_fixture": "0.11.0",
+    "fixture_sha": "2FD020B3ED1D77923F96B08EDD3CD414AC9F8DEDC8F69E9B9ADE8D2B8C18AC8F",
+}
+ROLLING_PAIRS = (F100_ROLLING_PAIR, F110_ROLLING_PAIR, F200_ROLLING_PAIR)
 
 
 class StableAnchorSelectionTests(unittest.TestCase):
@@ -135,7 +146,7 @@ foreach($target in @('f100','f110','f200','f210')){
         self.assertEqual({p.name for p in FIXTURE.glob("*.lua")},
                          {"control.lua", "settings-updates.lua", "data-final-fixes.lua"})
         expected_roles = ({f"{target}-{stage}" for target in FACTS for stage in ("source", "successor")}
-                          | set(SAME_ACTOR_FACTS) | {F100_ROLLING_PAIR["projection"], F110_ROLLING_PAIR["projection"]})
+                          | set(SAME_ACTOR_FACTS) | {case["projection"] for case in ROLLING_PAIRS})
         self.assertEqual({p.name for p in FIXTURE.iterdir() if p.is_dir()}, expected_roles)
         for p in FIXTURE.iterdir():
             if p.is_dir():
@@ -207,7 +218,7 @@ foreach($target in @('f100','f110','f200','f210')){
                           "engine_sha": engine_sha, "source_sha": source_sha,
                           "fixture_version": version, "source_mir": f"5.0.{target[1:]}59",
                           "successor_mir": f"5.0.{target[1:]}60", "candidate_sha": None})
-        cases.extend((F100_ROLLING_PAIR, F110_ROLLING_PAIR))
+        cases.extend(ROLLING_PAIRS)
         script = r'''
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
 $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_RUNNER,[ref]$tokens,[ref]$errors)
@@ -234,7 +245,7 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
   }
   $input=if($successor){'protected.zip'}else{''};$inputSha=if($successor){'D'*64}else{''};$selectedHash=$p.archive_sha256['more-infinite-research_'+$mir+'.zip']
   $selection=Get-StableAnchorSelection $p $selectedHash $input $inputSha 1 $false
-  if(-not $selection.same_actor -or $selection.mir-cne$mir -or $selection.fixture_version-cne$case.fixture_version -or $selection.engine_sha256-cne$case.engine_sha -or $selection.projection-cne$case.projection){throw 'wrong same-actor admission'}
+  if(-not $selection.same_actor -or $selection.mir-cne$mir -or $selection.legacy-ne($case.target-in@('f100','f110')) -or $selection.fixture_version-cne$case.fixture_version -or $selection.engine_sha256-cne$case.engine_sha -or $selection.projection-cne$case.projection){throw 'wrong same-actor admission'}
   $projected=Join-Path $env:MIR_TEST_REPO ('build/actor/'+$case.projection)
   $binding=[pscustomobject]@{source=$projected;sha256=$fixtureHash}
   Assert-StableAnchorSameActorProjection -Repo $env:MIR_TEST_REPO -Fixture $binding -Selection $selection
@@ -257,7 +268,7 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
     same-actor {$bad.release_anchor.same_actor=$false}
     fixture-version {$bad.release_anchor.fixture_version='0.99.0'}
     coherent-wrong-fixture {
-     $olderVersion=if($case.target-ceq'f100'){'0.9.0'}else{'0.10.0'}
+     $olderVersion=$case.historical_fixture
      $bad.release_anchor.fixture_version=$olderVersion
      $bad.mods[2].version=$olderVersion
      $bad.archive_sha256.Remove($fixture+'_'+$case.fixture_version+'.zip')

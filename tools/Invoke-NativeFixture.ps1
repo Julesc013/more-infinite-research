@@ -89,25 +89,26 @@ function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MI
     $sourceVersion='5.0.'+$row.ccc+'59';$successorVersion='5.0.'+$row.ccc+'60'
     $fixtureName='mir-fixture-mir5-stable-anchor-upgrade';$fixtureVersion=[string]$anchor['fixture_version']
     $projection=$target+'-5960'
-    if($target -ceq 'f100' -and [string]$anchor['origin_mir'] -ceq '5.0.10065' -and
-        [string]$anchor['successor_mir'] -ceq '5.0.10066'){
-      $sourceVersion='5.0.10065';$successorVersion='5.0.10066';$projection='f100-6566'
-      $row.engine_sha='99F1CE207A04296EF7D797E4A98AA98DDE4F02EE653C9DF736AC33A676FD4F70'
-      $row.source_sha='2C2B53920B6B391AF23442B1599AA8616B9C241B01D88383F19C39741D62DD6A'
-      Assert-Fixture ($fixtureVersion -ceq '0.14.0' -and
-        [string]$anchor['successor_archive_sha256'] -ceq '13807D7C03C4B629C997202855CB3B30D580E78CDD6FB1559476B846C623359A') 'same-actor F100 5.0.65 to 5.0.66 archive or fixture differs'
-    }elseif($target -ceq 'f110' -and [string]$anchor['origin_mir'] -ceq '5.0.11065' -and
-        [string]$anchor['successor_mir'] -ceq '5.0.11066'){
-      $sourceVersion='5.0.11065';$successorVersion='5.0.11066';$projection='f110-6566'
-      $row.engine_sha='B7B4B834FCA2E32AFA9D3476EB42CC09B02F1205BE97F688DC6FC6ACE7BA8FE1'
-      $row.source_sha='B78C97CACA2F039AAF33CE8A08AD6AD10B6BA5FD989B8217AC09EE516BF5944A'
-      Assert-Fixture ($fixtureVersion -ceq '0.15.0' -and
-        [string]$anchor['successor_archive_sha256'] -ceq '8CD59DAD686FA331F103F55C149413960F3AD3A7334268992939175AFDC52422') 'same-actor F110 5.0.65 to 5.0.66 archive or fixture differs'
+    $rolling65=@{
+      f100=@{engine='1.0.0';engine_sha='99F1CE207A04296EF7D797E4A98AA98DDE4F02EE653C9DF736AC33A676FD4F70';
+        source_sha='2C2B53920B6B391AF23442B1599AA8616B9C241B01D88383F19C39741D62DD6A';successor_sha='13807D7C03C4B629C997202855CB3B30D580E78CDD6FB1559476B846C623359A';fixture='0.14.0'}
+      f110=@{engine='1.1.110';engine_sha='B7B4B834FCA2E32AFA9D3476EB42CC09B02F1205BE97F688DC6FC6ACE7BA8FE1';
+        source_sha='B78C97CACA2F039AAF33CE8A08AD6AD10B6BA5FD989B8217AC09EE516BF5944A';successor_sha='8CD59DAD686FA331F103F55C149413960F3AD3A7334268992939175AFDC52422';fixture='0.15.0'}
+      f200=@{engine='2.0.77';engine_sha='D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B';
+        source_sha='5FEF0EA01C97D89195517D0E0B7EC64DDAE36A809324F2D3D97823CF14657712';successor_sha='869D55B6A4A4CE7A82EA2736C4765F568B9A15DD4954106AFB145034C45366D8';fixture='0.16.0'}
+    }[$target]
+    $rollingSource='5.0.'+$row.ccc+'65';$rollingSuccessor='5.0.'+$row.ccc+'66'
+    if($rolling65 -and [string]$anchor['origin_mir'] -ceq $rollingSource -and
+        [string]$anchor['successor_mir'] -ceq $rollingSuccessor){
+      $sourceVersion=$rollingSource;$successorVersion=$rollingSuccessor;$projection=$target+'-6566'
+      $row.engine=$rolling65.engine;$row.engine_sha=$rolling65.engine_sha;$row.source_sha=$rolling65.source_sha
+      Assert-Fixture ($fixtureVersion -ceq $rolling65.fixture -and
+        [string]$anchor['successor_archive_sha256'] -ceq $rolling65.successor_sha) "same-actor $target 5.0.65 to 5.0.66 archive or fixture differs"
     }
     $mirVersion=if($successor){$successorVersion}else{$sourceVersion}
     # The rolling 5.0.59 -> 5.0.60 check also needs the stable 2.1.25
     # distribution. Keep the earlier 2.1.26 actor and its receipts intact.
-    if($target -ceq 'f210' -and $Profile['engine'] -is [Collections.IDictionary] -and
+    if($projection -ceq 'f210-5960' -and $Profile['engine'] -is [Collections.IDictionary] -and
         [string]$Profile.engine.version -ceq '2.1.25'){
       $row.engine='2.1.25'
       $row.engine_sha='63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544'
