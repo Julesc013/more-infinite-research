@@ -44,7 +44,10 @@ local function result_problem(recipe, product)
   if results == nil then return "results missing" end
   if type(results) ~= "table" then return "results expected table, observed " .. type(results) end
   if results[1] == nil then return "results missing" end
-  for _, row in ipairs(results) do
+  for index, row in ipairs(results) do
+    if type(row) ~= "table" then
+      return "results entry " .. index .. " expected table, observed " .. type(row)
+    end
     if (row.type or "item") == product.type and row.name == product.name and row.amount == product.amount then return end
   end
   local amount = product.amount == nil and "unset" or tostring(product.amount)

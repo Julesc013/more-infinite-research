@@ -415,6 +415,7 @@ class AngelF210PipelineTests(unittest.TestCase):
                     ("results", None, "results missing"),
                     ("results", [], "results missing"),
                     ("results", "unreported foreign value", "results expected table, observed string"),
+                    ("results", [False], "results entry 1 expected table, observed boolean"),
                     ("amount", amount + 1, missing_product),
                     ("type", "item", missing_product),
                 ):
