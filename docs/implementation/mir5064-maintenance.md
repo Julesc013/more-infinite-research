@@ -14,7 +14,7 @@ source_of_truth_for:
 
 # MIR 5.0.64 maintenance qualification
 
-**Stable maintenance qualification passed for the tested player tree.** The independent [controlled comparison](#controlled-factorio-comparison) resolved the reset timing hold. This is an ordinary patch. A final 5.0 designation would require separate landmark qualification. The public release remains [5.0.63](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.63). Promotion, tagging and publication are separate decisions.
+**Stable maintenance qualification passed for the tested player tree.** The independent [controlled comparison](#controlled-factorio-comparison) resolved the reset timing hold. This is an ordinary patch. A final 5.0 designation would require separate landmark qualification. [GitHub delivery](../progress.md#published-5064-maintenance-release) is complete.
 
 The [maintenance proposal](research-costs.md#5064-maintenance-proposal) and [implementation](https://github.com/Julesc013/more-infinite-research/pull/3303) keep all published price defaults. This patch fixes numeric export and historical load errors and lets players check their own force's current research before changing settings. It adds no migration, recurring scan, new startup setting or persisted history.
 
@@ -52,6 +52,21 @@ For 1.0.0 and 1.1.110, the intermediate check `mir564-routine-matrix-r02` passed
 The [two-force payment fixture](../../tests/fixtures/maintenance-inserter-native/README.md) passed on 2.0.77 and 2.1.23 Base. The laboratory spent the exact science bill under 5.0.63. At configuration entry, settlement and two cold reloads under 5.0.64 the active force retained 1,008 units and the second force retained 12 parked units outside the queue. Both kept the 914,488 price, level 8, existing bonuses, queued work and original startup terms. No free completion occurred. The 2.0 fixture counted tool stacks and the 2.1 fixture accounted for remaining science capacity. Both stages on both engines passed two reloads. Packet `mir564-paid-inserter-r01` SHA-256 `231B3697B4B4F502AFF905B554078DFE589B52AF3CB44CF34D3A2C97653D6912` produced matching owner and dispatcher SHA-256 `64B5B02349E0586E8D39E2C1B81041697B11B8D1EB22B84016C2AD4A80A7CB7E`.
 
 An independent installation test began with MIR absent on 2.0.77 and 2.1.23 Base. A separate lab actor paid 48 units on active native inserter level 7 and 12 units on the other force, then parked the latter outside the queue. Adding MIR preserved the native 600-unit level and both paid amounts, the follower, the bonuses and the queues at configuration entry and settlement. The new level 8 was unresearched at 914,488. Both original and installed stages on both engines passed two cold reloads. The exact fixture overlays use level 7 in the existing paid controller with optional MIR, versions 0.8.0 and 0.7.0 respectively. Packet `mir564-paid-install-r01` SHA-256 `EB35E6E711C690ADAE64C26D149E993AD557DA6815B20EC8C32FDB8E6822255B` produced owner result `930CC6B5D2185D928CE0EE6BF227276B3137BA7D3AB749BE162D23C5A77EFF7E`.
+
+## Factorio 2.1.28 upgrades
+
+The [official Linux headless build](https://factorio.com/get-download/2.1.28/headless/linux64) was 88205, binary SHA-256 `2903BC4C02F4FE2E00098156B4C6BF63DEABD33B61768EB3ECA3239BED3ADA56`. The supplemental routes used the published 5.0.21063 ZIP (`C40BCC1580B92F42891EB0D6695D1C67B165923ADE7F5294432FD12071D3F17B`) and unchanged 5.0.21064 ZIP (`1ED308D6D5A24D6F5DFCD492C610B4C9050B8C3CE757F7F94F921305D8DA3E7D`). The original four-engine matrix and timing scope stand separately.
+
+| Case | Native result |
+| --- | --- |
+| Base, ordinary upgrade (`mir564-stable-2128-r01`) | Labs carried 4.0167 of 16 paid units into the upgrade, then supplied the remaining 11.9833. The mining bonus increased from 1.05 to 1.10 once. Braking force stayed queued. Other-force progress and 889 startup settings passed readback. |
+| Base, inserter capacity (`mir564-inserter-2128-r01`) | Level 8 cost 914,488. The first force retained 1,008 active units and its queue. The second retained 12 parked units with stone wall active. Effects and bonuses were unchanged. |
+| Space Age, bulk supply (`mir564-sa-inserter-2128-r01`) | Source preparation failed. At tick 10,800 on 5.0.63, 1,008 of each of six packs yielded 1,007.7182777777779 units. The source assertion failed and the controller timed out before migration. |
+| Space Age, fresh supply (`mir564-sa-inserter-2128-r02`) | The lab consumed the original six-pack bill for both forces. The active lab reached 1,008 at tick 1,009 and the other reached 12 at tick 13. Both labs were disabled and empty at upgrade entry. The same price, paid amounts, queue order, effects and bonuses survived without a completion. |
+
+[Agricultural science loses research value as it ages](https://wiki.factorio.com/Agricultural_science_pack). The second Space Age fixture supplied one agricultural pack at a time and logged freshness, inventory, durability and spoilage. It kept the original quantities, deadline and credit assertions. No player code or lab prototype changed between the Space Age runs. Each successful route used a byte-identical copy of its completed source save and checked two independent cold reloads on each version. Independent review accepted these functional results for the ordinary patch.
+
+The verified archive at `/mnt/files/mir5-native/mir564-f210-stable-2128-r01/verified-paid-upgrades.zip` has SHA-256 `9893BEFFB9002C3B377B2BA5049010E8934EA4B88F2DB1ACD4ED1F9E2F3E563D`. Its index covers 288 files, including the adverse source log, exact fixture projections, save hashes and controller results. The separate engine index covers 3,881 data files.
 
 ## Native profile transfer
 
@@ -344,10 +359,19 @@ The tested player ZIPs and the original 20-file inventory came from `E:/mir5-fre
 
 ### Release handoff
 
-Use `E:/mir5-freeze/mir564-reviewed-r04` for the private handoff once the documentation merge has passed all checks. Verify its complete tree against the checked commit and its 17 ZIPs, both checksum files, per-member records, target records and controller against the tested inventory. The handoff receipt outside the release directory binds the exact inventory digest and evidence. No 5.0.64 distribution is installed in `dist` during qualification.
+The reviewed freeze at `E:/mir5-freeze/mir564-reviewed-r04` binds the [checked development commit](https://github.com/Julesc013/more-infinite-research/commit/d79d378c2c3192a96e05d845d91e8edfc19faeba) to the accepted 17 ZIPs and two checksum files. Inventory SHA-256 is `2495a3c90006bb0b613e9cb984dd38b6de933ba7908101c79b5c5e3fc87560a5`. The separate `E:/mir5-freeze/mir564-reviewed-r04-readback.json` records the independent verdict and matches the tested per-member, target and controller data. The [published delivery](../progress.md#published-5064-maintenance-release) retains the identical files in `dist/v5.0.64` for distribution.
 
 Keep `MIR5ReleaseAssetInventoryV1.json` and the two ZIPs `more-infinite-research_5.0.20064.zip` and `more-infinite-research_5.0.21064.zip` in `E:/mir5-freeze/mir564-286e70a3-r03` at their original paths. The immutable evidence indexes rely on those locations. Their respective SHA-256 prefixes are `3E0ED84A`, `28E7D937` and `1ED308D6`. Preserve the published 5.0.63 comparator (`C40BCC15`), every distinct earlier archive and all receipts.
 
-Only the other 15 ZIPs for Factorio 0.6 through 1.1 and the two files `SHA256SUMS.txt` and `SHA256SUMS-early.txt` in that r03 directory qualify for cleanup. Require matching names, full SHA-256 values from the original inventory and byte equality in the verified handoff. Record the replacement paths in `E:/mir5-freeze/mir564-reviewed-r04-readback.json` before removing those duplicates. Resolve shared files from the earlier provisional freezes and provisional `dist/v5.0.64` references by filename and verified hash in the final handoff.
+After byte and hash comparison, the verified handoff replaced the other 15 ZIPs for Factorio 0.6 through 1.1 and both checksum files previously held in r03. Resolve those names and shared provisional files through the handoff receipt. The r03 inventory and the two modern ZIPs above remain at the paths used by the evidence indexes.
 
 The controlled trial and its preparation used 3,739,648 allocated bytes on Linux `/home` and 86,638,592 on `/mnt/files` before cleanup. These totals include the previously prepared inputs and empty roots. Cleanup released both allocations. The controlled archive occupies 1,310,720 bytes including its directory on `/mnt/files`. The consumed Windows launcher was retired after its archived SHA-256 matched, reclaiming 4,165 logical bytes on C. The existing handoff documents, original saves, published local delivery and adverse records remain intact.
+
+The supplemental runs and publication used the existing checkouts. The [delivery record](../progress.md#published-5064-maintenance-release) identifies the receipt digests. Reclaimed space was measured after archive verification and public delivery.
+
+| Volume | Closeout |
+| --- | --- |
+| Linux `/home` | Retired controls, staging and temporary verifier files recovered 14,876,672 bytes. The installed 2.1.28 headless engine occupies 312,213,504 bytes and dispatcher records occupy 290,816. The checkout retained the promoted Git objects. |
+| Linux `/mnt/files` | Removing runs recovered 48,365,568 bytes. Retiring 19 verified private downloads recovered another 13,762,560 bytes. The temporary 62,999,124-byte engine download was retired after installation. The retained supplemental evidence and draft metadata occupy 10,092,544 bytes including directories. |
+| Windows C | The delivery added 12,223,904 logical bytes. The promotion and download records added 88,458. All 21 files of the prior 5.0.63 delivery still matched their receipt. |
+| Windows E | The original freeze remains intact. Automatic command policy blocked removal of the eight original public receipt files at `E:/mir5-freeze/mir564-public-readback-r01`. Their 82,746 logical bytes match the copies in the primary checkout. |

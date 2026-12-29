@@ -1164,7 +1164,14 @@ function M.authorize_deferred(plan, worker_plan, playable)
       fail("prepared F110 worker bridge was not accepted by its established reader")
     end
   elseif plan.bridge == "published473-f200" or plan.bridge == "published473-f210" then
-    if producer.kind ~= "published473-default" and producer.kind ~= "published473-idle-default" then
+    local checkpoint = worker_plan.checkpoint
+    local prepared_space_age = plan.bridge == "published473-f210"
+      and producer.kind == "published473-prepared-space-age"
+      and worker_plan.kind == "default-native-owner-transfer" and worker_plan.from_preparation_mod == true
+      and type(checkpoint) == "table" and checkpoint.purpose == "published473-space-age"
+      and checkpoint.mir == "4.7.21003" and producer.old_version == checkpoint.mir
+      and producer.new_version == target.distribution_version
+    if not prepared_space_age and producer.kind ~= "published473-default" and producer.kind ~= "published473-idle-default" then
       fail("published 4.7 worker bridge was not accepted by its established reader")
     end
   else

@@ -96,6 +96,7 @@ class PackTests(unittest.TestCase):
                 "research/historical_settings.lua",
                 "research/native_direct_definitions.lua",
                 "research/native_credit_contracts.lua",
+                "research/native_continuation_identity.lua",
                 "platform/target.lua",
                 "integrations/ric/profile.lua",
                 "compatibility/modern_catalogue.lua",

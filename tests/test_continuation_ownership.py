@@ -94,6 +94,8 @@ class ContinuationOwnershipTests(unittest.TestCase):
                 self.assertEqual(len(SCENARIOS), len(expected))
                 for scenario, wanted in zip(SCENARIOS, expected):
                     with self.subTest(target=target, family=family, scenario=scenario):
+                        if scenario == "numeric-alias" and family == "braking-force" and target in ("f200", "f210"):
+                            wanted = "9"
                         actual, diagnostic = probe(LuaRuntime, target, targets[target], family,
                                                    scenario, science, material)
                         self.assertEqual(wanted, actual, diagnostic)
@@ -101,6 +103,153 @@ class ContinuationOwnershipTests(unittest.TestCase):
     def test_factorio_plus_source_terms_continue_across_three_settings_arms(self):
         from probe_factorioplus_continuation import probe
         probe(LuaRuntime, ROOT / "source", "continued")
+
+    def test_ordinary_finite_braking_alias_preserves_source_through_real_control(self):
+        from generator_world import build_generator_world, read_generator_fixture_inputs
+
+        science, material = read_generator_fixture_inputs()
+        targets = json.loads((ROOT / "targets/editions.json").read_text())["targets"]
+        for target_id in ("f200", "f210"):
+            with self.subTest(target=target_id):
+                target = dict(targets[target_id], id=target_id)
+                lua = build_generator_world(LuaRuntime, source_root=ROOT / "source", target=target,
+                                            science_sources=science["profiles"], material_native=material)
+                lua.execute(r'''
+                  local alias, canonical, endpoint = "braking-force-08", "braking-force-8", "braking-force-9"
+                  local target=require("platform.target")
+                  mods={base=target.minimum_base,["braking-alias-fixture"]="0.1.0"}
+                  data=full_world(mods)
+                  settings,log={startup=defaults()},function()end
+                  local raw=data.raw.technology
+                  -- Terms from the native 2.1.23 provider-only observation.
+                  local source={type="technology",name=alias,upgrade=true,prerequisites={"braking-force-7"},
+                    icons={{icon="__base__/graphics/technology/braking-force.png",icon_size=256}},
+                    effects={{type="train-braking-force-bonus",modifier=.15}},
+                    unit={count=650,time=60,ingredients={{"automation-science-pack",1},{"logistic-science-pack",1},
+                      {"chemical-science-pack",1},{"production-science-pack",1},{"utility-science-pack",1}}}}
+                  raw[alias]=source
+                  dofile(data_final_path)
+                  assert(data.writes==1 and raw[alias]==source and raw[canonical]==nil)
+                  assert(source.name==alias and source.max_level==nil and source.prerequisites[1]=="braking-force-7")
+                  assert(source.unit.count==650 and source.effects[1].modifier==.15)
+                  local adopted=data.raw["mod-data"]["more-infinite-research-native-adoptions"].data
+                  local route=assert(adopted.continuations["braking-force"])
+                  assert(route.owned and route.technology==endpoint and route.level==9 and route.predecessor==alias)
+                  assert(#route.finite==8 and route.finite[8].name==alias and route.finite[8].max_level==8)
+                  local live, creators = {}, {}
+                  local function project(row, creator)
+                    local level=row.level or tonumber(row.name:match("%-(%d+)$")) or 1
+                    local gates, science={},{}
+                    for _,name in ipairs(row.prerequisites or {})do gates[name]={name=name} end
+                    for index,input in ipairs(row.unit and row.unit.ingredients or {})do
+                      science[index]={name=input[1],amount=input[2]}
+                    end
+                    live[row.name]={name=row.name,level=level,enabled=row.enabled~=false,
+                      max_level=row.max_level=="infinite" and 4294967295 or row.max_level or level,
+                      prerequisites=gates,effects=row.effects,
+                      research_unit_count=row.unit and row.unit.count,
+                      research_unit_count_formula=row.unit and row.unit.count_formula,
+                      research_unit_energy=row.unit and row.unit.time*60,research_unit_ingredients=science}
+                    creators[row.name]=creator
+                  end
+                  for _,row in pairs(raw)do
+                    if row.name then project(row,row==source and "braking-alias-fixture" or "base") end
+                  end
+                  for _,row in ipairs(data.emitted)do
+                    if row.type=="technology" then project(row,"more-infinite-research") end
+                  end
+                  assert(live[canonical]==nil and live[endpoint].prerequisites[alias])
+                  assert(live[endpoint].effects[1].type=="train-braking-force-bonus")
+                  assert(live[endpoint].effects[1].modifier==.15)
+                  local callbacks={}
+                  script={active_mods=mods,on_init=function(fn)callbacks.init=fn end,
+                    on_load=function(fn)callbacks.load=fn end,
+                    on_configuration_changed=function(fn)callbacks.configure=fn end,
+                    on_event=function()end,on_nth_tick=function()end}
+                  defines={events={on_tick=1,on_player_joined_game=2}}
+                  remote={interfaces={},add_interface=function(name,members)remote.interfaces[name]=members end}
+                  commands={add_command=function()end}
+                  prototypes={technology=live,recipe={},mod_data={["more-infinite-research-native-adoptions"]={data=adopted}},
+                    get_history=function(_,name)return {created=creators[name]} end}
+                  storage=setmetatable({}, {__newindex=function()error("control import is read-only")end})
+                  game=nil
+                  dofile(player_root.."/control.lua")
+                  assert(callbacks.init and callbacks.load and callbacks.configure and next(storage)==nil)
+                  local catalogue=require("runtime.catalogue")
+                  local current,custody=catalogue.native_continuation_routes()
+                  assert(custody[alias]=="braking-alias-fixture" and custody[endpoint]=="more-infinite-research")
+                  assert(custody[canonical]==nil)
+                  local declared={}
+                  for _,row in ipairs(catalogue.declared())do declared[row.id]=row end
+                  assert(declared[endpoint] and declared[alias]==nil and declared[canonical]==nil)
+                  storage={}
+                  local history=require("runtime.native_continuation_history")
+                  history.on_init(current,custody)
+                  local saved=storage[history.key].snapshot
+                  assert(saved.routes["braking-force"].predecessor==alias)
+                  assert(saved.terms[alias].creator=="braking-alias-fixture" and saved.terms[alias].count==650)
+                  assert(saved.terms[canonical]==nil and saved.terms[endpoint].prerequisites[alias])
+
+                  -- Transport must preserve the exact paid identity and require live custody.
+                  local function parse()
+                    package.loaded["runtime.catalogue"]=nil
+                    return require("runtime.catalogue")
+                  end
+                  live[endpoint].prerequisites[alias]=nil
+                  live[endpoint].prerequisites[canonical]={name=canonical}
+                  local ok,reason=pcall(parse)
+                  assert(not ok and tostring(reason):find("predecessor changed",1,true),tostring(reason))
+                  live[endpoint].prerequisites[alias]={name=alias}
+                  creators[alias]="more-infinite-research"
+                  ok,reason=pcall(parse)
+                  assert(not ok and tostring(reason):find("finite custody changed",1,true),tostring(reason))
+                  creators[alias]="braking-alias-fixture"
+                  route.predecessor="braking-force-0x8"
+                  route.finite[8].name=route.predecessor
+                  ok,reason=pcall(parse)
+                  assert(not ok and tostring(reason):find("invalid finite interval",1,true),tostring(reason))
+                  route.predecessor=alias
+                  route.finite[8].name=alias
+                  route.finite[8].max_level=9
+                  ok,reason=pcall(parse)
+                  assert(not ok and tostring(reason):find("invalid finite interval",1,true),tostring(reason))
+                  route.finite[8].max_level=8
+                  route.technology="braking-force-09"
+                  ok,reason=pcall(parse)
+                  assert(not ok and tostring(reason):find("invalid continuation identity",1,true),tostring(reason))
+                ''')
+
+    def test_braking_alias_does_not_relax_bounds_named_routes_or_overlap(self):
+        self.lua.execute(r'''
+          local function rows(maximum, alias)
+            alias=alias or "braking-force-08"
+            return native_technology_world({[alias]={type="technology",name=alias,max_level=maximum,
+              effects={{type="train-braking-force-bonus",modifier=.15}},prerequisites={"braking-force-7"},
+              unit={count=650,time=60,ingredients={{"automation-science-pack",1}}}}})
+          end
+          local function refuses(raw, diagnostic, mods)
+            local ok,reason=pcall(modern.continuations,mods or {},{technology=raw})
+            assert(not ok and tostring(reason):find(diagnostic,1,true),tostring(reason))
+          end
+          local overlap=rows()
+          overlap["braking-force-8"]={type="technology",name="braking-force-8"}
+          refuses(overlap,"duplicate numbered identity")
+          local covered=rows()
+          covered["braking-force-7"].max_level=8
+          refuses(covered,"unconnected occupied identity")
+          local disconnected=rows()
+          disconnected["braking-force-7"]=nil
+          refuses(disconnected,"unconnected occupied identity")
+          refuses(rows("infinite"),"invalid numbered identity")
+          refuses(rows(9),"invalid numbered identity")
+          refuses(rows(9,"braking-force-09"),"invalid numbered identity")
+          local wrong_predecessor=rows()
+          wrong_predecessor["braking-force-08"].prerequisites={"braking-force-6"}
+          refuses(wrong_predecessor,"missing predecessor braking-force-7")
+          refuses(rows(8,"braking-force-00"),"invalid numbered identity")
+          refuses(rows(8,"braking-force-4294967295"),"invalid numbered identity")
+          refuses(rows(),"invalid numbered identity",{Electronic_Locomotives="1.0.0"})
+        ''')
 
     def test_current_route_transport_selects_shifted_owned_and_earlier_external_identity(self):
         self.lua.execute(FINITE_SPEED_INPUT)
