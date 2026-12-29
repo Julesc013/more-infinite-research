@@ -10,7 +10,10 @@ param(
   # Evaluate the existing paired Browser admission against exact profile and
   # engine inputs before any output, library activation or native launch.
   [Parameter(Mandatory,ParameterSetName='ValidateSelection')][switch]$ValidateSelectionOnly,
-  [ValidateSet('library-multiplayer','library-paired-browser','scripted-effects-multiplayer')][string]$FixtureCase='library-multiplayer',
+  [ValidateSet('library-multiplayer','library-paired-browser','scripted-effects-multiplayer','library-row-identity-native')][string]$FixtureCase='library-multiplayer',
+  [string]$RetainedRowIdentitySeed,
+  [string]$RetainedRowIdentityReceipt,
+  [Parameter(ParameterSetName='Run')][int]$RowIdentityInteractiveSessionId,
   # The lower value admits only the bounded functional F200/F210 Library
   # sessions.  Its F210 use is conservative admission, not a measured peak.
   # Other multiplayer fixtures retain the existing 8 GiB process-tree ceiling.
@@ -48,6 +51,28 @@ $repo=(Resolve-Path -LiteralPath $RepoRoot).Path
 . (Join-Path $repo 'tools/lib/validation/LinuxLibraryServerAllocator.ps1')
 function Assert-Session([bool]$Condition,[string]$Message) {
   if(-not $Condition){throw "[mir5-multiplayer-fixture] $Message"}
+}
+$rowIdentity=$FixtureCase -ceq 'library-row-identity-native'
+$rowIdentityPreparation=$null
+if($rowIdentity){
+  Assert-Session (-not ($StandaloneIdentityDiscovery -or $ComposeOnly -or $CalibrationRestartSave -or
+    $CalibrationRestartSha256 -or $CollectProcessMemoryObservations -or $CollectProcessLifetimePeaks -or
+    $LinuxPrivateDisplays -or $LinuxServerAllocator -or $LinuxSessionStoragePlanPath -or $LinuxSessionStoragePlanSha256 -or
+    $LinuxPreparationStoragePlanPath -or $LinuxPreparationStoragePlanSha256)) 'Library row identity uses its exact Windows sequence'
+  . (Join-Path $repo 'tools/lib/validation/LibraryRowIdentityScenario.ps1')
+  $rowIdentityPreparation=Read-MIRLibraryRowIdentitySeed $RetainedRowIdentitySeed $RetainedRowIdentityReceipt $ProfilePath $FactorioBin $ExpectedMIRArchiveSha256
+  $rowIdentityPins=Get-MIRLibraryRowIdentityPins
+  if($ValidateSelectionOnly){
+    [pscustomobject]@{kind='MIRLibraryRowIdentitySelectionV1';status='validated-selection-only';case=$FixtureCase;
+      engine_sha256=$rowIdentityPins.engine;profile_sha256=$rowIdentityPins.profile;
+      seed_sha256=$rowIdentityPins.seed;seed_receipt_sha256=$rowIdentityPins.seed_result;
+      native_processes=0;archive_bodies_verified=$false;release_qualification=$false}
+    return
+  }
+  Assert-MIRLibraryRowIdentityDesktop $RowIdentityInteractiveSessionId
+  Assert-Session ($null -ne $LibraryLock) 'Library row identity requires the already owned direct-library lock'
+}else{
+  Assert-Session (-not ($RetainedRowIdentitySeed -or $RetainedRowIdentityReceipt -or $RowIdentityInteractiveSessionId)) 'unexpected Library row identity inputs'
 }
 $linuxServerAllocatorBinding=$null
 if($PSBoundParameters.ContainsKey('LinuxServerAllocator')){
@@ -1055,7 +1080,7 @@ function New-LinuxPrivateDisplayRuntime {
 function New-MultiplayerSessionLayout {
   param(
     [Parameter(Mandatory)]$Context,[Parameter(Mandatory)][string]$EngineData,
-    [Parameter(Mandatory)]$Target,[bool]$StandaloneClientNames=$false
+    [Parameter(Mandatory)]$Target,[bool]$StandaloneClientNames=$false,[bool]$SingleEnglish=$false
   )
   if(-not(Test-Path -LiteralPath $Context.root)){$null=New-Item -ItemType Directory -Path $Context.root -ErrorAction Stop}
   $serverWrite=Join-Path $Context.root 'server';$null=New-Item -ItemType Directory -Path $serverWrite
@@ -1065,7 +1090,8 @@ function New-MultiplayerSessionLayout {
   $settings=Get-Content -LiteralPath (Join-Path $EngineData 'server-settings.example.json') -Raw|ConvertFrom-Json -AsHashtable
   $settings.name='MIR5 private loopback clients';$settings.description='';$settings.visibility=@{public=$false;lan=$false};$settings.require_user_verification=$false
   foreach($name in @('username','password','token','game_password')){$settings[$name]=''}
-  $settings.max_players=2;$settings.auto_pause=$false;$settings.autosave_interval=0
+  $settings.max_players=if($SingleEnglish){1}else{2}
+  $settings.auto_pause=$false;$settings.autosave_interval=0
   $serverSettings=Join-Path $Context.root 'server-settings.json'
   [IO.File]::WriteAllText($serverSettings,($settings|ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))
   $udpProbes=@();$tcpProbe=$null
@@ -1075,7 +1101,7 @@ function New-MultiplayerSessionLayout {
     $tcpProbe=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0);$tcpProbe.Start();$rconPort=[int]$tcpProbe.LocalEndpoint.Port
   }finally{foreach($probe in $udpProbes){$probe.Dispose()};if($null-ne$tcpProbe){$tcpProbe.Stop()}}
   $clients=@();$clientIndex=1
-  foreach($locale in @('en','de')){
+  foreach($locale in $(if($SingleEnglish){@('en')}else{@('en','de')})){
     $write=Join-Path $Context.root ('client-'+$locale);$null=New-Item -ItemType Directory -Path $write
     $config=Join-Path $Context.root ('client-'+$locale+'.ini');New-MIRDirectLibraryStartupConfig -Path $config -EngineDataDirectory $EngineData -WriteDataDirectory $write -Graphics
     $text=[IO.File]::ReadAllText($config).Replace('locale=en',('locale='+$locale));[IO.File]::WriteAllText($config,$text,[Text.UTF8Encoding]::new($false))
@@ -1109,6 +1135,10 @@ if($ValidateSelectionOnly){
   return
 }
 $output=Resolve-MIR441RecoveryScratchPath -Path $OutputRoot
+if($rowIdentity){
+  $inputRoot=(Join-Path $repo 'build/tmp')+[IO.Path]::DirectorySeparatorChar
+  Assert-Session ($output.StartsWith($inputRoot,[StringComparison]::OrdinalIgnoreCase)) 'Library row identity output must be under the physical input actor build root'
+}
 Assert-Session (-not(Test-Path -LiteralPath $output) -or @(Get-ChildItem -LiteralPath $output -Force).Count -eq 0) 'output is not empty'
 $engine=(Resolve-Path -LiteralPath $FactorioBin).Path
 $library=(Resolve-Path -LiteralPath $ArchiveLibrary).Path
@@ -1151,7 +1181,12 @@ if($StandaloneIdentityDiscovery){
   $profile=Join-Path $output 'standalone-identity-selection.json'
   [IO.File]::WriteAllText($profile,($selection|ConvertTo-Json -Depth 8)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
 }
-$target=Assert-MultiplayerFixtureSelection -Selection $selection -EngineSha256 (Get-FileHash -LiteralPath $engine).Hash -FixtureCase $FixtureCase -ExpectedMIRArchiveSha256 $ExpectedMIRArchiveSha256 -SessionExpectedPeakMemoryMiB $SessionExpectedPeakMemoryMiB -StandaloneIdentityDiscovery:$StandaloneIdentityDiscovery -RepoRoot $repo
+$target=if($rowIdentity){
+  Assert-Session ($fixtureSourcesForRun.Count -eq 1) 'Library row identity requires the single exact fixture projection'
+  [pscustomobject]@{base='2.0.77';mir='5.0.20066';build_version=84539}
+}else{
+  Assert-MultiplayerFixtureSelection -Selection $selection -EngineSha256 (Get-FileHash -LiteralPath $engine).Hash -FixtureCase $FixtureCase -ExpectedMIRArchiveSha256 $ExpectedMIRArchiveSha256 -SessionExpectedPeakMemoryMiB $SessionExpectedPeakMemoryMiB -StandaloneIdentityDiscovery:$StandaloneIdentityDiscovery -RepoRoot $repo
+}
 if($null -ne $calibrationSource){Assert-Session ($target.paired_arm -ceq 'published') 'fixed restart calibration requires the published Browser arm'}
 $standaloneF210=($target.PSObject.Properties['standalone_f210'] -and $target.standalone_f210 -eq $true)
 $spaceAgeLibrary=($target.PSObject.Properties['space_age_library'] -and $target.space_age_library -eq $true)
@@ -1282,21 +1317,42 @@ if($ComposeOnly){
   $record.process_runs=@($resources.runs.ToArray());Write-MIRNativeProbeResult -Context $resources -Record $record
   exit 0
 }
-$preparationResult=Invoke-MultiplayerFixturePreparation -ArchiveLibrary $library -FactorioBin $engine -ProfilePath $profile -FixtureSources $fixtureSourcesForRun -ExpectedMIRArchiveSha256 $ExpectedMIRArchiveSha256 -FixtureCase $FixtureCase -PreparationRoot $preparation -RepoRoot $repo -StandaloneIdentityDiscovery:$StandaloneIdentityDiscovery -DiscoveryFixture $discoveryFixture -LibraryLock $LibraryLock @preparationStorageArguments
-$prepared=$preparationResult.prepared;$seed=[string]$preparationResult.seed;$discoveryInstall=$preparationResult.install
+if($rowIdentity){
+  $seed=(Resolve-Path -LiteralPath $RetainedRowIdentitySeed).Path
+  $prepared=$rowIdentityPreparation
+  $archive=Join-Path $library $rowIdentityPins.actor_name
+  Assert-MIRLibraryFixtureArchive -Archive $archive -SourceDirectory $fixtureSourcesForRun[0]
+  $engineIdentity=Get-MIRDirectLibraryStartupEngineIdentity -FactorioBin $engine -EngineDataDirectory $engineData
+  $rows=@($selection.mods)
+  $archiveHashes=Get-MIRDirectLibraryStartupArchiveHashes -LibraryDirectory $library -EngineDataDirectory $engineData -BaseRows $rows -MirArchive $null -ValidateDependencies
+  Assert-MIRDirectLibraryStartupDeclaredInputs -ProfileDefinition $selection -EngineIdentity $engineIdentity -ArchiveHashes $archiveHashes -ErrorPrefix 'mir-library-row-identity'
+}else{
+  $preparationResult=Invoke-MultiplayerFixturePreparation -ArchiveLibrary $library -FactorioBin $engine -ProfilePath $profile -FixtureSources $fixtureSourcesForRun -ExpectedMIRArchiveSha256 $ExpectedMIRArchiveSha256 -FixtureCase $FixtureCase -PreparationRoot $preparation -RepoRoot $repo -StandaloneIdentityDiscovery:$StandaloneIdentityDiscovery -DiscoveryFixture $discoveryFixture -LibraryLock $LibraryLock @preparationStorageArguments
+  $prepared=$preparationResult.prepared;$seed=[string]$preparationResult.seed;$discoveryInstall=$preparationResult.install
+}
 $record=[ordered]@{
-  kind=$(if($StandaloneIdentityDiscovery){'MIR5StandaloneIdentityDiscoveryNativeResultV1'}else{switch($FixtureCase){'library-multiplayer'{'MIR5LibraryMultiplayerNativeResultV1'};'library-paired-browser'{'MIR5LibraryPairedBrowserNativeResultV1'};default{'MIR5ScriptedEffectsMultiplayerNativeResultV1'}}});case=$FixtureCase;status='started';source_head=$prepared.source_head
+  kind=$(if($StandaloneIdentityDiscovery){'MIR5StandaloneIdentityDiscoveryNativeResultV1'}else{switch($FixtureCase){'library-multiplayer'{'MIR5LibraryMultiplayerNativeResultV1'};'library-paired-browser'{'MIR5LibraryPairedBrowserNativeResultV1'};'library-row-identity-native'{'MIRLibraryRowIdentityNativeResultV1'};default{'MIR5ScriptedEffectsMultiplayerNativeResultV1'}}});case=$FixtureCase;status='started';source_head=$prepared.source_head
   engine=$prepared.engine;profile=$prepared.profile;fixtures=$prepared.fixtures;mir_archive=$prepared.mir_archive
   preparation=$prepared;session_expected_peak_memory_mib=$SessionExpectedPeakMemoryMiB;release_qualification=$false;visual_review=$false
   standalone_identity_discovery=if($StandaloneIdentityDiscovery){[ordered]@{fixture_source=$discoveryFixture.source;fixture_archive_sha256=[string]$selection.archive_sha256['mir-fixture-mir5-library-multiplayer_0.1.1.zip'];observer_source_revision=$discoveryObserver.source_revision;observer_source=$discoveryObserver.source;observer_canonical_source=$discoveryObserver.canonical_source;observer_archive_sha256=$discoveryObserver.sha256;observer_members=$discoveryObserver.members;observer_alternate_metadata=$discoveryObserver.alternate_metadata;environmental_only=$true}}else{$null}
   standalone_f210=if($standaloneF210){[ordered]@{library_source_revision=$(if($standaloneLibraryFixture.PSObject.Properties['source_revision']){[string]$standaloneLibraryFixture.source_revision}else{$null});fixture_source=$standaloneLibraryFixture.source;fixture_canonical_source=$standaloneLibraryFixture.canonical_source;fixture_members=$standaloneLibraryFixture.members;fixture_source_metadata=$standaloneLibraryFixture.source_metadata;fixture_excluded_canonical_members=$standaloneLibraryFixture.excluded_canonical_members;observer_source_revision=$standaloneObserver.source_revision;observer_source=$standaloneObserver.source;observer_canonical_source=$standaloneObserver.canonical_source;observer_archive_sha256=$standaloneObserver.sha256;observer_members=$standaloneObserver.members;observer_alternate_metadata=$standaloneObserver.alternate_metadata;api_consumer_source_revision=$apiConsumerSourceRevision;private_credit_checks=$privateCreditChecks;steam_identity=$false}}else{$null}
   harness_sha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash
 }
+if($rowIdentity){
+  $record.row_identity_binding=[ordered]@{
+    seed_receipt_sha256=$rowIdentityPins.seed_result
+    engine_sha256=$engineIdentity.sha256
+    selected_archive_sha256=$archiveHashes
+    session_controller_sha256=(Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'Invoke-MultiplayerSession.ps1')).Hash
+    scenario_sha256=(Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'lib/validation/LibraryRowIdentityScenario.ps1')).Hash
+    desktop_session_id=$RowIdentityInteractiveSessionId
+  }
+}
 if($null-ne$linuxServerAllocatorBinding){$record.linux_server_allocator=$linuxServerAllocatorBinding}
 if($useSessionStorage){$record.linux_write_storage=$resources.policy.linux_write_storage}
 try {
   if($null-eq$resources){$resources=New-MIRNativeProbeResourceContext -RepoRoot $repo -OutputRoot (Join-Path $output 'session') -ExpectedPeakMemoryMiB $SessionExpectedPeakMemoryMiB -MaxNewOutputMiB 512 -UseExactOutputRoot}
-  $layout=New-MultiplayerSessionLayout -Context $resources -EngineData $engineData -Target $target -StandaloneClientNames:$standaloneClientNames
+  $layout=New-MultiplayerSessionLayout -Context $resources -EngineData $engineData -Target $target -StandaloneClientNames:$standaloneClientNames -SingleEnglish:$rowIdentity
   $serverWrite=$layout.server_write;$serverConfig=$layout.server_config;$serverSettings=$layout.server_settings;$serverPort=$layout.server_port;$rconPort=$layout.rcon_port;$rconPassword=$layout.rcon_password;$clients=@($layout.clients)
   $record.loopback_ports=[ordered]@{udp=$layout.udp_ports;rcon_tcp=$rconPort;selection='OS-assigned temporary loopback bindings, released before native start'}
   $pairedArm=if($FixtureCase -ceq 'library-paired-browser'){$target.paired_arm}else{$null}
@@ -1305,8 +1361,15 @@ try {
   foreach($fixture in $prepared.fixtures){$hashes[[IO.Path]::GetFileName([string]$fixture.archive)]=$fixture.sha256}
   $activation=Start-MIRLibraryActivation -LibraryDirectory $library -EngineDataDirectory $engineData -ProfilePath $profile -ArchiveHashes $hashes -SettingsMode Defaults -LibraryLock $LibraryLock
   Add-MIRNativeProbeLibraryActivation -Context $resources -Activation $activation
+  $workingSeed=$seed
+  if($rowIdentity){
+    $workingSeed=Join-Path $serverWrite 'saves/row-identity-seed-working.zip'
+    [IO.File]::Copy($seed,$workingSeed,$false)
+    Assert-Session ((Get-FileHash -LiteralPath $workingSeed).Hash -ceq $rowIdentityPins.seed) 'Library row identity working seed copy differs'
+    $record.working_seed=$workingSeed
+  }
   # Validate the entire fixed launch set before starting the governed tree.
-  Assert-MIRLibraryLaunch -Activation $activation -FactorioBin $engine -WriteStoragePolicy $resources.policy -Arguments @('--config',$serverConfig,'--mod-directory',$library,'--disable-audio','--no-log-rotation','--start-server',$seed,'--server-settings',$serverSettings,'--bind','127.0.0.1','--port',[string]$serverPort,'--rcon-bind',('127.0.0.1:'+ $rconPort),'--rcon-password',$rconPassword)
+  Assert-MIRLibraryLaunch -Activation $activation -FactorioBin $engine -WriteStoragePolicy $resources.policy -Arguments @('--config',$serverConfig,'--mod-directory',$library,'--disable-audio','--no-log-rotation','--start-server',$workingSeed,'--server-settings',$serverSettings,'--bind','127.0.0.1','--port',[string]$serverPort,'--rcon-bind',('127.0.0.1:'+ $rconPort),'--rcon-password',$rconPassword)
   $clientGraphics=@(if($FixtureCase-ceq'scripted-effects-multiplayer' -or $spaceAgeLibrary){'--force-graphics-preset';'low';'--video-memory-usage';'low'})
   foreach($client in $clients){Assert-MIRLibraryLaunch -Activation $activation -FactorioBin $engine -WriteStoragePolicy $resources.policy -Arguments (@('--config',$client.config,'--mod-directory',$library,'--disable-audio','--no-log-rotation','--window-size','1280x720','--mp-connect',('127.0.0.1:'+ $serverPort),'--port',[string]$client.port)+$clientGraphics)}
   $screenshots=@(
@@ -1316,7 +1379,8 @@ try {
       foreach($client in $clients){foreach($stage in @('first-open','first-open-settled','search','refresh','reopen','reopen-settled')){Join-Path $client.write_data ('script-output/mir5-library-paired-browser/'+$stage+'-*.png')}}
     }
   )
-  $spec=[ordered]@{case=$FixtureCase;engine=$engine;engine_sha256=$selection.engine.sha256;archive_library=$library;workroot=$resources.root;seed_save=$seed;seed_sha256=$prepared.seed_sha256;server_config=$serverConfig;server_settings=$serverSettings;server_write_data=$serverWrite;port=$serverPort;clients=$clients;expected_screenshots=$screenshots;rcon_port=$rconPort;rcon_password=$rconPassword;loopback_rcon=$loopbackRconHelperIdentity}
+  $spec=[ordered]@{case=$FixtureCase;engine=$engine;engine_sha256=$selection.engine.sha256;archive_library=$library;workroot=$resources.root;seed_save=$workingSeed;seed_sha256=$prepared.seed_sha256;server_config=$serverConfig;server_settings=$serverSettings;server_write_data=$serverWrite;port=$serverPort;clients=$clients;expected_screenshots=$screenshots;rcon_port=$rconPort;rcon_password=$rconPassword;loopback_rcon=$loopbackRconHelperIdentity}
+  if($rowIdentity){$spec.row_identity_session_id=$RowIdentityInteractiveSessionId}
   if($StandaloneIdentityDiscovery){
     $spec.standalone_identity_discovery=$true
     $spec.identity_discovery=[ordered]@{engine_sha256=[string]$target.engine_sha256;mir_archive_sha256=[string]$target.mir_archive_sha256;observer_archive_sha256=[string]$target.observer_sha256;fixture_version='0.1.1';join_budget_seconds=180;environmental_only=$true}
@@ -1362,21 +1426,21 @@ try {
   $record.session_spec_sha256=(Get-FileHash -LiteralPath $specPath).Hash
   $pwsh=(Get-Command pwsh -ErrorAction Stop).Source
   $sessionArguments=@('-NoLogo','-NoProfile','-File',(Join-Path $PSScriptRoot 'Invoke-MultiplayerSession.ps1'),'-SpecPath',$specPath)
-  if($useSessionStorage -or $null-ne$linuxServerAllocatorBinding){$sessionArguments+=@('-ExpectedSpecSha256',$record.session_spec_sha256)}
+  if($rowIdentity -or $useSessionStorage -or $null-ne$linuxServerAllocatorBinding){$sessionArguments+=@('-ExpectedSpecSha256',$record.session_spec_sha256)}
   # Every display leaf has a hard 900-second maximum.  The containing session
   # cannot outlive that bound on the Linux route, including its teardown.
   $processArguments=@{Context=$resources;FilePath=$pwsh;Arguments=$sessionArguments;TimeoutSeconds=$(if($StandaloneIdentityDiscovery){220}elseif($usesLinuxPrivateDisplays){900}else{1000})}
   if(-not $StandaloneIdentityDiscovery -and -not $standaloneF210){$processArguments.FactorioSteamIdentity=$true}
   $record.process=Invoke-MIRNativeProbeProcess @processArguments
   $session=Get-Content -LiteralPath (Join-Path $resources.root 'session.json') -Raw|ConvertFrom-Json
-  Assert-Session ($session.status -ceq $(if($StandaloneIdentityDiscovery){'passed-private-standalone-identity-discovery'}else{'passed-private-two-client-session'})) 'native client session did not pass'
+  Assert-Session ($session.status -ceq $(if($rowIdentity){'passed-private-library-row-identity-session'}elseif($StandaloneIdentityDiscovery){'passed-private-standalone-identity-discovery'}else{'passed-private-two-client-session'})) 'native client session did not pass'
   if($null-ne$linuxServerAllocatorBinding){
     Assert-Session ($null-ne$session.PSObject.Properties['linux_server_allocator']) 'allocated session receipt is absent'
     $actualAllocator=$session.linux_server_allocator
     Assert-Session ($actualAllocator.path-ceq$linuxServerAllocatorBinding.path-and$actualAllocator.sha256-ceq$linuxServerAllocatorBinding.sha256-and$actualAllocator.bytes-eq$linuxServerAllocatorBinding.bytes) 'allocated session receipt differs'
   }
   $record.session=$session
-  $record.status=$(if($StandaloneIdentityDiscovery){'passed-private-standalone-identity-discovery-fixture'}else{'passed-private-two-client-fixture'})
+  $record.status=$(if($rowIdentity){'passed-private-library-row-identity-fixture'}elseif($StandaloneIdentityDiscovery){'passed-private-standalone-identity-discovery-fixture'}else{'passed-private-two-client-fixture'})
 } catch {
   $failure=$_;$record.status='failed';$record.failure=$_.Exception.Message
   $record.resource_admission=$_.Exception.Data['mir441_resource_admission']

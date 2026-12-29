@@ -20,7 +20,32 @@ Use the exact seed argument set in the hash-reviewed packet with the existing go
 
 ## Graphical owner procedure
 
-Use an independently admitted isolated English client and the existing physical input and loopback-console children. The stock multiplayer fixture runner admits fixed historical package, case and observer tuples. Its source and window/input helper hashes are pinned for the owner's review. This packet keeps that historical admission. On Windows `Invoke-LibraryNativeInput.ps1` requires the actual owned foreground client. Preserve the two selected archive identities and built-in Base by borrowing the direct library's existing exclusive lock, moving only owned disposable copies and restoring the controls.
+The `library-row-identity-native` multiplayer case consumes the retained r04 preparation receipt and seed. The seed SHA-256 is `E8FFAF9E86385555D718D86563F7292BA946F69F9B4A3137FA5745795AF71103`. The receipt SHA-256 is `FCD998E2FA1336ECFBAD0D887E3E29C95E7BF0A29E736574CC5CBE28E35C8159`. Use the r04 packet's exact raw fixture-source projection. The driver verifies the selected archive bodies and copies the retained seed into the new owned output tree.
+
+```powershell
+$case = @{
+    FixtureCase = 'library-row-identity-native'
+    FactorioBin = $factorio2077
+    ProfilePath = Join-Path $PWD 'tests/profiles/library-row-identity-native-f200-2077.json'
+    ExpectedMIRArchiveSha256 = '97BFBEC3E45225C77AB46CD3D130DB77BE3BF4A64E574AF0BFDFFFD2AA0FB2D4'
+    RetainedRowIdentitySeed = $r04Seed
+    RetainedRowIdentityReceipt = $r04Receipt
+}
+./tools/Invoke-MultiplayerFixture.ps1 @case -ValidateSelectionOnly
+
+$run = @{
+    ArchiveLibrary = $library
+    LibraryLock = $ownedLock
+    FixtureSources = $r04FixtureProjection
+    OutputRoot = Join-Path $PWD 'build/tmp/library-row-identity-graphical'
+    RowIdentityInteractiveSessionId = $isolatedWindowsSessionId
+}
+./tools/Invoke-MultiplayerFixture.ps1 @case @run
+```
+
+The graphical command requires an independently admitted Windows interactive session distinct from the active physical console, a foreground-capable desktop and an actual owned English client rendered at 1280 by 720. Run the graphical command from that session. A guest that reports its own session as the active console fails the desktop guard. Keep the direct library exclusively locked, stage only the exact two owned disposable packages if needed and restore library controls and staging custody before releasing the lock. The driver retains the original seed and receipt. The selection-only command verifies the four input pins without opening the library or starting native processes.
+
+The session issues one `request.json` for each click under `session/row-identity-<phase>/`. Review its bound `capture.png` from a separate desktop to keep the Factorio window foreground and unobscured, then identify the target from the actual rendered rows. Publish UTF-8 `review.json` atomically from a new temporary file beside it. Use exactly the five fields `schema` (1), `phase`, `capture_sha256`, and integer client-relative pixels `x` and `y`. A review file only supplies coordinates. The existing native actor verifies foreground window ownership and emits the physical input, and the independent in-game observer checks its result.
 
 | Step | Action in the owned session | Required native observation |
 | --- | --- | --- |

@@ -2133,6 +2133,7 @@ class LibraryMultiplayerFixtureTests(unittest.TestCase):
           if($sessionErrors.Count){throw $sessionErrors[0].Message}
           $sessionNameChecks=@($sessionAst.FindAll({param($candidate)
             $candidate -is [Management.Automation.Language.IfStatementAst] -and
+            $candidate.Clauses[0].Item1.Extent.Text -ceq '$standaloneIdentityDiscovery' -and
             $candidate.Extent.Text.Contains('standalone identity discovery client labels differ') -and
             $candidate.Extent.Text.Contains('two client identities must be MIR5English and MIR5Deutsch')
           },$true))
@@ -6360,6 +6361,58 @@ while($true){$line=[Console]::In.ReadLine();if($null-eq$line){exit 0};if($line-c
             refusal["free_bytes"] - refusal["calibrated_required_bytes"],
             refusal["calibrated_snapshot_headroom_bytes"],
         )
+
+
+    def test_row_identity_exact_registration_input_and_queue_oracle(self):
+        profile_path = ROOT / "tests/profiles/library-row-identity-native-f200-2077.json"
+        profile = json.loads(profile_path.read_bytes())
+        self.assertEqual(hashlib.sha256(profile_path.read_bytes()).hexdigest().upper(),
+                         "8C17F1391E1D149BF78F68AF3ED9EF1D7B43E9B354E8AFCB3750F37E6C12F056")
+        self.assertEqual([row["name"] for row in profile["mods"]],
+                         ["base", "a-mir-fixture-library-row-identity", "more-infinite-research"])
+        script = r'''
+          $ErrorActionPreference='Stop'
+          Set-StrictMode -Version Latest
+          function Assert-Session([bool]$OK,[string]$Message){if(-not $OK){throw $Message}}
+          function Test-LibraryInteger($Value){$Value -is [int] -or $Value -is [long]}
+          function Refuse([scriptblock]$Action,[string]$Reason){
+            $message=$null
+            try{& $Action | Out-Null}catch{$message=$_.Exception.Message}
+            if(-not $message -or -not $message.Contains($Reason)){throw "Opposing observation did not refuse: $Reason / $message"}
+          }
+          . ./tools/lib/validation/LibraryRowIdentityScenario.ps1
+          Assert-MIRLibraryRowIdentitySessionId 3 3 1
+          Refuse {Assert-MIRLibraryRowIdentitySessionId 1 1 1} 'distinct isolated'
+          Refuse {Assert-MIRLibraryRowIdentitySessionId 3 4 1} 'distinct isolated'
+          Refuse {Assert-MIRLibraryRowIdentitySessionId 3 3 4294967295} 'distinct isolated'
+          $before=@{phase='queue';stage='input-before-mir';player=1;index=2;event_tick=52;tick=52;displayed='mirrowidentity-b';
+                    queue_before=@('mirrowidentity-a','mirrowidentity-b');queue_after=@('mirrowidentity-b','mirrowidentity-a')}
+          $after=@{phase='queue';stage='selection';player=1;input_tick=52;tick=53;selected='mirrowidentity-b';length=16;
+                   queue=@('mirrowidentity-b','mirrowidentity-a')}
+          $leg=Assert-MIRLibraryRowIdentityClick @($before,$after) queue 1 51
+          if($leg.selection.selected -cne 'mirrowidentity-b'){throw 'wrong displayed technology witnessed'}
+          Refuse {Assert-MIRLibraryRowIdentityClick @($before,$after) queue 1 52} 'identity or timing'
+          Refuse {Assert-MIRLibraryRowIdentityClick @($before,$before,$after) queue 1 51} 'exactly one'
+          $after.selected='mirrowidentity-a'
+          Refuse {Assert-MIRLibraryRowIdentityClick @($before,$after) queue 1 51} 'identity or timing'
+          $after.selected='mirrowidentity-b'
+          $before.queue_after=$before.queue_before
+          Refuse {Assert-MIRLibraryRowIdentityClick @($before,$after) queue 1 51} 'across the native reorder'
+          $review=Join-Path $env:MIR_ROW_TEST_ROOT 'review.json'
+          $hash='A'*64
+          Write-MIRLibraryRowIdentityJson $review @{schema=1;phase='queue';capture_sha256=$hash;x=77;y=83}
+          $point=Read-MIRLibraryRowIdentityReview $review queue $hash 1280 720
+          if($point.x -ne 77 -or $point.y -ne 83){throw 'the bound input point differs'}
+          Refuse {Read-MIRLibraryRowIdentityReview $review persist $hash 1280 720} 'stale, misbound'
+          Refuse {Read-MIRLibraryRowIdentityReview $review queue ('B'*64) 1280 720} 'stale, misbound'
+          Refuse {Read-MIRLibraryRowIdentityReview $review queue $hash 75 720} 'stale, misbound'
+          Refuse {Write-MIRLibraryRowIdentityJson $review @{}} 'exists'
+        '''
+        with tempfile.TemporaryDirectory(prefix="mir-library-row") as scratch:
+            env = {**os.environ, "MIR_ROW_TEST_ROOT": scratch}
+            completed = subprocess.run(["pwsh", "-NoProfile", "-Command", script], cwd=ROOT, env=env,
+                                       text=True, capture_output=True, check=False)
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
 
 
 if __name__ == "__main__":
