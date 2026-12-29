@@ -551,12 +551,17 @@ class BootstrapTests(unittest.TestCase):
           assert(library_calls.open.options.family == nil and library_calls.open.options.selected == nil
             and library_calls.open.options.status == nil and library_calls.open.options.sort == nil
             and library_calls.open.options.page == nil and library_calls.open.options.hidden == nil)
-          local original_force = player.force
-          player.force = setmetatable({}, {__index = function(_, key)
-            error("oversized remote selection touched native force: " .. tostring(key))
+          local legal_name = string.rep("x", 200)
+          player.force.technologies[legal_name] = {name=legal_name, valid=true}
+          assert(browser.open(1, {selected = legal_name}))
+          assert(library_calls.open.options.selected == legal_name)
+          local lookups, original_force = 0, player.force
+          player.force = setmetatable({}, {__index = function()
+            lookups = lookups + 1
+            error("oversized remote selection attempted a native force read")
           end})
-          assert(browser.open(1, {selected = string.rep("x", 161)}))
-          assert(library_calls.open.options.selected == nil)
+          assert(browser.open(1, {selected = string.rep("x", 201)}))
+          assert(library_calls.open.options.selected == nil and lookups == 0)
           player.force = original_force
           commands.registered["mir-research"].callback({player_index = 1})
           assert(library_calls.open.player == player and library_calls.open.options == nil)

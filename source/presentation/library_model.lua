@@ -3,6 +3,8 @@
 local M = {view_schema = 3}
 
 local MAX_SEARCH = 160
+-- Factorio's prototype name limit is separate from the Library query budget.
+local MAX_TECHNOLOGY_NAME = 200
 local MAX_HIDDEN = 128
 local MAX_NATIVE_ROWS = 30000
 local MAX_PREREQUISITES = 64
@@ -29,6 +31,11 @@ end
 
 local function bounded_string(value, limit)
   return type(value) == "string" and #value <= limit and value or nil
+end
+
+function M.technology_id(value)
+  if value == "" then return nil end
+  return bounded_string(value, MAX_TECHNOLOGY_NAME)
 end
 
 local function native_read(value, key)
@@ -91,13 +98,13 @@ local function copy_hidden(value)
   for index = 1, #value do
     if visited >= MAX_HIDDEN then return result end
     visited = visited + 1
-    local id = bounded_string(value[index], MAX_SEARCH)
+    local id = M.technology_id(value[index])
     if id then result[id] = true end
   end
   for id, hidden in pairs(value) do
     if visited >= MAX_HIDDEN then break end
     visited = visited + 1
-    if hidden == true and type(id) == "string" and #id <= MAX_SEARCH then
+    if hidden == true and M.technology_id(id) then
       result[id] = true
     end
   end
@@ -126,7 +133,7 @@ function M.normalize(view, context)
   if not finite_integer(page) or page < 1 or page > MAX_NATIVE_ROWS then page = 1 end
   local search = bounded_string(view.search, MAX_SEARCH) or ""
   local settings_search = bounded_string(view.settings_search, MAX_SEARCH) or ""
-  local selected = bounded_string(view.selected, MAX_SEARCH)
+  local selected = M.technology_id(view.selected)
   local visibility = tonumber(view.visibility)
   if not finite_integer(visibility) or visibility < 1 or visibility > 3 then visibility = 1 end
   local effect_page = tonumber(view.effect_page)
@@ -155,7 +162,7 @@ end
 
 local function copy_declaration(value)
   if type(value) ~= "table" then return nil end
-  local id = bounded_string(value.id, MAX_SEARCH)
+  local id = M.technology_id(value.id)
   if not id then return nil end
   local settings = {}
   if type(value.settings) == "table" then
@@ -220,9 +227,9 @@ end
 local function technology_name(technology)
   -- LuaForce.research_queue is an array of TechnologyID, which permits a
   -- technology object or its string prototype name.
-  local direct = bounded_string(technology, MAX_SEARCH)
+  local direct = M.technology_id(technology)
   if direct then return direct end
-  return bounded_string(native_read(technology, "name"), MAX_SEARCH)
+  return M.technology_id(native_read(technology, "name"))
 end
 
 -- Both Library views project the native queue into temporary display data.
@@ -233,7 +240,7 @@ local function queue_name(entry)
     if entry.valid == false then return nil end
     id = entry.name
   end
-  if type(id) == "string" and id ~= "" and #id <= MAX_SEARCH then return id end
+  return M.technology_id(id)
 end
 
 local function visit_queue(force, visit, limit)
@@ -292,7 +299,7 @@ local function read_prerequisites(technology)
   if prerequisites == nil then return names, ready end
   for key, prerequisite in pairs(prerequisites) do
     if #names >= MAX_PREREQUISITES then return nil end
-    local name = bounded_string(key, MAX_SEARCH) or bounded_string(prerequisite.name, MAX_SEARCH)
+    local name = M.technology_id(key) or M.technology_id(prerequisite.name)
     local researched = prerequisite.researched
     if not name or name == "" or type(researched) ~= "boolean" then return nil end
     names[#names + 1] = name
@@ -578,7 +585,7 @@ function M.rows(force, catalogue, view, translations, context, prepared)
       for name, technology in pairs(technologies) do
         count = count + 1
         if count > MAX_NATIVE_ROWS then error("MIR Library native catalogue limit") end
-        local id = bounded_string(name, MAX_SEARCH) or technology_name(technology)
+        local id = M.technology_id(name) or technology_name(technology)
         if id then candidates[id] = technology end
       end
     else
@@ -720,7 +727,7 @@ end
 -- Detail reads one selected native technology directly. It never builds the
 -- full native catalogue or asks Factorio to translate, navigate, or mutate.
 function M.detail(force, catalogue, view, translations, context)
-  local id = type(view) == "table" and bounded_string(view.selected, MAX_SEARCH) or nil
+  local id = type(view) == "table" and M.technology_id(view.selected) or nil
   if id == nil then return nil, "no_selection" end
   if private_credit(context, id) then return nil, "technology_not_found" end
   local queue_count, queue_index, current = queue_facts(force)

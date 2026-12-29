@@ -152,7 +152,9 @@ local function text(value)
   return utf8_prefix(value, MAX_QUERY)
 end
 
-local function technology_id(value)
+local technology_id = library_model.technology_id
+
+local function descriptor_id(value)
   if type(value) ~= "string" or value == "" or #value > MAX_QUERY then return nil end
   return value
 end
@@ -195,7 +197,7 @@ local function family_values()
   local extras = {}
   for index = 1, #declared do
     local row = declared[index]
-    local family = type(row) == "table" and technology_id(row.family) or nil
+    local family = type(row) == "table" and descriptor_id(row.family) or nil
     if family and not known[family] then
       if #extras >= MAX_FAMILY_DESCRIPTORS then
         return {"mir", "all", "external"}, {mir = true, all = true, external = true}
@@ -235,7 +237,7 @@ local function family_items(values, player)
   -- Only choices following the three aggregate entries use native captions.
   local declarations = #values > 3 and authored_declarations() or {}
   for _, row in ipairs(declarations) do
-    local family = type(row) == "table" and technology_id(row.family) or nil
+    local family = type(row) == "table" and descriptor_id(row.family) or nil
     if family and native_names[family] == nil then
       local ok, name = pcall(function()
         local technology = player.force.technologies[row.id]
@@ -341,7 +343,7 @@ local function local_view(raw)
     tab = raw.tab,
     settings_scope = raw.settings_scope,
     settings_query = text(raw.settings_query),
-    setting_selected = technology_id(raw.setting_selected),
+    setting_selected = descriptor_id(raw.setting_selected),
     report_settings = raw.report_settings == true,
     report_omissions = raw.report_omissions == true,
     open = raw.open == true,
@@ -446,7 +448,7 @@ local function reconnect_translation_caches()
   if type(working) ~= "table" then return end
   for index, saved in pairs(working) do
     if whole_number(index, 1) and type(saved) == "table" and saved.schema == 1
-        and (saved.family == "settings" or technology_id(saved.family) ~= nil) and type(saved.scope) == "table"
+        and (saved.family == "settings" or descriptor_id(saved.family) ~= nil) and type(saved.scope) == "table"
         and saved.scope.player_index == index
         and translation_queue.labels(saved.cache, saved.scope) ~= nil then
       translation_caches[index] = {
@@ -541,7 +543,7 @@ local function ordered_translation_ids(player, family)
         or #row.id > translation_queue.label_limit then return nil end
     declarations[row.id] = row
     if not private_credit_id(row.id) then
-      local declared_family = technology_id(row.family) or "mir"
+      local declared_family = descriptor_id(row.family) or "mir"
       local include_declared = family == "all"
         or family == "mir" and declared_family ~= "external"
         or family == declared_family
@@ -569,7 +571,7 @@ local function ordered_translation_ids(player, family)
   for _, id in ipairs(native) do
     if not private_credit_id(id) then
       local declaration = declarations[id]
-      local declared_family = declaration and technology_id(declaration.family) or "mir"
+      local declared_family = declaration and descriptor_id(declaration.family) or "mir"
       if family ~= "external" or declaration == nil or declared_family == "external" then
         if not add_id(id) then return nil end
       end

@@ -2048,6 +2048,7 @@ class LibraryTests(unittest.TestCase):
             end
             return {
               observe_queue = observe_native_queue,
+              technology_id = native_model.technology_id,
               setting_research = native_model.setting_research,
               prepare_declarations = function(rows) return {rows = rows} end,
               normalize = function(view)
@@ -3234,6 +3235,50 @@ class LibraryTests(unittest.TestCase):
           assert(content["mir_library_list_pane"]["mir_library_results"].style.maximal_width
             == content["mir_library_detail"].style.maximal_width
             and content["mir_library_list_pane"]["mir_library_results"].style.maximal_width <= content.style.maximal_width)
+        ''')
+
+    def test_routed_browser_accepts_full_native_technology_names_without_widening_query(self):
+        self.lua.execute(r'''
+          package.preload["presentation.library_model"] = nil
+          package.loaded["presentation.library_model"] = nil
+          boot_native_events()
+          local force = player.force
+          game.forces = {[1]=force}
+          local a = {name=string.rep("r",160).."a", valid=true,
+            level=2, enabled=true, researched=true, prototype={max_level=3}, localised_name="Boundary A"}
+          local b = {name=string.rep("r",199).."b", valid=true, level=1, enabled=true, researched=false,
+            prototype={max_level=3}, localised_name="Boundary B", prerequisites={[a.name]=a}}
+          force.technologies[a.name], force.technologies[b.name] = a, b
+          local queue = {a.name, b}
+          force.research_queue, force.current_research = queue, a
+          local native_query = remote.interfaces["more-infinite-research.api.v1"].get_research
+          assert(native_query(1, a.name).name == a.name and native_query(1, b.name).name == b.name)
+
+          local root = open_routed({family="external",selected=b.name,status=4})
+          local function view() return storage.mir_library.players[1] end
+          local list = research_content(root).mir_library_list_pane.mir_library_results
+          assert(view().selected == b.name and #list.items == 2,
+            "the browser truncated, refused, or lost a legal long name")
+          local facts = research_content(root).mir_library_detail.mir_library_research_facts
+          assert(facts.mir_library_detail_heading.mir_library_detail_icon.sprite == "technology/"..b.name)
+          assert(facts.mir_library_prerequisite_icons.mir_library_prerequisite_1.sprite == "technology/"..a.name)
+          root = open_routed({family="external",selected=b.name,hidden={a.name}})
+          assert(view().hidden[a.name] and #list.items == 1)
+          root = open_routed({family="external",search=string.rep("x",161)})
+          assert(view().query == string.rep("x",160), "the identity allowance widened the query")
+
+          library.close(player)
+          storage = copy_gui_tags(storage)
+          root = open_routed({search="",tab="queue", family="external", hidden={}})
+          local queue_list = root.mir_library_tabs.mir_library_queue_content.mir_library_queue_list
+          assert(queue_list.items[1][3] == a.localised_name and queue_list.items[2][3] == b.localised_name)
+          queue_list.selected_index = 1
+          library.on_gui_selection_state_changed({player_index=1,element=queue_list})
+          assert(view().tab == "research" and view().selected == a.name)
+          local actions = research_content(root).mir_library_list_pane.mir_library_actions
+          library.on_gui_click({player_index=1,element=actions.mir_library_open_native})
+          assert(player.opened_technology == a and force.research_queue == queue
+            and force.current_research == a and force.research_progress == .5)
         ''')
 
     def test_title_close_button_closes_the_library_from_every_tab(self):

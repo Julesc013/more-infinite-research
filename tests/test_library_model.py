@@ -677,6 +677,20 @@ class LibraryModelTests(unittest.TestCase):
           assert(availability.tab == "research" and availability.visibility == 3)
         ''')
 
+    def test_technology_identity_and_query_have_distinct_limits(self):
+        self.lua.execute('''
+          local id_161 = string.rep("r", 160) .. "a"
+          local id_200 = string.rep("r", 199) .. "b"
+          local id_201 = id_200 .. "c"
+          local view = model.normalize({
+            selected=id_200, hidden={[id_161]=true,[id_200]=true,[id_201]=true},
+            search=string.rep("r",161), settings_search=string.rep("r",161)
+          })
+          assert(view.selected == id_200 and view.hidden[id_161] and view.hidden[id_200])
+          assert(view.hidden[id_201] == nil and model.normalize({selected=id_201}).selected == nil)
+          assert(view.search == "" and view.settings_search == "", "the pure query bound changed")
+        ''')
+
     def test_normalize_keeps_bounded_historical_page_and_sort_state(self):
         self.lua.execute('''
           local normalized = model.normalize({page = 30000, sort = "name-desc",
