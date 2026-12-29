@@ -1,0 +1,31 @@
+{
+  "archive_sha256": {
+    "a-mir-fixture-library-row-identity_0.1.2.zip": "5D4FC98E22CC6CBB9497F34B09ADEBD133385B491FA258CB7F115B2BB41B8E93",
+    "more-infinite-research_5.0.20066.zip": "97BFBEC3E45225C77AB46CD3D130DB77BE3BF4A64E574AF0BFDFFFD2AA0FB2D4"
+  },
+  "engine": {
+    "sha256": "D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B",
+    "version": "2.0.77"
+  },
+  "kind": "mir-library-row-identity-native",
+  "mods": [
+    {
+      "enabled": true,
+      "name": "base",
+      "version": "2.0.77"
+    },
+    {
+      "enabled": true,
+      "name": "a-mir-fixture-library-row-identity",
+      "version": "0.1.2"
+    },
+    {
+      "enabled": true,
+      "name": "more-infinite-research",
+      "version": "5.0.20066"
+    }
+  ],
+  "schema": 1,
+  "settings_mode": "Defaults",
+  "target": "f200"
+}

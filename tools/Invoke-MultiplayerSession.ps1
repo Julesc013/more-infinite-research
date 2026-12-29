@@ -203,14 +203,14 @@ function Stop-Record($Record) {
   Assert-Session $Record.process.WaitForExit(10000) "owned process did not stop: $($Record.name)"
   Complete-Record $Record
 }
-function Start-Native([string]$Name, [string[]]$Arguments, [AllowNull()][System.Collections.IDictionary]$Environment=$null) {
+function Start-Native([string]$Name, [string[]]$Arguments, [AllowNull()][System.Collections.IDictionary]$Environment=$null, [switch]$VisibleClient) {
   $stdout = Resolve-BuildOutput (Join-Path $workroot ("phase-$Name.stdout.log")) "$Name stdout"
   $stderr = Resolve-BuildOutput (Join-Path $workroot ("phase-$Name.stderr.log")) "$Name stderr"
   Assert-Session (-not (Test-Path -LiteralPath $stdout) -and -not (Test-Path -LiteralPath $stderr)) "$Name output already exists"
   $start = [Diagnostics.ProcessStartInfo]::new()
   $start.UseShellExecute = $false
   $start.CreateNoWindow = $true
-  $start.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
+  $start.WindowStyle = if($VisibleClient){[Diagnostics.ProcessWindowStyle]::Normal}else{[Diagnostics.ProcessWindowStyle]::Hidden}
   $start.RedirectStandardOutput = $true
   $start.RedirectStandardError = $true
   if($null-ne$Environment){
@@ -1005,7 +1005,17 @@ if($ExpectedSpecSha256){
   $spec = Get-Content -LiteralPath $specPath -Raw | ConvertFrom-Json -AsHashtable
 }
 $fixtureCase=if($spec.ContainsKey('case')){[string]$spec.case}else{'library-multiplayer'}
-Assert-Session ($fixtureCase-cin@('library-multiplayer','library-paired-browser','scripted-effects-multiplayer')) 'unsupported multiplayer fixture case'
+Assert-Session ($fixtureCase-cin@('library-multiplayer','library-paired-browser','scripted-effects-multiplayer','library-row-identity-native')) 'unsupported multiplayer fixture case'
+$rowIdentity=$fixtureCase -ceq 'library-row-identity-native'
+if($rowIdentity){
+  Assert-Session ($ExpectedSpecSha256 -and $spec.ContainsKey('row_identity_session_id') -and
+    (Test-LibraryInteger $spec.row_identity_session_id)) 'Library row identity requires a pinned session and desktop identity'
+  . (Join-Path $PSScriptRoot 'lib/validation/LibraryRowIdentityScenario.ps1')
+  Assert-MIRLibraryRowIdentityDesktop $spec.row_identity_session_id
+  $rowIdentityPins=Get-MIRLibraryRowIdentityPins
+}else{
+  Assert-Session (-not $spec.ContainsKey('row_identity_session_id')) 'unexpected Library row identity desktop binding'
+}
 $standaloneIdentityDiscovery=$false
 if($spec.ContainsKey('standalone_identity_discovery')){
   Assert-Session ($fixtureCase-ceq'library-multiplayer' -and $spec.standalone_identity_discovery -is [bool] -and $spec.standalone_identity_discovery) 'standalone identity discovery mode differs'
@@ -1048,6 +1058,8 @@ $engine = Resolve-Existing ([string]$spec.engine) 'Leaf' 'engine'
 Assert-Session ([string]$spec.engine_sha256 -cmatch '^[A-Fa-f0-9]{64}$') 'engine hash is invalid'
 $engineSha=Get-SessionHash $engine
 Assert-Session ($engineSha -ceq ([string]$spec.engine_sha256).ToUpperInvariant()) 'engine hash differs'
+Assert-Session (-not $rowIdentity -or ($engineSha -ceq $rowIdentityPins.engine -and
+  $spec.seed_sha256 -ceq $rowIdentityPins.seed)) 'Library row identity engine or retained seed differs'
 Assert-Session (-not $standaloneIdentityDiscovery -or $engineSha -ceq [string]$identityBinding.engine_sha256) 'standalone identity discovery engine differs'
 $libraryWitnessTarget=$null
 if($fixtureCase-ceq'library-multiplayer'){$libraryWitnessTarget=Get-LibraryWitnessTarget $spec $engineSha}
@@ -1103,7 +1115,7 @@ try {
 $settings = Get-Content -LiteralPath $serverSettings -Raw | ConvertFrom-Json -AsHashtable
 Assert-Session ($settings.ContainsKey('require_user_verification') -and $settings.require_user_verification -eq $false) 'server settings must disable user verification'
 $clients = @($spec.clients)
-Assert-Session ($clients.Count -eq 2) 'session requires exactly two clients'
+Assert-Session ($clients.Count -eq $(if($rowIdentity){1}else{2})) 'session client count differs'
 $names = [Collections.Generic.List[string]]::new()
 $configs = [Collections.Generic.List[string]]::new()
 $writeData = [Collections.Generic.List[string]]::new()
@@ -1120,11 +1132,16 @@ foreach ($client in $clients) {
   Assert-Session ([int]$client.port -ge 1024 -and [int]$client.port -le 65535 -and [int]$client.port -ne $serverPort -and -not $ports.Contains([int]$client.port)) 'client loopback user ports must be distinct from each other and server'
   $null = $ports.Add([int]$client.port)
 }
-Assert-Session (($clients.locale | Sort-Object) -join ',' -ceq 'de,en') 'two client locales must be en and de'
-if($standaloneIdentityDiscovery){
-  Assert-Session ((@($names | Sort-Object) -join ',') -ceq 'standalone-de,standalone-en') 'standalone identity discovery client labels differ'
+if($rowIdentity){
+  Assert-Session ($clients[0].locale -ceq 'en' -and $names[0] -ceq 'MIR5English' -and
+    $settings.max_players -eq 1 -and @($spec.expected_screenshots).Count -eq 0) 'Library row identity requires one English client'
 }else{
-  Assert-Session ((@($names | Sort-Object) -join ',') -ceq 'MIR5Deutsch,MIR5English') 'two client identities must be MIR5English and MIR5Deutsch'
+  Assert-Session (($clients.locale | Sort-Object) -join ',' -ceq 'de,en') 'two client locales must be en and de'
+  if($standaloneIdentityDiscovery){
+    Assert-Session ((@($names | Sort-Object) -join ',') -ceq 'standalone-de,standalone-en') 'standalone identity discovery client labels differ'
+  }else{
+    Assert-Session ((@($names | Sort-Object) -join ',') -ceq 'MIR5Deutsch,MIR5English') 'two client identities must be MIR5English and MIR5Deutsch'
+  }
 }
 $linuxPrivateDisplays=$null
 $linuxPairedBrowser = $IsLinux -and $fixtureCase -ceq 'library-paired-browser' -and
@@ -1278,7 +1295,12 @@ function Start-Clients([string]$Phase) {
       Assert-Session ([string]::IsNullOrEmpty([string](Get-Item -LiteralPath $display.role.authority -Force).LinkType)) 'private display authority became a link'
       $environment=[ordered]@{DISPLAY=[string]$display.role.display;XAUTHORITY=[string]$display.role.authority;LIBGL_ALWAYS_SOFTWARE='1';MESA_SHADER_CACHE_DISABLE='true';__GL_SHADER_DISK_CACHE='0';XDG_CACHE_HOME=$cache;XDG_CONFIG_HOME=$configRoot}
     }
-    $actor=Start-Native ("client-$Phase-$($client.locale)") (@('--config',$client.config,'--mod-directory',$library,'--disable-audio','--no-log-rotation','--window-size','1280x720','--mp-connect',('127.0.0.1:'+ $serverPort),'--port',[string]$client.port)+$clientGraphics) $environment
+    $arguments=@('--config',$client.config,'--mod-directory',$library,'--disable-audio','--no-log-rotation','--window-size','1280x720','--mp-connect',('127.0.0.1:'+ $serverPort),'--port',[string]$client.port)+$clientGraphics
+    $actor=if($fixtureCase -ceq 'library-row-identity-native'){
+      Start-Native ("client-$Phase-$($client.locale)") $arguments $environment -VisibleClient
+    }else{
+      Start-Native ("client-$Phase-$($client.locale)") $arguments $environment
+    }
     $actor | Add-Member -NotePropertyName native_log_path -NotePropertyValue $clientLogPath
     $started.Add($actor)
     # Each native startup writes the shared library's settings cache. Wait
@@ -1296,6 +1318,16 @@ function Start-Clients([string]$Phase) {
         return $actualName
       }
       $client['actual_name']=[string]$actualName
+    }elseif($fixtureCase -ceq 'library-row-identity-native'){
+      [void](Wait-For 'native MIR5English join' {
+        $current=Read-LogText (Join-Path $serverWriteData 'factorio-current.log')
+        $delta=if($current.StartsWith($serverLogBefore,[StringComparison]::Ordinal)){$current.Substring($serverLogBefore.Length)}else{$current}
+        $matches=@([regex]::Matches($delta,'(?m)\[JOIN\] ([^\r\n]{1,128}) joined the game\r?$'))
+        if($matches.Count){
+          Assert-Session ($matches.Count -eq 1 -and $matches[0].Groups[1].Value -ceq $client.name) 'Library native client identity differs'
+          return $true
+        }
+      })
     }else{
       $joined='\['+[regex]::Escape($markerPrefix)+'_JOIN\] '+[regex]::Escape([string]$client.name)+' '+$expectedJoin+'(?:\r?\n|$)'
       [void](Wait-For ("native join of "+$client.name) {
@@ -1335,7 +1367,9 @@ try {
   $discovery=$false
   $mode=Get-Variable -Name standaloneIdentityDiscovery -ValueOnly -ErrorAction SilentlyContinue
   if($null-ne$mode){$discovery=[bool]$mode}
-  if ($fixtureCase -ceq 'library-paired-browser') {
+  if ($fixtureCase -ceq 'library-row-identity-native') {
+    $result=Invoke-MIRLibraryRowIdentityProtocol
+  } elseif ($fixtureCase -ceq 'library-paired-browser') {
     $server = Start-Server 'server-initial' $seed
     [void](Wait-For 'paired Browser ready marker' { param($ignored) Get-PairedBrowserStageMarker (Read-LogText (Join-Path $serverWriteData 'factorio-current.log')) 'ready' $pairedArm })
     $activeClients = Start-Clients 'initial'
