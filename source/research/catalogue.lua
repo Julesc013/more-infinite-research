@@ -298,20 +298,7 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
     end
   end
   if selected.bob_angel then
-    for _, definition in ipairs(require("research.bob_angel_materials")) do
-      for _, stage in ipairs({definition.early, definition.continuation}) do
-        local row = generated_row(stage.id, definition.key, stage.order,
-          "description.productivity-bonus", definition.routes[1].recipe)
-        row.progression = stage.first_level or 1
-        row.productivity_ceiling = definition.productivity_ceiling
-        -- Runtime caps read only this finite declared route list. It names
-        -- neither a foreign family nor a classifier: data-final already
-        -- selected and bound these exact recipes before Factorio exposes their
-        -- effective LuaRecipePrototype productivity caps.
-        row.productivity_recipes = named_productivity_recipes(definition.routes)
-        rows[#rows + 1] = row
-      end
-    end
+    for _, row in ipairs(material_rows(require("research.bob_angel_materials"))) do rows[#rows + 1] = row end
   end
   -- The combined F210 Base capture owns exactly the two copper-tungsten
   -- stages.  Its selection is separate from the F200 Bob/Angel material
