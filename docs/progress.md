@@ -14,10 +14,18 @@ source_of_truth_for:
 
 # MIR 5 release progress
 
+## Published 5.0.65 maintenance release
+
+**MIR 5.0.65 was published as an ordinary stable GitHub release on 29 December 2026.** Independent stable GO covered the full reviewed tree `6331efb8025e04d79d39a4102ad8c1386c4dae99` and frozen inventory file SHA-256 `ADA9AE1CA6811B6BE49D150989BE62398380B1F453E4AEC41224EE2594602842`. The development merge `45250e862a88517267864b8f504147eb6952c299` and promoted main commit `1307cb0ed0d8fa4b48642cf7c145606568fb39f8` have that exact tree. All four required post-merge checks on main passed. The canonical `v5.0.65` tag is annotated and unsigned. [Development merge #3319](https://github.com/Julesc013/more-infinite-research/pull/3319) · [Main promotion #3326](https://github.com/Julesc013/more-infinite-research/pull/3326).
+
+The verified draft and stable publication used the same release ID `501959277`. Anonymous readback verified all 17 ZIPs and both checksum files. The primary `dist/v5.0.65` delivery contains those 19 exact assets plus both tagged texts. The authenticated draft receipt SHA-256 is `123F357161399B3AEA5D4039FFF9DD2E6DA1A343DE86AD813097C15936D29728`. The anonymous delivery receipt SHA-256 is `38430603B9BC3B0876323B19D2D03BA9458B22C66B8BC717B81C51DAC5E2E980`. The nine stable edition ZIPs are ready for the maintainer's Mod Portal handoff. The experimental 0.18.47 and seven build-only editions remain GitHub-only. [Release and checksums](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.65).
+
+The tested external worker launch failure, paid research preservation, prepared upgrades and padded braking repair are delivered. The original MIR-only launch report remains open pending its effective selection and failed-launch log. The Bob and Angel material work and Angel's Galore issue retain their own follow-up tests. [5.0 maintenance queue](todo.md#post-stable-work-queue).
+
 
 ## 5.0.65 worker maintenance qualification
 
-**The worker, prepared-history, braking and paid worker preservation repairs are merged into `dev`. The current player preview has completed native testing and matched timing. Final review and delivery apply to the exact committed tree.** The initial [worker change](https://github.com/Julesc013/more-infinite-research/pull/3317) merged at `b949baa11241258bc5e3ad0c9c78c6773f845524`. The [release PR](https://github.com/Julesc013/more-infinite-research/pull/3319) passed all four required checks at its first head `9614b73a041ef2433a5a724c5674a0b4c744ff96`. That head shares full tree `33a2b99d1d1b245c36b7bce2e9b589fd07463a70` and player tree `27fd0382347f38b2f767015e84a3b0de902489e2` with first freeze commit `7d3930667558bbaa8d17d8efaeb7cfb13af40e63`. Its 17 ZIPs and two checksum files passed offline verification. Inventory SHA-256 `EAA48368DBBA607D7318CD3E1530A92260706112355E3B74E4284F6CE50E8E79` identifies the first freeze, which was held when two other load failures were confirmed.
+**The worker, prepared-history, braking and paid worker preservation repairs passed native testing and matched timing. The stable assets match the final tested player bytes.** The initial [worker change](https://github.com/Julesc013/more-infinite-research/pull/3317) merged at `b949baa11241258bc5e3ad0c9c78c6773f845524`. The [release PR](https://github.com/Julesc013/more-infinite-research/pull/3319) passed all four required checks at its first head `9614b73a041ef2433a5a724c5674a0b4c744ff96`. That head shares full tree `33a2b99d1d1b245c36b7bce2e9b589fd07463a70` and player tree `27fd0382347f38b2f767015e84a3b0de902489e2` with first freeze commit `7d3930667558bbaa8d17d8efaeb7cfb13af40e63`. Its 17 ZIPs and two checksum files passed offline verification. Inventory SHA-256 `EAA48368DBBA607D7318CD3E1530A92260706112355E3B74E4284F6CE50E8E79` identifies the first freeze, which was held when two other load failures were confirmed.
 
 The original worker controller rejected external infinite levels 2–4 when the shared validator correctly supplied a preceding finite chain. The fix checks the observed starting level and retains dedicated handling for foreign finite work at level 4. It keeps a prepared investment held when the observed owner is external and earlier ownership cannot be authenticated. The regression tests run actual data-final publication, transport and control import with independently selected creators. The original implementation reproduced 20 expected refusals. The corrected implementation accepts 36 supported imports and rejects 18 opposing routes. All 370 tests in the three selected host controls passed.
 
@@ -230,9 +238,9 @@ The full Bob and Angel Space Age profile on Linux Factorio 2.1.24 completed 41 s
 - [Angel's Galore #3314](https://github.com/Julesc013/more-infinite-research/issues/3314) remains open. In retained Angel prototypes, productivity permission changes can independently trip the fish-oil and mineral-oil restrictions. The exact 1.3.12 and 1.0.5 pair and effective dependency closure are unavailable to the governed test library. Replay that selection on 2.1.28 before admitting a repair. Record both final recipes and verify their yields, paid research and cold loads.
 - The narrow finite braking repair passes native prototype admission and exact prerequisite verification on 2.1.23. The 2.1.24 English graphical readback follows above. An independently paid padded predecessor remains outside the fresh-map result.
 
-### Remaining candidate acceptance
+### Stable verdict
 
-Bind the complete native and performance results to the reviewed release tree and its exact package bytes. Require all current GitHub checks and a fresh independent verdict before promotion. The separate early build-only archives passed offline verification and retain their build-only scope.
+Independent stable GO bound the final native and performance results to the reviewed full release tree, its matching frozen bytes and the final required GitHub checks. The separate early archives passed offline verification and retain their build-only scope. [Publication and readback](#published-5065-maintenance-release).
 
 ## Research admission audit on 28 December
 
