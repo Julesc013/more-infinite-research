@@ -72,9 +72,12 @@ local function positive_product_amount(row)
 end
 
 local function positive_product_probability(row)
-  return type(row) == "table"
-    and (row.probability == nil or positive(row.probability))
+  if type(row) ~= "table" then return false end
+  local shared = row.shared_probability
+  return (row.probability == nil or positive(row.probability))
     and (row.independent_probability == nil or positive(row.independent_probability))
+    and (shared == nil or (type(shared) == "table" and nonnegative(shared.min)
+      and positive(shared.max) and shared.max <= 1 and shared.min < shared.max))
 end
 
 local function has_positive_item_output(rows, wanted)
