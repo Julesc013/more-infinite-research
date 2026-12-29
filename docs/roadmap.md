@@ -22,7 +22,7 @@ Milestones 0–2 established the programme and qualified first stable. The [5.0.
 
 | Train | Purpose | Release target |
 | --- | --- | --- |
-| 5.0.x maintenance | [5.0.64 delivered](progress.md#published-5064-maintenance-release). Address worker storage first, material availability and the Angel preflight as independently reviewed fixes. | Target 5.0.65 for the first qualified repair. Split slower work into another 5.0 patch where safe. |
+| 5.0.x maintenance | [5.0.65 delivered](progress.md#published-5065-maintenance-release) the worker cargo and braking repairs. Continue Bob and Angel material availability and the Galore investigation as independent cases. | Qualify each follow-up against the current stable origin before selecting it for the next maintenance patch. |
 | 5.1.x in development | Shared preservation, declarative families, public infinite-family API and SDK, wider interoperability and Library work. | Keep [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) separate. Reconcile [maintenance regressions](implementation/mir5065-maintenance.md#carry-forward-to-51) before integration review. |
 | Later 5.x | Maintain the platform and add independently justified capabilities. | No reserved 5.2, 5.3 or later thematic release. |
 
@@ -30,7 +30,7 @@ Design the trains together and integrate bounded, independently reviewed changes
 
 ### Remainder of 5.0.x
 
-**Next release decision.** Correct the worker launch refusal on `dev` first and test independent compatibility units against [the patch criteria](implementation/mir5065-maintenance.md#release-decision). A material or Galore investigation may move to the next maintenance patch without holding a qualified worker correction. A confirmed in-scope save loss or release regression still stops publication. Recheck the upgrade anchor at freeze. Keep the final-5.0 designation a separate landmark decision.
+**Next maintenance decision.** Use published 5.0.65 as the current upgrade origin. Qualify the Bob and Angel material work and the exact Angel's Galore case independently against [the patch criteria](implementation/mir5065-maintenance.md#release-decision). Keep the reported MIR-only startup open for its original launch inputs. A confirmed in-scope save loss or release regression stops publication. Recheck the upgrade origin at freeze and retain the separate criteria for the designated final 5.0 release.
 
 The following criteria governed the .59 foundation designation and the .60 final foundation qualification. The [December audit](progress.md#5060-qualification-reopened-by-the-december-audit) identifies the reopened gates and their exact results. [Verified 5.0.60 GitHub and primary delivery](progress.md#published-5060-final-planned-stable) closes the supported foundation scope. Human Portal delivery remains a separate obligation. These criteria continue to govern supported 5.0 maintenance.
 
