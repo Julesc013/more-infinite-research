@@ -131,26 +131,6 @@ local function imersite_rows()
   }
 end
 
-local function bob_tech_rows()
-  if not bob_tech_active then return {} end
-  local rows = {}
-  for _, definition in ipairs(require("research.bob_tech_materials")) do
-    for _, stage in ipairs({definition.early, definition.continuation}) do
-      if stage then
-        local row = generated_row(stage.id, definition.key, stage.order,
-          "description.productivity-bonus", definition.routes[1].recipe)
-        row.progression = stage.first_level or 1
-        row.productivity_ceiling = definition.productivity_ceiling
-        -- Runtime cap admission receives the finite authored routes that this
-        -- profile bound in data-final.  Tin has no unproven level-four row.
-        row.productivity_recipes = named_productivity_recipes(definition.routes)
-        rows[#rows + 1] = row
-      end
-    end
-  end
-  return rows
-end
-
 local function material_rows(definitions, guarded_unavailability)
   local rows = {}
   for _, definition in ipairs(definitions) do
@@ -170,6 +150,11 @@ local function material_rows(definitions, guarded_unavailability)
     end
   end
   return rows
+end
+
+local function bob_tech_rows()
+  if not bob_tech_active then return {} end
+  return material_rows(require("research.bob_tech_materials"))
 end
 
 local function bob_core_rows()

@@ -204,6 +204,7 @@ class BobTechMaterialTests(unittest.TestCase):
         gunmetal["growth_factor"] = 2
         gunmetal["research_time"] = 45
         gunmetal["effect_percent"] = 3
+        gunmetal["enabled"] = False
         values["streams"]["research_material_tin"]["enabled"] = False
         rows = {row["name"]: row for row in _plain(self.lua, self.rows(values=values))}
         self.assertEqual("(250+3*(L-1))*2^(L-1)", rows["recipe-prod-research_material_gunmetal-1"]["unit"]["count_formula"])
@@ -213,6 +214,8 @@ class BobTechMaterialTests(unittest.TestCase):
         self.assertEqual(0.03, rows["recipe-prod-research_material_gunmetal-1"]["effects"][0]["change"])
         self.assertEqual(0.03, rows["recipe-prod-research_material_gunmetal-4"]["effects"][0]["change"])
         self.assertFalse(rows["recipe-prod-research_material_tin-1"]["enabled"])
+        self.assertFalse(rows["recipe-prod-research_material_gunmetal-1"]["enabled"])
+        self.assertFalse(rows["recipe-prod-research_material_gunmetal-4"]["enabled"])
         self.assertEqual(3, rows["recipe-prod-research_material_gunmetal-1"]["max_level"])
         self.assertEqual("infinite", rows["recipe-prod-research_material_gunmetal-4"]["max_level"])
 
@@ -480,11 +483,34 @@ class BobTechMaterialTests(unittest.TestCase):
                 stage = family.get(stage_name)
                 if not stage:
                     continue
-                row = declared[stage["id"]]
-                self.assertEqual(stage["level"], row["progression"])
-                self.assertEqual(family["productivity_ceiling"], row["productivity_ceiling"])
-                self.assertEqual(recipes, row["productivity_recipes"])
-                self.assertEqual(f"ips-max-level-{family['key']}", row["cap_setting"])
+                key = family["key"]
+                self.assertEqual({
+                    "id": stage["id"], "family": key, "progression": stage["level"],
+                    "native_order": stage["order"], "setting": f"ips-enable-{key}",
+                    "cap_setting": f"ips-max-level-{key}",
+                    "settings": [f"ips-{part}-{key}" for part in (
+                        "enable", "cost-base", "cost-linear-increment", "cost-growth",
+                        "max-level", "research-time", "effect-per-level",
+                    )],
+                    "recipe": recipes[0], "locale_key": "description.productivity-bonus",
+                    "productivity_ceiling": family["productivity_ceiling"],
+                    "productivity_recipes": recipes, "ownership_kind": "authored_generated",
+                    "legacy_binding": {"source": "generated-stream", "operation": "emit"},
+                }, declared[stage["id"]])
+        self.assertTrue(declared.keys().isdisjoint(catalogue["internal_credit_ids"]().keys()))
+
+        partial = dict(self.facts["required_mods"])
+        del partial["angelssmeltinggraphics"]
+        self.lua.globals().mods = _lua_value(self.lua, partial)
+        catalogue, material_declaration_loaded = self.lua.execute(r'''
+          package.loaded["research.catalogue"] = nil
+          package.loaded["research.bob_tech_materials"] = nil
+          local catalogue = require("research.catalogue")
+          local rows = catalogue.declared()
+          return rows, package.loaded["research.bob_tech_materials"] ~= nil
+        ''')
+        self.assertTrue(declared.keys().isdisjoint(row["id"] for row in catalogue.values()))
+        self.assertFalse(material_declaration_loaded)
 
     def test_only_the_three_admitted_family_settings_are_visible(self):
         self.lua.globals().mods = self.active_mods()
