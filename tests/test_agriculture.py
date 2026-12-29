@@ -41,60 +41,41 @@ class AgricultureTests(unittest.TestCase):
           end
         ''')
 
-    def test_refresh_preserves_old_bucket_shape_and_snapshots_two_non_enemy_forces(self):
-        self.lua.execute('''
-          local alpha, beta = force("alpha", 3), force("beta", 5)
-          local game = mock_game({alpha = alpha, beta = beta,
-            enemy = force("enemy", 40), neutral = force("neutral", 40)})
-          local old_bucket = {force_multipliers = {old = {level = 7, multiplier = 2}}, keep = "legacy"}
-          local state, facts = agriculture.refresh(game, {enabled = true, per_level_percent = 10}, old_bucket)
-          assert(state == old_bucket and state.keep == "legacy" and state.schema == nil)
-          assert(facts.active and facts.refreshed)
-          assert(state.force_multipliers.alpha.level == 2 and state.force_multipliers.beta.level == 4)
-          assert(math.abs(state.force_multipliers.alpha.multiplier - 1.21) < .0000001)
-          assert(math.abs(state.force_multipliers.beta.multiplier - 1.4641) < .0000001)
-          assert(state.force_multipliers.enemy == nil and state.force_multipliers.neutral == nil)
-        ''')
-
     def test_tower_force_wins_and_invalid_tower_falls_back_to_plant_force(self):
         self.lua.execute('''
           local tower_force, plant_force = force("tower", 5), force("plant", 3)
           local game = mock_game({}, 100)
           local planted = plant(plant_force, 200)
-          local state, result = agriculture.on_tower_planted_seed(game,
-            {enabled = true, per_level_percent = 10}, nil,
+          local result = agriculture.on_tower_planted_seed(game,
+            {enabled = true, per_level_percent = 10},
             {tower = {valid = true, force = tower_force}, plant = planted, tick = 100})
-          assert(state == nil and result.applied and result.level == 4)
+          assert(result.applied and result.level == 4)
           assert(planted.tick_grown == 168 and planted.writes == 1)
 
           local fallback = plant(plant_force, 200)
-          local _, fallback_result = agriculture.on_tower_planted_seed(game,
-            {enabled = true, per_level_percent = 10}, nil,
+          local fallback_result = agriculture.on_tower_planted_seed(game,
+            {enabled = true, per_level_percent = 10},
             {tower = {valid = false, force = tower_force}, plant = fallback, tick = 100})
           assert(fallback_result.applied and fallback_result.level == 2)
           assert(fallback.tick_grown == 182 and fallback.writes == 1)
         ''')
 
-    def test_research_reversal_reads_current_force_not_a_stale_snapshot(self):
+    def test_research_reversal_reads_the_current_force(self):
         self.lua.execute('''
           local owner = force("agriculture", 4)
           local game = mock_game({}, 100)
-          local state = agriculture.refresh(mock_game({agriculture = owner}), {
-            enabled = true, per_level_percent = 10
-          }, nil)
           local before = plant(owner, 200)
-          local _, first = agriculture.on_tower_planted_seed(game,
-            {enabled = true, per_level_percent = 10}, state,
+          local first = agriculture.on_tower_planted_seed(game,
+            {enabled = true, per_level_percent = 10},
             {tower = {valid = true, force = owner}, plant = before, tick = 100})
           assert(first.applied and first.level == 3 and before.tick_grown == 175)
 
           owner.technologies[agriculture.technology_name].level = 2
           local after = plant(owner, 200)
-          local _, reversed = agriculture.on_tower_planted_seed(game,
-            {enabled = true, per_level_percent = 10}, state,
+          local reversed = agriculture.on_tower_planted_seed(game,
+            {enabled = true, per_level_percent = 10},
             {tower = {valid = true, force = owner}, plant = after, tick = 100})
           assert(reversed.applied and reversed.level == 1 and after.tick_grown == 190)
-          assert(state.force_multipliers.agriculture.level == 3)
         ''')
 
     def test_fractional_remainder_uses_one_tick_minimum_and_multiplier_is_capped(self):
@@ -102,13 +83,13 @@ class AgricultureTests(unittest.TestCase):
           local owner = force("agriculture", 10)
           local game = mock_game({}, 100)
           local almost_grown = plant(owner, 102)
-          local _, result = agriculture.on_tower_planted_seed(game,
-            {enabled = true, per_level_percent = 100}, nil,
+          local result = agriculture.on_tower_planted_seed(game,
+            {enabled = true, per_level_percent = 100},
             {tower = {valid = true, force = owner}, plant = almost_grown, tick = 100})
           assert(result.applied and result.multiplier == 10 and almost_grown.tick_grown == 101)
           local one_tick = plant(owner, 101)
-          local _, unchanged = agriculture.on_tower_planted_seed(game,
-            {enabled = true, per_level_percent = 100}, nil,
+          local unchanged = agriculture.on_tower_planted_seed(game,
+            {enabled = true, per_level_percent = 100},
             {tower = {valid = true, force = owner}, plant = one_tick, tick = 100})
           assert(not unchanged.applied and unchanged.reason == "already-growing" and one_tick.writes == 0)
         ''')
@@ -120,8 +101,8 @@ class AgricultureTests(unittest.TestCase):
           local invalid = setmetatable({valid = false, force = owner}, {
             __index = function(_, key) error("invalid plant read " .. tostring(key)) end
           })
-          local _, invalid_result = agriculture.on_tower_planted_seed(game,
-            {enabled = true, per_level_percent = 10}, nil,
+          local invalid_result = agriculture.on_tower_planted_seed(game,
+            {enabled = true, per_level_percent = 10},
             {tower = {valid = true, force = owner}, plant = invalid, tick = 100})
           assert(not invalid_result.applied and invalid_result.reason == "invalid-plant")
 
@@ -130,14 +111,14 @@ class AgricultureTests(unittest.TestCase):
               if key == "tick_grown" then error("native tick_grown read rejected") end
             end
           })
-          local _, read_result = agriculture.on_tower_planted_seed(game,
-            {enabled = true, per_level_percent = 10}, nil,
+          local read_result = agriculture.on_tower_planted_seed(game,
+            {enabled = true, per_level_percent = 10},
             {tower = {valid = true, force = owner}, plant = unreadable, tick = 100})
           assert(not read_result.applied and read_result.reason == "tick-grown-unreadable")
 
           local unwritable = plant(owner, 200, true, true)
-          local _, write_result = agriculture.on_tower_planted_seed(game,
-            {enabled = true, per_level_percent = 10}, nil,
+          local write_result = agriculture.on_tower_planted_seed(game,
+            {enabled = true, per_level_percent = 10},
             {tower = {valid = true, force = owner}, plant = unwritable, tick = 100})
           assert(not write_result.applied and write_result.reason == "tick-grown-write-failed")
           assert(unwritable.tick_grown == 200 and unwritable.writes == 0)
@@ -151,24 +132,19 @@ class AgricultureTests(unittest.TestCase):
             __index = function(_, key) error("missing research read " .. tostring(key)) end,
             __newindex = function(_, key) error("missing research write " .. tostring(key)) end
           })
-          local _, result = agriculture.on_tower_planted_seed(game,
-            {enabled = true, per_level_percent = 10}, nil,
+          local result = agriculture.on_tower_planted_seed(game,
+            {enabled = true, per_level_percent = 10},
             {tower = {valid = true, force = no_research}, plant = plant_probe, tick = 100})
           assert(not result.applied and result.reason == "missing-research")
         ''')
 
-    def test_disabled_path_does_not_access_game_or_event_and_clears_existing_snapshot_once(self):
+    def test_disabled_path_does_not_access_game_or_event(self):
         self.lua.execute('''
           local poison = setmetatable({}, {__index = function(_, key)
             error("disabled agriculture read " .. tostring(key))
           end})
-          local legacy = {force_multipliers = {alpha = {level = 3, multiplier = 1.3}}}
-          local untouched, facts = agriculture.on_tower_planted_seed(poison,
-            {enabled = false}, legacy, poison)
-          assert(untouched == legacy and not facts.active and not facts.applied)
-          assert(legacy.force_multipliers.alpha.level == 3)
-          local refreshed, stopped = agriculture.refresh(poison, {enabled = false}, legacy)
-          assert(refreshed == legacy and not stopped.active and next(legacy.force_multipliers) == nil)
+          local facts = agriculture.on_tower_planted_seed(poison, {enabled = false}, poison)
+          assert(not facts.active and not facts.applied)
         ''')
 
     def test_source_has_no_registration_storage_or_retired_runtime_imports(self):
@@ -193,7 +169,7 @@ class AgricultureTests(unittest.TestCase):
             game.forces,game.surfaces,game.entity_prototypes,game.technology_prototypes=unrelated,unrelated,unrelated,unrelated
             for index=1,count do
               local target=plant(owner,1060)
-              local _,facts=agriculture.on_tower_planted_seed(game,{enabled=true,per_level_percent=15},nil,
+              local facts=agriculture.on_tower_planted_seed(game,{enabled=true,per_level_percent=15},
                 {tick=1000,plant=target,tower={valid=true,force=owner}})
               assert(facts.applied and target.tick_grown==1045 and target.writes==1)
               writes=writes+target.writes

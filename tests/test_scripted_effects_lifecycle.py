@@ -116,13 +116,13 @@ class ScriptedEffectsLifecycleTests(unittest.TestCase):
           }}
           local world = {tick = 100, forces = {alpha = alpha},
             difficulty_settings = {spoil_time_modifier = 2.0402}}
+          local historical_agriculture = saved.mir.agricultural_growth_speed
           local runtime = boot(nil, saved, world)
           runtime.on_init()
           assert(storage.mir == saved.mir and storage.mir.historical_other == "keep")
           local agricultural_state = storage.mir.agricultural_growth_speed
-          assert(agricultural_state.preserved == "agriculture"
-            and agricultural_state.force_multipliers.alpha.level == 2
-            and math.abs(agricultural_state.force_multipliers.alpha.multiplier - 1.0201) < .0000001)
+          assert(agricultural_state == historical_agriculture and agricultural_state.preserved == "agriculture"
+            and agricultural_state.force_multipliers.old.level == 9 and agricultural_state.force_multipliers.alpha == nil)
           local spoilage_state = storage.mir.spoilage_preservation
           assert(spoilage_state.preserved == "spoilage" and spoilage_state.effective_level == 2
             and math.abs(world.difficulty_settings.spoil_time_modifier - 2.0402) < .0000001)
@@ -131,7 +131,7 @@ class ScriptedEffectsLifecycleTests(unittest.TestCase):
           alpha.technologies[spoilage].level = 2
           runtime.on_research_reversed({research = {name = agriculture}})
           runtime.on_research_reversed({research = {name = spoilage}})
-          assert(agricultural_state.force_multipliers.alpha.level == 1)
+          assert(agricultural_state.force_multipliers.old.level == 9 and agricultural_state.force_multipliers.alpha == nil)
           assert(spoilage_state.effective_level == 1
             and math.abs(world.difficulty_settings.spoil_time_modifier - 2.02) < .0000001)
 
@@ -236,6 +236,39 @@ class ScriptedEffectsLifecycleTests(unittest.TestCase):
             and storage.mir.spoilage_preservation == nil)
         ''')
 
+    def test_agriculture_only_keeps_legacy_state_and_reads_only_the_planted_force(self):
+        self.lua.execute(r'''
+          local startup = active_defaults()
+          startup["ips-enable-research_spoilage_preservation"].value = false
+          local name = "recipe-prod-research_agricultural_growth_speed-1"
+          local alpha = {valid=true, name="alpha", technologies={[name]={level=4}}}
+          local legacy = {force_multipliers={old={level=42,multiplier=10}}, keep="original"}
+          local saved = {mir={agricultural_growth_speed=legacy}}
+          local world = setmetatable({tick=100,difficulty_settings={spoil_time_modifier=1}}, {
+            __index=function(_,key) error("unrelated world read: "..tostring(key)) end
+          })
+          local runtime = boot(startup,saved,world)
+          assert(runtime.agriculture_events_active() and not runtime.events_active())
+          runtime.on_init()
+          runtime.on_configuration_changed()
+          runtime.on_research_finished({research={name=name}})
+          runtime.on_technology_effects_reset()
+          runtime.on_force_created()
+          runtime.on_force_reset()
+          runtime.on_forces_merged()
+          runtime.on_load()
+          local first = {valid=true,force=alpha,tick_grown=200}
+          runtime.on_tower_planted_seed({plant=first,tick=100})
+          assert(first.tick_grown==197)
+          alpha.technologies[name].level=2
+          runtime.on_research_reversed({research={name=name}})
+          local second = {valid=true,force=alpha,tick_grown=200}
+          runtime.on_tower_planted_seed({plant=second,tick=100})
+          assert(second.tick_grown==199)
+          assert(storage.mir.agricultural_growth_speed==legacy and legacy.keep=="original"
+            and legacy.force_multipliers.old.level==42 and legacy.force_multipliers.alpha==nil)
+        ''')
+
     def test_force_reset_merge_and_retired_source_reconcile_without_cap_callbacks(self):
         self.lua.execute(r'''
           local agriculture = "recipe-prod-research_agricultural_growth_speed-1"
@@ -250,13 +283,17 @@ class ScriptedEffectsLifecycleTests(unittest.TestCase):
           local world = {forces = {alpha = alpha}, difficulty_settings = {spoil_time_modifier = 1}}
           local runtime = boot(nil, {}, world)
           runtime.on_init()
-          assert(storage.mir.agricultural_growth_speed.force_multipliers.alpha.level == 3)
+          local plant = {valid=true, force=alpha, tick_grown=200}
+          runtime.on_tower_planted_seed({plant=plant,tick=100})
+          assert(plant.tick_grown==197 and storage.mir.agricultural_growth_speed==nil)
           assert(storage.mir.spoilage_preservation.effective_level == 3
             and math.abs(world.difficulty_settings.spoil_time_modifier - 1.030301) < .0000001)
 
           alpha.technologies[agriculture].level, alpha.technologies[spoilage].level = 1, 1
           runtime.on_force_reset({force = alpha})
-          assert(storage.mir.agricultural_growth_speed.force_multipliers.alpha.level == 0)
+          plant.tick_grown=200
+          runtime.on_tower_planted_seed({plant=plant,tick=100})
+          assert(plant.tick_grown==200 and storage.mir.agricultural_growth_speed==nil)
           assert(storage.mir.spoilage_preservation.effective_level == 0
             and math.abs(world.difficulty_settings.spoil_time_modifier - 1) < .0000001)
 
@@ -268,8 +305,9 @@ class ScriptedEffectsLifecycleTests(unittest.TestCase):
           source.valid = false
           world.forces = {destination = destination}
           runtime.on_forces_merged({source_index = 41, destination = destination})
-          assert(storage.mir.agricultural_growth_speed.force_multipliers.source == nil
-            and storage.mir.agricultural_growth_speed.force_multipliers.destination.level == 0)
+          local merged = {valid=true,force=destination,tick_grown=200}
+          runtime.on_tower_planted_seed({tower={valid=false,force=source},plant=merged,tick=100})
+          assert(merged.tick_grown==200 and storage.mir.agricultural_growth_speed==nil)
           assert(storage.mir.spoilage_preservation.effective_level == 0
             and math.abs(world.difficulty_settings.spoil_time_modifier - 1) < .0000001)
 
