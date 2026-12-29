@@ -3463,6 +3463,16 @@ do
     return owned
   end
 
+  local function external_default_mir_versions(mir, owned, active)
+    if type(mir) ~= "table" or mir.new_version ~= active[MIR] then return end
+    local edition, previous = producer_history.decode_version(mir.old_version)
+    local _, origin = producer_history.decode_version(owned.producer.new_version)
+    local _, current = producer_history.decode_version(active[MIR])
+    if edition == target.id and previous and origin and current and origin <= previous and previous <= current then
+      return previous, current
+    end
+  end
+
   local function external_default_change(event, owned, name, removed_version)
     local active = script.active_mods
     if type(event) ~= "table" or type(event.mod_changes) ~= "table"
@@ -3474,13 +3484,7 @@ do
     elseif change.old_version ~= nil or type(change.new_version) ~= "string" or change.new_version ~= active[name] then
       return
     end
-    if mir ~= nil then
-      local edition, previous = producer_history.decode_version(type(mir) == "table" and mir.old_version)
-      local _, origin = producer_history.decode_version(owned.producer.new_version)
-      local _, current = producer_history.decode_version(active[MIR])
-      if edition ~= target.id or not previous or not origin or not current
-          or previous < origin or previous > current or mir.new_version ~= active[MIR] then return end
-    end
+    if mir ~= nil and not external_default_mir_versions(mir, owned, active) then return end
     for mod, delta in pairs(event.mod_changes) do
       if mod ~= name and mod ~= MIR and (type(delta) ~= "table" or type(delta.old_version) ~= "string"
           or delta.old_version ~= delta.new_version or delta.new_version ~= active[mod]) then return end
@@ -3599,10 +3603,7 @@ do
   end
 
   local function external_default_pause_frame(force, record, external, owned)
-    local technologies = force.technologies
-    if not technologies then return end
-    local public, debit = technologies[recovery.canonical], technologies[recovery.head_id]
-    if not (public and public.enabled or debit and debit.enabled) then return end
+    if not force.technologies then return end
     local prior = record.forces[force.index]
     if type(prior) ~= "table" then return end
     fields(prior, {name=true, level=true})
@@ -3620,6 +3621,10 @@ do
   end
 
   local function restore_external_default_pause(force, record, external, owned)
+    local technologies = force.technologies
+    if not technologies then return end
+    local public, debit = technologies[recovery.canonical], technologies[recovery.head_id]
+    if not (public and public.enabled or debit and debit.enabled) then return end
     local frame = migration_outcome.read(external_default_pause_frame, force, record, external, owned)
     if not frame or migration_outcome.is_deferred(frame) then return end
 
@@ -3645,7 +3650,42 @@ do
     end
   end
 
-  function M.reconcile_external_default_pause(external, ordinary_default)
+  local function preserves_external_default_resume(event, external, new_forces)
+    local record = external_default_hold()
+    if not external or record == nil or record ~= external_default_pause_record(external)
+        or type(event) ~= "table" or type(event.mod_changes) ~= "table"
+        or event.mod_startup_settings_changed ~= false or event.old_version ~= event.new_version
+        or has_configuration_new_forces(new_forces) then return false end
+    local migrations = event.migrations
+    if migrations ~= nil and type(migrations) ~= "table" then return false end
+    local technologies = migrations and migrations.technology
+    if technologies ~= nil and (type(technologies) ~= "table" or next(technologies) ~= nil) then return false end
+    local active, changes = script.active_mods, event.mod_changes
+    for mod, change in pairs(changes) do
+      if mod ~= MIR and (type(change) ~= "table" or type(change.old_version) ~= "string"
+          or change.old_version ~= change.new_version or change.new_version ~= active[mod]) then return false end
+    end
+    local owned = external_default_pause_origin(record, external)
+    if not owned then return false end
+    local previous, current = external_default_mir_versions(changes[MIR], owned, active)
+    if previous == nil or previous == current then return false end
+
+    -- Keep the original pause and its existing authority only after seeing
+    -- the same owner, terms and retired pair on every recorded force.
+    local seen = {}
+    for _, force in ipairs(forces()) do
+      if not external_default_pause_frame(force, record, external, owned) then return false end
+      seen[force.index] = true
+    end
+    for index in pairs(record.forces) do if not seen[index] then return false end end
+    for index in pairs(owned.forces) do if not seen[index] then return false end end
+    return next(seen) ~= nil
+  end
+
+  function M.reconcile_external_default_pause(event, external, ordinary_default, new_forces)
+    if migration_outcome.read(preserves_external_default_resume, event, external, new_forces) ~= true then
+      M.invalidate_external_default_resume()
+    end
     local record = external_default_pause_record(external, ordinary_default)
     if not record then return end
     local owned = migration_outcome.read(external_default_pause_origin, record, external)
