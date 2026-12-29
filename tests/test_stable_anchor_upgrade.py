@@ -40,6 +40,48 @@ SAME_ACTOR_FACTS = {
     "f210-5960-2125": ("2.1.25", "63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544",
                        "CA7C588EB21A04B0915C5107FAE3F6A0303A75877AEC29072DE85383FF60C426", "0.13.0"),
 }
+
+F100_ROLLING_PAIR = {
+    "target": "f100", "projection": "f100-6566", "engine": "1.0.0",
+    "engine_sha": "99F1CE207A04296EF7D797E4A98AA98DDE4F02EE653C9DF736AC33A676FD4F70",
+    "source_mir": "5.0.10065",
+    "source_sha": "2C2B53920B6B391AF23442B1599AA8616B9C241B01D88383F19C39741D62DD6A",
+    "successor_mir": "5.0.10066",
+    "candidate_sha": "13807D7C03C4B629C997202855CB3B30D580E78CDD6FB1559476B846C623359A",
+    "fixture_version": "0.14.0", "historical_fixture": "0.9.0",
+    "fixture_sha": "B40403A8DB56E7FCA76730D421367766CFB5B4DF03D6FD9BDC74C4CFF4C142A3",
+}
+F110_ROLLING_PAIR = {
+    "target": "f110", "projection": "f110-6566", "engine": "1.1.110",
+    "engine_sha": "B7B4B834FCA2E32AFA9D3476EB42CC09B02F1205BE97F688DC6FC6ACE7BA8FE1",
+    "source_mir": "5.0.11065",
+    "source_sha": "B78C97CACA2F039AAF33CE8A08AD6AD10B6BA5FD989B8217AC09EE516BF5944A",
+    "successor_mir": "5.0.11066",
+    "candidate_sha": "8CD59DAD686FA331F103F55C149413960F3AD3A7334268992939175AFDC52422",
+    "fixture_version": "0.15.0", "historical_fixture": "0.10.0",
+    "fixture_sha": "3D3ABCADDE07657096F824C9AE7A7CA12B34236BFE404563761560EEC362FDDF",
+}
+F200_ROLLING_PAIR = {
+    "target": "f200", "projection": "f200-6566", "engine": "2.0.77",
+    "engine_sha": "D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B",
+    "source_mir": "5.0.20065",
+    "source_sha": "5FEF0EA01C97D89195517D0E0B7EC64DDAE36A809324F2D3D97823CF14657712",
+    "successor_mir": "5.0.20066",
+    "candidate_sha": "869D55B6A4A4CE7A82EA2736C4765F568B9A15DD4954106AFB145034C45366D8",
+    "fixture_version": "0.16.0", "historical_fixture": "0.11.0",
+    "fixture_sha": "2FD020B3ED1D77923F96B08EDD3CD414AC9F8DEDC8F69E9B9ADE8D2B8C18AC8F",
+}
+F210_ROLLING_PAIR = {
+    "target": "f210", "projection": "f210-6566", "engine": "2.1.28",
+    "engine_sha": "2903BC4C02F4FE2E00098156B4C6BF63DEABD33B61768EB3ECA3239BED3ADA56",
+    "source_mir": "5.0.21065",
+    "source_sha": "3F193162F2F4F328E887012179DE5445AAEA9A385E6B27B26B4EAEAE8CCA629B",
+    "successor_mir": "5.0.21066",
+    "candidate_sha": "9C77481101D340CE613E27ECF4A945B73E4697C7EC659A4D0938AD825799D601",
+    "fixture_version": "0.17.0", "historical_fixture": "0.12.0",
+    "fixture_sha": "0FBCC3FA8E58AE31E66759A41B90CDA5FCCD9075E6B7ADF026996E319F65D11F",
+}
+ROLLING_PAIRS = (F100_ROLLING_PAIR, F110_ROLLING_PAIR, F200_ROLLING_PAIR, F210_ROLLING_PAIR)
 MINOR_PAID_MINING_FACT = {
     "target": "f210",
     "projection": "f210-5064-510",
@@ -124,7 +166,8 @@ foreach($target in @('f100','f110','f200','f210')){
         self.assertEqual({p.name for p in FIXTURE.glob("*.lua")},
                          {"control.lua", "settings-updates.lua", "data-final-fixes.lua"})
         expected_roles = ({f"{target}-{stage}" for target in FACTS for stage in ("source", "successor")}
-                          | set(SAME_ACTOR_FACTS) | {MINOR_PAID_MINING_FACT["projection"]})
+                          | set(SAME_ACTOR_FACTS) | {case["projection"] for case in ROLLING_PAIRS}
+                          | {MINOR_PAID_MINING_FACT["projection"]})
         self.assertEqual({p.name for p in FIXTURE.iterdir() if p.is_dir()}, expected_roles)
         for p in FIXTURE.iterdir():
             if p.is_dir():
@@ -204,14 +247,15 @@ foreach($target in @('f100','f110','f200','f210')){
         self.assertRegex(facts["engine_sha"], r"^[0-9A-F]{64}$")
         self.assertRegex(facts["source_sha"], r"^[0-9A-F]{64}$")
 
-    def test_runner_materializes_only_the_exact_same_actor_pairs(self):
-        cases = [dict(MINOR_PAID_MINING_FACT, route="minor-paid-mining")]
+    def test_runner_materializes_only_exact_same_actor_pairs(self):
+        cases = [dict(MINOR_PAID_MINING_FACT, route="minor-paid-mining", candidate_sha=None)]
         for projection, (engine, engine_sha, source_sha, version) in SAME_ACTOR_FACTS.items():
             target = projection.split("-", 1)[0]
             cases.append({"target": target, "projection": projection, "engine": engine,
                           "engine_sha": engine_sha, "source_sha": source_sha,
                           "fixture_version": version, "source_mir": f"5.0.{target[1:]}59",
-                          "successor_mir": f"5.0.{target[1:]}60"})
+                          "successor_mir": f"5.0.{target[1:]}60", "candidate_sha": None})
+        cases.extend(ROLLING_PAIRS)
         script = r'''
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
 $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_RUNNER,[ref]$tokens,[ref]$errors)
@@ -225,14 +269,21 @@ $fixture='mir-fixture-mir5-stable-anchor-upgrade'
 foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
  foreach($role in @('source','successor')){
   $successor=$role-ceq'successor';$mir=if($successor){$case.successor_mir}else{$case.source_mir}
-  $candidate='B'*64;$fixtureHash='C'*64
+  $pinned=[bool]$case.candidate_sha
+  $candidate=if($pinned){$case.candidate_sha}else{'B'*64}
+  $fixtureHash=if($pinned){$case.fixture_sha}else{'C'*64}
   $anchor=@{same_actor=$true;origin_mir=$case.source_mir;origin_archive_sha256=$case.source_sha;successor_mir=$case.successor_mir;successor_archive_sha256=$candidate;fixture_name=$fixture;fixture_version=$case.fixture_version;fixture_archive_sha256=$fixtureHash}
   if($case.Contains('route')){$anchor.route=$case.route}
   $p=@{schema=1;kind='stable-anchor-upgrade';stage=$role;target=$case.target;factorio_line=($case.engine -replace '[.]\d+$','');settings_mode='Defaults';engine=@{version=$case.engine;sha256=$case.engine_sha};release_anchor=$anchor;mods=@(@{name='base';version=$case.engine;enabled=$true},@{name='more-infinite-research';version=$mir;enabled=$true},@{name=$fixture;version=$case.fixture_version;enabled=$true});archive_sha256=@{}}
   $p.archive_sha256['more-infinite-research_'+$mir+'.zip']=if($successor){$candidate}else{$case.source_sha};$p.archive_sha256[$fixture+'_'+$case.fixture_version+'.zip']=$fixtureHash
+  if($pinned){
+   $file=Join-Path $env:MIR_TEST_PROFILES ("stable-anchor-upgrade-"+$case.projection+"-"+$role+".json")
+   $p=Get-Content -LiteralPath $file -Raw|ConvertFrom-Json -AsHashtable
+   if($p.release_anchor.successor_archive_sha256-cne$candidate-or$p.release_anchor.fixture_archive_sha256-cne$fixtureHash){throw 'profile changed a pinned candidate or actor'}
+  }
   $input=if($successor){'protected.zip'}else{''};$inputSha=if($successor){'D'*64}else{''};$selectedHash=$p.archive_sha256['more-infinite-research_'+$mir+'.zip']
   $selection=Get-StableAnchorSelection $p $selectedHash $input $inputSha 1 $false
-  if(-not $selection.same_actor -or $selection.mir-cne$mir -or $selection.fixture_version-cne$case.fixture_version -or $selection.engine_sha256-cne$case.engine_sha -or $selection.projection-cne$case.projection){throw 'wrong same-actor admission'}
+  if(-not $selection.same_actor -or $selection.mir-cne$mir -or $selection.legacy-ne($case.target-in@('f100','f110')) -or $selection.fixture_version-cne$case.fixture_version -or $selection.engine_sha256-cne$case.engine_sha -or $selection.projection-cne$case.projection){throw 'wrong same-actor admission'}
   $projected=Join-Path $env:MIR_TEST_REPO ('build/actor/'+$case.projection)
   $binding=[pscustomobject]@{source=$projected;sha256=$fixtureHash}
   Assert-StableAnchorSameActorProjection -Repo $env:MIR_TEST_REPO -Fixture $binding -Selection $selection
@@ -241,12 +292,22 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
   $refused=$false;try{Assert-StableAnchorSameActorProjection -Repo $env:MIR_TEST_REPO -Fixture $binding -Selection $selection}catch{$refused=$_.Exception.Message.Contains('projected raw member differs')}
   [IO.File]::WriteAllBytes($member,$body)
   if(-not$refused){throw 'same-actor accepted changed raw projection'}
+  $member=Join-Path $projected 'control.lua';$body=[IO.File]::ReadAllBytes($member)
+  $otherControl=if($pinned){$env:MIR_TEST_HISTORICAL_CONTROL}else{Join-Path $env:MIR_TEST_REPO 'tests/fixtures/stable-anchor-upgrade/control.lua'}
+  [IO.File]::Copy($otherControl,$member,$true)
+  $refused=$false;try{Assert-StableAnchorSameActorProjection -Repo $env:MIR_TEST_REPO -Fixture $binding -Selection $selection}catch{$refused=$_.Exception.Message.EndsWith('projected raw member differs: control.lua')}
+  [IO.File]::WriteAllBytes($member,$body)
+  if(-not$refused){throw "same-actor accepted the other cohort control for $($case.projection)"}
   $opponents=@('origin-hash','fixture-hash','engine-hash','same-actor','fixture-version','mir','archive','input')
-  if($successor){$opponents+=@('candidate-hash')}
+  if($successor-or$pinned){$opponents+=@('candidate-hash')}
   if($case.Contains('route')){
    if($selection.route-cne$case.route){throw 'wrong paid mining route'}
-   $opponents+=@('route','source-mir','successor-mir','target')
+   $opponents+=@('unknown-route','missing-route','source-mir','successor-mir','target')
+  }else{
+   if($selection.route-cne''){throw 'patch pair entered a minor route'}
+   $opponents+=@('unknown-route','minor-route')
   }
+  if($pinned){$opponents+=@('coherent-wrong-fixture','other-candidate-version')}
   if($case.engine-ceq'2.1.25'){$opponents+=@('older-fixture')}
   foreach($opponent in $opponents){
    $bad=($p|ConvertTo-Json -Depth 12)|ConvertFrom-Json -AsHashtable;$badHash=$selectedHash;$badInput=$input;$badInputSha=$inputSha
@@ -257,10 +318,20 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
     engine-hash {$bad.engine.sha256='A'*64}
     same-actor {$bad.release_anchor.same_actor=$false}
     fixture-version {$bad.release_anchor.fixture_version='0.99.0'}
-    route {$bad.release_anchor.route='another-route'}
+    unknown-route {$bad.release_anchor.route='another-route'}
+    missing-route {$bad.release_anchor.Remove('route')}
+    minor-route {$bad.release_anchor.route='minor-paid-mining'}
     source-mir {$bad.release_anchor.origin_mir='5.0.99999'}
     successor-mir {$bad.release_anchor.successor_mir='5.1.99999'}
     target {$bad.target='f200'}
+    coherent-wrong-fixture {
+     $olderVersion=$case.historical_fixture
+     $bad.release_anchor.fixture_version=$olderVersion
+     $bad.mods[2].version=$olderVersion
+     $bad.archive_sha256.Remove($fixture+'_'+$case.fixture_version+'.zip')
+     $bad.archive_sha256[$fixture+'_'+$olderVersion+'.zip']=$fixtureHash
+    }
+    other-candidate-version {$bad.release_anchor.successor_mir=$case.successor_mir -replace '66$','67'}
     older-fixture {
      $bad.release_anchor.fixture_version='0.12.0'
      $bad.mods[2].version='0.12.0'
@@ -280,6 +351,10 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
         with tempfile.TemporaryDirectory(prefix="mir-stable-anchor-projection-") as work:
             repo = Path(work) / "repo"
             canonical = repo / "tests/fixtures/stable-anchor-upgrade"
+            historical_control = Path(work) / "historical-control.lua"
+            historical_control.write_bytes(subprocess.check_output([
+                "git", "-C", str(ROOT), "cat-file", "blob", "ebbf95e6c071df52f1e6fb2f027b1eabf0150a13",
+            ]))
             shutil.copytree(FIXTURE, canonical)
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             subprocess.run(["git", "-C", str(repo), "config", "core.autocrlf", "false"], check=True)
@@ -292,10 +367,14 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
                 projection.mkdir(parents=True)
                 for name in ("info.json", "plan.lua", "control.lua", "settings-updates.lua", "data-final-fixes.lua"):
                     parent = canonical / case["projection"] if name in ("info.json", "plan.lua") else canonical
-                    shutil.copyfile(parent / name, projection / name)
+                    body = historical_control if name == "control.lua" and not case["candidate_sha"] else parent / name
+                    shutil.copyfile(body, projection / name)
             result = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", script],
                                     env=dict(os.environ, MIR_TEST_RUNNER=str(ROOT / "tools/Invoke-NativeFixture.ps1"),
-                                             MIR_TEST_REPO=str(repo), MIR_TEST_SAME_ACTORS=json.dumps(cases)), text=True, capture_output=True)
+                                             MIR_TEST_REPO=str(repo), MIR_TEST_SAME_ACTORS=json.dumps(cases),
+                                             MIR_TEST_PROFILES=str(ROOT / "tests/profiles"),
+                                             MIR_TEST_HISTORICAL_CONTROL=str(historical_control)),
+                                    text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
