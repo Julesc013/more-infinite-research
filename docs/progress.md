@@ -194,6 +194,16 @@ The Factorio 2.1.24 provider-only source paid 650 of each of five science packs 
 
 Factorio 2.0.77 independently built its own paid provider-only source and repeated both cap forks. The same 650-pack completion and 80-pack active payment survived, and cap nine completed once at 1,148 of each pack. Cap eight exposed a disabled level nine, and the API reported the literal `braking-force-08` identity and distinguished it from the absent `braking-force-8`. Each fork passed two independent cold reads. The exact native archive is `F73B9BB5B2BAB0991E8455318E400D263415D40548FB633A8F8148FEA650FABC`.
 
+### Paid external worker progress on Space Age 2.1.28
+
+Two protected provider-only saves independently entered the exact R05 candidate with MIR's worker switch on and off and its cap set to 4. Both retained the external creator and uncapped progression, the seven paid units at level 5 and five parked units on the other force. Each candidate completed the same external level through ordinary labs using 17 automation and 34 logistic science packs. A real robot carried eight plates. Stone Wall followed by Steel Processing stayed queued. Both cold loads in each settings position preserved that order and the parked payment, with the four MIR holders dormant on all four forces. The settings-only replay observed the same post-payment state with the switch off. Its private fixture logged the observation during configuration and timed out before writing the successor save. Keep the replay pending until a gameplay-tick save and two cold loads succeed. The full result and adverse archive is `2915CCDA46A68EBF5CA6A51F2E4FD5512A1823D8378A03EF8ED0316DD8711AEA`.
+
+### Protected Space Exploration payments
+
+The retained prepared 5.0.59 world on Factorio 2.0.77 with Space Exploration 0.7.57 loaded the exact R05 archive with cargo bonus +8, 200 of 10,251 units paid at level 9 and both original worker queue entries ahead of the unrelated follower. The load retained Night Vision, the six Conquest effects and both +150% Low Density Structure recipe bonuses. Two cold processes agreed. The evidence archive `2833295DFF62EED954CC51C358B9C6AF1101A7B28A82837BCC1BF437E481E059` binds the protected original and both observations to successor `C6C14EF2798D642E8B48F9847E9A32ED80B7E5420829B791B7E3AB8D308F0C7B`.
+
+The next lab paid for levels 9 and 10 once each. It used the retained 200 units and consumed 25,428 units of each of seven science packs. Cargo rose to +10, the cap disabled the level 11 continuation and the original unrelated queue entry became active. Two fresh processes loaded the same paid successor and agreed on the recorded payments, queue, Night Vision and Conquest effects. Independent readback verified the direct controls and confirmed that the only changed member of the protected input copy was the private lab observer. The seal `A2DFE082518D6D7B42AB79C7611686789A7DC9A892D4C41F6A905312DB93479D` retains the exact successor and cold logs.
+
 ### Foundation III cached server load and memory
 
 The Factorio 2.0.77 comparison ran 27 fresh processes against the protected 108,548,262-byte save. Three same-build pairs calibrated the timing before the six counterbalanced blocks. The candidate minus published 5.0.64 mean was +0.041 seconds to the observed in-game server transition, with a 95% interval from −0.076 to +0.158 seconds and a +0.5-second upper limit. Sampled peak process memory changed by +2.6 MiB, with a 95% interval from −19.2 to +24.4 MiB and a +512 MiB upper limit. Independent readback verified the native logs, page residency and restored controls. The archive `5F7522CDAA4D1420261A4BC92940A109695289DC518DB28191D100DF5AA723B7` covers this cached server save. Steady-state work and menu response have separate comparisons.
@@ -206,7 +216,7 @@ The Factorio 2.0.77 comparison ran 27 fresh processes against the protected 108,
 
 ### Remaining candidate acceptance
 
-Complete the latest Space Age worker cases, the separate post-restart braking client case and the paid Space Exploration sequence. Score the English menu and Foundation steady-state comparisons at their original limits. Then verify the reviewed release tree, all required checks and the independent stable verdict. The separate early build-only archives passed offline verification.
+Complete the Space Age settings-change replay, the separate post-restart braking client case and the paid Space Exploration save and cold loads after removing the preparation helper. Score the English menu and Foundation steady-state comparisons at their original limits. Then verify the reviewed release tree, all required checks and the independent stable verdict. The separate early build-only archives passed offline verification.
 
 ## Research admission audit on 28 December
 
