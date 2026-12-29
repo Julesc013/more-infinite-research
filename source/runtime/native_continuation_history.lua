@@ -1357,9 +1357,12 @@ local function f100_f110_version_change(event)
   local active, change = active_mods(), event.mod_changes[MIR]
   if type(change) ~= "table" or type(change.old_version) ~= "string" or type(change.new_version) ~= "string"
       or change.new_version ~= active[MIR] or change.new_version ~= target.distribution_version then return nil end
-  local from = change.old_version:match("^5%.([01])%.100%d%d$")
-  local to = change.new_version:match("^5%.([01])%.110%d%d$")
-  if from == nil or to == nil or (from == "1" and to == "0") then return nil end
+  local from_minor, from_patch = change.old_version:match("^5%.([01])%.100(%d%d)$")
+  local to_minor, to_patch = change.new_version:match("^5%.([01])%.110(%d%d)$")
+  -- Edition digits increase during the game upgrade even if the MIR source
+  -- release goes backwards. Compare the source minor and patch separately.
+  if from_minor == nil or to_minor == nil or from_minor > to_minor
+      or (from_minor == to_minor and from_patch > to_patch) then return nil end
   return change, active
 end
 

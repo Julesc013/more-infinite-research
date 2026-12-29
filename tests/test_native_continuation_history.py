@@ -938,6 +938,7 @@ class NativeContinuationHistoryTests(unittest.TestCase):
           local function no_change() end
           held("5.0.10065","5.2.11000",true,no_change,changed_terms)
           held("5.1.10000","5.0.11065",true,no_change,changed_terms)
+          held("5.1.10002","5.1.11001",true,no_change,changed_terms)
           held("5.0.10065","5.1.11000",true,function() target.distribution_version="5.1.11001" end,changed_terms)
           held("5.0.10065","5.1.11000",true,function() target.id="f100" end,changed_terms)
           held("5.0.10065","5.1.11000",true,function()
