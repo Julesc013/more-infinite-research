@@ -62,7 +62,7 @@ Choose the matching Factorio edition, keep a protected copy of your save, and us
 
 | Factorio family | Availability | Important limit |
 | --- | --- | --- |
-| 0.18.47 | GitHub-only experimental package | Loading and crash testing remains unfinished; it is not a recommended upgrade path. |
+| 0.18.47 | GitHub-only experimental package | MIR 5.0.65 passed a Base-game load and crash smoke test. Save upgrades and gameplay remain unqualified. |
 | 0.6.4 through 0.12.35 | GitHub-only best-effort, finite data-only packages | No mod settings, runtime features, Library or save migrations; these builds have not been tested in-game for MIR 5. Packages for 0.6 through 0.8 must be extracted into the mods folder. |
 | 0.1.2 through 0.5.3 | No package | The required engine or prototype inputs are unavailable. |
 

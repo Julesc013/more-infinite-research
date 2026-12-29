@@ -8,7 +8,7 @@ import subprocess
 import sys
 import unittest
 
-from bootstrap_control_world import build_bootstrap_control_world
+from bootstrap_control_world import build_bootstrap_control_world, install_bootstrap_control_world
 from historical_sources import read_captured_source
 from mir_test_versions import alias_for
 from worker_storage_default_world import (
@@ -201,6 +201,17 @@ class WorkerStorageHistoryTests(unittest.TestCase):
               mod_changes={["more-infinite-research"]={old_version=old,new_version="5.0.21009"}}}
           end
           history=require("runtime.worker_robot_storage")
+          function external_worker(level, provider)
+            local family="worker-robots-storage"
+            local finite={}
+            for n=1,level-1 do finite[n]={name=family.."-"..n,max_level=n} end
+            local name=family.."-"..level
+            local route={technology=name,level=level,owned=false,finite=finite,
+              predecessor=finite[#finite] and finite[#finite].name}
+            local validated=require("research.native_continuation_routes").copy(
+              {[family]=route},{[family]=4})
+            return history.generic_external(validated[family],{[name]=provider or "foreign-infinite"})
+          end
         ''')
         self.lua.execute(MINIMAL_NATIVE_FACTS)
         self.lua.execute('game={forces={}};install_worker_recovery_facts()')
@@ -231,20 +242,17 @@ class WorkerStorageHistoryTests(unittest.TestCase):
     def test_generic_earlier_infinite_is_external_only_and_cold_loads_exactly(self):
         self.lua.execute(r'''
           local name="worker-robots-storage-3"
-          local external=history.generic_external({technology=name,level=3,predecessor="worker-robots-storage-2",
-            owned=false,finite={}}, {[name]="foreign-infinite"})
+          local external=external_worker(3)
           local plan=history.preflight(upgrade(nil),nil,nil,external)
           assert(plan.recovery and storage.mir_worker_storage_route==nil)
           history.apply(plan)
           local saved=storage.mir_worker_storage_route
           assert(saved.schema==2 and saved.kind=="route" and saved.current.kind=="external"
             and saved.current.technology==name and saved.current.level==3 and saved.current.provider=="foreign-infinite")
-          for i=1,2 do history.on_load(nil,external);assert(storage.mir_worker_storage_route==saved) end
+          for i=1,2 do history.on_load();assert(storage.mir_worker_storage_route==saved) end
           local repeat_plan=history.preflight(upgrade("5.0.21008"),nil,nil,external)
           assert(repeat_plan.recovery and repeat_plan.state==saved and storage.mir_worker_storage_route==saved)
-          local canonical=history.generic_external({technology="worker-robots-storage-4",level=4,
-            predecessor="worker-robots-storage-3",owned=false,finite={}},
-            {["worker-robots-storage-4"]="foreign-infinite"})
+          local canonical=external_worker(4)
           assert(canonical.level==4 and canonical.provider=="foreign-infinite")
           -- A generic prepared roster can include a force created by another
           -- mod. It has no authority when this family is externally owned.
@@ -253,9 +261,7 @@ class WorkerStorageHistoryTests(unittest.TestCase):
 
     def test_generic_external_cannot_replace_an_existing_worker_route(self):
         self.lua.execute(r'''
-          local name="worker-robots-storage-3"
-          local external=history.generic_external({technology=name,level=3,predecessor="worker-robots-storage-2",
-            owned=false,finite={}}, {[name]="foreign-infinite"})
+          local external=external_worker(3)
           local saved={schema=2,kind="route",current={kind="default"}}
           storage.mir_worker_storage_route=saved
           local writes=0
@@ -263,6 +269,31 @@ class WorkerStorageHistoryTests(unittest.TestCase):
           local ok,message=pcall(history.preflight,upgrade("5.0.21008"),nil,nil,external)
           assert(not ok and tostring(message):find("unprepared worker route changed",1,true))
           assert(writes==0 and storage.mir_worker_storage_route==saved)
+        ''')
+
+    def test_generic_external_preserves_explicit_and_legacy_prior_witnesses(self):
+        self.lua.execute(r'''
+          local earlier, later = external_worker(2), external_worker(4)
+          history.on_init(nil,earlier)
+          local saved=storage.mir_worker_storage_route
+          local event=upgrade("5.0.21064")
+          local ok,message=pcall(history.preflight,event,nil,nil,later)
+          assert(not ok and message:find("unprepared worker route changed",1,true))
+          assert(saved.current.level==2 and saved.current.technology==earlier.technology)
+          assert(storage.mir_worker_storage_route==saved)
+
+          -- The old representation has no evidence for either origin level.
+          local legacy={schema=2,kind="route",current={kind="external",provider="foreign-infinite"}}
+          storage.mir_worker_storage_route=legacy
+          for _, route in ipairs{earlier,later} do
+            local plan=history.preflight(event,nil,nil,route)
+            assert(plan.state==legacy)
+            history.apply(plan)
+            assert(storage.mir_worker_storage_route==legacy and legacy.current.level==nil)
+          end
+          local replaced=external_worker(4,"different-provider")
+          assert(not pcall(history.preflight,event,nil,nil,replaced))
+          assert(storage.mir_worker_storage_route==legacy)
         ''')
 
     def test_changed_endpoint_creator_ownership_and_removal_refuse_without_writes(self):
@@ -3480,6 +3511,416 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
             LuaRuntime, target=target, source_root=ROOT / "source"
         )
 
+    def external_four_world(self, target, *, add_pristine_force=False):
+        lua = self.world(target)
+        lua.execute(r'''
+          full_source(1, true)
+          if ... then
+            for offset, name in ipairs{"neutral", "empty"} do
+              local force = make_force(name, 4 + offset)
+              install_force(force)
+              game.forces[name] = force
+              history.on_force_created({force=force})
+              assert(history.default_owner_on_force_created({force=force}))
+            end
+            neutral = game.forces.neutral
+          end
+          original_frames = all_frames()
+          external_four = {technology=CANONICAL, level=4, provider="provider"}
+          script.active_mods.provider = "1.0"
+          creators[CANONICAL] = "provider"
+          local owner = prototypes.technology[ORDINARY]
+          owner.hidden, owner.enabled = true, false
+          prototypes.technology[CANONICAL].effects[1].modifier = 2
+          prototypes.technology[HEAD].effects[1].modifier = -2
+          for _, force in pairs(game.forces) do
+            if force.technologies[HEAD].level == 5 then
+              force.technologies[HEAD].enabled = true
+              force.technologies[CANONICAL].enabled = true
+            end
+          end
+          function remove_external_four()
+            script.active_mods.provider = nil
+            creators[CANONICAL] = "more-infinite-research"
+            owner.hidden, owner.enabled = false, true
+            prototypes.technology[CANONICAL].effects[1].modifier = 1
+            prototypes.technology[HEAD].effects[1].modifier = -1
+            return {mod_startup_settings_changed=false, mod_changes={provider={old_version="1.0"}}}
+          end
+          writes = 0
+        ''', add_pristine_force)
+        return lua
+
+    def test_external_four_holds_and_resumes_the_existing_native_owner(self):
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                self.external_four_world(target).execute(r'''
+                  local original_owner = storage[OWNER_KEY]
+                  local hold = history.default_owner_preflight(provider_event(), nil, false, nil, external_four)
+                  assert(hold.kind == "external-default-hold" and writes == 0)
+                  history.apply_external_default_hold(hold)
+                  assert(history.is_deferred() and history.force_events() and not history.needs_research_events())
+                  assert(same(original_frames, all_frames()) and storage[OWNER_KEY] == original_owner)
+                  assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                  local saved = storage.mir_worker_storage_deferred
+                  package.loaded["runtime.worker_robot_storage"] = nil
+                  history = require("runtime.worker_robot_storage")
+                  local old_game, old_prototypes = game, prototypes
+                  game = setmetatable({}, {__index=function() error("on_load game read") end})
+                  prototypes = setmetatable({}, {__index=function() error("on_load prototype read") end})
+                  history.on_load(); history.default_owner_on_load()
+                  game, prototypes = old_game, old_prototypes
+                  assert(history.is_deferred() and storage.mir_worker_storage_deferred == saved)
+                  local event = remove_external_four()
+                  writes = 0
+                  local resume = history.preflight_external_default_resume(event, nil, true)
+                  assert(resume and writes == 0)
+                  history.apply_external_default_resume(resume)
+                  assert(not history.is_deferred() and history.needs_research_events())
+                  assert(storage.mir_worker_storage_deferred == nil and same(original_frames, all_frames()))
+                  assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                  assert(not pcall(history.apply_external_default_resume, resume))
+                ''')
+
+    def external_four_control_world(self, target):
+        lua = self.external_four_world(target, add_pristine_force=True)
+        lua.execute(r'''
+          held_world = {game=game, prototypes=prototypes, storage=storage, active=script.active_mods, player=player,
+            target=require("platform.target"), config=require("runtime.configuration")}
+        ''')
+        install_bootstrap_control_world(lua, source_root=ROOT / "source")
+        lua.execute(r'''
+          install_modules(false, false, false, false)
+          function load_worker_control(provider)
+            install_runtime(nil, held_world.active)
+            game, prototypes, storage, player = held_world.game, held_world.prototypes, held_world.storage, held_world.player
+            package.loaded["platform.target"] = held_world.target
+            package.loaded["runtime.configuration"] = held_world.config
+            for _, module in ipairs{"control", "runtime.bootstrap", "runtime.worker_robot_storage"} do
+              package.loaded[module] = nil
+            end
+            local catalogue = require("runtime.catalogue")
+            catalogue.worker_storage_route = function() return nil end
+            catalogue.worker_default_split = function() return provider == nil end
+            catalogue.native_continuation_routes = function()
+              if not provider then return {}, {} end
+              return {["worker-robots-storage"]={technology=CANONICAL, level=4, owned=false, finite={
+                {name="worker-robots-storage-1", level=1, max_level=1, provider="base"},
+                {name="worker-robots-storage-2", level=2, max_level=2, provider="base"},
+                {name="worker-robots-storage-3", level=3, max_level=3, provider="base"},
+              }}}, {[CANONICAL]=provider}
+            end
+            script.on_configuration_changed = function(callback) handlers.configuration = callback end
+            script.on_event = function(id, callback) handlers.events[id] = callback end
+            require("control")
+          end
+        ''')
+        return lua
+
+    def test_external_four_return_after_force_reset_keeps_competing_rows_retired(self):
+        for target in ("f200", "f210"):
+            for case in ("paused", "normal-resume", "different-removal-version", "plain-hold", "public-work",
+                         "debit-work", "changed-returned-terms", "replacement-provider", "changed-active-provider-version"):
+                with self.subTest(target=target, case=case):
+                    self.external_four_control_world(target).execute(r'''
+                  local case = ...
+                  load_worker_control("provider")
+                  handlers.configuration(provider_event())
+                  local report = require("runtime.migration_report")
+                  local held = storage.mir_worker_storage_deferred
+                  assert(report.is_held("worker") and held and held.external_default,
+                    "provider configuration did not establish the authenticated hold")
+                  local owner = storage[OWNER_KEY]
+                  if case ~= "normal-resume" and case ~= "different-removal-version" then
+                    local live = all_frames()
+                    handlers.events[defines.events.on_force_reset]({force=neutral})
+                    assert(held.external_default == nil, "force reset did not revoke resume authority")
+                    assert(same(live, all_frames()), "neutral force reset changed the retained research")
+                  end
+                  if case == "plain-hold" then storage.mir_worker_storage_deferred = {schema=1, public=false} end
+                  local removal = remove_external_four()
+                  if case == "different-removal-version" then removal.mod_changes.provider.old_version = "0.9" end
+                  if case == "changed-returned-terms" then
+                    prototypes.technology[CANONICAL].research_unit_energy = 3600
+                    prototypes.technology[ORDINARY].research_unit_energy = 3600
+                  end
+                  local replacement
+                  if case == "replacement-provider" then
+                    replacement = "replacement-provider"
+                    removal.mod_changes[replacement] = {new_version="1.0"}
+                    script.active_mods[replacement] = "1.0"
+                  elseif case == "changed-active-provider-version" then
+                    replacement = "provider"
+                    removal.mod_changes[replacement] = {old_version="1.0", new_version="1.1"}
+                    script.active_mods[replacement] = "1.1"
+                  end
+                  if replacement then
+                    creators[CANONICAL] = replacement
+                    prototypes.technology[ORDINARY].hidden, prototypes.technology[ORDINARY].enabled = true, false
+                    prototypes.technology[CANONICAL].effects[1].modifier = 2
+                    prototypes.technology[HEAD].effects[1].modifier = -2
+                  end
+                  load_worker_control(replacement)
+                  handlers.load()
+                  local expected = all_frames()
+                  local active, parked = expected[player.index], expected[suspended.index]
+                  assert(active.current == ORDINARY and active.progress == .375 and active.bonus == 24
+                    and same(active.queue, {ORDINARY, OTHER}) and not active.source.enabled and not active.debit.enabled)
+                  assert(parked.current == OTHER and parked.progress == .42 and parked.owner.saved == .27
+                    and parked.bonus == 23 and same(parked.queue, {OTHER, ORDINARY}))
+                  -- Model the engine re-enabling the two paid competing rows before the callback.
+                  player.technologies[CANONICAL].enabled, player.technologies[HEAD].enabled = true, true
+                  if case == "public-work" then player.technologies[CANONICAL].saved_progress = .25 end
+                  if case == "debit-work" then player.technologies[HEAD].saved_progress = .25 end
+                  local reopened = all_frames()
+                  writes = 0
+                  handlers.configuration(removal)
+                  local pause_reclosed = case == "paused" or case == "different-removal-version"
+                  if pause_reclosed or case == "normal-resume" then
+                    assert(not player.technologies[CANONICAL].enabled and not player.technologies[HEAD].enabled,
+                      "provider removal reopened retired public worker research or its debit")
+                    assert(same(expected, all_frames()))
+                    assert(prototypes.technology[ORDINARY].hidden == false, "native return visibility was changed")
+                  else
+                    expected = reopened
+                    assert(writes == 0 and same(expected, all_frames()), "unproved pause changed native research")
+                  end
+                  assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                  if case == "normal-resume" then
+                    assert(not report.is_held("worker") and storage.mir_worker_storage_deferred == nil)
+                  else
+                    if pause_reclosed then assert(writes == 2, "authenticated pause did not write exactly two flags") end
+                    assert(report.is_held("worker") and storage[OWNER_KEY] == owner
+                      and storage.mir_worker_storage_deferred.external_default == nil)
+                  end
+                  load_worker_control(replacement)
+                  local previous_game, previous_prototypes = game, prototypes
+                  game = setmetatable({}, {__index=function() error("on_load game read") end})
+                  if case ~= "normal-resume" then
+                    prototypes = setmetatable({}, {__index=function() error("held on_load prototype read") end})
+                  end
+                  writes = 0
+                  handlers.load()
+                  game, prototypes = previous_game, previous_prototypes
+                  assert(writes == 0 and same(expected, all_frames()))
+                  assert(report.is_held("worker") == (case ~= "normal-resume"))
+                  if case == "paused" then
+                    local reset = handlers.events[defines.events.on_technology_effects_reset]
+                    assert(type(reset) == "function", "held default return lost the effects reset observer on load")
+                    player.technologies[CANONICAL].enabled, player.technologies[HEAD].enabled = true, true
+                    writes = 0
+                    reset({force=player})
+                    assert(writes == 2 and same(expected, all_frames()), "late effects reset reopened the retired pair")
+                    assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                  end
+                ''', case)
+
+    def test_external_four_effect_reset_through_bootstrap_preserves_the_paid_hold(self):
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                self.external_four_control_world(target).execute(r'''
+                  history.apply_external_default_hold(history.default_owner_preflight(provider_event(), nil, false, nil, external_four))
+                  load_worker_control("provider")
+                  local reset = defines.events.on_technology_effects_reset
+                  assert(handlers.events[reset] == nil, "worker reset was subscribed before saved state was loaded")
+                  local held = storage.mir_worker_storage_deferred
+                  local owner = storage[OWNER_KEY]
+                  local previous_game, previous_prototypes = game, prototypes
+                  game = setmetatable({}, {__index=function() error("on_load game read") end})
+                  prototypes = setmetatable({}, {__index=function() error("on_load prototype read") end})
+                  writes = 0
+                  handlers.load()
+                  assert(writes == 0 and storage.mir_worker_storage_deferred == held and storage[OWNER_KEY] == owner)
+                  game, prototypes = previous_game, previous_prototypes
+                  assert(type(handlers.events[reset]) == "function", "typed hold did not bind the effects reset")
+                  assert(handlers.events[defines.events.on_tick] == nil)
+
+                  -- This event exposes the two engine-reenabled flags. A
+                  -- different force can have the same state and is untouched.
+                  local expected = all_frames()
+                  assert(not expected[player.index].source.enabled and not expected[player.index].debit.enabled)
+                  uninvested.technologies[CANONICAL].enabled = true
+                  expected[uninvested.index].source.enabled = true
+                  player.technologies[CANONICAL].enabled, player.technologies[HEAD].enabled = true, true
+                  writes = 0
+                  handlers.events[reset]({force=player})
+                  assert(writes == 2 and same(expected, all_frames()))
+                  assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                  writes = 0
+                  handlers.events[reset]({force=player})
+                  assert(writes == 0 and same(expected, all_frames()))
+
+                  handlers.events[defines.events.on_force_reset]({force=neutral})
+                  assert(held.external_default == nil and type(handlers.events[reset]) == "function")
+                  player.technologies[CANONICAL].enabled, player.technologies[HEAD].enabled = true, true
+                  writes = 0
+                  handlers.events[reset]({force=player})
+                  assert(writes == 2 and same(expected, all_frames()))
+                ''')
+
+    def test_reset_or_recreated_empty_force_loses_only_its_pause_proof(self):
+        for target in ("f200", "f210"):
+            for case in ("reset", "reset-after-reset", "create-after-reset"):
+                with self.subTest(target=target, case=case):
+                    self.external_four_control_world(target).execute(r'''
+                  local case = ...
+                  load_worker_control("provider")
+                  handlers.configuration(provider_event())
+                  assert(storage.mir_worker_storage_deferred.external_default, "initial hold was not authenticated")
+                  if case ~= "reset" then
+                    handlers.events[defines.events.on_force_reset]({force=neutral})
+                    assert(storage.mir_worker_storage_deferred.external_default == nil)
+                    load_worker_control("provider")
+                    handlers.load()
+                  end
+
+                  local empty = game.forces.empty
+                  local original = frame(empty)
+                  assert(original.source.level == 4 and original.owner.level == 4 and original.debit.level == 4
+                    and not original.source.enabled and original.source.saved == 0 and #original.queue == 0)
+                  local event = defines.events.on_force_reset
+                  if case == "create-after-reset" then
+                    event = defines.events.on_force_created
+                    local recreated = make_force(empty.name, empty.index)
+                    install_force(recreated)
+                    game.forces.empty = recreated
+                    empty = recreated
+                  end
+                  empty.technologies[CANONICAL].enabled = true
+                  empty.technologies[ORDINARY].enabled = false
+                  local reopened = all_frames()
+                  writes = 0
+                  assert(type(handlers.events[event]) == "function", "held world lost its force boundary observer")
+                  handlers.events[event]({force=empty})
+                  local effects = defines.events.on_technology_effects_reset
+                  assert(type(handlers.events[effects]) == "function", "unchanged siblings lost the effects reset observer")
+                  handlers.events[effects]({force=empty})
+                  assert(writes == 0 and same(reopened, all_frames()), "new force frame reused its old pause proof")
+
+                  player.technologies[CANONICAL].enabled, player.technologies[HEAD].enabled = true, true
+                  writes = 0
+                  handlers.events[effects]({force=player})
+                  assert(writes == 2 and same(reopened, all_frames()), "unchanged paid sibling lost its pause proof")
+
+                  local removal = remove_external_four()
+                  load_worker_control()
+                  handlers.load()
+                  local returned = all_frames()
+                  player.technologies[CANONICAL].enabled, player.technologies[HEAD].enabled = true, true
+                  writes = 0
+                  handlers.configuration(removal)
+                  assert(writes == 2 and same(returned, all_frames()), "removal reused stale proof or lost unchanged proof")
+                  assert(require("runtime.migration_report").is_held("worker")
+                    and storage.mir_worker_storage_deferred.external_default == nil)
+                  assert(next(queue_writes) == nil and next(progress_writes) == nil)
+                ''', case)
+
+    def test_held_effects_reset_refuses_unproved_authority_or_competing_work(self):
+        for case in ("plain-hold", "provider", "provider-version", "force-name", "public-level", "public-price", "owner-terms",
+                     "debit-effect", "active-public", "parked-public", "queued-debit", "parked-debit", "private-work"):
+            with self.subTest(case=case):
+                lua = self.external_four_world("f210")
+                lua.globals().opponent = case
+                lua.execute(r'''
+                  history.apply_external_default_hold(history.default_owner_preflight(provider_event(), nil, false, nil, external_four))
+                  local hold = storage.mir_worker_storage_deferred
+                  local authority = hold.external_default
+                  local owner = storage[OWNER_KEY]
+                  local public, debit = player.technologies[CANONICAL], player.technologies[HEAD]
+                  public.enabled, debit.enabled = true, true
+                  if opponent == "plain-hold" then
+                    hold = {schema=1, public=false}
+                    storage.mir_worker_storage_deferred = hold
+                  end
+                  if opponent == "provider" then external_four.provider = "other-provider" end
+                  if opponent == "provider-version" then script.active_mods.provider = "1.1" end
+                  if opponent == "force-name" then authority.forces[player.index].name = "previous" end
+                  if opponent == "public-level" then public.level = 6 end
+                  if opponent == "public-price" then public.prototype.research_unit_count_formula = "125*2^(L-4)" end
+                  if opponent == "owner-terms" then prototypes.technology[ORDINARY].research_unit_energy = 17 end
+                  if opponent == "debit-effect" then prototypes.technology[HEAD].effects[1].modifier = -3 end
+                  if opponent == "active-public" then
+                    player.research_queue = {CANONICAL, OTHER}
+                    player.research_progress = .36
+                    assert(player.current_research == public)
+                  end
+                  if opponent == "parked-public" then public.saved_progress = .27 end
+                  if opponent == "queued-debit" then
+                    player.research_queue = {ORDINARY, HEAD, OTHER}
+                    assert(player.research_queue[2] == debit)
+                  end
+                  if opponent == "parked-debit" then debit.saved_progress = .18 end
+                  if opponent == "private-work" then player.technologies[ID].saved_progress = .19 end
+                  local before = all_frames()
+                  local recorded = copy(hold)
+                  writes = 0
+                  queue_writes, progress_writes = {}, {}
+                  history.reconcile_external_default_effects_reset({force=player}, external_four)
+                  assert(writes == 0 and next(queue_writes) == nil and next(progress_writes) == nil)
+                  assert(same(before, all_frames()) and same(recorded, hold) and storage[OWNER_KEY] == owner)
+                  assert(public.enabled and debit.enabled)
+                ''')
+
+    def test_effects_reset_leaves_a_fresh_generic_owner_in_control(self):
+        for target in ("f200", "f210"):
+            with self.subTest(target=target):
+                self.world(target).execute(r'''
+                  script.active_mods.provider = "1.0"
+                  creators[CANONICAL] = "provider"
+                  local external = {technology=CANONICAL, level=4, provider="provider"}
+                  history.on_init(nil, external)
+                  player.research_queue = {CANONICAL, OTHER}
+                  player.research_progress = .36
+                  assert(player.current_research == player.technologies[CANONICAL])
+                  assert(storage[OWNER_KEY] == nil and storage.mir_worker_storage_deferred == nil)
+                  local before = all_frames()
+                  writes = 0
+                  assert(not history.needs_external_default_effects_reset(external))
+                  history.reconcile_external_default_effects_reset({force=player}, external)
+                  assert(writes == 0 and same(before, all_frames()))
+                ''')
+
+    def test_external_four_refuses_unproved_addition_or_return(self):
+        for case in ("updated-provider", "foreign-work", "changed-terms", "legacy-hold",
+                     "wrong-version", "new-force", "changed-force", "force-reset", "foreign-earned", "invalidated-plan"):
+            with self.subTest(case=case):
+                lua = self.external_four_world("f210")
+                lua.globals().opponent = case
+                lua.execute(r'''
+                  local event = provider_event()
+                  if opponent == "updated-provider" then event.mod_changes.provider.old_version = "0.9" end
+                  if opponent == "foreign-work" then player.technologies[CANONICAL].saved_progress = .2 end
+                  if opponent == "changed-terms" then prototypes.technology[ORDINARY].research_unit_energy = 17 end
+                  local before = all_frames()
+                  writes = 0
+                  local ok, hold = pcall(history.default_owner_preflight, event, nil, false, nil, external_four)
+                  if opponent == "updated-provider" or opponent == "foreign-work" or opponent == "changed-terms" then
+                    assert(not ok and writes == 0 and storage.mir_worker_storage_deferred == nil)
+                    assert(same(before, all_frames()))
+                    return
+                  end
+                  assert(ok and hold.kind == "external-default-hold")
+                  history.apply_external_default_hold(hold)
+                  if opponent == "legacy-hold" then storage.mir_worker_storage_deferred = {schema=1, public=false} end
+                  if opponent == "force-reset" then history.on_force_reset({force=detached}) end
+                  if opponent == "foreign-earned" then player.technologies[CANONICAL].level = 6 end
+                  local removal = remove_external_four()
+                  if opponent == "wrong-version" then removal.mod_changes.provider.old_version = "0.9" end
+                  if opponent == "changed-force" then storage.mir_worker_storage_deferred.external_default.forces[1].name = "previous" end
+                  local new_forces = opponent == "new-force" and {[7]="other"} or nil
+                  before = all_frames()
+                  writes = 0
+                  local valid, plan = pcall(history.preflight_external_default_resume, removal, nil, true, nil, new_forces)
+                  if opponent == "invalidated-plan" then
+                    assert(valid and plan)
+                    history.invalidate_external_default_resume()
+                    valid, plan = pcall(history.apply_external_default_resume, plan)
+                    assert(not valid)
+                  end
+                  assert(not (valid and plan) and writes == 0 and same(before, all_frames()))
+                  assert(history.is_deferred() and storage.mir_worker_storage_deferred ~= nil)
+                ''')
+
     def test_published517_provider_handover_waits_for_old_work_then_retires_the_legacy_schema(self):
         lua=self.world("f200")
         lua.execute(r'''
@@ -5249,7 +5690,8 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
         cases = ("matching", "same-version wrong price", "missing active work", "changed queue",
                  "planned conquest bonus", "different conquest bonus", "missing conquest plan",
                  "preparation mod", "uncapped preparation", "missing preparation", "changed preparation selection",
-                 "later checkpoint row", "later preparation row", "later checkpoint pause")
+                 "later checkpoint row", "later preparation row", "later checkpoint pause", "unexpected external owner",
+                 "unexpected external preparation")
         for case in cases:
             with self.subTest(case=case):
                 lua = self.published472_se_world()
@@ -5332,11 +5774,26 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   local before = all_frames()
                   local stored = storage[checkpoint.key]
                   writes = 0
+                  local unexpected_external = checkpoint_case:match("^unexpected external") ~= nil
+                  if unexpected_external then
+                    local outcome = require("runtime.migration_outcome")
+                    local external = {technology=CANONICAL,level=4,provider="foreign-infinite"}
+                    local held = outcome.read(history.default_owner_preflight,
+                      older_event("4.7.20002"),nil,false,nil,external)
+                    assert(outcome.is_deferred(held) and held.message:find("engine checkpoint requires the ordinary worker owner",1,true),
+                      "a generic owner bypassed the paid engine checkpoint")
+                    assert(writes == 0 and same(before,all_frames()) and storage[checkpoint.key] == stored)
+                    assert(storage.mir_worker_storage_route == nil and storage[OWNER_KEY] == nil)
+                    assert(reads == 0, "conflicting owner opened the preparation helper")
+                    -- Replaying the original held checkpoint and admitted
+                    -- destination below must still spend it exactly once.
+                  end
                   local ok,plan = pcall(history.default_owner_preflight,older_event("4.7.20002"),nil,true,planned)
                   assert(writes == 0 and same(before,all_frames()) and storage[checkpoint.key] == stored)
                   local changed_during_apply = checkpoint_case:sub(1,6) == "later "
                   if checkpoint_case ~= "matching" and checkpoint_case ~= "planned conquest bonus"
                       and checkpoint_case ~= "preparation mod" and checkpoint_case ~= "uncapped preparation"
+                      and not unexpected_external
                       and not changed_during_apply then
                     local reason = checkpoint_case == "same-version wrong price" and "work contract differs"
                       or check_conquest and "worker cargo changed"
@@ -5547,6 +6004,63 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                   end
                   assert(ok,plan)
                   assert(plan.record.producer.kind=="published473-prepared-space-age")
+                  local continuation,adoption
+                  if checkpoint_case=="paid" or checkpoint_case=="next engine patch" then
+                    continuation=require("runtime.native_continuation_history")
+                    continuation.set_established_worker_bridge(function(observed)
+                      assert(observed==event)
+                      return "published473-f210"
+                    end)
+                    local function research_speed(level, maximum)
+                      local id="research-speed-"..level
+                      prototypes.technology[id]={name=id,level=level,max_level=maximum,
+                        research_unit_count=500,research_unit_energy=1800,
+                        research_unit_ingredients={{name="automation-science-pack",amount=1}},
+                        effects={{type="laboratory-speed",modifier=.1}},prerequisites={}}
+                      return prototypes.technology[id]
+                    end
+                    research_speed(6,6)
+                    research_speed(7,4294967295).prerequisites={{name="research-speed-6"}}
+                    local routes={["research-speed"]={technology="research-speed-7",level=7,owned=true,
+                      predecessor="research-speed-6",finite={{name="research-speed-6",max_level=6}}}}
+                    local creators={["research-speed-6"]="base",["research-speed-7"]=mir}
+                    local deferred=continuation.preflight(event,routes,creators,true)
+                    assert(deferred.kind=="deferred-worker-bridge" and deferred.bridge=="published473-f210")
+                    local function reject(mutator, bridge)
+                      local opponent={kind=plan.kind,from_preparation_mod=plan.from_preparation_mod,
+                        checkpoint=copy(plan.checkpoint),record={producer=copy(plan.record.producer)}}
+                      mutator(opponent)
+                      local accepted,reason=pcall(continuation.authorize_deferred,bridge or deferred,opponent,true)
+                      assert(not accepted and tostring(reason):find("published 4.7 worker bridge",1,true),tostring(reason))
+                      assert(writes==0 and same(before,all_frames()) and next(storage)==nil)
+                    end
+                    reject(function(opponent) opponent.record.producer.kind="f110-prepared-default" end)
+                    reject(function(opponent) opponent.kind="published517-se-paid-bridge" end)
+                    reject(function(opponent) opponent.checkpoint=nil end)
+                    reject(function(opponent) opponent.from_preparation_mod=false end)
+                    reject(function(opponent) opponent.checkpoint.purpose="addon-change" end)
+                    reject(function(opponent) opponent.checkpoint.mir="4.7.20003" end)
+                    reject(function(opponent) opponent.record.producer.old_version="4.7.20003" end)
+                    reject(function(opponent) opponent.record.producer.new_version="5.0.21059" end)
+                    local foreign=copy(deferred)
+                    foreign.bridge="published473-f200"
+                    reject(function() end,foreign)
+                    local provider="external-worker-provider"
+                    local foreign_event=copy(event)
+                    foreign_event.mod_changes[provider]={new_version="1.0"}
+                    script.active_mods[provider]="1.0"
+                    local external=history.generic_external({technology=CANONICAL,owned=false,level=4,
+                      finite={{name="worker-robots-storage-1",max_level=1},{name="worker-robots-storage-2",max_level=2},
+                        {name="worker-robots-storage-3",max_level=3}}},{[CANONICAL]=provider})
+                    local outcome=require("runtime.migration_outcome")
+                    local held=outcome.read(history.default_owner_preflight,foreign_event,nil,true,nil,external)
+                    assert(outcome.is_deferred(held)
+                      and held.message:find("worker engine checkpoint requires the ordinary worker owner",1,true))
+                    assert(writes==0 and same(before,all_frames()) and next(storage)==nil)
+                    script.active_mods[provider]=nil
+                    adoption=continuation.authorize_deferred(deferred,plan,true)
+                    assert(adoption.kind=="adopt" and writes==0 and same(before,all_frames()) and next(storage)==nil)
+                  end
                   if checkpoint_case=="later force mutation" then
                     after_first_level_write(player.technologies[ORDINARY],function()
                       saved.forces[detached.index].saved_progress=.71
@@ -5557,6 +6071,13 @@ class WorkerOlderDefaultAdmissionTests(unittest.TestCase):
                     return
                   end
                   assert(history.default_owner_apply(plan))
+                  if adoption then
+                    assert(storage[continuation.key]==nil)
+                    continuation.apply(adoption)
+                    local recorded=storage[continuation.key]
+                    assert(recorded.kind=="current" and recorded.snapshot.routes["research-speed"].level==7)
+                    assert(recorded.historical_unknown==nil and recorded.retained_history==nil)
+                  end
                   for _,force in pairs(game.forces) do
                     local after,old=frame(force),before[force.index]
                     local expected_queue={}

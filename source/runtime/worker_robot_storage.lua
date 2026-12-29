@@ -44,18 +44,35 @@ local function provider(value)
   return type(value) == "string" and value ~= "" and value ~= MIR
 end
 
--- The generic continuation transport has already checked the data-stage
--- interval against live prototype custody. It is not a worker finite route:
--- an earlier infinite owns the family, and grants MIR no debit, handover or
--- legacy authority.
+local function admission_field(value)
+  if type(value) == "string" and #value <= 128 and value:match("^[%w_.%-]+$") then return value end
+  return "unobserved"
+end
+
+-- The transport has verified the entire interval against live prototypes.
+-- An external infinite beginning by level 4 grants MIR no debit or transfer.
+-- A finite interval reaching level 4 uses the dedicated worker route.
 function M.generic_external(route, creators)
   if route == nil then return nil end
-  if type(route) ~= "table" or route.owned ~= false or not integer(route.level)
-      or route.technology ~= PREFIX .. route.level or type(route.finite) ~= "table"
-      or #route.finite ~= 0 or type(creators) ~= "table" or not provider(creators[route.technology]) then
-    refuse("invalid generic external worker continuation")
+  local observed = type(route) == "table" and route or {}
+  local technology, level = observed.technology, observed.level
+  local creator = type(creators) == "table" and type(technology) == "string" and creators[technology] or nil
+  local reason
+  if type(route) ~= "table" or observed.owned ~= false or not integer(level)
+      or technology ~= PREFIX .. level or type(observed.finite) ~= "table" then
+    reason = "invalid external route identity or interval"
+  elseif level > 4 then
+    reason = "the chain has a finite level 4 and requires its dedicated route"
+  elseif not provider(creator) then
+    reason = "the creator is unavailable or belongs to MIR"
   end
-  return {technology=route.technology, level=route.level, provider=creators[route.technology]}
+  if reason then
+    error("MIR worker storage control: invalid generic external continuation (" .. reason .. ")"
+      .. " [MIR-WORKER-ADMISSION technology=" .. admission_field(technology)
+      .. " level=" .. (integer(level) and tostring(level) or "unobserved")
+      .. " creator=" .. admission_field(creator) .. "]", 2)
+  end
+  return {technology=technology, level=level, provider=creator}
 end
 
 local function checked(value, saved)
@@ -743,7 +760,12 @@ end
 function M.plan_prepared(plan) return plan and plan.recovery and plan.state and plan.state.kind == "prepared" or false end
 function M.needs_research_events() return pending or default_head_pending end
 function M.force_events()
-  if deferred then return public_baseline end
+  if deferred then
+    local saved = storage[DEFERRED_KEY]
+    return public_baseline or type(saved) == "table" and getmetatable(saved) == nil
+      and saved.schema == 1 and saved.public == false
+      and (saved.external_default ~= nil or saved.external_default_pause ~= nil)
+  end
   if not native_prototype(recovery.id) then recover_error("MIR preservation prototype is missing from this package") end
   return true -- New/reset native forces must receive the empty disabled holder.
 end
@@ -3345,6 +3367,278 @@ do
   end
 end
 
+do
+  local resume_plans = setmetatable({}, {__mode="k"})
+
+  local function external_default_origin()
+    local owned, state = owner_record(), checked_state()
+    if not owned or owned.schema ~= 3 or owned.kind ~= "full-default" or owned.settings == nil
+        or not same_worker_configuration(owned.settings, relevant_worker_configuration())
+        or state and (state.schema ~= 2 or state.kind ~= "route" or state.current.kind ~= "default")
+        or storage[engine_checkpoint.key] ~= nil or storage[REMOVAL_KEY] ~= nil then
+      recover_error("external level four has no matching ordinary worker history")
+    end
+    return owned
+  end
+
+  local function external_default_change(event, owned, name, removed_version)
+    local active = script.active_mods
+    if type(event) ~= "table" or type(event.mod_changes) ~= "table"
+        or event.mod_startup_settings_changed ~= false or active[MIR] ~= target.distribution_version then return end
+    local change, mir = event.mod_changes[name], event.mod_changes[MIR]
+    if type(change) ~= "table" then return end
+    if removed_version ~= nil then
+      if change.old_version ~= removed_version or change.new_version ~= nil or active[name] ~= nil then return end
+    elseif change.old_version ~= nil or type(change.new_version) ~= "string" or change.new_version ~= active[name] then
+      return
+    end
+    if mir ~= nil then
+      local edition, previous = producer_history.decode_version(type(mir) == "table" and mir.old_version)
+      local _, origin = producer_history.decode_version(owned.producer.new_version)
+      local _, current = producer_history.decode_version(active[MIR])
+      if edition ~= target.id or not previous or not origin or not current
+          or previous < origin or previous > current or mir.new_version ~= active[MIR] then return end
+    end
+    for mod, delta in pairs(event.mod_changes) do
+      if mod ~= name and mod ~= MIR and (type(delta) ~= "table" or type(delta.old_version) ~= "string"
+          or delta.old_version ~= delta.new_version or delta.new_version ~= active[mod]) then return end
+    end
+    return removed_version or change.new_version
+  end
+
+  local function external_default_prototypes(external, owned)
+    local public, owner = native_prototype(recovery.canonical), native_prototype(recovery.ordinary_default_id)
+    if not public or public.level ~= 4 or public.max_level ~= 4294967295 or creator(recovery.canonical) ~= external.provider
+        or not owner or creator(recovery.ordinary_default_id) ~= MIR or owner.hidden ~= true or owner.enabled ~= false
+        or owner.visible_when_disabled ~= false then
+      recover_error("external level four does not retain the ordinary worker contract")
+    end
+    local owner_ok, terms = pcall(recovery.fingerprint, owner)
+    local public_ok, public_terms = pcall(recovery.fingerprint, public)
+    if not owner_ok or not recovery.same_terms(terms, owned.contract) or not public_ok then
+      recover_error("external level four does not retain verifiable worker research terms")
+    end
+    head_gate_contract({effects=public.effects, research_unit_ingredients=owner.research_unit_ingredients})
+    return public_terms
+  end
+
+  function M.preflight_external_default_hold(event, external)
+    if external.technology ~= recovery.canonical or storage[DEFERRED_KEY] ~= nil then return end
+    local owned = external_default_origin()
+    local version = external_default_change(event, owned, external.provider)
+    if not version then return end
+    local contract = external_default_prototypes(external, owned)
+    empty_private()
+    local items, recorded = {}, {}
+    for _, force in ipairs(forces()) do
+      local prior = owned.forces[force.index]
+      local worker = snapshot(force, recovery.ordinary_default_id)
+      local source = snapshot(force, recovery.canonical, worker)
+      local gate = gate_frame(force, worker, true)
+      if not prior or not full_pair(source, worker, gate, prior.retired_flags.disabled_by_mir) then
+        recover_error("external level four changed the ordinary worker pair")
+      end
+      recorded[force.index] = {name=force.name, level=source.next_level}
+      items[#items+1] = {force=force, worker=worker, source=source, gate=gate, gate_enabled=gate.enabled,
+        bonus=native_bonus(force)}
+    end
+    for index in pairs(owned.forces) do
+      if not recorded[index] then recover_error("external level four changed the ordinary worker force roster") end
+    end
+    return {kind="external-default-hold", event=event, external=external, owned=owned, items=items,
+      record={provider=external.provider, version=version, contract=contract, forces=recorded}}
+  end
+
+  function M.apply_external_default_hold(plan)
+    local fresh = M.preflight_external_default_hold(plan.event, plan.external)
+    if not fresh or fresh.owned ~= plan.owned or not equal_plain(fresh.record, plan.record) then
+      recover_error("ordinary worker hold changed after preflight")
+    end
+    for index, item in ipairs(fresh.items) do
+      local previous = plan.items[index]
+      if previous.force ~= item.force or previous.gate_enabled ~= item.gate_enabled or previous.bonus ~= item.bonus
+          or not equal_plain(frame_values(previous.worker), frame_values(item.worker))
+          or not equal_plain(technology_values(previous.source), technology_values(item.source)) then
+        recover_error("ordinary worker hold changed after preflight")
+      end
+    end
+    for _, item in ipairs(fresh.items) do
+      if item.source.enabled then item.source.technology.enabled = false end
+      if item.gate_enabled then item.gate.enabled = false end
+      local worker = snapshot(item.force, recovery.ordinary_default_id)
+      local source = snapshot(item.force, recovery.canonical, worker)
+      local gate = gate_frame(item.force, worker)
+      if not equal_plain(frame_values(item.worker), frame_values(worker))
+          or not full_pair(source, worker, gate) or native_bonus(item.force) ~= item.bonus then
+        recover_error("ordinary worker hold changed native research")
+      end
+    end
+    M.defer_configuration(nil)
+    storage[DEFERRED_KEY].external_default = fresh.record
+  end
+
+  local function external_default_hold()
+    local held = storage[DEFERRED_KEY]
+    if type(held) == "table" and getmetatable(held) == nil and held.schema == 1 and held.public == false then
+      return held.external_default, held
+    end
+  end
+
+  local function external_default_pause_record(external, ordinary_default)
+    if not deferred then return end
+    local authority, held = external_default_hold()
+    local record = authority or held and held.external_default_pause
+    if type(record) ~= "table" or getmetatable(record) ~= nil or not provider(record.provider)
+        or type(record.version) ~= "string" or type(record.forces) ~= "table" or getmetatable(record.forces) ~= nil
+        or script.active_mods[MIR] ~= target.distribution_version then return end
+    local active_version = script.active_mods[record.provider]
+    if external then
+      if external.level == 4 and external.technology == recovery.canonical
+          and external.provider == record.provider and active_version == record.version then return record end
+    elseif authority == nil and ordinary_default and active_version == nil then
+      return record
+    end
+  end
+
+  function M.needs_external_default_effects_reset(external, ordinary_default)
+    return external_default_pause_record(external, ordinary_default) ~= nil
+  end
+
+  local function external_default_pause_origin(record, external)
+    fields(record, {provider=true, version=true, contract=true, forces=true})
+    local owned = external_default_origin()
+    if external then
+      if not recovery.same_terms(external_default_prototypes(external, owned), record.contract) then return end
+    else
+      local _, _, terms = default_prototypes()
+      if not recovery.same_terms(terms, owned.contract) then return end
+    end
+    return owned
+  end
+
+  local function external_default_pause_frame(force, record, external, owned)
+    local technologies = force.technologies
+    if not technologies then return end
+    local public, debit = technologies[recovery.canonical], technologies[recovery.head_id]
+    if not (public and public.enabled or debit and debit.enabled) then return end
+    local prior = record.forces[force.index]
+    if type(prior) ~= "table" then return end
+    fields(prior, {name=true, level=true})
+    if prior.name ~= force.name then return end
+    owned = owned or external_default_pause_origin(record, external)
+    local owned_force = owned and owned.forces[force.index]
+    if not owned_force then return end
+    local worker = snapshot(force, recovery.ordinary_default_id)
+    local source = snapshot(force, recovery.canonical, worker)
+    local gate = gate_frame(force, worker, true)
+    if source.next_level ~= prior.level or not full_pair(source, worker, gate, owned_force.retired_flags.disabled_by_mir) then return end
+    local preserved = observe_worker(force, recovery.id, worker)
+    if creator(recovery.id) ~= MIR or not pristine_default_frame(preserved, recovery.id) or preserved.visible then return end
+    return {worker=worker, source=source, gate=gate, paid=gate_paid(gate), bonus=native_bonus(force)}
+  end
+
+  local function restore_external_default_pause(force, record, external, owned)
+    local frame = migration_outcome.read(external_default_pause_frame, force, record, external, owned)
+    if not frame or migration_outcome.is_deferred(frame) then return end
+
+    -- Factorio can re-enable competing rows at a configuration boundary or
+    -- effects reset. The ordinary holder retains the native work.
+    local expected = technology_values(frame.source)
+    expected.enabled = false
+    local previous = default_mutating_force
+    default_mutating_force = force.index
+    local ok, message = pcall(function()
+      if frame.source.enabled then frame.source.technology.enabled = false end
+      if frame.gate.enabled then frame.gate.enabled = false end
+    end)
+    default_mutating_force = previous
+    if not ok then error(message, 0) end
+
+    local worker = snapshot(force, recovery.ordinary_default_id)
+    local public = snapshot(force, recovery.canonical, worker)
+    if not equal_plain(frame_values(frame.worker), frame_values(worker))
+        or not equal_plain(expected, technology_values(public)) or gate_paid(gate_frame(force, worker)) ~= frame.paid
+        or native_bonus(force) ~= frame.bonus then
+      recover_error("restoring ordinary worker pause changed native research")
+    end
+  end
+
+  function M.reconcile_external_default_pause(external, ordinary_default)
+    local record = external_default_pause_record(external, ordinary_default)
+    if not record then return end
+    local owned = migration_outcome.read(external_default_pause_origin, record, external)
+    if not owned or migration_outcome.is_deferred(owned) then return end
+    for _, force in ipairs(forces()) do restore_external_default_pause(force, record, external, owned) end
+  end
+
+  function M.reconcile_external_default_effects_reset(event, external, ordinary_default)
+    local force = event and event.force
+    if not force or force.valid == false or not integer(force.index) or M.default_owner_mutating(event) then return end
+    local record = external_default_pause_record(external, ordinary_default)
+    if not record then return end
+    restore_external_default_pause(force, record, external)
+  end
+
+  function M.preflight_external_default_resume(event, route, split_current, external, new_forces)
+    local record, held = external_default_hold()
+    if type(record) ~= "table" or route ~= nil or split_current ~= true or external ~= nil
+        or has_configuration_new_forces(new_forces) then return end
+    fields(record, {provider=true, version=true, contract=true, forces=true})
+    if not provider(record.provider) or type(record.version) ~= "string" or type(record.forces) ~= "table" then return end
+    local owned = external_default_origin()
+    if not external_default_change(event, owned, record.provider, record.version) then return end
+    local plan = M.plan_default_owner_transfer(event, nil, false, {configuration=true})
+    for _, item in ipairs(plan.items) do
+      local prior = record.forces[item.force.index]
+      if type(prior) ~= "table" or prior.name ~= item.force.name or prior.level ~= item.source.next_level
+          or item.action ~= "validate" and item.action ~= "settle-flags" then
+        recover_error("returning ordinary worker pair differs from its recorded hold")
+      end
+    end
+    for index in pairs(record.forces) do
+      if not owned.forces[index] then recover_error("returning ordinary worker force roster changed") end
+    end
+    resume_plans[plan] = {hold=held, record=record, snapshot=clone(record)}
+    return plan
+  end
+
+  function M.apply_external_default_resume(plan)
+    local authority = resume_plans[plan]
+    if not authority or authority.hold ~= storage[DEFERRED_KEY] or authority.hold.external_default ~= authority.record
+        or not equal_plain(authority.snapshot, authority.record) then recover_error("stale ordinary worker hold release") end
+    local current = M.preflight_external_default_resume(plan.event, nil, true)
+    if not current or current.prior_owner ~= plan.prior_owner then recover_error("stale ordinary worker hold release") end
+    for index, item in ipairs(current.items) do
+      local prior = plan.items[index]
+      if not prior or prior.force ~= item.force or prior.action ~= item.action or prior.bonus ~= item.bonus
+          or prior.gate_enabled ~= item.gate_enabled or not equal_plain(frame_values(prior.source), frame_values(item.source))
+          or not equal_plain(technology_values(prior.destination), technology_values(item.destination)) then
+        recover_error("ordinary worker return changed after preflight")
+      end
+    end
+    M.apply_default_owner_transfer(plan)
+    storage[DEFERRED_KEY] = nil
+    deferred, route_deferred, public_baseline = false, false, false
+    reconnect(checked_state())
+  end
+
+  function M.invalidate_external_default_resume(retired_force_index)
+    local record, held = external_default_hold()
+    if not held then return end
+    if record ~= nil then
+      -- Keep the proof for disablement after losing authority to resume.
+      held.external_default_pause = record
+      held.external_default = nil
+    end
+    local pause = held.external_default_pause
+    if integer(retired_force_index) and type(pause) == "table" and getmetatable(pause) == nil
+        and type(pause.forces) == "table" and getmetatable(pause.forces) == nil then
+      pause.forces[retired_force_index] = nil
+      if next(pause.forces) == nil then held.external_default_pause = nil end
+    end
+  end
+end
+
 function M.is_deferred() return deferred end
 
 function M.default_owner_on_init(route, split_current, external)
@@ -3374,11 +3668,18 @@ function M.default_owner_preflight(event, route, split_current, planned_bonus, e
   if storage[DEFERRED_KEY] ~= nil then recover_error("historical worker ownership remains unresolved") end
   local owned = owner_record()
   local has_new_forces = has_configuration_new_forces(configuration_new_forces)
+  local engine_saved = storage[engine_checkpoint.key]
   if external ~= nil then
-    if owned ~= nil then recover_error("generic external worker continuation cannot replace the native default owner") end
+    if owned ~= nil then
+      local hold = not has_new_forces and M.preflight_external_default_hold(event, external)
+      if hold then return hold end
+      recover_error("generic external worker continuation cannot replace the native default owner")
+    end
+    if engine_saved ~= nil or engine_checkpoint.legacy_preparation_requested(event, target) then
+      recover_error("worker engine checkpoint requires the ordinary worker owner")
+    end
     return nil
   end
-  local engine_saved = storage[engine_checkpoint.key]
   local prepared = not engine_saved and engine_checkpoint.read_legacy_preparation(event, target)
   if has_new_forces and (engine_saved or prepared) then
     recover_error("configuration-created default force roster has no worker checkpoint authority")
@@ -4251,7 +4552,11 @@ end
 function M.on_force_created(event)
   local force = event and event.force
   if not force then return end
-  if deferred then M.reconcile_deferred_force(force); return end
+  if deferred then
+    M.invalidate_external_default_resume(force.index)
+    M.reconcile_deferred_force(force)
+    return
+  end
   private_contract()
   local state = checked_state()
   local technology = force.technologies and force.technologies[recovery.id]
@@ -4272,7 +4577,10 @@ function M.on_force_reset(event)
 end
 
 function M.on_forces_merged(event)
-  if deferred then return end
+  if deferred then
+    M.invalidate_external_default_resume(event and event.source_index)
+    return
+  end
   local state = checked_state()
   local destination = event and event.destination
   if not state or state.schema ~= 2 or state.kind ~= "prepared" or not destination then return end

@@ -1308,7 +1308,9 @@ function M.continuations(active_mods, raw, external_continuations, worker_storag
     end
   end
   local policy = raw ~= nil and require("compatibility.native_continuations")
-  local inventory = policy and policy.collect(participating, raw)
+  local allow_padded_braking = (target.id == "f200" or target.id == "f210")
+    and not M.has_electronic_locomotives(active_mods)
+  local inventory = policy and policy.collect(participating, raw, allow_padded_braking)
   local evaluate = helpers and helpers.evaluate_expression
   local retained = {}
   for _, row in ipairs(participating) do
