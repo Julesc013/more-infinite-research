@@ -211,7 +211,7 @@ class AngelF210CatalogueTests(unittest.TestCase):
         del missing["recipe"]["angels-plate-aluminium"]
         ok, message = self._preflight(_lua_value(self.lua, missing), "base")
         self.assertFalse(ok)
-        self.assertIn("angels-plate-aluminium changed", str(message))
+        self.assertIn("profile=base recipe=angels-plate-aluminium: recipe missing", str(message))
         invalid_owner = {"recipe": copy.deepcopy(base["recipes"]), "technology": copy.deepcopy(base["technologies"])}
         invalid_owner["technology"]["angels-aluminium-casting-2"]["unit"]["ingredients"][2][1] = "wrong-pack"
         ok, message = self._preflight(_lua_value(self.lua, invalid_owner), "base")
@@ -221,7 +221,8 @@ class AngelF210CatalogueTests(unittest.TestCase):
         wrong_output["recipe"]["angels-plate-aluminium"]["results"][0]["amount"] = 5
         ok, message = self._preflight(_lua_value(self.lua, wrong_output), "base")
         self.assertFalse(ok)
-        self.assertIn("angels-plate-aluminium changed", str(message))
+        self.assertIn("profile=base recipe=angels-plate-aluminium: results do not include item angels-plate-aluminium (amount 4)",
+                      str(message))
         space = self.facts["captures"]["space_age"]["upstream"]
         wrong_native = {"recipe": copy.deepcopy(space["recipes"]), "technology": copy.deepcopy(space["technologies"])}
         wrong_native["technology"]["steel-plate-productivity"]["unit"]["count_formula"] = "wrong"
