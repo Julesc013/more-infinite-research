@@ -87,9 +87,17 @@ function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MI
   $sameActor=$anchor -is [Collections.IDictionary] -and $anchor['same_actor'] -eq $true
   if($sameActor){
     $sourceVersion='5.0.'+$row.ccc+'59';$successorVersion='5.0.'+$row.ccc+'60'
-    $mirVersion=if($successor){$successorVersion}else{$sourceVersion}
     $fixtureName='mir-fixture-mir5-stable-anchor-upgrade';$fixtureVersion=[string]$anchor['fixture_version']
     $projection=$target+'-5960'
+    if($target -ceq 'f100' -and [string]$anchor['origin_mir'] -ceq '5.0.10065' -and
+        [string]$anchor['successor_mir'] -ceq '5.0.10066'){
+      $sourceVersion='5.0.10065';$successorVersion='5.0.10066';$projection='f100-6566'
+      $row.engine_sha='99F1CE207A04296EF7D797E4A98AA98DDE4F02EE653C9DF736AC33A676FD4F70'
+      $row.source_sha='2C2B53920B6B391AF23442B1599AA8616B9C241B01D88383F19C39741D62DD6A'
+      Assert-Fixture ($fixtureVersion -ceq '0.14.0' -and
+        [string]$anchor['successor_archive_sha256'] -ceq '13807D7C03C4B629C997202855CB3B30D580E78CDD6FB1559476B846C623359A') 'same-actor F100 5.0.65 to 5.0.66 archive or fixture differs'
+    }
+    $mirVersion=if($successor){$successorVersion}else{$sourceVersion}
     # The rolling 5.0.59 -> 5.0.60 check also needs the stable 2.1.25
     # distribution. Keep the earlier 2.1.26 actor and its receipts intact.
     if($target -ceq 'f210' -and $Profile['engine'] -is [Collections.IDictionary] -and
