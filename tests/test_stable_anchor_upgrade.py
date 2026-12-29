@@ -51,6 +51,16 @@ F100_ROLLING_PAIR = {
     "fixture_version": "0.14.0",
     "fixture_sha": "B40403A8DB56E7FCA76730D421367766CFB5B4DF03D6FD9BDC74C4CFF4C142A3",
 }
+F110_ROLLING_PAIR = {
+    "target": "f110", "projection": "f110-6566", "engine": "1.1.110",
+    "engine_sha": "B7B4B834FCA2E32AFA9D3476EB42CC09B02F1205BE97F688DC6FC6ACE7BA8FE1",
+    "source_mir": "5.0.11065",
+    "source_sha": "B78C97CACA2F039AAF33CE8A08AD6AD10B6BA5FD989B8217AC09EE516BF5944A",
+    "successor_mir": "5.0.11066",
+    "candidate_sha": "8CD59DAD686FA331F103F55C149413960F3AD3A7334268992939175AFDC52422",
+    "fixture_version": "0.15.0",
+    "fixture_sha": "3D3ABCADDE07657096F824C9AE7A7CA12B34236BFE404563761560EEC362FDDF",
+}
 
 
 class StableAnchorSelectionTests(unittest.TestCase):
@@ -125,7 +135,7 @@ foreach($target in @('f100','f110','f200','f210')){
         self.assertEqual({p.name for p in FIXTURE.glob("*.lua")},
                          {"control.lua", "settings-updates.lua", "data-final-fixes.lua"})
         expected_roles = ({f"{target}-{stage}" for target in FACTS for stage in ("source", "successor")}
-                          | set(SAME_ACTOR_FACTS) | {F100_ROLLING_PAIR["projection"]})
+                          | set(SAME_ACTOR_FACTS) | {F100_ROLLING_PAIR["projection"], F110_ROLLING_PAIR["projection"]})
         self.assertEqual({p.name for p in FIXTURE.iterdir() if p.is_dir()}, expected_roles)
         for p in FIXTURE.iterdir():
             if p.is_dir():
@@ -197,7 +207,7 @@ foreach($target in @('f100','f110','f200','f210')){
                           "engine_sha": engine_sha, "source_sha": source_sha,
                           "fixture_version": version, "source_mir": f"5.0.{target[1:]}59",
                           "successor_mir": f"5.0.{target[1:]}60", "candidate_sha": None})
-        cases.append(F100_ROLLING_PAIR)
+        cases.extend((F100_ROLLING_PAIR, F110_ROLLING_PAIR))
         script = r'''
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
 $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_RUNNER,[ref]$tokens,[ref]$errors)
@@ -247,12 +257,13 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
     same-actor {$bad.release_anchor.same_actor=$false}
     fixture-version {$bad.release_anchor.fixture_version='0.99.0'}
     coherent-wrong-fixture {
-     $bad.release_anchor.fixture_version='0.9.0'
-     $bad.mods[2].version='0.9.0'
+     $olderVersion=if($case.target-ceq'f100'){'0.9.0'}else{'0.10.0'}
+     $bad.release_anchor.fixture_version=$olderVersion
+     $bad.mods[2].version=$olderVersion
      $bad.archive_sha256.Remove($fixture+'_'+$case.fixture_version+'.zip')
-     $bad.archive_sha256[$fixture+'_0.9.0.zip']=$fixtureHash
+     $bad.archive_sha256[$fixture+'_'+$olderVersion+'.zip']=$fixtureHash
     }
-    other-candidate-version {$bad.release_anchor.successor_mir='5.0.10067'}
+    other-candidate-version {$bad.release_anchor.successor_mir=$case.successor_mir -replace '66$','67'}
     older-fixture {
      $bad.release_anchor.fixture_version='0.12.0'
      $bad.mods[2].version='0.12.0'
