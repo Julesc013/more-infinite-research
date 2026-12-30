@@ -1110,6 +1110,14 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           check("more-infinite-research", true)
           check("bobtech", false)
           check(nil, false)
+          -- A late modifier cannot convert a retained identity into a
+          -- playable offer, even when it flips the prototype flag.
+          native.enabled = true
+          check("more-infinite-research", true)
+          check("other", false)
+          native.hidden = false
+          check("more-infinite-research", true)
+          native.hidden, native.enabled = true, false
           native.effects[2].change = .03
           check("more-infinite-research", false)
         ''')

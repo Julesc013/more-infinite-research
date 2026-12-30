@@ -94,10 +94,12 @@ function M.append(definitions, raw, copy, values, holder_only)
   return definitions, withheld
 end
 
-local function admits(definition, technology, get_history, stream)
+local function admits(definition, technology, get_history, stream, holder_only)
   if technology == nil or type(get_history) ~= "function" then return false end
-  if technology.valid ~= true or type(technology.hidden) ~= "boolean" or (technology.hidden and technology.enabled)
-      or type(technology.enabled) ~= "boolean"
+  -- A hidden but enabled public stage has ambiguous spending authority.
+  -- A narrow holder never permits spending, even after a later flag edit.
+  if technology.valid ~= true or type(technology.hidden) ~= "boolean" or type(technology.enabled) ~= "boolean"
+      or (not holder_only and technology.hidden and technology.enabled)
       or technology.name ~= definition.early.id or technology.level ~= 1
       or technology.max_level ~= definition.early.max_level then return false end
   local history = get_history("technology", technology.name)
@@ -135,7 +137,7 @@ function M.runtime_admission(technologies, get_history, streams, recipes, holder
   for _, definition in ipairs(holder_only and zinc_holder or candidates) do
     local id = definition.early.id
     local ok, owned, enabled = pcall(admits, definition, technologies and technologies[id],
-      get_history, streams[definition.key])
+      get_history, streams[definition.key], holder_only)
     if not ok or not owned then
       admission[id] = "unowned"
     elseif not holder_only and enabled and useful_headroom(definition, recipes) then
