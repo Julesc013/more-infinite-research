@@ -1103,6 +1103,14 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         "refine": {"ingredients": [["leachate", 2]], "results": [["angels-ore2-pure", 8]]}})),
                     ("new source of ore", "tin", lambda r: r["recipe"].update({"new": {
                         "ingredients": [["bob-tin-plate", 2]], "results": [["bob-tin-ore", 4]]}})),
+                    ("sorting returned its input", "tin", lambda r: r["recipe"]["angels-ore6-crushed-processing"].update(
+                        allow_productivity=False, results=[["bob-tin-ore", 2], ["angels-ore6-crushed", 4]])),
+                    ("supplier returned raw ore", "tin", lambda r: r["recipe"]["angels-ore3-crushed"][
+                        "results"].append(["angels-ore3", 2])),
+                    ("new metal at another sorter", "zinc", lambda r: r["recipe"]["angels-ore3-chunk-processing"][
+                        "results"].append(["bob-zinc-ore", 1])),
+                    ("mixed sorter lost a feed", "tin", lambda r: r["recipe"]["angels-ore-crushed-mix4-processing"].update(
+                        ingredients=[["angels-ore6-crushed", 4]])),
                     ("wrong feed", "tin", lambda r: r["recipe"]["angels-ore6-crushed-processing"].update(
                         ingredients=[["bob-tin-plate", 4]])),
                     ("duplicate product", "zinc", lambda r: r["recipe"]["angels-roll-zinc-2"]["results"].append(
