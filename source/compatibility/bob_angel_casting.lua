@@ -2,15 +2,24 @@
 -- two finite plate stages below are candidates here. Shared renderers own
 -- costs and caps. No inferred recipes or changes to a provider's prototypes.
 local M = {}
+local casting_ids = require("compatibility.bob_angel_f210_profile").casting_ids
 
 local function published_tin()
   for _, definition in ipairs(require("research.bob_tech_materials")) do
-    if definition.key == "research_material_tin" then return definition end
+    if definition.key == "research_material_tin" then
+      -- The published BobTech identity still belongs to its own profile.
+      local tin = {}
+      for key, value in pairs(definition) do tin[key] = value end
+      tin.early = {}
+      for key, value in pairs(definition.early) do tin.early[key] = value end
+      tin.early.id = casting_ids[definition.key]
+      return tin
+    end
   end
   error("MIR F210 Bob+Angel missing published finite tin declaration", 2)
 end
 
--- Keep the early Bob Plates zinc identity and science. Both actual Angel
+-- Keep the early Bob Plates zinc science. Both actual Angel
 -- unlocks gate the new stage, including the chemical science casting owner.
 local zinc = {
   key="research_material_zinc", item="bob-zinc-plate", productivity_ceiling=3,
@@ -30,7 +39,7 @@ local zinc = {
         {type="item", name="logistic-science-pack", amount=1},
         {type="item", name="chemical-science-pack", amount=1}}},
   },
-  early={id="recipe-prod-research_material_zinc-1", max_level=3, order="p[research_material_zinc]",
+  early={id=casting_ids.research_material_zinc, max_level=3, order="p[research_material_zinc]",
     science={"automation-science-pack", "logistic-science-pack"},
     prerequisites={"automation-science-pack", "logistic-science-pack",
       "angels-zinc-smelting-1", "angels-zinc-casting-2"}},
@@ -40,8 +49,34 @@ local candidates = {published_tin(), zinc}
 -- BobTech already provides finite tin. Preserve only the missing zinc
 -- identity when the same two Angel processes survive a narrower selection.
 local zinc_holder = {zinc}
+-- Keep the engine's native level and paid science on their original ID
+-- while the other process is selected. Never apply an effect to a substitute
+-- recipe or import a missing provider's icon, unlock or technology.
+function M.inactive(selected, raw)
+  local rows = {}
+  local function retain(definition, stage)
+    if raw and raw.technology[stage.id] then return end
+    rows[#rows + 1] = {key=definition.key, item=definition.item, stage=stage}
+  end
+  if selected.bob_angel_f210_profile then
+    local plates = require("research.bob_plates_materials")
+    for _, definition in ipairs(plates.material_definitions(selected.bob_angel_f210_profile)) do
+      if casting_ids[definition.key] then
+        retain(definition, definition.early)
+        retain(definition, definition.continuation)
+      end
+    end
+  else
+    for _, definition in ipairs(candidates) do
+      -- The narrow profile already retains both actual zinc effects.
+      if not selected.bob_tech_materials or definition ~= zinc then retain(definition, definition.early) end
+    end
+  end
+  return rows
+end
+
 local function route_problem(raw, definition, occupied)
-  if raw.technology[definition.early.id] or raw.technology["recipe-prod-" .. definition.key .. "-4"] then
+  if raw.technology[definition.early.id] or raw.technology["recipe-prod-" .. definition.key .. "-casting-4"] then
     return "another technology occupies a named material stage"
   end
   for _, route in ipairs(definition.routes) do

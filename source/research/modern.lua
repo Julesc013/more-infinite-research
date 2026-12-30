@@ -295,6 +295,16 @@ function M.technologies(selection, values, admitted_continuations)
       end
     end
   end
+  for _, hold in ipairs(selection.inactive_plates or {}) do
+    local stream = require_stream(values, hold.key)
+    local inactive = {routes={}, item=hold.item, icon_size=256,
+      icon="__base__/graphics/technology/mining-productivity.png"}
+    local technology = require("research.material_stages").technology(inactive, hold.stage, stream,
+      function(message) error("MIR inactive plate stage " .. message, 3) end)
+    technology.hidden, technology.enabled, technology.visible_when_disabled = true, false, false
+    technology.prerequisites = {}
+    out[#out + 1] = technology
+  end
   return out
 end
 

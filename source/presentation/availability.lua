@@ -67,10 +67,12 @@ local F210_BOBTECH_ANGEL_WITHHELD = {
 }
 
 local F210_RETAINED_ZINC = withheld_material("research_material_zinc", "not-available-in-bobtech-angel-profile")
+F210_RETAINED_ZINC.emitted_id = bob_angel_f210_profile.casting_ids.research_material_zinc
 local F210_COMBINED_WITHHELD = {}
 for index, family in bob_angel_profile.material_families() do
   local row = withheld_material(family, "not-available-in-bob-angel-profile")
-  row.continuation_id = "recipe-prod-" .. family .. "-4"
+  row.emitted_id = bob_angel_f210_profile.casting_ids[family] or row.emitted_id
+  row.continuation_id = row.emitted_id:gsub("%-1$", "-4")
   F210_COMBINED_WITHHELD[index] = row
 end
 
@@ -335,7 +337,7 @@ function M.rows(active_mods, target, force, query, effective_streams, casting_wi
     local zinc = F210_RETAINED_ZINC
     if casting_withheld and casting_withheld(zinc.emitted_id) and not is_explicitly_disabled(zinc, effective_streams)
         and combined_stage_disposition(force, zinc.emitted_id, casting_withheld) == "withheld"
-        and combined_stage_disposition(force, "recipe-prod-research_material_zinc-4", casting_withheld) == "absent" then
+        and combined_stage_disposition(force, zinc.emitted_id:gsub("%-1$", "-4"), casting_withheld) == "absent" then
       local entry = copy(zinc)
       entry.status = "withheld"
       rows[#rows + 1] = entry
