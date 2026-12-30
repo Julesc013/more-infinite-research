@@ -37,6 +37,9 @@ local zinc = {
 }
 
 local candidates = {published_tin(), zinc}
+-- BobTech already provides finite tin. Preserve only the missing zinc
+-- identity when the same two Angel processes survive a narrower selection.
+local zinc_holder = {zinc}
 local function route_problem(raw, definition, occupied)
   if raw.technology[definition.early.id] or raw.technology["recipe-prod-" .. definition.key .. "-4"] then
     return "another technology occupies a named material stage"
@@ -51,12 +54,12 @@ local function route_problem(raw, definition, occupied)
   end
 end
 
-function M.append(definitions, raw, copy, values)
+function M.append(definitions, raw, copy, values, holder_only)
   -- During control parsing only nominate identities. Runtime admission below
   -- checks the observed final creator and both rewards before cap ownership.
   local occupied, problems, withheld = {}, {}, {}
   local ceiling
-  if values and values.options["mir-prototype-productivity-cap"] ~= "engine-default" then
+  if not holder_only and values and values.options["mir-prototype-productivity-cap"] ~= "engine-default" then
     ceiling = require("overrides.prototype_limits").productivity_cap(values.options)
   end
   if raw then
@@ -68,9 +71,9 @@ function M.append(definitions, raw, copy, values)
         end
       end
     end
-    problems = require("compatibility.bob_angel_recovery").problems(raw, occupied)
+    if not holder_only then problems = require("compatibility.bob_angel_recovery").problems(raw, occupied) end
   end
-  for _, definition in ipairs(candidates) do
+  for _, definition in ipairs(holder_only and zinc_holder or candidates) do
     local reason, retain
     if raw then reason, retain = route_problem(raw, definition, occupied) end
     if not reason or retain then
@@ -83,18 +86,20 @@ function M.append(definitions, raw, copy, values)
       elseif values and values.unrestricted_modules then
         reason = "unrestricted module effects on casting inputs"
       end
-      selected.unavailable = reason ~= nil
+      selected.unavailable = holder_only or reason ~= nil
       definitions[#definitions + 1] = selected
     end
-    if reason then withheld[#withheld + 1] = {family=definition.key, reason=reason} end
+    if reason and not holder_only then withheld[#withheld + 1] = {family=definition.key, reason=reason} end
   end
   return definitions, withheld
 end
 
-local function admits(definition, technology, get_history, stream)
+local function admits(definition, technology, get_history, stream, holder_only)
   if technology == nil or type(get_history) ~= "function" then return false end
-  if technology.valid ~= true or type(technology.hidden) ~= "boolean" or (technology.hidden and technology.enabled)
-      or type(technology.enabled) ~= "boolean"
+  -- A hidden but enabled public stage has ambiguous spending authority.
+  -- A narrow holder never permits spending, even after a later flag edit.
+  if technology.valid ~= true or type(technology.hidden) ~= "boolean" or type(technology.enabled) ~= "boolean"
+      or (not holder_only and technology.hidden and technology.enabled)
       or technology.name ~= definition.early.id or technology.level ~= 1
       or technology.max_level ~= definition.early.max_level then return false end
   local history = get_history("technology", technology.name)
@@ -127,15 +132,15 @@ end
 -- A changed final recipe ceiling can withhold future payment from an exact
 -- MIR stage. It cannot make an authenticated identity foreign, or turn a
 -- foreign stage into an authored one.
-function M.runtime_admission(technologies, get_history, streams, recipes)
+function M.runtime_admission(technologies, get_history, streams, recipes, holder_only)
   local admission = {}
-  for _, definition in ipairs(candidates) do
+  for _, definition in ipairs(holder_only and zinc_holder or candidates) do
     local id = definition.early.id
     local ok, owned, enabled = pcall(admits, definition, technologies and technologies[id],
-      get_history, streams[definition.key])
+      get_history, streams[definition.key], holder_only)
     if not ok or not owned then
       admission[id] = "unowned"
-    elseif enabled and useful_headroom(definition, recipes) then
+    elseif not holder_only and enabled and useful_headroom(definition, recipes) then
       admission[id] = "available"
     else
       admission[id] = "unavailable"

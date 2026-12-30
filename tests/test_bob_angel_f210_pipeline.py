@@ -644,6 +644,92 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         self.assertEqual(first["source_icon"], direct["icon"])
         self.assertEqual(first["source_icon_size"], direct.get("icon_size"))
 
+    def test_narrow_bobtech_keeps_the_earned_finite_zinc_contract_without_a_new_offer(self):
+        mods = self.narrow_bobtech_mods()
+        zinc = "recipe-prod-research_material_zinc-1"
+        expected_playable = {
+            "recipe-prod-research_material_tin-1",
+            "recipe-prod-research_material_gunmetal-1",
+            "recipe-prod-research_material_gunmetal-4",
+            "recipe-prod-research_material_invar-1",
+            "recipe-prod-research_material_invar-4",
+        }
+        default_unit = {
+            "ingredients": [["automation-science-pack", 1], ["logistic-science-pack", 1]],
+            "count_formula": "200*2^(L-1)", "time": 30,
+        }
+        recipes = ("angels-plate-zinc", "angels-plate-zinc-2")
+        custom = {f"ips-{key}-research_material_zinc": value for key, value in {
+            "cost-base": 310, "cost-linear-increment": 5, "cost-growth": 3,
+            "research-time": 27, "effect-per-level": 7, "max-level": 2,
+        }.items()}
+
+        for startup, unit, increment in (
+                ({}, default_unit, 0.02),
+                (custom, {**default_unit, "count_formula": "(310+5*(L-1))*3^(L-1)", "time": 27}, 0.07)):
+            with self.subTest(startup=startup):
+                combined = self.stage("space_age", startup)
+                narrowed = self.stage("space_age", startup, mods=mods)
+                combined_rows = _plain(combined.globals().emitted)
+                narrowed_rows = _plain(narrowed.globals().emitted)
+                effects = [{"type": "change-recipe-productivity", "recipe": recipe, "change": increment}
+                           for recipe in recipes]
+                self.assertTrue(combined_rows[zinc].get("enabled", True))
+                for rows in (combined_rows, narrowed_rows):
+                    row = rows.get(zinc)
+                    self.assertIsNotNone(row, "the earned zinc identity is absent")
+                    self.assertEqual((1, 3), (row["level"], row["max_level"]))
+                    self.assertEqual(unit, row["unit"])
+                    self.assertEqual(effects, row["effects"])
+                    self.assertNotIn("recipe-prod-research_material_zinc-4", rows)
+                holder = narrowed_rows[zinc]
+                self.assertIs(holder["hidden"], True)
+                self.assertIs(holder["enabled"], False)
+                self.assertIsNot(holder.get("visible_when_disabled"), True)
+                self.assertEqual(expected_playable, {
+                    name for name, row in narrowed_rows.items()
+                    if name.startswith("recipe-prod-research_material_") and row.get("enabled", True)
+                })
+                settings_rows = _plain(narrowed.globals().settings_rows)
+                for prefix in MATERIAL_SETTING_PREFIXES:
+                    self.assertIs(settings_rows[prefix + "research_material_zinc"]["hidden"], True)
+                self.assertEqual(1, narrowed.globals().technology_publications)
+
+    def test_narrow_zinc_holder_never_claims_a_different_route_or_occupied_stage(self):
+        mods = self.narrow_bobtech_mods()
+        zinc = "recipe-prod-research_material_zinc"
+        reference = self.context["cases"]["space_age"]["raw"]
+
+        for opponent in ("other profile", "changed product", "occupied early", "occupied tail", "other owner"):
+            with self.subTest(opponent=opponent):
+                raw, active_mods = deepcopy(reference), dict(mods)
+                occupied = None
+                if opponent == "other profile":
+                    del active_mods["bobtech"]
+                elif opponent == "changed product":
+                    raw["recipe"]["angels-plate-zinc-2"]["results"][0]["name"] = "bob-tin-plate"
+                elif opponent in ("occupied early", "occupied tail"):
+                    occupied = zinc + ("-1" if opponent == "occupied early" else "-4")
+                    raw["technology"][occupied] = {"type": "technology", "name": occupied, "order": "foreign-zinc"}
+                else:
+                    raw["technology"]["foreign-zinc-productivity"] = {"effects": [
+                        {"type": "change-recipe-productivity", "recipe": "angels-plate-zinc", "change": 0.02},
+                    ]}
+                narrowed = self.stage("space_age", raw=raw, mods=active_mods)
+                self.assertFalse({zinc + "-1", zinc + "-4"} & set(narrowed.globals().emitted))
+                if occupied:
+                    self.assertEqual("foreign-zinc", narrowed.globals().data.raw.technology[occupied]["order"])
+
+    @staticmethod
+    def narrow_bobtech_mods():
+        # Replay the actual data-final entry point with the recorded upstream
+        # casting and BobTech rows. The narrowed native run supplies the mod
+        # set and refining version, not a separate upstream prototype dump.
+        profile = json.loads((ROOT / "tests/profiles/bob-tech-f210-2123.json").read_bytes())
+        mods = {row["name"]: row["version"] for row in profile["mods"] if row["enabled"]}
+        mods["angelsrefining"] = "2.1.3"
+        return mods
+
     def test_full_bob_angel_material_settings_have_research_or_an_explanation(self):
         for case in ("base", "space_age"):
             with self.subTest(case=case):
@@ -974,6 +1060,69 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                     # An occupied late identity rules out a family-wide omission.
                     missing = {entry["family"] for entry in self._material_availability(observed)}
                     self.assertEqual(label != "other late owner", "research_material_zinc" in missing)
+
+    def test_narrow_runtime_authenticates_zinc_without_admitting_new_spending(self):
+        lua = self.stage("space_age", mods=self.narrow_bobtech_mods())
+        lua.execute(r'''
+          local id = "recipe-prod-research_material_zinc-1"
+          local target = require("platform.target")
+          local availability = require("presentation.availability")
+          local holder = assert(emitted[id])
+          script = {active_mods=mods}
+          local native = {name=id, valid=true, hidden=true, enabled=false, level=1,
+            max_level=3, effects=holder.effects}
+          local function check(creator, expected)
+            package.loaded["runtime.catalogue"] = nil
+            package.loaded["runtime.lifecycle"] = nil
+            prototypes = {
+              technology={[id]=native},
+              get_history=function(kind, name)
+                assert(kind == "technology" and name == id)
+                if not creator then error("no readable creator") end
+                return {created=creator}
+              end,
+            }
+            local catalogue = require("runtime.catalogue")
+            local zinc, tin
+            for _, row in ipairs(catalogue.declared()) do
+              if row.id == id then assert(not zinc); zinc = row end
+              if row.id == "recipe-prod-research_material_tin-1" then tin = row end
+            end
+            assert(tin and not tin.casting_unavailable, "narrow tin acquired a new filter")
+            assert((zinc ~= nil) == expected and catalogue.casting_withheld(id) == expected)
+            if zinc then
+              assert(zinc.casting_unavailable and zinc.terminal_material_level == 3)
+              assert(zinc.retain_unavailable_cap_right and zinc.cancel_queued_when_unavailable)
+            end
+            local force = {index=1, technologies={[id]={valid=true, name=id, enabled=false, prototype=native}}}
+            assert(require("runtime.lifecycle").cap_limits(force)[id] == nil)
+            local function missing()
+              return availability.rows(mods, target, force, "zinc", {}, catalogue.casting_withheld)
+            end
+            local rows = missing()
+            assert(#rows == (expected and 1 or 0))
+            if expected then
+              assert(rows[1].status == "withheld" and rows[1].reason == "not-available-in-bobtech-angel-profile")
+              force.technologies["recipe-prod-research_material_zinc-4"] = {valid=true, enabled=true}
+              assert(#missing() == 0, "existing later stage must not be described as absent")
+              force.technologies["recipe-prod-research_material_zinc-4"] = {valid=false}
+              assert(#missing() == 0, "invalid continuation cannot establish absence")
+            end
+          end
+          check("more-infinite-research", true)
+          check("bobtech", false)
+          check(nil, false)
+          -- A late modifier cannot convert a retained identity into a
+          -- playable offer, even when it flips the prototype flag.
+          native.enabled = true
+          check("more-infinite-research", true)
+          check("other", false)
+          native.hidden = false
+          check("more-infinite-research", true)
+          native.hidden, native.enabled = true, false
+          native.effects[2].change = .03
+          check("more-infinite-research", false)
+        ''')
 
     def test_runtime_catalogue_checks_final_tin_custody_before_admitting_cap_authority(self):
         lua = self.stage("base", {"ips-max-level-research_material_tin": 2})

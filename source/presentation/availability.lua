@@ -66,6 +66,7 @@ local F210_BOBTECH_ANGEL_WITHHELD = {
   withheld_material("research_material_titanium", "not-available-in-bobtech-angel-profile"),
 }
 
+local F210_RETAINED_ZINC = withheld_material("research_material_zinc", "not-available-in-bobtech-angel-profile")
 local F210_COMBINED_WITHHELD = {}
 for index, family in bob_angel_profile.material_families() do
   local row = withheld_material(family, "not-available-in-bob-angel-profile")
@@ -329,6 +330,16 @@ function M.rows(active_mods, target, force, query, effective_streams, casting_wi
     append_combined_withheld(rows, force, effective_streams, casting_withheld)
   elseif is_f210_bobtech_angel(active_mods, target) then
     append_withheld(rows, F210_BOBTECH_ANGEL_WITHHELD, force, effective_streams)
+    -- No zinc switch is offered here. Explain only the authenticated
+    -- dormant stage, never an absent family or an unrelated owner.
+    local zinc = F210_RETAINED_ZINC
+    if casting_withheld and casting_withheld(zinc.emitted_id) and not is_explicitly_disabled(zinc, effective_streams)
+        and combined_stage_disposition(force, zinc.emitted_id, casting_withheld) == "withheld"
+        and combined_stage_disposition(force, "recipe-prod-research_material_zinc-4", casting_withheld) == "absent" then
+      local entry = copy(zinc)
+      entry.status = "withheld"
+      rows[#rows + 1] = entry
+    end
   elseif is_f210_bob_core(active_mods, target) then
     append_withheld(rows, F210_BOB_CORE_WITHHELD, force, effective_streams)
   end

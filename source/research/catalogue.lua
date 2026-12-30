@@ -56,9 +56,10 @@ local runtime_private_credit_ids = INTERNAL_CREDIT_IDS
 -- control share this selection, with raw recipe checks only during publication.
 function M.select_modern(active, raw, withheld, build_native_candidate, values)
   local selected = modern_catalogue.select(active, raw, withheld, build_native_candidate)
-  if selected.bob_angel_f210_profile then
+  if selected.bob_angel_f210_profile or selected.bob_tech_materials then
     selected.bob_angel_f210_materials, selected.casting_withheld =
-      require("compatibility.bob_angel_casting").append(selected.bob_angel_f210_materials, raw, copy, values)
+      require("compatibility.bob_angel_casting").append(selected.bob_angel_f210_materials, raw, copy, values,
+        selected.bob_tech_materials)
   end
   return selected
 end
@@ -343,7 +344,8 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
     end
   end
   -- Base retains copper-tungsten. Both combined F210 profiles nominate
-  -- finite casting stages, subject to final runtime ownership checks.
+  -- finite casting stages. Narrow BobTech can retain only a dormant zinc
+  -- stage here. All three selections require final runtime ownership checks.
   if selected.bob_angel_f210_materials then
     for _, row in ipairs(material_rows(selected.bob_angel_f210_materials)) do rows[#rows + 1] = row end
   end
