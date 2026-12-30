@@ -45,7 +45,7 @@ local modern, modern_selection, native_owner_patches, withheld_native_owners
 if ordinary_profile or modern_catalogue.is_k2_base(mods) or modern_catalogue.is_k2so(mods) then
   modern = require("research.modern")
   local admitted_continuations = {}
-  modern_selection = modern_catalogue.select(mods, data.raw, nil, function(definition, decline)
+  modern_selection = require("research.catalogue").select_modern(mods, data.raw, nil, function(definition, decline)
     if not science.has_accepting_lab(definition.ingredients, science_context) then
       decline(definition.id, "no lab accepts this science vector")
     end

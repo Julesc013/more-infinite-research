@@ -52,6 +52,17 @@ local function copy(value, seen)
 end
 local runtime_private_credit_ids = INTERNAL_CREDIT_IDS
 
+-- Settings use the profile and declaration tables alone. Data final fixes and
+-- control share this selection, with raw recipe checks only during publication.
+function M.select_modern(active, raw, withheld, build_native_candidate, values)
+  local selected = modern_catalogue.select(active, raw, withheld, build_native_candidate)
+  if selected.bob_angel_f210_profile then
+    selected.bob_angel_f210_materials, selected.casting_withheld =
+      require("compatibility.bob_angel_casting").append(selected.bob_angel_f210_materials, raw, copy, values)
+  end
+  return selected
+end
+
 -- These detached historical holders preserve earned effects during one-time
 -- recovery. They are not authored Library research rows or foreign catalogue
 -- entries. Return a copy so callers cannot alter this identity boundary.
@@ -215,7 +226,7 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
   end
   local selected
   if ordinary_profile or k2_base_profile or k2so_profile then
-    selected = modern_catalogue.select(active_mods, nil, withheld_native_owners)
+    selected = M.select_modern(active_mods, nil, withheld_native_owners)
     if native_routes ~= nil then
       local retained, consumed = {}, {}
       for _, continuation in ipairs(selected.continuations) do

@@ -584,12 +584,10 @@ function M.angel_material_definitions(active_mods)
   return material_definitions(require("compatibility.modern_catalogue.angel_f210").base.material_stages)
 end
 
-function M.bob_angel_f210_material_definitions(active_mods, delta, raw, values)
-  local profile = M.bob_angel_f210_profile(active_mods)
-  if not profile then return {} end
-  delta = delta or require("compatibility.modern_catalogue.bob_angel_f210").select(profile, active_mods)
-  local materials = material_definitions(delta.material_stages)
-  return require("compatibility.bob_angel_casting").append(materials, raw, copy, values)
+function M.bob_angel_f210_material_definitions(active_mods, delta)
+  if M.bob_angel_f210_profile(active_mods) ~= "base" then return {} end
+  delta = delta or require("compatibility.modern_catalogue.bob_angel_f210").select("base", active_mods)
+  return material_definitions(delta.material_stages)
 end
 
 local function apply_bob_angel(definitions)
@@ -814,7 +812,7 @@ function M.native_owner_fallbacks(active_mods, withheld)
   return out
 end
 
-function M.select(active_mods, raw, withheld, build_native_candidate, values)
+function M.select(active_mods, raw, withheld, build_native_candidate)
   local definitions = copy_definitions(BASE.definitions)
   local recipe_patches = {}
   local profile, k2so = "base", nil
@@ -1061,8 +1059,6 @@ function M.select(active_mods, raw, withheld, build_native_candidate, values)
   local bob_tech_materials = not bob_angel_f210 and require("compatibility.bob_tech_profile").applies(active_mods)
   local angel_materials = {}
   if not bob_angel_f210 then angel_materials = M.angel_material_definitions(active_mods) end
-  local combined_materials, casting_withheld =
-    M.bob_angel_f210_material_definitions(active_mods, bob_angel_f210_delta, raw, values)
   local external_continuations, worker_storage, native_routes = {}, {}, {}
   local continuations = M.continuations(active_mods, raw, external_continuations, worker_storage, native_routes,
     build_native_candidate)
@@ -1080,7 +1076,7 @@ function M.select(active_mods, raw, withheld, build_native_candidate, values)
     bob_tech_materials = bob_tech_materials,
     angel_f210_profile = angel_f210, angel_materials = angel_materials,
     bob_angel_f210_profile = bob_angel_f210,
-    bob_angel_f210_materials = combined_materials, casting_withheld = casting_withheld,
+    bob_angel_f210_materials = M.bob_angel_f210_material_definitions(active_mods, bob_angel_f210_delta),
     bob_native_continuations = M.retains_bob_native_continuations(active_mods),
     py_coal = py.coal, py_hightech = py.hightech, bob_warfare = bob_warfare,
     bob_productivity = bob_productivity,
