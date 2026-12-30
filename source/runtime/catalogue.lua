@@ -24,7 +24,7 @@ local continuation_admissions
 local native_route_creators = {}
 local native_continuation_withheld = {}
 local manufacturing_definitions = {}
-local unowned_casting
+local casting_admission
 local admission_facts = {}
 if modern_target then
   local native_data = prototypes and prototypes.mod_data
@@ -54,7 +54,7 @@ if modern_target then
     live_technologies = game.technology_prototypes
   end
   if modern.bob_angel_f210_profile(script and script.active_mods) then
-    unowned_casting = require("compatibility.bob_angel_casting").unowned(live_technologies,
+    casting_admission = require("compatibility.bob_angel_casting").runtime_admission(live_technologies,
       prototypes and prototypes.get_history, require("runtime.configuration").streams, prototypes and prototypes.recipe)
   end
   if live_technologies ~= nil then
@@ -259,12 +259,22 @@ end
 catalogue.prepare(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
   admission_facts.worker_default_split, continuation_admissions)
 
+function M.casting_withheld(id)
+  return casting_admission ~= nil and casting_admission[id] == "unavailable"
+end
+
 function M.declared()
   local rows = catalogue.declared(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
     admission_facts.worker_default_split, continuation_admissions)
-  if unowned_casting then
+  if casting_admission then
     for index = #rows, 1, -1 do
-      if unowned_casting[rows[index].id] then table.remove(rows, index) end
+      local row = rows[index]
+      local status = casting_admission[row.id]
+      if status == "unowned" then
+        table.remove(rows, index)
+      elseif status == "unavailable" then
+        row.casting_unavailable = true
+      end
     end
   end
   for _, definition in ipairs(manufacturing_definitions) do

@@ -769,8 +769,8 @@ class BobAngelF210PipelineTests(unittest.TestCase):
             __pairs=function() error("availability enumerated technologies") end,
             __newindex=function() error("availability wrote technologies") end,
           })}
-          local function probe()
-            local rows = availability.rows(mods, target, force, "research material tin", enabled)
+          local function probe(withheld)
+            local rows = availability.rows(mods, target, force, "research material tin", enabled, withheld)
             assert(#rows <= 1)
             if rows[1] then
               assert(rows[1].family == family and rows[1].reason == "not-available-in-bob-angel-profile"
@@ -786,6 +786,10 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           histories[early] = {created="more-infinite-research", changed={}}
           assert(probe() == "withheld", "an owned hidden disabled stage is not playable and was not absent")
           assert(history_reads[#history_reads] == early and holder.researched and holder.enabled == false)
+          holder.prototype = {valid=true, enabled=true, hidden=false}
+          assert(probe() == nil, "a force cap alone is not proof of withheld research")
+          assert(probe(function(id) return id == early end) == "withheld", "missing late recipe refusal")
+          holder.prototype = {valid=true, enabled=false, hidden=true}
 
           enabled[family].enabled = false
           reads,history_reads = {},{}
@@ -961,7 +965,8 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                     raw = deepcopy(source)
                     edit(raw)
                     observed = self.stage(case, raw=raw)
-                    if label.startswith("return from plate"):
+                    if label in ("return from plate through another item", "denied module", "lost headroom",
+                                 "hidden owner", "lost unlock"):
                         unchanged = _plain(self.stage(case).globals().emitted)
                         self.assert_only_retained(observed, unchanged, "zinc")
                         continue
@@ -1000,7 +1005,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
             assert(copper ~= nil, "optional tin admission changed copper-tungsten")
             local force = {index=1, technologies={[id]={name=id, prototype=technology}}}
             local limits = require("runtime.lifecycle").cap_limits(force)
-            local expected = tin and technology.enabled and 2 or nil
+            local expected = tin and technology.enabled and not tin.casting_unavailable and 2 or nil
             assert(limits[id] == expected, "incorrect cap authority for final native tin")
             return tin, reads
           end
@@ -1011,8 +1016,10 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           }
           assert(read(native, "bobtech") == nil, "an exact foreign collision acquired MIR authority")
           assert(read(native, "unreadable") == nil)
-          assert(read(native, "more-infinite-research", 0) == nil, "zero capacity must not enter cap calculation")
-          assert(read(native, "more-infinite-research", math.huge) == nil)
+          for _, cap in ipairs({0, 5, math.huge}) do
+            local retained = read(native, "more-infinite-research", cap)
+            assert(retained and retained.casting_unavailable, "unsafe recipe lost custody or retained spending authority")
+          end
           local tin, reads = read(native, "more-infinite-research")
           assert(reads == 1 and tin and tin.ownership_kind == "authored_generated"
             and tin.cap_setting == "ips-max-level-research_material_tin"
@@ -1083,6 +1090,17 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 self.assertTrue(row.get("enabled", True))
                 self.assertFalse(row.get("hidden", False))
             for label, metal, edit in (
+                    ("mixed return to sorting", "tin", lambda r: r["recipe"].update({"melt": {
+                        "ingredients": [["bob-tin-plate", 1], {"type": "fluid", "name": "water", "amount": 10}],
+                        "results": [["angels-ore3-crushed", 2], ["angels-ore6-crushed", 2]]}})),
+                    ("mixed return to sorting", "zinc", lambda r: r["recipe"].update({"refine": {
+                        "ingredients": [["bob-zinc-plate", 1], {"type": "fluid", "name": "water", "amount": 10}],
+                        "results": [["angels-ore2-chunk", 2], ["angels-ore6-chunk", 2]]}})),
+                    ("renamed input", "tin", lambda r: r["recipe"]["angels-ore3-chunk"].update(
+                        ingredients=[["bob-tin-plate", 1], ["iron-plate", 1]])),
+                    ("upstream shortcut", "zinc", lambda r: r["recipe"].update({
+                        "leach": {"ingredients": [["bob-zinc-plate", 1]], "results": [["leachate", 2]]},
+                        "refine": {"ingredients": [["leachate", 2]], "results": [["angels-ore2-pure", 8]]}})),
                     ("new source of ore", "tin", lambda r: r["recipe"].update({"new": {
                         "ingredients": [["bob-tin-plate", 2]], "results": [["bob-tin-ore", 4]]}})),
                     ("wrong feed", "tin", lambda r: r["recipe"]["angels-ore6-crushed-processing"].update(
@@ -1104,22 +1122,32 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                     raw = deepcopy(reference)
                     edit(raw)
                     changed = self.stage(case, raw=raw)
-                    self.assert_only_retained(changed, ordinary, metal)
+                    # Both metals use ore 6. A new uncharged source there
+                    # affects both. A change confined to ore 2 or 3 does not.
+                    affected = ("tin", "zinc") if label == "mixed return to sorting" else (metal,)
+                    self.assert_only_retained(changed, ordinary, *affected)
 
-    def assert_only_retained(self, changed, ordinary, metal):
+    def assert_only_retained(self, changed, ordinary, *metals):
         observed = _plain(changed.globals().emitted)
-        name = f"recipe-prod-research_material_{metal}-1"
-        retained = observed[name]
-        self.assertTrue(retained["hidden"])
-        self.assertFalse(retained["enabled"])
-        self.assertIn("material_process_unavailable", str(retained["localised_description"]))
         expected = deepcopy(ordinary)
-        expected[name].update(hidden=True, enabled=False, localised_description=retained["localised_description"])
+        for metal in metals:
+            name = f"recipe-prod-research_material_{metal}-1"
+            retained = observed[name]
+            self.assertTrue(retained["hidden"])
+            self.assertFalse(retained["enabled"])
+            self.assertIn("material_process_unavailable", str(retained["localised_description"]))
+            expected[name].update(hidden=True, enabled=False, localised_description=retained["localised_description"])
         self.assertEqual(expected, observed)
 
     def test_space_age_alt_origin_and_late_overrides_do_not_invalidate_the_casting_bound(self):
         reference = deepcopy(self.context["cases"]["space_age"]["raw"])
         ordinary = _plain(self.stage("space_age").globals().emitted)
+        reference["recipe"]["new-tin-widget"] = {
+            "ingredients": [["bob-tin-plate", 1]], "results": [["widget", 1]]}
+        reference["recipe"]["widget-recycling"] = {
+            "ingredients": [["widget", 1]], "results": [{"type": "item", "name": "widget",
+                                                        "amount": 1, "independent_probability": 0.25}]}
+        self.assertEqual(ordinary, _plain(self.stage("space_age", raw=reference).globals().emitted))
         reference["recipe"]["additional-battery"] = {
             "ingredients": [["bob-zinc-plate", 1]], "results": [["bob-battery-2", 5]]}
         self.assert_only_retained(self.stage("space_age", raw=reference), ordinary, "zinc")
@@ -1172,7 +1200,8 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 raw = deepcopy(source)
                 mutate(raw)
                 lua = self.stage("base", raw=raw)
-                if name == "reachable recipe return":
+                if name in ("reachable recipe return", "hidden second source", "permission denied",
+                            "hidden named owner", "missing named unlock"):
                     self.assert_only_retained(lua, baseline, "tin")
                     continue
                 self.assertEqual(unchanged, _plain(lua.globals().emitted))

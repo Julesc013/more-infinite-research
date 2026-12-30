@@ -20,7 +20,8 @@ for _, metal in ipairs({"tin", "zinc"}) do
     weights["angels-solid-zinc-oxide"], weights["angels-cathode-zinc"] = 10, 10
   end
   for name, weight in pairs(weights) do
-    stock[name] = {family=key, weight=weight, kind=weight == 1 and "fluid" or "item"}
+    local fluid = name == "angels-liquid-molten-" .. metal
+    stock[name] = {family=key, weight=weight, kind=fluid and "fluid" or "item"}
   end
   ore["bob-" .. metal .. "-ore"] = key
 end
@@ -36,6 +37,35 @@ for index, forms in pairs({[2]={"chunk","crystal","pure"}, [3]={"chunk","crystal
 end
 feed["angels-ore-chunk-mix4-processing"] = {["angels-ore2-chunk"]=true, ["angels-ore6-chunk"]=true}
 feed["angels-ore-crushed-mix4-processing"] = {["angels-ore6-crushed"]=true, ["angels-ore3-crushed"]=true}
+
+-- Charge the inputs of the sorters as well. These are the named, direct
+-- sources of prepared feed, including disassembly. The cut ends at native
+-- ore, the two sludge inputs, copper plates and ore silos. No factory walk.
+local tin, zinc = "research_material_tin", "research_material_zinc"
+local suppliers = {}
+for _, index in ipairs({2, 3, 6}) do
+  local prefix = "angels-ore" .. index
+  local prior = prefix
+  for _, form in ipairs({"crushed", "chunk", "crystal", "pure"}) do
+    local name = prefix .. "-" .. form
+    local terms = {[prior]=1, [name]=1}
+    if form == "crushed" then
+      terms["angels-silo-ore" .. index] = 3
+      if index == 3 then terms["copper-plate"] = 1 end
+    end
+    suppliers[name] = {tin=index ~= 2, zinc=index ~= 3, inputs=terms}
+    prior = name
+  end
+end
+for form, terms in pairs({
+    crushed={["angels-ore3-crushed"]=1, ["angels-ore4-crushed"]=1, ["angels-ore6-crushed"]=1},
+    powder={["angels-ore9-crushed"]=1},
+    dust={["angels-ore9-sludge"]=1},
+    crystal={["angels-ore9-anode-sludge"]=0.1}}) do
+  local name = "angels-ore9-" .. form
+  terms[name] = 1
+  suppliers[name] = {tin=true, inputs=terms}
+end
 
 local function identity(row)
   local name = row.name or row[1]
@@ -82,9 +112,42 @@ local function balanced(name, recipe, family, results, occupied)
   return output <= input
 end
 
+-- Charge the maximum individual output, including the possible extra
+-- unit from a fractional recycler. No credit for probability or byproducts.
+local function supplied(recipe, row, supplier, productive)
+  local n, extra = row.amount or row[2], row.extra_count_fraction or 0
+  if productive or type(n) ~= "number" or n < 0 or n >= math.huge or row.amount_min or row.amount_max
+      or type(extra) ~= "number" or not (extra >= 0 and extra <= 1) then return false end
+  local budget = 0
+  for _, input in ipairs(recipe.ingredients or {}) do
+    local name = input.name or input[1]
+    local rate = supplier.inputs[name]
+    if rate then
+      local fluid = name == "angels-ore9-sludge" or name == "angels-ore9-anode-sludge"
+      if (input.type or "item") ~= (fluid and "fluid" or "item") or not amount(input) then return false end
+      budget = budget + rate * amount(input)
+    end
+  end
+  return math.ceil(n) <= budget and math.floor(n) + (extra > 0 and 1 or 0) <= budget
+end
+
 local function record(problems, family, name)
   -- A stable first diagnostic independent of prototype iteration order.
   if not problems[family] or name < problems[family] then problems[family] = name end
+end
+
+local function disassembles(raw, product)
+  local recycler = raw.recipe[product .. "-recycling"]
+  if not recycler then return false end
+  local outputs = recycler.results
+  if not outputs or #outputs ~= 1 then return true end
+  local row = outputs[1]
+  return (row.type or "item") ~= "item" or (row.name or row[1]) ~= product
+end
+
+local function uncharged(problems, supplier, name)
+  if supplier.tin then record(problems, tin, name) end
+  if supplier.zinc then record(problems, zinc, name) end
 end
 
 function M.problems(raw, occupied)
@@ -97,15 +160,30 @@ function M.problems(raw, occupied)
     local single = recipe.ingredients and #recipe.ingredients == 1 and recipe.ingredients[1]
     local material = single and (single.type or "item") == "item" and (single.name or single[1])
     local family = plates[material]
+    local check_tin, check_zinc, supplier
     for _, row in ipairs(results or {}) do
       local product = row.name or row[1]
       if family and (row.type or "item") == "item" and product and product ~= material
-          and raw.recipe[product .. "-recycling"] then record(problems, family, name) end
+          and disassembles(raw, product) then record(problems, family, name) end
       local _, spec = identity(row)
-      if spec and not balanced(name, recipe, spec.family, results, occupied) then
-        record(problems, spec.family, name)
+      if spec then
+        if spec.family == tin then check_tin = true else check_zinc = true end
+      end
+      local current = (row.type or "item") == "item" and suppliers[product]
+      if current then
+        -- No admitted supplier spends its charged input more than once.
+        if supplier then
+          uncharged(problems, supplier, name)
+          uncharged(problems, current, name)
+        elseif not supplied(recipe, row, current, recipe.allow_productivity or occupied[name]) then
+          uncharged(problems, current, name)
+        end
+        supplier = current
       end
     end
+    -- At most one balance per affected metal, even for repeated outputs.
+    if check_tin and not balanced(name, recipe, tin, results, occupied) then record(problems, tin, name) end
+    if check_zinc and not balanced(name, recipe, zinc, results, occupied) then record(problems, zinc, name) end
   end
   -- Native conversions have no recipe. A changed burnt or spoiled item
   -- must not be able to inject uncharged stock either.
@@ -113,7 +191,9 @@ function M.problems(raw, occupied)
   for _, kind in require("compatibility.product_targets").item_kinds() do
     for name, item in pairs(raw[kind] or {}) do
       for _, field in ipairs(conversions) do
-        local spec = stock[item[field]]
+        local to = type(item) == "table" and item[field]
+        if suppliers[to] then uncharged(problems, suppliers[to], name) end
+        local spec = stock[to]
         if spec and spec.kind == "item" then record(problems, spec.family, name) end
       end
     end

@@ -62,21 +62,11 @@ function M.route_problem(raw, definition)
   for _, route in ipairs(definition.routes) do
     local recipe = raw.recipe[route.recipe]
     if type(recipe) ~= "table" then return route.recipe .. " changed: recipe is absent" end
-    if not maximum_productivity_matches(recipe.maximum_productivity, route.maximum_productivity) then
-      return route.recipe .. " changed: maximum_productivity is " .. tostring(recipe.maximum_productivity)
-        .. ", expected effective " .. tostring(route.maximum_productivity)
-    end
-    if recipe.enabled ~= false or recipe.hidden == true or recipe.allow_productivity ~= true then
-      return route.recipe .. " changed: availability or productivity flags"
-    end
     if not ordinary_rows.matches(recipe.ingredients, route.ingredients) then
       return route.recipe .. " changed: ingredients"
     end
     if not ordinary_rows.matches(recipe.results, route.results, target.productivity_ignores_stats == true) then
       return route.recipe .. " changed: results"
-    end
-    if not owner_matches(raw.technology[route.owner], route) then
-      return route.owner .. " no longer owns " .. route.recipe
     end
   end
   for _, stage in ipairs({definition.early, definition.continuation}) do
@@ -86,6 +76,21 @@ function M.route_problem(raw, definition)
           return stage.id .. " has missing prerequisite " .. prerequisite
         end
       end
+    end
+  end
+  -- All native references and both yield vectors survive. A disabled
+  -- holder can keep paid effects if only the unlock or permission changed.
+  for _, route in ipairs(definition.routes) do
+    local recipe = raw.recipe[route.recipe]
+    if not maximum_productivity_matches(recipe.maximum_productivity, route.maximum_productivity) then
+      return route.recipe .. " changed: maximum_productivity is " .. tostring(recipe.maximum_productivity)
+        .. ", expected effective " .. tostring(route.maximum_productivity), true
+    end
+    if recipe.enabled ~= false or recipe.hidden == true or recipe.allow_productivity ~= true then
+      return route.recipe .. " changed: availability or productivity flags", true
+    end
+    if not owner_matches(raw.technology[route.owner], route) then
+      return route.owner .. " no longer owns " .. route.recipe, true
     end
   end
 end

@@ -227,15 +227,18 @@ end
 -- A name alone cannot classify an existing stage. A positively identified
 -- hidden, disabled MIR stage has no public research here. This observation
 -- neither claims it contains earned work nor grants any rights to write it.
-local function combined_stage_disposition(force, name)
+local function combined_stage_disposition(force, name, casting_withheld)
   local present, technology = emitted_technology_state(force, name)
   if present == false and technology == nil then return "absent" end
   if present ~= true then return nil end
   local ok, withheld = pcall(function()
     if technology.valid ~= true or technology.enabled ~= false then return false end
     local prototype = technology.prototype
-    if prototype == nil or prototype.valid ~= true or prototype.hidden ~= true or prototype.enabled ~= false then
-      return false
+    if prototype == nil or prototype.valid ~= true then return false end
+    if prototype.hidden ~= true or prototype.enabled ~= false then
+      -- A later finalizer can change the cap of a public recipe after data
+      -- admission. Only an authenticated refusal can explain a force flag.
+      return prototype.enabled == true and casting_withheld and casting_withheld(name)
     end
     local history = prototypes and prototypes.get_history("technology", name)
     return type(history) == "table" and history.created == "more-infinite-research"
@@ -243,12 +246,12 @@ local function combined_stage_disposition(force, name)
   if ok and withheld then return "withheld" end
 end
 
-local function append_combined_withheld(rows, force, effective_streams)
+local function append_combined_withheld(rows, force, effective_streams, casting_withheld)
   if force == nil then return end
   for _, row in ipairs(F210_COMBINED_WITHHELD) do
     if not is_explicitly_disabled(row, effective_streams) then
-      local early = combined_stage_disposition(force, row.emitted_id)
-      local late = early and combined_stage_disposition(force, row.continuation_id)
+      local early = combined_stage_disposition(force, row.emitted_id, casting_withheld)
+      local late = early and combined_stage_disposition(force, row.continuation_id, casting_withheld)
       -- An existing public or ambiguous stage is sufficient to withhold a
       -- family-wide explanation. Finite research need not have a continuation.
       if early and late then
@@ -300,7 +303,7 @@ end
 -- Returns detached descriptors for the Library's third visibility mode.  The
 -- fields intentionally have no technology id: these are terminal explanations
 -- for non-admitted families, not synthetic research identities.
-function M.rows(active_mods, target, force, query, effective_streams)
+function M.rows(active_mods, target, force, query, effective_streams, casting_withheld)
   local rows = {}
   if not supports_recipe_productivity(target) then return rows end
   if not has_space_age(active_mods) then
@@ -323,7 +326,7 @@ function M.rows(active_mods, target, force, query, effective_streams)
   if is_f200_bob_angel(active_mods, target) then
     append_withheld(rows, F200_BOB_ANGEL_WITHHELD, force, effective_streams)
   elseif bob_angel_f210_profile.select(active_mods, target) then
-    append_combined_withheld(rows, force, effective_streams)
+    append_combined_withheld(rows, force, effective_streams, casting_withheld)
   elseif is_f210_bobtech_angel(active_mods, target) then
     append_withheld(rows, F210_BOBTECH_ANGEL_WITHHELD, force, effective_streams)
   elseif is_f210_bob_core(active_mods, target) then

@@ -38,14 +38,16 @@ local zinc = {
 
 local candidates = {published_tin(), zinc}
 local function route_problem(raw, definition, occupied)
-  local problem = require("compatibility.bob_tech_materials").route_problem(raw, definition)
-  if problem then return problem end
   if raw.technology[definition.early.id] or raw.technology["recipe-prod-" .. definition.key .. "-4"] then
     return "another technology occupies a named material stage"
   end
   for _, route in ipairs(definition.routes) do
-    if raw.technology[route.owner].hidden == true then return route.owner .. " is hidden" end
     if occupied[route.recipe] then return route.recipe .. " already has a productivity owner" end
+  end
+  local problem, retain = require("compatibility.bob_tech_materials").route_problem(raw, definition)
+  if problem then return problem, retain end
+  for _, route in ipairs(definition.routes) do
+    if raw.technology[route.owner].hidden == true then return route.owner .. " is hidden", true end
   end
 end
 
@@ -59,8 +61,9 @@ function M.append(definitions, raw, copy, values)
   end
   if raw then
     for _, technology in pairs(raw.technology) do
-      for _, effect in ipairs(technology.effects or {}) do
-        if effect.type == "change-recipe-productivity" and effect.recipe then
+      local effects = type(technology) == "table" and technology.effects
+      for _, effect in ipairs(type(effects) == "table" and effects or {}) do
+        if type(effect) == "table" and effect.type == "change-recipe-productivity" and effect.recipe then
           occupied[effect.recipe] = true
         end
       end
@@ -68,8 +71,9 @@ function M.append(definitions, raw, copy, values)
     problems = require("compatibility.bob_angel_recovery").problems(raw, occupied)
   end
   for _, definition in ipairs(candidates) do
-    local reason = raw and route_problem(raw, definition, occupied)
-    if not reason then
+    local reason, retain
+    if raw then reason, retain = route_problem(raw, definition, occupied) end
+    if not reason or retain then
       local selected = copy(definition)
       selected.guarded_unavailability = true
       if problems[definition.key] then
@@ -87,7 +91,7 @@ function M.append(definitions, raw, copy, values)
   return definitions, withheld
 end
 
-local function admits(definition, technology, get_history, stream, recipes)
+local function admits(definition, technology, get_history, stream)
   if technology == nil or type(get_history) ~= "function" then return false end
   if technology.valid ~= true or type(technology.hidden) ~= "boolean" or (technology.hidden and technology.enabled)
       or type(technology.enabled) ~= "boolean"
@@ -96,31 +100,48 @@ local function admits(definition, technology, get_history, stream, recipes)
   local history = get_history("technology", technology.name)
   if type(history) ~= "table" or history.created ~= "more-infinite-research" then return false end
   local effects, wanted = technology.effects, {}
-  local expected = stream.effect_percent / 100
-  if type(effects) ~= "table" or #effects ~= #definition.routes then return false end
-  for _, route in ipairs(definition.routes) do
-    local recipe = recipes and recipes[route.recipe]
-    local cap = recipe and recipe.maximum_productivity
-    if type(cap) ~= "number" or not (cap > 0 and cap < math.huge) then return false end
-    wanted[route.recipe] = true
-  end
+  local percent = stream and stream.effect_percent
+  if type(percent) ~= "number" or not (percent > 0 and percent < math.huge)
+      or type(effects) ~= "table" or #effects ~= #definition.routes then return false end
+  local expected = percent / 100
+  for _, route in ipairs(definition.routes) do wanted[route.recipe] = true end
   for _, effect in ipairs(effects) do
     if effect.type ~= "change-recipe-productivity" or not wanted[effect.recipe]
         or type(effect.change) ~= "number"
         or not (math.abs(effect.change - expected) <= (1 + expected) * 0.000001) then return false end
     wanted[effect.recipe] = nil
   end
-  return next(wanted) == nil
+  return next(wanted) == nil, technology.enabled
 end
 
-function M.unowned(technologies, get_history, streams, recipes)
-  local unowned = {}
+local function useful_headroom(definition, recipes)
+  for _, route in ipairs(definition.routes) do
+    local recipe = recipes and recipes[route.recipe]
+    local cap = recipe and recipe.maximum_productivity
+    if not recipe or recipe.valid == false or type(cap) ~= "number"
+        or not (cap > 0 and cap <= definition.productivity_ceiling) then return false end
+  end
+  return true
+end
+
+-- A changed final recipe ceiling can withhold future payment from an exact
+-- MIR stage. It cannot make an authenticated identity foreign, or turn a
+-- foreign stage into an authored one.
+function M.runtime_admission(technologies, get_history, streams, recipes)
+  local admission = {}
   for _, definition in ipairs(candidates) do
     local id = definition.early.id
-    local ok, owned = pcall(admits, definition, technologies and technologies[id], get_history, streams[definition.key], recipes)
-    if not ok or not owned then unowned[id] = true end
+    local ok, owned, enabled = pcall(admits, definition, technologies and technologies[id],
+      get_history, streams[definition.key])
+    if not ok or not owned then
+      admission[id] = "unowned"
+    elseif enabled and useful_headroom(definition, recipes) then
+      admission[id] = "available"
+    else
+      admission[id] = "unavailable"
+    end
   end
-  return next(unowned) and unowned or nil
+  return admission
 end
 
 return M

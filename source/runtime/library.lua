@@ -2175,7 +2175,7 @@ local function update_availability_content(content, player, view, context)
   if not valid(content) then return end
   local active_mods = script and script.active_mods or {}
   local effective_streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
-  local rows = availability.rows(active_mods, target, player.force, nil, effective_streams)
+  local rows = availability.rows(active_mods, target, player.force, nil, effective_streams, catalogue.casting_withheld)
   local query = library_model.normalize(model_view(view), context).search
   local translations
   if query ~= "" and #rows > 0 then
@@ -2245,7 +2245,7 @@ local function report_options(player, view)
   if view.report_omissions then
     local active_mods = script and script.active_mods or mods or {}
     local streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
-    rows = availability.rows(active_mods, target, player.force, nil, streams)
+    rows = availability.rows(active_mods, target, player.force, nil, streams, catalogue.casting_withheld)
   end
   return {report_settings = view.report_settings, report_omissions = view.report_omissions, availability_rows = rows}
 end
