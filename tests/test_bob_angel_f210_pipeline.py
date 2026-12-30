@@ -1151,6 +1151,52 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           end
         ''')
 
+    def test_direct_plate_return_requires_current_mir_creator_before_restoring_a_positive_right(self):
+        self.stage("base").execute(r'''
+          local id = "recipe-prod-research_material_zinc-4"
+          mods = {base="2.1.23", boblibrary="3.0.1", bobores="3.0.0", bobplates="3.0.2"}
+          mods["more-infinite-research"] = require("platform.target").distribution_version
+          script = {active_mods=mods}
+          local function check(creator, cap, enabled, prior_right, want_enabled, want_limit, want_right)
+            package.loaded["runtime.catalogue"] = nil
+            package.loaded["runtime.lifecycle"] = nil
+            package.loaded["research.catalogue"] = nil
+            package.loaded["runtime.configuration"] = nil
+            settings.startup["ips-enable-research_material_zinc"] = {value=enabled}
+            settings.startup["ips-max-level-research_material_zinc"] = {value=cap}
+            local prototype = {name=id, valid=true, hidden=false, enabled=enabled, level=4,
+              max_level=4294967295, effects={{type="change-recipe-productivity", recipe="bob-zinc-plate", change=.02}}}
+            prototypes = {technology={[id]=prototype}, recipe={["bob-zinc-plate"]={maximum_productivity=3}},
+              get_history=function(kind, name)
+                assert(kind == "technology" and name == id)
+                if creator == "unreadable" then error("no creation history") end
+                return creator and {created=creator} or nil
+              end}
+            local technology = {name=id, valid=true, enabled=false, prototype=prototype, level=5,
+              saved_progress=.125, visible_when_disabled=false}
+            local force = {index=1, technologies={[id]=technology}, research_queue={}}
+            game = {forces={force}}
+            storage = {mir_caps={schema=1, owned_disabled={[1]={[id]={disabled=prior_right}}}}}
+            local lifecycle = require("runtime.lifecycle")
+            local limit = lifecycle.cap_limits(force)[id]
+            lifecycle.on_configuration_changed({mod_changes={}})
+            local rights = storage.mir_caps and storage.mir_caps.owned_disabled[1]
+            local record = rights and rights[id]
+            assert(technology.enabled == want_enabled, "restoration changed the wrong force flag: " .. tostring(creator))
+            assert(limit == want_limit, "wrong cap authority: " .. tostring(creator))
+            assert((record == nil and "none" or record.disabled) == want_right,
+              "wrong post-return restoration right: " .. tostring(creator))
+            assert(technology.level == 5 and technology.saved_progress == .125 and #force.research_queue == 0)
+          end
+          check("more-infinite-research", 0, true, true, true, 150, "none")
+          check("fixture-foreign", 0, true, true, false, nil, "none")
+          check(nil, 0, true, true, false, nil, "none")
+          check("unreadable", 0, true, true, false, nil, "none")
+          check("more-infinite-research", 4, true, true, false, 4, true)
+          check("more-infinite-research", 0, false, true, false, nil, true)
+          check("more-infinite-research", 0, true, false, false, 150, "none")
+        ''')
+
     def test_zinc_opponents_leave_admitted_tin_and_all_unrelated_research_unchanged(self):
         for case in ("base", "space_age"):
             source = self.context["cases"][case]["raw"]
@@ -1193,16 +1239,22 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           local target = require("platform.target")
           local availability = require("presentation.availability")
           local holder = assert(emitted[id])
+          local tin_id = "recipe-prod-research_material_tin-1"
+          local tin_source = assert(emitted[tin_id])
           script = {active_mods=mods}
           local native = {name=id, valid=true, hidden=holder.hidden, enabled=holder.enabled, level=1,
             max_level=3, effects=holder.effects}
+          local native_tin = {name=tin_id, valid=true, hidden=false, enabled=true,
+            level=tin_source.level, max_level=tin_source.max_level, effects=tin_source.effects}
           local function check(creator, expected)
             package.loaded["runtime.catalogue"] = nil
             package.loaded["runtime.lifecycle"] = nil
             prototypes = {
-              technology={[id]=native},
+              technology={[id]=native, [tin_id]=native_tin},
               get_history=function(kind, name)
-                assert(kind == "technology" and name == id)
+                assert(kind == "technology")
+                if name == tin_id then return {created="more-infinite-research"} end
+                if name ~= id then return nil end
                 if not creator then error("no readable creator") end
                 return {created=creator}
               end,
