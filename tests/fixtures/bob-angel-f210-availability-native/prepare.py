@@ -15,7 +15,12 @@ import package
 
 HEAD = "257471db090df79216d0f1bd28e95e620b64fd32"
 ENGINE = "8DC3979B88784C111D51EC942F04345554635A1B93B7BD7CF536A1E7E903DB38"
-RUNNER = "8890B1CC920E6C8F667DAA1266820E0FB4A185FF12347FD56E49E6488A17FE7C"
+# The original availability run and the later stable-anchor runner are
+# distinct. A packet and all its results must name the same reviewed one.
+RUNNERS = {
+    "8890B1CC920E6C8F667DAA1266820E0FB4A185FF12347FD56E49E6488A17FE7C",
+    "EBC9B4E2380C5FDAF0872BC31372838C384FEFB372A6760CA03B34C86665A9DC",
+}
 BASE = "2.1.23"
 MIR, STABLE, CANDIDATE = "more-infinite-research", "5.0.21065", "5.0.21066"
 STABLE_SHA = "3F193162F2F4F328E887012179DE5445AAEA9A385E6B27B26B4EAEAE8CCA629B"
@@ -68,11 +73,11 @@ def write_json(path, body):
         stream.write(json.dumps(body, indent=2, sort_keys=True) + "\n")
 
 
-def compose_preview(output):
+def preview_members(commit):
     root = REPO / "source"
-    revision, raw = package.git_source(root, HEAD)
-    need(revision == HEAD, "expected exact reviewed head")
-    tree = subprocess.check_output(["git", "-C", str(REPO), "rev-parse", HEAD+":source"], text=True).strip()
+    revision, raw = package.git_source(root, commit)
+    need(revision == commit, "expected exact reviewed head")
+    tree = subprocess.check_output(["git", "-C", str(REPO), "rev-parse", commit+":source"], text=True).strip()
     editions, editions_sha = package.read_editions(root, revision)
     info = json.loads(raw["info.json"])
     files = package.render_local_mir_target_version(raw, info["version"], CANDIDATE, info["name"])
@@ -80,6 +85,11 @@ def compose_preview(output):
     files["info.json"] = (json.dumps(info, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     final, members = package.members(root, committed_files=files, target="f210", editions=editions)
     need(final["version"] == CANDIDATE, "candidate edition version differs")
+    return revision, tree, editions_sha, members
+
+
+def compose_preview(output):
+    revision, tree, editions_sha, members = preview_members(HEAD)
     name = f"{MIR}_{CANDIDATE}"
     archive = output / (name+".zip")
     details = package._write_build(archive, (name, members, {
@@ -134,7 +144,8 @@ def project_actor(output, library, full_selection):
 def prepare(args):
     engine, library = args.engine.resolve(strict=True), args.library.resolve(strict=True)
     digest(engine, ENGINE)
-    digest(REPO / "tools/Invoke-NativeFixture.ps1", RUNNER)
+    runner = digest(REPO / "tools/Invoke-NativeFixture.ps1")
+    need(runner in RUNNERS, "unreviewed native runner")
     stable = args.published.resolve(strict=True)
     need(stable.name == f"{MIR}_{STABLE}.zip", "wrong published archive filename")
     digest(stable, STABLE_SHA)
@@ -192,7 +203,7 @@ def prepare(args):
                              "MaxNewOutputMiB": 128, "TimeoutSeconds": 150}}
     packet = output / "packet.json"
     write_json(packet, {"kind": "MIRBobAngelAvailabilityNativePlanV1", "native_execution": False, "head": HEAD,
-                        "library": str(library), "runner_sha256": RUNNER, "provider_pins": provider_pins,
+                        "library": str(library), "runner_sha256": runner, "provider_pins": provider_pins,
                         "captured_profiles": FORMS, "actor_members": actor_members, "private_and_public": artifact,
                         "candidate_preview": {"path": str(preview), "sha256": digest(preview)}, "arms": arms})
     print(json.dumps({"path": str(packet), "sha256": digest(packet), "native_execution": False}, indent=2))
@@ -212,7 +223,7 @@ def verify_arm(result_path, plan, arm, retained=False):
     creation = result["create"]
     need(result["status"] == "passed-private-native-runtime-load-only" and result["case"] == CASE
          and result["headless_requested"] is True and result["source_dirty"] is False
-         and result["harness_sha256"] == RUNNER and result["engine"]["sha256"] == ENGINE
+         and result["harness_sha256"] == plan["runner_sha256"] in RUNNERS and result["engine"]["sha256"] == ENGINE
          and result["profile"]["sha256"] == row["profile_sha256"]
          and result["mir_archive"]["sha256"] == plan["private_and_public"][mir_name]["sha256"]
          and {f["sha256"] for f in result["fixtures"]} == {actor_sha, passive_sha}

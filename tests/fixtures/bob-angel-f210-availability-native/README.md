@@ -1,6 +1,6 @@
 ---
 title: "F210 Bob and Angel native material availability"
-status: prepared
+status: historical
 applies_to: "Private MIR 5.0.66 availability review"
 audience: developer
 doc_type: test-fixture
@@ -8,6 +8,8 @@ owner: mir-maintainers
 ---
 
 # F210 Bob and Angel native material availability
+
+This is the historical availability-only comparison at [257471db](https://github.com/Julesc013/more-infinite-research/commit/257471db090df79216d0f1bd28e95e620b64fd32). Its draft counts describe that commit only. Use the [paid casting fixture](../bob-angel-f210-metals-native/README.md) for the later implementation. Replaying these historical inputs requires the pinned commit in the local Git object database.
 
 Run four fresh, one-process headless arms on the exact Windows Factorio 2.1.23 standalone distribution. Within each profile, the published F210 5.0.21065 and reviewed draft F210 5.0.21066 share the same built-in modules, direct dependency archives, Defaults selection, and fixture. The Base and Space Age closures come from the retained full profiles. The original Base capture used another exact 2.1.23 executable. Both new comparisons use the pinned standalone executable. The thirty-two unique direct-library archive hashes are checked during preparation.
 

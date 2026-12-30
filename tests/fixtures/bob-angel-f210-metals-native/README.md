@@ -1,6 +1,6 @@
 ---
 title: "Paid F210 tin and zinc and physical casting"
-status: prepared
+status: current
 applies_to: "Private MIR 5.0.66 candidate on pinned Factorio 2.1.23 Bob and Angel profiles"
 audience: developer
 doc_type: test-fixture
@@ -20,6 +20,10 @@ This disposable test separates three outcomes in the full combined Base and Spac
 - Save each arm and verify native observations again in two fresh read-only processes. Preserve all production logs and compare the unchanged original predecessor and completed save digests. A fresh prototype arm observes listed native technologies through the runtime API, with graphical Library and any other provider version outside this test.
 
 ## Preparation and execution
+
+The original published comparison used [dc66ee92](https://github.com/Julesc013/more-infinite-research/commit/dc66ee922f7bee06fc3c6497e7bc411223c707a4). The scored candidate uses [260baf4e](https://github.com/Julesc013/more-infinite-research/commit/260baf4ee7685a40a2012ea6d9c130aa9394aa1c) with the same 0.1.3 observer and runner. Preparation also supports the subsequent stable-anchor runner in this checkout. Each observation must match the single runner recorded in its packet. The [availability-only comparison](../bob-angel-f210-availability-native/README.md) has different expectations.
+
+Use the exact reviewed private preview and manifest. Preparation reconstructs every member from the recorded player commit. Keep generated profiles, direct-library paths and receipts in private storage. After the paid successor passes, run the [unsafe ceiling and return](CEILING-REPLAY.md) on its protected completed save.
 
 ```powershell
 $fixture = 'tests/fixtures/bob-angel-f210-metals-native/prepare.py'

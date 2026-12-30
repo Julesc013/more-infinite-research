@@ -4,7 +4,6 @@ import importlib.util
 import json
 from math import isclose
 from pathlib import Path
-import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 HERE = Path(__file__).resolve().parent
@@ -70,8 +69,12 @@ def verify_previews(args):
     need(candidate.name == f"{MIR}_{CANDIDATE}.zip" and record["kind"] == "private-edition-preview"
          and record["target"] == "f210" and record["version"] == CANDIDATE
          and record["sha256"].upper() == version_hash, "candidate preview details differ")
-    tree = subprocess.check_output(["git", "-C", str(REPO), "rev-parse", record["source_commit"]+":source"], text=True).strip()
-    need(tree == record["source_tree"], "candidate source tree differs")
+    _, tree, editions, members = availability.preview_members(record["source_commit"])
+    need(tree == record["source_tree"] and editions == record["edition_record_sha256"], "candidate source tree differs")
+    with ZipFile(candidate) as archive:
+        need(len(archive.infolist()) == len(members)
+             and {path: archive.read(path) for path in archive.namelist()} ==
+             {f"{candidate.stem}/{name}": body for name, body in members}, "candidate members differ from committed source")
     houses[CANDIDATE] = {"path": str(candidate), "sha256": version_hash, "metadata": str(metadata),
                          "metadata_sha256": digest(metadata), "source_commit": record["source_commit"], "source_tree": tree}
     return houses
@@ -81,7 +84,8 @@ def prepare(args):
     engine = args.engine.resolve(strict=True)
     digest(engine, availability.ENGINE)
     runner = REPO / "tools/Invoke-NativeFixture.ps1"
-    digest(runner, availability.RUNNER)
+    runner_sha = digest(runner)
+    need(runner_sha in availability.RUNNERS, "unreviewed native runner")
     library = args.library.resolve(strict=True)
     need(library.is_dir() and library.name == "2.1", "use the one direct 2.1 library")
     artifacts = verify_previews(args)
@@ -140,7 +144,7 @@ def prepare(args):
                 fresh = {**arguments, "CreateOnly": True, "ConsumerMarkers": [MARKER]}
                 arms[form+"-fresh"] = {**arms[arm], "args": fresh, "predecessor": None, "fresh_admission_only": True}
     result = output / "packet.json"
-    facts = {"kind": "MIRBobAngelMetalsNativePlanV1", "runner_sha256": availability.RUNNER, "engine_sha256": availability.ENGINE,
+    facts = {"kind": "MIRBobAngelMetalsNativePlanV1", "runner_sha256": runner_sha, "engine_sha256": availability.ENGINE,
              "library": str(library), "native_execution": False, "archives": artifacts, "dependency_sha256": dependencies,
              "actor": {"name": actor_zip.name, "path": str(actor_zip), "sha256": actor_sha,
                        "members": {name: digest(actor / name) for name in MEMBERS}}, "arms": arms}
@@ -221,6 +225,7 @@ def score_witness(witness, version, form):
 def verify(args):
     digest(args.packet, args.packet_sha256.upper())
     plan = json.loads(args.packet.read_bytes())
+    need(plan["kind"] == "MIRBobAngelMetalsNativePlanV1", "expected the paid metals packet")
     arm = plan["arms"][args.arm]
     result_path = args.result.resolve(strict=True)
     result = json.loads(result_path.read_bytes())
@@ -230,7 +235,8 @@ def verify(args):
     fresh = arm.get("fresh_admission_only", False)
     expected_status = "passed-private-native-runtime-load-only" if fresh else "passed-private-native-fixture"
     need(result["status"] == expected_status and result["case"] == CASE
-         and result["harness_sha256"] == plan["runner_sha256"] and result["engine"]["sha256"] == plan["engine_sha256"]
+         and result["source_dirty"] is False and result["headless_requested"] is True and len(result["fixtures"]) == 2
+         and result["harness_sha256"] == plan["runner_sha256"] in availability.RUNNERS and result["engine"]["sha256"] == plan["engine_sha256"]
          and result["profile"]["sha256"] == arm["profile_sha256"] and result["mir_archive"]["sha256"] == expected
          and {row["sha256"] for row in result["fixtures"]} == {plan["actor"]["sha256"], passive}
          and result["library_control_restoration"]["status"] == "restored-direct-library-controls",

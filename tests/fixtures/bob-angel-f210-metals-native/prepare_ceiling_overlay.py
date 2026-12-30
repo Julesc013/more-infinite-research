@@ -63,7 +63,8 @@ def verify_result(plan, arm, result_path, expected_sha=None):
     passive = plan["dependency_sha256"][f"{metals.PASSIVE}_{metals.availability.PASSIVE_VERSION}.zip"]
     predecessor = arm["protected_input"]
     need(result["status"] == "passed-private-native-fixture" and result["case"] == CASE
-         and result["harness_sha256"] == plan["runner_sha256"] and result["engine"]["sha256"] == plan["engine_sha256"]
+         and result["source_dirty"] is False and result["headless_requested"] is True
+         and result["harness_sha256"] == plan["runner_sha256"] in metals.availability.RUNNERS and result["engine"]["sha256"] == plan["engine_sha256"]
          and result["profile"]["sha256"] == arm["profile_sha256"] and result["mir_archive"]["sha256"] == expected
          and len(result["fixtures"]) == 2 and {item["sha256"] for item in result["fixtures"]} == {plan["actor"]["sha256"], passive}
          and result["library_control_restoration"]["status"] == "restored-direct-library-controls"

@@ -1,6 +1,6 @@
 ---
 title: "F210 casting ceiling hold and return"
-status: prepared
+status: current
 applies_to: "Private Factorio 2.1.23 Bob and Angel paid casting replay"
 audience: developer
 doc_type: test-fixture
