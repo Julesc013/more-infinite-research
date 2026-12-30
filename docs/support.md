@@ -200,7 +200,7 @@ The controlled Linux route starts from MIR 5.0.21044 with Factorio 2.1.24, Bob's
 ### Tin and zinc with Bob and Angel
 
 - Public MIR 5.0.65 can show the material startup settings while omitting the technologies, even in a new game. Starting another map will not fix that version.
-- **Keep an untouched save before adding Angel’s mods to a Bob game.** On Factorio 2.1 with Space Age, switching from Bob’s direct tin recipe to the full Bob and Angel setup and back can lose earned levels and paid science. Updating MIR alone with the same mods preserved both in the tested save. Keep playing on the original mod selection if you need those levels.
+- **Keep an untouched save before adding Angel’s mods to a Bob game.** Switching to the full Bob and Angel setup and back lost earned levels and paid science for zinc in Base and tin in Space Age on Factorio 2.1.23. Updating MIR alone preserved both saves in testing. If you have invested in these technologies, keep the same mod selection and test changes on a copy.
 - In the 5.0.66 development build, the tested full Bob and Angel setups on Factorio 2.1 have three levels each of **Productivity: Tin plate** and **Productivity: Zinc plate**. Search for the plate in the technology tree or the Research Library. You need the metal's smelting and second casting technologies before you can start. Each level improves both liquid casting and making plates from rolls.
 - A startup switch can cover several mod combinations. In the Research Library, choose **Research → Show → Not added** to see which materials your setup lacks. Other mods can change the recipes, their unlocks or who supplies the bonus. An unsafe route can pause research. After the route returns, check for parked work and queue it again if needed.
 
