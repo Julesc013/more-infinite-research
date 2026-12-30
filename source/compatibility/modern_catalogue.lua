@@ -586,12 +586,8 @@ end
 
 function M.bob_angel_f210_material_definitions(active_mods, delta, raw)
   if M.bob_angel_f210_profile(active_mods) ~= "base" then return {} end
-  local adapter = require("compatibility.modern_catalogue.bob_angel_f210")
-  delta = delta or adapter.select("base", active_mods)
-  local definitions = material_definitions(delta.material_stages)
-  local tin, reason = adapter.base_tin(raw)
-  if tin then definitions[#definitions + 1] = tin end
-  return definitions, reason
+  delta = delta or require("compatibility.modern_catalogue.bob_angel_f210").select("base", active_mods)
+  return require("compatibility.bob_angel_casting").append(material_definitions(delta.material_stages), raw, copy)
 end
 
 local function apply_bob_angel(definitions)
@@ -1063,7 +1059,7 @@ function M.select(active_mods, raw, withheld, build_native_candidate)
   local bob_tech_materials = not bob_angel_f210 and require("compatibility.bob_tech_profile").applies(active_mods)
   local angel_materials = {}
   if not bob_angel_f210 then angel_materials = M.angel_material_definitions(active_mods) end
-  local combined_materials, combined_tin_withheld =
+  local combined_materials, casting_withheld =
     M.bob_angel_f210_material_definitions(active_mods, bob_angel_f210_delta, raw)
   local external_continuations, worker_storage, native_routes = {}, {}, {}
   local continuations = M.continuations(active_mods, raw, external_continuations, worker_storage, native_routes,
@@ -1082,7 +1078,7 @@ function M.select(active_mods, raw, withheld, build_native_candidate)
     bob_tech_materials = bob_tech_materials,
     angel_f210_profile = angel_f210, angel_materials = angel_materials,
     bob_angel_f210_profile = bob_angel_f210,
-    bob_angel_f210_materials = combined_materials, bob_angel_f210_tin_withheld = combined_tin_withheld,
+    bob_angel_f210_materials = combined_materials, casting_withheld = casting_withheld,
     bob_native_continuations = M.retains_bob_native_continuations(active_mods),
     py_coal = py.coal, py_hightech = py.hightech, bob_warfare = bob_warfare,
     bob_productivity = bob_productivity,

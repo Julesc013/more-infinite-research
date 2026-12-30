@@ -265,9 +265,12 @@ function M.technologies(selection, values, admitted_continuations)
     local carriers = imersite_state_carriers(require_stream(values, "research_material_imersite"), true)
     for index = 1, #carriers do out[#out + 1] = carriers[index] end
   end
-  if selection.bob_angel_f210_tin_withheld and require_stream(values, "research_material_tin").enabled == true
-      and type(log) == "function" then
-    log("[more-infinite-research] Bob and Angel Base tin research withheld: " .. selection.bob_angel_f210_tin_withheld)
+  if selection.casting_withheld and type(log) == "function" then
+    for _, row in ipairs(selection.casting_withheld) do
+      if require_stream(values, row.family).enabled then
+        log("[more-infinite-research] Bob and Angel " .. row.family .. " withheld: " .. row.reason)
+      end
+    end
   end
   local material_definitions = selection.angel_materials
   if selection.bob_angel_f210_materials and #selection.bob_angel_f210_materials > 0 then

@@ -663,7 +663,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 }
                 self.assertEqual(140, len(expected_names))
                 rows = self._rows(lua)
-                expected_available = ["copper_tungsten", "tin"] if case == "base" else []
+                expected_available = ["copper_tungsten", "tin", "zinc"] if case == "base" else []
                 expected_missing = [family for family in BOB_ANGEL_MATERIAL_FAMILIES
                                     if family not in expected_available]
                 self.assertEqual(
@@ -733,7 +733,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         expected = deepcopy(baseline)
                         for level in (1, 4):
                             expected[f"recipe-prod-{family}-{level}"]["enabled"] = False
-                    elif case == "base" and suffix == "tin":
+                    elif case == "base" and suffix in ("tin", "zinc"):
                         expected = deepcopy(baseline)
                         expected[f"recipe-prod-{family}-1"]["enabled"] = False
                     self.assertEqual(expected, self._rows(disabled))
@@ -880,6 +880,91 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         off = self._rows(self.stage("base", configured | {f"ips-enable-{family}": False}))
         expected[early_id]["enabled"] = False
         self.assertEqual(expected, off)
+
+    def test_combined_casting_stages_follow_each_effective_setting_and_the_real_owners(self):
+        for case in ("base",):
+            source = self.context["cases"][case]["raw"]
+            lua = self.stage(case)
+            baseline = self._rows(lua)
+            declared = {entry["id"]: entry for entry in _plain(lua.globals().declared_runtime)}
+            for metal, packs in (("tin", ["automation-science-pack"]),
+                                 ("zinc", ["automation-science-pack", "logistic-science-pack"])):
+                family = "research_material_" + metal
+                early = f"recipe-prod-{family}-1"
+                recipes = [f"angels-plate-{metal}", f"angels-plate-{metal}-2"]
+                owners = [f"angels-{metal}-smelting-1", f"angels-{metal}-casting-2"]
+                with self.subTest(profile=case, metal=metal):
+                    self.assertIn(early, sorted(k for k in baseline if "material" in k))
+                    self.assertNotIn(f"recipe-prod-{family}-4", baseline)
+                    self.assertNotIn(f"recipe-prod-{family}-4", declared)
+                    row = baseline[early]
+                    self.assertEqual((1, 3), (row["level"], row["max_level"]))
+                    self.assertTrue(row.get("enabled", True))
+                    self.assertFalse(row.get("hidden", False))
+                    self.assertEqual(packs + owners, row["prerequisites"])
+                    self.assertEqual({"ingredients": [[name, 1] for name in packs],
+                                      "count_formula": "200*2^(L-1)", "time": 30}, row["unit"])
+                    self.assertEqual([{"type": "change-recipe-productivity", "recipe": name, "change": 0.02}
+                                      for name in recipes], row["effects"])
+                    self.assertEqual(recipes, declared[early]["productivity_recipes"])
+                    self.assertEqual(3, declared[early]["productivity_ceiling"])
+                    self.assertEqual("ips-max-level-" + family, declared[early]["cap_setting"])
+                    self.assertTrue(source["recipe"][f"bob-{metal}-plate"]["hidden"])
+                    for owner, recipe, ingredient in zip(owners, recipes, (
+                            {"name": f"angels-liquid-molten-{metal}", "amount": 40, "type": "fluid"},
+                            {"name": f"angels-roll-{metal}", "amount": 1, "type": "item"})):
+                        self.assertIn({"type": "unlock-recipe", "recipe": recipe},
+                                      source["technology"][owner]["effects"])
+                        self.assertEqual([ingredient], source["recipe"][recipe]["ingredients"])
+                        self.assertEqual([{"name": f"bob-{metal}-plate", "amount": 4, "type": "item"}],
+                                         source["recipe"][recipe]["results"])
+                for field, value, formula in (
+                        ("cost-base", 310, "310*2^(L-1)"), ("cost-linear-increment", 5, "(200+5*(L-1))*2^(L-1)"),
+                        ("cost-growth", 3, "200*3^(L-1)"), ("research-time", 27, None),
+                        ("effect-per-level", 7, None), ("max-level", 2, None), ("max-level", 0, None)):
+                    with self.subTest(profile=case, metal=metal, field=field, value=value):
+                        expected = deepcopy(baseline)
+                        if formula:
+                            expected[early]["unit"]["count_formula"] = formula
+                        elif field == "research-time":
+                            expected[early]["unit"]["time"] = value
+                        elif field == "effect-per-level":
+                            for effect in expected[early]["effects"]:
+                                effect["change"] = 0.07
+                        # A cap limits future spending at runtime. It cannot truncate a paid identity.
+                        changed = self.stage(case, {f"ips-{field}-{family}": value})
+                        self.assertEqual(expected, self._rows(changed))
+                        self.assertNotIn(family, [entry["family"] for entry in self._material_availability(changed)])
+
+    def test_zinc_opponents_leave_admitted_tin_and_all_unrelated_research_unchanged(self):
+        for case in ("base",):
+            source = self.context["cases"][case]["raw"]
+            expected = _plain(self.stage(case).globals().emitted)
+            expected.pop("recipe-prod-research_material_zinc-1")
+            for label, edit in (
+                    ("missing roll", lambda r: r["recipe"].pop("angels-plate-zinc-2")),
+                    ("changed yield", lambda r: r["recipe"]["angels-plate-zinc"]["results"][0].update(amount=5)),
+                    ("same name wrong kind", lambda r: r["recipe"]["angels-plate-zinc"]["ingredients"][0].update(type="item")),
+                    ("closed interval", lambda r: r["recipe"]["angels-plate-zinc"]["results"][0].update(
+                        shared_probability={"min": 0.25, "max": 0.25})),
+                    ("denied module", lambda r: r["recipe"]["angels-plate-zinc"].update(allow_productivity=False)),
+                    ("lost headroom", lambda r: r["recipe"]["angels-plate-zinc"].update(maximum_productivity=0)),
+                    ("hidden owner", lambda r: r["technology"]["angels-zinc-casting-2"].update(hidden=True)),
+                    ("lost unlock", lambda r: r["technology"]["angels-zinc-smelting-1"].update(effects=[])),
+                    ("competing grant", lambda r: r["technology"].update(foreign={"effects": [{
+                        "type": "change-recipe-productivity", "recipe": "angels-plate-zinc", "change": 0.02}]})),
+                    ("other late owner", lambda r: r["technology"].update({"recipe-prod-research_material_zinc-4": {}})),
+                    ("return from plate through another item", lambda r: r["recipe"].update({
+                        "plate-scrap": {"ingredients": [["bob-zinc-plate", 1]], "results": [["fixture-scrap", 1]]},
+                        "scrap-roll": {"ingredients": [["fixture-scrap", 1]], "results": [["angels-roll-zinc", 1]]}}))):
+                with self.subTest(profile=case, opponent=label):
+                    raw = deepcopy(source)
+                    edit(raw)
+                    observed = self.stage(case, raw=raw)
+                    self.assertEqual(expected, _plain(observed.globals().emitted))
+                    # An occupied late identity rules out a family-wide omission.
+                    missing = {entry["family"] for entry in self._material_availability(observed)}
+                    self.assertEqual(label != "other late owner", "research_material_zinc" in missing)
 
     def test_runtime_catalogue_checks_final_tin_custody_before_admitting_cap_authority(self):
         lua = self.stage("base", {"ips-max-level-research_material_tin": 2})
@@ -1054,7 +1139,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                          raw["recipe"]["carbon"]["results"])
         self.assertFalse(raw["recipe"]["carbon"]["allow_productivity"])
         row = self._rows(self.stage("space_age"))["recipe-prod-research_carbon-1"]
-        # Exact B6 q010 effect vector, independently retained in A8935196…C3C1.
+        # Exact B6 q010 effect vector, independently retained in A8935196Ã¢â‚¬Â¦C3C1.
         self.assertEqual([
             {"type": "change-recipe-productivity", "recipe": "burnt-spoilage", "change": 0.05},
             {"type": "change-recipe-productivity", "recipe": "coal-synthesis", "change": 0.02},

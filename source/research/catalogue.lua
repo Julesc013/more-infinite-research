@@ -328,7 +328,7 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
       end
     end
   end
-  -- Combined F210 Base keeps copper-tungsten and nominates finite tin. The
+  -- Combined F210 Base keeps copper-tungsten and nominates finite tin and zinc. The
   -- runtime adapter admits the latter only after checking final custody.
   -- The F200 material bundle and F210 Space Age decisions remain separate.
   if selected.bob_angel_f210_materials then
