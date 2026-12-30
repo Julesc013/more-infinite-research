@@ -115,7 +115,15 @@ The protected 5.0.65 save has SHA-256 `E181FC2428DDF71CC516774BAAAF7553C1C29DAE5
 | Full selection on public 5.0.65, then return | Both stages disappear. On return the bonus is zero and the paid unit is lost. | `5747E12C4D2D60869FDD00B1430439C2873065C017260DF170EAB16182FB1262` and `18CBA53DEA885DAFF3E99887FF50999D02A34D442A186F4B65C653FC8B2A1A18` |
 | Full selection with the preview, then return | Both locked Angel recipes receive +6%. On return Bob's recipe has +6%, level four is unearned and the paid unit is missing. | `0E36CB2AB9891B5B9EF90B3EA3C874F5C21BACA566CFB12EC416308F90F86A7D` and `97152F3A51204AAA77B5948D623E25C4864BD5B123A618C5A2BD3D3B6AECDAAB` |
 
-The same early ID and science packs cannot identify which recipes earned a bonus. Preserve the direct levels and payment without granting them to unrelated recipes. Check the reverse direction with earned Angel levels too. For the exact direct zinc save, require no hidden spending, landfill at the front during the hold and just 31 more sets of automation, logistic and utility packs to earn +10% after return. Direct Space Age tin uses space science instead of utility science and has no logistic pack in its continuation. Keep both payment tests.
+The opposite switch also loses work before level four. A fresh full Base game used the **same preview throughout**. With named prerequisites granted, an ordinary lab paid 33 automation and 17 logistic packs. Both metals earned level one and zinc had 1/32 paid on level two, with landfill next. Removing the 28 additional mods moved +2% per metal from the two Angel recipes to the single Bob recipe. Landfill became the only queued technology. Zinc showed zero active and saved progress. After the 28 mods returned, the four Angel recipes were locked and showed +2% each. The paid unit was still missing. Each early stage kept its ID, price of 32, one-second unit time and pack list across all three observations. Each passed two cold comparisons. This establishes loss on the tested switch. It does not identify which callback or engine step cleared the payment.
+
+| Full Base origin on the preview | Native result SHA-256 |
+| --- | --- |
+| Paid first levels and active zinc, actor `BD49235C5696221CF5DFCEA69C8C50D6A0909419DB435B01051E23B5F7E40D9D` | `A36FC8E71F8BBFA48827301779A37DB1447E426D169160D6FCBE1168424B8430` |
+| Direct Bob Plates | `57F611EEE0824ED6FADA306096F7B8A632A74237B649D4B5C0A19E0283C26B5E` |
+| Full Bob and Angel restored | `B7B8C87731CDB8A0BE03DAB551F010626BFCDEB7AAB4996813E20BCAC9CDE448` |
+
+The same early ID and science packs cannot identify which recipes earned a bonus. Preserve the direct levels and payment without granting them to unrelated recipes. On the reverse test, require the original Angel effects and the paid 1/32 toward level two to return without reassignment. Verify that only 31 more automation and logistic packs are needed after restoring the unlocks. For the exact direct zinc save, require no hidden spending, landfill at the front during the hold and just 31 more sets of automation, logistic and utility packs to earn +10% after return. Direct Space Age tin uses space science instead of utility science and has no logistic pack in its continuation. Keep both payment tests.
 
 ## 5.0.65 worker maintenance qualification
 
