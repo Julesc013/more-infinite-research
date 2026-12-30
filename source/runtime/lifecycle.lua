@@ -203,6 +203,11 @@ local function effective_limit(row, force)
   end
   local useful = useful_productivity_limit(row)
   if useful == nil then return row.limit end
+  -- A recipe can have headroom well beyond the final authored level.
+  -- Do not apply this bound to an early stage with a continuation.
+  if row.declaration.terminal_material_level then
+    useful = math.min(useful, row.declaration.terminal_material_level)
+  end
   return bounded_useful_limit(STREAM_VALUES[row.family].max_level, useful)
 end
 

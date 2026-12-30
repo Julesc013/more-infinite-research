@@ -1338,6 +1338,7 @@ local function detail_inputs(player, row, detail, panes, recipes)
     title = caption(row, player, technology), native_name = technology.localised_name,
     status = row.status, current = row.current, queued_count = row.queued_count, queue_index = row.queue_index,
     level = row.current_level, cap = row.cap, cap_state = row.cap_state, cap_setting = row.cap_setting,
+    cap_is_native_maximum = row.cap_is_native_maximum,
     effects = detail.effects, effects_complete = detail.effects_complete, cost = detail.cost,
     prerequisites = detail.prerequisites, prerequisites_complete = detail.prerequisites_complete,
     recipe_benefits = detail.recipe_benefits,
@@ -1517,7 +1518,9 @@ local function detail_lines(parent, row, detail, player, recipe_rows, unavailabl
   end
   if row.cap and row.cap > 0 then
     add(parent, {type = "label", name = PREFIX .. "detail_level", caption = {"mir-browser.level-cap", row.current_level or 1, row.cap}})
-    add(parent, {type = "label", name = PREFIX .. "detail_cap", caption = {"mir-browser.cap-finite", row.cap, tostring(row.cap_setting or "?")}})
+    if not row.cap_is_native_maximum then
+      add(parent, {type = "label", name = PREFIX .. "detail_cap", caption = {"mir-browser.cap-finite", row.cap, tostring(row.cap_setting or "?")}})
+    end
   else
     local level = add(parent, {type = "label", name = PREFIX .. "detail_level", caption = {"mir-browser.level", row.current_level or 1}})
     if row.cap_state == "unlimited" then

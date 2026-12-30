@@ -400,6 +400,13 @@ class BobAngelPrototypeCapsTests(unittest.TestCase):
             local owned, previous = force(1, true)
             local external_disabled, blocked = force(2, false)
             game = {forces={owned, external_disabled}}
+            -- The 300% recipe ceiling allows 150 rewards of 2%, but
+            -- neither of these two finite chains has a level-four stage.
+            for _, limit in ipairs({0, 2, 3, 150}) do
+              local preview = load(limit)
+              assert(preview.cap_limits(owned)[id] == (limit == 2 and 2 or 3),
+                "finite material cap exceeds its native frontier")
+            end
             local lifecycle, row = load(1)
             assert(row and not row.casting_unavailable)
             assert(lifecycle.cap_limits(owned)[id] == 1)

@@ -160,6 +160,9 @@ local function material_rows(definitions, guarded_unavailability)
       row.progression = stage.first_level or 1
       row.productivity_ceiling = definition.productivity_ceiling
       row.productivity_recipes = named_productivity_recipes(definition.routes)
+      if definition.guarded_unavailability and not definition.continuation then
+        row.terminal_material_level = stage.max_level
+      end
       if guarded_unavailability or definition.guarded_unavailability then
         row.retain_unavailable_cap_right = true
         -- Unsafe returning routes must stop spending science, unlike retired
