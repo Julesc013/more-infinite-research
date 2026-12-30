@@ -203,6 +203,11 @@ local function effective_limit(row, force)
   end
   local useful = useful_productivity_limit(row)
   if useful == nil then return row.limit end
+  -- A recipe can have headroom well beyond the final authored level.
+  -- Do not apply this bound to an early stage with a continuation.
+  if row.declaration.terminal_material_level then
+    useful = math.min(useful, row.declaration.terminal_material_level)
+  end
   return bounded_useful_limit(STREAM_VALUES[row.family].max_level, useful)
 end
 
@@ -492,6 +497,7 @@ local function authored_generated_prototype_state(force, row)
     if type(technology) ~= "string" then error(technology, 0) end
     error("MIR authored cap " .. phase .. " failed for " .. row.id .. ": " .. technology, 2)
   end
+  if enabled == true and row.declaration.casting_unavailable == true then return technology, false end
   if enabled == true and COMPETING_RETIREMENTS and COMPETING_RETIREMENTS[row.id] then
     return technology, false, true
   end
@@ -549,8 +555,8 @@ end
 
 -- Startup settings decide whether a stream may be considered, but the data
 -- stage can retain its identity with prototype.enabled=false when science or
--- lab policy rejects it. Only that immutable default distinguishes the latter
--- from a per-force cap disablement, so do not use ForceTechnology.enabled.
+-- lab policy rejects it. The immutable prototype default and an authenticated
+-- casting recipe refusal are distinct from per-force cap disablement.
 local function authored_generated_admitted(force, row, observed)
   if not valid_force(force) then return false end
   if observed then return observed.authored[row.id] == true end
@@ -559,9 +565,9 @@ local function authored_generated_admitted(force, row, observed)
 end
 
 -- A retained generated identity can be deliberately disabled by the data
--- policy while its completed native effects remain in the save.  Its immutable
--- prototype default, rather than ForceTechnology.enabled, identifies that
--- state: the latter is also how a finite cap or another mod disables research.
+-- policy while its completed native effects remain in the save. The immutable
+-- prototype default or casting admission identifies that state. A force flag
+-- can also be disabled by a finite cap or another mod.
 local function authored_generated_prototype_disabled(force, row, observed)
   if not valid_force(force) then return nil end
   if observed then return observed.disabled[row.id], observed.competing and observed.competing[row.id] end

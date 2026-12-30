@@ -1,0 +1,57 @@
+---
+title: "Paid F210 tin and zinc and physical casting"
+status: current
+applies_to: "Private MIR 5.0.66 candidate on pinned Factorio 2.1.23 Bob and Angel profiles"
+audience: developer
+doc_type: test-fixture
+owner: mir-maintainers
+---
+
+# Paid F210 tin and zinc and physical casting
+
+This disposable test separates three outcomes in the full combined Base and Space Age profiles. Published 5.0.21065 starts a fresh map with both native material technologies absent, then records the unchanged four casting routes and produces a protected save. The private 5.0.21066 package optionally gets a separate fresh prototype admission check. Its full gameplay arm uses a byte-protected copy of the completed published map and changes only MIR.
+
+## Gameplay acceptance
+
+- Enable the existing two startup switches. The synthetic actor calibrates the existing first price to 16, multiplicative growth to 2, linear growth to zero and unit time to one second on both sides. It keeps the authored effect rate, prerequisites, finite cap and science vector intact. This test measures the calibrated bill. Ordinary default prices remain outside its evidence.
+- Supply only the four named Angel smelting and casting prerequisites and the two named science prerequisites. The actor never sets a MIR technology's research completion, writes research progress or grants recipe productivity. It normally queues the two enabled visible MIR rows. An ordinary unmodified module-free lab spends 16 red packs for tin and 16 red plus 16 green packs for zinc. Both exact native completions advance from level one to level two with a 32-unit next price and two independently named +2% recipe effects. The finite stage ends at level three.
+- Exercise all four unchanged recipes. A real `angels-casting-machine-4` runs each direct caster with exactly 4,040 units of molten fluid. A real `assembling-machine-1` runs each roll-to-plate route with exactly 101 rolls because the upstream `-2` variants use advanced crafting. Each ordinary module-free machine emits 404 plates in the published source and 412 after one learned level. The native residual bonus bar is approximately 0.02 after the paid bonus batch.
+- Pay one more real red pack toward tin level two and park the lab at 1/32 progress with landfill behind it. The unrelated force separately spends one real red pack on automation, queues landfill and remains at 1/10 progress with zero tin or zinc reward.
+- Save each arm and verify native observations again in two fresh read-only processes. Preserve all production logs and compare the unchanged original predecessor and completed save digests. A fresh prototype arm observes listed native technologies through the runtime API, with graphical Library and any other provider version outside this test.
+
+## Preparation and execution
+
+The original published comparison used [dc66ee92](https://github.com/Julesc013/more-infinite-research/commit/dc66ee922f7bee06fc3c6497e7bc411223c707a4). The scored candidate uses [260baf4e](https://github.com/Julesc013/more-infinite-research/commit/260baf4ee7685a40a2012ea6d9c130aa9394aa1c) with the same 0.1.3 observer and runner. Preparation also supports the subsequent stable-anchor runner in this checkout. Each observation must match the single runner recorded in its packet. The [availability-only comparison](../bob-angel-f210-availability-native/README.md) has different expectations.
+
+Use the exact reviewed private preview and manifest. Preparation reconstructs every member from the recorded player commit. Keep generated profiles, direct-library paths and receipts in private storage. After the paid successor passes, run the [unsafe ceiling and return](CEILING-REPLAY.md) on its protected completed save.
+
+```powershell
+$fixture = 'tests/fixtures/bob-angel-f210-metals-native/prepare.py'
+python -B $fixture prepare --engine $engine --library $library --published $published --output $sourcePacketDir
+python -B $fixture prepare --engine $engine --library $library --published $published --candidate $candidate --candidate-metadata $preview --candidate-sha256 $candidateSha --output $upgradePacketDir
+```
+
+The first command can prepare the two published arms while the candidate is being reviewed. The second command emits both upgrade and optional fresh arms. It binds the candidate metadata, source tree and exact bytes, and must reproduce the same synthetic actor and published profile hashes as the source-only packet. No game, archive activation or library change occurs during either preparation.
+
+Use the admitted caller's existing Windows direct-library lease and only the packet's two selected MIR and actor archives for staging. Each profile retains the passive observer and pinned provider closure. Borrow the caller's existing exclusive lock. Protect original inputs and preserve the controller's library restoration receipt and any adverse results.
+
+```powershell
+$plan = Get-Content -LiteralPath $packetPath -Raw | ConvertFrom-Json -AsHashtable
+$arm = $plan.arms[$armName]
+$invoke = $arm.args
+$invoke['ArchiveLibrary'] = $plan.library
+$invoke['LibraryLock'] = $ownedLock
+$invoke['OutputRoot'] = $admittedArmOutput
+if ($arm.predecessor) {
+    $invoke['InputSavePath'] = $verifiedPublishedSave
+    $invoke['ExpectedInputSaveSha256'] = $verifiedPublishedSaveSha
+}
+./tools/Invoke-NativeFixture.ps1 @invoke
+```
+
+Run Base and Space Age as separate arms. Score a published arm before selecting its same-profile completed save for an upgrade. The stock runner copies that hash-bound original to the owned output root. Use each optional fresh arm's own invocation and output root.
+
+```powershell
+python -B $fixture verify --packet $packetPath --packet-sha256 $packetSha --arm $armName --result $resultPath
+python -B $fixture verify --packet $packetPath --packet-sha256 $packetSha --arm $upgradeArmName --result $upgradeResultPath --predecessor-sha256 $verifiedPublishedSaveSha
+```

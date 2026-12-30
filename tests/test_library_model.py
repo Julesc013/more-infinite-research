@@ -315,6 +315,25 @@ class LibraryModelTests(unittest.TestCase):
           end
         ''')
 
+
+    def test_terminal_material_limit_is_distinct_from_a_player_cap_or_split_stage(self):
+        self.lua.execute("""
+          local id = "recipe-prod-research_material_tin-1"
+          local native = technology(id, {max_level=3})
+          local force = {technologies={[id]=native},research_queue={}}
+          local stage = {id=id, family="research_material_tin", terminal_material_level=3}
+          local function observed(limit)
+            local ctx = {cap_provider=function() return {[id]=limit} end}
+            local rows = model.rows(force, {stage}, {family="mir"}, {}, ctx)
+            assert(#rows == 1 and rows[1].cap == limit)
+            return rows[1].cap_is_native_maximum
+          end
+          assert(observed(3), "do not attribute the authored maximum to the startup cap")
+          assert(not observed(2), "a lower player cap remains labelled")
+          stage.terminal_material_level = nil
+          assert(not observed(3), "a continuation must retain the family cap explanation")
+        """)
+
     def test_catalogue_is_complete_base_metadata_and_detached(self):
         self.lua.execute('''
           local first, second = catalogue.declared(), catalogue.declared()
@@ -1640,8 +1659,9 @@ class LibraryModelTests(unittest.TestCase):
         self.assertNotIn("Generator", source)
         # Only the small pure selection facts are shared. Presentation must
         # not import a profile constructor, Generator or runtime authority.
-        self.assertEqual(availability.count("require("), 1)
-        self.assertIn('require("compatibility.bob_core_selection")', availability)
+        self.assertEqual(availability.count("require("), 3)
+        for selector in ("bob_core_selection", "bob_angel_profile", "bob_angel_f210_profile"):
+            self.assertIn(f'require("compatibility.{selector}")', availability)
         selection = (ROOT / "source/compatibility/bob_core_selection.lua").read_text(encoding="utf-8")
         for forbidden in ("require(", "game.", "storage.", "data.raw", "prototypes."):
             self.assertNotIn(forbidden, selection)

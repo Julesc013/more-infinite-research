@@ -5,7 +5,7 @@ applies_to: "MIR players and upgrades"
 audience: player
 doc_type: guide
 owner: mir-maintainers
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-31
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -27,7 +27,7 @@ Choose the matching Factorio edition, keep a protected copy of your save, and us
 | Check another mod's tested scope | [Tested mod combinations](#tested-mod-combinations) |
 | Lower the cost of inserter capacity | [Startup settings and paid progress](#inserter-capacity-prices) |
 | Change a mod extending native research | [Prepare native continuation changes](#changing-mod-extended-native-research) |
-| Resolve an integration-specific problem | [Productivity providers](#productivity-providers-and-preferences) · [Mining-drill productivity](#mining-drill-productivity) · [BobTech](#preparing-a-bobtech-space-age-save) · [Krastorio 2 Spaced Out](#continuing-krastorio-2-spaced-out-material-research) · [Planet access](#researched-planet-still-locked) |
+| Resolve an integration-specific problem | [Tin and zinc](#tin-and-zinc-with-bob-and-angel) · [Productivity providers](#productivity-providers-and-preferences) · [Mining-drill productivity](#mining-drill-productivity) · [BobTech](#preparing-a-bobtech-space-age-save) · [Krastorio 2 Spaced Out](#continuing-krastorio-2-spaced-out-material-research) · [Planet access](#researched-planet-still-locked) |
 | Recover research or report a bug | [4.2.1 incident](#recovery-from-the-421-incident) · [Safe diagnosis and exports](#safe-diagnosis) · [Support limits](#support-limits) · [Performance claims](#performance-claims) |
 
 <a id="candidate-editions"></a>
@@ -196,6 +196,12 @@ If an upgrade stops with `MIR-Q114-PREPARE`, restore the untouched earlier MIR 5
 3. Load the upgraded copy with that exact helper and the remaining original mods and settings. Check the earned productivity, current and parked science research and queue. Keep the helper and original engine patch while any force still has outstanding old-price work; cancellation may leave parked work. Do not remove the helper or update the engine merely because research is no longer at the front of the queue. After all transfers settle, test a separate save copy without the helper before adopting it.
 
 The controlled Linux route starts from MIR 5.0.21044 with Factorio 2.1.24, Bob's Technology 3.0.0 and Bob's Library 3.0.1. It does not establish the same result for arbitrary settings, add-on combinations, older saves or Windows execution. A direct upgrade may succeed when absence of old-price work is independently established; otherwise the preparation refusal protects the original obligation.
+
+### Tin and zinc with Bob and Angel
+
+- Public MIR 5.0.65 can show the material startup settings while omitting the technologies, even in a new game. Starting another map will not fix that version.
+- In the 5.0.66 development build, the tested full Bob and Angel setups on Factorio 2.1 have three levels each of **Productivity: Tin plate** and **Productivity: Zinc plate**. Search for the plate in the technology tree or the Research Library. You need the metal's smelting and second casting technologies before you can start. Each level improves both liquid casting and making plates from rolls.
+- A startup switch can cover several mod combinations. In the Research Library, choose **Research → Show → Not added** to see which materials your setup lacks. Other mods can change the recipes, their unlocks or who supplies the bonus. An unsafe route can pause research. After the route returns, check for parked work and queue it again if needed.
 
 ### Productivity providers and preferences
 

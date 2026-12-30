@@ -31,12 +31,14 @@ function M.applies(active)
   return true
 end
 
-local VISIBLE = {}
-for _, suffix in ipairs({"aluminium", "brass", "bronze", "cobalt_steel", "copper_tungsten",
+local VISIBLE, MATERIAL_FAMILIES = {}, {}
+for index, suffix in ipairs({"aluminium", "brass", "bronze", "cobalt_steel", "copper_tungsten",
   "glycerol", "gold", "gunmetal", "hydrochloric_acid", "hydrofluoric_acid", "invar",
   "lead", "nickel", "nitinol", "nitric_acid", "platinum", "silver", "tin", "titanium", "zinc"}) do
-  VISIBLE["research_material_" .. suffix] = true
+  local family = "research_material_" .. suffix
+  MATERIAL_FAMILIES[index], VISIBLE[family] = family, true
 end
 function M.setting_visible(family) return VISIBLE[family] == true end
+function M.material_families() return ipairs(MATERIAL_FAMILIES) end
 
 return M

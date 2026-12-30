@@ -25,6 +25,11 @@ local function selected(value)
   if number then return (prefix == "saving" and -1 or 1) * number / 100 end
 end
 
+-- Other data-stage consumers can bound an explicit ceiling before writes.
+function M.productivity_cap(options)
+  return selected(options["mir-prototype-productivity-cap"])
+end
+
 local function clone(value)
   if type(value) ~= "table" then return value end
   local copies, pending = {[value]={}}, {value}
@@ -122,7 +127,7 @@ end
 
 function M.apply(raw, options)
   options = options or {}
-  local productivity = selected(options["mir-prototype-productivity-cap"])
+  local productivity = M.productivity_cap(options)
   local chance_setting = options["mir-recycling-return-chance"]
   local chance = selected(chance_setting)
   if chance_setting == "match-productivity-cap" then

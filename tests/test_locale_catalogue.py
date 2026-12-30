@@ -1744,9 +1744,19 @@ class LocaleCatalogueTests(unittest.TestCase):
                 self.assertNotIn(RECIPE_PRODUCTIVITY_NAME_KEY, names, path.parent.name)
 
     def test_computed_material_family_labels_are_finite_and_localized_when_reviewed(self) -> None:
-        self.assertEqual(computed_material_families(), set(COMPUTED_MATERIAL_ENGLISH_NAMES))
+        provider_caption_families = {
+            "research_material_glycerol",
+            "research_material_hydrochloric_acid",
+            "research_material_hydrofluoric_acid",
+            "research_material_nitric_acid",
+        }
+        self.assertEqual(computed_material_families(), set(COMPUTED_MATERIAL_ENGLISH_NAMES) | provider_caption_families)
         english = parse_cfg(LOCALE_ROOT / "en" / "more-infinite-research.cfg")
         names = english["technology-name"]
+        for family in provider_caption_families:
+            # The combined pipeline independently compares these captions
+            # with the localized provider names in the startup declarations.
+            self.assertNotIn(f"more-infinite-research.{family}", names)
         for family, expected in COMPUTED_MATERIAL_ENGLISH_NAMES.items():
             self.assertEqual(names[f"more-infinite-research.{family}"], expected, family)
         for path in sorted(LOCALE_ROOT.glob("*/more-infinite-research.cfg")):

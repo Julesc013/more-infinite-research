@@ -2,8 +2,6 @@
 -- declarations.  It deliberately consumes only the named providers whose
 -- authored routes or science vectors the companion data module uses.  Raw
 -- prototype validation remains in that module's data-stage preflight.
-local target = require("platform.target")
-
 local M = {}
 
 local REQUIRED = {
@@ -28,8 +26,9 @@ local function all_present(active, names)
   return true
 end
 
-function M.select(active)
-  if target.id ~= "f210" or target.factorio_version ~= "2.1"
+function M.select(active, edition)
+  edition = edition or require("platform.target")
+  if edition.id ~= "f210" or edition.factorio_version ~= "2.1"
       or type(active) ~= "table" or not all_present(active, REQUIRED) then
     return nil
   end
