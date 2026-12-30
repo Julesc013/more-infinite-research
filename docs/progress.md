@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-29
+last_reviewed: 2026-12-31
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -39,6 +39,33 @@ Fresh Base-only public 5.0.65 to private 5.0.66 comparisons on Factorio 1.0.0, 1
 Factorio 2.1.28 also created fresh saves under the actual Base-only and official Space Age selections on both the published and candidate archives. The Base-only result leaves the original worker reporter's effective selection open. Seven legacy stable loader controls passed on the combined previews. The exact experimental 0.18.47 native smoke is still pending its engine. The final committed package freeze, remaining graphical and multiplayer checks, matched timing, and independent stable verdict remain open.
 
 The duplicate lab and battery report now has a native force modifier readback. With public 5.0.65 on Factorio 2.0.77, deliberate single-level grants gave +10% lab productivity and +10% worker robot battery from MIR alone. With Research Productivity 1.1.3 and Better Bot Battery 2 1.2.0 present, one further grant per external chain produced +20% and +80%. The bonuses survived a native effects reset, and the unrelated force stayed at zero. The result SHA-256 is `4EA57CCB61B5E043CBA9FF8D44C3576F07118C62211C9123652F3246EA5E9BEE`. Independently paid and mixed-owner transitions remain the next test before changing the offers. [Bonus ownership investigation](implementation/mir5065-maintenance.md#two-owners-of-the-same-bonus).
+
+### Combined tin and zinc
+
+[Player1x](https://mods.factorio.com/mod/more-infinite-research/discussion/6b3185272fa1e01a07c68314) reported that both technologies were still missing on a fresh map after 5.0.65. The public release did not include [the material draft](https://github.com/Julesc013/more-infinite-research/pull/3318). In the [full Base](../tests/profiles/bob-angel-full-base-f210-2123.json) and [full Space Age](../tests/profiles/bob-angel-full-space-age-f210-2123.json) selections the combined adapter superseded the individual providers but failed to supply either plate stage. Both omissions reproduced with the switches enabled on Windows Factorio 2.1.23. The reporter's engine, mods and effective settings remain unknown.
+
+The [combined binding](../source/compatibility/bob_angel_casting.lua) reuses the finite tin declaration and independently checks zinc. Each has three levels, two Angel casting recipes and no later stage. The twenty individual switches and 140 fields per profile remain intact. Base also keeps copper-tungsten. The Library explains the remaining 17 Base and 18 Space Age families when enabled. A missing family is distinct from an explicitly disabled family or an existing stage with unreadable ownership. Other material families require [their own review](implementation/mir5065-maintenance.md#twenty-family-route-review).
+
+The compact capture omitted the spent fuel-cell links that connect zinc via waste treatment to water used in rolling. A simple return-path check refused real casting, while ignoring recyclers could miss alternate producers. The [bounded check](../source/compatibility/bob_angel_recovery.lua) charges direct sorting inputs, named stock and native conversions. It rejects changed metal outputs, refunded feed, duplicate stock and unverified returns. It does not estimate whole-factory profitability. Unrestricted modules or an excessive ceiling withhold future work. The authenticated finite stages use the existing cap and queue machinery. There is no new saved format or periodic scan.
+
+The private Factorio 2.1 package from [dae9625c](https://github.com/Julesc013/more-infinite-research/commit/dae9625c368e6527c12b6589660f92d0f617fa42), player tree `805f25927326b6b3154b79bade09e23faf0f1e9c`, has SHA-256 `D7A1751A521ECCC49B22F3E5BD5A926C58186E2654B93452F1520E7180DA216D`. The public MIR 5.0.21065 ZIP has SHA-256 `3F193162F2F4F328E887012179DE5445AAEA9A385E6B27B26B4EAEAE8CCA629B`. The preview uses an edition version override and do not constitute a release freeze.
+
+- All 597 tests in 26 selected host controls passed. Fourteen additional controls ran 257 tests with one skip and no failures. Independent development review reproduced and then verified refusal of the extra sorting and cap cases. The first English inspection exposed a false 150-level maximum derived from recipe headroom. The terminal stage now limits both the effective cap and Library description to three levels, preserving tighter settings and leaving continued families unchanged.
+- The [native witness](../tests/fixtures/bob-angel-f210-metals-native/README.md) held 32 direct dependency archives (including the passive observer) and actor `94F51ED945BE3C4B8003ABB22E0F63711671496EC93392A4F8B7FAB768B3B480` fixed. Each protected public save produced 404 plates in 101 crafts on each of the four routes. After changing only MIR, ordinary labs paid 16 automation packs for tin and 16 automation plus 16 logistic packs for zinc under identical one-second test settings. One level yielded 412 plates per route with about 0.02 productivity progress left. A further real pack paid 1/32 of tin level two, with landfill queued behind it. The other force kept 1/10 automation and its queue. Both endpoints passed two separate read-only cold loads.
+- The [ceiling replay](../tests/fixtures/bob-angel-f210-metals-native/CEILING-REPLAY.md) raised both roll-to-plate ceilings to +500% after publication, then restored them with unchanged MIR bytes. Both offers paused. The four +2% effects survived, tin work parked at 1/32 and landfill moved to the front. On return both stages became available again with that work still parked. Neither queue acquired a new entry. Each step passed two cold loads.
+- Fresh English clients at 1600×900 with the ordinary 200-unit, 30-second price showed one Library result per metal, level one of three, the two affected recipes and the missing families in a separate view. The native trees showed tin in Base and zinc in Space Age with their prerequisites still to earn. The first attempt timed out on a paused technology screen. Capturing on open fixed the observation. The Space Age sprite load hit the 8 GiB budget, then passed on the low graphics preset with the same limit. All eight final PNGs were visually checked and read back by hash.
+- Earlier attempts exposed a read-only fixture write, an incomplete crafting interval and the zinc route refusal. Keep those observations with the corrected controls. The graphical observer has SHA-256 `F5ED980034F52D4215B21FAB1C8682DADC70E9E723D71FF1FF464D5504477AD4`. The Windows engine has SHA-256 `8DC3979B88784C111D51EC942F04345554635A1B93B7BD7CF536A1E7E903DB38`.
+
+| Native result SHA-256 | Base | Space Age |
+| --- | --- | --- |
+| Public 5.0.65 | `CFED95F897931E0B0627C73BEEA727DFEA4E4C608F56E0F9E508C4FA7B7F5B06` | `14629659C8335778156B636C6FCCE3E469049A372CDFA1354FCB0F9FF4F084F0` |
+| Fresh preview | `DBFAA4086088F154C063B8C6C66C8E4DCD91C4B7CE27D62DE9C9B50AA0EF442F` | `1C40F2E96373F0F8D36CBD398DE243A0B9005A5280B406F1C06DB82599AFB568` |
+| Paid upgrade | `835C506C384692B88AA40B16750AEDEA7EE24CC820103FB8928F6CBE373DA154` | `94525F9B19680FBB8ED264CB8C29911D184D2B115BCA333AA5568545E1EF946A` |
+| Ceiling raised | `FB83CB9128527471032C4672060E7178EE8F41AEA581F884D5D32A1175B3E540` | `49799D514D88AF295CDA46BBC70615A11006B5AB19A0FDD7992F11A1D9648793` |
+| Ceiling restored | `316F7E13EE22A42FA33C614DDACD354D346FE3C6AC0E2CCE556A2CD8F74BC975` | `F542AF8B2248AA210F539308C067B6728530459394F1F3D8D764656250DABAA2` |
+| English client | `5DFA6C9A9F6F441D9F88B1B158AFFC19AC4F06EEB52AA7D6B58BE0D43DDB34BD` | `72B07BB8D0D18E619FE8ECB2444E5C710590513A9355B7F9A9C100EAB16B4E0C` |
+
+This is development evidence for the two named selections. Before release, check current engines and providers, payment through the terminal level at normal prices, transitions to and from narrower Bob profiles and older continued tin, and an independent multiplayer join. Recheck affected upgrades and all nine stable editions on the final package set. The earlier preview hashes above cannot qualify changed bytes. Experimental 0.18.47 smoke, matched timings and the independent stable verdict remain open. Carry the behavior and opposing cases to 5.1 separately.
 
 ## 5.0.65 worker maintenance qualification
 
