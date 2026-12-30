@@ -961,6 +961,10 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                     raw = deepcopy(source)
                     edit(raw)
                     observed = self.stage(case, raw=raw)
+                    if label.startswith("return from plate"):
+                        unchanged = _plain(self.stage(case).globals().emitted)
+                        self.assert_only_retained(observed, unchanged, "zinc")
+                        continue
                     self.assertEqual(expected, _plain(observed.globals().emitted))
                     # An occupied late identity rules out a family-wide omission.
                     missing = {entry["family"] for entry in self._material_availability(observed)}
@@ -972,14 +976,14 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           local id = "recipe-prod-research_material_tin-1"
           local emitted_tin = assert(emitted[id])
           script = {active_mods=mods}
-          local function read(technology, creator)
+          local function read(technology, creator, cap)
             package.loaded["runtime.catalogue"] = nil
             package.loaded["runtime.lifecycle"] = nil
             local reads = 0
             prototypes = {
               technology={[id]=technology},
               recipe={["angels-plate-tin"]={maximum_productivity=3},
-                ["angels-plate-tin-2"]={maximum_productivity=3}},
+                ["angels-plate-tin-2"]={maximum_productivity=cap or 3}},
               get_history=function(kind, name)
                 assert(kind == "technology" and name == id)
                 reads = reads + 1
@@ -1007,6 +1011,8 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           }
           assert(read(native, "bobtech") == nil, "an exact foreign collision acquired MIR authority")
           assert(read(native, "unreadable") == nil)
+          assert(read(native, "more-infinite-research", 0) == nil, "zero capacity must not enter cap calculation")
+          assert(read(native, "more-infinite-research", math.huge) == nil)
           local tin, reads = read(native, "more-infinite-research")
           assert(reads == 1 and tin and tin.ownership_kind == "authored_generated"
             and tin.cap_setting == "ips-max-level-research_material_tin"
@@ -1016,7 +1022,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           assert(read(native, "more-infinite-research") ~= nil, "disabled MIR stage lost its catalogue identity")
           native.max_level = 4
           assert(read(native, "more-infinite-research") == nil, "changed finite frontier acquired cap authority")
-          native.max_level, native.hidden = 3, true
+          native.max_level, native.hidden, native.enabled = 3, true, true
           assert(read(native, "more-infinite-research") == nil, "hidden final stage acquired cap authority")
           native.hidden = false
           native.effects = {{type="change-recipe-productivity",recipe="angels-plate-tin",change=0.02}}
@@ -1053,40 +1059,80 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                     ], result)
                     # The ordinary graph is conservative. The selected adapter
                     # independently distinguishes bounded material recovery.
-                    self.assertIn("recipe-prod-research_material_tin-1", self._rows(lua))
+                    self.assertIn("recipe-prod-research_material_tin-1", sorted(lua.globals().emitted.keys()))
                     self.assertNotIn("research_material_tin",
                                      [row["family"] for row in self._material_availability(lua)])
 
-    def test_space_age_recovery_changes_restore_the_conservative_edges(self):
-        reference = self.context["cases"]["space_age"]["raw"]
-        # Battery 2 uses one zinc plate and two NaOH. Its stock recycler returns
-        # 1/4 plate and 1/2 NaOH. Counting the latter as fresh zinc production
-        # reaches oxygen and then molten zinc despite needing more zinc ore.
-        battery = reference["recipe"]["bob-battery-2-recycling"]
-        self.assertEqual(("angels-solid-sodium-hydroxide", 0.5),
-                         (battery["results"][0]["name"], battery["results"][0]["extra_count_fraction"]))
-        for label, metal, edit in (
-                ("richer recovery", "zinc", lambda r: r["recipe"]["bob-battery-2-recycling"]["results"][0].update(
-                    extra_count_fraction=0.51)),
-                ("productive recycler", "zinc", lambda r: r["recipe"]["bob-battery-2-recycling"].update(
-                    allow_productivity=True)),
-                ("new composition", "zinc", lambda r: r["recipe"]["bob-battery-2"]["ingredients"][0].update(amount=1)),
-                ("duplicate return", "zinc", lambda r: r["recipe"]["bob-battery-2-recycling"]["results"].append(
-                    deepcopy(battery["results"][0]))),
-                ("recycling name alone", "tin", lambda r: r["recipe"]["angels-plate-tin-recycling"].update(
-                    results=[{"type": "item", "name": "angels-roll-tin", "amount": 1}])),
-                ("activated processor", "tin", lambda r: r["technology"].update(other={"effects": [
-                    {"recipe": "angels-sintering-oven", "type": "unlock-recipe"}]})),
-                ("unbalanced fluid", "tin", lambda r: r["recipe"]["angels-liquid-coolant-barrel"]["ingredients"][0].update(amount=1)),
-                ("direct fluid return", "tin", lambda r: r["recipe"].update({"unlisted": {
-                    "ingredients": [{"type": "item", "name": "bob-tin-plate", "amount": 4}],
-                    "results": [{"type": "fluid", "name": "angels-liquid-molten-tin", "amount": 40}]}}))):
-            with self.subTest(opponent=label):
-                raw = deepcopy(reference)
-                edit(raw)
-                lua = self.stage("space_age", raw=raw)
-                self.assertNotIn(f"recipe-prod-research_material_{metal}-1", sorted(lua.globals().emitted.keys()))
-                self.assertIn(f"research_material_{metal}", [row["family"] for row in self._material_availability(lua)])
+    def test_casting_stock_requires_metal_even_with_co_products_and_fuel_recovery(self):
+        for case in ("base", "space_age"):
+            reference = deepcopy(self.context["cases"][case]["raw"])
+            # The compact capture omitted native burnt results. These actual
+            # 2.1.23 links connect spent cells to water, slag and ore refining.
+            for fuel, energy in (("thorium", "15GJ"), ("deuterium", "80GJ")):
+                reference["item"][f"angels-{fuel}-fuel-cell"].update(
+                    fuel_value=energy, burnt_result=f"angels-depleted-{fuel}-fuel-cell")
+            lua = self.stage(case, raw=reference)
+            ordinary = _plain(lua.globals().emitted)
+            self.assertTrue(lua.execute("""
+              local recipe=data.raw.recipe["angels-plate-zinc-2"]
+              return require("compatibility.material_returns").find_return(
+                data.raw,recipe.results,recipe.ingredients) ~= nil
+            """))
+            for metal in ("tin", "zinc"):
+                row = ordinary[f"recipe-prod-research_material_{metal}-1"]
+                self.assertTrue(row.get("enabled", True))
+                self.assertFalse(row.get("hidden", False))
+            for label, metal, edit in (
+                    ("new source of ore", "tin", lambda r: r["recipe"].update({"new": {
+                        "ingredients": [["bob-tin-plate", 2]], "results": [["bob-tin-ore", 4]]}})),
+                    ("wrong feed", "tin", lambda r: r["recipe"]["angels-ore6-crushed-processing"].update(
+                        ingredients=[["bob-tin-plate", 4]])),
+                    ("duplicate product", "zinc", lambda r: r["recipe"]["angels-roll-zinc-2"]["results"].append(
+                        {"type": "item", "name": "angels-roll-zinc", "amount": 1})),
+                    ("unexcluded glass catalyst", "tin", lambda r: r["recipe"]["angels-plate-glass-3"]["results"][1].update(
+                        ignored_by_productivity=0)),
+                    ("barrel shortcut", "zinc", lambda r: r["recipe"].update({"drain": {
+                        "ingredients": [["angels-liquid-coolant-barrel", 1]], "results": [["angels-ingot-zinc", 1]]}})),
+                    ("fractional excess", "tin", lambda r: r["recipe"]["angels-ingot-tin-3"]["results"][0].update(
+                        extra_count_fraction=0.1)),
+                    ("native spent item", "zinc", lambda r: r["item"]["angels-thorium-fuel-cell"].update(
+                        burnt_result="angels-roll-zinc")),
+                    ("direct fluid return", "tin", lambda r: r["recipe"].update({"unlisted": {
+                        "ingredients": [{"type": "item", "name": "bob-tin-plate", "amount": 4}],
+                        "results": [{"type": "fluid", "name": "angels-liquid-molten-tin", "amount": 40}]}}))):
+                with self.subTest(case=case, opponent=label):
+                    raw = deepcopy(reference)
+                    edit(raw)
+                    changed = self.stage(case, raw=raw)
+                    self.assert_only_retained(changed, ordinary, metal)
+
+    def assert_only_retained(self, changed, ordinary, metal):
+        observed = _plain(changed.globals().emitted)
+        name = f"recipe-prod-research_material_{metal}-1"
+        retained = observed[name]
+        self.assertTrue(retained["hidden"])
+        self.assertFalse(retained["enabled"])
+        self.assertIn("material_process_unavailable", str(retained["localised_description"]))
+        expected = deepcopy(ordinary)
+        expected[name].update(hidden=True, enabled=False, localised_description=retained["localised_description"])
+        self.assertEqual(expected, observed)
+
+    def test_space_age_alt_origin_and_late_overrides_do_not_invalidate_the_casting_bound(self):
+        reference = deepcopy(self.context["cases"]["space_age"]["raw"])
+        ordinary = _plain(self.stage("space_age").globals().emitted)
+        reference["recipe"]["additional-battery"] = {
+            "ingredients": [["bob-zinc-plate", 1]], "results": [["bob-battery-2", 5]]}
+        self.assert_only_retained(self.stage("space_age", raw=reference), ordinary, "zinc")
+        for override in ({"mir-prototype-productivity-cap": "percent-500"}, {"mir-unrestricted-modules": True}):
+            with self.subTest(override=override):
+                lua = self.stage("space_age", override)
+                if "mir-prototype-productivity-cap" in override:
+                    self.assertEqual(5, lua.globals().data.raw.recipe["angels-plate-zinc"].maximum_productivity)
+                for metal in ("tin", "zinc"):
+                    row = lua.globals().emitted[f"recipe-prod-research_material_{metal}-1"]
+                    self.assertTrue(row.hidden)
+                    self.assertFalse(row.enabled)
+                    self.assertEqual(ordinary[row.name]["effects"], _plain(row.effects))
 
     def test_tin_withholds_failed_recipe_admission_and_foreign_owner_before_publication(self):
         family = "research_material_tin"
@@ -1126,6 +1172,9 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 raw = deepcopy(source)
                 mutate(raw)
                 lua = self.stage("base", raw=raw)
+                if name == "reachable recipe return":
+                    self.assert_only_retained(lua, baseline, "tin")
+                    continue
                 self.assertEqual(unchanged, _plain(lua.globals().emitted))
                 if early_id in raw["technology"]:
                     self.assertEqual(raw["technology"][early_id], self._rows(lua)[early_id])
@@ -1172,7 +1221,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                          raw["recipe"]["carbon"]["results"])
         self.assertFalse(raw["recipe"]["carbon"]["allow_productivity"])
         row = self._rows(self.stage("space_age"))["recipe-prod-research_carbon-1"]
-        # Exact B6 q010 effect vector, independently retained in A8935196ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦C3C1.
+        # Exact B6 q010 effect vector, independently retained in A8935196ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦C3C1.
         self.assertEqual([
             {"type": "change-recipe-productivity", "recipe": "burnt-spoilage", "change": 0.05},
             {"type": "change-recipe-productivity", "recipe": "coal-synthesis", "change": 0.02},

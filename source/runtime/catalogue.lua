@@ -55,7 +55,7 @@ if modern_target then
   end
   if modern.bob_angel_f210_profile(script and script.active_mods) then
     unowned_casting = require("compatibility.bob_angel_casting").unowned(live_technologies,
-      prototypes and prototypes.get_history, require("runtime.configuration").streams)
+      prototypes and prototypes.get_history, require("runtime.configuration").streams, prototypes and prototypes.recipe)
   end
   if live_technologies ~= nil then
     foreign_technology_prototypes = {}

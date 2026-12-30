@@ -12,6 +12,9 @@ local item_types = {
   "upgrade-item", "spidertron-remote", "rail-planner", "space-platform-starter-pack"
 }
 
+-- Iterate the same concrete item classes for native conversion checks.
+function M.item_kinds() return ipairs(item_types) end
+
 -- Named lookup only: inputs and native conversion facts can use any concrete
 -- ItemPrototype class. The returned upstream table remains caller-read-only.
 function M.item_prototype(raw, name)

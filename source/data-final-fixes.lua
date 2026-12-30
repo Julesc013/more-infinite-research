@@ -50,7 +50,7 @@ if ordinary_profile or modern_catalogue.is_k2_base(mods) or modern_catalogue.is_
       decline(definition.id, "no lab accepts this science vector")
     end
     admitted_continuations[definition] = modern.continuation(definition, values, decline)
-  end)
+  end, values)
   if modern_selection.bob_native_continuations then
     require("compatibility.bob_native_continuations").preflight(data.raw)
   end

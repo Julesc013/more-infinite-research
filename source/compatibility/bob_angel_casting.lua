@@ -37,59 +37,60 @@ local zinc = {
 }
 
 local candidates = {published_tin(), zinc}
-local function route_problem(raw, definition, occupied, context)
+local function route_problem(raw, definition, occupied)
   local problem = require("compatibility.bob_tech_materials").route_problem(raw, definition)
   if problem then return problem end
   if raw.technology[definition.early.id] or raw.technology["recipe-prod-" .. definition.key .. "-4"] then
     return "another technology occupies a named material stage"
   end
-  local inputs = {}
-  for index, route in ipairs(definition.routes) do
+  for _, route in ipairs(definition.routes) do
     if raw.technology[route.owner].hidden == true then return route.owner .. " is hidden" end
     if occupied[route.recipe] then return route.recipe .. " already has a productivity owner" end
-    inputs[index] = route.ingredients[1]
   end
-  -- Both casts produce the same plate. Look for both inputs in one walk.
-  return require("compatibility.material_returns").find_return(raw, definition.routes[1].results,
-    inputs, context, definition.item)
 end
 
-function M.append(definitions, raw, copy, profile)
+function M.append(definitions, raw, copy, values)
   -- During control parsing only nominate identities. Runtime admission below
   -- checks the observed final creator and both rewards before cap ownership.
-  local occupied, context = {}, nil
+  local occupied, problems, withheld = {}, {}, {}
+  local ceiling
+  if values and values.options["mir-prototype-productivity-cap"] ~= "engine-default" then
+    ceiling = require("overrides.prototype_limits").productivity_cap(values.options)
+  end
   if raw then
-    local oven_unlock
     for _, technology in pairs(raw.technology) do
       for _, effect in ipairs(technology.effects or {}) do
         if effect.type == "change-recipe-productivity" and effect.recipe then
           occupied[effect.recipe] = true
-        elseif effect.type == "unlock-recipe" and effect.recipe == "angels-sintering-oven" then
-          oven_unlock = true
         end
       end
     end
-    local project
-    if profile == "space-age" then
-      project = require("compatibility.bob_angel_recovery").projection(raw, occupied, oven_unlock)
-    end
-    context = require("compatibility.material_returns").prepare(raw, project)
+    problems = require("compatibility.bob_angel_recovery").problems(raw, occupied)
   end
-  local withheld = {}
   for _, definition in ipairs(candidates) do
-    local reason = raw and route_problem(raw, definition, occupied, context)
-    if reason then
-      withheld[#withheld + 1] = {family=definition.key, reason=reason}
-    else
-      definitions[#definitions + 1] = copy(definition)
+    local reason = raw and route_problem(raw, definition, occupied)
+    if not reason then
+      local selected = copy(definition)
+      selected.guarded_unavailability = true
+      if problems[definition.key] then
+        reason = "unverified casting input from " .. problems[definition.key]
+      elseif ceiling and (ceiling > 3 or ceiling <= 0) then
+        reason = "casting productivity ceiling outside the qualified range"
+      elseif values and values.unrestricted_modules then
+        reason = "unrestricted module effects on casting inputs"
+      end
+      selected.unavailable = reason ~= nil
+      definitions[#definitions + 1] = selected
     end
+    if reason then withheld[#withheld + 1] = {family=definition.key, reason=reason} end
   end
   return definitions, withheld
 end
 
-local function admits(definition, technology, get_history, stream)
+local function admits(definition, technology, get_history, stream, recipes)
   if technology == nil or type(get_history) ~= "function" then return false end
-  if technology.valid ~= true or technology.hidden ~= false or type(technology.enabled) ~= "boolean"
+  if technology.valid ~= true or type(technology.hidden) ~= "boolean" or (technology.hidden and technology.enabled)
+      or type(technology.enabled) ~= "boolean"
       or technology.name ~= definition.early.id or technology.level ~= 1
       or technology.max_level ~= definition.early.max_level then return false end
   local history = get_history("technology", technology.name)
@@ -97,7 +98,12 @@ local function admits(definition, technology, get_history, stream)
   local effects, wanted = technology.effects, {}
   local expected = stream.effect_percent / 100
   if type(effects) ~= "table" or #effects ~= #definition.routes then return false end
-  for _, route in ipairs(definition.routes) do wanted[route.recipe] = true end
+  for _, route in ipairs(definition.routes) do
+    local recipe = recipes and recipes[route.recipe]
+    local cap = recipe and recipe.maximum_productivity
+    if type(cap) ~= "number" or not (cap > 0 and cap < math.huge) then return false end
+    wanted[route.recipe] = true
+  end
   for _, effect in ipairs(effects) do
     if effect.type ~= "change-recipe-productivity" or not wanted[effect.recipe]
         or type(effect.change) ~= "number"
@@ -107,11 +113,11 @@ local function admits(definition, technology, get_history, stream)
   return next(wanted) == nil
 end
 
-function M.unowned(technologies, get_history, streams)
+function M.unowned(technologies, get_history, streams, recipes)
   local unowned = {}
   for _, definition in ipairs(candidates) do
     local id = definition.early.id
-    local ok, owned = pcall(admits, definition, technologies and technologies[id], get_history, streams[definition.key])
+    local ok, owned = pcall(admits, definition, technologies and technologies[id], get_history, streams[definition.key], recipes)
     if not ok or not owned then unowned[id] = true end
   end
   return next(unowned) and unowned or nil

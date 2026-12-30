@@ -71,7 +71,7 @@ local function fuel_is_zero(value)
   return number ~= nil and tonumber(number) == 0
 end
 
-function M.prepare(raw, project)
+function M.prepare(raw)
   -- One ingredient index, with references to individual effective variants.
   -- No ingredient x output graph: a reached variant's outputs expand once.
   local consumers = {}
@@ -83,16 +83,11 @@ function M.prepare(raw, project)
       rows[#rows + 1] = definition
     end
   end
-  for name, recipe in pairs(raw.recipe or {}) do
+  for _, recipe in pairs(raw.recipe or {}) do
     if type(recipe) ~= "table" then fail("unsupported recipe") end
     if type(recipe.normal) == "table" or type(recipe.expensive) == "table" then
       if type(recipe.normal) == "table" then index(recipe.normal) end
       if type(recipe.expensive) == "table" then index(recipe.expensive) end
-    elseif project then
-      -- Only a caller with independent, recipe-specific recovery evidence
-      -- supplies a projection. Unchanged callers always see the full graph.
-      local process = project(name, recipe)
-      if process then index(process) end
     else
       index(recipe)
     end

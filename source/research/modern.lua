@@ -287,6 +287,10 @@ function M.technologies(selection, values, admitted_continuations)
         local technology = stages.technology(definition, stage, stream,
           function(message) error("MIR F210 material stage " .. message, 3) end)
         if stage.first_level then technology.localised_description = stages.continuation_description(definition, stream) end
+        if definition.unavailable then
+          stages.retain_disabled(technology)
+          technology.hidden = true
+        end
         out[#out + 1] = technology
       end
     end
