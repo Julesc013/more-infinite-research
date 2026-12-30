@@ -198,6 +198,9 @@ script.on_configuration_changed(function(event)
   local changes=event.mod_changes or {};local actor=changes[plan.fixture];local mir=changes[MIR]
   if plan.same_actor then
     check(actor==nil and state.version==plan.version,"same actor changed across the stable patch")
+    if plan.mir_only then
+      for name in pairs(changes) do check(name==MIR,"configuration changed a non-MIR mod") end
+    end
   else
     check(actor and actor.old_version==plan.prior and actor.new_version==plan.version,"fixture actor transition differs")
   end
