@@ -11,8 +11,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 import prepare as metals
 
 CASE = "bob-angel-f210-metals-ceiling"
-BASE_ACTOR = "0.1.3"
-ACTORS = {"hold": "0.1.4", "return": "0.1.5"}
+BASE_ACTOR = metals.ACTOR_VERSION
+ACTORS = {"hold": "0.2.1", "return": "0.2.2"}
 MIR = metals.CANDIDATE
 TIN = metals.technology_id("tin")
 need, digest, write_json = metals.need, metals.digest, metals.write_json
@@ -39,6 +39,7 @@ def score(evidence, form, phase):
     for key, level, reward in (("affected", 2, .02), ("unrelated", 1, 0)):
         state = evidence[key]
         metals.score_bonus(state["bonuses"], reward)
+        metals.score_holders(state["historical_holders"], form)
         expected_caps = {route: (5 if hold and route.endswith("-2") else 3)
                          for metal in metals.METALS for route in metals.route_names(metal)}
         need(state["ceilings"] == expected_caps and state["rows"].keys() == set(metals.METALS),
@@ -97,7 +98,7 @@ def project_actor(root, base_actor, phase):
     archive = Path(base_actor["path"])
     digest(archive, base_actor["sha256"])
     actor_base = f"{metals.ACTOR}_{BASE_ACTOR}"
-    need(archive.name == actor_base + ".zip", "expected the exact .1.3 paid metals observer")
+    need(archive.name == actor_base + ".zip", "expected the versioned paid casting observer")
     with ZipFile(archive) as z:
         need(set(z.namelist()) == {f"{actor_base}/{name}" for name in metals.MEMBERS}, "unexpected base observer members")
         members = {name: z.read(f"{actor_base}/{name}") for name in metals.MEMBERS}
@@ -134,7 +135,7 @@ def prepare(args):
     name = form + ("-successor" if phase == "hold" else "-hold")
     arm = previous["arms"][name]
     if phase == "hold":
-        need(previous["kind"] == "MIRBobAngelMetalsNativePlanV1", "hold needs an established .1.3 paid plan")
+        need(previous["kind"] == "MIRBobAngelMetalsNativePlanV1", "hold needs an established paid casting plan")
         # Reuse the independent scored paid-source reader, including the
         # exact protected .65 origin and both cold logs in the pinned receipt.
         with redirect_stdout(StringIO()):
