@@ -130,13 +130,18 @@ local function science_left(lab, pack)
   return {items=inventory, durability=durability, normalized=inventory + durability / capacity}
 end
 
+local function set_lab_running(lab, running)
+  lab.disabled_by_script = not running
+  lab.energy = running and POWER or 0
+end
+
 local function create_lab(surface, force, position)
   local lab = assert(surface.create_entity{name="lab", position=position, force=force}, "could not place real lab")
   assert(lab.quality.name == "normal" and lab.prototype.science_pack_drain_rate_percent == 100
     and close(lab.prototype.get_researching_speed("normal"), 1), "ordinary vanilla lab terms differ")
   local modules = lab.get_inventory(defines.inventory.lab_modules)
   assert((not modules or modules.is_empty()) and lab_inventory(lab).is_empty(), "lab does not begin empty")
-  lab.active = false
+  set_lab_running(lab, false)
   return lab
 end
 
@@ -149,11 +154,6 @@ local function exhausted(lab, pack)
   local observed = science_left(lab, pack)
   assert(close(observed.normalized, 0), "lab bill was not exhausted: " .. pack .. " " .. observed.normalized)
   return observed
-end
-
-local function activate(lab)
-  lab.active = true
-  lab.energy = POWER
 end
 
 local function setup_source(state)
@@ -181,14 +181,14 @@ local function setup_source(state)
   queue(foreign, {"automation", "landfill"}, 0)
   state.foreign_lab = create_lab(surface, foreign, {8,88})
   insert(state.foreign_lab, facts.packs[1], 1)
-  activate(state.foreign_lab)
+  set_lab_running(state.foreign_lab, true)
   state.source_casting = production.begin(player, surface, 72, 0)
   state.deadline, state.phase = game.tick + 12000, "source-casting"
 end
 
 local function foreign_observation(state)
   local force = assert(game.forces[FOREIGN])
-  assert(not state.foreign_lab.active and not tech(force, "automation").researched
+  assert(state.foreign_lab.disabled_by_script and state.foreign_lab.energy == 0 and not tech(force, "automation").researched
     and not tech(force, "landfill").researched, "unrelated force was modified")
   return {queue=queue(force, {"automation", "landfill"}, 0.1),
     payment=exhausted(state.foreign_lab, facts.packs[1]), effects=assert_routes(force, 0)}
@@ -201,7 +201,7 @@ local function begin_payment(state, index)
   state.active_price = native_row(player, metal, 1).price
   for pack=1,metal.science_count do insert(state.lab, facts.packs[pack], state.active_price) end
   state.phase = index == 1 and "pay-tin" or "pay-zinc"
-  activate(state.lab)
+  set_lab_running(state.lab, true)
 end
 
 local function observe(state, version, profile)
@@ -226,7 +226,7 @@ local function observe(state, version, profile)
     current.successor_outputs = production.observe(state.successor_casting)
     current.player_queue = queue(player, {facts.metals[1].id, "landfill"}, 1 / (facts.count * facts.growth))
     current.native_bonuses = assert_routes(player, facts.effect)
-    assert(not state.lab.active, "follow-up lab should be parked before saving")
+    assert(state.lab.disabled_by_script and state.lab.energy == 0, "follow-up lab should be parked before saving")
     current.followup_remaining = exhausted(state.lab, facts.packs[1])
   end
   return current
@@ -288,7 +288,7 @@ script.on_event(defines.events.on_research_finished, function(event)
   local valid = storage.phase == "pay-tin" and event.research.name == tin.id
     or storage.phase == "pay-zinc" and event.research.name == zinc.id
   assert(valid and not event.by_script, "expected exactly two ordinary lab material completions")
-  storage.lab.active = false
+  set_lab_running(storage.lab, false)
   storage.phase = storage.phase == "pay-tin" and "tin-finished" or "zinc-finished"
 end)
 
@@ -332,8 +332,8 @@ local function on_tick()
   if phase == "source-casting" then
     local value = game.forces[FOREIGN].research_progress
     if value < 0.1 - EPS then state.foreign_lab.energy = POWER
-    elseif state.foreign_lab.active then
-      state.foreign_lab.active = false
+    elseif not state.foreign_lab.disabled_by_script then
+      set_lab_running(state.foreign_lab, false)
       state.unrelated_source = foreign_observation(state)
     end
     if production.tick(state.source_casting) and state.unrelated_source then
@@ -363,18 +363,18 @@ local function on_tick()
         "could not queue genuine follow-up and unrelated technology")
       queue(player, {facts.metals[1].id, "landfill"}, 0)
       insert(state.lab, facts.packs[1], 1)
-      activate(state.lab)
+      set_lab_running(state.lab, true)
       state.successor_casting = production.begin(player, game.surfaces[1], 80, facts.effect)
       state.phase = "successor-casting"
     end
   elseif phase == "successor-casting" then
     local progress = game.forces.player.research_progress
     if progress < 1 / (facts.count * facts.growth) - EPS then state.lab.energy = POWER
-    elseif state.lab.active then
-      state.lab.active = false
+    elseif not state.lab.disabled_by_script then
+      set_lab_running(state.lab, false)
       exhausted(state.lab, facts.packs[1])
     end
-    if production.tick(state.successor_casting) and not state.lab.active then
+    if production.tick(state.successor_casting) and state.lab.disabled_by_script then
       local version, profile = identity()
       save(state, version, profile)
     end

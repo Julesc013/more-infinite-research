@@ -104,7 +104,8 @@ function M.tick(rows)
         and close(machine.crafting_progress, 0) then
         final_observation(row)
         row.finished = true
-        machine.active = false
+        machine.disabled_by_script = true
+        machine.energy = 0
       end
     end
     if not row.finished then complete = false end
@@ -116,7 +117,8 @@ function M.observe(rows)
   assert(#rows == 4, "wrong physical route coverage")
   local observed = {}
   for _, row in ipairs(rows) do
-    assert(row.finished and not row.machine.active, "casting observation needs a stopped completed batch")
+    assert(row.finished and row.machine.disabled_by_script and row.machine.energy == 0,
+      "casting observation needs a stopped completed batch")
     observed[#observed + 1] = final_observation(row)
   end
   return observed
