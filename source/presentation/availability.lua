@@ -257,7 +257,14 @@ local function append_combined_withheld(rows, force, effective_streams, casting_
       local late = early and combined_stage_disposition(force, row.continuation_id, casting_withheld)
       -- An existing public or ambiguous stage is sufficient to withhold a
       -- family-wide explanation. Finite research need not have a continuation.
-      if early and late then
+      local legacy_id = bob_angel_f210_profile.casting_ids[row.family] and
+        "recipe-prod-" .. row.family .. "-1"
+      -- A different mod can still own the published direct stage. Omission
+      -- describes the whole family only when those identities are also absent
+      -- or authenticated inactive MIR technologies.
+      if early and late and (not legacy_id
+          or combined_stage_disposition(force, legacy_id, casting_withheld)
+          and combined_stage_disposition(force, legacy_id:gsub("%-1$", "-4"), casting_withheld)) then
         local entry = copy(row)
         if early == "withheld" or late == "withheld" then entry.status = "withheld" end
         rows[#rows + 1] = entry

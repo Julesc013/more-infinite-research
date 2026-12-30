@@ -122,6 +122,7 @@ function M.append(definitions, raw, copy, values, holder_only)
         reason = "unrestricted module effects on casting inputs"
       end
       selected.unavailable = holder_only or reason ~= nil
+      selected.record_force_disablement = holder_only
       definitions[#definitions + 1] = selected
     end
     if reason and not holder_only then withheld[#withheld + 1] = {family=definition.key, reason=reason} end

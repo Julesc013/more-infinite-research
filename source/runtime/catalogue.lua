@@ -266,10 +266,11 @@ catalogue.prepare(foreign_technology_prototypes, withheld_native_owners, finite_
 -- Offer an inactive plate to the queue/cap lifecycle only after checking
 -- the final prototype. A matching name alone grants no write authority.
 local inactive_plates = {}
+local inactive_plate_ids = {}
 local function owned_plate(stage)
   local technology = prototypes.technology[stage.id]
   if not technology or not technology.valid or technology.name ~= stage.id
-      or technology.hidden ~= true or technology.enabled ~= false
+      or technology.hidden ~= true or type(technology.enabled) ~= "boolean"
       or technology.level ~= (stage.first_level or 1)
       or technology.max_level ~= (stage.first_level and 4294967295 or stage.max_level)
       or (technology.effects and next(technology.effects) ~= nil) then return false end
@@ -279,12 +280,15 @@ end
 if target.id == "f210" then
   for _, hold in ipairs(catalogue.inactive_plates()) do
     local ok, owned = pcall(owned_plate, hold.stage)
-    if ok and owned then inactive_plates[#inactive_plates + 1] = hold end
+    if ok and owned then
+      inactive_plates[#inactive_plates + 1] = hold
+      inactive_plate_ids[hold.stage.id] = true
+    end
   end
 end
 
 function M.casting_withheld(id)
-  return casting_admission ~= nil and casting_admission[id] == "unavailable"
+  return inactive_plate_ids[id] == true or casting_admission ~= nil and casting_admission[id] == "unavailable"
 end
 
 function M.declared(for_caps)
