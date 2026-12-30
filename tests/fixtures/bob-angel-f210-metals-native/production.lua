@@ -53,6 +53,10 @@ function M.begin(force, surface, y, reward)
   return rows
 end
 
+local function output_target(row)
+  return 4 * (facts.crafts + math.floor(facts.crafts * row.reward))
+end
+
 local function final_observation(row)
   local machine, route = row.machine, row.route
   local input, output = inventories(machine)
@@ -62,9 +66,9 @@ local function final_observation(row)
   local crafts = math.floor(facts.crafts * row.reward)
   local progress = facts.crafts * row.reward - crafts
   assert(machine.valid and machine.get_recipe().name == route.recipe and input.is_empty() and output.is_empty()
-    and close(input_amount(row, input), 0) and close(machine.crafting_progress, 0)
+    and close(input_amount(row, input), 0) and close(machine.crafting_progress, 0) and not machine.is_crafting()
     and close(machine.bonus_progress, progress) and row.inserted == facts.crafts * route.quantity
-    and row.output == base + 4 * crafts, "physical output, inputs or bonus residue differs: " .. route.recipe
+    and row.output == output_target(row), "physical output, inputs or bonus residue differs: " .. route.recipe
       .. " output=" .. row.output .. " progress=" .. machine.bonus_progress)
   return {recipe=route.recipe, machine=machine.name, input=row.inserted, output=row.output, base_output=base,
     bonus_crafts=crafts, progress=machine.bonus_progress, entity_bonus=machine.productivity_bonus}
@@ -100,8 +104,12 @@ function M.tick(rows)
         assert(output.remove{name=route.product, count=count} == count, "could not observe native output")
       end
       row.output = row.output + count
-      if row.inserted == facts.crafts * route.quantity and close(input_amount(row, input), 0)
-        and close(machine.crafting_progress, 0) then
+      assert(row.output <= output_target(row), "unexpected excess native output: " .. route.recipe .. " count=" .. row.output)
+      -- On the tick the final input is taken, crafting_progress is still
+      -- zero and the output is unchanged. Wait for the craft and full bill.
+      if row.output == output_target(row) and row.inserted == facts.crafts * route.quantity
+        and close(input_amount(row, input), 0) and close(machine.crafting_progress, 0)
+        and not machine.is_crafting() then
         final_observation(row)
         row.finished = true
         machine.disabled_by_script = true
@@ -111,6 +119,19 @@ function M.tick(rows)
     if not row.finished then complete = false end
   end
   return complete
+end
+
+function M.describe(rows)
+  local results = {}
+  for _, row in ipairs(rows or {}) do
+    local machine = row.machine
+    local input, output = inventories(machine)
+    results[#results + 1] = {recipe=row.route.recipe, inserted=row.inserted, input_left=input_amount(row, input),
+      output=row.output, uncollected=output.get_item_count(row.route.product), expected=output_target(row),
+      crafting=machine.is_crafting(), progress=machine.crafting_progress, bonus_progress=machine.bonus_progress,
+      finished=not not row.finished, machine_status=machine.status}
+  end
+  return results
 end
 
 function M.observe(rows)

@@ -328,7 +328,13 @@ local function on_tick()
     begin_payment(state, 1)
     return
   end
-  assert(game.tick < state.deadline, "native gameplay did not settle before deadline: " .. phase)
+  if game.tick >= state.deadline then
+    local batches = phase == "source-casting" and state.source_casting or state.successor_casting
+    error("native gameplay did not settle before deadline: " .. helpers.table_to_json{
+      phase=phase, tick=game.tick, deadline=state.deadline, casting=production.describe(batches),
+      player_progress=game.forces.player.research_progress, foreign_progress=game.forces[FOREIGN].research_progress,
+    })
+  end
   if phase == "source-casting" then
     local value = game.forces[FOREIGN].research_progress
     if value < 0.1 - EPS then state.foreign_lab.energy = POWER
@@ -365,7 +371,9 @@ local function on_tick()
       insert(state.lab, facts.packs[1], 1)
       set_lab_running(state.lab, true)
       state.successor_casting = production.begin(player, game.surfaces[1], 80, facts.effect)
-      state.phase = "successor-casting"
+      -- The unchanged speed-3 caster needs about 8,080 ticks for this
+      -- batch. Give casting its own budget after both paid researches.
+      state.deadline, state.phase = game.tick + 12000, "successor-casting"
     end
   elseif phase == "successor-casting" then
     local progress = game.forces.player.research_progress
