@@ -663,7 +663,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 }
                 self.assertEqual(140, len(expected_names))
                 rows = self._rows(lua)
-                expected_available = ["copper_tungsten", "tin", "zinc"] if case == "base" else []
+                expected_available = ["copper_tungsten", "tin", "zinc"] if case == "base" else ["tin", "zinc"]
                 expected_missing = [family for family in BOB_ANGEL_MATERIAL_FAMILIES
                                     if family not in expected_available]
                 self.assertEqual(
@@ -733,7 +733,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         expected = deepcopy(baseline)
                         for level in (1, 4):
                             expected[f"recipe-prod-{family}-{level}"]["enabled"] = False
-                    elif case == "base" and suffix in ("tin", "zinc"):
+                    elif suffix in ("tin", "zinc"):
                         expected = deepcopy(baseline)
                         expected[f"recipe-prod-{family}-1"]["enabled"] = False
                     self.assertEqual(expected, self._rows(disabled))
@@ -882,7 +882,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         self.assertEqual(expected, off)
 
     def test_combined_casting_stages_follow_each_effective_setting_and_the_real_owners(self):
-        for case in ("base",):
+        for case in ("base", "space_age"):
             source = self.context["cases"][case]["raw"]
             lua = self.stage(case)
             baseline = self._rows(lua)
@@ -937,7 +937,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         self.assertNotIn(family, [entry["family"] for entry in self._material_availability(changed)])
 
     def test_zinc_opponents_leave_admitted_tin_and_all_unrelated_research_unchanged(self):
-        for case in ("base",):
+        for case in ("base", "space_age"):
             source = self.context["cases"][case]["raw"]
             expected = _plain(self.stage(case).globals().emitted)
             expected.pop("recipe-prod-research_material_zinc-1")
@@ -1051,9 +1051,42 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         "angels-plate-zinc returns to fluid:angels-liquid-molten-zinc",
                         "angels-plate-zinc-2 returns to item:angels-roll-zinc",
                     ], result)
-                    self.assertNotIn("recipe-prod-research_material_tin-1", self._rows(lua))
-                    self.assertIn("research_material_tin",
-                                  [row["family"] for row in self._material_availability(lua)])
+                    # The ordinary graph is conservative. The selected adapter
+                    # independently distinguishes bounded material recovery.
+                    self.assertIn("recipe-prod-research_material_tin-1", self._rows(lua))
+                    self.assertNotIn("research_material_tin",
+                                     [row["family"] for row in self._material_availability(lua)])
+
+    def test_space_age_recovery_changes_restore_the_conservative_edges(self):
+        reference = self.context["cases"]["space_age"]["raw"]
+        # Battery 2 uses one zinc plate and two NaOH. Its stock recycler returns
+        # 1/4 plate and 1/2 NaOH. Counting the latter as fresh zinc production
+        # reaches oxygen and then molten zinc despite needing more zinc ore.
+        battery = reference["recipe"]["bob-battery-2-recycling"]
+        self.assertEqual(("angels-solid-sodium-hydroxide", 0.5),
+                         (battery["results"][0]["name"], battery["results"][0]["extra_count_fraction"]))
+        for label, metal, edit in (
+                ("richer recovery", "zinc", lambda r: r["recipe"]["bob-battery-2-recycling"]["results"][0].update(
+                    extra_count_fraction=0.51)),
+                ("productive recycler", "zinc", lambda r: r["recipe"]["bob-battery-2-recycling"].update(
+                    allow_productivity=True)),
+                ("new composition", "zinc", lambda r: r["recipe"]["bob-battery-2"]["ingredients"][0].update(amount=1)),
+                ("duplicate return", "zinc", lambda r: r["recipe"]["bob-battery-2-recycling"]["results"].append(
+                    deepcopy(battery["results"][0]))),
+                ("recycling name alone", "tin", lambda r: r["recipe"]["angels-plate-tin-recycling"].update(
+                    results=[{"type": "item", "name": "angels-roll-tin", "amount": 1}])),
+                ("activated processor", "tin", lambda r: r["technology"].update(other={"effects": [
+                    {"recipe": "angels-sintering-oven", "type": "unlock-recipe"}]})),
+                ("unbalanced fluid", "tin", lambda r: r["recipe"]["angels-liquid-coolant-barrel"]["ingredients"][0].update(amount=1)),
+                ("direct fluid return", "tin", lambda r: r["recipe"].update({"unlisted": {
+                    "ingredients": [{"type": "item", "name": "bob-tin-plate", "amount": 4}],
+                    "results": [{"type": "fluid", "name": "angels-liquid-molten-tin", "amount": 40}]}}))):
+            with self.subTest(opponent=label):
+                raw = deepcopy(reference)
+                edit(raw)
+                lua = self.stage("space_age", raw=raw)
+                self.assertNotIn(f"recipe-prod-research_material_{metal}-1", sorted(lua.globals().emitted.keys()))
+                self.assertIn(f"research_material_{metal}", [row["family"] for row in self._material_availability(lua)])
 
     def test_tin_withholds_failed_recipe_admission_and_foreign_owner_before_publication(self):
         family = "research_material_tin"
@@ -1139,7 +1172,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                          raw["recipe"]["carbon"]["results"])
         self.assertFalse(raw["recipe"]["carbon"]["allow_productivity"])
         row = self._rows(self.stage("space_age"))["recipe-prod-research_carbon-1"]
-        # Exact B6 q010 effect vector, independently retained in A8935196Ã¢â‚¬Â¦C3C1.
+        # Exact B6 q010 effect vector, independently retained in A8935196ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦C3C1.
         self.assertEqual([
             {"type": "change-recipe-productivity", "recipe": "burnt-spoilage", "change": 0.05},
             {"type": "change-recipe-productivity", "recipe": "coal-synthesis", "change": 0.02},

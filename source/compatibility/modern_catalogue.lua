@@ -585,9 +585,11 @@ function M.angel_material_definitions(active_mods)
 end
 
 function M.bob_angel_f210_material_definitions(active_mods, delta, raw)
-  if M.bob_angel_f210_profile(active_mods) ~= "base" then return {} end
-  delta = delta or require("compatibility.modern_catalogue.bob_angel_f210").select("base", active_mods)
-  return require("compatibility.bob_angel_casting").append(material_definitions(delta.material_stages), raw, copy)
+  local profile = M.bob_angel_f210_profile(active_mods)
+  if not profile then return {} end
+  delta = delta or require("compatibility.modern_catalogue.bob_angel_f210").select(profile, active_mods)
+  local materials = material_definitions(delta.material_stages)
+  return require("compatibility.bob_angel_casting").append(materials, raw, copy, profile)
 end
 
 local function apply_bob_angel(definitions)

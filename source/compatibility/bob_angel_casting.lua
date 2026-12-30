@@ -54,19 +54,26 @@ local function route_problem(raw, definition, occupied, context)
     inputs, context, definition.item)
 end
 
-function M.append(definitions, raw, copy)
+function M.append(definitions, raw, copy, profile)
   -- During control parsing only nominate identities. Runtime admission below
   -- checks the observed final creator and both rewards before cap ownership.
   local occupied, context = {}, nil
   if raw then
+    local oven_unlock
     for _, technology in pairs(raw.technology) do
       for _, effect in ipairs(technology.effects or {}) do
         if effect.type == "change-recipe-productivity" and effect.recipe then
           occupied[effect.recipe] = true
+        elseif effect.type == "unlock-recipe" and effect.recipe == "angels-sintering-oven" then
+          oven_unlock = true
         end
       end
     end
-    context = require("compatibility.material_returns").prepare(raw)
+    local project
+    if profile == "space-age" then
+      project = require("compatibility.bob_angel_recovery").projection(raw, occupied, oven_unlock)
+    end
+    context = require("compatibility.material_returns").prepare(raw, project)
   end
   local withheld = {}
   for _, definition in ipairs(candidates) do
