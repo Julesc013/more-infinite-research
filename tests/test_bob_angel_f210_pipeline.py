@@ -1105,6 +1105,8 @@ class BobAngelF210PipelineTests(unittest.TestCase):
               assert(rows[1].status == "withheld" and rows[1].reason == "not-available-in-bobtech-angel-profile")
               force.technologies["recipe-prod-research_material_zinc-4"] = {valid=true, enabled=true}
               assert(#missing() == 0, "existing later stage must not be described as absent")
+              force.technologies["recipe-prod-research_material_zinc-4"] = {valid=false}
+              assert(#missing() == 0, "invalid continuation cannot establish absence")
             end
           end
           check("more-infinite-research", true)
