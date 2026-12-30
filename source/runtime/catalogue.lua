@@ -53,9 +53,13 @@ if modern_target then
   elseif game ~= nil then
     live_technologies = game.technology_prototypes
   end
-  if modern.bob_angel_f210_profile(script and script.active_mods) then
+  local active = script and script.active_mods
+  local combined = modern.bob_angel_f210_profile(active)
+  local holder_only = not combined and active and active.bobtech and require("compatibility.bob_tech_profile").applies(active)
+  if combined or holder_only then
     casting_admission = require("compatibility.bob_angel_casting").runtime_admission(live_technologies,
-      prototypes and prototypes.get_history, require("runtime.configuration").streams, prototypes and prototypes.recipe)
+      prototypes and prototypes.get_history, require("runtime.configuration").streams, prototypes and prototypes.recipe,
+      holder_only)
   end
   if live_technologies ~= nil then
     foreign_technology_prototypes = {}

@@ -117,7 +117,9 @@ for index = 1, #DECLARATIONS do
   end
   ORDERED_DECLARATIONS[#ORDERED_DECLARATIONS + 1] = row
   DECLARATION_BY_ID[row.id] = row
-  if row.enabled and row.limit > 0 then CAPS_ACTIVE = true end
+  -- An authenticated casting holder can still have queued science when
+  -- all switches are off. Keep its existing event-driven cancellation path.
+  if (row.enabled and row.limit > 0) or declaration.casting_unavailable then CAPS_ACTIVE = true end
   if row.ownership_kind == "nativeowner" then
     if type(values.configured) == "table" and values.configured.effect_percent == true then
       row.configured_effect_change = values.effect_percent / 100
