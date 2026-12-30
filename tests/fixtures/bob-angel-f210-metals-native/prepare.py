@@ -15,6 +15,7 @@ REPO = availability.REPO
 need, digest, write_json = availability.need, availability.digest, availability.write_json
 MIR, STABLE, CANDIDATE = availability.MIR, availability.STABLE, availability.CANDIDATE
 ACTOR = "mir-fixture-bob-angel-metals-native"
+ACTOR_VERSION = "0.2.0"
 PASSIVE = availability.PASSIVE
 CASE = "bob-angel-f210-metals-native"
 MARKER = "MIR5_BOB_ANGEL_METALS"
@@ -39,6 +40,7 @@ def project(output, library, mods):
     members = {name: (HERE / name).read_text(encoding="utf-8").encode("utf-8") for name in MEMBERS}
     metadata = json.loads(members["info.json"])
     version = metadata["version"]
+    need(version == ACTOR_VERSION, "unexpected casting observer version")
     metadata["dependencies"].extend(f"? {row['name']} = {row['version']}" for row in mods if row["name"] != "base")
     members["info.json"] = (json.dumps(metadata, indent=2) + "\n").encode()
     actor_id = f"{ACTOR}_{version}"
@@ -157,7 +159,7 @@ def near(value, expected):
 
 
 def technology_id(metal):
-    return "recipe-prod-research_material_" + metal + "-1"
+    return "recipe-prod-research_material_" + metal + "-casting-1"
 
 
 def route_names(metal):
@@ -175,6 +177,15 @@ def score_rows(rows, level):
              and set(row["prerequisites"]) == expected and row["science"] == dict.fromkeys(packs, 1)
              and row["effects"].keys() == set(route_names(metal))
              and all(near(value, 0.02) for value in row["effects"].values()), f"native research terms differ for {metal}")
+
+
+def score_holders(rows, form):
+    need(form in {"base", "space_age"}, "expected a full Bob and Angel profile")
+    metals = METALS if form == "base" else ("tin",)
+    ids = {f"recipe-prod-research_material_{metal}-{level}" for metal in metals for level in (1, 4)}
+    expected = dict.fromkeys(ids, {"creator": MIR, "hidden": True, "prototype_enabled": True,
+                                 "enabled": False, "effect_count": 0})
+    need(rows == expected, "dormant direct material identities or effects differ")
 
 
 def score_outputs(rows, bonus):
@@ -209,6 +220,10 @@ def score_witness(witness, version, form):
              "public absence or empty queue differs")
         return
     score_rows(witness["native_rows"], 2)
+    holders = witness["historical_holders"]
+    need(holders.keys() == {"player", "unrelated"}, "both forces must preserve dormant direct material rows")
+    for rows in holders.values():
+        score_holders(rows, form)
     score_outputs(witness["successor_outputs"], True)
     need(witness["transition"] == {"old": STABLE, "new": CANDIDATE, "startup_changed": False},
          "upgrade changed a second package or settings")
@@ -225,7 +240,8 @@ def score_witness(witness, version, form):
 def verify(args):
     digest(args.packet, args.packet_sha256.upper())
     plan = json.loads(args.packet.read_bytes())
-    need(plan["kind"] == "MIRBobAngelMetalsNativePlanV1", "expected the paid metals packet")
+    need(plan["kind"] == "MIRBobAngelMetalsNativePlanV1"
+         and plan["actor"]["name"] == f"{ACTOR}_{ACTOR_VERSION}.zip", "expected the versioned casting observer packet")
     arm = plan["arms"][args.arm]
     result_path = args.result.resolve(strict=True)
     result = json.loads(result_path.read_bytes())
@@ -251,6 +267,7 @@ def verify(args):
         digest(Path(stage["log"]), stage["log_sha256"])
         digest(result_path.parent / "write-data/saves/seed.zip", result["seed_sha256"])
         score_rows(witness["native_rows"], 1)
+        score_holders(witness["historical_holders"], arm["form"])
         status["fresh_prototype_admission"] = True
     else:
         if arm["predecessor"]:

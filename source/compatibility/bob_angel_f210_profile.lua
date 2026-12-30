@@ -4,6 +4,13 @@
 -- prototype validation remains in that module's data-stage preflight.
 local M = {}
 
+-- These are distinct from the released Bob rows, even when both quotes
+-- happen to cost the same. Only this process pays both Angel recipes.
+M.casting_ids = {
+  research_material_tin = "recipe-prod-research_material_tin-casting-1",
+  research_material_zinc = "recipe-prod-research_material_zinc-casting-1",
+}
+
 local REQUIRED = {
   "base",
   "angelsbioprocessing", "angelspetrochem", "angelsrefining", "angelssmelting",

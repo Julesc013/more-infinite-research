@@ -125,6 +125,22 @@ The opposite switch also loses work before level four. A fresh full Base game us
 
 The same early ID and science packs cannot identify which recipes earned a bonus. Preserve the direct levels and payment without granting them to unrelated recipes. On the reverse test, require the original Angel effects and the paid 1/32 toward level two to return without reassignment. Verify that only 31 more automation and logistic packs are needed after restoring the unlocks. For the exact direct zinc save, require no hidden spending, landfill at the front during the hold and just 31 more sets of automation, logistic and utility packs to earn +10% after return. Direct Space Age tin uses space science instead of utility science and has no logistic pack in its continuation. Keep both payment tests.
 
+### Separate direct plate and casting research
+
+The 5.0.66 candidate gives the finite casting technologies their own IDs. The published direct Bob IDs keep their recipe effects and level boundaries when playable. Inactive counterparts retain their unit terms and native research level without applying replacement effects. MIR records its actual force disablement and only restores that flag to a stage created by MIR. The Library checks for a real external owner before describing a family as unavailable.
+
+The protected Windows Factorio 2.1.23 replays parked 1/32 of direct zinc in Base and direct tin in Space Age. After each original profile returned, the direct recipe again had its earned +8% and the same 1/32 remained available. The first reverse test exposed a disabled flag left over on the returning direct technologies. The retained failure predates the correction.
+
+On the corrected preview `D01B76D2F4E353A0F140C8F56090D66B52402161EE408A13FA073195248F7473`, the full Base save earned the first casting level of each metal and paid 1/32 toward zinc level two. The direct profile offered its own unpaid research while casting was paused. After restoring full Angel, the lab spent exactly 31 automation and 31 logistic packs. The zinc recipes earned +4%, the tin recipes stayed at +2% and Landfill stayed next. The unrelated force kept 1/10 paid on Automation and Landfill next.
+
+| Protected replay leg | Result SHA-256 |
+| --- | --- |
+| Full Base source | `4721565B80807589F2F059510EF012DC74BF1D1B69346D07BD737215170CE517` |
+| Direct Bob Plates | `24A11E01CE367ADC39FD97AF766046C37C117D230D38EC60D9E148536A706A44` |
+| Full Base return with paid completion | `72F51D1B202991128AEF38AC19A24566C4823A2E3BBB3864B74623BD01B7C5DB` |
+
+Independent review checked the three protected receipts, each pair of cold loads and control restoration. A prior disablement record could enable a same-named foreign technology. The new host regression confirms creator checks prevent that write and preserve an active cap or explicit disablement. The final archives still require separate qualification. Direct switches between older Bob-only and narrower BobTech histories with the shared tin ID remain unqualified. The exact combination from the original report remains unavailable.
+
 ## 5.0.65 worker maintenance qualification
 
 **The worker, prepared-history, braking and paid worker preservation repairs passed native testing and matched timing. The stable assets match the final tested player bytes.** The initial [worker change](https://github.com/Julesc013/more-infinite-research/pull/3317) merged at `b949baa11241258bc5e3ad0c9c78c6773f845524`. The [release PR](https://github.com/Julesc013/more-infinite-research/pull/3319) passed all four required checks at its first head `9614b73a041ef2433a5a724c5674a0b4c744ff96`. That head shares full tree `33a2b99d1d1b245c36b7bce2e9b589fd07463a70` and player tree `27fd0382347f38b2f767015e84a3b0de902489e2` with first freeze commit `7d3930667558bbaa8d17d8efaeb7cfb13af40e63`. Its 17 ZIPs and two checksum files passed offline verification. Inventory SHA-256 `EAA48368DBBA607D7318CD3E1530A92260706112355E3B74E4284F6CE50E8E79` identifies the first freeze, which was held when two other load failures were confirmed.

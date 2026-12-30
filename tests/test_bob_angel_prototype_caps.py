@@ -342,7 +342,7 @@ class BobAngelPrototypeCapsTests(unittest.TestCase):
           function run_casting(root, active_mods, metal, case)
             package.path = root .. "/source/?.lua;" .. package.path
             mods, script, storage = active_mods, {active_mods=active_mods}, {}
-            local id = "recipe-prod-research_material_" .. metal .. "-1"
+            local id = "recipe-prod-research_material_" .. metal .. "-casting-1"
             local recipe = "angels-plate-" .. metal
             local cap_setting = "ips-max-level-research_material_" .. metal
             local enable_setting = "ips-enable-research_material_" .. metal

@@ -51,6 +51,11 @@ local function copy(value, seen)
   return out
 end
 local runtime_private_credit_ids = INTERNAL_CREDIT_IDS
+local inactive_plates = {}
+
+function M.inactive_plates()
+  return copy(inactive_plates)
+end
 
 -- Settings use the profile and declaration tables alone. Data final fixes and
 -- control share this selection, with raw recipe checks only during publication.
@@ -60,6 +65,9 @@ function M.select_modern(active, raw, withheld, build_native_candidate, values)
     selected.bob_angel_f210_materials, selected.casting_withheld =
       require("compatibility.bob_angel_casting").append(selected.bob_angel_f210_materials, raw, copy, values,
         selected.bob_tech_materials)
+  end
+  if selected.bob_angel_f210_profile or selected.bob_tech_materials or selected.bob_core or selected.bob_plates_profile then
+    selected.inactive_plates = require("compatibility.bob_angel_casting").inactive(selected, raw)
   end
   return selected
 end
@@ -276,6 +284,7 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
     end
     return rows
   end
+  inactive_plates = selected.inactive_plates or {}
   -- These normal public identities become private paid holders only in the
   -- exact selected SIF profile. Never hide their ordinary research elsewhere.
   for _, definition in ipairs(selected.sif_retained or {}) do

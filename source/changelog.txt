@@ -1,4 +1,16 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.0.66
+Date: 2026-12-31
+
+  Bugfixes:
+
+    - Add three levels of tin and zinc productivity for both casting methods in supported Bob and Angel games on Factorio 2.1.
+    - Keep Angel casting separate from Bob's direct plate research so supported recipe switches preserve each payment.
+    - Explain unavailable enabled materials in the Research Library in the full Bob and Angel profiles.
+    - Preserve verified worker cargo holds across a compatible MIR update.
+    - Recognize the first laser shooting speed prerequisite when upgrading stock Factorio 1.0.0 to 1.1.110.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.65
 Date: 2026-12-28
 

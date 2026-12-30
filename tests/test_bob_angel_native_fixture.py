@@ -1,4 +1,4 @@
-"""Host controls for the private F200 Bob/Angel continuity fixture.
+"""Host controls for the private F200 and F210 Bob/Angel fixtures.
 
 These checks execute fixture data/control code with a bounded mock. They never
 launch Factorio or qualify the native source/save/lab scenarios.
@@ -25,6 +25,7 @@ FIXTURE_NAME = "mir-fixture-mir5-bob-angel-continuity"
 DEFAULT_CAP = ROOT / "tests/fixtures/bob-angel-default-cap"
 DEFAULT_CAP_PROFILE = ROOT / "tests/profiles/bob-angel-default-cap-f200-2077.json"
 DEFAULT_CAP_NAME = "mir-fixture-mir5-bob-angel-default-cap"
+F210_METALS = ROOT / "tests/fixtures/bob-angel-f210-metals-native"
 
 
 def plain(value, seen=None):
@@ -59,6 +60,102 @@ def lua_value(lua, value):
 
 
 class BobAngelNativeFixtureTests(unittest.TestCase):
+    def test_f210_casting_full_and_narrow_holder_boundaries(self):
+        facts = self.lua.execute("return assert(loadfile(...))()", (F210_METALS / "facts.lua").as_posix())
+        prefix = "recipe-prod-research_material_"
+        tin = prefix + "tin"
+        zinc = prefix + "zinc"
+        self.assertEqual([row["id"] for row in facts.metals.values()], [tin + "-casting-1", zinc + "-casting-1"])
+        self.assertEqual([row["late"] for row in facts.metals.values()], [tin + "-casting-4", zinc + "-casting-4"])
+        self.lua.globals().prototypes = self.lua.eval(
+            '{get_history=function(_, name) return {created="more-infinite-research"} end}')
+
+        def row(*, dormant=True, effects=(), prototype_enabled=True):
+            return {"enabled": not dormant, "prototype": {"enabled": prototype_enabled, "hidden": dormant,
+                                                            "effects": effects}}
+
+        for profile in ("base", "space_age"):
+            expected = {tin + "-1", tin + "-4"}
+            if profile == "base":
+                expected.update({zinc + "-1", zinc + "-4"})
+            technologies = {name: row() for name in expected}
+            with self.subTest(profile=profile):
+                holders = facts.full_holders(lua_value(self.lua, {"technologies": technologies}), profile)
+                self.assertEqual(set(plain(holders)), expected)
+            for name, invalid in ((tin + "-1", None), (tin + "-4", row(dormant=False)),
+                                  (tin + "-4", row(prototype_enabled=False)),
+                                  (tin + "-4", {**row(), "enabled": True}),
+                                  (tin + "-casting-4", row()),
+                                  (tin + "-1", row(effects=[{"type": "unlock-recipe", "recipe": "angels-plate-tin"}]))):
+                with self.subTest(profile=profile, forbidden=name, invalid=invalid):
+                    changed = {**technologies, name: invalid}
+                    ok = self.lua.eval("pcall")(facts.full_holders, lua_value(self.lua, {"technologies": changed}), profile)
+                    self.assertFalse(ok[0])
+
+        effects = [{"type": "change-recipe-productivity", "recipe": recipe, "change": 0.02}
+                   for recipe in ("angels-plate-zinc", "angels-plate-zinc-2")]
+        narrower = {tin + "-1": row(dormant=False), tin + "-casting-1": row(), zinc + "-casting-1": row(effects=effects)}
+        observed = facts.narrow_rows(lua_value(self.lua, {"technologies": narrower}))
+        self.assertEqual(set(plain(observed)), set(narrower))
+        for name, invalid in ((tin + "-1", row()), (tin + "-casting-1", row(dormant=False)),
+                              (zinc + "-casting-1", row(effects=effects[:1])),
+                              (zinc + "-casting-1", row(effects=[effects[0], effects[0]]))):
+            with self.subTest(narrow_forbidden=name, invalid=invalid):
+                changed = {**narrower, name: invalid}
+                ok = self.lua.eval("pcall")(facts.narrow_rows, lua_value(self.lua, {"technologies": changed}))
+                self.assertFalse(ok[0])
+
+    def test_f210_casting_controller_reports_active_and_historical_rows_separately(self):
+        expected_metals = ("tin", "zinc")
+        prefix = "recipe-prod-research_material_"
+        packs = ("automation-science-pack", "logistic-science-pack")
+        technologies, timings = {}, {}
+        for index, metal in enumerate(expected_metals, 1):
+            name = prefix + metal + "-casting-1"
+            prerequisites = [f"angels-{metal}-smelting-1", f"angels-{metal}-casting-2", *packs[:index]]
+            effects = [{"type": "change-recipe-productivity", "recipe": recipe, "change": 0.02}
+                       for recipe in (f"angels-plate-{metal}", f"angels-plate-{metal}-2")]
+            technologies[name] = {"name": name, "enabled": True, "level": 1, "researched": False,
+                                  "research_unit_count": 16, "research_unit_energy": 60,
+                                  "research_unit_ingredients": [{"name": pack, "amount": 1} for pack in packs[:index]],
+                                  "prototype": {"enabled": True, "hidden": False, "level": 1, "max_level": 3,
+                                                "prerequisites": [{"name": item} for item in prerequisites],
+                                                "effects": effects}}
+            for setting, value in (("enable", True), ("cost-base", 16), ("cost-linear-increment", 0),
+                                   ("cost-growth", 2), ("research-time", 1), ("effect-per-level", 2)):
+                timings[f"ips-{setting}-research_material_{metal}"] = {"value": value}
+        for level in (1, 4):
+            technologies[f"{prefix}tin-{level}"] = {"enabled": False, "prototype": {"enabled": True, "hidden": True}}
+        runner = self.lua.eval(r'''
+          function(path, facts_path, technologies, settings_values)
+            local marker
+            local noop = function() end
+            local mods = {base="2.1.23", ["space-age"]="2.1.23", ["more-infinite-research"]="5.0.21066"}
+            local env = {storage={}, defines={events={on_research_finished=1,on_tick=2}},
+              game={forces={player={technologies=technologies}}},
+              settings={startup=settings_values},
+              prototypes={mod_setting=settings_values, get_history=function() return {created="more-infinite-research"} end},
+              helpers={table_to_json=function(row) marker=row; return "capture" end}, log=noop}
+            env.script={active_mods=mods, on_init=function(callback) env.init=callback end,
+              on_configuration_changed=noop, on_load=noop, on_event=noop}
+            env.require=function(name)
+              if name=="facts" then return assert(loadfile(facts_path,"t",env))() end
+              assert(name=="production")
+              return {}
+            end
+            setmetatable(env,{__index=_G})
+            assert(loadfile(path,"t",env))()
+            env.init()
+            return marker
+          end
+        ''')
+        marker = plain(runner((F210_METALS / "control.lua").as_posix(), (F210_METALS / "facts.lua").as_posix(),
+                              lua_value(self.lua, technologies), lua_value(self.lua, timings)))
+        self.assertEqual((marker["stage"], marker["profile"]), ("init", "space_age"))
+        self.assertEqual({metal: row["id"] for metal, row in marker["native_rows"].items()},
+                         {metal: f"{prefix}{metal}-casting-1" for metal in expected_metals})
+        self.assertEqual(set(marker["historical_holders"]), {prefix + "tin-1", prefix + "tin-4"})
+
     def default_cap_cases(self):
         return self.lua.execute("return assert(loadfile(...))()", (DEFAULT_CAP / "cases.lua").as_posix())
 

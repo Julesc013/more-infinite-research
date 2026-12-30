@@ -466,7 +466,7 @@ class BobTechMaterialTests(unittest.TestCase):
             for row in catalogue["declared"]().values()
             if row["id"].startswith("recipe-prod-research_material_")
         }
-        zinc = declared["recipe-prod-research_material_zinc-1"]
+        zinc = declared["recipe-prod-research_material_zinc-casting-1"]
         self.assertEqual((1, 3), (zinc["progression"], zinc["productivity_ceiling"]))
         self.assertEqual(["angels-plate-zinc", "angels-plate-zinc-2"], zinc["productivity_recipes"])
         self.assertEqual("ips-max-level-research_material_zinc", zinc["cap_setting"])
@@ -476,7 +476,7 @@ class BobTechMaterialTests(unittest.TestCase):
             "recipe-prod-research_material_gunmetal-4",
             "recipe-prod-research_material_invar-1",
             "recipe-prod-research_material_invar-4",
-            "recipe-prod-research_material_zinc-1",
+            "recipe-prod-research_material_zinc-casting-1",
         }, set(declared))
         for family in self.facts["families"]:
             recipes = [route["recipe"] for route in family["routes"]]

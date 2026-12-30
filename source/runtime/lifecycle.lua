@@ -65,7 +65,7 @@ end
 -- Resolve the authored catalogue and immutable startup values once while
 -- control is parsed. Event paths use these compact maps; they never ask the
 -- catalogue to rebuild or scan a family list.
-local DECLARATIONS = catalogue_export("declared")()
+local DECLARATIONS = catalogue_export("declared")(true)
 local STREAM_VALUES = effective_values.streams
 if type(STREAM_VALUES) ~= "table" then error("MIR caps missing resolved stream values", 2) end
 local STATIC_GENERATED_BY_ID, DECLARATION_BY_ID, NATIVE_OWNER_BY_ID, ORDERED_DECLARATIONS = {}, {}, {}, {}

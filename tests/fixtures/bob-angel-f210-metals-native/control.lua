@@ -53,7 +53,9 @@ end
 
 local function assert_missing(force)
   for _, metal in ipairs(facts.metals) do
-    assert(not force.technologies[metal.id] and not force.technologies[metal.late], "published metal row is unexpectedly present")
+    assert(not force.technologies[metal.id] and not force.technologies[metal.late]
+      and not force.technologies[metal.direct[1]] and not force.technologies[metal.direct[2]],
+      "published metal row is unexpectedly present")
   end
 end
 
@@ -220,6 +222,10 @@ local function observe(state, version, profile)
     current.native_bonuses = assert_routes(player, 0)
   else
     current.native_rows = {}
+    current.historical_holders = {
+      player = facts.full_holders(player, profile),
+      unrelated = facts.full_holders(game.forces[FOREIGN], profile),
+    }
     for index, metal in ipairs(facts.metals) do
       current.native_rows[metal.name] = native_row(player, metal, 2)
       native_row(game.forces[FOREIGN], metal, 1)
@@ -253,17 +259,18 @@ end
 script.on_init(function()
   local version, profile = identity()
   local player = game.forces.player
-  local rows = false
+  local rows, holders = false, false
   if version == facts.source then
     assert_missing(player)
     storage.phase = "source-start"
   else
     rows = {}
     for _, metal in ipairs(facts.metals) do rows[metal.name] = native_row(player, metal, 1) end
+    holders = facts.full_holders(player, profile)
     storage.phase = "fresh-successor-admission"
   end
   log("[MIR5_BOB_ANGEL_METALS] RESULT " .. helpers.table_to_json{
-    stage="init", mir=version, profile=profile, native_rows=rows,
+    stage="init", mir=version, profile=profile, native_rows=rows, historical_holders=holders,
   })
 end)
 
@@ -319,6 +326,9 @@ local function on_tick()
   if phase == "fresh-successor-admission" then return end
   if phase == "successor-start" then
     local player = game.forces.player
+    local _, profile = identity()
+    facts.full_holders(player, profile)
+    facts.full_holders(game.forces[FOREIGN], profile)
     assert(same(foreign_observation(state), state.unrelated_source), "MIR upgrade changed unrelated paid research")
     assert_routes(player, 0)
     queue(player, {}, 0)

@@ -3,7 +3,7 @@ local production = require("production")
 local ACTOR, MIR = "mir-fixture-bob-angel-metals-native", "more-infinite-research"
 local CASE = "bob-angel-f210-metals-ceiling"
 local version = script.active_mods[ACTOR]
-local hold = version == "0.1.4"
+local hold = version == facts.actor.hold
 local mode = hold and "hold" or "return"
 local receipt_key = "casting_ceiling_probe"
 local pending, cold = false, false
@@ -37,7 +37,7 @@ local function frozen_lab(lab)
   end
 end
 
-local function force_state(force, primary)
+local function force_state(force, primary, profile)
   local rows, bonuses, ceiling = {}, {}, {}
   local level = primary and 2 or 1
   local expected_bonus = primary and facts.effect or 0
@@ -67,7 +67,7 @@ local function force_state(force, primary)
     rows[metal.name] = {id=technology.name, level=technology.level, enabled=technology.enabled, hidden=prototype.hidden,
       saved=technology.saved_progress, price=technology.research_unit_count, max=prototype.max_level, creator=history.created}
   end
-  return {rows=rows, bonuses=bonuses, ceilings=ceiling}
+  return {rows=rows, bonuses=bonuses, ceilings=ceiling, historical_holders=facts.full_holders(force, profile)}
 end
 
 local function observation()
@@ -82,8 +82,8 @@ local function observation()
   local paid_products = production.observe(storage.successor_casting)
   assert(same(prior_products, before.previous_outputs) and same(paid_products, before.successor_outputs),
     "casting output witness changed")
-  local affected = force_state(player, true)
-  local unrelated = force_state(companion, false)
+  local affected = force_state(player, true, before.profile)
+  local unrelated = force_state(companion, false, before.profile)
   assert(same(affected.bonuses, before.native_bonuses) and same(unrelated.bonuses, before.unrelated.effects),
     "earned native recipe bonus changed while research was withheld")
   return {profile=before.profile, mode=mode, actor=version, mir=script.active_mods[MIR],
@@ -101,11 +101,11 @@ end
 script.on_init(function() error("casting overlay requires a protected paid predecessor") end)
 script.on_load(function() cold = true end)
 script.on_configuration_changed(function(event)
-  assert((hold or version == "0.1.5") and script.active_mods[MIR] == facts.successor and script.active_mods.base == "2.1.23",
+  assert((hold or version == facts.actor.restored) and script.active_mods[MIR] == facts.successor and script.active_mods.base == "2.1.23",
     "unexpected casting overlay engine or MIR")
   local change = event.mod_changes[ACTOR]
   assert(storage.phase == "successor-saved" and change and change.new_version == version
-    and change.old_version == (hold and "0.1.3" or "0.1.4") and not event.mod_startup_settings_changed,
+    and change.old_version == (hold and facts.actor.paid or facts.actor.hold) and not event.mod_startup_settings_changed,
     "casting overlay must be the only upgrade")
   for name in pairs(event.mod_changes) do assert(name == ACTOR, "unexpected changed mod: " .. name) end
   local prior = storage[receipt_key]

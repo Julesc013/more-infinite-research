@@ -290,10 +290,24 @@ function M.technologies(selection, values, admitted_continuations)
         if definition.unavailable then
           stages.retain_disabled(technology)
           technology.hidden = true
+          if definition.record_force_disablement then technology.enabled = true end
         end
         out[#out + 1] = technology
       end
     end
+  end
+  for _, hold in ipairs(selection.inactive_plates or {}) do
+    local stream = require_stream(values, hold.key)
+    local inactive = {routes={}, item=hold.item, icon_size=256,
+      icon="__base__/graphics/technology/mining-productivity.png"}
+    local technology = require("research.material_stages").technology(inactive, hold.stage, stream,
+      function(message) error("MIR inactive plate stage " .. message, 3) end)
+    -- Let the cap lifecycle record its actual enablement change. A disabled
+    -- prototype can leave a force disabled after its playable stage returns,
+    -- without giving MIR any right to restore that flag.
+    technology.hidden, technology.enabled, technology.visible_when_disabled = true, true, false
+    technology.prerequisites = {}
+    out[#out + 1] = technology
   end
   return out
 end
