@@ -206,6 +206,10 @@ class LibraryModelTests(unittest.TestCase):
                 assert(foreign == nil and withheld == nil and finite_speed == false
                   and worker == nil and split == nil)
               end,
+              inactive_plates = function()
+                assert(prepared == 1, "inactive stages must come from the prepared catalogue")
+                return {}
+              end,
               declared = function()
                 declared = declared + 1
                 return {{id="prepared-row", settings={"prepared-setting"}}}

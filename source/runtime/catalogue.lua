@@ -267,6 +267,12 @@ catalogue.prepare(foreign_technology_prototypes, withheld_native_owners, finite_
 -- the final prototype. A matching name alone grants no write authority.
 local inactive_plates = {}
 local inactive_plate_ids = {}
+local unauthenticated_plate_ids = {}
+local function mir_created_plate(name)
+  local history = prototypes.get_history("technology", name)
+  return type(history) == "table" and history.created == "more-infinite-research"
+end
+
 local function owned_plate(stage)
   local technology = prototypes.technology[stage.id]
   if not technology or not technology.valid or technology.name ~= stage.id
@@ -274,15 +280,28 @@ local function owned_plate(stage)
       or technology.level ~= (stage.first_level or 1)
       or technology.max_level ~= (stage.first_level and 4294967295 or stage.max_level)
       or (technology.effects and next(technology.effects) ~= nil) then return false end
-  local history = prototypes.get_history("technology", stage.id)
-  return history and history.created == "more-infinite-research"
+  return mir_created_plate(stage.id)
 end
 if target.id == "f210" then
-  for _, hold in ipairs(catalogue.inactive_plates()) do
+  local holds = catalogue.inactive_plates()
+  for _, hold in ipairs(holds) do
     local ok, owned = pcall(owned_plate, hold.stage)
     if ok and owned then
       inactive_plates[#inactive_plates + 1] = hold
       inactive_plate_ids[hold.stage.id] = true
+    end
+  end
+  if #holds > 0 then
+    -- A force flag recorded while the direct recipe was dormant is valid
+    -- for MIR's own returning stage. A different creator cannot inherit it.
+    for family in pairs(require("compatibility.bob_angel_f210_profile").casting_ids) do
+      for _, level in ipairs({1, 4}) do
+        local name = "recipe-prod-" .. family .. "-" .. level
+        if not inactive_plate_ids[name] then
+          local ok, owned = pcall(mir_created_plate, name)
+          if not ok or not owned then unauthenticated_plate_ids[name] = true end
+        end
+      end
     end
   end
 end
@@ -304,11 +323,11 @@ function M.declared(for_caps)
       rows[#rows + 1] = row
     end
   end
-  if casting_admission then
+  if casting_admission or next(unauthenticated_plate_ids) then
     for index = #rows, 1, -1 do
       local row = rows[index]
-      local status = casting_admission[row.id]
-      if status == "unowned" then
+      local status = casting_admission and casting_admission[row.id]
+      if status == "unowned" or unauthenticated_plate_ids[row.id] then
         table.remove(rows, index)
       elseif status == "unavailable" then
         row.casting_unavailable = true
