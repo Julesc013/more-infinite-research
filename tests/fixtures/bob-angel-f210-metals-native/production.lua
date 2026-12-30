@@ -24,8 +24,10 @@ local function inventories(machine)
   local modules = machine.get_inventory(defines.inventory.crafter_modules)
   assert((not modules or modules.is_empty()) and close(machine.productivity_bonus, 0)
     and machine.quality.name == "normal", "physical witness requires a normal module-free machine")
-  return assert(machine.get_inventory(defines.inventory.crafter_input)),
-    assert(machine.get_inventory(defines.inventory.crafter_output))
+  local input = machine.get_inventory(defines.inventory.crafter_input)
+  local output = machine.get_inventory(defines.inventory.crafter_output)
+  assert(input and output, "missing native crafting inventories")
+  return input, output
 end
 
 local function input_amount(row, input)

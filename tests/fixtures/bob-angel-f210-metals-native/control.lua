@@ -40,7 +40,9 @@ local function identity()
 end
 
 local function tech(force, name)
-  return assert(force.technologies[name], "missing named technology: " .. name)
+  local value = force.technologies[name]
+  assert(value, "missing named technology: " .. name)
+  return value
 end
 
 local function prerequisites(metal)
@@ -119,7 +121,9 @@ local function queue(force, names, progress)
 end
 
 local function lab_inventory(lab)
-  return assert(lab.get_inventory(defines.inventory.lab_input))
+  local inventory = lab.get_inventory(defines.inventory.lab_input)
+  assert(inventory, "missing ordinary lab input inventory")
+  return inventory
 end
 
 local function science_left(lab, pack)
@@ -317,9 +321,16 @@ local function on_tick()
     local player = game.forces.player
     assert(same(foreign_observation(state), state.unrelated_source), "MIR upgrade changed unrelated paid research")
     assert_routes(player, 0)
+    queue(player, {}, 0)
     for _, metal in ipairs(facts.metals) do
       native_row(player, metal, 1)
-      assert(player.add_research(tech(player, metal.id)), "could not queue enabled native metal research")
+      for _, name in ipairs(prerequisites(metal)) do
+        assert(tech(player, name).researched, "lost required upstream research: " .. name)
+      end
+    end
+    for _, metal in ipairs(facts.metals) do
+      local technology = tech(player, metal.id)
+      assert(player.add_research(technology), "could not queue enabled native metal research: " .. metal.id)
     end
     queue(player, {facts.metals[1].id, facts.metals[2].id}, 0)
     state.lab = create_lab(game.surfaces[1], player, {24,88})
@@ -365,7 +376,8 @@ local function on_tick()
     else
       queue(player, {}, 0)
       assert_routes(player, facts.effect)
-      assert(player.add_research(tech(player, facts.metals[1].id)) and player.add_research(tech(player, "landfill")),
+      local followup, unrelated = tech(player, facts.metals[1].id), tech(player, "landfill")
+      assert(player.add_research(followup) and player.add_research(unrelated),
         "could not queue genuine follow-up and unrelated technology")
       queue(player, {facts.metals[1].id, "landfill"}, 0)
       insert(state.lab, facts.packs[1], 1)
