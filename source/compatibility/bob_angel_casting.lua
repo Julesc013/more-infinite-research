@@ -3,6 +3,7 @@
 local M = {}
 local casting_ids = require("compatibility.bob_angel_f210_profile").casting_ids
 local pair = require("research.material_progression")
+local limits = require("research.material_limits")
 
 local function bobtech_tin()
   for _, definition in ipairs(require("research.bob_tech_materials")) do
@@ -198,19 +199,11 @@ local function admits(definition, stage, technology, get_history, stream, holder
   end
   local history = get_history("technology", technology.name)
   if type(history) ~= "table" or history.created ~= "more-infinite-research" then return false end
-  local effects, wanted = technology.effects, {}
   local percent = stream and stream.effect_percent
-  if type(percent) ~= "number" or not (percent > 0 and percent < math.huge)
-      or type(effects) ~= "table" or #effects ~= #definition.routes then return false end
-  local expected = percent / 100
-  for _, route in ipairs(definition.routes) do wanted[route.recipe] = true end
-  for _, effect in ipairs(effects) do
-    if effect.type ~= "change-recipe-productivity" or not wanted[effect.recipe]
-        or type(effect.change) ~= "number"
-        or not (math.abs(effect.change - expected) <= (1 + expected) * 0.000001) then return false end
-    wanted[effect.recipe] = nil
-  end
-  return next(wanted) == nil, technology.enabled
+  if type(percent) ~= "number" or not (percent > 0 and percent < math.huge) then return false end
+  local recipes = {}
+  for i, route in ipairs(definition.routes) do recipes[i] = route.recipe end
+  return limits.matches(technology.effects, recipes, limits.change(percent)), technology.enabled
 end
 
 -- Only the combined profiles rely on the bounded casting feed proof.

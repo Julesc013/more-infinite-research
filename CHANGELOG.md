@@ -14,6 +14,8 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 - Continue tin and zinc plate productivity beyond level three in supported Bob and Angel games on Factorio 2.1.
 - Add infinite tin productivity after the first three levels in the supported BobTech and Angel Smelting Space Age setup.
+- Stop material research when every targeted recipe reaches its productivity limit, including imported zero limits.
+- Use Factorio 2.1's precision and maximum for material bonuses so fractional and very large values work.
 - Show the current research stage and its live price in the Research Library settings for multi-stage research.
 - Use the translated platinum research name when the upstream plate name is missing.
 

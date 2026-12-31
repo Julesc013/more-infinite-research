@@ -720,6 +720,8 @@ class LifecycleTests(unittest.TestCase):
             -- first named route has 400% and the second 200%, so its cap is
             -- max(ceil(4/.02), ceil(2/.02)) = 200 rather than 100.
             {percent=2, user=0, expected=200, earned=201, first=4, second=2},
+            -- A genuine zero on one route cannot erase the useful sibling.
+            {percent=2, user=0, expected=100, earned=101, first=0, second=2},
             -- Explicit user caps remain an upper bound after native caps.
             {percent=2, user=2, expected=2, earned=3, first=4, second=2},
             {percent=2, user=40, expected=40, earned=41, first=4, second=2},
@@ -769,9 +771,20 @@ class LifecycleTests(unittest.TestCase):
             -- A new control stage with a higher useful limit restores only
             -- MIR's owned disablement, retaining the already earned level.
             local state = storage
+            -- A returning paid identity supplies its own current prototype.
+            -- No restoration right can come from the name or enabled bit alone.
+            late.prototype = {name=late_id, valid=true, enabled=true, hidden=false,
+              level=4, max_level=4294967295, effects={
+                {type="change-recipe-productivity",recipe="angels-plate-aluminium",change=.01},
+                {type="change-recipe-productivity",recipe="angels-plate-aluminium-2",change=.01},
+              }}
             boot({player}, 0, nil, state, nil, 0, active, nil, {
-              ["ips-effect-per-level-" .. family]=0.5,
-            }, recipe_caps)
+              ["ips-effect-per-level-" .. family]=1,
+            }, recipe_caps, nil, function(kind, id)
+              if kind == "technology" and (id == early_id or id == late_id) then
+                return {created="more-infinite-research"}
+              end
+            end)
             handlers.configuration({})
             assert(late.enabled and late.level == scenario.earned and not sentinel.enabled)
           end
