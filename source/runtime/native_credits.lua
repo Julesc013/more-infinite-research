@@ -107,7 +107,7 @@ local function native_effect_change_matches(actual, expected)
     return actual == binary32(units / 100)
   elseif target.id == "f210" then
     if expected > 1000 then return false end
-    return actual == math.floor(expected * 10000 + .5) / 10000
+    return actual == effect_value.f210_change(expected)
   end
   return false
 end

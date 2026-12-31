@@ -24,4 +24,10 @@ function M.f200_units(change)
   return math.floor(binary32(binary32(change) * 100))
 end
 
+-- A positive 2.1 modifier is a ratio. Preserve the value that the
+-- prototype reader actually receives at a rounding boundary.
+function M.f210_change(ratio)
+  return math.floor(ratio * 10000 + 0.5) / 10000
+end
+
 return M

@@ -1418,6 +1418,10 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         for ceiling, percent, change, useful in (
             (28, 7, .07, 4), (28.01, 7, .07, 5), (14, 2, .02, 7), (25, 6.25, .0625, 4),
             (25, 6.2449, .0624, 5), (25, 6.245, .0625, 4), (25, 6.2451, .0625, 4),
+            # These two settings fall on opposite sides of a half step
+            # after the published percent-to-ratio conversion. Scaling the
+            # original percentage by 100 changes both earned awards.
+            (2.54, 1.265, .0127, 2), (2.54, .495, .0049, 6),
             (300, 100001, 1000, 1), (300, 1000000, 1000, 1),
         ):
             with self.subTest(ceiling=ceiling, percent=percent):

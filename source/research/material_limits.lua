@@ -13,7 +13,9 @@ function M.change(percent)
   if target.id ~= "f210" then return percent / 100 end
   -- Factorio 2.1 EffectValue stores hundredths of one percent. The startup
   -- control predates this representation and permits larger values.
-  return math.floor(math.min(percent, 100000) * 100 + 0.5) / 10000
+  -- Convert to a ratio in the published order. Multiplying the percent
+  -- by 100 first would change both 1.265% and 0.495% on existing saves.
+  return effect_value.f210_change(math.min(percent, 100000) / 100)
 end
 
 -- Factorio 2.0 converts to single precision before multiplying by 100
