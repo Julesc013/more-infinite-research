@@ -163,7 +163,12 @@ class BobTechGameplayFixtureTests(unittest.TestCase):
         self.assertEqual("1695975EB9BB9B08AC00E8C337BBBE7B043E74D6A48B99E9F3771EF8B1BA0EBF",
                          profile["archive_sha256"]["angelsrefining_2.1.3.zip"])
         for path, sha in older["archive_sha256"].items():
-            if path != "angelsrefining_2.1.2.zip":
+            if path == "mir-fixture-mir5-active-mods-observer_0.1.0.zip":
+                # The 2.1.28 runner uses the current observer archive. Both
+                # of its uncompressed members match the tracked observer.
+                self.assertEqual("A15A7D628D66953D2E0C4D4FA288F47CBF9C5678327C7EB3D23ADB5DC78331C0",
+                                 profile["archive_sha256"][path])
+            elif path != "angelsrefining_2.1.2.zip":
                 self.assertEqual(sha, profile["archive_sha256"][path], path)
         self.assertEqual("tests/fixtures/bob-tech-gameplay", profile["fixture"]["root"])
         self.assertEqual(["info.json", "data-final-fixes.lua", "control.lua"],
