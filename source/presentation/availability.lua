@@ -5,6 +5,8 @@
 -- reproduce the historical compiler's broad skip ledger.
 local M = {}
 local bob_core_selection = require("compatibility.bob_core_selection")
+local bob_angel_profile = require("compatibility.bob_angel_profile")
+local bob_angel_f210_profile = require("compatibility.bob_angel_f210_profile")
 
 local SPACE_AGE = "space-age"
 local NATIVE_RESEARCH_PRODUCTIVITY = "research-productivity"
@@ -62,6 +64,25 @@ local F210_BOBTECH_ANGEL_WITHHELD = {
   withheld_material("research_material_nitinol", "not-available-in-bobtech-angel-profile"),
   withheld_material("research_material_silver", "not-available-in-bobtech-angel-profile"),
   withheld_material("research_material_titanium", "not-available-in-bobtech-angel-profile"),
+}
+
+local F210_RETAINED_ZINC = withheld_material("research_material_zinc", "not-available-in-bobtech-angel-profile")
+F210_RETAINED_ZINC.emitted_id = bob_angel_f210_profile.casting_ids.research_material_zinc
+local F210_COMBINED_WITHHELD = {}
+for index, family in bob_angel_profile.material_families() do
+  local row = withheld_material(family, "not-available-in-bob-angel-profile")
+  row.emitted_id = bob_angel_f210_profile.casting_ids[family] or row.emitted_id
+  row.continuation_id = row.emitted_id:gsub("%-1$", "-4")
+  F210_COMBINED_WITHHELD[index] = row
+end
+
+-- These four families use Angel's fluid captions in their startup settings,
+-- and have no MIR technology-name captions.
+local BOB_ANGEL_FLUID_NAMES = {
+  research_material_glycerol = "angels-liquid-glycerol",
+  research_material_hydrochloric_acid = "angels-liquid-hydrochloric-acid",
+  research_material_hydrofluoric_acid = "angels-liquid-hydrofluoric-acid",
+  research_material_nitric_acid = "angels-liquid-nitric-acid",
 }
 
 local F210_BOB_CORE_WITHHELD = {
@@ -137,19 +158,20 @@ local function is_f210_bob_core(active_mods, target)
   return bob_core_selection.status(active_mods, target) == "selected"
 end
 
--- Only a direct lookup by the exact authored early-stage identity is allowed.
--- A malformed force table is not evidence that an absent row should be shown.
+-- Look up only the exact named stage. An unavailable technology collection
+-- cannot establish absence. Legacy pure calls may still project without a force.
 local function emitted_technology_state(force, name)
   if force == nil then return false end
-  local ok, technology = pcall(function()
+  local ok, technology, observed = pcall(function()
     local technologies = force.technologies
-    return technologies and technologies[name] or nil
+    if force.valid == false or technologies == nil then return nil, false end
+    return technologies[name], true
   end)
-  if not ok then return nil end
+  if not ok or not observed then return nil end
   if technology == nil then return false end
   local ok_valid, valid = pcall(function() return technology.valid end)
   if not ok_valid then return nil end
-  return valid ~= false
+  return valid ~= false, technology
 end
 
 -- Profile decoding belongs to the parse-time configuration boundary. The
@@ -166,6 +188,8 @@ local function normalized(value)
 end
 
 function M.localised_name(family)
+  local fluid = BOB_ANGEL_FLUID_NAMES[family]
+  if fluid then return {"", {"description.productivity-bonus"}, ": ", {"fluid-name." .. fluid}} end
   return {"technology-name.more-infinite-research." .. family}
 end
 
@@ -199,6 +223,52 @@ local function append_withheld(rows, definitions, force, effective_streams)
     if emitted_technology_state(force, row.emitted_id) == false
         and not is_explicitly_disabled(row, effective_streams) then
       rows[#rows + 1] = copy(row)
+    end
+  end
+end
+
+-- A name alone cannot classify an existing stage. A positively identified
+-- hidden, disabled MIR stage has no public research here. This observation
+-- neither claims it contains earned work nor grants any rights to write it.
+local function combined_stage_disposition(force, name, casting_withheld)
+  local present, technology = emitted_technology_state(force, name)
+  if present == false and technology == nil then return "absent" end
+  if present ~= true then return nil end
+  local ok, withheld = pcall(function()
+    if technology.valid ~= true or technology.enabled ~= false then return false end
+    local prototype = technology.prototype
+    if prototype == nil or prototype.valid ~= true then return false end
+    if prototype.hidden ~= true or prototype.enabled ~= false then
+      -- A later finalizer can change the cap of a public recipe after data
+      -- admission. Only an authenticated refusal can explain a force flag.
+      return prototype.enabled == true and casting_withheld and casting_withheld(name)
+    end
+    local history = prototypes and prototypes.get_history("technology", name)
+    return type(history) == "table" and history.created == "more-infinite-research"
+  end)
+  if ok and withheld then return "withheld" end
+end
+
+local function append_combined_withheld(rows, force, effective_streams, casting_withheld)
+  if force == nil then return end
+  for _, row in ipairs(F210_COMBINED_WITHHELD) do
+    if not is_explicitly_disabled(row, effective_streams) then
+      local early = combined_stage_disposition(force, row.emitted_id, casting_withheld)
+      local late = early and combined_stage_disposition(force, row.continuation_id, casting_withheld)
+      -- An existing public or ambiguous stage is sufficient to withhold a
+      -- family-wide explanation. Finite research need not have a continuation.
+      local legacy_id = bob_angel_f210_profile.casting_ids[row.family] and
+        "recipe-prod-" .. row.family .. "-1"
+      -- A different mod can still own the published direct stage. Omission
+      -- describes the whole family only when those identities are also absent
+      -- or authenticated inactive MIR technologies.
+      if early and late and (not legacy_id
+          or combined_stage_disposition(force, legacy_id, casting_withheld)
+          and combined_stage_disposition(force, legacy_id:gsub("%-1$", "-4"), casting_withheld)) then
+        local entry = copy(row)
+        if early == "withheld" or late == "withheld" then entry.status = "withheld" end
+        rows[#rows + 1] = entry
+      end
     end
   end
 end
@@ -243,7 +313,7 @@ end
 -- Returns detached descriptors for the Library's third visibility mode.  The
 -- fields intentionally have no technology id: these are terminal explanations
 -- for non-admitted families, not synthetic research identities.
-function M.rows(active_mods, target, force, query, effective_streams)
+function M.rows(active_mods, target, force, query, effective_streams, casting_withheld)
   local rows = {}
   if not supports_recipe_productivity(target) then return rows end
   if not has_space_age(active_mods) then
@@ -265,8 +335,20 @@ function M.rows(active_mods, target, force, query, effective_streams)
   end
   if is_f200_bob_angel(active_mods, target) then
     append_withheld(rows, F200_BOB_ANGEL_WITHHELD, force, effective_streams)
+  elseif bob_angel_f210_profile.select(active_mods, target) then
+    append_combined_withheld(rows, force, effective_streams, casting_withheld)
   elseif is_f210_bobtech_angel(active_mods, target) then
     append_withheld(rows, F210_BOBTECH_ANGEL_WITHHELD, force, effective_streams)
+    -- No zinc switch is offered here. Explain only the authenticated
+    -- dormant stage, never an absent family or an unrelated owner.
+    local zinc = F210_RETAINED_ZINC
+    if casting_withheld and casting_withheld(zinc.emitted_id) and not is_explicitly_disabled(zinc, effective_streams)
+        and combined_stage_disposition(force, zinc.emitted_id, casting_withheld) == "withheld"
+        and combined_stage_disposition(force, zinc.emitted_id:gsub("%-1$", "-4"), casting_withheld) == "absent" then
+      local entry = copy(zinc)
+      entry.status = "withheld"
+      rows[#rows + 1] = entry
+    end
   elseif is_f210_bob_core(active_mods, target) then
     append_withheld(rows, F210_BOB_CORE_WITHHELD, force, effective_streams)
   end

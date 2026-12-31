@@ -466,14 +466,18 @@ class BobTechMaterialTests(unittest.TestCase):
             for row in catalogue["declared"]().values()
             if row["id"].startswith("recipe-prod-research_material_")
         }
+        zinc = declared["recipe-prod-research_material_zinc-casting-1"]
+        self.assertEqual((1, 3), (zinc["progression"], zinc["productivity_ceiling"]))
+        self.assertEqual(["angels-plate-zinc", "angels-plate-zinc-2"], zinc["productivity_recipes"])
+        self.assertEqual("ips-max-level-research_material_zinc", zinc["cap_setting"])
         self.assertEqual({
             "recipe-prod-research_material_tin-1",
             "recipe-prod-research_material_gunmetal-1",
             "recipe-prod-research_material_gunmetal-4",
             "recipe-prod-research_material_invar-1",
             "recipe-prod-research_material_invar-4",
+            "recipe-prod-research_material_zinc-casting-1",
         }, set(declared))
-        self.assertNotIn("recipe-prod-research_material_tin-4", declared)
         for family in self.facts["families"]:
             recipes = [route["recipe"] for route in family["routes"]]
             for stage_name in ("early", "continuation"):
@@ -524,7 +528,8 @@ class BobTechMaterialTests(unittest.TestCase):
             return {install=function(rows, stage) stage.installs=(stage.installs or 0)+1;stage.installed=rows end}
           end
           package.preload["compatibility.modern_catalogue"] = function()
-            return {is_k2_base=function() return false end, is_k2so=function() return false end,
+            return {bob_angel_f210_profile=require("compatibility.bob_angel_f210_profile").select,
+              is_k2_base=function() return false end, is_k2so=function() return false end,
               is_f200_non_k2_space_exploration=function() return false end,
               retains_bob_native_continuations=function() return false end,
               native_owner_fallbacks=function() return {} end,

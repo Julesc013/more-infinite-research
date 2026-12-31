@@ -536,7 +536,8 @@ class BobCoreMaterialTests(unittest.TestCase):
           package.preload["research.generator"] = function() return {install=function(rows, stage)
             stage.installs=(stage.installs or 0)+1;stage.installed=rows end} end
           package.preload["compatibility.modern_catalogue"] = function()
-            return {is_k2_base=function() return false end, is_k2so=function() return false end,
+            return {bob_angel_f210_profile=require("compatibility.bob_angel_f210_profile").select,
+              is_k2_base=function() return false end, is_k2so=function() return false end,
               is_f200_non_k2_space_exploration=function() return false end,
               retains_bob_native_continuations=function() return false end,
               native_owner_fallbacks=function() return {} end,

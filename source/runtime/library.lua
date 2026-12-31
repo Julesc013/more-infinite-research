@@ -1338,6 +1338,7 @@ local function detail_inputs(player, row, detail, panes, recipes)
     title = caption(row, player, technology), native_name = technology.localised_name,
     status = row.status, current = row.current, queued_count = row.queued_count, queue_index = row.queue_index,
     level = row.current_level, cap = row.cap, cap_state = row.cap_state, cap_setting = row.cap_setting,
+    cap_is_native_maximum = row.cap_is_native_maximum,
     effects = detail.effects, effects_complete = detail.effects_complete, cost = detail.cost,
     prerequisites = detail.prerequisites, prerequisites_complete = detail.prerequisites_complete,
     recipe_benefits = detail.recipe_benefits,
@@ -1517,7 +1518,9 @@ local function detail_lines(parent, row, detail, player, recipe_rows, unavailabl
   end
   if row.cap and row.cap > 0 then
     add(parent, {type = "label", name = PREFIX .. "detail_level", caption = {"mir-browser.level-cap", row.current_level or 1, row.cap}})
-    add(parent, {type = "label", name = PREFIX .. "detail_cap", caption = {"mir-browser.cap-finite", row.cap, tostring(row.cap_setting or "?")}})
+    if not row.cap_is_native_maximum then
+      add(parent, {type = "label", name = PREFIX .. "detail_cap", caption = {"mir-browser.cap-finite", row.cap, tostring(row.cap_setting or "?")}})
+    end
   else
     local level = add(parent, {type = "label", name = PREFIX .. "detail_level", caption = {"mir-browser.level", row.current_level or 1}})
     if row.cap_state == "unlimited" then
@@ -2175,7 +2178,7 @@ local function update_availability_content(content, player, view, context)
   if not valid(content) then return end
   local active_mods = script and script.active_mods or {}
   local effective_streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
-  local rows = availability.rows(active_mods, target, player.force, nil, effective_streams)
+  local rows = availability.rows(active_mods, target, player.force, nil, effective_streams, catalogue.casting_withheld)
   local query = library_model.normalize(model_view(view), context).search
   local translations
   if query ~= "" and #rows > 0 then
@@ -2245,7 +2248,7 @@ local function report_options(player, view)
   if view.report_omissions then
     local active_mods = script and script.active_mods or mods or {}
     local streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
-    rows = availability.rows(active_mods, target, player.force, nil, streams)
+    rows = availability.rows(active_mods, target, player.force, nil, streams, catalogue.casting_withheld)
   end
   return {report_settings = view.report_settings, report_omissions = view.report_omissions, availability_rows = rows}
 end

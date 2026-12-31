@@ -8,6 +8,16 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **First stable MIR 5:** The [5.0.58 release notes](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.58) summarize the changes since stable 4.7.3. The entries below retain the complete version-by-version record, including the MIR 5 beta series.
 
+## [5.0.66] - 2026-12-31
+
+### Bugfixes
+
+- Add three levels of tin and zinc productivity for both casting methods in supported Bob and Angel games on Factorio 2.1.
+- Keep Angel casting separate from Bob's direct plate research so supported recipe switches preserve each payment.
+- Explain unavailable enabled materials in the Research Library in the full Bob and Angel profiles.
+- Preserve verified worker cargo holds across a compatible MIR update.
+- Recognize the first laser shooting speed prerequisite when upgrading stock Factorio 1.0.0 to 1.1.110.
+
 ## [5.0.65] - 2026-12-28
 
 ### Bugfixes

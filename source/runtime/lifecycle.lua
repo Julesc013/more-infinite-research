@@ -65,7 +65,7 @@ end
 -- Resolve the authored catalogue and immutable startup values once while
 -- control is parsed. Event paths use these compact maps; they never ask the
 -- catalogue to rebuild or scan a family list.
-local DECLARATIONS = catalogue_export("declared")()
+local DECLARATIONS = catalogue_export("declared")(true)
 local STREAM_VALUES = effective_values.streams
 if type(STREAM_VALUES) ~= "table" then error("MIR caps missing resolved stream values", 2) end
 local STATIC_GENERATED_BY_ID, DECLARATION_BY_ID, NATIVE_OWNER_BY_ID, ORDERED_DECLARATIONS = {}, {}, {}, {}
@@ -117,7 +117,9 @@ for index = 1, #DECLARATIONS do
   end
   ORDERED_DECLARATIONS[#ORDERED_DECLARATIONS + 1] = row
   DECLARATION_BY_ID[row.id] = row
-  if row.enabled and row.limit > 0 then CAPS_ACTIVE = true end
+  -- An authenticated casting holder can still have queued science when
+  -- all switches are off. Keep its existing event-driven cancellation path.
+  if (row.enabled and row.limit > 0) or declaration.casting_unavailable then CAPS_ACTIVE = true end
   if row.ownership_kind == "nativeowner" then
     if type(values.configured) == "table" and values.configured.effect_percent == true then
       row.configured_effect_change = values.effect_percent / 100
@@ -203,6 +205,11 @@ local function effective_limit(row, force)
   end
   local useful = useful_productivity_limit(row)
   if useful == nil then return row.limit end
+  -- A recipe can have headroom well beyond the final authored level.
+  -- Do not apply this bound to an early stage with a continuation.
+  if row.declaration.terminal_material_level then
+    useful = math.min(useful, row.declaration.terminal_material_level)
+  end
   return bounded_useful_limit(STREAM_VALUES[row.family].max_level, useful)
 end
 
@@ -492,6 +499,7 @@ local function authored_generated_prototype_state(force, row)
     if type(technology) ~= "string" then error(technology, 0) end
     error("MIR authored cap " .. phase .. " failed for " .. row.id .. ": " .. technology, 2)
   end
+  if enabled == true and row.declaration.casting_unavailable == true then return technology, false end
   if enabled == true and COMPETING_RETIREMENTS and COMPETING_RETIREMENTS[row.id] then
     return technology, false, true
   end
@@ -549,8 +557,8 @@ end
 
 -- Startup settings decide whether a stream may be considered, but the data
 -- stage can retain its identity with prototype.enabled=false when science or
--- lab policy rejects it. Only that immutable default distinguishes the latter
--- from a per-force cap disablement, so do not use ForceTechnology.enabled.
+-- lab policy rejects it. The immutable prototype default and an authenticated
+-- casting recipe refusal are distinct from per-force cap disablement.
 local function authored_generated_admitted(force, row, observed)
   if not valid_force(force) then return false end
   if observed then return observed.authored[row.id] == true end
@@ -559,9 +567,9 @@ local function authored_generated_admitted(force, row, observed)
 end
 
 -- A retained generated identity can be deliberately disabled by the data
--- policy while its completed native effects remain in the save.  Its immutable
--- prototype default, rather than ForceTechnology.enabled, identifies that
--- state: the latter is also how a finite cap or another mod disables research.
+-- policy while its completed native effects remain in the save. The immutable
+-- prototype default or casting admission identifies that state. A force flag
+-- can also be disabled by a finite cap or another mod.
 local function authored_generated_prototype_disabled(force, row, observed)
   if not valid_force(force) then return nil end
   if observed then return observed.disabled[row.id], observed.competing and observed.competing[row.id] end

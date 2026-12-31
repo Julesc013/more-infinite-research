@@ -1,29 +1,28 @@
 ---
-title: "MIR 5.0.65 release notes"
+title: "MIR 5.0.66 release notes"
 status: current
-applies_to: "MIR 5.0.65 GitHub release"
+applies_to: "MIR 5.0.66 GitHub release"
 audience: player
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-29
+last_reviewed: 2026-12-31
 supersedes: []
 superseded_by: []
 source_of_truth_for:
-  - mir-565-release-notes
+  - mir-566-release-notes
 ---
 
-MIR 5.0.65 fixes world-load failures involving worker robot cargo and train braking research on Factorio 2.0 and 2.1.
+MIR 5.0.66 adds tin and zinc plate productivity to supported full Bob and Angel combinations on Factorio 2.1 and improves save upgrades.
 
-## Changes since 5.0.64
+## Changes since 5.0.65
 
-- Worlds can open when another mod supplies valid infinite worker robot cargo research beginning at level 2, 3 or 4. That mod keeps control of its research.
-- MIR keeps paid cargo research and its queue when an eligible mod supplies infinite cargo level 4. After a force change, MIR keeps competing research paused on forces whose original cargo research it can verify. The upgrade report explains the hold.
-- The prepared MIR 4.7.21003 Space Age upgrade preserves paid worker cargo research and the following queue.
-- A compatible finite braking level named `braking-force-08` can lead to MIR’s level 9. The provider keeps its level 8.
-- If a prepared worker cargo upgrade opens with an unexpected research owner, MIR holds the transfer. The Research Library reports the hold.
+- The supported full Bob and Angel setups offer three levels each of tin and zinc plate productivity in Base and Space Age. Unlock each metal's smelting and second casting technologies to start. Each level improves both liquid casting and plate production from rolls.
+- Bob's direct smelting and Angel's casting have separate research. Supported switches preserve each process's levels and paid science so you can resume it when you restore that mod selection.
+- Verified worker cargo holds survive a compatible MIR update. The original provider, research terms and affected forces must still match.
+- The stock Factorio 1.0.0 to 1.1.110 upgrade recognizes the changed first prerequisite for laser shooting speed research.
 
 ## Upgrading
 
-Keep a backup of your save and its original mod selection. Update MIR with the same other mods and settings first. If the Research Library reports a held transfer, keep the prepared save and use the original configuration for recovery. [Help with research upgrades](https://github.com/Julesc013/more-infinite-research/blob/v5.0.65/docs/support.md)
+Keep a backup of your save and its mod selection. Update MIR with the same other mods and startup settings first. See the [support guide](https://github.com/Julesc013/more-infinite-research/blob/v5.0.66/docs/support.md#tin-and-zinc-with-bob-and-angel) for the plate research paths and how to see unavailable materials.
 
-[Changelog](https://github.com/Julesc013/more-infinite-research/blob/v5.0.65/CHANGELOG.md) · [Supported editions and installation](https://github.com/Julesc013/more-infinite-research/blob/v5.0.65/docs/support.md#mir5-editions)
+[Changelog](https://github.com/Julesc013/more-infinite-research/blob/v5.0.66/CHANGELOG.md) · [Supported editions and installation](https://github.com/Julesc013/more-infinite-research/blob/v5.0.66/docs/support.md#mir5-editions)

@@ -265,6 +265,13 @@ function M.technologies(selection, values, admitted_continuations)
     local carriers = imersite_state_carriers(require_stream(values, "research_material_imersite"), true)
     for index = 1, #carriers do out[#out + 1] = carriers[index] end
   end
+  if selection.casting_withheld and type(log) == "function" then
+    for _, row in ipairs(selection.casting_withheld) do
+      if require_stream(values, row.family).enabled then
+        log("[more-infinite-research] Bob and Angel " .. row.family .. " withheld: " .. row.reason)
+      end
+    end
+  end
   local material_definitions = selection.angel_materials
   if selection.bob_angel_f210_materials and #selection.bob_angel_f210_materials > 0 then
     if material_definitions and #material_definitions > 0 then
@@ -280,9 +287,27 @@ function M.technologies(selection, values, admitted_continuations)
         local technology = stages.technology(definition, stage, stream,
           function(message) error("MIR F210 material stage " .. message, 3) end)
         if stage.first_level then technology.localised_description = stages.continuation_description(definition, stream) end
+        if definition.unavailable then
+          stages.retain_disabled(technology)
+          technology.hidden = true
+          if definition.record_force_disablement then technology.enabled = true end
+        end
         out[#out + 1] = technology
       end
     end
+  end
+  for _, hold in ipairs(selection.inactive_plates or {}) do
+    local stream = require_stream(values, hold.key)
+    local inactive = {routes={}, item=hold.item, icon_size=256,
+      icon="__base__/graphics/technology/mining-productivity.png"}
+    local technology = require("research.material_stages").technology(inactive, hold.stage, stream,
+      function(message) error("MIR inactive plate stage " .. message, 3) end)
+    -- Let the cap lifecycle record its actual enablement change. A disabled
+    -- prototype can leave a force disabled after its playable stage returns,
+    -- without giving MIR any right to restore that flag.
+    technology.hidden, technology.enabled, technology.visible_when_disabled = true, true, false
+    technology.prerequisites = {}
+    out[#out + 1] = technology
   end
   return out
 end

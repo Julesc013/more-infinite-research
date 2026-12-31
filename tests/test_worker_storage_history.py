@@ -2,6 +2,7 @@
 import argparse
 import ast
 import hashlib
+from itertools import product
 from pathlib import Path
 import subprocess
 import sys
@@ -3611,6 +3612,72 @@ class WorkerFullDefaultProviderHandoverTests(unittest.TestCase):
           end
         ''')
         return lua
+
+    def test_external_four_resume_authority_survives_a_verified_mir_update(self):
+        cases = (
+            ("patch", True), ("minor", True), ("settings", False), ("engine", False),
+            ("other-mod", False), ("provider", False), ("downgrade", False), ("renamed-tech", False),
+            ("changed-contract", False), ("changed-roster", False), ("paused-only", False),
+        )
+        for target, (case, retains) in product(("f200", "f210"), cases):
+            with self.subTest(target=target, case=case):
+                self.external_four_control_world(target).execute(r'''
+                  local case,retains = ...
+                  local mir = "more-infinite-research"
+                  local target = held_world.target
+                  local edition = target.id:sub(2)
+                  local old = "5.0."..edition.."65"
+                  local new = case == "minor" and "5.1."..edition.."00" or "5.0."..edition.."66"
+                  target.distribution_version,script.active_mods[mir] = old,old
+                  load_worker_control("provider")
+                  handlers.configuration(provider_event())
+                  local report = require("runtime.migration_report")
+                  local held = storage.mir_worker_storage_deferred
+                  local authority = assert(held.external_default)
+                  assert(report.is_held("worker"))
+                  local awarded,expected = storage[OWNER_KEY],all_frames()
+                  if case == "downgrade" then new = "5.0."..edition.."64" end
+                  local event = {mod_startup_settings_changed=false,mod_changes={[mir]={old_version=old,new_version=new}}}
+                  target.distribution_version,script.active_mods[mir] = new,new
+                  if case == "settings" then event.mod_startup_settings_changed = true end
+                  if case == "engine" then event.old_version,event.new_version = "2.0.76","2.0.77" end
+                  if case == "other-mod" then
+                    event.mod_changes["observer"] = {old_version="1.0",new_version="1.1"}
+                    script.active_mods.observer = "1.1"
+                  end
+                  if case == "provider" then
+                    event.mod_changes.provider = {old_version="1.0",new_version="1.1"}
+                    script.active_mods.provider = "1.1"
+                  end
+                  if case == "renamed-tech" then event.migrations = {technology={["old-worker"]=CANONICAL}} end
+                  if case == "changed-contract" then prototypes.technology[ORDINARY].research_unit_energy = 90 end
+                  if case == "changed-roster" then player.name = "renamed" end
+                  if case == "paused-only" then held.external_default,held.external_default_pause = nil,authority end
+                  load_worker_control("provider")
+                  handlers.load()
+                  if retains then player.technologies[CANONICAL].enabled,player.technologies[HEAD].enabled = true,true end
+                  writes=0;queue_writes={};progress_writes={}
+                  handlers.configuration(event)
+                  assert(report.is_held("worker"), "changing MIR automatically released a worker hold")
+                  assert(storage[OWNER_KEY]==awarded and same(expected,all_frames())
+                    and next(queue_writes)==nil and next(progress_writes)==nil,
+                    "changing MIR transferred or changed a held investment")
+                  assert(storage.mir_worker_storage_deferred==held)
+                  assert((held.external_default==authority)==retains, "wrong decision about existing resume authority")
+                  if not retains then
+                    assert(held.external_default==nil and held.external_default_pause==authority)
+                    return
+                  end
+                  local removal=remove_external_four()
+                  load_worker_control(nil)
+                  handlers.load()
+                  writes=0;queue_writes={};progress_writes={}
+                  handlers.configuration(removal)
+                  assert(not report.is_held("worker") and storage.mir_worker_storage_deferred==nil,
+                    "removing the bound provider did not resume the held worker")
+                  assert(same(original_frames,all_frames()) and next(queue_writes)==nil
+                    and next(progress_writes)==nil, "provider removal changed earned or paid work")
+                ''', case, retains)
 
     def test_external_four_return_after_force_reset_keeps_competing_rows_retired(self):
         for target in ("f200", "f210"):
