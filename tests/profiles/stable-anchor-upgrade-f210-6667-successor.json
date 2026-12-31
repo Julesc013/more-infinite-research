@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "kind": "stable-anchor-upgrade",
+  "stage": "successor",
+  "target": "f210",
+  "factorio_line": "2.1",
+  "engine": {
+    "version": "2.1.28",
+    "sha256": "2903BC4C02F4FE2E00098156B4C6BF63DEABD33B61768EB3ECA3239BED3ADA56"
+  },
+  "settings_mode": "Defaults",
+  "mods": [
+    {
+      "name": "base",
+      "version": "2.1.28",
+      "enabled": true
+    },
+    {
+      "name": "more-infinite-research",
+      "version": "5.0.21067",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-stable-anchor-upgrade",
+      "version": "0.21.0",
+      "enabled": true
+    }
+  ],
+  "archive_sha256": {
+    "more-infinite-research_5.0.21067.zip": "71F8ABAED0E5DF248A38970B75E601E88EB78A5884CE0402701C972EC61C2783",
+    "mir-fixture-mir5-stable-anchor-upgrade_0.21.0.zip": "2747833BD131E36811D2152D15AFBD5EB3F853BF456491CFE5854BD27E37C624"
+  },
+  "release_anchor": {
+    "same_actor": true,
+    "origin_mir": "5.0.21066",
+    "origin_archive_sha256": "8728D8A784FDF335281B7B3CC390560116E8299D27E5EA657A3B145BE04DAAB8",
+    "successor_mir": "5.0.21067",
+    "successor_archive_sha256": "71F8ABAED0E5DF248A38970B75E601E88EB78A5884CE0402701C972EC61C2783",
+    "fixture_name": "mir-fixture-mir5-stable-anchor-upgrade",
+    "fixture_version": "0.21.0",
+    "fixture_archive_sha256": "2747833BD131E36811D2152D15AFBD5EB3F853BF456491CFE5854BD27E37C624"
+  },
+  "scope": "Exact F210 published 5.0.66 and private 5.0.67 paired paid upgrade fixture. Qualification requires separate native receipts."
+}

@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "kind": "stable-anchor-upgrade",
+  "stage": "successor",
+  "target": "f100",
+  "factorio_line": "1.0",
+  "engine": {
+    "version": "1.0.0",
+    "sha256": "99F1CE207A04296EF7D797E4A98AA98DDE4F02EE653C9DF736AC33A676FD4F70"
+  },
+  "settings_mode": "Defaults",
+  "mods": [
+    {
+      "name": "base",
+      "version": "1.0.0",
+      "enabled": true
+    },
+    {
+      "name": "more-infinite-research",
+      "version": "5.0.10067",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-stable-anchor-upgrade",
+      "version": "0.18.0",
+      "enabled": true
+    }
+  ],
+  "archive_sha256": {
+    "more-infinite-research_5.0.10067.zip": "45E85977A6BD07893091DD8DF9F7B3C83C5C1267014673802F7F2FF8A28BAE04",
+    "mir-fixture-mir5-stable-anchor-upgrade_0.18.0.zip": "4F41C460698DA602CD583F0ADB3626294009FA4175B1B1FC52C263C9486953B9"
+  },
+  "release_anchor": {
+    "same_actor": true,
+    "origin_mir": "5.0.10066",
+    "origin_archive_sha256": "09B4EF48086B00091931F09FCEDBB2F044FFC15D7BBA336ABEF83C9F5A3B4153",
+    "successor_mir": "5.0.10067",
+    "successor_archive_sha256": "45E85977A6BD07893091DD8DF9F7B3C83C5C1267014673802F7F2FF8A28BAE04",
+    "fixture_name": "mir-fixture-mir5-stable-anchor-upgrade",
+    "fixture_version": "0.18.0",
+    "fixture_archive_sha256": "4F41C460698DA602CD583F0ADB3626294009FA4175B1B1FC52C263C9486953B9"
+  },
+  "scope": "Exact F100 published 5.0.66 and private 5.0.67 paired paid upgrade fixture. Qualification requires separate native receipts."
+}
