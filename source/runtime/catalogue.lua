@@ -313,16 +313,6 @@ end
 function M.declared(for_caps)
   local rows = catalogue.declared(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
     admission_facts.worker_default_split, continuation_admissions)
-  if for_caps then
-    for _, hold in ipairs(inactive_plates) do
-      local row = catalogue.generated_definition_row({id=hold.stage.id, family=hold.key, order=hold.stage.order})
-      row.legacy_history_excluded = true
-      row.retain_unavailable_cap_right = true
-      row.cancel_queued_when_unavailable = true
-      row.casting_unavailable = true
-      rows[#rows + 1] = row
-    end
-  end
   if casting_admission or next(unauthenticated_plate_ids) then
     for index = #rows, 1, -1 do
       local row = rows[index]
@@ -332,6 +322,16 @@ function M.declared(for_caps)
       elseif status == "unavailable" then
         row.casting_unavailable = true
       end
+    end
+  end
+  if for_caps then
+    for _, hold in ipairs(inactive_plates) do
+      local row = catalogue.generated_definition_row({id=hold.stage.id, family=hold.key, order=hold.stage.order})
+      row.legacy_history_excluded = true
+      row.retain_unavailable_cap_right = true
+      row.cancel_queued_when_unavailable = true
+      row.casting_unavailable = true
+      rows[#rows + 1] = row
     end
   end
   for _, definition in ipairs(manufacturing_definitions) do

@@ -1,4 +1,4 @@
--- Resolved stream validation and finite stage rendering for explicit material
+-- Resolved stream validation and stage rendering for explicit material
 -- bindings. Adapters retain selection and raw-prototype preflight.
 local cost = require("research.cost")
 
@@ -93,6 +93,14 @@ function M.technology(definition, stage, stream, fail)
   if stage.visible_when_disabled ~= nil then output.visible_when_disabled = stage.visible_when_disabled end
   if stream.enabled == false then output.enabled = false end
   return output
+end
+
+-- Keep the published payment vector intact when only its late science
+-- unlock is unavailable. The earlier levels do not depend on this pack.
+function M.withhold_science(technology, pack)
+  technology.enabled = false
+  technology.localised_description = {"", technology.localised_description, "\n",
+    {"item-name." .. pack}, ": ", {"mir-browser.status-disabled"}}
 end
 
 -- Call only for an owned detached technology. Keep its earned native effect

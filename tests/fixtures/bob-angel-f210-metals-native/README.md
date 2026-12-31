@@ -1,13 +1,21 @@
 ---
 title: "Paid F210 tin and zinc and physical casting"
 status: current
-applies_to: "Private MIR 5.0.66 candidate on pinned Factorio 2.1.23 Bob and Angel profiles"
+applies_to: "MIR 5.0.66 and 5.0.67 on the pinned Factorio 2.1.23 and 2.1.28 profiles"
 audience: developer
 doc_type: test-fixture
 owner: mir-maintainers
 ---
 
 # Paid F210 tin and zinc and physical casting
+
+## Infinite continuation on Factorio 2.1.28
+
+Use `infinite.lua` as `control.lua` with the same facts, production code and all-enabled settings as the paid 5.0.66 full profile. Use fixture version 0.3.0. Start from the protected Base or Space Age 5.0.66 completion with 65 prerequisite lab technologies, eight triggers and six paid casting levels. A fresh map cannot stand in for that save.
+
+The observer furnishes only the new utility science unlock. It checks both native stages and the public API, pays 1,600 and 1,800 units per metal with the existing 100 labs, then pays one unit of a 2,000-unit bill for each metal. Tin must be parked and Zinc active with Military still queued. Each casting machine must produce 444 plates over 101 crafts. Read back both payments, the queue and all four physical outputs after each of two independent cold loads. Keep the original save and all package, fixture and profile hashes with the receipts.
+
+## Historical 5.0.66 transition on Factorio 2.1.23
 
 This disposable test separates three outcomes in the full combined Base and Space Age profiles. Published 5.0.21065 starts a fresh map with both native material technologies absent, then records the unchanged four casting routes and produces a protected save. The private 5.0.21066 package optionally gets a separate fresh prototype admission check. Its full gameplay arm uses a byte-protected copy of the completed published map and changes only MIR.
 

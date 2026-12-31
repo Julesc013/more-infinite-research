@@ -124,6 +124,7 @@ class PackTests(unittest.TestCase):
                 "compatibility/modern_catalogue/extended_angels.lua",
                 "compatibility/ordinary_rows.lua",
                 "research/bob_plates_materials.lua",
+                "research/material_progression.lua",
                 "research/bob_core_materials.lua",
                 "compatibility/bob_warfare_profile.lua",
                 "compatibility/py_profile.lua",
@@ -146,6 +147,8 @@ class PackTests(unittest.TestCase):
             },
         )
         self.assertNotIn(PLAYER / "research/generator.lua", closure)
+        self.assertNotIn(PLAYER / "research/material_stages.lua", closure)
+        self.assertNotIn(PLAYER / "research/cost.lua", closure)
         self.assertNotIn(PLAYER / "research/native_credit_definitions.lua", closure)
         self.assertNotIn(PLAYER / "compatibility/product_bindings.lua", closure)
         self.assertNotIn(PLAYER / "integrations/ric/research.lua", closure)

@@ -320,22 +320,20 @@ class LibraryModelTests(unittest.TestCase):
         ''')
 
 
-    def test_terminal_material_limit_is_distinct_from_a_player_cap_or_split_stage(self):
+    def test_split_material_stage_keeps_native_maximum_and_effective_cap_separate(self):
         self.lua.execute("""
           local id = "recipe-prod-research_material_tin-1"
           local native = technology(id, {max_level=3})
           local force = {technologies={[id]=native},research_queue={}}
-          local stage = {id=id, family="research_material_tin", terminal_material_level=3}
+          local stage = {id=id, family="research_material_tin"}
           local function observed(limit)
             local ctx = {cap_provider=function() return {[id]=limit} end}
             local rows = model.rows(force, {stage}, {family="mir"}, {}, ctx)
-            assert(#rows == 1 and rows[1].cap == limit)
-            return rows[1].cap_is_native_maximum
+            assert(#rows == 1 and rows[1].cap == limit and rows[1].max_level == 3)
           end
-          assert(observed(3), "do not attribute the authored maximum to the startup cap")
-          assert(not observed(2), "a lower player cap remains labelled")
-          stage.terminal_material_level = nil
-          assert(not observed(3), "a continuation must retain the family cap explanation")
+          observed(2)
+          observed(3)
+          observed(150)
         """)
 
     def test_catalogue_is_complete_base_metadata_and_detached(self):

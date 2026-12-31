@@ -225,13 +225,12 @@ if modern_selection and modern_selection.py_coal then
   for index = 1, #materials do technologies[#technologies + 1] = materials[index] end
 end
 
--- The exact F210 BobTech plus Angel Smelting tuple has five separately
--- captured material rows.  It deliberately stays outside the F200
--- no-BobTech material selector and does not reconstruct other Bob/Angel
--- routes from the installed prototype world.
+-- Keep the three authored BobTech pairs together until the common
+-- science pass has selected the actual packs for this profile.
+local bobtech_stages
 if modern_selection and modern_selection.bob_tech_materials then
-  local materials = require("compatibility.bob_tech_materials").technologies(values, data.raw, mods)
-  for index = 1, #materials do technologies[#technologies + 1] = materials[index] end
+  bobtech_stages = require("compatibility.bob_tech_materials").technologies(values, data.raw, mods)
+  for _, stage in ipairs(bobtech_stages) do technologies[#technologies + 1] = stage end
 end
 
 -- The independent F210 Bob Core capture has no Angel modules.  Its seven
@@ -334,6 +333,7 @@ if prerequisite_target.id == "f200" or prerequisite_target.id == "f210" then
   end
 end
 science.apply_family(technologies, science_family_bindings, science_environment, science_context)
+if bobtech_stages then require("compatibility.bob_tech_materials").check_science(bobtech_stages, data.raw) end
 if worker_default_authored then
   -- This disabled native owner records earned work. Player science policy
   -- must not add research prerequisites or change its mechanism unit.

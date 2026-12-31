@@ -256,7 +256,7 @@ local function append_combined_withheld(rows, force, effective_streams, casting_
       local early = combined_stage_disposition(force, row.emitted_id, casting_withheld)
       local late = early and combined_stage_disposition(force, row.continuation_id, casting_withheld)
       -- An existing public or ambiguous stage is sufficient to withhold a
-      -- family-wide explanation. Finite research need not have a continuation.
+      -- family-wide explanation.
       local legacy_id = bob_angel_f210_profile.casting_ids[row.family] and
         "recipe-prod-" .. row.family .. "-1"
       -- A different mod can still own the published direct stage. Omission
@@ -344,7 +344,7 @@ function M.rows(active_mods, target, force, query, effective_streams, casting_wi
     local zinc = F210_RETAINED_ZINC
     if casting_withheld and casting_withheld(zinc.emitted_id) and not is_explicitly_disabled(zinc, effective_streams)
         and combined_stage_disposition(force, zinc.emitted_id, casting_withheld) == "withheld"
-        and combined_stage_disposition(force, zinc.emitted_id:gsub("%-1$", "-4"), casting_withheld) == "absent" then
+        and combined_stage_disposition(force, zinc.emitted_id:gsub("%-1$", "-4"), casting_withheld) then
       local entry = copy(zinc)
       entry.status = "withheld"
       rows[#rows + 1] = entry

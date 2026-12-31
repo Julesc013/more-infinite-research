@@ -1338,7 +1338,6 @@ local function detail_inputs(player, row, detail, panes, recipes)
     title = caption(row, player, technology), native_name = technology.localised_name,
     status = row.status, current = row.current, queued_count = row.queued_count, queue_index = row.queue_index,
     level = row.current_level, cap = row.cap, cap_state = row.cap_state, cap_setting = row.cap_setting,
-    cap_is_native_maximum = row.cap_is_native_maximum,
     effects = detail.effects, effects_complete = detail.effects_complete, cost = detail.cost,
     prerequisites = detail.prerequisites, prerequisites_complete = detail.prerequisites_complete,
     recipe_benefits = detail.recipe_benefits,
@@ -1518,9 +1517,16 @@ local function detail_lines(parent, row, detail, player, recipe_rows, unavailabl
   end
   if row.cap and row.cap > 0 then
     add(parent, {type = "label", name = PREFIX .. "detail_level", caption = {"mir-browser.level-cap", row.current_level or 1, row.cap}})
-    if not row.cap_is_native_maximum then
-      add(parent, {type = "label", name = PREFIX .. "detail_cap", caption = {"mir-browser.cap-finite", row.cap, tostring(row.cap_setting or "?")}})
+    local streams = type(effective_configuration) == "table" and effective_configuration.streams
+    local configured = streams and streams[row.family] and streams[row.family].max_level
+    local caption = {"mir-browser.cap-finite", row.cap, tostring(row.cap_setting or "?")}
+    if type(configured) == "number" and configured ~= row.cap then
+      -- The level line already shows the useful limit. A lower recipe
+      -- ceiling must never be presented as the player's chosen setting.
+      caption = {"", {"mir-browser.setting-max-level"}, " (", tostring(row.cap_setting or "?"), "): ",
+        configured == 0 and {"mir-browser.setting-unlimited"} or tostring(configured)}
     end
+    add(parent, {type = "label", name = PREFIX .. "detail_cap", caption = caption})
   else
     local level = add(parent, {type = "label", name = PREFIX .. "detail_level", caption = {"mir-browser.level", row.current_level or 1}})
     if row.cap_state == "unlimited" then
@@ -1876,10 +1882,10 @@ local function setting_catalogue()
   for _, declaration in ipairs(authored_declarations()) do
     controlled_families[declaration.family] = true
     local cap = declaration.cap_setting
-    if cap then
-      -- A shared cap can span several finite stages. Do not pick a stage
-      -- by catalogue order or guess a numbered successor from a setting ID.
-      if by_cap[cap] == nil then by_cap[cap] = declaration else by_cap[cap] = false end
+    if cap and not private_credit_id(declaration.id) then
+      local stages = by_cap[cap] or {}
+      stages[#stages + 1] = declaration
+      by_cap[cap] = stages
     end
   end
   local groups, ordered = {}, {}
@@ -1911,14 +1917,16 @@ local function setting_catalogue()
     local field_caption = stream and SETTING_FIELD_CAPTIONS[spec.key]
     if stream and spec.key == "enabled" then group.enabled = effective[name] end
     if stream and spec.key == "max_level" and progress_reader and not group.externally_supplied then
-      local row = by_cap[name]
-      -- Withheld owners are excluded by the runtime catalogue. An adoption
-      -- record is for extra recipes, not a receipt for a price override.
-      if row and (row.ownership_kind ~= "nativeowner" or
-          (stream.native_owner and row.id == row.native_owner_identity)) then
-        group.research_id = row.id
-        group.native_cost = row.ownership_kind == "nativeowner"
+      local stages = {}
+      for _, row in ipairs(by_cap[name] or {}) do
+        -- Withheld owners are excluded by the runtime catalogue. An adoption
+        -- record is for extra recipes, not a receipt for a price override.
+        if row.ownership_kind ~= "nativeowner"
+            or (stream.native_owner and row.id == row.native_owner_identity) then
+          stages[#stages + 1] = row
+        end
       end
+      if #stages > 0 then group.research_stages = stages end
     end
     if stream and spec.key == "effect_percent" then
       -- Preserve the authored percentage/count distinction. Continuations
@@ -1994,9 +2002,7 @@ local function render_setting_detail(player, detail, selected, width)
   if progress_reader and selected and selected.scope == "research" and not selected.externally_supplied then
     local force = player.force
     force_name = force and (force.name or tostring(force.index)) or "?"
-    if selected.research_id and not private_credit_id(selected.research_id) then
-      observation = library_model.setting_research(force, selected.research_id, discovery_context(force), progress_reader)
-    end
+    observation = library_model.setting_research(force, selected.research_stages, discovery_context(force), progress_reader)
   end
   library_settings_detail.render({
     parent = detail, selected = selected, detail_width = width,
@@ -3102,7 +3108,12 @@ function M.on_gui_click(event)
           render_setting_detail(player, detail, group, detail.style.maximal_width)
           return
         end
-        selected = group.research_id
+        -- Open the same technology whose price the player saw. Research may
+        -- have advanced to another stage since this detail was rendered.
+        local displayed = (element.tags or {}).mir_technology
+        for _, stage in ipairs(group.research_stages or {}) do
+          if stage.id == displayed then selected = displayed; break end
+        end
         break
       end
     end
@@ -3119,6 +3130,8 @@ function M.on_gui_click(event)
   if technologies == nil then return end
   local ok, technology = pcall(function() return technologies[selected] end)
   if not ok or not valid(technology) then return end
+  if element.name == PREFIX .. "settings_open_native" and technology.prototype
+      and technology.prototype.hidden then return end
   if DISCOVERY_TREE and not library_model.technology_visible(technology, selected, discovery_context(player.force)) then return end
   if destroy_frame(player, view) then discard_translation_cache(player.index) end
   if type(player.open_technology_gui) == "function" then player.open_technology_gui(technology) end
