@@ -8,7 +8,11 @@ function M.change(percent)
   if target.id == "f200" then
     -- Whole percentage points only. 327.67 becomes 327.670013 in the
     -- prototype reader and fails its range check on Factorio 2.0.77.
-    return math.max(1, math.min(32766, math.floor(percent))) / 100
+    -- The published reader can also round a fraction up to a whole point
+    -- before truncation. Keep that earned point (e.g. 1.99999999% -> 2%).
+    local previous = effect_value.f200_units(percent / 100)
+    local points = math.max(1, math.floor(percent), previous)
+    return math.min(32766, points) / 100
   end
   if target.id ~= "f210" then return percent / 100 end
   -- Factorio 2.1 EffectValue stores hundredths of one percent. The startup

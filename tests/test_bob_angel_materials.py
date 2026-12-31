@@ -402,6 +402,22 @@ class BobAngelMaterialTests(unittest.TestCase):
                         [("angels-plate-tin", expected), ("angels-plate-tin-2", expected)],
                     )
 
+    def test_f200_preserves_earned_points_below_a_whole_percent_boundary(self):
+        # Public 5.0.66 on Factorio 2.0.77 already awards these points on
+        # both stages. Flooring the double first loses a previously paid point.
+        limits = self.lua.execute('return require("research.material_limits")')
+        for percent, points in (
+            (1.99999999, 2), (math.nextafter(2, 0), 2),
+            (math.nextafter(29, 0), 29), (2.9999999, 3),
+            (52.9999999, 52), (1.999, 1),
+        ):
+            with self.subTest(percent=percent):
+                self.assertEqual(limits.change(percent), points / 100)
+                values = self.values()
+                values["streams"]["research_material_tin"]["effect_percent"] = percent
+                for row in _plain(self.rows(values=values))[6:8]:
+                    self.assertEqual([e["change"] for e in row["effects"]], [points / 100] * 2)
+
     def test_f200_every_whole_point_survives_the_native_single_precision_steps(self):
         # Independent IEEE casts model the native reader, including known
         # regressions at 53, 59, 105 and 209 points on Factorio 2.0.77.
@@ -426,6 +442,13 @@ class BobAngelMaterialTests(unittest.TestCase):
             self.assertEqual(units(change), percent)
             if units(percent / 100) == percent:
                 self.assertEqual(change, percent / 100)
+
+            below = math.nextafter(percent, 0)
+            previous = units(below / 100)
+            expected = max(1, percent - 1, previous)
+            award = limits.change(below)
+            self.assertEqual(award, expected / 100)
+            self.assertEqual(units(limits.for_prototype(award)), expected)
 
     def test_pure_definition_ceiling_preserves_effect_headroom_without_prototype_truncation(self):
         definitions = _plain(self.lua.execute('return require("research.bob_angel_materials")'))
