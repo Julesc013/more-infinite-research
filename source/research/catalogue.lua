@@ -151,26 +151,6 @@ local function imersite_rows()
   }
 end
 
-local function bob_tech_rows()
-  if not bob_tech_active then return {} end
-  local rows = {}
-  for _, definition in ipairs(require("research.bob_tech_materials")) do
-    for _, stage in ipairs({definition.early, definition.continuation}) do
-      if stage then
-        local row = generated_row(stage.id, definition.key, stage.order,
-          "description.productivity-bonus", definition.routes[1].recipe)
-        row.progression = stage.first_level or 1
-        row.productivity_ceiling = definition.productivity_ceiling
-        -- Runtime cap admission receives the finite authored routes that this
-        -- profile bound in data-final.  Tin has no unproven level-four row.
-        row.productivity_recipes = named_productivity_recipes(definition.routes)
-        rows[#rows + 1] = row
-      end
-    end
-  end
-  return rows
-end
-
 local function material_rows(definitions, guarded_unavailability)
   local rows = {}
   for _, definition in ipairs(definitions) do
@@ -180,9 +160,6 @@ local function material_rows(definitions, guarded_unavailability)
       row.progression = stage.first_level or 1
       row.productivity_ceiling = definition.productivity_ceiling
       row.productivity_recipes = named_productivity_recipes(definition.routes)
-      if definition.guarded_unavailability and not definition.continuation then
-        row.terminal_material_level = stage.max_level
-      end
       if guarded_unavailability or definition.guarded_unavailability then
         row.retain_unavailable_cap_right = true
         -- Unsafe returning routes must stop spending science, unlike retired
@@ -223,7 +200,9 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
   runtime_private_credit_ids = copy(INTERNAL_CREDIT_IDS)
   local rows = {generated_row(GEAR_ID, "research_gears", "p[research_gears]",
     "technology-name.more-infinite-research.research_gears", "iron-gear-wheel")}
-  for _, row in ipairs(bob_tech_rows()) do rows[#rows + 1] = row end
+  if bob_tech_active then
+    for _, row in ipairs(material_rows(require("research.bob_tech_materials"))) do rows[#rows + 1] = row end
+  end
   for _, row in ipairs(bob_core_rows()) do rows[#rows + 1] = row end
   for _, row in ipairs(bob_plates_rows()) do rows[#rows + 1] = row end
   for _, row in ipairs(material_rows(modern_catalogue.angel_material_definitions(active_mods))) do rows[#rows + 1] = row end
@@ -337,24 +316,9 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
     end
   end
   if selected.bob_angel then
-    for _, definition in ipairs(require("research.bob_angel_materials")) do
-      for _, stage in ipairs({definition.early, definition.continuation}) do
-        local row = generated_row(stage.id, definition.key, stage.order,
-          "description.productivity-bonus", definition.routes[1].recipe)
-        row.progression = stage.first_level or 1
-        row.productivity_ceiling = definition.productivity_ceiling
-        -- Runtime caps read only this finite declared route list. It names
-        -- neither a foreign family nor a classifier: data-final already
-        -- selected and bound these exact recipes before Factorio exposes their
-        -- effective LuaRecipePrototype productivity caps.
-        row.productivity_recipes = named_productivity_recipes(definition.routes)
-        rows[#rows + 1] = row
-      end
-    end
+    for _, row in ipairs(material_rows(require("research.bob_angel_materials"))) do rows[#rows + 1] = row end
   end
-  -- Base retains copper-tungsten. Both combined F210 profiles nominate
-  -- finite casting stages. Narrow BobTech can retain only a dormant zinc
-  -- stage here. All three selections require final runtime ownership checks.
+  -- Combined casting and the narrow dormant pair require final custody checks.
   if selected.bob_angel_f210_materials then
     for _, row in ipairs(material_rows(selected.bob_angel_f210_materials)) do rows[#rows + 1] = row end
   end

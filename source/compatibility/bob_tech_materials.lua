@@ -1,5 +1,5 @@
--- Exact F210 BobTech material constructor.  It validates only five named
--- published rows and their direct owner bindings before returning fresh MIR
+-- Exact F210 BobTech material constructor.  It validates three named
+-- stage pairs and their direct owner bindings before returning fresh MIR
 -- technologies.  It neither discovers alternative routes nor inspects a
 -- foreign technology graph.
 local stages = require("research.material_stages")
@@ -107,9 +107,7 @@ function M.technologies(values, raw, active_mods)
   for index, definition in ipairs(DEFINITIONS) do
     local stream = streams[index]
     output[#output + 1] = stages.technology(definition, definition.early, stream, fail)
-    if definition.continuation then
-      output[#output + 1] = stages.technology(definition, definition.continuation, stream, fail)
-    end
+    output[#output + 1] = stages.technology(definition, definition.continuation, stream, fail)
   end
   return output
 end

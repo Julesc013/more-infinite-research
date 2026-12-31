@@ -1,10 +1,14 @@
--- Data-only F210 BobTech material contract.  These are the five published
--- technology rows for the exact BobTech plus Angel Smelting tuple: Tin's
--- finite stage and Gunmetal/Invar's finite plus level-four continuations.
--- Tin has no continuation here because the published tuple withheld it for
--- lack of a reachable late-science frontier.
+-- The narrow Space Age profile retains its published early Tin ID. Its
+-- continuation must never inherit paid work from direct Bob smelting.
+local pair = require("research.material_stages").pair
+
+local function material(definition, progression)
+  definition.early, definition.continuation = progression.early, progression.continuation
+  return definition
+end
+
 return {
-  {
+  material({
     key = "research_material_tin",
     item = "bob-tin-plate",
     icon = "__angelssmeltinggraphics__/graphics/icons/plate-tin.png",
@@ -33,15 +37,14 @@ return {
         },
       },
     },
-    early = {
-      id = "recipe-prod-research_material_tin-1",
-      max_level = 3,
-      order = "p[research_material_tin]",
-      science = {"automation-science-pack"},
-      prerequisites = {"automation-science-pack", "angels-tin-smelting-1", "angels-tin-casting-2"},
-    },
-  },
-  {
+  }, pair("research_material_tin",
+    {"automation-science-pack"},
+    {"automation-science-pack", "angels-tin-smelting-1", "angels-tin-casting-2"},
+    {"automation-science-pack", "space-science-pack"},
+    {"automation-science-pack", "angels-tin-smelting-1", "angels-tin-casting-2",
+      "space-science-pack", "recipe-prod-research_material_tin-1"},
+    nil, "recipe-prod-research_material_tin-bobtech-4")),
+  material({
     key = "research_material_gunmetal",
     item = "bob-gunmetal-alloy",
     icon = "__angelssmeltinggraphics__/graphics/icons/plate-gunmetal.png",
@@ -61,30 +64,13 @@ return {
         },
       },
     },
-    early = {
-      id = "recipe-prod-research_material_gunmetal-1",
-      max_level = 3,
-      order = "p[research_material_gunmetal]",
-      science = {"automation-science-pack", "logistic-science-pack"},
-      prerequisites = {"angels-gunmetal-smelting-1", "automation-science-pack", "logistic-science-pack"},
-    },
-    continuation = {
-      id = "recipe-prod-research_material_gunmetal-4",
-      first_level = 4,
-      predecessor_count = 800,
-      previous_count = 400,
-      max_level = "infinite",
-      order = "p[research_material_gunmetal__continuation]",
-      show_levels_info = false,
-      visible_when_disabled = true,
-      science = {"automation-science-pack", "logistic-science-pack", "space-science-pack"},
-      prerequisites = {
-        "angels-gunmetal-smelting-1", "automation-science-pack", "logistic-science-pack",
-        "space-science-pack", "recipe-prod-research_material_gunmetal-1",
-      },
-    },
-  },
-  {
+  }, pair("research_material_gunmetal",
+    {"automation-science-pack", "logistic-science-pack"},
+    {"angels-gunmetal-smelting-1", "automation-science-pack", "logistic-science-pack"},
+    {"automation-science-pack", "logistic-science-pack", "space-science-pack"},
+    {"angels-gunmetal-smelting-1", "automation-science-pack", "logistic-science-pack",
+      "space-science-pack", "recipe-prod-research_material_gunmetal-1"})),
+  material({
     key = "research_material_invar",
     item = "bob-invar-alloy",
     icon = "__angelssmeltinggraphics__/graphics/icons/plate-invar.png",
@@ -104,27 +90,10 @@ return {
         },
       },
     },
-    early = {
-      id = "recipe-prod-research_material_invar-1",
-      max_level = 3,
-      order = "p[research_material_invar]",
-      science = {"automation-science-pack", "logistic-science-pack"},
-      prerequisites = {"angels-invar-smelting-1", "automation-science-pack", "logistic-science-pack"},
-    },
-    continuation = {
-      id = "recipe-prod-research_material_invar-4",
-      first_level = 4,
-      predecessor_count = 800,
-      previous_count = 400,
-      max_level = "infinite",
-      order = "p[research_material_invar__continuation]",
-      show_levels_info = false,
-      visible_when_disabled = true,
-      science = {"automation-science-pack", "logistic-science-pack", "space-science-pack"},
-      prerequisites = {
-        "angels-invar-smelting-1", "automation-science-pack", "logistic-science-pack",
-        "space-science-pack", "recipe-prod-research_material_invar-1",
-      },
-    },
-  },
+  }, pair("research_material_invar",
+    {"automation-science-pack", "logistic-science-pack"},
+    {"angels-invar-smelting-1", "automation-science-pack", "logistic-science-pack"},
+    {"automation-science-pack", "logistic-science-pack", "space-science-pack"},
+    {"angels-invar-smelting-1", "automation-science-pack", "logistic-science-pack",
+      "space-science-pack", "recipe-prod-research_material_invar-1"})),
 }

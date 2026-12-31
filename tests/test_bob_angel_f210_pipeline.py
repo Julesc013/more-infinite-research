@@ -644,11 +644,12 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         self.assertEqual(first["source_icon"], direct["icon"])
         self.assertEqual(first["source_icon_size"], direct.get("icon_size"))
 
-    def test_narrow_bobtech_keeps_the_earned_finite_zinc_contract_without_a_new_offer(self):
+    def test_narrow_bobtech_keeps_both_earned_zinc_stages_without_a_new_offer(self):
         mods = self.narrow_bobtech_mods()
         zinc = "recipe-prod-research_material_zinc-casting-1"
         expected_playable = {
             "recipe-prod-research_material_tin-1",
+            "recipe-prod-research_material_tin-bobtech-4",
             "recipe-prod-research_material_gunmetal-1",
             "recipe-prod-research_material_gunmetal-4",
             "recipe-prod-research_material_invar-1",
@@ -681,7 +682,11 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                     self.assertEqual((1, 3), (row["level"], row["max_level"]))
                     self.assertEqual(unit, row["unit"])
                     self.assertEqual(effects, row["effects"])
-                    self.assertNotIn("recipe-prod-research_material_zinc-casting-4", rows)
+                    late = rows["recipe-prod-research_material_zinc-casting-4"]
+                    self.assertEqual((4, "infinite"), (late["level"], late["max_level"]))
+                    self.assertEqual(effects, late["effects"])
+                    self.assertEqual("8775+310*(L-4)" if startup else "1600+200*(L-4)", late["unit"]["count_formula"])
+                    self.assertIs(late.get("hidden", False), rows is narrowed_rows)
                 holder = narrowed_rows[zinc]
                 self.assertIs(holder["hidden"], True)
                 self.assertIs(holder["enabled"], True)
@@ -700,6 +705,8 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 self.assertEqual([{"type": "change-recipe-productivity", "recipe": name, "change": 0.02}
                                   for name in ("angels-plate-tin", "angels-plate-tin-2")], direct_tin["effects"])
                 self.assert_inert_material_holder(narrowed_rows["recipe-prod-research_material_tin-casting-1"], 1, 3)
+                self.assert_inert_material_holder(narrowed_rows["recipe-prod-research_material_tin-casting-4"], 4, "infinite")
+                self.assert_inert_material_holder(narrowed_rows["recipe-prod-research_material_tin-4"], 4, "infinite")
                 self.assertEqual(1, narrowed.globals().technology_publications)
 
     def test_narrow_zinc_holder_never_claims_a_different_route_or_occupied_stage(self):
@@ -723,7 +730,13 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         {"type": "change-recipe-productivity", "recipe": "angels-plate-zinc", "change": 0.02},
                     ]}
                 narrowed = self.stage("space_age", raw=raw, mods=active_mods)
-                self.assertFalse({zinc + "-1", zinc + "-4"} & set(narrowed.globals().emitted))
+                emitted = _plain(narrowed.globals().emitted)
+                for level, maximum in ((1, 3), (4, "infinite")):
+                    name = f"{zinc}-{level}"
+                    if opponent == "other profile" or name == occupied:
+                        self.assertNotIn(name, emitted)
+                    else:
+                        self.assert_inert_material_holder(emitted[name], level, maximum)
                 if occupied:
                     self.assertEqual("foreign-zinc", narrowed.globals().data.raw.technology[occupied]["order"])
 
@@ -843,7 +856,8 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                             expected[f"recipe-prod-{family}-{level}"]["enabled"] = False
                     elif suffix in ("tin", "zinc"):
                         expected = deepcopy(baseline)
-                        expected[f"recipe-prod-{family}-casting-1"]["enabled"] = False
+                        for level in (1, 4):
+                            expected[f"recipe-prod-{family}-casting-{level}"]["enabled"] = False
                     self.assertEqual(expected, self._rows(disabled))
                     self.assertEqual(
                         [row for row in omitted if row["family"] != family],
@@ -975,7 +989,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         lua = self.stage("base")
         rows = self._rows(lua)
         row = rows[early_id]
-        self.assertNotIn(late_id, rows)
+        self.assertEqual("infinite", rows[late_id]["max_level"])
         self.assertEqual(1, row["level"])
         self.assertEqual(3, row["max_level"])
         self.assertEqual(["automation-science-pack", "angels-tin-smelting-1", "angels-tin-casting-2"],
@@ -986,7 +1000,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                           for name in recipe_ids], row["effects"])
         self.assertNotIn(family, [entry["family"] for entry in self._material_availability(lua)])
         declared = {entry["id"]: entry for entry in _plain(lua.globals().declared_runtime)}
-        self.assertNotIn(late_id, declared)
+        self.assertEqual(4, declared[late_id]["progression"])
         self.assertEqual(list(recipe_ids), declared[early_id]["productivity_recipes"])
         self.assertEqual(f"ips-max-level-{family}", declared[early_id]["cap_setting"])
 
@@ -998,11 +1012,15 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         expected[early_id]["unit"].update(count_formula="(250+3*(L-1))*3^(L-1)", time=45)
         expected[f"recipe-prod-{family}-1"]["unit"].update(count_formula="(250+3*(L-1))*3^(L-1)", time=45)
         expected[f"recipe-prod-{family}-4"]["unit"].update(count_formula="6993+250*(L-4)", time=45)
-        for effect in expected[early_id]["effects"]:
-            effect["change"] = 0.25
+        expected[late_id]["unit"].update(count_formula="6993+250*(L-4)", time=45)
+        expected[late_id]["localised_description"][-1] = "2"
+        expected["recipe-prod-research_material_tin-bobtech-4"]["unit"].update(count_formula="6993+250*(L-4)", time=45)
+        for identity in (early_id, late_id):
+            for effect in expected[identity]["effects"]:
+                effect["change"] = 0.25
         self.assertEqual(expected, active)
         off = self._rows(self.stage("base", configured | {f"ips-enable-{family}": False}))
-        expected[early_id]["enabled"] = False
+        expected[early_id]["enabled"] = expected[late_id]["enabled"] = False
         self.assertEqual(expected, off)
 
     def test_combined_casting_stages_follow_each_effective_setting_and_the_real_owners(self):
@@ -1019,8 +1037,19 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 owners = [f"angels-{metal}-smelting-1", f"angels-{metal}-casting-2"]
                 with self.subTest(profile=case, metal=metal):
                     self.assertIn(early, sorted(k for k in baseline if "material" in k))
-                    self.assertNotIn(f"recipe-prod-{family}-casting-4", baseline)
-                    self.assertNotIn(f"recipe-prod-{family}-casting-4", declared)
+                    late = f"recipe-prod-{family}-casting-4"
+                    self.assertIn(late, sorted(k for k in baseline if "material" in k))
+                    tail = baseline[late]
+                    self.assertEqual((4, "infinite"), (tail["level"], tail["max_level"]))
+                    self.assertTrue(tail.get("enabled", True))
+                    self.assertFalse(tail.get("hidden", False))
+                    self.assertEqual(packs + owners + ["utility-science-pack", early], tail["prerequisites"])
+                    self.assertEqual({"ingredients": [[name, 1] for name in packs + ["utility-science-pack"]],
+                                      "count_formula": "1600+200*(L-4)", "time": 30}, tail["unit"])
+                    self.assertEqual(baseline[early]["effects"], tail["effects"])
+                    self.assertEqual(4, declared[late]["progression"])
+                    self.assertEqual(recipes, declared[late]["productivity_recipes"])
+                    self.assertEqual("ips-max-level-" + family, declared[late]["cap_setting"])
                     row = baseline[early]
                     self.assertEqual((1, 3), (row["level"], row["max_level"]))
                     self.assertTrue(row.get("enabled", True))
@@ -1057,6 +1086,22 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         elif field == "effect-per-level":
                             for effect in expected[early]["effects"]:
                                 effect["change"] = 0.07
+                        if formula:
+                            expected[late]["unit"]["count_formula"] = direct_tail_formula
+                        elif field == "research-time":
+                            expected[late]["unit"]["time"] = value
+                        elif field == "effect-per-level":
+                            for effect in expected[late]["effects"]:
+                                effect["change"] = 0.07
+                            expected[late]["localised_description"][-1] = "43"
+                        elif field == "max-level" and value:
+                            expected[late]["localised_description"][-1] = "2"
+                        if metal == "tin":
+                            narrow = expected["recipe-prod-research_material_tin-bobtech-4"]["unit"]
+                            if formula:
+                                narrow["count_formula"] = direct_tail_formula
+                            elif field == "research-time":
+                                narrow["time"] = value
                         if metal == "tin" or case == "base":
                             direct_early = expected[f"recipe-prod-{family}-1"]["unit"]
                             direct_tail = expected[f"recipe-prod-{family}-4"]["unit"]
@@ -1197,11 +1242,22 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           check("more-infinite-research", 0, true, false, false, 150, "none")
         ''')
 
+    def assert_inert_pair(self, lua, expected_others, metal):
+        rows = _plain(lua.globals().emitted)
+        for level, maximum in ((1, 3), (4, "infinite")):
+            name = f"recipe-prod-research_material_{metal}-casting-{level}"
+            if name in rows:
+                self.assert_inert_material_holder(rows.pop(name), level, maximum)
+            else:
+                self.assertIsNotNone(lua.globals().data.raw.technology[name], "lost paid identity")
+        self.assertEqual(expected_others, rows)
+
     def test_zinc_opponents_leave_admitted_tin_and_all_unrelated_research_unchanged(self):
         for case in ("base", "space_age"):
             source = self.context["cases"][case]["raw"]
             expected = _plain(self.stage(case).globals().emitted)
             expected.pop("recipe-prod-research_material_zinc-casting-1")
+            expected.pop("recipe-prod-research_material_zinc-casting-4")
             for label, edit in (
                     ("missing roll", lambda r: r["recipe"].pop("angels-plate-zinc-2")),
                     ("changed yield", lambda r: r["recipe"]["angels-plate-zinc"]["results"][0].update(amount=5)),
@@ -1227,7 +1283,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         unchanged = _plain(self.stage(case).globals().emitted)
                         self.assert_only_retained(observed, unchanged, "zinc")
                         continue
-                    self.assertEqual(expected, _plain(observed.globals().emitted))
+                    self.assert_inert_pair(observed, expected, "zinc")
                     # An occupied late identity rules out a family-wide omission.
                     missing = {entry["family"] for entry in self._material_availability(observed)}
                     self.assertEqual(label != "other late owner", "research_material_zinc" in missing)
@@ -1268,7 +1324,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
             assert(tin and not tin.casting_unavailable, "narrow tin acquired a new filter")
             assert((zinc ~= nil) == expected and catalogue.casting_withheld(id) == expected)
             if zinc then
-              assert(zinc.casting_unavailable and zinc.terminal_material_level == 3)
+              assert(zinc.casting_unavailable and zinc.progression == 1)
               assert(zinc.retain_unavailable_cap_right and zinc.cancel_queued_when_unavailable)
             end
             local stage = {valid=true, name=id, enabled=true, prototype=native, level=2, saved_progress=.25}
@@ -1306,6 +1362,48 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           native.effects[2].change = .03
           check("more-infinite-research", false)
         ''')
+
+    def test_infinite_casting_requires_exact_tail_custody_and_consumes_settings(self):
+        for case in ("base", "space_age"):
+            for cap, limit in ((0, 43), (2, 2), (10, 10), (44, 43)):
+                with self.subTest(profile=case, limit=cap):
+                    lua = self.stage(case, {"ips-effect-per-level-research_material_tin": 7,
+                                            "ips-max-level-research_material_tin": cap})
+                    lua.globals().expected_limit = limit
+                    lua.execute(r'''
+                      local early = "recipe-prod-research_material_tin-casting-1"
+                      local late = "recipe-prod-research_material_tin-casting-4"
+                      local native, stages = {}, {}
+                      for _, id in ipairs({early, late}) do
+                        local row = assert(emitted[id])
+                        native[id] = {valid=true, name=id, enabled=true, hidden=false, level=row.level,
+                          max_level=id == late and 4294967295 or 3, effects=row.effects, prerequisites={[early]={}}}
+                        stages[id] = {valid=true, name=id, enabled=true, prototype=native[id],
+                          level=id == late and 4 or 3, researched=id == early}
+                      end
+                      script = {active_mods=mods}
+                      local force = {index=1, technologies=stages}
+                      local creator = "more-infinite-research"
+                      prototypes = {technology=native, recipe={["angels-plate-tin"]={maximum_productivity=3},
+                        ["angels-plate-tin-2"]={maximum_productivity=3}}, get_history=function(kind, name)
+                        return {created=name == late and creator or "more-infinite-research"}
+                      end}
+                      local function check(available)
+                        package.loaded["runtime.catalogue"], package.loaded["runtime.lifecycle"] = nil, nil
+                        local limits = require("runtime.lifecycle").cap_limits(force)
+                        assert(limits[early] == expected_limit)
+                        assert(limits[late] == (available and expected_limit or nil), "incorrect tail cap authority")
+                      end
+                      check(true)
+                      creator = "foreign"
+                      check(false)
+                      creator, native[late].max_level = "more-infinite-research", 5
+                      check(false)
+                      native[late].max_level, native[late].prerequisites = 4294967295, {}
+                      check(false)
+                      native[late].prerequisites, native[late].effects[1].change = {[early]={}}, .02
+                      check(false)
+                    ''')
 
     def test_runtime_catalogue_checks_final_tin_custody_before_admitting_cap_authority(self):
         lua = self.stage("base", {"ips-max-level-research_material_tin": 2})
@@ -1471,12 +1569,13 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         observed = _plain(changed.globals().emitted)
         expected = deepcopy(ordinary)
         for metal in metals:
-            name = f"recipe-prod-research_material_{metal}-casting-1"
-            retained = observed[name]
-            self.assertTrue(retained["hidden"])
-            self.assertFalse(retained["enabled"])
-            self.assertIn("material_process_unavailable", str(retained["localised_description"]))
-            expected[name].update(hidden=True, enabled=False, localised_description=retained["localised_description"])
+            for level in (1, 4):
+                name = f"recipe-prod-research_material_{metal}-casting-{level}"
+                retained = observed[name]
+                self.assertTrue(retained["hidden"])
+                self.assertFalse(retained["enabled"])
+                self.assertIn("material_process_unavailable", str(retained["localised_description"]))
+                expected[name].update(hidden=True, enabled=False, localised_description=retained["localised_description"])
         self.assertEqual(expected, observed)
 
     def test_space_age_alt_origin_and_late_overrides_do_not_invalidate_the_casting_bound(self):
@@ -1508,7 +1607,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         source = self.context["cases"]["base"]["raw"]
         baseline = _plain(self.stage("base").globals().emitted)
         self.assertTrue(early_id in baseline, "the adverse cases must exercise an otherwise admitted stage")
-        unchanged = {name: row for name, row in baseline.items() if name != early_id}
+        unchanged = {name: row for name, row in baseline.items() if name not in (early_id, late_id)}
 
         def effect_owner(raw, identity):
             raw["technology"][identity] = {
@@ -1544,13 +1643,13 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                             "hidden named owner", "missing named unlock"):
                     self.assert_only_retained(lua, baseline, "tin")
                     continue
-                self.assertEqual(unchanged, _plain(lua.globals().emitted))
+                self.assert_inert_pair(lua, unchanged, "tin")
                 if early_id in raw["technology"]:
                     self.assertEqual(raw["technology"][early_id], self._rows(lua)[early_id])
         raw = deepcopy(source)
         cases["missing first source"](raw)
         off = self.stage("base", {f"ips-enable-{family}": False}, raw=raw)
-        self.assertEqual(unchanged, _plain(off.globals().emitted))
+        self.assert_inert_pair(off, unchanged, "tin")
         self.assertNotIn(family, [entry["family"] for entry in self._material_availability(off)])
 
     def test_base_copper_tungsten_projects_each_setting_without_changing_unrelated_research(self):

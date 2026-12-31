@@ -40,21 +40,7 @@ end
 local function item(name, amount) return {type="item", name=name, amount=amount} end
 local function fluid(name, amount) return {type="fluid", name=name, amount=amount} end
 
-local function stages(key, early_science, early_prerequisites, continuation_science, continuation_prerequisites)
-  return {
-    early = {
-      id = "recipe-prod-" .. key .. "-1", max_level = 3, order = "p[" .. key .. "]",
-      science = early_science, prerequisites = early_prerequisites,
-    },
-    continuation = {
-      id = "recipe-prod-" .. key .. "-4", first_level = 4,
-      predecessor_count = 800, previous_count = 400, max_level = "infinite",
-      order = "p[" .. key .. "__continuation]", science = continuation_science,
-      prerequisites = continuation_prerequisites,
-      show_levels_info = false, visible_when_disabled = true,
-    },
-  }
-end
+local stages = require("research.material_stages").pair
 
 local function definition(key, item_name, icon, icon_size, routes, stage_data)
   return {

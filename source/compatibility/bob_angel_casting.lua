@@ -1,27 +1,36 @@
--- F210 combined selections override the individual Bob selectors. Only the
--- two finite plate stages below are candidates here. Shared renderers own
--- costs and caps. No inferred recipes or changes to a provider's prototypes.
+-- Combined casting and dormant identities for changes of process.
+-- The ordinary material renderer owns price, bonuses and stages.
 local M = {}
 local casting_ids = require("compatibility.bob_angel_f210_profile").casting_ids
+local pair = require("research.material_stages").pair
 
-local function published_tin()
+local function bobtech_tin()
   for _, definition in ipairs(require("research.bob_tech_materials")) do
-    if definition.key == "research_material_tin" then
-      -- The published BobTech identity still belongs to its own profile.
-      local tin = {}
-      for key, value in pairs(definition) do tin[key] = value end
-      tin.early = {}
-      for key, value in pairs(definition.early) do tin.early[key] = value end
-      tin.early.id = casting_ids[definition.key]
-      return tin
-    end
+    if definition.key == "research_material_tin" then return definition end
   end
-  error("MIR F210 Bob+Angel missing published finite tin declaration", 2)
+  error("MIR F210 missing BobTech tin declaration", 2)
+end
+
+-- Both full profiles have utility science. Keep the same late payment
+-- across those switches. Narrow BobTech uses its own space science stage.
+local function casting(definition)
+  local key, early = definition.key, definition.early
+  local science, prerequisites = {}, {}
+  for i, pack in ipairs(early.science) do science[i] = pack end
+  for i, name in ipairs(early.prerequisites) do prerequisites[i] = name end
+  science[#science + 1] = "utility-science-pack"
+  prerequisites[#prerequisites + 1] = "utility-science-pack"
+  prerequisites[#prerequisites + 1] = casting_ids[key]
+  local stages = pair(key, early.science, early.prerequisites, science, prerequisites,
+    casting_ids[key], (casting_ids[key]:gsub("%-1$", "-4")))
+  return {key=key, item=definition.item, icon=definition.icon, icon_size=definition.icon_size,
+    routes=definition.routes, productivity_ceiling=definition.productivity_ceiling,
+    early=stages.early, continuation=stages.continuation}
 end
 
 -- Keep the early Bob Plates zinc science. Both actual Angel
 -- unlocks gate the new stage, including the chemical science casting owner.
-local zinc = {
+local zinc = casting({
   key="research_material_zinc", item="bob-zinc-plate", productivity_ceiling=3,
   icon="__angelssmeltinggraphics__/graphics/icons/plate-zinc.png", icon_size=32,
   routes={
@@ -39,14 +48,15 @@ local zinc = {
         {type="item", name="logistic-science-pack", amount=1},
         {type="item", name="chemical-science-pack", amount=1}}},
   },
-  early={id=casting_ids.research_material_zinc, max_level=3, order="p[research_material_zinc]",
+  early={
     science={"automation-science-pack", "logistic-science-pack"},
     prerequisites={"automation-science-pack", "logistic-science-pack",
       "angels-zinc-smelting-1", "angels-zinc-casting-2"}},
-}
+})
 
-local candidates = {published_tin(), zinc}
--- BobTech already provides finite tin. Preserve only the missing zinc
+local narrow_tin = bobtech_tin()
+local candidates = {casting(narrow_tin), zinc}
+-- BobTech already provides its own tin pair. Preserve only the missing zinc
 -- identity when the same two Angel processes survive a narrower selection.
 local zinc_holder = {zinc}
 -- Keep the engine's native level and paid science on their original ID
@@ -58,6 +68,14 @@ function M.inactive(selected, raw)
     if raw and raw.technology[stage.id] then return end
     rows[#rows + 1] = {key=definition.key, item=definition.item, stage=stage}
   end
+  if not selected.bob_tech_materials then
+    retain(narrow_tin, narrow_tin.continuation)
+  else
+    -- A switch from direct Space Age smelting must not erase its paid tail.
+    for _, definition in ipairs(require("research.bob_core_materials")) do
+      if definition.key == narrow_tin.key then retain(definition, definition.continuation) end
+    end
+  end
   if selected.bob_angel_f210_profile then
     local plates = require("research.bob_plates_materials")
     for _, definition in ipairs(plates.material_definitions(selected.bob_angel_f210_profile)) do
@@ -66,17 +84,27 @@ function M.inactive(selected, raw)
         retain(definition, definition.continuation)
       end
     end
-  else
-    for _, definition in ipairs(candidates) do
-      -- The narrow profile already retains both actual zinc effects.
-      if not selected.bob_tech_materials or definition ~= zinc then retain(definition, definition.early) end
+  end
+  -- Data-final retains inert stages if a provider removed or repurposed a
+  -- route. At control import nominate every possible holder. Only an exact
+  -- hidden, effect-free MIR prototype can be admitted by runtime.catalogue.
+  local active = {}
+  if raw then
+    for _, definition in ipairs(selected.bob_angel_f210_materials or {}) do
+      active[definition.key] = true
+    end
+  end
+  for _, definition in ipairs(candidates) do
+    if not active[definition.key] then
+      retain(definition, definition.early)
+      retain(definition, definition.continuation)
     end
   end
   return rows
 end
 
 local function route_problem(raw, definition, occupied)
-  if raw.technology[definition.early.id] or raw.technology["recipe-prod-" .. definition.key .. "-casting-4"] then
+  if raw.technology[definition.early.id] or raw.technology[definition.continuation.id] then
     return "another technology occupies a named material stage"
   end
   for _, route in ipairs(definition.routes) do
@@ -130,14 +158,19 @@ function M.append(definitions, raw, copy, values, holder_only)
   return definitions, withheld
 end
 
-local function admits(definition, technology, get_history, stream, holder_only)
+local function admits(definition, stage, technology, get_history, stream, holder_only)
   if technology == nil or type(get_history) ~= "function" then return false end
   -- A hidden but enabled public stage has ambiguous spending authority.
   -- A narrow holder never permits spending, even after a later flag edit.
   if technology.valid ~= true or type(technology.hidden) ~= "boolean" or type(technology.enabled) ~= "boolean"
       or (not holder_only and technology.hidden and technology.enabled)
-      or technology.name ~= definition.early.id or technology.level ~= 1
-      or technology.max_level ~= definition.early.max_level then return false end
+      or technology.name ~= stage.id or technology.level ~= (stage.first_level or 1)
+      or technology.max_level ~= (stage.max_level == "infinite" and 4294967295 or stage.max_level) then
+    return false
+  end
+  if stage.first_level and not (technology.prerequisites and technology.prerequisites[definition.early.id]) then
+    return false
+  end
   local history = get_history("technology", technology.name)
   if type(history) ~= "table" or history.created ~= "more-infinite-research" then return false end
   local effects, wanted = technology.effects, {}
@@ -171,15 +204,18 @@ end
 function M.runtime_admission(technologies, get_history, streams, recipes, holder_only)
   local admission = {}
   for _, definition in ipairs(holder_only and zinc_holder or candidates) do
-    local id = definition.early.id
-    local ok, owned, enabled = pcall(admits, definition, technologies and technologies[id],
-      get_history, streams[definition.key], holder_only)
-    if not ok or not owned then
-      admission[id] = "unowned"
-    elseif not holder_only and enabled and useful_headroom(definition, recipes) then
-      admission[id] = "available"
-    else
-      admission[id] = "unavailable"
+    for _, stage in ipairs({definition.early, definition.continuation}) do
+      local id = stage.id
+      local ok, owned, enabled = pcall(admits, definition, stage, technologies and technologies[id],
+        get_history, streams[definition.key], holder_only)
+      if not ok or not owned then
+        admission[id] = "unowned"
+      elseif not holder_only and enabled and useful_headroom(definition, recipes)
+          and (not stage.first_level or admission[definition.early.id] == "available") then
+        admission[id] = "available"
+      else
+        admission[id] = "unavailable"
+      end
     end
   end
   return admission

@@ -805,12 +805,71 @@ class LibraryTests(unittest.TestCase):
           assert(pane.mir_library_settings_unavailable and not pane.mir_library_settings_native)
         ''')
 
+    def test_settings_resolve_a_split_stream_from_live_work_without_changing_native_selection(self):
+        self.lua.execute('''
+          boot()
+          local family = "research_material_tin"
+          local cap = "ips-max-level-" .. family
+          local head, tail = "recipe-prod-" .. family .. "-casting-1", "recipe-prod-" .. family .. "-casting-4"
+          -- Deliberately put the continuation first in the authored list.
+          library_declarations = {
+            {id=tail, family=family, cap_setting=cap, progression=4},
+            {id=head, family=family, cap_setting=cap, progression=1}
+          }
+          local early = {name=head, level=2, enabled=true, researched=false, research_unit_count=400,
+            research_unit_energy=1800, prototype={max_level=3},
+            research_unit_ingredients={{name="automation-science-pack",amount=1}}}
+          local repeatable = {name=tail, level=4, enabled=true, researched=false, research_unit_count=1600,
+            research_unit_energy=1800, prototype={max_level=4294967295},
+            research_unit_ingredients={{name="utility-science-pack",amount=1}}}
+          local force = player.force
+          force.technologies[head], force.technologies[tail] = early, repeatable
+          force.research_queue, force.current_research = {}, nil
+          local root=library.open(player,{tab="settings",settings_scope="research",settings_search=family})
+          local pane=root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic.mir_library_settings_detail
+          local function refresh()
+            library.on_gui_click{player_index=1,element=pane.mir_library_settings_refresh}
+          end
+          local function check(id, count)
+            assert(pane.mir_library_settings_level.caption[2]==id)
+            assert(pane.mir_library_settings_price.caption[2]==tostring(count))
+          end
+          check(head, 400)
+          force.current_research, force.research_progress, force.research_queue = early, .25, {early}
+          refresh()
+          check(head, 400)
+          assert(pane.mir_library_settings_work.caption[2]=="100")
+          early.researched = true
+          repeatable.saved_progress = 1/8
+          force.current_research, force.research_queue = nil, {}
+          refresh()
+          check(tail, 1600)
+          assert(pane.mir_library_settings_work.caption[1]=="mir-browser.price-parked"
+            and pane.mir_library_settings_work.caption[2]=="200")
+          assert(pane.mir_library_settings_packs.caption[3]:find("utility",1,true))
+          local queue = {repeatable, repeatable, gear}
+          force.current_research, force.research_progress, force.research_queue = repeatable, .5, queue
+          refresh()
+          check(tail, 1600)
+          assert(pane.mir_library_settings_queued.caption[2]==2
+            and pane.mir_library_settings_work.caption[2]=="800")
+          -- A different stage taking priority does not retarget the rendered button.
+          repeatable.saved_progress, early.researched = 0, false
+          force.current_research, force.research_progress, force.research_queue = early, .25, {early}
+          library.on_gui_click{player_index=1,element=pane.mir_library_settings_open_native}
+          assert(player.opened_technology==repeatable)
+          assert(force.current_research==early and force.research_progress==.25 and force.research_queue[1]==early)
+          assert(early.level==2 and repeatable.level==4 and queue[3]==gear)
+        ''')
+
     def test_settings_do_not_guess_an_ambiguous_price(self):
         self.lua.execute('''
           boot()
           local cap="ips-max-level-research_gears"
           library_declarations={{id=gear.name,family="research_gears",cap_setting=cap},
             {id=foreign.name,family="research_gears",cap_setting=cap}}
+          gear.researched, gear.enabled = false, true
+          player.force.current_research, player.force.research_queue = nil, {}
           gear.research_unit_count=100
           local root=library.open(player,{tab="settings",settings_scope="research",settings_search="research_gears"})
           local pane=root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic.mir_library_settings_detail

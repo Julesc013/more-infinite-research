@@ -8,6 +8,15 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **First stable MIR 5:** The [5.0.58 release notes](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.58) summarize the changes since stable 4.7.3. The entries below retain the complete version-by-version record, including the MIR 5 beta series.
 
+## [5.0.67] - 2027-01-01
+
+### Bugfixes
+
+- Continue tin and zinc plate productivity beyond level three in supported Bob and Angel games on Factorio 2.1.
+- Add infinite tin productivity after the first three levels in the supported BobTech and Angel Smelting Space Age setup.
+- Show the current research stage and its live price in the Research Library settings for multi-stage research.
+- Use the translated platinum research name when the upstream plate name is missing.
+
 ## [5.0.66] - 2026-12-31
 
 ### Bugfixes

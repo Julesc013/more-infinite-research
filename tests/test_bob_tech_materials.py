@@ -44,6 +44,17 @@ class BobTechMaterialTests(unittest.TestCase):
                     raise AssertionError("published F210 productivity source member changed")
 
     def setUp(self):
+        # Preserve the exact historical five-row facts. Append the new
+        # continuation using independently specified science and prices.
+        self.facts = deepcopy(type(self).facts)
+        self.facts["families"][0]["continuation"] = {
+            "id": "recipe-prod-research_material_tin-bobtech-4",
+            "level": 4, "max_level": "infinite", "order": "p[research_material_tin__continuation]",
+            "count_formula": "1600+200*(L-4)", "time": 30,
+            "science": ["automation-science-pack", "space-science-pack"],
+            "prerequisites": ["automation-science-pack", "angels-tin-smelting-1", "angels-tin-casting-2",
+                              "space-science-pack", "recipe-prod-research_material_tin-1"],
+        }
         self.lua = LuaRuntime(unpack_returned_tuples=True)
         self.lua.globals().player_root = (ROOT / "source").as_posix()
         self.lua.execute(r'''
@@ -107,9 +118,9 @@ class BobTechMaterialTests(unittest.TestCase):
             values or self.values(), raw or self.raw_fixture(), active_mods or self.active_mods()
         )
 
-    def test_exact_five_rows_preserve_stage_boundaries_and_named_routes(self):
+    def test_exact_six_rows_preserve_stage_boundaries_and_named_routes(self):
         rows = _plain(self.lua, self.rows())
-        self.assertEqual(self.facts["totals"]["technology_rows"], len(rows))
+        self.assertEqual(self.facts["totals"]["technology_rows"] + 1, len(rows))
         by_id = {row["name"]: row for row in rows}
         self.assertEqual(len(rows), len(by_id))
         expected_ids = []
@@ -157,7 +168,10 @@ class BobTechMaterialTests(unittest.TestCase):
                 self.assertEqual(family["icon_size"], row["icons"][0]["icon_size"])
 
         tin_tail = self.facts["families"][0]["withheld_continuation"]
+        # The original direct tail belongs to Bob smelting. Narrow Angel
+        # casting has its own paid continuation after the published Tin 1-3.
         self.assertNotIn(tin_tail["id"], by_id)
+        self.assertIn("recipe-prod-research_material_tin-bobtech-4", by_id)
         for family in self.facts["withheld_families"]:
             self.assertNotIn(f"recipe-prod-{family}-1", by_id)
             self.assertNotIn(f"recipe-prod-{family}-4", by_id)
@@ -172,7 +186,7 @@ class BobTechMaterialTests(unittest.TestCase):
         self.assertEqual(1, stage["writes"])
         self.assertEqual(rows, _plain(self.lua, stage["batch"]))
 
-    def test_omitted_native_productivity_ceiling_preserves_the_same_five_rows(self):
+    def test_omitted_native_productivity_ceiling_preserves_the_same_six_rows(self):
         # RecipePrototype.maximum_productivity defaults to 3 in F210. The
         # upstream Angel source omits it; native prototype dumps spell it out.
         # Admission must inspect the effective value without editing raw input.
@@ -248,7 +262,7 @@ class BobTechMaterialTests(unittest.TestCase):
             'package.loaded["research.settings"] = nil; return require("research.settings").prototypes()'
         ))
         baseline = _plain(self.lua, self.rows())
-        self.assertEqual(5, len(baseline))
+        self.assertEqual(6, len(baseline))
         self.lua.execute('target.id, target.factorio_version, target.minimum_base = "f200", "2.0", "2.0.77"')
         self.assertEqual(0, len(self.rows()))
         self.lua.execute('target.id, target.factorio_version, target.minimum_base = "f210", "2.0", "2.1.24"')
@@ -296,12 +310,12 @@ class BobTechMaterialTests(unittest.TestCase):
         del partial["angelssmelting"]
         self.assertEqual(0, len(self.rows(active_mods=_lua_value(self.lua, partial))))
         unrelated = {**self.facts["required_mods"], "unrelated-observer": "0.1.0"}
-        self.assertEqual(5, len(self.rows(active_mods=_lua_value(self.lua, unrelated))))
+        self.assertEqual(6, len(self.rows(active_mods=_lua_value(self.lua, unrelated))))
 
     def test_complete_changed_bobtech_closure_declares_settings_before_raw_preflight(self):
         # Settings are declared before data-final emission. This must fail
         # there too, rather than hiding the three setting families and later
-        # omitting their five established technology IDs.
+        # omitting their established technology IDs.
         changed = dict(self.facts["required_mods"])
         changed["base"] = "2.1.24"
         self.lua.globals().mods = _lua_value(self.lua, changed)
@@ -335,7 +349,7 @@ class BobTechMaterialTests(unittest.TestCase):
         raw = self.raw_fixture()
         raw["recipe"] = poison(raw["recipe"])
         raw["technology"] = poison(raw["technology"])
-        self.assertEqual(5, len(self.rows(raw=raw)))
+        self.assertEqual(6, len(self.rows(raw=raw)))
 
         wrong_cap = self.raw_fixture()
         wrong_cap["recipe"]["angels-plate-gunmetal"]["maximum_productivity"] = 2
@@ -359,7 +373,7 @@ class BobTechMaterialTests(unittest.TestCase):
 
         missing_tail_gate = self.raw_fixture()
         missing_tail_gate["technology"]["space-science-pack"] = None
-        with self.assertRaisesRegex(Exception, "recipe-prod-research_material_gunmetal-4 has missing prerequisite space-science-pack"):
+        with self.assertRaisesRegex(Exception, "recipe-prod-research_material_tin-bobtech-4 has missing prerequisite space-science-pack"):
             self.rows(raw=missing_tail_gate)
 
     def test_ordinary_recipe_rows_have_the_same_meaning_in_both_consumers(self):
@@ -456,8 +470,8 @@ class BobTechMaterialTests(unittest.TestCase):
         first[3]["icons"][1]["icon"] = "corrupted"
         second = _plain(self.lua, self.rows())
         self.assertEqual("angels-plate-tin", second[0]["effects"][0]["recipe"])
-        self.assertEqual("angels-gunmetal-smelting-1", second[1]["prerequisites"][0])
-        self.assertEqual(self.facts["families"][1]["icon"], second[2]["icons"][0]["icon"])
+        self.assertEqual("angels-gunmetal-smelting-1", second[2]["prerequisites"][0])
+        self.assertEqual(self.facts["families"][1]["icon"], second[3]["icons"][0]["icon"])
 
         self.lua.globals().mods = self.active_mods()
         catalogue = self.lua.execute('package.loaded["research.catalogue"] = nil; return require("research.catalogue")')
@@ -472,11 +486,13 @@ class BobTechMaterialTests(unittest.TestCase):
         self.assertEqual("ips-max-level-research_material_zinc", zinc["cap_setting"])
         self.assertEqual({
             "recipe-prod-research_material_tin-1",
+            "recipe-prod-research_material_tin-bobtech-4",
             "recipe-prod-research_material_gunmetal-1",
             "recipe-prod-research_material_gunmetal-4",
             "recipe-prod-research_material_invar-1",
             "recipe-prod-research_material_invar-4",
             "recipe-prod-research_material_zinc-casting-1",
+            "recipe-prod-research_material_zinc-casting-4",
         }, set(declared))
         for family in self.facts["families"]:
             recipes = [route["recipe"] for route in family["routes"]]
@@ -579,6 +595,7 @@ class BobTechMaterialTests(unittest.TestCase):
         emitted = {row["name"] for row in installed}
         expected = {
             "recipe-prod-research_material_tin-1",
+            "recipe-prod-research_material_tin-bobtech-4",
             "recipe-prod-research_material_gunmetal-1",
             "recipe-prod-research_material_gunmetal-4",
             "recipe-prod-research_material_invar-1",
