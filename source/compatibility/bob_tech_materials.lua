@@ -46,44 +46,51 @@ local function owner_matches(owner, route)
   return matches == 1
 end
 
-local function validate_raw(raw, definition)
+-- One exact route check serves both selectors. The published BobTech
+-- caller keeps its strict failure policy and the combined caller may decline.
+function M.route_problem(raw, definition)
   if type(raw) ~= "table" or type(raw.item) ~= "table" or type(raw.recipe) ~= "table"
       or type(raw.technology) ~= "table" then
-    fail("named F210 BobTech raw prototypes are unavailable")
+    return "named F210 BobTech raw prototypes are unavailable"
   end
   local item = raw.item[definition.item]
   -- The emitted technology retains the authored definition icon. Native item
   -- presentation is not consumed by this named recipe/owner contract.
   if type(item) ~= "table" then
-    fail(definition.item .. " is unavailable")
+    return definition.item .. " is unavailable"
   end
   for _, route in ipairs(definition.routes) do
     local recipe = raw.recipe[route.recipe]
-    if type(recipe) ~= "table" then fail(route.recipe .. " changed: recipe is absent") end
-    if not maximum_productivity_matches(recipe.maximum_productivity, route.maximum_productivity) then
-      fail(route.recipe .. " changed: maximum_productivity is " .. tostring(recipe.maximum_productivity)
-        .. ", expected effective " .. tostring(route.maximum_productivity))
-    end
-    if recipe.enabled ~= false or recipe.hidden == true or recipe.allow_productivity ~= true then
-      fail(route.recipe .. " changed: availability or productivity flags")
-    end
+    if type(recipe) ~= "table" then return route.recipe .. " changed: recipe is absent" end
     if not ordinary_rows.matches(recipe.ingredients, route.ingredients) then
-      fail(route.recipe .. " changed: ingredients")
+      return route.recipe .. " changed: ingredients"
     end
     if not ordinary_rows.matches(recipe.results, route.results, target.productivity_ignores_stats == true) then
-      fail(route.recipe .. " changed: results")
-    end
-    if not owner_matches(raw.technology[route.owner], route) then
-      fail(route.owner .. " no longer owns " .. route.recipe)
+      return route.recipe .. " changed: results"
     end
   end
   for _, stage in ipairs({definition.early, definition.continuation}) do
     if stage then
       for _, prerequisite in ipairs(stage.prerequisites) do
         if prerequisite ~= definition.early.id and raw.technology[prerequisite] == nil then
-          fail(stage.id .. " has missing prerequisite " .. prerequisite)
+          return stage.id .. " has missing prerequisite " .. prerequisite
         end
       end
+    end
+  end
+  -- All native references and both yield vectors survive. A disabled
+  -- holder can keep paid effects if only the unlock or permission changed.
+  for _, route in ipairs(definition.routes) do
+    local recipe = raw.recipe[route.recipe]
+    if not maximum_productivity_matches(recipe.maximum_productivity, route.maximum_productivity) then
+      return route.recipe .. " changed: maximum_productivity is " .. tostring(recipe.maximum_productivity)
+        .. ", expected effective " .. tostring(route.maximum_productivity), true
+    end
+    if recipe.enabled ~= false or recipe.hidden == true or recipe.allow_productivity ~= true then
+      return route.recipe .. " changed: availability or productivity flags", true
+    end
+    if not owner_matches(raw.technology[route.owner], route) then
+      return route.owner .. " no longer owns " .. route.recipe, true
     end
   end
 end
@@ -92,7 +99,8 @@ function M.technologies(values, raw, active_mods)
   if not M.applies(active_mods) then return {} end
   local streams = {}
   for index, definition in ipairs(DEFINITIONS) do
-    validate_raw(raw, definition)
+    local problem = M.route_problem(raw, definition)
+    if problem then fail(problem) end
     streams[index] = stages.stream(values, definition.key, fail)
   end
   local output = {}

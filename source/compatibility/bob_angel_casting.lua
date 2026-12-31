@@ -1,0 +1,188 @@
+-- F210 combined selections override the individual Bob selectors. Only the
+-- two finite plate stages below are candidates here. Shared renderers own
+-- costs and caps. No inferred recipes or changes to a provider's prototypes.
+local M = {}
+local casting_ids = require("compatibility.bob_angel_f210_profile").casting_ids
+
+local function published_tin()
+  for _, definition in ipairs(require("research.bob_tech_materials")) do
+    if definition.key == "research_material_tin" then
+      -- The published BobTech identity still belongs to its own profile.
+      local tin = {}
+      for key, value in pairs(definition) do tin[key] = value end
+      tin.early = {}
+      for key, value in pairs(definition.early) do tin.early[key] = value end
+      tin.early.id = casting_ids[definition.key]
+      return tin
+    end
+  end
+  error("MIR F210 Bob+Angel missing published finite tin declaration", 2)
+end
+
+-- Keep the early Bob Plates zinc science. Both actual Angel
+-- unlocks gate the new stage, including the chemical science casting owner.
+local zinc = {
+  key="research_material_zinc", item="bob-zinc-plate", productivity_ceiling=3,
+  icon="__angelssmeltinggraphics__/graphics/icons/plate-zinc.png", icon_size=32,
+  routes={
+    {recipe="angels-plate-zinc", owner="angels-zinc-smelting-1", maximum_productivity=3,
+      ingredients={{type="fluid", name="angels-liquid-molten-zinc", amount=40}},
+      results={{type="item", name="bob-zinc-plate", amount=4}},
+      owner_prerequisites={"angels-ore-floatation", "angels-metallurgy-2", "angels-lead-smelting-1"},
+      owner_science={{type="item", name="automation-science-pack", amount=1},
+        {type="item", name="logistic-science-pack", amount=1}}},
+    {recipe="angels-plate-zinc-2", owner="angels-zinc-casting-2", maximum_productivity=3,
+      ingredients={{type="item", name="angels-roll-zinc", amount=1}},
+      results={{type="item", name="bob-zinc-plate", amount=4}},
+      owner_prerequisites={"angels-strand-casting-2", "angels-zinc-smelting-1"},
+      owner_science={{type="item", name="automation-science-pack", amount=1},
+        {type="item", name="logistic-science-pack", amount=1},
+        {type="item", name="chemical-science-pack", amount=1}}},
+  },
+  early={id=casting_ids.research_material_zinc, max_level=3, order="p[research_material_zinc]",
+    science={"automation-science-pack", "logistic-science-pack"},
+    prerequisites={"automation-science-pack", "logistic-science-pack",
+      "angels-zinc-smelting-1", "angels-zinc-casting-2"}},
+}
+
+local candidates = {published_tin(), zinc}
+-- BobTech already provides finite tin. Preserve only the missing zinc
+-- identity when the same two Angel processes survive a narrower selection.
+local zinc_holder = {zinc}
+-- Keep the engine's native level and paid science on their original ID
+-- while the other process is selected. Never apply an effect to a substitute
+-- recipe or import a missing provider's icon, unlock or technology.
+function M.inactive(selected, raw)
+  local rows = {}
+  local function retain(definition, stage)
+    if raw and raw.technology[stage.id] then return end
+    rows[#rows + 1] = {key=definition.key, item=definition.item, stage=stage}
+  end
+  if selected.bob_angel_f210_profile then
+    local plates = require("research.bob_plates_materials")
+    for _, definition in ipairs(plates.material_definitions(selected.bob_angel_f210_profile)) do
+      if casting_ids[definition.key] then
+        retain(definition, definition.early)
+        retain(definition, definition.continuation)
+      end
+    end
+  else
+    for _, definition in ipairs(candidates) do
+      -- The narrow profile already retains both actual zinc effects.
+      if not selected.bob_tech_materials or definition ~= zinc then retain(definition, definition.early) end
+    end
+  end
+  return rows
+end
+
+local function route_problem(raw, definition, occupied)
+  if raw.technology[definition.early.id] or raw.technology["recipe-prod-" .. definition.key .. "-casting-4"] then
+    return "another technology occupies a named material stage"
+  end
+  for _, route in ipairs(definition.routes) do
+    if occupied[route.recipe] then return route.recipe .. " already has a productivity owner" end
+  end
+  local problem, retain = require("compatibility.bob_tech_materials").route_problem(raw, definition)
+  if problem then return problem, retain end
+  for _, route in ipairs(definition.routes) do
+    if raw.technology[route.owner].hidden == true then return route.owner .. " is hidden", true end
+  end
+end
+
+function M.append(definitions, raw, copy, values, holder_only)
+  -- During control parsing only nominate identities. Runtime admission below
+  -- checks the observed final creator and both rewards before cap ownership.
+  local occupied, problems, withheld = {}, {}, {}
+  local ceiling
+  if not holder_only and values and values.options["mir-prototype-productivity-cap"] ~= "engine-default" then
+    ceiling = require("overrides.prototype_limits").productivity_cap(values.options)
+  end
+  if raw then
+    for _, technology in pairs(raw.technology) do
+      local effects = type(technology) == "table" and technology.effects
+      for _, effect in ipairs(type(effects) == "table" and effects or {}) do
+        if type(effect) == "table" and effect.type == "change-recipe-productivity" and effect.recipe then
+          occupied[effect.recipe] = true
+        end
+      end
+    end
+    if not holder_only then problems = require("compatibility.bob_angel_recovery").problems(raw, occupied) end
+  end
+  for _, definition in ipairs(holder_only and zinc_holder or candidates) do
+    local reason, retain
+    if raw then reason, retain = route_problem(raw, definition, occupied) end
+    if not reason or retain then
+      local selected = copy(definition)
+      selected.guarded_unavailability = true
+      if problems[definition.key] then
+        reason = "unverified casting input from " .. problems[definition.key]
+      elseif ceiling and (ceiling > 3 or ceiling <= 0) then
+        reason = "casting productivity ceiling outside the qualified range"
+      elseif values and values.unrestricted_modules then
+        reason = "unrestricted module effects on casting inputs"
+      end
+      selected.unavailable = holder_only or reason ~= nil
+      selected.record_force_disablement = holder_only
+      definitions[#definitions + 1] = selected
+    end
+    if reason and not holder_only then withheld[#withheld + 1] = {family=definition.key, reason=reason} end
+  end
+  return definitions, withheld
+end
+
+local function admits(definition, technology, get_history, stream, holder_only)
+  if technology == nil or type(get_history) ~= "function" then return false end
+  -- A hidden but enabled public stage has ambiguous spending authority.
+  -- A narrow holder never permits spending, even after a later flag edit.
+  if technology.valid ~= true or type(technology.hidden) ~= "boolean" or type(technology.enabled) ~= "boolean"
+      or (not holder_only and technology.hidden and technology.enabled)
+      or technology.name ~= definition.early.id or technology.level ~= 1
+      or technology.max_level ~= definition.early.max_level then return false end
+  local history = get_history("technology", technology.name)
+  if type(history) ~= "table" or history.created ~= "more-infinite-research" then return false end
+  local effects, wanted = technology.effects, {}
+  local percent = stream and stream.effect_percent
+  if type(percent) ~= "number" or not (percent > 0 and percent < math.huge)
+      or type(effects) ~= "table" or #effects ~= #definition.routes then return false end
+  local expected = percent / 100
+  for _, route in ipairs(definition.routes) do wanted[route.recipe] = true end
+  for _, effect in ipairs(effects) do
+    if effect.type ~= "change-recipe-productivity" or not wanted[effect.recipe]
+        or type(effect.change) ~= "number"
+        or not (math.abs(effect.change - expected) <= (1 + expected) * 0.000001) then return false end
+    wanted[effect.recipe] = nil
+  end
+  return next(wanted) == nil, technology.enabled
+end
+
+local function useful_headroom(definition, recipes)
+  for _, route in ipairs(definition.routes) do
+    local recipe = recipes and recipes[route.recipe]
+    local cap = recipe and recipe.maximum_productivity
+    if not recipe or recipe.valid == false or type(cap) ~= "number"
+        or not (cap > 0 and cap <= definition.productivity_ceiling) then return false end
+  end
+  return true
+end
+
+-- A changed final recipe ceiling can withhold future payment from an exact
+-- MIR stage. It cannot make an authenticated identity foreign, or turn a
+-- foreign stage into an authored one.
+function M.runtime_admission(technologies, get_history, streams, recipes, holder_only)
+  local admission = {}
+  for _, definition in ipairs(holder_only and zinc_holder or candidates) do
+    local id = definition.early.id
+    local ok, owned, enabled = pcall(admits, definition, technologies and technologies[id],
+      get_history, streams[definition.key], holder_only)
+    if not ok or not owned then
+      admission[id] = "unowned"
+    elseif not holder_only and enabled and useful_headroom(definition, recipes) then
+      admission[id] = "available"
+    else
+      admission[id] = "unavailable"
+    end
+  end
+  return admission
+end
+
+return M

@@ -880,26 +880,98 @@ class NativeContinuationHistoryTests(unittest.TestCase):
               end
             end
           end
-          install_reduced("f100");script.active_mods["more-infinite-research"]="5.0.10059"
-          history.reduced_on_init("f100")
-          force.technologies["laser-turret-speed-8"].level=9;force.technologies["laser-turret-speed-8"].researched=true
-          install_reduced("f110");force.technologies["laser-shooting-speed-8"].level=9;force.technologies["laser-shooting-speed-8"].researched=true
-          script.active_mods["more-infinite-research"]="5.0.11060"
-          local plan=history.reduced_preflight({mod_startup_settings_changed=false,mod_changes={
-            ["more-infinite-research"]={old_version="5.0.10059",new_version="5.0.11060"}}},"f110")
-          assert(plan.kind=="reduced-canonical-laser")
-          history.apply(plan);assert(storage[history.key].snapshot.target=="f110")
+          local mir="more-infinite-research"
+          local target=require("platform.target")
+          local function transition(source,destination,recorded,base_prerequisites)
+            storage[history.key]=nil
+            if recorded then
+              install_reduced("f100")
+              if base_prerequisites then
+                prototypes.technology["laser-turret-speed-1"].prerequisites={
+                  ["laser-turrets"]={name="laser-turrets"}}
+              end
+              target.id,target.distribution_version="f100",source
+              script.active_mods={base="1.0.0",[mir]=source}
+              history.reduced_on_init("f100")
+            end
+            install_reduced("f110")
+            if base_prerequisites then
+              prototypes.technology["laser-shooting-speed-1"].prerequisites={
+                laser={name="laser"}, ["military-science-pack"]={name="military-science-pack"}}
+            end
+            target.id,target.distribution_version="f110",destination
+            script.active_mods={base="1.1.110",[mir]=destination}
+            local row=force.technologies["laser-shooting-speed-8"]
+            row.level,row.researched,row.saved_progress=9,true,.25
+            force.research_queue={row}
+            return {mod_startup_settings_changed=false,mod_changes={
+              [mir]={old_version=source,new_version=destination},
+              base={old_version="1.0.0",new_version="1.1.110"}}},row
+          end
+          for _,versions in ipairs({
+            {"5.0.10065","5.0.11065"},
+            {"5.0.10065","5.1.11000"},
+            {"5.1.10000","5.1.11000"},
+            {"5.0.10065","5.0.11066",true},
+            {"5.0.10065","5.1.11000",true},
+          }) do
+            local event,row=transition(versions[1],versions[2],true,versions[3])
+            local plan=history.reduced_preflight(event,"f110")
+            assert(plan.kind=="reduced-canonical-laser")
+            history.apply(plan)
+            assert(storage[history.key].snapshot.target=="f110")
+            assert(force.research_queue[1]==row and row.level==9 and row.researched and row.saved_progress==.25)
+          end
 
           -- Published F100 saves have no .60 marker. The existing F100->F110
           -- migration remains authoritative; history records only the
           -- destination surface after it, never an invented F100 term.
-          storage[history.key]=nil
-          install_reduced("f110");script.active_mods.base="1.1.110";script.active_mods["more-infinite-research"]="5.0.11060"
-          local adopted=history.reduced_preflight({mod_startup_settings_changed=false,mod_changes={
-            ["more-infinite-research"]={old_version="5.0.10059",new_version="5.0.11060"},
-            base={old_version="1.0.0",new_version="1.1.110"}}},"f110")
-          assert(adopted.kind=="reduced-historical-adopt")
-          history.apply(adopted);assert(storage[history.key].snapshot.target=="f110")
+          for _,destination in ipairs({"5.0.11060","5.1.11000"}) do
+            local event,row=transition("5.0.10059",destination,false)
+            local adopted=history.reduced_preflight(event,"f110")
+            assert(adopted.kind=="reduced-historical-adopt")
+            history.apply(adopted)
+            assert(storage[history.key].snapshot.target=="f110")
+            assert(force.research_queue[1]==row and row.level==9 and row.saved_progress==.25)
+          end
+
+          local function held(source,destination,recorded,alter,code,base_prerequisites)
+            local event,row=transition(source,destination,recorded,base_prerequisites)
+            alter(event)
+            local prior=storage[history.key]
+            local plan=history.reduced_preflight(event,"f110",true)
+            assert(plan.kind=="current-only" and plan.notice.code==code)
+            assert(storage[history.key]==prior and force.research_queue[1]==row and row.saved_progress==.25)
+          end
+          local changed_terms="continuation-terms-changed"
+          local missing_history="continuation-provider-history-missing"
+          local function no_change() end
+          held("5.0.10065","5.2.11000",true,no_change,changed_terms)
+          held("5.1.10000","5.0.11065",true,no_change,changed_terms)
+          held("5.1.10002","5.1.11001",true,no_change,changed_terms)
+          held("5.0.10065","5.1.11000",true,function() target.distribution_version="5.1.11001" end,changed_terms)
+          held("5.0.10065","5.1.11000",true,function() target.id="f100" end,changed_terms)
+          held("5.0.10065","5.1.11000",true,function()
+            prototypes.technology["laser-shooting-speed-8"].research_unit_energy=61
+          end,changed_terms)
+          local function base_opponent(alter)
+            held("5.0.10065","5.1.11000",true,alter,changed_terms,true)
+          end
+          base_opponent(function(event) event.mod_changes.base=nil end)
+          base_opponent(function(event) event.mod_changes.base.old_version="1.0.1" end)
+          base_opponent(function()
+            prototypes.technology["laser-shooting-speed-1"].prerequisites["military-science-pack"]=nil
+          end)
+          base_opponent(function()
+            prototypes.technology["laser-shooting-speed-1"].prerequisites.foreign={name="foreign"}
+          end)
+          base_opponent(function()
+            prototypes.technology["laser-shooting-speed-1"].research_unit_count=101
+          end)
+          held("5.0.10059","5.1.11000",false,function(event)
+            event.mod_changes["removed-provider"]={old_version="1.0.0"}
+          end,missing_history)
+          held("5.0.10065","5.1.11000",false,no_change,missing_history)
         ''')
 
     def test_reduced_no_marker_refuses_provider_removal_from_a_5059_origin(self):

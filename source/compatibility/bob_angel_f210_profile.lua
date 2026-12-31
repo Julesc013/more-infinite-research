@@ -2,9 +2,14 @@
 -- declarations.  It deliberately consumes only the named providers whose
 -- authored routes or science vectors the companion data module uses.  Raw
 -- prototype validation remains in that module's data-stage preflight.
-local target = require("platform.target")
-
 local M = {}
+
+-- These are distinct from the released Bob rows, even when both quotes
+-- happen to cost the same. Only this process pays both Angel recipes.
+M.casting_ids = {
+  research_material_tin = "recipe-prod-research_material_tin-casting-1",
+  research_material_zinc = "recipe-prod-research_material_zinc-casting-1",
+}
 
 local REQUIRED = {
   "base",
@@ -28,8 +33,9 @@ local function all_present(active, names)
   return true
 end
 
-function M.select(active)
-  if target.id ~= "f210" or target.factorio_version ~= "2.1"
+function M.select(active, edition)
+  edition = edition or require("platform.target")
+  if edition.id ~= "f210" or edition.factorio_version ~= "2.1"
       or type(active) ~= "table" or not all_present(active, REQUIRED) then
     return nil
   end

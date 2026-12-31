@@ -1,0 +1,8 @@
+{
+  "name": "mir-fixture-bob-angel-metals-native",
+  "version": "0.2.0",
+  "title": "MIR F210 Bob and Angel tin and zinc gameplay witness",
+  "author": "MIR maintainers",
+  "factorio_version": "2.1",
+  "dependencies": ["base = 2.1.23", "more-infinite-research >= 5.0.21065"]
+}

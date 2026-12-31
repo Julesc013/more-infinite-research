@@ -173,6 +173,7 @@ local function copy_declaration(value)
     setting = bounded_string(value.setting, MAX_SEARCH),
     settings = settings,
     cap_setting = bounded_string(value.cap_setting, MAX_SEARCH),
+    terminal_material_level = finite_integer(value.terminal_material_level) and value.terminal_material_level or nil,
     recipe = bounded_string(value.recipe, MAX_SEARCH),
     locale_key = bounded_string(value.locale_key, MAX_TEXT)
   }
@@ -370,6 +371,7 @@ local function populate_row_state(row, force, declaration, technology, queue_cou
   row.cap_setting = declaration and declaration.cap_setting or nil
   row.finite, row.max_level = finite, maximum
   row.cap, row.cap_state = cap, cap_state
+  row.cap_is_native_maximum = declaration and cap and cap == declaration.terminal_material_level and cap == maximum or nil
   row.current_level = native_read(technology, "level")
   row.researched, row.enabled, row.visible = researched, enabled, visible
   row.queued_count = queued_count
