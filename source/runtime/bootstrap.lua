@@ -7,6 +7,7 @@
 local lifecycle = require("runtime.lifecycle")
 local competing_retirements_active = lifecycle.competing_retirements_active or function() return false end
 local library = require("runtime.library")
+local technology_id = require("presentation.library_model").technology_id
 local catalogue = require("runtime.catalogue")
 local runtime_api = require("api.v1.runtime")
 local settings_profile = require("runtime.settings_profile")
@@ -375,16 +376,16 @@ local function browser_options(player, options)
   -- not duplicate the bounded native lookups or mutate caller-owned input.
   if type(options.hidden) == "table" then result.hidden = options.hidden end
 
-  -- The legacy interface admitted only technologies known to the caller's
-  -- native force. Keep that boundary without asking the Library model to
-  -- index an arbitrary LuaCustomTable key.
-  if type(options.selected) == "string" and options.selected ~= "" and #options.selected <= 160 then
+  -- Keep the published bridge's direct membership check under the same
+  -- identity bound the Library uses for native technologies.
+  local selected = technology_id(options.selected)
+  if selected then
     local ok, technology = pcall(function()
       local force = player.force
       local technologies = force and force.technologies
-      return technologies and technologies[options.selected] or nil
+      return technologies and technologies[selected] or nil
     end)
-    if ok and valid(technology) then result.selected = options.selected end
+    if ok and valid(technology) then result.selected = selected end
   end
   return result
 end

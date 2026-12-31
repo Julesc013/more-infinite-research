@@ -119,6 +119,17 @@ class ApiTests(unittest.TestCase):
           assert(emitted.unit.ingredients[1][2] == 2 and submitted.unit.ingredients[1][2] == 99)
         ''')
 
+    def test_supported_native_technology_names_publish_at_full_length(self):
+        for fresh in (self.fresh, self.fresh_f200):
+            fresh()
+            self.lua.execute('''
+              local id_161 = string.rep("r",160) .. "a"
+              local id_200 = string.rep("r",199) .. "b"
+              local names = api.add_technologies({definition(id_161),definition(id_200,{id_161})})
+              assert(names[1] == id_161 and names[2] == id_200 and data.writes == 1)
+              assert(data.raw.technology[id_200].prerequisites[1] == id_161)
+            ''')
+
     def test_external_consumer_target_namespace_cannot_replace_mir_capabilities(self):
         self.fresh()
         self.lua.execute('''
