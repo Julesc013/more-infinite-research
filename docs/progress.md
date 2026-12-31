@@ -14,6 +14,26 @@ source_of_truth_for:
 
 # MIR 5 release progress
 
+## Published 5.0.66 maintenance release
+
+**MIR 5.0.66 shipped on 31 December 2026 as an ordinary stable GitHub release.** Independent stable GO covered dev commit `41a4b2d8afbe960383f376a3ce9c5f980f14c2e3`, full tree `a86057ccb622f5ade112662cc47af5c113476571`, player tree `7f2e6e555bed9992770bcd0ea397d41ae2f63c07` and inventory file SHA-256 `612862E29D6BC75FD6BE9DCD427A190371D9C743B639FBE0A6C2232E03BFA29B`. Checked main commit `1f54b82941c24cfbf843d0a1a17662b28c074de4` has the same full tree. The canonical `v5.0.66` tag is annotated and unsigned. [Development PR #3337](https://github.com/Julesc013/more-infinite-research/pull/3337) · [Main promotion #3338](https://github.com/Julesc013/more-infinite-research/pull/3338) · [Verification jobs](https://github.com/Julesc013/more-infinite-research/actions/runs/52886439662).
+
+The draft and stable publication shared release ID `504825646`. Anonymous readback verified all 17 ZIPs and both checksum files. Primary `dist/v5.0.66` holds those 19 files and both tagged texts. The draft receipt SHA-256 is `38C0262E54B3A04D3E3353FA45C83C86C26F56152258393713C7C0E203880ECE`. The anonymous delivery receipt SHA-256 is `07E53844A8E78A7984C7B789EBC96E9091529A5140E83A6B20FE75E1585B698A`. Nine stable edition ZIPs are ready for the maintainer's Mod Portal handoff. The 0.18.47 experimental edition passed native smoke and the seven earlier packages have build verification. [Release and checksums](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.66).
+
+Both full Bob and Angel selections on Factorio 2.1.28 earned 65 prerequisite lab technologies and eight crafting triggers from fresh maps. Ordinary labs paid 200, 400 and 800 units for each of Tin and Zinc. Each of four casting routes produced 428 plates in 101 crafts at level three, up from 404. Separate protected 2.1.23 switches preserved original direct smelting and casting research levels, queues and paid science, with ordinary payment of the remainder after return. Two cold processes, an English two-client restart and a separate English personal Library replay passed. The original Player1x selection remains unavailable. The inherited Platinum Settings caption, earlier shared BobTech aliases and the exact Galore report retain individual follow-up. [Player support guide](https://github.com/Julesc013/more-infinite-research/blob/v5.0.66/docs/support.md#tin-and-zinc-with-bob-and-angel).
+
+Public 5.0.65 paid upgrades on 1.0.0, 1.1.110, 2.0.77 and 2.1.28 preserved 4.016667 units of an in-flight 16-unit bill. Ordinary labs paid the remainder and earned one additional level. The affected worker holds, Space Exploration payment and helper removal, and stock 1.0.0 to 1.1.110 laser transition passed their exact paid scenarios and two cold loads. The original MIR-only worker report remains open for its own effective selection.
+
+| Matched comparison | Result on the frozen packages | Evidence SHA-256 |
+| --- | --- | --- |
+| Factorio 2.1.24 full Bob and Angel responsive menu | 12 matched blocks. The paired 95% upper bound was +0.0683 s against 0.5 s. | `8A6852D6CB13538A9C2BE6DA200033563D1135FA539FB845B18AC54B24E2EEF4` |
+| Factorio 2.0.77 Library | 12 sessions passed all 32 latency and memory endpoints and six retained-growth comparisons. | `483AD0C77E1907E46475EBE4BA04656FD6D0C3334A5CE1D3AECA888735BA081F` |
+| Factorio 2.0.77 Foundation III cached load | 27 launches. Paired 95% upper bounds +0.2495 s and +12.11 MiB against limits of 0.5 s and 512 MiB. | `3601C0847D3151129653561200567EE62BE3DE07E7B207F38F98B146B6E90913` |
+| Factorio 2.1.23 Windows Space Age and Plutonium | 20 configuration and effects-reset cases. Paired 95% upper bounds +4.786 ms and +0.2458 ms against 500 ms and 1 ms. | `C84620ECCF14DFAF8C85A86139663C64168FC62B55BF311FEAAB4848DEEFFF3C` |
+| Factorio 2.0.77 Foundation III steady update | 18 processes of 601 updates. Paired 95% upper bound +0.1144 ms per update against 1 ms. Checksums agreed within each arm. | `5D0E5CD53C8FB8329A95BE36A722832CB976E256C640286E36F30B9510310D59` |
+
+Carry the observed material and worker cases forward as inputs for the separate minor work. The [post-stable queue](todo.md#post-stable-work-queue) records the changes that still need their own evidence.
+
 ## Published 5.0.65 maintenance release
 
 **MIR 5.0.65 was published as an ordinary stable GitHub release on 29 December 2026.** Independent stable GO covered the full reviewed tree `6331efb8025e04d79d39a4102ad8c1386c4dae99` and frozen inventory file SHA-256 `ADA9AE1CA6811B6BE49D150989BE62398380B1F453E4AEC41224EE2594602842`. The development merge `45250e862a88517267864b8f504147eb6952c299` and promoted main commit `1307cb0ed0d8fa4b48642cf7c145606568fb39f8` have that exact tree. All four required post-merge checks on main passed. The canonical `v5.0.65` tag is annotated and unsigned. [Development merge #3319](https://github.com/Julesc013/more-infinite-research/pull/3319) · [Main promotion #3326](https://github.com/Julesc013/more-infinite-research/pull/3326).
@@ -24,6 +44,8 @@ The tested external worker launch failure, paid research preservation, prepared 
 
 
 ## Preparing the next 5.0 patch
+
+These records describe the development previews. See the [published record](#published-5066-maintenance-release) for the final packages and qualification.
 
 The checked worker and laser merges put the narrow 5.0.66 maintenance preview on `dev@57325989b7c0e268315921481f61ff10cdc33433` with tree `8c316d25cf53d18e37fe4e322d239ea879460ca2`. Both fixes were carried forward into the separate 5.1 draft. The worker replay kept 137 of 1,012 active units and 83 of 675 parked units through a MIR-only update and resolved the authenticated recovery once after later provider removal, on Factorio 2.0.77 and 2.1.25. The stock Factorio 1.0.0 to 1.1.110 laser replay paid the previous bill, earned one additional bonus, and settled its exact Base transition. The replay of a save already moved by 5.0.65 preserved its investment and retained its earlier advisory. [Worker merge #3329](https://github.com/Julesc013/more-infinite-research/pull/3329) · [Laser merge #3330](https://github.com/Julesc013/more-infinite-research/pull/3330) · [5.1 integration draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313).
 
