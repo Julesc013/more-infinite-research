@@ -4,6 +4,7 @@ from copy import deepcopy
 import hashlib
 import json
 import math
+import struct
 from pathlib import Path
 import sys
 import unittest
@@ -376,6 +377,55 @@ class BobAngelMaterialTests(unittest.TestCase):
         invalid["streams"]["research_material_gold"]["effect_percent"] = float("inf")
         with self.assertRaisesRegex(Exception, "research_material_gold resolved settings are invalid"):
             self.rows(values=invalid)
+
+    def test_f200_material_rewards_use_positive_whole_points_with_safe_upper_bound(self):
+        # Factorio 2.0.77 discards sub-percent fractions and rejects a Lua
+        # change of 327.67 after reading it as 327.670013. Preserve settings,
+        # bills and the same two stages, even at either representation edge.
+        values = self.values()
+        baseline = _plain(self.rows())
+        for percent, expected in (
+            (0.01, 0.01), (0.5, 0.01), (0.99, 0.01), (1.49, 0.01),
+            (2.9, 0.02), (7.75, 0.07), (29, 0.29), (32766, 327.66),
+            (32767, 327.66), (1000000, 327.66),
+        ):
+            with self.subTest(percent=percent):
+                stream = values["streams"]["research_material_tin"]
+                stream["effect_percent"] = percent
+                rows = _plain(self.rows(values=values))
+                self.assertEqual(stream["effect_percent"], percent)
+                for stage in (6, 7):
+                    self.assertEqual(rows[stage]["name"], baseline[stage]["name"])
+                    self.assertEqual(rows[stage]["unit"], baseline[stage]["unit"])
+                    self.assertEqual(
+                        [(effect["recipe"], effect["change"]) for effect in rows[stage]["effects"]],
+                        [("angels-plate-tin", expected), ("angels-plate-tin-2", expected)],
+                    )
+
+    def test_f200_every_whole_point_survives_the_native_single_precision_steps(self):
+        # Independent IEEE casts model the native reader, including known
+        # regressions at 53, 59, 105 and 209 points on Factorio 2.0.77.
+        def single(value):
+            return struct.unpack("<f", struct.pack("<f", value))[0]
+
+        def units(change):
+            return math.floor(single(single(change) * 100))
+
+        values = self.values()
+        for percent in (53, 59, 105, 209):
+            self.assertEqual(units(percent / 100), percent - 1)
+            values["streams"]["research_material_tin"]["effect_percent"] = percent
+            stages = _plain(self.rows(values=values))[6:8]
+            for stage in stages:
+                self.assertEqual([units(e["change"]) for e in stage["effects"]], [percent, percent])
+
+        limits = self.lua.execute('return require("research.material_limits")')
+        for percent in range(1, 32767):
+            change = limits.for_prototype(limits.change(percent))
+            self.assertLessEqual(single(change), 327.67)
+            self.assertEqual(units(change), percent)
+            if units(percent / 100) == percent:
+                self.assertEqual(change, percent / 100)
 
     def test_pure_definition_ceiling_preserves_effect_headroom_without_prototype_truncation(self):
         definitions = _plain(self.lua.execute('return require("research.bob_angel_materials")'))

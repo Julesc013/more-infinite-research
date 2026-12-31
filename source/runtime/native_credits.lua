@@ -90,20 +90,8 @@ local deferred_forces
 
 local close = CREDIT_CONTRACTS.close_effect
 
--- IEEE binary32 round-to-nearest, ties-to-even. F200 converts the input,
--- multiplication and final division separately; Lua arithmetic is double.
-local function binary32(value)
-  if value == 0 or value ~= value or value == math.huge or value == -math.huge then return value end
-  local sign = value < 0 and -1 or 1
-  local mantissa, exponent = math.frexp(math.abs(value))
-  local scaled = exponent < -125 and math.ldexp(math.abs(value), 149) or math.ldexp(mantissa, 24)
-  local rounded = math.floor(scaled)
-  local remainder = scaled - rounded
-  if remainder > .5 or remainder == .5 and rounded % 2 == 1 then rounded = rounded + 1 end
-  if exponent < -125 then return sign * math.ldexp(rounded, -149) end
-  if exponent > 128 or exponent == 128 and rounded == 16777216 then return sign * math.huge end
-  return sign * math.ldexp(rounded, exponent - 24)
-end
+local effect_value = require("platform.effect_value")
+local binary32 = effect_value.binary32
 
 -- Compare only the observed target representation of the positive collected
 -- scalar. These conversions were measured on2.0.77 and2.1.23; an interval can
@@ -115,7 +103,7 @@ local function native_effect_change_matches(actual, expected)
     -- EffectValue's signed16-bit hundredths wrap outside this authored range.
     -- Refuse those descriptors rather than adopting a wrapped contribution.
     if expected > 327.67 then return false end
-    local units = math.floor(binary32(binary32(expected) * 100))
+    local units = effect_value.f200_units(expected)
     return actual == binary32(units / 100)
   elseif target.id == "f210" then
     if expected > 1000 then return false end

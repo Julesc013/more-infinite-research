@@ -68,10 +68,11 @@ function M.continuation_description(definition, stream)
 end
 
 function M.technology(definition, stage, stream, fail)
-  local change = limits.change(stream.effect_percent)
-  if not stage.first_level and stream.effect_percent > 100000 and change == 1000 and type(log) == "function" then
-    log("[more-infinite-research] " .. stage.id .. " requested +" .. stream.effect_percent
-      .. "% per level. Factorio 2.1 limits this material effect to +100000%.")
+  local percent = stream.effect_percent
+  local applied = limits.change(percent)
+  if not stage.first_level and applied ~= percent / 100 and type(log) == "function" then
+    log("[more-infinite-research] " .. stage.id .. " requested +" .. percent
+      .. "% per level. This Factorio edition applies +" .. applied * 100 .. "%.")
   end
   local output = {
     type = "technology",
@@ -87,7 +88,7 @@ function M.technology(definition, stage, stream, fail)
     max_level = stage.max_level,
     order = stage.order,
     prerequisites = copy_names(stage.prerequisites),
-    effects = effects(definition.routes, change),
+    effects = effects(definition.routes, limits.for_prototype(applied)),
     unit = {
       count_formula = stage.first_level and continuation_cost(stream, stage, fail)
         or cost.cost(stream.base_cost, stream.linear_increment, stream.growth_factor),

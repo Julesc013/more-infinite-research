@@ -205,6 +205,7 @@ The controlled Linux route starts from MIR 5.0.21044 with Factorio 2.1.24, Bob's
 - At default prices the first five levels cost 200, 400, 800, 1,600 and 1,800 units. The base price, linear increment and growth determine the level-four price using the same formula as the first three levels. Each later level adds one base price. Research time and effect settings apply across the entire chain.
 - A maximum level of zero removes the player limit. Factorio still limits recipe productivity. With the usual +300% recipe ceiling and +2% per level, MIR stops offering further levels at 150. A lower configured maximum stops new spending sooner.
 - An imported **recipe productivity ceiling** of zero leaves no bonus available. Return to the previous supported ceiling or the engine default to resume paused research. The full Bob and Angel casting routes also pause above +300%. Check the research queue before restarting a paid level.
+- Factorio 2.0 uses whole percentage points for these material bonuses. From MIR 5.0.67, values below +1% give +1% per level. Larger values round down to whole points, up to +32,766%. A +1.49% setting gives +1%, and +53% gives +53% instead of +52%. The original setting stays in your profile. The corrected rate applies to earned levels too.
 - Factorio 2.1 stores material bonuses in steps of 0.01 percentage points, up to +100,000% per level. MIR rounds to the nearest step and applies that upper bound without changing your saved setting. For example, +6.245% gives +6.25% per level and reaches a +25% ceiling in four levels.
 - **Keep an untouched save before changing Bob’s or Angel’s mods.** Update MIR with the original selection and settings first. With the tested full and direct Bob selections, each process keeps its own earned levels and paid science. Research for an inactive process is paused. Restore the original selection and queue it again to finish the remaining science. If an older MIR update or mod switch already lost payment, go back to the backup from before that switch.
 - When changing between earlier BobTech and Bob-only selections, keep a copy with the original mods. Some older tin stages shared a name across different recipes. Remove MIR itself only after keeping a backup that still loads with MIR and the original providers.
@@ -212,7 +213,7 @@ The controlled Linux route starts from MIR 5.0.21044 with Factorio 2.1.24, Bob's
 
 ### Productivity providers and preferences
 
-- On Factorio 2.0.77 with the Base-game profile, a 0.01% recipe-productivity reward resolves to zero native bonus. The setting loads successfully; new levels add no productivity at that reward.
+- On Factorio 2.0.77, a 0.01% recipe-productivity reward in an unmodded Base research family can still resolve to zero. The minimum for multi-stage material research above applies only to those material families.
 
 - Use this additional caution only for a Factorio 2.0 save from MIR 4.7 with overlapping productivity from a known provider when you plan to change that provider, MIR's preference or relevant startup settings, especially as part of a move from Factorio 2.0 to 2.1:
 

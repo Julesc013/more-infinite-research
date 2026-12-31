@@ -722,6 +722,11 @@ class LifecycleTests(unittest.TestCase):
             {percent=2, user=0, expected=200, earned=201, first=4, second=2},
             -- A genuine zero on one route cannot erase the useful sibling.
             {percent=2, user=0, expected=100, earned=101, first=0, second=2},
+            -- The engine delivers one whole point at 1.49% and two at
+            -- 2.9%. A raw division would retire either stream too early.
+            {percent=1.49, user=0, expected=50, earned=51, first=.5, second=.5, lifted=1},
+            {percent=2.9, user=0, expected=14, earned=15, first=.28, second=.28},
+            {percent=.5, user=0, expected=25, earned=26, first=.25, second=.25, lifted=.5},
             -- Explicit user caps remain an upper bound after native caps.
             {percent=2, user=2, expected=2, earned=3, first=4, second=2},
             {percent=2, user=40, expected=40, earned=41, first=4, second=2},
@@ -775,11 +780,12 @@ class LifecycleTests(unittest.TestCase):
             -- No restoration right can come from the name or enabled bit alone.
             late.prototype = {name=late_id, valid=true, enabled=true, hidden=false,
               level=4, max_level=4294967295, effects={
-                {type="change-recipe-productivity",recipe="angels-plate-aluminium",change=.01},
-                {type="change-recipe-productivity",recipe="angels-plate-aluminium-2",change=.01},
+                {type="change-recipe-productivity",recipe="angels-plate-aluminium",change=.009999999776482582},
+                {type="change-recipe-productivity",recipe="angels-plate-aluminium-2",change=.009999999776482582},
               }}
+            if scenario.lifted then recipe_caps = native_recipe_caps(scenario.lifted, scenario.lifted) end
             boot({player}, 0, nil, state, nil, 0, active, nil, {
-              ["ips-effect-per-level-" .. family]=1,
+              ["ips-effect-per-level-" .. family]=.5,
             }, recipe_caps, nil, function(kind, id)
               if kind == "technology" and (id == early_id or id == late_id) then
                 return {created="more-infinite-research"}
