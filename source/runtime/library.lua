@@ -1517,7 +1517,16 @@ local function detail_lines(parent, row, detail, player, recipe_rows, unavailabl
   end
   if row.cap and row.cap > 0 then
     add(parent, {type = "label", name = PREFIX .. "detail_level", caption = {"mir-browser.level-cap", row.current_level or 1, row.cap}})
-    add(parent, {type = "label", name = PREFIX .. "detail_cap", caption = {"mir-browser.cap-finite", row.cap, tostring(row.cap_setting or "?")}})
+    local streams = type(effective_configuration) == "table" and effective_configuration.streams
+    local configured = streams and streams[row.family] and streams[row.family].max_level
+    local caption = {"mir-browser.cap-finite", row.cap, tostring(row.cap_setting or "?")}
+    if type(configured) == "number" and configured ~= row.cap then
+      -- The level line already shows the useful limit. A lower recipe
+      -- ceiling must never be presented as the player's chosen setting.
+      caption = {"", {"mir-browser.setting-max-level"}, " (", tostring(row.cap_setting or "?"), "): ",
+        configured == 0 and {"mir-browser.setting-unlimited"} or tostring(configured)}
+    end
+    add(parent, {type = "label", name = PREFIX .. "detail_cap", caption = caption})
   else
     local level = add(parent, {type = "label", name = PREFIX .. "detail_level", caption = {"mir-browser.level", row.current_level or 1}})
     if row.cap_state == "unlimited" then

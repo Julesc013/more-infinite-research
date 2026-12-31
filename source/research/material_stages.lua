@@ -113,6 +113,14 @@ function M.technology(definition, stage, stream, fail)
   return output
 end
 
+-- Keep the published payment vector intact when only its late science
+-- unlock is unavailable. The earlier levels do not depend on this pack.
+function M.withhold_science(technology, pack)
+  technology.enabled = false
+  technology.localised_description = {"", technology.localised_description, "\n",
+    {"item-name." .. pack}, ": ", {"mir-browser.status-disabled"}}
+end
+
 -- Call only for an owned detached technology. Keep its earned native effect
 -- vector and progression while withholding future research in this recipe set.
 function M.retain_disabled(technology)

@@ -1307,6 +1307,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
             package.loaded["runtime.lifecycle"] = nil
             prototypes = {
               technology={[id]=native, [tin_id]=native_tin},
+              recipe={["angels-plate-tin"]={maximum_productivity=3}, ["angels-plate-tin-2"]={maximum_productivity=3}},
               get_history=function(kind, name)
                 assert(kind == "technology")
                 if name == tin_id then return {created="more-infinite-research"} end
@@ -1363,16 +1364,74 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           check("more-infinite-research", false)
         ''')
 
-    def test_infinite_casting_requires_exact_tail_custody_and_consumes_settings(self):
+    def test_new_science_gate_only_withholds_the_affected_tail(self):
+        pack = "utility-science-pack"
         for case in ("base", "space_age"):
+            source = self.context["cases"][case]["raw"]
+            normal = _plain(self.stage(case).globals().emitted)
+            for kind, change in (("technology", {"enabled": False}), ("technology", {"hidden": True}),
+                                 ("recipe", {"hidden": True})):
+                with self.subTest(case=case, kind=kind, change=change):
+                    raw = deepcopy(source)
+                    raw[kind][pack].update(change)
+                    after = _plain(self.stage(case, raw=raw).globals().emitted)
+                    for metal in ("tin", "zinc"):
+                        early, late = (f"recipe-prod-research_material_{metal}-casting-{n}" for n in (1, 4))
+                        self.assertEqual(normal[early], after[early])
+                        self.assertFalse(after[late]["enabled"])
+                        for field in ("effects", "unit", "level", "max_level"):
+                            self.assertEqual(normal[late][field], after[late][field])
+            # Removing the base technology altogether affects other families
+            # too. Check the casting selector in isolation for that case.
+            lua = self.stage(case)
+            raw = deepcopy(source)
+            raw["technology"].pop(pack)
+            lua.globals().without_utility = _lua_value(lua, raw)
+            lua.execute(r"""
+              local function clone(value)
+                if type(value) ~= "table" then return value end
+                local copy = {}
+                for key, item in pairs(value) do copy[key] = clone(item) end
+                return copy
+              end
+              local rows, withheld = require("compatibility.bob_angel_casting").append(
+                {}, without_utility, clone, nil, false, mods)
+              assert(#rows == 2 and #withheld == 2)
+              for _, row in ipairs(rows) do
+                assert(not row.unavailable and row.continuation.unavailable_science == "utility-science-pack")
+                for _, name in ipairs(row.continuation.prerequisites) do
+                  assert(name ~= "utility-science-pack")
+                end
+              end
+            """)
+
+    def test_casting_description_uses_the_actual_recipe_limit_and_explicit_cap(self):
+        for case in ("base", "space_age"):
+            for cap, expected in ((0, 25), (7, 7), (40, 25)):
+                with self.subTest(case=case, cap=cap):
+                    options = {"mir-prototype-productivity-cap": "percent-50"}
+                    options.update({f"ips-max-level-research_material_{metal}": cap for metal in ("tin", "zinc")})
+                    lua = self.stage(case, options)
+                    for metal in ("tin", "zinc"):
+                        row = lua.globals().emitted[f"recipe-prod-research_material_{metal}-casting-4"]
+                        self.assertEqual(.5, lua.globals().data.raw.recipe[f"angels-plate-{metal}"].maximum_productivity)
+                        self.assertEqual("infinite", row.max_level)
+                        self.assertEqual(str(expected), _plain(row.localised_description)[-1])
+
+    def test_infinite_casting_requires_exact_tail_custody_and_consumes_settings(self):
+        for case, narrow in (("base", False), ("space_age", False), ("space_age", True)):
             for cap, limit in ((0, 43), (2, 2), (10, 10), (44, 43)):
-                with self.subTest(profile=case, limit=cap):
+                with self.subTest(profile=case, limit=cap, narrow=narrow):
                     lua = self.stage(case, {"ips-effect-per-level-research_material_tin": 7,
-                                            "ips-max-level-research_material_tin": cap})
+                                            "ips-max-level-research_material_tin": cap},
+                                     mods=self.narrow_bobtech_mods() if narrow else None)
+                    lua.globals().narrow = narrow
                     lua.globals().expected_limit = limit
                     lua.execute(r'''
-                      local early = "recipe-prod-research_material_tin-casting-1"
-                      local late = "recipe-prod-research_material_tin-casting-4"
+                      local early = narrow and "recipe-prod-research_material_tin-1"
+                        or "recipe-prod-research_material_tin-casting-1"
+                      local late = narrow and "recipe-prod-research_material_tin-bobtech-4"
+                        or "recipe-prod-research_material_tin-casting-4"
                       local native, stages = {}, {}
                       for _, id in ipairs({early, late}) do
                         local row = assert(emitted[id])

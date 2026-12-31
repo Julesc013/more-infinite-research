@@ -64,7 +64,7 @@ function M.select_modern(active, raw, withheld, build_native_candidate, values)
   if selected.bob_angel_f210_profile or selected.bob_tech_materials then
     selected.bob_angel_f210_materials, selected.casting_withheld =
       require("compatibility.bob_angel_casting").append(selected.bob_angel_f210_materials, raw, copy, values,
-        selected.bob_tech_materials)
+        selected.bob_tech_materials, active)
   end
   if selected.bob_angel_f210_profile or selected.bob_tech_materials or selected.bob_core or selected.bob_plates_profile then
     selected.inactive_plates = require("compatibility.bob_angel_casting").inactive(selected, raw)
@@ -201,7 +201,7 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
   local rows = {generated_row(GEAR_ID, "research_gears", "p[research_gears]",
     "technology-name.more-infinite-research.research_gears", "iron-gear-wheel")}
   if bob_tech_active then
-    for _, row in ipairs(material_rows(require("research.bob_tech_materials"))) do rows[#rows + 1] = row end
+    for _, row in ipairs(material_rows(require("research.bob_tech_materials"), true)) do rows[#rows + 1] = row end
   end
   for _, row in ipairs(bob_core_rows()) do rows[#rows + 1] = row end
   for _, row in ipairs(bob_plates_rows()) do rows[#rows + 1] = row end

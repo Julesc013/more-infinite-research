@@ -344,6 +344,20 @@ class BobTechMaterialTests(unittest.TestCase):
         with self.assertRaisesRegex(Exception, "bob-tin-plate is unavailable"):
             self.rows(raw=missing)
 
+    def test_hidden_or_disabled_space_science_withholds_only_the_late_stages(self):
+        normal = _plain(self.lua, self.rows())
+        for field, value in (("enabled", False), ("hidden", True)):
+            raw = self.raw_fixture()
+            raw["technology"]["space-science-pack"][field] = value
+            after = _plain(self.lua, self.rows(raw=raw))
+            for early, tail in zip(normal[::2], normal[1::2]):
+                rows = {row["name"]: row for row in after}
+                self.assertEqual(early, rows[early["name"]])
+                retained = rows[tail["name"]]
+                self.assertFalse(retained["enabled"])
+                self.assertEqual(tail["effects"], retained["effects"])
+                self.assertEqual(tail["unit"], retained["unit"])
+
     def test_named_preflight_rejects_route_owner_and_stage_drift_without_scanning(self):
         poison = self.lua.eval('function(value) return setmetatable(value, {__pairs=function() error("global scan") end}) end')
         raw = self.raw_fixture()

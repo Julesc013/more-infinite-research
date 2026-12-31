@@ -5571,9 +5571,13 @@ class LibraryTests(unittest.TestCase):
           detail = research_content(root)["mir_library_detail"]
           assert(cap_calls == 2)
           assert(detail.mir_library_research_facts["mir_library_detail_level"].caption[1] == "mir-browser.level-cap")
-          assert(detail.mir_library_research_facts["mir_library_detail_cap"].caption[1] == "mir-browser.cap-finite"
-            and detail.mir_library_research_facts["mir_library_detail_cap"].caption[2] == 2
-            and detail.mir_library_research_facts["mir_library_detail_cap"].caption[3] == "ips-max-level-research_gears")
+          -- The effective ceiling is two. The player did not configure a
+          -- maximum of two and the Library must not say they did.
+          local facts = detail.mir_library_research_facts
+          local caption = facts.mir_library_detail_cap.caption
+          assert(facts.mir_library_detail_level.caption[3] == 2)
+          assert(caption[2][1] == "mir-browser.setting-max-level" and caption[4] == "ips-max-level-research_gears"
+            and caption[6][1] == "mir-browser.setting-unlimited")
           local ok = pcall(function() library.set_cap_provider("not a function") end)
           assert(not ok)
         ''')

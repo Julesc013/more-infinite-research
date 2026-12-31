@@ -48,7 +48,7 @@ end
 
 -- One exact route check serves both selectors. The published BobTech
 -- caller keeps its strict failure policy and the combined caller may decline.
-function M.route_problem(raw, definition)
+function M.route_problem(raw, definition, early_only)
   if type(raw) ~= "table" or type(raw.item) ~= "table" or type(raw.recipe) ~= "table"
       or type(raw.technology) ~= "table" then
     return "named F210 BobTech raw prototypes are unavailable"
@@ -70,7 +70,7 @@ function M.route_problem(raw, definition)
     end
   end
   for _, stage in ipairs({definition.early, definition.continuation}) do
-    if stage then
+    if stage and (not early_only or stage == definition.early) then
       for _, prerequisite in ipairs(stage.prerequisites) do
         if prerequisite ~= definition.early.id and raw.technology[prerequisite] == nil then
           return stage.id .. " has missing prerequisite " .. prerequisite
@@ -107,7 +107,12 @@ function M.technologies(values, raw, active_mods)
   for index, definition in ipairs(DEFINITIONS) do
     local stream = streams[index]
     output[#output + 1] = stages.technology(definition, definition.early, stream, fail)
-    output[#output + 1] = stages.technology(definition, definition.continuation, stream, fail)
+    local late = stages.technology(definition, definition.continuation, stream, fail)
+    local unlock, recipe = raw.technology["space-science-pack"], raw.recipe["space-science-pack"]
+    if unlock.enabled == false or unlock.hidden or (recipe and recipe.hidden) then
+      stages.withhold_science(late, "space-science-pack")
+    end
+    output[#output + 1] = late
   end
   return output
 end

@@ -110,22 +110,34 @@ local function route_problem(raw, definition, occupied)
   for _, route in ipairs(definition.routes) do
     if occupied[route.recipe] then return route.recipe .. " already has a productivity owner" end
   end
-  local problem, retain = require("compatibility.bob_tech_materials").route_problem(raw, definition)
+  local problem, retain = require("compatibility.bob_tech_materials").route_problem(raw, definition, true)
   if problem then return problem, retain end
   for _, route in ipairs(definition.routes) do
     if raw.technology[route.owner].hidden == true then return route.owner .. " is hidden", true end
   end
 end
 
-function M.append(definitions, raw, copy, values, holder_only)
+-- The new science gate is independent of the published early levels.
+-- Check the same authored source as ordinary science selection. The shared
+-- science pass still owns the final lab and player pack policy.
+local function utility_problem(raw, active)
+  local pack = "utility-science-pack"
+  local selected = require("compatibility.science_bindings").select(require("platform.target"), active)
+  local ok, reason = require("research.science").validate_source_contract(raw, selected.source_contracts[pack], pack)
+  if not ok then return reason end
+  if raw.technology[pack].hidden or raw.recipe[pack].hidden then return "hidden " .. pack end
+end
+
+function M.append(definitions, raw, copy, values, holder_only, active)
   -- During control parsing only nominate identities. Runtime admission below
   -- checks the observed final creator and both rewards before cap ownership.
   local occupied, problems, withheld = {}, {}, {}
-  local ceiling
+  local ceiling, late_problem
   if not holder_only and values and values.options["mir-prototype-productivity-cap"] ~= "engine-default" then
     ceiling = require("overrides.prototype_limits").productivity_cap(values.options)
   end
   if raw then
+    if not holder_only then late_problem = utility_problem(raw, active) end
     for _, technology in pairs(raw.technology) do
       local effects = type(technology) == "table" and technology.effects
       for _, effect in ipairs(type(effects) == "table" and effects or {}) do
@@ -149,6 +161,19 @@ function M.append(definitions, raw, copy, values, holder_only)
       elseif values and values.unrestricted_modules then
         reason = "unrestricted module effects on casting inputs"
       end
+      if raw and (late_problem or not raw.technology["utility-science-pack"]) then
+        local late = selected.continuation
+        late.unavailable_science = "utility-science-pack"
+        if not raw.technology["utility-science-pack"] then
+          for i, name in ipairs(late.prerequisites) do
+            if name == "utility-science-pack" then table.remove(late.prerequisites, i); break end
+          end
+        end
+        if late_problem and not reason then
+          withheld[#withheld + 1] = {family=definition.key, reason=late.id .. " " .. late_problem}
+        end
+      end
+      if ceiling and ceiling > 0 and ceiling <= 3 then selected.productivity_ceiling = ceiling end
       selected.unavailable = holder_only or reason ~= nil
       selected.record_force_disablement = holder_only
       definitions[#definitions + 1] = selected
@@ -203,20 +228,26 @@ end
 -- foreign stage into an authored one.
 function M.runtime_admission(technologies, get_history, streams, recipes, holder_only)
   local admission = {}
-  for _, definition in ipairs(holder_only and zinc_holder or candidates) do
+  local function check(definition, dormant)
     for _, stage in ipairs({definition.early, definition.continuation}) do
       local id = stage.id
       local ok, owned, enabled = pcall(admits, definition, stage, technologies and technologies[id],
-        get_history, streams[definition.key], holder_only)
+        get_history, streams[definition.key], dormant)
       if not ok or not owned then
         admission[id] = "unowned"
-      elseif not holder_only and enabled and useful_headroom(definition, recipes)
+      elseif not dormant and enabled and useful_headroom(definition, recipes)
           and (not stage.first_level or admission[definition.early.id] == "available") then
         admission[id] = "available"
       else
         admission[id] = "unavailable"
       end
     end
+  end
+  if holder_only then
+    check(zinc, true)
+    check(narrow_tin, false)
+  else
+    for _, definition in ipairs(candidates) do check(definition, false) end
   end
   return admission
 end
