@@ -2,7 +2,7 @@
 -- The ordinary material renderer owns price, bonuses and stages.
 local M = {}
 local casting_ids = require("compatibility.bob_angel_f210_profile").casting_ids
-local pair = require("research.material_stages").pair
+local pair = require("research.material_progression")
 
 local function bobtech_tin()
   for _, definition in ipairs(require("research.bob_tech_materials")) do
@@ -213,12 +213,16 @@ local function admits(definition, stage, technology, get_history, stream, holder
   return next(wanted) == nil, technology.enabled
 end
 
-local function useful_headroom(definition, recipes)
+-- Only the combined profiles rely on the bounded casting feed proof.
+-- Narrow BobTech has always used the final named recipe limits, including
+-- explicit increases applied by the player's prototype setting.
+local function useful_headroom(definition, recipes, combined)
   for _, route in ipairs(definition.routes) do
     local recipe = recipes and recipes[route.recipe]
     local cap = recipe and recipe.maximum_productivity
     if not recipe or recipe.valid == false or type(cap) ~= "number"
-        or not (cap > 0 and cap <= definition.productivity_ceiling) then return false end
+        or not (cap > 0 and cap < math.huge)
+        or combined and cap > definition.productivity_ceiling then return false end
   end
   return true
 end
@@ -235,7 +239,7 @@ function M.runtime_admission(technologies, get_history, streams, recipes, holder
         get_history, streams[definition.key], dormant)
       if not ok or not owned then
         admission[id] = "unowned"
-      elseif not dormant and enabled and useful_headroom(definition, recipes)
+      elseif not dormant and enabled and useful_headroom(definition, recipes, not holder_only)
           and (not stage.first_level or admission[definition.early.id] == "available") then
         admission[id] = "available"
       else

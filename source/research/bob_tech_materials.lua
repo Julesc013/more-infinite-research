@@ -1,6 +1,6 @@
 -- The narrow Space Age profile retains its published early Tin ID. Its
 -- continuation must never inherit paid work from direct Bob smelting.
-local pair = require("research.material_stages").pair
+local pair = require("research.material_progression")
 
 local function material(definition, progression)
   definition.early, definition.continuation = progression.early, progression.continuation

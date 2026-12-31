@@ -1420,12 +1420,21 @@ class BobAngelF210PipelineTests(unittest.TestCase):
 
     def test_infinite_casting_requires_exact_tail_custody_and_consumes_settings(self):
         for case, narrow in (("base", False), ("space_age", False), ("space_age", True)):
-            for cap, limit in ((0, 43), (2, 2), (10, 10), (44, 43)):
-                with self.subTest(profile=case, limit=cap, narrow=narrow):
-                    lua = self.stage(case, {"ips-effect-per-level-research_material_tin": 7,
-                                            "ips-max-level-research_material_tin": cap},
-                                     mods=self.narrow_bobtech_mods() if narrow else None)
+            cases = [(0, 43, 3), (2, 2, 3), (10, 10, 3), (44, 43, 3), (0, 8, .5)]
+            if narrow:
+                # Narrow BobTech has always used the final named recipe
+                # limits, including the player's larger prototype override.
+                cases.append((0, 72, 5))
+            for cap, limit, ceiling in cases:
+                with self.subTest(profile=case, limit=cap, narrow=narrow, ceiling=ceiling):
+                    options = {"ips-effect-per-level-research_material_tin": 7,
+                               "ips-max-level-research_material_tin": cap}
+                    if ceiling != 3:
+                        options["mir-prototype-productivity-cap"] = f"percent-{int(ceiling * 100)}"
+                    lua = self.stage(case, options, mods=self.narrow_bobtech_mods() if narrow else None)
                     lua.globals().narrow = narrow
+                    for name in ("angels-plate-tin", "angels-plate-tin-2"):
+                        self.assertEqual(ceiling, lua.globals().data.raw.recipe[name].maximum_productivity or 3)
                     lua.globals().expected_limit = limit
                     lua.execute(r'''
                       local early = narrow and "recipe-prod-research_material_tin-1"
@@ -1443,8 +1452,11 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                       script = {active_mods=mods}
                       local force = {index=1, technologies=stages}
                       local creator = "more-infinite-research"
-                      prototypes = {technology=native, recipe={["angels-plate-tin"]={maximum_productivity=3},
-                        ["angels-plate-tin-2"]={maximum_productivity=3}}, get_history=function(kind, name)
+                      local recipes = {}
+                      for _, name in ipairs({"angels-plate-tin", "angels-plate-tin-2"}) do
+                        recipes[name] = {maximum_productivity=data.raw.recipe[name].maximum_productivity or 3}
+                      end
+                      prototypes = {technology=native, recipe=recipes, get_history=function(kind, name)
                         return {created=name == late and creator or "more-infinite-research"}
                       end}
                       local function check(available)

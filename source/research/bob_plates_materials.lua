@@ -40,7 +40,7 @@ end
 local function item(name, amount) return {type="item", name=name, amount=amount} end
 local function fluid(name, amount) return {type="fluid", name=name, amount=amount} end
 
-local stages = require("research.material_stages").pair
+local stages = require("research.material_progression")
 
 local function definition(key, item_name, icon, icon_size, routes, stage_data)
   return {

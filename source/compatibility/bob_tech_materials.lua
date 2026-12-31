@@ -107,14 +107,25 @@ function M.technologies(values, raw, active_mods)
   for index, definition in ipairs(DEFINITIONS) do
     local stream = streams[index]
     output[#output + 1] = stages.technology(definition, definition.early, stream, fail)
-    local late = stages.technology(definition, definition.continuation, stream, fail)
-    local unlock, recipe = raw.technology["space-science-pack"], raw.recipe["space-science-pack"]
-    if unlock.enabled == false or unlock.hidden or (recipe and recipe.hidden) then
-      stages.withhold_science(late, "space-science-pack")
-    end
-    output[#output + 1] = late
+    output[#output + 1] = stages.technology(definition, definition.continuation, stream, fail)
   end
   return output
+end
+
+-- SIF can retire the white pack entirely. Enforce this unlock only when
+-- the shared science policy kept the gate in the final research contract.
+function M.check_science(materials, raw)
+  local name = "space-science-pack"
+  local unlock, recipe = raw.technology[name], raw.recipe[name]
+  if unlock.enabled ~= false and not unlock.hidden and not (recipe and recipe.hidden) then return end
+  for _, row in ipairs(materials) do
+    for _, prerequisite in ipairs(row.prerequisites) do
+      if prerequisite == name then
+        stages.withhold_science(row, name)
+        break
+      end
+    end
+  end
 end
 
 return M

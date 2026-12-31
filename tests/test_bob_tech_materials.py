@@ -349,14 +349,30 @@ class BobTechMaterialTests(unittest.TestCase):
         for field, value in (("enabled", False), ("hidden", True)):
             raw = self.raw_fixture()
             raw["technology"]["space-science-pack"][field] = value
-            after = _plain(self.lua, self.rows(raw=raw))
+            stages = self.rows(raw=raw)
+            self.catalogue["check_science"](stages, raw)
+            rows = {row["name"]: row for row in _plain(self.lua, stages)}
             for early, tail in zip(normal[::2], normal[1::2]):
-                rows = {row["name"]: row for row in after}
                 self.assertEqual(early, rows[early["name"]])
                 retained = rows[tail["name"]]
                 self.assertFalse(retained["enabled"])
                 self.assertEqual(tail["effects"], retained["effects"])
                 self.assertEqual(tail["unit"], retained["unit"])
+
+    def test_shared_science_selection_can_retire_white_before_gate_admission(self):
+        raw = self.raw_fixture()
+        raw["technology"]["space-science-pack"]["enabled"] = False
+        stages = self.rows(raw=raw)
+        active = self.active_mods()
+        active["space-is-fake"] = "1.0.78"
+        self.lua.eval('function(rows, raw, active) require("research.science").apply_family('
+                      'rows, nil, {raw=raw, options={}, mods=active, target=require("platform.target")}) end')(
+                          stages, raw, active)
+        self.catalogue["check_science"](stages, raw)
+        for row in _plain(self.lua, stages):
+            self.assertNotIn("space-science-pack", row["prerequisites"])
+            self.assertNotIn("space-science-pack", [pair[0] for pair in row["unit"]["ingredients"]])
+            self.assertTrue(row.get("enabled", True), row["name"])
 
     def test_named_preflight_rejects_route_owner_and_stage_drift_without_scanning(self):
         poison = self.lua.eval('function(value) return setmetatable(value, {__pairs=function() error("global scan") end}) end')
