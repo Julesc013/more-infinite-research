@@ -212,6 +212,13 @@ The controlled Linux route starts from MIR 5.0.21044 with Factorio 2.1.24, Bob's
 - When changing between earlier BobTech and Bob-only selections, keep a copy with the original mods. Some older tin stages shared a name across different recipes. Remove MIR itself only after keeping a backup that still loads with MIR and the original providers.
 - A startup switch can cover several mod combinations. In the Research Library, choose **Research → Show → Not added** to see which materials your setup lacks. Other mods can change the recipes, their unlocks or who supplies the bonus. An unsafe route can pause research. After the route returns, check for parked work and queue it again if needed.
 
+### Board productivity with Bob and Angel
+
+- With the full Bob and Angel selection on Factorio 2.0 Space Age or 2.1 Base or Space Age, complete **Electronics** for the Wooden board and Basic circuit board upgrades. Unlock the **Advanced processing unit** for the Multi-layer circuit board and Advanced processing unit upgrades.
+- Each technology starts at level one and can continue through the recipe's useful productivity levels. The early boards start at 200 units per pack and give +2% per level with automation and logistic science. The advanced products start at 1,000 units per pack and give +5% per level with automation, logistic, chemical and production science.
+- Each family has a startup switch and controls for the effect, base cost, linear increment, growth, research time and maximum level. A maximum of zero removes the player limit.
+- Another mod can change a recipe, its unlock or its productivity owner. Check **Research → Show → Not added** in the Research Library for withheld offers in the full selection. Keep an untouched save before changing mods or ceiling settings.
+
 ### Productivity providers and preferences
 
 - On Factorio 2.0.77, a 0.01% recipe-productivity reward in an unmodded Base research family can still resolve to zero. The minimum for multi-stage material research above applies only to those material families.
