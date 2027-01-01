@@ -18,13 +18,29 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Current release and next work
 
-**Current decision.** [5.0.66](progress.md#published-5066-maintenance-release) remains the public stable and current upgrade origin. The [reviewed work](progress.md#research-review-on-1-january-2027) predates the expanded electronics request. Keep `dev` on maintenance through 5.0.67 and the [wider catalogue handoff](implementation/mir5-completion-plan.md#catalogue-coverage-before-minor-integration). Keep [#3313](https://github.com/Julesc013/more-infinite-research/pull/3313) separate. Preserve all current build groups through 5.1.
+**Start with [5.0.67](#turn-1-for-5067).** [5.0.66](progress.md#published-5066-maintenance-release) is the public stable at this decision. The [tested metal packages](progress.md#research-review-on-1-january-2027) predate the four electronics. They cannot satisfy the new scope. Follow with [5.0.68](#turn-2-for-5068), then [5.1.0](#turn-3-for-510) once the [maintenance exit](roadmap.md#remainder-of-50x) is verified. Keep [#3313](https://github.com/Julesc013/more-infinite-research/pull/3313) separate until then.
 
 Use the [release cadence](development.md#daily-release-cadence), one coordinator, one active native assignment and at most one pending. At the 18:00 Australia/Sydney checkpoint (and the named next decision), record the open gate, owner, smallest decisive action and its verified outcome. A separately qualified patch can ship while independent maintenance or extension work continues.
 
 ### Post-stable work queue
 
-Planning and scope review come first. Before resuming execution reconcile the current refs, [two-machine custody](development.md#two-machine-start-and-recovery), accepted jobs, evidence and latest stable source. Choose one bounded assignment with an owner and an opposing example. The earlier candidate has no stable verdict. The rows below are separate assignments. Ship 5.0.67 once the named products, supported blockers and release gates pass. Take additional restorations in that patch when already qualified. Keep the wider work on 5.0 until complete.
+Use one implementation turn per release objective. A turn can contain several bounded PRs and qualification batches. On entry follow [start and resume](development.md#resuming-a-release-objective), including live refs, job ownership, protected inputs, already published objects and the latest stable. On exit leave a verified delivery or the specific failed or missing observation, retained evidence and next safe action in [progress](progress.md). Resume an incomplete objective before advancing. Do not merge a future line or start the next release just because a session ended.
+
+#### Turn 1 for 5.0.67
+
+Complete the [six-product repair](implementation/mir51-research-audit.md#5067-execution-order) on `dev`. First preserve the native-owner enabled-field refusal through the real caller and run Wooden board against Multi-layer circuit board in the first available governed factory. Reconcile [#3341](https://github.com/Julesc013/more-infinite-research/pull/3341) independently. Use both results before fixing names or economics. Keep earned work, correct supported blockers, qualify and deliver this ordinary patch. Stop after its readback and pass the remaining cases to the next turn.
+
+#### Turn 2 for 5.0.68
+
+Start from verified 5.0.67 delivery and a fresh inventory. Run the [catalogue and switch programme](implementation/mir51-research-audit.md#5068-catalogue-and-switch-work) on `dev`. Prove Gunmetal and Invar first, keep Copper-tungsten as a control and investigate fluid returns early. Recheck the six products, restore every safe promised material and resolve the other ineffective controls. Deliver the qualified patch. Apply the additional [final-minor obligations](../spec/migrations.md#release-tier-upgrade-matrix) to the exact intended final 5.0 release. If scope remains, report the next bounded 5.0 repair and keep the minor separate.
+
+#### Turn 3 for 5.1.0
+
+Require [verified final 5.0 coverage and delivery](implementation/mir5-completion-plan.md#handoff-test-for-51) first. Reconcile the maintenance work into the minor with its original history, demonstrate a genuine paid minor upgrade, then bring the reviewed integration to `dev`. Complete the [ordered work packages](implementation/mir5-completion-plan.md#integration-order) and [first stable criteria](implementation/mir5-completion-plan.md#first-stable-51-decision). Plan for private checkpoints and stable 5.1.0. Preserve existing editions and API consumers.
+
+#### Parallel review and release obligations
+
+Use the following comparisons in the applicable turn. Additional safe restorations may enter 5.0.67 when already qualified. Escalate a supported crash, investment loss or false reward before freezing any affected patch.
 
 | Release boundary | Next assignment | Smallest decisive comparison |
 | --- | --- | --- |
@@ -45,6 +61,8 @@ Planning and scope review come first. Before resuming execution reconcile the cu
 <a id="5060-weapon-speed-hotfix"></a>
 
 ### 5.0.60 shared native continuation repair
+
+Historical inputs for the current owner checks follow. The [release record](progress.md#published-5060-final-planned-stable) identifies the delivered scope.
 
 The [implementation decision](implementation/mir5060-maintenance.md#implementation-decision) owns the 5.0.60 work. Reuse the [native Factorio+ 2.9.5 reproduction](../tests/profiles/factorio-plus-295-base-f210-2126.json), [four-engine archive evidence](progress.md#factorio-plus-startup-reproduction-on-5059) and [all-six boundary probe](../tests/probe_native_continuation_boundaries.py). Resolve the full relevant finite/infinite namespace once and use the same observed identity in construction and ownership admission. The [family construction policies](implementation/mir5060-maintenance.md#family-specific-construction) and [qualification and handoff](implementation/mir5060-maintenance.md#publication-and-handoff) define evidence and the release boundary.
 
@@ -153,6 +171,8 @@ Do these as separate reviewed units. One implementation owner, one independent r
 
 ## Next independent improvements
 
+These entries preserve earlier assignments, inputs and outstanding obligations. Use the [active queue](#post-stable-work-queue) for sequencing, live resource ownership and current releases. Reconcile old checkboxes against dated results before scheduling work.
+
 - [x] **WP-02/06 — Preserve every retained queue level across worker and prepared-credit mutation.** [The exact shared correction](https://github.com/Julesc013/more-infinite-research/pull/3094) removes the redundant head-only decision and applies the same planned-level comparison to retained follower occurrences. [Published 5.0.45 qualification](progress.md#revised-5045-queue-and-upgrade-qualification) includes three old host false successes rejected by the corrected host tests, 385 selected Linux controls, both modern public and provider resumes, ordinary repeated recipe payment and both full recent/legacy Base rolling matrices. The prior synthetic mutation is not a demonstrated native player incident; retain this scope and bind evidence to the stable freeze under WP-15.
 - [x] **WP-06/07 — Require known observations before new optional F200 competing-productivity retirement.** The [source and host correction](https://github.com/Julesc013/more-infinite-research/pull/3075) adds complete-observation admission and existing-right restoration. The [native controlled current-save lifecycle](progress.md#actual-untouched-provider-resumption-and-f200-retirement) on 2.0.77 passed ordinary basic-plate lab payment, known untouched retirement, preserved queued and parked rows, the foreign pre-disabled sentinel, preference-off restoration and six cold loads. The malformed-observation cases remain host-only. The separate direct MIR4 upgrade with simultaneous preference change refused before retirement; keep that historical worker-admission result open under WP-03 rather than relabeling it. Black Glass retains its separately verified unchanged-preference and lab-paid seed bodies in the original [custody record](progress.md#preservation-contract-checks-from-the-december-5-audit).
 - [x] **WP-12/13 — Complete the managed package output ownership and interrupted closeout unit.** The [measured Aero allocation](progress.md#december-5-audit-and-aero-output-custody) refused a preview before writes. The merged [package CLI change](https://github.com/Julesc013/more-infinite-research/pull/3076) connects the existing guard to actual ZIP and record writes. The [new single-owner and real partial-write controls](https://github.com/Julesc013/more-infinite-research/pull/3090) retire the nested wrapper (no lock bypass) and cover in-write cooperative ZIP/record interruption; 31 selected local methods and all required Linux checks passed; the change is merged. The [forced-controller-death correction #3107](https://github.com/Julesc013/more-infinite-research/pull/3107) reproduced actual overlapping partial ZIP writes, then qualified the durable sole-writer lease, live refusal, terminal/reviewed stopped-tree recovery and complete allocation readback; all six required checks passed and it merged. Retain the separately scoped host-wide quota and arbitrary-writer controls as open, rather than inferring these from managed package ownership. The [shared save ZIP integrity extraction](https://github.com/Julesc013/more-infinite-research/pull/3087) now replaces two duplicated implementations; 48 selected controls passed, including an old false admission, exact basename and member CRC checks. No player source changed. The [6 December closeout](progress.md#december-5-audit-and-aero-output-custody) retired fourteen verified clean worktrees and recovered 1.44 GB of measured C available space; primary build admission still refuses incomplete accounting. Do not claim machine-wide quota enforcement or arbitrary orphan-writer recovery.
@@ -183,6 +203,8 @@ Do these as separate reviewed units. One implementation owner, one independent r
 - [ ] **WP-14 — Tighten touched documentation and atlas generation.** Link current truth once, label old worklists historical and keep exact evidence locators. Verify the atlas's displayed/downloaded revision before claiming live refresh.
 
 ## Stable preparation and continuing work
+
+The machine assignments and candidate comparisons below describe earlier preparation. Use the [two-machine procedure](development.md#two-machine-start-and-recovery) for current work.
 
 Required save-safety and compatibility fixes, carried parity, affected Library/client behavior, valid performance measurements and one coherent release freeze gate stable. Broader API additions, tooling consolidation and unrelated module moves can continue in compatible 5.x work. Use the [completion plan](implementation/mir5-completion-plan.md) to select each structural slice by the write authority or player behavior it improves.
 

@@ -80,6 +80,22 @@ These numbers assume map multiplier one and sufficient headroom. Zinc also uses 
 
 For a missing level, trace the same identity from the setting through selection, the native row and the live team before debugging the screen. The [research audit](implementation/mir51-research-audit.md) records examples where these answers differ. [Public API 1.0](../spec/api.md) supports a smaller fixed-count subset. The internal material path does not currently use a public infinite-family method.
 
+### Where an ordinary product decision belongs
+
+This is the proposed path for the [circuit repair](implementation/mir51-research-audit.md#5067-execution-order) and [5.1 consolidation](implementation/mir5-completion-plan.md#integration-order). The present gap is visible before publication. Four declarations and their settings can produce correctly shaped research while rewarding the wrong process. Giving those same rows the casting validator rejects legitimate crafting triggers. Share the decision about ordinary benefits and leave special requirements with their actual consumers.
+
+| Step | Owner to inspect first | Result and boundary |
+| --- | --- | --- |
+| Define | [Settings](../source/research/settings.lua), [catalogue](../source/research/catalogue.lua), [provider declarations](../source/compatibility/modern_catalogue.lua) | Family key and aliases, defaults, effect kind and typed product. Keep only cheap selection facts in settings. Exact producers, unlocks and edition pack vectors belong to the active binding. |
+| Observe | [Product targets](../source/compatibility/product_targets.lua), [continuations](../source/compatibility/native_continuations.lua) | Read the named process, positive output, ignored quantities, actual unlock, occupant, full effects and competing recipients. Preserve original spellings, including padded foreign IDs, separately from numerical intervals. |
+| Decide | [Research construction](../source/research/modern.lua), [science](../source/research/science.lua), [data-final](../source/data-final-fixes.lua) | Check final science, one lab, prerequisites and headroom before selecting winners. Resolve availability for each promised contribution. Occupancy reserves a name. Only a verified usable effect counts as coverage. Editing a provider requires independent authority. |
+| Construct | [Cost](../source/research/cost.lua), [stage terms](../source/research/material_stages.lua), [Generator](../source/research/generator.lua) | Use one uniform range by default or explicit ordered stages with predecessor, pack quantities and pricing rule. Preflight detached local rows and permitted edits before any MIR writes. Publish the admitted batch once. Later mods can still change the result. |
+| Verify | [Lifecycle](../source/runtime/lifecycle.lua), [availability](../source/presentation/availability.lua), [runtime catalogue](../source/runtime/catalogue.lua) | Compare final identity, origin, interval and effects with the admitted result. Combine them with current force observations for owned limits, Library and supported queries. Keep a past investment separate from the current provider and from authority to change either. |
+
+For example, one proposed Basic circuit board binding names an item, `bob-basic-circuit-board`, its ordinary same-named recipe, one eligible output, unlock `electronics`, an early electronics policy and a repeatable range from one. The policy supplies the seven defaults and actual pack vector. No per-item recovery function belongs in this data. The native technology, settings and Library use their own lifecycle inputs. They share identities and policy without assuming that Lua tables survive between phases.
+
+If there is no useful offer, report the first relevant fact for this process, its supplier, the attempted stage and what could change it. A hidden holder may preserve work without supplying current output. A stale assertion about another provider must never suppress a good alternative or authorize a duplicate. Reject malformed required definitions and unsafe writes. Isolate an optional missing contribution only where old rights and unrelated work remain safe.
+
 ## 4. Missing, disabled and historical are different
 
 Diagram 03 intentionally does **not** say "disabled → delete technology".

@@ -14,6 +14,58 @@ source_of_truth_for:
 
 # MIR 5 release progress
 
+## Engineering reset evidence
+
+**1 January 2027 · planning handoff.** The [current queue](todo.md#post-stable-work-queue) and [roadmap](roadmap.md#milestones) separate three release objectives. The next implementation starts with [5.0.67](implementation/mir51-research-audit.md#5067-execution-order). Public stable at intake was [5.0.66](#published-5066-maintenance-release). The [earlier comparison](#research-review-on-1-january-2027) is missing all four circuit products. There is no new native verdict, release, minor integration or confirmation from the original player in this planning change.
+
+The supplied engineering reset compared `main` at `1f54b829`, `dev` at `83c96c60`, [#3341](https://github.com/Julesc013/more-infinite-research/pull/3341) at `20757c4ec` and [#3313](https://github.com/Julesc013/more-infinite-research/pull/3313) at `5b34dff6`. Its planning snapshot was [03fffd6c](https://github.com/Julesc013/more-infinite-research/commit/03fffd6c51417f69eaa966b475e0e0aea5c6fc50). At intake the shared merge base was `c4eb4228` with seven maintenance and 37 minor commits on their own sides. Recalculate before integration. For the supplied `MIR-Evidence-2027-01-01.zip` (SHA-256 `fb60160db1558a3ef1eecca93fa0ab9157ab5b1e078220f82d8a89f553e3c6f6`), all 38 listed hashes verified. All twelve HTML datasets matched their tables. The 4,625 candidate paths, blob IDs and sizes matched Git. The assessment and raw archive are private review material. The [research audit](implementation/mir51-research-audit.md) gives portable tests for the findings.
+
+The following are **reported Lua 5.4 host experiments**. The archive integrity checks do not reproduce the hosts, qualify a mod combination or replace the pinned controls.
+
+| Input | Observation | Consequence to verify |
+| --- | --- | --- |
+| Seven minimal synthetic selections at four revisions | Compared settings (6,216 rows per revision) and resolved families (861) had identical respective digests. Catalogue nominations were 355 on .66, 361 on dev and #3341, 350 on the minor. | A nomination can reserve a hidden holder. Replay the actual offers and production after handoff even if every setting matches. |
+| Five Space Age owners, eight variants each, custom base 1,895 | Omitted enabled returned five plans. Explicit true refused all five. Hidden owners returned plans. The observer compared only the unit reference and formula on preflight. | [Check the configured caller](implementation/mir51-research-audit.md#owner-and-coverage-checks), full no-write behaviour and actual installed owners. |
+| Ten isolated research-speed endpoint cases | Disabled, hidden, zero, duplicate and blank-formula variants returned alongside the positive case. Negative, missing unit, wrong predecessor and wrong kind were refused. | Check reservation separately from usefulness through control import, native award, Library and API. Synthetic rows may be invalid before runtime. |
+| Eight minor price calls | A stage beginning at 4 accepted maximum 0 or 4 and refused 2 or 3. Starting at 8 refused 7. | [Resolve the family first](implementation/research-costs.md#resolve-the-family-before-the-stage). This is an integration risk in draft code. |
+
+### Coverage baseline for the next two patches
+
+This is the two-profile starting inventory for `20757c4ec` from the earlier combined **2.1.23 host replays**. The archive’s `handoff.tsv` listed every pair as pending. An offer means a matching observed row. A gap means no matching usable offer was identified in that comparison. Neither column gives release acceptance. Both full profiles require positive .67 evidence for the two metals and the four additional products. Control cases and the other 18 materials belong in the [5.0.68 comparison](implementation/mir51-research-audit.md#5068-catalogue-and-switch-work), including any delivered sooner.
+
+| Product | Full Base | Full Space Age | First distinction to preserve |
+| --- | --- | --- | --- |
+| BA-01 Aluminium | Gap | Gap | Cast versus rolled plate |
+| BA-02 Gold | Gap | Gap | Plate versus gilded wire |
+| BA-03 Lead | Gap | Gap | Both producers and roll recovery |
+| BA-04 Nickel | Gap | Gap | Chemical science gate |
+| BA-05 Platinum | Gap | Gap | Angel product and locale fallback |
+| BA-06 Silver | Gap | Gap | Disabled variant and return |
+| BA-07 Tin | Offer | Offer | Old casting versus direct and narrow histories |
+| BA-08 Titanium | Gap | Gap | Both unlocks and late science |
+| BA-09 Copper-tungsten | Offer | Gap | Base and Extended Angels control versus Space Age |
+| BA-10 Zinc | Offer | Offer | Two-pack to three-pack transition |
+| BA-11 Bronze | Gap | Gap | Alloy reward and recovered splitter inputs |
+| BA-12 Brass | Gap | Gap | Former direct plate claim |
+| BA-13 Gunmetal | Gap | Gap | Casing return and direct versus casting claim |
+| BA-14 Invar | Gap | Gap | Independent reuse of the alloy operation |
+| BA-15 Cobalt steel | Gap | Gap | Distinct from ordinary steel |
+| BA-16 Nitinol | Gap | Gap | Real reachable machine and paying lab |
+| Glycerol | Gap | Gap | Additional fuel oil from an alternate route |
+| Hydrochloric acid | Gap | Gap | Direct and sodium-sulfate paths |
+| Hydrofluoric acid | Gap | Gap | Actual acid gain and returns |
+| Nitric acid | Gap | Gap | Coproducts and effective yield |
+| Wooden board | Absent | Absent | Trigger, ordinary output and recovery |
+| Basic circuit board | Absent | Absent | Wood and cable inputs |
+| Multi-layer circuit board | Absent | Absent | Advanced unlock and module-permission control |
+| Advanced processing unit | Absent | Absent | Same spelling for unlock and item |
+
+There are 35 material gaps (17 Base and 18 Space Age) across 18 distinct materials, five observed offers and eight absent electronics cases. Keep the 48 observations separate from the synthetic selectors above. Narrow BobTech Tin, 2.0.77 Space Age electronics, isolated providers, controls outside technology generation and [other switches](implementation/mir51-research-audit.md#switches-beyond-the-four-products) need their own records.
+
+The earlier **temporary circuit declarations** added four uniform ranges per projected selection. The separate 2.0.77 Space Age experiment, with its own science mapping, adds four constructed products and 28 one-field host checks to the two 2.1 cases below. Across all three that gives 84 expected field responses. Each of five independent mutations left 12 provisional rows active, or 60 counterexamples. These changed test inputs never entered a player package. Native cap enforcement and factory output remain open.
+
+For each new result append a dated observation here or link its exact retained evidence. Key by release, engine, mod and setting selection, family or control, process and force. Identify source, package, observer and input hashes, prior owner and terms, real unlock and award, exact IDs and intervals, settings, payments, ordered work, measured outputs, reloads, [outcome](implementation/mir5-completion-plan.md#which-results-can-close-a-release), explanation and remaining action. Keep this starting comparison unchanged. Reference the existing request IDs and evidence instead of maintaining another status list.
+
 ## Research review on 1 January 2027
 
 **Planning pause.** [5.0.66](#published-5066-maintenance-release) remained the latest public release at this review. [#3340](https://github.com/Julesc013/more-infinite-research/pull/3340) reached `dev` at `83c96c606b312dd796a73c7a26fb29ba0776cfdd`. [#3341](https://github.com/Julesc013/more-infinite-research/pull/3341) at `20757c4ecde8312aee3e303eb2d9ec4bc7b13573` retained player tree `f194926e69384525e60a91122ca39a8ba9df8790`. The reviewed packages predate the expanded [catalogue decision](implementation/mir5-completion-plan.md#catalogue-coverage-before-minor-integration). They have no stable verdict, canonical 5.0.67 tag or release. [#3313](https://github.com/Julesc013/more-infinite-research/pull/3313) remained separate at `5b34dff6b79ac1289de362bd233b7322e694595e`.
