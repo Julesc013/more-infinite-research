@@ -102,11 +102,21 @@ end
 -- Bob Electronics uses the same seven settings and resolver as ordinary
 -- productivity research. The selected declaration owns both prices and names.
 if active_mods.bobelectronics then
-  for _, definition in ipairs(require("compatibility.bob_electronics_productivity")
-      .definitions(active_mods, require("platform.target"))) do
+  local definitions, offered = require("compatibility.bob_electronics_productivity")
+    .definitions(active_mods, require("platform.target"))
+  local fields = normal_fields
+  if #definitions > 0 and not offered then
+    fields = {}
+    for index, normal in ipairs(normal_fields) do
+      local hidden = {hidden = true}
+      for key, value in pairs(normal) do hidden[key] = value end
+      fields[index] = hidden
+    end
+  end
+  for _, definition in ipairs(definitions) do
     streams[#streams + 1] = {
       key = definition.family, technology_locale = definition.localised_name,
-      order_prefix = definition.setting_order, fields = normal_fields, defaults = definition.tuning,
+      order_prefix = definition.setting_order, fields = fields, defaults = definition.tuning,
     }
   end
 end

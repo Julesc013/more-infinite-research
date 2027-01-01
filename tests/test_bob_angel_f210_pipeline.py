@@ -621,13 +621,20 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                             self.assertFalse(row["effects"])
                             self.assertEqual(baseline[affected]["unit"], row["unit"])
 
-    def test_other_bob_selections_do_not_claim_the_combined_board_offers(self):
-        selected = self.narrow_bobtech_mods()
-        lua = self.stage("space_age", mods=selected)
-        self.assertTrue(OFFER_IDS.isdisjoint(_plain(lua.globals().emitted)))
-        self.assertFalse(any(name.startswith("ips-enable-research_bob_") and
-                             f"recipe-prod-{name.removeprefix('ips-enable-')}-1" in OFFER_IDS
-                             for name in _plain(lua.globals().settings_rows)))
+    def test_partial_bobtech_retains_board_terms_and_hides_new_offers(self):
+        previous = _plain(self.stage("space_age").globals().emitted)
+        lua = self.stage("space_age", mods=self.narrow_bobtech_mods())
+        technologies = _plain(lua.globals().emitted)
+        settings = _plain(lua.globals().settings_rows)
+        checklist = {f"ips-enable-{family}" for family in PRODUCTS}
+        self.assertEqual({True}, {settings[name]["hidden"] for name in checklist})
+        for id in OFFER_IDS:
+            with self.subTest(id=id):
+                self.assertFalse(technologies[id]["enabled"])
+                self.assertTrue(technologies[id]["hidden"])
+                self.assertFalse(technologies[id]["effects"])
+                self.assertEqual("infinite", technologies[id]["max_level"])
+                self.assertEqual(previous[id]["unit"], technologies[id]["unit"])
 
     def test_board_caps_require_the_final_creator_recipe_unlock_and_exact_effect(self):
         family = "research_bob_basic_circuit_board"
@@ -639,40 +646,104 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           local family, name = "research_bob_basic_circuit_board", "bob-basic-circuit-board"
           local id = "recipe-prod-" .. family .. "-1"
           local source, recipient = assert(emitted[id]), assert(data.raw.recipe[name])
+          local owner = {name="electronics", valid=true, enabled=true, hidden=false,
+            research_trigger={type="craft-item", item={name="copper-plate"}, count=10},
+            effects={{type="unlock-recipe", recipe=name}}}
           local prototype = {valid=true, name=id, enabled=true, hidden=false, level=1,
-            max_level=4294967295, effects=source.effects, prerequisites={electronics={}}}
-          local protection = {valid=true, maximum_productivity=recipient.maximum_productivity,
+            max_level=4294967295, effects=source.effects, prerequisites={electronics=owner}}
+          local protection = {valid=true, hidden=false, maximum_productivity=recipient.maximum_productivity,
             ingredients=recipient.ingredients, products=recipient.results}
-          local creator, failed = "more-infinite-research", false
+          local creator, editors, fault = "more-infinite-research", {}, false
           script = {active_mods=mods}
-          prototypes = {technology={[id]=prototype}, recipe={[name]=protection}, get_history=function()
-            if failed then error("failed final technology observation") end
-            return {created=creator}
+          local technologies = {[id]=prototype, electronics=owner}
+          prototypes = {technology=technologies, recipe={[name]=protection}, get_history=function()
+            if fault then error("failed final technology observation") end
+            return {created=creator, changed=editors}
           end}
-          local force = {index=1, technologies={[id]={valid=true, name=id, prototype=prototype,
-            level=1, enabled=true}}}
-          local function check(limit)
+
+          local function reload()
             package.loaded["runtime.catalogue"], package.loaded["runtime.lifecycle"] = nil, nil
-            local catalogue = require("runtime.catalogue")
-            assert(require("runtime.lifecycle").cap_limits(force)[id] == limit)
-            assert(catalogue.electronics_withheld(family) == (limit == nil))
+            return require("runtime.lifecycle"), require("runtime.catalogue")
+          end
+          local function paid_force()
+            local board = {valid=true, name=id, prototype=prototype, level=3, enabled=true, saved_progress=0,
+              visible_when_disabled=false}
+            local follower = {valid=true, name="unrelated-follower", level=2, enabled=true, saved_progress=.19}
+            local queue = {board, follower, board}
+            local force = {index=1, valid=true, technologies={[id]=board, [follower.name]=follower},
+              current_research=board, research_progress=.37}
+            setmetatable(force, {
+              __index=function(_, key) if key == "research_queue" then return queue end end,
+              __newindex=function(object, key, value)
+                assert(key == "research_queue")
+                queue = value
+                object.current_research = value[1]
+                object.research_progress = value[1] and value[1].saved_progress or 0
+                if value[1] then value[1].saved_progress = 0 end
+              end,
+            })
+            game, storage = {forces={force}}, {}
+            return force, board, follower
+          end
+
+          local function check(case, expected, restore)
+            local force, board, follower = paid_force()
+            local lifecycle, catalogue = reload()
+            local may_pay = expected == "available"
+            assert(lifecycle.cap_limits(force)[id] == (may_pay and 8 or nil), case .. " incorrect limit")
+            assert(catalogue.electronics_withheld(family) == not may_pay, case .. " wrong availability")
             local availability = require("presentation.availability")
-            local available = availability.rows(mods, require("platform.target"), force,
-              "basic circuit board", {}, nil, catalogue.electronics_withheld)
-            assert(#available == (limit == nil and 1 or 0))
-            if limit == nil then
-              assert(available[1].status == "withheld")
-              assert(available[1].localised_name[4][1] == "item-name." .. name)
+            local row = availability.rows(mods, require("platform.target"), force,
+              "basic circuit board", {}, nil, catalogue.electronics_withheld)[1]
+            if not may_pay then
+              assert(row and row.status == "withheld" and row.localised_name[4][1] == "item-name." .. name)
+            else
+              assert(row == nil)
+            end
+
+            lifecycle.on_init()
+            local owned = storage.mir_caps and storage.mir_caps.owned_disabled[1]
+            if expected == "parked" then
+              assert(not board.enabled and board.level == 3 and board.saved_progress == .37, case .. " lost investment")
+              assert(#force.research_queue == 1 and force.current_research == follower
+                and force.research_progress == .19, case .. " disturbed queue follower")
+              assert(owned and owned[id] and owned[id].disabled, case .. " missing restoration right")
+              restore()
+              lifecycle = reload()
+              lifecycle.on_configuration_changed({})
+              assert(board.enabled and board.level == 3 and board.saved_progress == .37, case .. " failed to reopen")
+              assert(#force.research_queue == 1 and force.current_research == follower
+                and force.research_progress == .19, case .. " changed follower after reopening")
+              owned = storage.mir_caps and storage.mir_caps.owned_disabled[1]
+              assert(not owned or not owned[id], case .. " retained a spent restoration right")
+            else
+              assert(board.enabled and board.level == 3 and board.saved_progress == 0
+                and force.current_research == board and force.research_progress == .37
+                and #force.research_queue == 3 and follower.saved_progress == .19, case .. " touched preserved work")
+              assert(not owned or not owned[id], case .. " acquired an unauthorized restoration right")
             end
           end
-          check(8)
-          creator = "preexisting-owner"; check(nil); creator = "more-infinite-research"
-          failed = true; check(nil); failed = false
-          protection.maximum_productivity = 0; check(nil); protection.maximum_productivity = .5
-          protection.products = {{type="item", name="copper-plate", amount=1}}; check(nil)
-          protection.products = recipient.results
-          prototype.prerequisites = {}; check(nil); prototype.prerequisites = {electronics={}}
-          prototype.effects = {{type="change-recipe-productivity", recipe=name, change=.08}}; check(nil)
+
+          check("ordinary", "available")
+          protection.maximum_productivity = 0
+          check("zero ceiling", "parked", function() protection.maximum_productivity = .5 end)
+          protection.products = {{type="item", name="copper-plate", amount=1}}
+          check("late product", "parked", function() protection.products = recipient.results end)
+          owner.effects = {}
+          check("late unlock", "parked", function() owner.effects = {{type="unlock-recipe", recipe=name}} end)
+          local competitor = "late-other-board-research"
+          technologies[competitor] = {name=competitor, effects={{type="change-recipe-productivity", recipe=name, change=.1}}}
+          check("late competitor", "parked", function() technologies[competitor] = nil end)
+
+          protection.maximum_productivity = 0
+          creator = "preexisting-owner"; check("foreign creator", "unmanaged"); creator = "more-infinite-research"
+          editors = {"late-other-mod"}; check("edited payment contract", "unmanaged"); editors = {}
+          editors = nil; check("unknown editor history", "unmanaged"); editors = {}
+          fault = true; check("failed history", "unmanaged"); fault = false
+          prototype.max_level = 7; check("changed interval", "unmanaged"); prototype.max_level = 4294967295
+          prototype.prerequisites = {}; check("changed prerequisite", "unmanaged"); prototype.prerequisites = {electronics=owner}
+          prototype.effects = {{type="change-recipe-productivity", recipe=name, change=.08}}
+          check("changed effect", "unmanaged")
         """)
 
     def test_combined_science_productivity_keeps_the_full_upstream_lab_family_and_native_progression(self):

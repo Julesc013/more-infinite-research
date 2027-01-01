@@ -24,7 +24,7 @@ local continuation_admissions
 local native_route_creators = {}
 local native_continuation_withheld = {}
 local manufacturing_definitions = {}
-local electronics_rows, electronics_unavailable = {}, {}
+local electronics_rows, electronics_dormant, electronics_unavailable = {}, {}, {}
 local casting_admission
 local admission_facts = {}
 if modern_target then
@@ -65,20 +65,27 @@ if modern_target then
   if active and active.bobelectronics then
     local electronics = require("compatibility.bob_electronics_productivity")
     local definitions = electronics.definitions(active, target)
-    local streams = #definitions > 0 and require("runtime.configuration").streams
-    for _, definition in ipairs(definitions) do
-      local technology = live_technologies and live_technologies[definition.id]
-      local recipe = prototypes and prototypes.recipe and prototypes.recipe[definition.recipe]
-      local ok, admitted = pcall(electronics.admitted, definition, technology, recipe,
-        prototypes and prototypes.get_history, streams[definition.family])
-      if ok and admitted then
-        local row = catalogue.generated_definition_row(definition)
-        row.legacy_history_excluded = true
-        row.material_stage_max_level = 4294967295
-        row.productivity_ceiling, row.productivity_recipes = 3, {definition.recipe}
-        electronics_rows[#electronics_rows + 1] = row
-      else
-        electronics_unavailable[definition.family] = true
+    if #definitions > 0 then
+      local admission = electronics.runtime_admission(definitions, live_technologies, prototypes and prototypes.recipe,
+        prototypes and prototypes.get_history, require("runtime.configuration").streams, log)
+      for _, definition in ipairs(definitions) do
+        local status = admission[definition.id]
+        if status then
+          local row = catalogue.generated_definition_row(definition)
+          row.legacy_history_excluded = true
+          row.retain_unavailable_cap_right = true
+          if status == "dormant" then
+            row.cancel_queued_when_unavailable = true
+            row.productivity_recipe_unavailable = true
+            electronics_dormant[#electronics_dormant + 1] = row
+          else
+            row.material_stage_max_level = 4294967295
+            row.productivity_ceiling, row.productivity_recipes = 3, {definition.recipe}
+            row.productivity_recipe_unavailable = status == "unavailable"
+            electronics_rows[#electronics_rows + 1] = row
+          end
+        end
+        if definition.available and status ~= "available" then electronics_unavailable[definition.family] = true end
       end
     end
   end
@@ -360,6 +367,9 @@ function M.declared(for_caps)
     end
   end
   for _, row in ipairs(electronics_rows) do rows[#rows + 1] = row end
+  if for_caps then
+    for _, row in ipairs(electronics_dormant) do rows[#rows + 1] = row end
+  end
   for _, definition in ipairs(manufacturing_definitions) do
     rows[#rows + 1] = catalogue.generated_definition_row(definition)
   end

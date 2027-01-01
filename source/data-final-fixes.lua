@@ -43,6 +43,15 @@ local ordinary_profile = type(mods) == "table" and mods.Krastorio2 == nil
 local modern_catalogue = require("compatibility.modern_catalogue")
 local modern, modern_selection, native_owner_patches, withheld_native_owners
 local electronics, electronics_definitions, electronics_refusals
+if type(mods) == "table" and mods.bobelectronics and prerequisite_target.recipe_productivity then
+  electronics = require("compatibility.bob_electronics_productivity")
+  local offered
+  electronics_definitions, offered = electronics.definitions(mods, prerequisite_target)
+  if #electronics_definitions > 0 then
+    electronics_refusals = electronics.preflight(electronics_definitions, offered, data.raw,
+      science, science_context, modern_catalogue)
+  end
+end
 if ordinary_profile or modern_catalogue.is_k2_base(mods) or modern_catalogue.is_k2so(mods) then
   modern = require("research.modern")
   local admitted_continuations = {}
@@ -52,16 +61,8 @@ if ordinary_profile or modern_catalogue.is_k2_base(mods) or modern_catalogue.is_
     end
     admitted_continuations[definition] = modern.continuation(definition, values, decline)
   end, values)
-  if mods.bobelectronics then
-    electronics = require("compatibility.bob_electronics_productivity")
-    electronics_definitions = electronics.definitions(mods, prerequisite_target)
-    if #electronics_definitions > 0 then
-      electronics_refusals = electronics.preflight(electronics_definitions, data.raw, science, science_context, modern_catalogue)
-      for _, definition in ipairs(electronics_definitions) do
-        modern_selection.definitions[#modern_selection.definitions + 1] = definition
-        modern_selection.exact_product_target_families[definition.family] = true
-      end
-    end
+  for _, definition in ipairs(electronics_definitions or {}) do
+    modern_selection.exact_product_target_families[definition.family] = true
   end
   if modern_selection.bob_native_continuations then
     require("compatibility.bob_native_continuations").preflight(data.raw)
@@ -101,6 +102,15 @@ if ordinary_profile or modern_catalogue.is_k2_base(mods) or modern_catalogue.is_
   local generated = modern.technologies(modern_selection, values, admitted_continuations)
   modern.apply_weapon_speed_overlap(modern_selection, generated, values)
   for index = 1, #generated do technologies[#technologies + 1] = generated[index] end
+end
+
+-- Keep earlier board identities when Bob Electronics is still selected.
+-- The normal Generator remains responsible for all emitted technologies.
+if electronics_refusals then
+  local constructor = modern or require("research.modern")
+  for _, definition in ipairs(electronics_definitions) do
+    technologies[#technologies + 1] = constructor.technology(definition, values)
+  end
 end
 
 -- The two scripted streams have no base fallback. Require both their exact
