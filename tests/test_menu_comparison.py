@@ -133,10 +133,15 @@ function Read-MIRMenuImage {
   $lines=switch($state){
     'main-menu' {@('main menu','single player','multiplayer','settings')}
     'settings-menu' {@('graphics','controls','interface','sounds')}
+    'split-interface' {@('Settings','Graphics','Controls','I nte rface','Other','Mod settings','Back')}
+    'missing-interface' {@('Graphics','Controls','Mod settings')}
+    'wrong-interface' {@('Graphics','Controls','I nte rface s','Mod settings')}
+    'punctuated-interface' {@('Graphics','Controls','I.nte rface','Mod settings')}
+    'notice-with-split-interface' {@('Graphics','Controls','I nte rface','Mod settings','Notice')}
     'blocked' {@('error')}
     default {@('unrecognized')}
   }
-  [pscustomobject]@{lines=@($lines|ForEach-Object {[pscustomobject]@{normalized=$_}})}
+  [pscustomobject]@{lines=@($lines|ForEach-Object {[pscustomobject]@{text=$_;normalized=(ConvertTo-MIRMenuText $_)}})}
 }
 function Send-MIROwnedMenuSettingsAction {
   param($Process,$ExpectedStartUtc,$Capture,$Observation,$Diagnostics)
@@ -445,10 +450,24 @@ foreach($scenario in @('process','missing','mismatch','selection','valid','file-
         self.assertEqual(observation['capture_attempts'], 72)
         self.assertEqual(trace['attempts'][-1]['ordinal'], 64)
         self.assertEqual(observation['status'], 'owned-menu-settings-response-observed')
-        for states in (['blocked'], ['main-menu', 'main-menu', 'blocked']):
+        for states in (['blocked'], ['main-menu', 'main-menu', 'blocked'],
+                       ['main-menu', 'notice-with-split-interface']):
             refused = invoke_observer_attempts(states)
             self.assertNotEqual(refused.returncode, 0)
             self.assertIn('[mir-menu-blocked-or-loading-after-initialisation]', refused.stderr)
+
+    def test_settings_response_joins_only_whitespace_in_the_interface_label(self):
+        states = ['main-menu', 'missing-interface', 'wrong-interface', 'punctuated-interface', 'split-interface']
+        completed = invoke_observer_attempts(states)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        result = json.loads(completed.stdout)
+        observation = result['observation']
+        self.assertEqual([row['state'] for row in observation['observer_attempt_diagnostics']['attempts']],
+                         ['main-menu', 'unrecognized', 'unrecognized', 'unrecognized', 'settings-menu'])
+        self.assertEqual(result['actions'], 1)
+        self.assertLess(observation['action']['posted_qpc'], observation['response']['capture']['capture_started_qpc'])
+        self.assertEqual(observation['response']['ocr']['lines'][3],
+                         {'text': 'I nte rface', 'normalized': 'interface'})
 
     def test_occlusion_reports_only_process_relation_and_rejects_every_other_root(self):
         command = r'''
