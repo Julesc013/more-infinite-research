@@ -24,6 +24,7 @@ local continuation_admissions
 local native_route_creators = {}
 local native_continuation_withheld = {}
 local manufacturing_definitions = {}
+local electronics_rows, electronics_unavailable = {}, {}
 local casting_admission
 local admission_facts = {}
 if modern_target then
@@ -60,6 +61,26 @@ if modern_target then
     casting_admission = require("compatibility.bob_angel_casting").runtime_admission(live_technologies,
       prototypes and prototypes.get_history, require("runtime.configuration").streams, prototypes and prototypes.recipe,
       holder_only)
+  end
+  if active and active.bobelectronics then
+    local electronics = require("compatibility.bob_electronics_productivity")
+    local definitions = electronics.definitions(active, target)
+    local streams = #definitions > 0 and require("runtime.configuration").streams
+    for _, definition in ipairs(definitions) do
+      local technology = live_technologies and live_technologies[definition.id]
+      local recipe = prototypes and prototypes.recipe and prototypes.recipe[definition.recipe]
+      local ok, admitted = pcall(electronics.admitted, definition, technology, recipe,
+        prototypes and prototypes.get_history, streams[definition.family])
+      if ok and admitted then
+        local row = catalogue.generated_definition_row(definition)
+        row.legacy_history_excluded = true
+        row.material_stage_max_level = 4294967295
+        row.productivity_ceiling, row.productivity_recipes = 3, {definition.recipe}
+        electronics_rows[#electronics_rows + 1] = row
+      else
+        electronics_unavailable[definition.family] = true
+      end
+    end
   end
   if live_technologies ~= nil then
     foreign_technology_prototypes = {}
@@ -310,6 +331,10 @@ function M.casting_withheld(id)
   return inactive_plate_ids[id] == true or casting_admission ~= nil and casting_admission[id] == "unavailable"
 end
 
+function M.electronics_withheld(family)
+  return electronics_unavailable[family] == true
+end
+
 function M.declared(for_caps)
   local rows = catalogue.declared(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
     admission_facts.worker_default_split, continuation_admissions)
@@ -334,6 +359,7 @@ function M.declared(for_caps)
       rows[#rows + 1] = row
     end
   end
+  for _, row in ipairs(electronics_rows) do rows[#rows + 1] = row end
   for _, definition in ipairs(manufacturing_definitions) do
     rows[#rows + 1] = catalogue.generated_definition_row(definition)
   end

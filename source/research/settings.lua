@@ -99,6 +99,18 @@ for _, historical_stream in ipairs(historical.streams) do
   end
 end
 
+-- Bob Electronics uses the same seven settings and resolver as ordinary
+-- productivity research. The selected declaration owns both prices and names.
+if active_mods.bobelectronics then
+  for _, definition in ipairs(require("compatibility.bob_electronics_productivity")
+      .definitions(active_mods, require("platform.target"))) do
+    streams[#streams + 1] = {
+      key = definition.family, technology_locale = definition.localised_name,
+      order_prefix = definition.setting_order, fields = normal_fields, defaults = definition.tuning,
+    }
+  end
+end
+
 -- Stable MIR4 continuation IDs retain their own prefix, zero sentinels and
 -- localized setting grammar. Settings do not need a Space Age mapping body:
 -- their defaults are target-invariant, so this requests only the base rows.
