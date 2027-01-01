@@ -42,6 +42,7 @@ local ordinary_profile = type(mods) == "table" and mods.Krastorio2 == nil
   and mods["Krastorio2-spaced-out"] == nil
 local modern_catalogue = require("compatibility.modern_catalogue")
 local modern, modern_selection, native_owner_patches, withheld_native_owners
+local electronics, electronics_definitions, electronics_refusals
 if ordinary_profile or modern_catalogue.is_k2_base(mods) or modern_catalogue.is_k2so(mods) then
   modern = require("research.modern")
   local admitted_continuations = {}
@@ -51,6 +52,17 @@ if ordinary_profile or modern_catalogue.is_k2_base(mods) or modern_catalogue.is_
     end
     admitted_continuations[definition] = modern.continuation(definition, values, decline)
   end, values)
+  if mods.bobelectronics then
+    electronics = require("compatibility.bob_electronics_productivity")
+    electronics_definitions = electronics.definitions(mods, prerequisite_target)
+    if #electronics_definitions > 0 then
+      electronics_refusals = electronics.preflight(electronics_definitions, data.raw, science, science_context, modern_catalogue)
+      for _, definition in ipairs(electronics_definitions) do
+        modern_selection.definitions[#modern_selection.definitions + 1] = definition
+        modern_selection.exact_product_target_families[definition.family] = true
+      end
+    end
+  end
   if modern_selection.bob_native_continuations then
     require("compatibility.bob_native_continuations").preflight(data.raw)
   end
@@ -479,6 +491,9 @@ if modern_selection and modern_selection.q114_preparation then
 elseif recipe_preparation and require("platform.target").id == "f200"
     and require("research.worker_storage_checkpoint").legacy_recipe_profile(mods) then
   require("research.native_credit_contracts").append_prepared_work(technologies, recipe_preparation.data.quotes)
+end
+if electronics_refusals then
+  electronics.finalize(electronics_definitions, electronics_refusals, technologies, data.raw, values.streams, log)
 end
 generator.install(technologies, data)
 if modern then

@@ -2184,7 +2184,8 @@ local function update_availability_content(content, player, view, context)
   if not valid(content) then return end
   local active_mods = script and script.active_mods or {}
   local effective_streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
-  local rows = availability.rows(active_mods, target, player.force, nil, effective_streams, catalogue.casting_withheld)
+  local rows = availability.rows(active_mods, target, player.force, nil, effective_streams,
+    catalogue.casting_withheld, catalogue.electronics_withheld)
   local query = library_model.normalize(model_view(view), context).search
   local translations
   if query ~= "" and #rows > 0 then
@@ -2205,7 +2206,7 @@ local function update_availability_content(content, player, view, context)
   for index, row in ipairs(rows) do
     labels[index] = {type = "label", name = PREFIX .. "availability_" .. index,
       caption = {"mir-browser.availability-entry",
-        availability.localised_name(row.family),
+        row.localised_name or availability.localised_name(row.family),
         {"mir-browser.availability-" .. row.reason}}}
   end
   if #labels == 0 and not search_pending then
@@ -2254,7 +2255,8 @@ local function report_options(player, view)
   if view.report_omissions then
     local active_mods = script and script.active_mods or mods or {}
     local streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
-    rows = availability.rows(active_mods, target, player.force, nil, streams, catalogue.casting_withheld)
+    rows = availability.rows(active_mods, target, player.force, nil, streams,
+      catalogue.casting_withheld, catalogue.electronics_withheld)
   end
   return {report_settings = view.report_settings, report_omissions = view.report_omissions, availability_rows = rows}
 end

@@ -313,7 +313,7 @@ end
 -- Returns detached descriptors for the Library's third visibility mode.  The
 -- fields intentionally have no technology id: these are terminal explanations
 -- for non-admitted families, not synthetic research identities.
-function M.rows(active_mods, target, force, query, effective_streams, casting_withheld)
+function M.rows(active_mods, target, force, query, effective_streams, casting_withheld, electronics_withheld)
   local rows = {}
   if not supports_recipe_productivity(target) then return rows end
   if not has_space_age(active_mods) then
@@ -351,6 +351,17 @@ function M.rows(active_mods, target, force, query, effective_streams, casting_wi
     end
   elseif is_f210_bob_core(active_mods, target) then
     append_withheld(rows, F210_BOB_CORE_WITHHELD, force, effective_streams)
+  end
+  if electronics_withheld and active_mods and active_mods.bobelectronics then
+    local definitions = require("compatibility.bob_electronics_productivity").definitions(active_mods, target)
+    for _, definition in ipairs(definitions) do
+      local row = withheld_material(definition.family, "not-available-in-bob-angel-profile")
+      row.localised_name = definition.localised_name
+      if electronics_withheld(definition.family) and not is_explicitly_disabled(row, effective_streams) then
+        row.status = "withheld"
+        rows[#rows + 1] = row
+      end
+    end
   end
   return M.filter(rows, query)
 end

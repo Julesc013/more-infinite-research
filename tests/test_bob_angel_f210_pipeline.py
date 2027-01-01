@@ -14,6 +14,7 @@ import math
 from pathlib import Path
 import sys
 import unittest
+from bob_electronics_oracle import OFFER_IDS, PRODUCTS, check_default_offers, check_default_settings
 
 from lua_table_values import to_lua as _lua_value
 
@@ -494,6 +495,185 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         self.assertNotIn("recipe-prod-research_material_copper_tungsten-1", space_rows)
         for rows in (base_rows, space_rows):
             self.assertNotIn("recipe-prod-research_material_aluminium-1", rows)
+
+    def test_four_new_bob_electronics_offers_and_settings_leave_other_rewards_untouched(self):
+        for case in ("base", "space_age"):
+            with self.subTest(case=case):
+                lua = self.stage(case)
+                technologies = _plain(lua.globals().emitted)
+                check_default_offers(self, technologies)
+                check_default_settings(self, _plain(lua.globals().settings_rows))
+                upstream = self.context["cases"][case]["raw"]
+                published = self._expected(case)
+                for recipe, owner, *_ in PRODUCTS.values():
+                    self.assertEqual(upstream["recipe"][recipe], _plain(lua.globals().data.raw.recipe[recipe]))
+                    self.assertEqual(upstream["technology"][owner], _plain(lua.globals().data.raw.technology[owner]))
+                for family in ("electronic_circuit", "advanced_circuit", "processing_unit"):
+                    name = f"recipe-prod-research_{family}-1"
+                    if name in published:
+                        self.assertEqual(_contract(published[name]), _contract(technologies[name]))
+                self.assertEqual(1, lua.globals().technology_publications)
+
+    def test_each_board_setting_uses_the_ordinary_infinite_offer_path(self):
+        untouched = _plain(self.stage("space_age").globals().emitted)
+        for family, (recipe, _owner, *_) in PRODUCTS.items():
+            with self.subTest(family=family):
+                options = {
+                    "ips-enable-": False, "ips-cost-base-": 253, "ips-cost-linear-increment-": 7,
+                    "ips-cost-growth-": 1.25, "ips-max-level-": 8, "ips-research-time-": 19,
+                    "ips-effect-per-level-": 2.345,
+                }
+                options = {prefix + family: value for prefix, value in options.items()}
+                lua = self.stage("space_age", options)
+                technologies = _plain(lua.globals().emitted)
+                id = f"recipe-prod-{family}-1"
+                row = technologies[id]
+                self.assertFalse(row["enabled"])
+                self.assertFalse(row.get("hidden", False))
+                self.assertEqual("infinite", row["max_level"])
+                self.assertEqual("(253+7*(L-1))*1.25^(L-1)", row["unit"]["count_formula"])
+                self.assertEqual(19, row["unit"]["time"])
+                self.assertEqual([{"type": "change-recipe-productivity", "recipe": recipe, "change": .0235}],
+                                 row["effects"])
+                self.assertEqual("8", row["localised_description"][-1])
+                self.assertEqual({key: value for key, value in untouched.items() if key != id},
+                                 {key: value for key, value in technologies.items() if key != id})
+
+    def test_only_the_proved_board_route_receives_the_award(self):
+        baseline = _plain(self.stage("space_age").globals().emitted)
+        for family, (name, owner, *_) in PRODUCTS.items():
+            id = f"recipe-prod-{family}-1"
+            for change in ("output", "type", "amount", "chance", "hidden", "input", "missing-item",
+                           "unlock", "owner", "cap", "competitor", "collision", "alternate", "recycler-only"):
+                with self.subTest(product=name, change=change):
+                    raw = deepcopy(self.context["cases"]["space_age"]["raw"])
+                    recipe = raw["recipe"][name]
+                    foreign = None
+                    if change == "output":
+                        recipe["results"][0]["name"] = "copper-plate"
+                    elif change == "type":
+                        recipe["results"][0]["type"] = "fluid"
+                    elif change == "amount":
+                        recipe["results"][0]["amount"] = 2
+                    elif change == "chance":
+                        recipe["results"][0]["independent_probability"] = 0
+                    elif change == "hidden":
+                        recipe["hidden"] = True
+                    elif change == "input":
+                        recipe["ingredients"][0]["amount"] *= 2
+                    elif change == "missing-item":
+                        del raw["item"][name]
+                    elif change == "unlock":
+                        tech = raw["technology"][owner]
+                        tech["effects"] = [effect for effect in tech["effects"] if effect.get("recipe") != name]
+                    elif change == "owner":
+                        tech = raw["technology"][owner]
+                        if owner == "electronics":
+                            tech["research_trigger"]["count"] = 0
+                        else:
+                            tech["unit"]["time"] = 0
+                    elif change == "cap":
+                        recipe["maximum_productivity"] = 0
+                    elif change in ("competitor", "collision"):
+                        foreign = id if change == "collision" else "fixture-foreign-board-efficiency"
+                        raw["technology"][foreign] = {
+                            "type": "technology", "name": foreign, "hidden": True,
+                            "max_level": "infinite", "effects": [
+                                {"type": "change-recipe-productivity", "recipe": name, "change": .1},
+                            ],
+                        }
+                    else:
+                        replacement = deepcopy(recipe)
+                        replacement["name"] = "fixture-alternate-" + name
+                        raw["recipe"][replacement["name"]] = replacement
+                        if change == "recycler-only":
+                            recipe["category"] = "recycling"
+                            recipe["categories"] = ["recycling"]
+                            replacement["hidden"] = True
+                    lua = self.stage("space_age", raw=raw)
+                    self.assertEqual(1, lua.globals().technology_publications)
+                    actual = _plain(lua.globals().emitted)
+                    expected_changes = {id}
+                    if change == "owner":
+                        expected_changes = {f"recipe-prod-{other}-1" for other, terms in PRODUCTS.items()
+                                            if terms[1] == owner}
+                    elif change == "output" and name != "bob-multi-layer-circuit-board":
+                        copper = "recipe-prod-research_copper-1"
+                        expected_copper = deepcopy(baseline[copper])
+                        expected_copper["effects"].append(
+                            {"type": "change-recipe-productivity", "recipe": name, "change": .1})
+                        self.assertEqual(expected_copper, actual[copper])
+                        expected_changes.add(copper)
+                    changed = {key for key in baseline.keys() | actual.keys()
+                               if baseline.get(key) != actual.get(key)}
+                    self.assertEqual(expected_changes if change != "alternate" else set(), changed)
+                    if foreign:
+                        self.assertEqual(raw["technology"][foreign], _plain(lua.globals().data.raw.technology[foreign]))
+                    if change == "collision":
+                        self.assertNotIn(id, actual)
+                    elif change == "alternate":
+                        self.assertEqual(baseline[id], actual[id])
+                    else:
+                        for affected in expected_changes & OFFER_IDS:
+                            row = actual[affected]
+                            self.assertFalse(row["enabled"])
+                            self.assertTrue(row["hidden"])
+                            self.assertFalse(row["effects"])
+                            self.assertEqual(baseline[affected]["unit"], row["unit"])
+
+    def test_other_bob_selections_do_not_claim_the_combined_board_offers(self):
+        selected = self.narrow_bobtech_mods()
+        lua = self.stage("space_age", mods=selected)
+        self.assertTrue(OFFER_IDS.isdisjoint(_plain(lua.globals().emitted)))
+        self.assertFalse(any(name.startswith("ips-enable-research_bob_") and
+                             f"recipe-prod-{name.removeprefix('ips-enable-')}-1" in OFFER_IDS
+                             for name in _plain(lua.globals().settings_rows)))
+
+    def test_board_caps_require_the_final_creator_recipe_unlock_and_exact_effect(self):
+        family = "research_bob_basic_circuit_board"
+        self.stage("space_age", {
+            f"ips-effect-per-level-{family}": 7,
+            f"ips-max-level-{family}": 0,
+            "mir-prototype-productivity-cap": "percent-50",
+        }).execute(r"""
+          local family, name = "research_bob_basic_circuit_board", "bob-basic-circuit-board"
+          local id = "recipe-prod-" .. family .. "-1"
+          local source, recipient = assert(emitted[id]), assert(data.raw.recipe[name])
+          local prototype = {valid=true, name=id, enabled=true, hidden=false, level=1,
+            max_level=4294967295, effects=source.effects, prerequisites={electronics={}}}
+          local protection = {valid=true, maximum_productivity=recipient.maximum_productivity,
+            ingredients=recipient.ingredients, products=recipient.results}
+          local creator, failed = "more-infinite-research", false
+          script = {active_mods=mods}
+          prototypes = {technology={[id]=prototype}, recipe={[name]=protection}, get_history=function()
+            if failed then error("failed final technology observation") end
+            return {created=creator}
+          end}
+          local force = {index=1, technologies={[id]={valid=true, name=id, prototype=prototype,
+            level=1, enabled=true}}}
+          local function check(limit)
+            package.loaded["runtime.catalogue"], package.loaded["runtime.lifecycle"] = nil, nil
+            local catalogue = require("runtime.catalogue")
+            assert(require("runtime.lifecycle").cap_limits(force)[id] == limit)
+            assert(catalogue.electronics_withheld(family) == (limit == nil))
+            local availability = require("presentation.availability")
+            local available = availability.rows(mods, require("platform.target"), force,
+              "basic circuit board", {}, nil, catalogue.electronics_withheld)
+            assert(#available == (limit == nil and 1 or 0))
+            if limit == nil then
+              assert(available[1].status == "withheld")
+              assert(available[1].localised_name[4][1] == "item-name." .. name)
+            end
+          end
+          check(8)
+          creator = "preexisting-owner"; check(nil); creator = "more-infinite-research"
+          failed = true; check(nil); failed = false
+          protection.maximum_productivity = 0; check(nil); protection.maximum_productivity = .5
+          protection.products = {{type="item", name="copper-plate", amount=1}}; check(nil)
+          protection.products = recipient.results
+          prototype.prerequisites = {}; check(nil); prototype.prerequisites = {electronics={}}
+          prototype.effects = {{type="change-recipe-productivity", recipe=name, change=.08}}; check(nil)
+        """)
 
     def test_combined_science_productivity_keeps_the_full_upstream_lab_family_and_native_progression(self):
         for case in ("base", "space_age"):
