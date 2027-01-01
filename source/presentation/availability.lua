@@ -7,7 +7,6 @@ local M = {}
 local bob_core_selection = require("compatibility.bob_core_selection")
 local bob_angel_profile = require("compatibility.bob_angel_profile")
 local bob_angel_f210_profile = require("compatibility.bob_angel_f210_profile")
-local bob_electronics = require("compatibility.bob_electronics_productivity")
 
 local SPACE_AGE = "space-age"
 local NATIVE_RESEARCH_PRODUCTIVITY = "research-productivity"
@@ -188,10 +187,13 @@ local function normalized(value)
   return value:lower():gsub("[-_]", " ")
 end
 
-function M.localised_name(family)
+function M.localised_name(family, observed)
+  for _, row in ipairs(observed or {}) do
+    if row.family == family then return row.localised_name end
+  end
   local fluid = BOB_ANGEL_FLUID_NAMES[family]
   if fluid then return {"", {"description.productivity-bonus"}, ": ", {"fluid-name." .. fluid}} end
-  return bob_electronics.localised_name(family) or {"technology-name.more-infinite-research." .. family}
+  return {"technology-name.more-infinite-research." .. family}
 end
 
 local function matches(row, needle)
@@ -314,7 +316,7 @@ end
 -- Returns detached descriptors for the Library's third visibility mode.  The
 -- fields intentionally have no technology id: these are terminal explanations
 -- for non-admitted families, not synthetic research identities.
-function M.rows(active_mods, target, force, query, effective_streams, casting_withheld, electronics_withheld)
+function M.rows(active_mods, target, force, query, effective_streams, casting_withheld, observed_electronics)
   local rows = {}
   if not supports_recipe_productivity(target) then return rows end
   if not has_space_age(active_mods) then
@@ -353,15 +355,8 @@ function M.rows(active_mods, target, force, query, effective_streams, casting_wi
   elseif is_f210_bob_core(active_mods, target) then
     append_withheld(rows, F210_BOB_CORE_WITHHELD, force, effective_streams)
   end
-  if electronics_withheld and active_mods and active_mods.bobelectronics then
-    local definitions = bob_electronics.definitions(active_mods, target)
-    for _, definition in ipairs(definitions) do
-      local row = withheld_material(definition.family, "not-available-in-bob-angel-profile")
-      if electronics_withheld(definition.family) and not is_explicitly_disabled(row, effective_streams) then
-        row.status = "withheld"
-        rows[#rows + 1] = row
-      end
-    end
+  for _, row in ipairs(observed_electronics or {}) do
+    if not is_explicitly_disabled(row, effective_streams) then rows[#rows + 1] = copy(row) end
   end
   return M.filter(rows, query)
 end
