@@ -565,6 +565,87 @@ class LibraryTests(unittest.TestCase):
             and player.force.research_progress == progress and gear.level == 3 and gear.enabled == false)
         ''')
 
+    def test_selection_uses_the_displayed_research_identity_before_native_refresh(self):
+        self.lua.execute(r'''
+          package.preload["presentation.library_model"] = nil
+          package.loaded["presentation.library_model"] = nil
+          boot_native_events()
+          local force = player.force
+          local rows = {}
+          for index, letter in ipairs({"a","b","c"}) do
+            local name = "rendered-research-" .. letter
+            local tech = {name=name, valid=true, level=1, enabled=true,
+              prototype={max_level=3}, prerequisites={}, force=force}
+            force.technologies[name], rows[index] = tech, tech
+          end
+          force.research_queue, force.current_research = {rows[1], rows[2], rows[3]}, rows[1]
+          local root = open_routed({family="external", status=4, sort="name-asc"})
+          local list = research_content(root).mir_library_list_pane.mir_library_results
+          assert(#list.items == 3 and list.items[2][2] == "[img=technology/" .. rows[2].name .. "] ",
+            "expected displayed row 2 to be B, got " .. #list.items .. " items and " .. tostring(list.items[2] and list.items[2][2]))
+          native_handlers.events[7]({force=force})
+          local native_queue = {rows[2], rows[3]}
+          force.research_queue, force.current_research = native_queue, rows[2]
+          list.selected_index = 2
+          library.on_gui_selection_state_changed({player_index=1, element=list})
+          assert(storage.mir_library.players[1].selected == rows[2].name,
+            "selection moved to a different row when the queued filter shifted")
+          assert(list.selected_index == 1, "clicked row did not move to its live position")
+          local open = research_content(root).mir_library_list_pane.mir_library_actions.mir_library_open_native
+          library.on_gui_click({player_index=1, element=open})
+          assert(player.opened_technology == rows[2] and force.research_queue == native_queue
+            and force.current_research == rows[2] and force.research_progress == .5)
+        ''')
+
+    def test_queue_selection_uses_the_displayed_identity_and_rejects_stale_rows(self):
+        self.lua.execute(r'''
+          package.preload["presentation.library_model"] = nil
+          package.loaded["presentation.library_model"] = nil
+          boot()
+          local force = player.force
+          local root = library.open(player, {tab="queue",family="all"})
+          local function reopen(queue)
+            force.research_queue = queue
+            library.open(player, {tab="queue"})
+            return root.mir_library_tabs.mir_library_queue_content.mir_library_queue_list
+          end
+          local function click(list, index)
+            list.selected_index = index
+            library.on_gui_selection_state_changed({player_index=1,element=list})
+            return storage.mir_library.players[1]
+          end
+          local list = reopen({gear, foreign})
+          assert(list.items[2][3] == foreign.localised_name)
+          local reordered = {foreign, gear}
+          force.research_queue = reordered
+          package.loaded["runtime.library"] = nil
+          library = require("runtime.library")
+          library.on_load()
+          local view = click(list, 2)
+          assert(view.tab == "research" and view.selected == foreign.name,
+            "queued selection used a newer order than the displayed order after load")
+          assert(force.research_queue == reordered and force.current_research == gear
+            and force.research_progress == .5)
+
+          list = reopen({gear, foreign})
+          force.research_queue = {gear}
+          view = click(list, 2)
+          assert(view.tab == "queue" and view.selected == foreign.name, "removed row navigated elsewhere")
+
+          list = reopen({gear, foreign})
+          local other_force = {index=2, research_queue={gear, foreign}, current_research=gear,
+            technologies=force.technologies}
+          player.force = other_force
+          view = click(list, 1)
+          assert(view.tab == "queue" and view.selected == foreign.name, "stale force's list accepted a selection")
+
+          player.force = force
+          list = reopen({gear, foreign})
+          gear.valid = false
+          view = click(list, 1)
+          assert(view.tab == "queue" and view.selected == foreign.name, "invalid row accepted a selection")
+        ''')
+
     def test_queue_unavailable_message_is_added_to_a_retained_older_view(self):
         self.lua.execute(r'''
           boot()
