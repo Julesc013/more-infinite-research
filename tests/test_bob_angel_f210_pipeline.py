@@ -250,11 +250,17 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         lua.globals().captured_raw = _lua_value(lua, raw)
         lua.globals().active_mods = _lua_value(lua, mods)
         lua.globals().startup_values = _lua_value(lua, startup or {})
+        lua.globals().decode_profile_json = lambda body: _lua_value(lua, json.loads(body))
         lua.globals().refuse_pure_angel = refuse_pure_angel
         lua.globals().minimum_base = minimum_base
         lua.execute(r'''
           package.path=player_root.."/?.lua;"..player_root.."/?/init.lua"; package.cpath=""
           mods,script,helpers,log=active_mods,nil,{},function() end
+          if startup_values["mir-settings-profile-import"] and not helpers.json_to_table then
+            -- The public codec also accepts JSON. No compressed input is needed here.
+            local function unexpected() error("unexpected profile compression") end
+            helpers={json_to_table=decode_profile_json, encode_string=unexpected, decode_string=unexpected}
+          end
           data={raw=captured_raw}; settings_rows,emitted,technology_publications={},{},0
           function data:extend(rows)
             local published=false
@@ -1404,6 +1410,168 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 end
               end
             """)
+
+    def test_material_caps_follow_native_effect_precision_and_exact_ceilings(self):
+        # Real 2.1 lab runs include exact saturation and either side of
+        # the 6.245% boundary. Authored percentages and recipe ceilings
+        # are independent settings with different native representations.
+        for ceiling, percent, change, useful in (
+            (28, 7, .07, 4), (28.01, 7, .07, 5), (14, 2, .02, 7), (25, 6.25, .0625, 4),
+            (25, 6.2449, .0624, 5), (25, 6.245, .0625, 4), (25, 6.2451, .0625, 4),
+            # These two settings fall on opposite sides of a half step
+            # after the published percent-to-ratio conversion. Scaling the
+            # original percentage by 100 changes both earned awards.
+            (2.54, 1.265, .0127, 2), (2.54, .495, .0049, 6),
+            (300, 100001, 1000, 1), (300, 1000000, 1000, 1),
+        ):
+            with self.subTest(ceiling=ceiling, percent=percent):
+                profile = {"schema": 1, "settings": {"mir-prototype-productivity-cap": ceiling}}
+                lua = self.stage("base", {
+                    "mir-settings-profile-import": json.dumps(profile),
+                    "ips-effect-per-level-research_material_tin": percent,
+                    "ips-effect-per-level-research_material_zinc": percent,
+                    "ips-max-level-research_material_zinc": 2,
+                })
+                for metal, limit in (("tin", useful), ("zinc", min(2, useful))):
+                    name = f"recipe-prod-research_material_{metal}-casting"
+                    tail = lua.globals().emitted[name + "-4"]
+                    self.assertEqual(str(limit), _plain(tail.localised_description)[-1])
+                    self.assertEqual(ceiling / 100, lua.globals().data.raw.recipe[f"angels-plate-{metal}"].maximum_productivity)
+                    lua.globals().name, lua.globals().limit, lua.globals().native_change = name, limit, change
+                    lua.execute(r'''
+                      local early, late = name .. "-1", name .. "-4"
+                      local native, stages, recipes = {}, {}, {}
+                      for _, id in ipairs({early, late}) do
+                        local row = assert(emitted[id])
+                        local effects = {}
+                        for index, effect in ipairs(row.effects) do
+                          assert(math.abs(effect.change - native_change) < 1e-12)
+                          effects[index] = {type=effect.type, recipe=effect.recipe, change=native_change}
+                          recipes[effect.recipe] = {maximum_productivity=data.raw.recipe[effect.recipe].maximum_productivity}
+                        end
+                        native[id] = {name=id, valid=true, enabled=true, hidden=false, level=row.level, effects=effects,
+                          max_level=id == early and 3 or 4294967295, prerequisites={[early]={}}}
+                        stages[id] = {name=id, prototype=native[id], enabled=true, level=id == early and 3 or 5,
+                          researched=id == early, valid=true, saved_progress=.125}
+                      end
+                      script, storage = {active_mods=mods}, {}
+                      local force = {index=1, technologies=stages, research_queue={}}
+                      game = {forces={force}}
+                      prototypes = {technology=native, recipe=recipes, get_history=function()
+                        return {created="more-infinite-research"}
+                      end}
+                      local function control()
+                        package.loaded["runtime.catalogue"], package.loaded["runtime.lifecycle"] = nil, nil
+                        return require("runtime.lifecycle")
+                      end
+                      local lifecycle = control()
+                      local limits = lifecycle.cap_limits(force)
+                      assert(limits[early] == limit and limits[late] == limit)
+                      lifecycle.on_init()
+                      assert(stages[late].enabled == (limit >= 5) and stages[late].saved_progress == .125)
+                      -- An adjacent, genuinely different native effect must not inherit the cap right.
+                      native[late].effects[1].change = native_change + .0001
+                      assert(control().cap_limits(force)[late] == nil)
+                    ''')
+
+    def test_zero_recipe_ceiling_holds_only_current_mir_work(self):
+        profile = {"schema": 1, "settings": {"mir-prototype-productivity-cap": 0}}
+        lua = self.stage("base", {"mir-settings-profile-import": json.dumps(profile)})
+        lua.execute(r'''
+          local id = "recipe-prod-research_material_copper_tungsten-4"
+          local recipe = "bob-copper-tungsten-alloy"
+          assert(data.raw.recipe[recipe].maximum_productivity == 0)
+          local row = assert(emitted[id])
+          local prototype = {name=id, valid=true, hidden=false, enabled=true, level=4, max_level=4294967295,
+            effects=row.effects}
+          local creator = "more-infinite-research"
+          script = {active_mods=mods}
+          local function control(cap)
+            prototypes = {technology={[id]=prototype}, recipe={[recipe]={maximum_productivity=cap}},
+              get_history=function(kind, name)
+                if name == id and creator == "unreadable" then error("creation history unavailable") end
+                if name == id then return {created=creator} end
+              end}
+            package.loaded["runtime.catalogue"], package.loaded["runtime.lifecycle"] = nil, nil
+            return require("runtime.lifecycle")
+          end
+          local function force(index, enabled)
+            local tech = {name=id, valid=true, enabled=enabled, prototype=prototype, level=6,
+              saved_progress=.125, visible_when_disabled=false}
+            return {index=index, technologies={[id]=tech}, research_queue={}}, tech
+          end
+          local player, paid = force(1, true)
+          local other, locked = force(2, false)
+          game, storage = {forces={player, other}}, {}
+          local original = prototype.effects[1].change
+          for _, opponent in ipairs({"foreign", "edited"}) do
+            creator = opponent == "foreign" and "other-mod" or "more-infinite-research"
+            prototype.effects[1].change = opponent == "edited" and original + .01 or original
+            control(0).on_init()
+            assert(paid.enabled and not locked.enabled and paid.saved_progress == .125)
+            assert(not storage.mir_caps or not storage.mir_caps.owned_disabled[1])
+          end
+          prototype.effects[1].change = original
+          local hold = control(0)
+          assert(hold.cap_limits(player)[id] == nil, "zero headroom cannot mean unlimited research")
+          hold.on_init()
+          local rights = storage.mir_caps.owned_disabled
+          assert(not paid.enabled and rights[1][id].disabled and not locked.enabled and not rights[2])
+          assert(paid.level == 6 and paid.saved_progress == .125)
+          for _, unavailable in ipairs({false, "unreadable"}) do
+            creator = unavailable or nil
+            control(3).on_configuration_changed({mod_changes={}})
+            assert(not paid.enabled and storage.mir_caps.owned_disabled[1][id].disabled)
+          end
+          creator = "more-infinite-research"
+          control(3).on_configuration_changed({mod_changes={}})
+          assert(paid.enabled and paid.level == 6 and paid.saved_progress == .125)
+          assert(not locked.enabled and locked.level == 6 and locked.saved_progress == .125)
+          for _, invalid in ipairs({false, "0", -1, 0/0, math.huge}) do
+            local lifecycle = control(invalid)
+            assert(not pcall(lifecycle.cap_limits, player), "invalid recipe cap gained spending authority")
+            assert(paid.enabled and paid.saved_progress == .125)
+          end
+          control(0).on_configuration_changed({mod_changes={}})
+          assert(not paid.enabled and storage.mir_caps.owned_disabled[1][id].disabled)
+          creator = "other-mod"
+          control(3).on_configuration_changed({mod_changes={}})
+          assert(not paid.enabled and paid.saved_progress == .125, "a foreign return inherited a cap right")
+
+          -- A force setter can immediately clear an active row. MIR must
+          -- park the investment before changing that flag, even if the
+          -- native queue setter does not move the progress automatically.
+          creator, storage = "more-infinite-research", {}
+          local active = {name=id, valid=true, prototype=prototype, level=6, saved_progress=0}
+          local next_up = {name="other", level=1, saved_progress=.21}
+          local later = {name="later", level=7, saved_progress=.31}
+          local queued, progress = {active, next_up, active, later, later}, .42
+          local enabled = true
+          setmetatable(active, {
+            __index=function(_, key) if key == "enabled" then return enabled end end,
+            __newindex=function(_, key, value)
+              assert(key == "enabled" and value == false)
+              if queued[1] == active then queued, progress = {}, 0 end
+              enabled = value
+            end,
+          })
+          local active_force = setmetatable({index=3, technologies={[id]=active, other=next_up, later=later}}, {
+            __index=function(_, key)
+              if key == "research_queue" then return queued end
+              if key == "current_research" then return queued[1] end
+              if key == "research_progress" then return progress end
+            end,
+            __newindex=function(_, key, value)
+              assert(key == "research_queue")
+              queued, progress = value, value[1] and value[1].saved_progress or 0
+            end,
+          })
+          game.forces = {active_force}
+          control(0).on_init()
+          assert(not enabled and active.saved_progress == .42 and active.level == 6)
+          assert(queued[1] == next_up and progress == .21 and queued[2] == later and queued[3] == later)
+          assert(#queued == 3 and later.saved_progress == .31)
+        ''')
 
     def test_casting_description_uses_the_actual_recipe_limit_and_explicit_cap(self):
         for case in ("base", "space_age"):

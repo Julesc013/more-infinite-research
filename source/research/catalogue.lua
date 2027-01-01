@@ -5,6 +5,7 @@ local modern_catalogue = require("compatibility.modern_catalogue")
 local target = require("platform.target")
 
 local M = {}
+local INFINITE_MAX_LEVEL = 4294967295
 local GEAR_ID = "recipe-prod-research_gears-1"
 local AGRICULTURE_ID = "recipe-prod-research_agricultural_growth_speed-1"
 local SPOILAGE_ID = "recipe-prod-research_spoilage_preservation-1"
@@ -158,6 +159,14 @@ local function material_rows(definitions, guarded_unavailability)
       local row = generated_row(stage.id, definition.key, stage.order,
         "description.productivity-bonus", definition.routes[1].recipe)
       row.progression = stage.first_level or 1
+      -- Use the authored native bound independently of the startup cap
+      -- or any later edits to the observed technology prototype.
+      local maximum = stage.max_level == "infinite" and INFINITE_MAX_LEVEL or stage.max_level
+      if type(maximum) ~= "number" or maximum < row.progression or maximum > INFINITE_MAX_LEVEL
+          or maximum % 1 ~= 0 then
+        error("MIR catalogue invalid material stage maximum: " .. stage.id, 3)
+      end
+      row.material_stage_max_level = maximum
       row.productivity_ceiling = definition.productivity_ceiling
       row.productivity_recipes = named_productivity_recipes(definition.routes)
       if guarded_unavailability or definition.guarded_unavailability then
