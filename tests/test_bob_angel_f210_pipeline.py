@@ -1882,6 +1882,23 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         self.assertEqual("infinite", row.max_level)
                         self.assertEqual(str(expected), _plain(row.localised_description)[-1])
 
+    def test_casting_description_omits_precision_dependent_limit(self):
+        for ceiling, maximum, expected in (
+            (8.001, 0, None), (8.006, 0, "5"), (8.001, 4, "4"),
+        ):
+            with self.subTest(ceiling=ceiling, maximum=maximum):
+                profile = {"schema": 1, "settings": {"mir-prototype-productivity-cap": ceiling}}
+                options = {"mir-settings-profile-import": json.dumps(profile)}
+                options.update({f"ips-max-level-research_material_{metal}": maximum for metal in ("tin", "zinc")})
+                lua = self.stage("base", options)
+                for metal in ("tin", "zinc"):
+                    tail = lua.globals().emitted[f"recipe-prod-research_material_{metal}-casting-4"]
+                    description = _plain(tail.localised_description)
+                    if expected is None:
+                        self.assertEqual(["technology-description.more-infinite-research.recipe_productivity"], description)
+                    else:
+                        self.assertEqual(expected, description[-1])
+
     def test_infinite_casting_requires_exact_tail_custody_and_consumes_settings(self):
         for case, narrow in (("base", False), ("space_age", False), ("space_age", True)):
             cases = [(0, 43, 3), (2, 2, 3), (10, 10, 3), (44, 43, 3), (0, 8, .5)]
