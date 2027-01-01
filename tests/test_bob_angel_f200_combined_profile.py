@@ -15,6 +15,7 @@ import json
 from pathlib import Path, PureWindowsPath
 import sys
 import unittest
+from bob_electronics_oracle import OFFER_IDS, check_default_offers, check_default_settings
 from catalogue_presentation import expected_drill_extraction_row, expected_setting_presentation
 from worker_storage_recovery_fixture import expected_private_worker_row, expected_provider_credit_row
 
@@ -194,10 +195,11 @@ class BobAngelF200CombinedProfileTests(unittest.TestCase):
         # Keep the former descriptor boundary as an explicit subset. New
         # identities must additionally match complete independent definitions.
         self.assertTrue(SEPARATE_CARRIER_IDS <= set(expected))
-        self.assertEqual(set(emitted), set(public) | set(expected))
+        self.assertEqual(set(emitted), set(public) | set(expected) | OFFER_IDS)
         self.assertEqual({name: emitted[name] for name in expected}, expected)
+        check_default_offers(self, emitted)
 
-    def data_final_stage(self, raw=None, mods=None, expect_failure=False, *, minimum_base="2.0.77"):
+    def data_final_stage(self, raw=None, mods=None, expect_failure=False, *, minimum_base="2.0.77", startup=None):
         raw = deepcopy(self.context["raw"] if raw is None else raw)
         mods = deepcopy(self.context["profile"]["selection"] if mods is None else mods)
         lua = LuaRuntime(unpack_returned_tuples=True)
@@ -205,6 +207,7 @@ class BobAngelF200CombinedProfileTests(unittest.TestCase):
         lua.globals().captured_raw = lua_value(lua, raw)
         lua.globals().active_mods = lua_value(lua, mods)
         lua.globals().minimum_base = minimum_base
+        lua.globals().startup_overrides = lua_value(lua, startup or {})
         lua.execute(r'''
           package.path=source_root.."/?.lua;"..source_root.."/?/init.lua"; package.cpath=""
           mods,script,helpers,log=active_mods,nil,{},function() end
@@ -227,6 +230,10 @@ class BobAngelF200CombinedProfileTests(unittest.TestCase):
           assert(loadfile(source_root.."/settings.lua"))()
           local declared={}
           for name,row in pairs(settings_rows) do declared[name]={value=row.default_value} end
+          for name,value in pairs(startup_overrides) do
+            assert(declared[name] ~= nil, "unknown setting " .. name)
+            declared[name].value = value
+          end
           settings={startup=declared}
           assert(loadfile(source_root.."/data.lua"))()
           emitted,technology_publications={},0
@@ -344,8 +351,12 @@ class BobAngelF200CombinedProfileTests(unittest.TestCase):
         self.assertIn("inserter-capacity-bonus-8", incomplete_continuations)
         self.assertIn("worker-robots-storage-4", incomplete_continuations)
 
-    def test_settings_keep_all_875_rows_with_only_declared_current_visibility_and_growth_differences(self):
+    def test_settings_keep_all_875_published_rows_and_add_only_the_board_settings(self):
         actual = self.settings_stage()
+        added = check_default_settings(self, {name: row for group in actual.values() for name, row in group.items()})
+        self.assertEqual(28, len(added))
+        actual = {kind: {name: row for name, row in group.items() if name not in added}
+                  for kind, group in actual.items()}
         sections = self.oracle["settings"]["sections"]
         expected = {}
         for setting_type, section in sections.items():
@@ -369,6 +380,45 @@ class BobAngelF200CombinedProfileTests(unittest.TestCase):
         self.assertEqual(sum(len(rows) for rows in actual.values()), 875)
         for setting_type, rows in expected.items():
             self.assertEqual(actual[setting_type], rows, setting_type)
+
+    def test_board_effect_setting_respects_f200_native_precision(self):
+        family = "research_bob_wooden_board"
+        for requested, authored in ((0.01, .01), (53.75, .5300000309944153), (1_000_000, 327.66)):
+            with self.subTest(requested=requested):
+                lua = self.data_final_stage(startup={f"ips-effect-per-level-{family}": requested})
+                row = plain(lua.globals().emitted[f"recipe-prod-{family}-1"])
+                self.assertEqual("infinite", row["max_level"])
+                self.assertEqual([{
+                    "type": "change-recipe-productivity", "recipe": "bob-wooden-board", "change": authored,
+                }], row["effects"])
+
+    def test_final_board_category_uses_the_f200_primary_and_additional_categories(self):
+        self.data_final_stage().execute(r"""
+          local electronics = require("compatibility.bob_electronics_productivity")
+          local target = require("platform.target")
+          local definitions = electronics.definitions(mods, target)
+          local family, name = "research_bob_wooden_board", "bob-wooden-board"
+          local id = "recipe-prod-" .. family .. "-1"
+          local owner = {name="electronics", valid=true, enabled=true, hidden=false,
+            research_trigger={type="craft-item", item={name="copper-plate"}, count=10},
+            effects={{type="unlock-recipe", recipe=name}}}
+          local published = {name=id, valid=true, enabled=true, hidden=false, level=1, max_level=4294967295,
+            prerequisites={electronics=owner},
+            effects={{type="change-recipe-productivity", recipe=name, change=.019999999552965164}}}
+          local recipe = {valid=true, hidden=false, maximum_productivity=3,
+            category="crafting", additional_categories={},
+            ingredients={{type="item", name="wood", amount=1}},
+            products={{type="item", name=name, amount=1, probability=1}}}
+          local function state()
+            return electronics.runtime_admission(definitions, {[id]=published, electronics=owner},
+              {[name]=recipe}, function() return {created="more-infinite-research", changed={}} end,
+              {[family]={enabled=true, effect_percent=2}})[id]
+          end
+          assert(state() == "available")
+          recipe.category = "recycling"; assert(state() == "unavailable"); recipe.category = "crafting"
+          recipe.additional_categories = {"recycling"}; assert(state() == "unavailable")
+          recipe.additional_categories = {[2]="recycling"}; assert(state() == "unobserved")
+        """)
 
     def test_delta_is_finite_and_preflight_refuses_changed_named_inputs(self):
         lua = self.lua()

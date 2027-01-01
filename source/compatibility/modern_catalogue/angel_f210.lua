@@ -33,11 +33,25 @@ local function same_ingredients(actual, expected)
   return true
 end
 
-local function result_has(recipe, product)
-  for _, row in ipairs(recipe.results or {}) do
-    if (row.type or "item") == product.type and row.name == product.name and row.amount == product.amount then return true end
+local function describe_flag(value)
+  if value == nil then return "unset" end
+  if type(value) == "boolean" then return tostring(value) end
+  return type(value)
+end
+
+local function result_problem(recipe, product)
+  local results = recipe.results
+  if results == nil then return "results missing" end
+  if type(results) ~= "table" then return "results expected table, observed " .. type(results) end
+  if results[1] == nil then return "results missing" end
+  for index, row in ipairs(results) do
+    if type(row) ~= "table" then
+      return "results entry " .. index .. " expected table, observed " .. type(row)
+    end
+    if (row.type or "item") == product.type and row.name == product.name and row.amount == product.amount then return end
   end
-  return false
+  local amount = product.amount == nil and "unset" or tostring(product.amount)
+  return "results do not include " .. product.type .. " " .. product.name .. " (amount " .. amount .. ")"
 end
 
 local SULFUR_ICONS = {
@@ -263,9 +277,23 @@ function M.preflight(raw, profile, fail)
   end
   for _, expected in ipairs(ROUTES) do
     local recipe = raw.recipe[expected.recipe]
-    if type(recipe) ~= "table" or recipe.enabled ~= false or recipe.allow_productivity ~= expected.allow_productivity
-      or not result_has(recipe, expected.product) then
-      return refuse(fail, expected.recipe .. " changed")
+    -- Factorio defaults omitted module permission to false.
+    local required_productivity = expected.allow_productivity or false
+    local problem
+    if recipe == nil then
+      problem = "recipe missing"
+    elseif type(recipe) ~= "table" then
+      problem = "recipe expected table, observed " .. type(recipe)
+    elseif recipe.enabled ~= false then
+      problem = "enabled expected false, observed " .. describe_flag(recipe.enabled)
+    elseif (recipe.allow_productivity or false) ~= required_productivity then
+      problem = "allow_productivity expected " .. describe_flag(required_productivity)
+        .. ", observed " .. describe_flag(recipe.allow_productivity)
+    else
+      problem = result_problem(recipe, expected.product)
+    end
+    if problem then
+      return refuse(fail, "profile=" .. profile .. " recipe=" .. expected.recipe .. ": " .. problem)
     end
   end
   for _, expected in ipairs(ALUMINIUM_OWNERS) do

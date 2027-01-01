@@ -120,9 +120,10 @@ for index = 1, #DECLARATIONS do
   end
   ORDERED_DECLARATIONS[#ORDERED_DECLARATIONS + 1] = row
   DECLARATION_BY_ID[row.id] = row
-  -- An authenticated casting holder can still have queued science when
-  -- all switches are off. Keep its existing event-driven cancellation path.
-  if (row.enabled and row.limit > 0) or declaration.casting_unavailable then CAPS_ACTIVE = true end
+  -- An authenticated dormant holder can still have queued science when
+  -- its offer is off. Keep the existing event-driven cancellation path.
+  if (row.enabled and row.limit > 0) or declaration.casting_unavailable
+      or declaration.productivity_recipe_unavailable then CAPS_ACTIVE = true end
   if row.ownership_kind == "nativeowner" then
     if type(values.configured) == "table" and values.configured.effect_percent == true then
       row.configured_effect_change = values.effect_percent / 100
@@ -185,6 +186,12 @@ local function useful_productivity_limit(row)
   if row.productivity_recipes == nil then return nil end
   local cached = PRODUCTIVITY_USEFUL_LIMITS[row.family]
   if cached ~= nil then return cached end
+  -- A scoped final observation can establish no benefit even when the
+  -- recipe still has a positive ceiling. Reuse the zero-headroom path.
+  if row.declaration.productivity_recipe_unavailable == true then
+    PRODUCTIVITY_USEFUL_LIMITS[row.family] = 0
+    return 0
+  end
   local definitions = prototypes and prototypes.recipe
   if definitions == nil then error("MIR caps missing Factorio 2.0 recipe prototypes", 2) end
   local highest = 0
@@ -609,9 +616,9 @@ end
 local function retained_authored_prototype_disablement(force, name, observed)
   local row = DECLARATION_BY_ID[name]
   if not row or row.ownership_kind ~= "authored_generated" then return false end
-  if row.declaration.authored_prototype_unobserved == true then return true end
-  -- An unobserved creator can preserve an existing record only. It never
+  -- An unobserved prototype can preserve an existing record only. It never
   -- authorizes a flag change, queue edit or import from a prior ledger.
+  if row.declaration.authored_prototype_unobserved == true then return true end
   if observed and observed.unobserved_material and observed.unobserved_material[name] then return true end
   return authored_generated_prototype_disabled(force, row, observed) ~= nil
 end

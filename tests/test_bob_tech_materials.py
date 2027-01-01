@@ -582,12 +582,17 @@ class BobTechMaterialTests(unittest.TestCase):
               continuations=function() return {{id="worker-robots-storage-4",defaults={
                 enabled=true,base_cost=200,effect_percent=1,growth_factor=1.5,
                 linear_increment=0,max_level=0,research_time=60}}} end,
-              select=function() return {bob_angel=false, bob_tech_materials=true, definitions={}, continuations={}} end}
+              select=function() return {bob_angel=false, bob_tech_materials=true, definitions={}, continuations={},
+                exact_product_target_families={}} end}
           end
           package.preload["research.modern"] = function()
             return {preflight_recipe_patches=function() end, preflight_native_owner_patches=function() return {} end,
               native_owner_product_targets=function() return {} end, preflight_collected_native_owner_targets=function() end,
               technologies=function() return {} end, apply_weapon_speed_overlap=function() end,
+              technology=function(definition)
+                return {type="technology", name=definition.id, level=1, max_level="infinite",
+                  prerequisites={definition.owner}}
+              end,
               continuation=function(definition, values)
                 assert(definition.id=="worker-robots-storage-4"
                   and values.streams["worker-robots-storage"].effect_percent==1)
@@ -634,7 +639,18 @@ class BobTechMaterialTests(unittest.TestCase):
         self.assertTrue(expected <= emitted)
         credit = next(row for row in installed if row["name"] == "mir-worker-storage-provider-credit-4")
         self.assertEqual(credit, expected_provider_credit_row())
-        self.assertEqual(emitted, expected | {
+        board_holders = {
+            "recipe-prod-research_bob_wooden_board-1",
+            "recipe-prod-research_bob_basic_circuit_board-1",
+            "recipe-prod-research_bob_multi_layer_circuit_board-1",
+            "recipe-prod-research_bob_advanced_processing_unit-1",
+        }
+        for row in installed:
+            if row["name"] in board_holders:
+                self.assertTrue(row["hidden"])
+                self.assertFalse(row["enabled"])
+                self.assertFalse(row["effects"])
+        self.assertEqual(emitted, expected | board_holders | {
             "fixture-gears", "mir-worker-storage-preservation-4", "mir-worker-storage-provider-credit-4",
         })
         self.assertNotIn("recipe-prod-research_material_tin-4", emitted)

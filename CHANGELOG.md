@@ -10,6 +10,10 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 ## [5.0.67] - 2027-01-01
 
+### Features
+
+- Add infinite productivity research for the Wooden board, Basic circuit board, Multi-layer circuit board and Advanced processing unit in supported Bob and Angel games on Factorio 2.0 and 2.1.
+
 ### Bugfixes
 
 - Continue tin and zinc plate productivity beyond level three in supported Bob and Angel games on Factorio 2.1.
@@ -18,6 +22,8 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 - On Factorio 2.0, give material research a positive whole-percent bonus and prevent rounding losses and startup errors.
 - Use Factorio 2.1's precision and maximum for material bonuses so fractional and very large values work.
 - Show the current research stage and its live price in the Research Library settings for multi-stage research.
+- Keep Research Library clicks on the technology shown when the queue or filter changes.
+- Accept explicitly enabled native owners and equivalent Angel oil recipe flags during startup.
 - Use the translated platinum research name when the upstream plate name is missing.
 
 ## [5.0.66] - 2026-12-31

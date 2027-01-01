@@ -187,7 +187,10 @@ local function normalized(value)
   return value:lower():gsub("[-_]", " ")
 end
 
-function M.localised_name(family)
+function M.localised_name(family, observed)
+  for _, row in ipairs(observed or {}) do
+    if row.family == family then return row.localised_name end
+  end
   local fluid = BOB_ANGEL_FLUID_NAMES[family]
   if fluid then return {"", {"description.productivity-bonus"}, ": ", {"fluid-name." .. fluid}} end
   return {"technology-name.more-infinite-research." .. family}
@@ -313,7 +316,7 @@ end
 -- Returns detached descriptors for the Library's third visibility mode.  The
 -- fields intentionally have no technology id: these are terminal explanations
 -- for non-admitted families, not synthetic research identities.
-function M.rows(active_mods, target, force, query, effective_streams, casting_withheld)
+function M.rows(active_mods, target, force, query, effective_streams, casting_withheld, observed_electronics)
   local rows = {}
   if not supports_recipe_productivity(target) then return rows end
   if not has_space_age(active_mods) then
@@ -351,6 +354,9 @@ function M.rows(active_mods, target, force, query, effective_streams, casting_wi
     end
   elseif is_f210_bob_core(active_mods, target) then
     append_withheld(rows, F210_BOB_CORE_WITHHELD, force, effective_streams)
+  end
+  for _, row in ipairs(observed_electronics or {}) do
+    if not is_explicitly_disabled(row, effective_streams) then rows[#rows + 1] = copy(row) end
   end
   return M.filter(rows, query)
 end

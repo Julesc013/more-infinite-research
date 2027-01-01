@@ -204,7 +204,10 @@ class LegacyCapsLifecycleTests(unittest.TestCase):
             end
             package.loaded["research.catalogue"] = nil
             package.loaded["runtime.catalogue"] = nil
-            local streams = {}
+            package.loaded["research.settings"] = nil
+            -- Include the selected profile's real defaults for runtime-only
+            -- rows. The historical controls below retain their explicit inputs.
+            local streams = require("research.settings").resolve({}).streams
             for _, row in ipairs(require("research.catalogue").declared()) do
               local value = {enabled = options.enabled ~= false, max_level = options.limit or 0}
               if row.productivity_ceiling ~= nil then

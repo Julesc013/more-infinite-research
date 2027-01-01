@@ -24,6 +24,7 @@ local continuation_admissions
 local native_route_creators = {}
 local native_continuation_withheld = {}
 local manufacturing_definitions = {}
+local electronics_rows, electronics_cap_only, electronics_unavailable = {}, {}, {}
 local casting_admission
 local admission_facts = {}
 if modern_target then
@@ -60,6 +61,41 @@ if modern_target then
     casting_admission = require("compatibility.bob_angel_casting").runtime_admission(live_technologies,
       prototypes and prototypes.get_history, require("runtime.configuration").streams, prototypes and prototypes.recipe,
       holder_only)
+  end
+  if active and active.bobelectronics then
+    local electronics = require("compatibility.bob_electronics_productivity")
+    local definitions = electronics.definitions(active, target)
+    if #definitions > 0 then
+      local admission = electronics.runtime_admission(definitions, live_technologies, prototypes and prototypes.recipe,
+        prototypes and prototypes.get_history, require("runtime.configuration").streams, log)
+      for _, definition in ipairs(definitions) do
+        local status = admission[definition.id]
+        if status then
+          local row = catalogue.generated_definition_row(definition)
+          row.legacy_history_excluded = true
+          row.retain_unavailable_cap_right = true
+          if status == "unobserved" then
+            row.authored_prototype_unobserved = true
+            electronics_cap_only[#electronics_cap_only + 1] = row
+          elseif status == "dormant" then
+            row.cancel_queued_when_unavailable = true
+            row.productivity_recipe_unavailable = true
+            electronics_cap_only[#electronics_cap_only + 1] = row
+          else
+            row.material_stage_max_level = 4294967295
+            row.productivity_ceiling, row.productivity_recipes = 3, {definition.recipe}
+            row.productivity_recipe_unavailable = status == "unavailable"
+            electronics_rows[#electronics_rows + 1] = row
+          end
+        end
+        if definition.available and status ~= "available" then
+          electronics_unavailable[#electronics_unavailable + 1] = {
+            family = definition.family, status = "withheld", reason = "not-available-in-bob-angel-profile",
+            localised_name = definition.localised_name,
+          }
+        end
+      end
+    end
   end
   if live_technologies ~= nil then
     foreign_technology_prototypes = {}
@@ -310,6 +346,23 @@ function M.casting_withheld(id)
   return inactive_plate_ids[id] == true or casting_admission ~= nil and casting_admission[id] == "unavailable"
 end
 
+local function copy_label(parts)
+  local out = {}
+  for index, part in ipairs(parts) do out[index] = type(part) == "table" and copy_label(part) or part end
+  return out
+end
+
+-- These are bounded observations from control parsing. Consumers do not
+-- select a profile or observe a recipe when a player opens the Library.
+function M.electronics_availability()
+  local rows = {}
+  for index, row in ipairs(electronics_unavailable) do
+    rows[index] = {family = row.family, status = row.status, reason = row.reason,
+      localised_name = copy_label(row.localised_name)}
+  end
+  return rows
+end
+
 function M.declared(for_caps)
   local rows = catalogue.declared(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
     admission_facts.worker_default_split, continuation_admissions)
@@ -338,6 +391,10 @@ function M.declared(for_caps)
       row.casting_unavailable = true
       rows[#rows + 1] = row
     end
+  end
+  for _, row in ipairs(electronics_rows) do rows[#rows + 1] = row end
+  if for_caps then
+    for _, row in ipairs(electronics_cap_only) do rows[#rows + 1] = row end
   end
   for _, definition in ipairs(manufacturing_definitions) do
     rows[#rows + 1] = catalogue.generated_definition_row(definition)
