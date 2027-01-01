@@ -1,0 +1,12 @@
+{
+  "name": "mir-fixture-bob-electronics-paid-roundtrip",
+  "version": "0.1.0",
+  "title": "MIR Wooden board paid research roundtrip",
+  "author": "MIR maintainers",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base = 2.1.23",
+    "bobelectronics = 3.0.1",
+    "more-infinite-research = 5.0.21067"
+  ]
+}
