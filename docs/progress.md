@@ -29,6 +29,22 @@ source_of_truth_for:
 
 On the development input, evaluating the emitted formulas at levels 1–6 gave 200, 400, 800, 1,600, 1,800 and 2,000 units per listed pack. Changing only `ips-cost-linear-increment-research_material_tin` from 0 to 5 gave 200, 410, 840, 1,720, 1,920 and 2,120 for Tin on both profiles. Zinc remained unchanged. See the [mechanism](architecture.md#why-two-prototypes-survive-the-repair). The [owner and product host controls](implementation/mir51-research-audit.md#focused-starting-controls) for continuation ownership, native owner costs, BobTech progression, combined 2.1 and the cap lifecycle all passed. These are source comparisons under a common host harness. No real labs, reporter installation, engine upgrade, gameplay verdict or release is claimed.
 
+### Four-board payment and Angel oil startup evidence
+
+On the full Bob and Angel profiles, the four board technologies were payable from level 1 in player tree `c095509bcff5eeb197a0ab0065eaa5b572257044`. Each arm completed twelve laboratory purchases across three forces. The actor reached Electronics with five ordinary copper furnace crafts and granted the named advanced prerequisite chain for the multilayer board and processing unit measurement. After 101 crafts, the Wooden board and Basic circuit board yielded 101, 103 and 105 boards with zero, one and two purchases. The Multi-layer circuit board and Advanced processing unit yielded 101, 106 and 111. Each run repeated its checks after two cold loads and verified restoration of the direct mod library.
+
+| Engine and selection | Private archive SHA-256 | Native receipt SHA-256 |
+| --- | --- | --- |
+| 2.1.23, Base and full Bob and Angel | `7134B589844012DF80DAFA2884199FFC3A657DECA9E5CD36BE455BBC783D7405` | `2D41678833E8F2D34896BC420575A0E594E43C6FF74E86BBA488D65C157929F4` |
+| 2.1.23, Space Age and full Bob and Angel | `7134B589844012DF80DAFA2884199FFC3A657DECA9E5CD36BE455BBC783D7405` | `2ACAAEB1C5C01D5A3D2C2280B7F4BA5854CC4E99AFFB2B0AFB456499F4B115E8` |
+| 2.0.77, Space Age and full Bob and Angel | `DE41D342180DC52052E398402366D110C4A6F5BB1DB4235246C4D59815638963` | `F1C3F2BBC8E1919A3187FF9B1E2ADA2C9AA75A7D9341409D604BE6240C1D0CA1` |
+
+The preceding 2.1.23 Base control detected a real error. Distinct native handles for the same prototype let each technology count as its own competing owner. Receipt `9F500E1AA30E72AC34D25CC99A489877DCF65F76E33755BD53C219E4F8CD73C4` retains the refusal. The positive runs above use the corrected technology ID comparison. Paid work across a profile or ceiling change, actual Library input and the final package remain separate checks.
+
+In a separate Angel Space Age 2.1.23 selection, a fixture made the module productivity permission explicitly false on fish-oil refining and the mineral-oil lubricant recipe. Baseline 5.0.66 failed the fish-oil preflight. Both the upstream selection and the corrected source tree `70f6c72615f314e916e79cf476817acd83863999` passed native startup with that change. The failed and corrected receipts are `A6ABE0FF5DCB36A816F8FD70D4BDC5CE8EB7672BCD20D3D4CF66FA85514620F3` and `4319FD75256C9A487856830605D2A0F8182F27809090635E8FE0393125BEA37E`. The exact [Galore installation in #3314](https://github.com/Julesc013/more-infinite-research/issues/3314) still needs its original archive closure.
+
+The readback archive at `build/qualification/mir5067-native-working-custody-r03/readback.zip` retains the input projections, native receipts, logs and saved ZIPs. Its SHA-256 is `B3D4987E2547ED09A965BA13C2C45346054DD7DEF2749CB6F856156DD1617025`. These are intermediate engineering observations. Stable acceptance is recorded against the frozen release package.
+
 ## Engineering reset evidence
 
 **1 January 2027 · original handoff.** The [previous sequence](https://github.com/Julesc013/more-infinite-research/blob/29824c91bd9a584f2eefbff1a73f4f1469dc29dc/docs/roadmap.md#milestones) is superseded above. The following evidence retains its original scope. Public stable at intake was [5.0.66](#published-5066-maintenance-release). The [earlier comparison](#research-review-on-1-january-2027) is missing all four circuit products. There is no new native verdict, release, minor integration or confirmation from the original player in this planning change.
