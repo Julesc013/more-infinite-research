@@ -2,6 +2,8 @@
 -- bindings. Adapters retain selection and raw-prototype preflight.
 local cost = require("research.cost")
 local limits = require("research.material_limits")
+local target = require("platform.target")
+local effect_value = require("platform.effect_value")
 
 local M = {}
 local OVERLAY = "__core__/graphics/icons/technology/constants/constant-recipe-productivity.png"
@@ -59,10 +61,21 @@ local function continuation_cost(stream, stage, fail)
   }, stage.first_level, stage.predecessor_count, stage.previous_count)
 end
 
+local function description_limit(ceiling, change, configured_maximum)
+  local useful = limits.useful_levels(ceiling, change)
+  return configured_maximum > 0 and math.min(configured_maximum, useful) or useful
+end
+
 function M.continuation_description(definition, stream)
-  local useful = limits.useful_levels(definition.productivity_ceiling, limits.change(stream.effect_percent))
-  local limit = stream.max_level > 0 and math.min(stream.max_level, useful) or useful
-  return {"", {"technology-description.more-infinite-research.recipe_productivity"}, "\n",
+  local ceiling, change = definition.productivity_ceiling, limits.change(stream.effect_percent)
+  local limit = description_limit(ceiling, change, stream.max_level)
+  local description = {"technology-description.more-infinite-research.recipe_productivity"}
+  -- Supported 2.1 patches can keep or quantize the authored recipe ceiling.
+  -- Leave a precision-dependent limit to the Library's native observation.
+  if target.id == "f210" and limit ~= description_limit(effect_value.f210_change(ceiling), change, stream.max_level) then
+    return description
+  end
+  return {"", description, "\n",
     {"mod-setting-name.ips-max-level-stream", {"", {"description.productivity-bonus"}, ": ",
       {"item-name." .. definition.item}}}, ": ", tostring(limit)}
 end
