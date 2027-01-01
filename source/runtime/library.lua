@@ -2206,7 +2206,7 @@ local function update_availability_content(content, player, view, context)
   for index, row in ipairs(rows) do
     labels[index] = {type = "label", name = PREFIX .. "availability_" .. index,
       caption = {"mir-browser.availability-entry",
-        row.localised_name or availability.localised_name(row.family),
+        availability.localised_name(row.family),
         {"mir-browser.availability-" .. row.reason}}}
   end
   if #labels == 0 and not search_pending then

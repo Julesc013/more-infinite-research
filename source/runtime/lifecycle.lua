@@ -482,6 +482,7 @@ end
 
 local function authored_generated_prototype_state(force, row)
   if not valid_force(force) then return nil end
+  if row.declaration.authored_prototype_unobserved == true then return nil, nil, nil, true end
   local phase = "technology lookup"
   local ok, technology, enabled = pcall(function()
     local technologies = force.technologies
@@ -586,6 +587,7 @@ end
 local function retained_authored_prototype_disablement(force, name, observed)
   local row = DECLARATION_BY_ID[name]
   if not row or row.ownership_kind ~= "authored_generated" then return false end
+  if row.declaration.authored_prototype_unobserved == true then return true end
   return authored_generated_prototype_disabled(force, row, observed) ~= nil
 end
 

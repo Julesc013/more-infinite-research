@@ -7,6 +7,7 @@ local M = {}
 local bob_core_selection = require("compatibility.bob_core_selection")
 local bob_angel_profile = require("compatibility.bob_angel_profile")
 local bob_angel_f210_profile = require("compatibility.bob_angel_f210_profile")
+local bob_electronics = require("compatibility.bob_electronics_productivity")
 
 local SPACE_AGE = "space-age"
 local NATIVE_RESEARCH_PRODUCTIVITY = "research-productivity"
@@ -190,7 +191,7 @@ end
 function M.localised_name(family)
   local fluid = BOB_ANGEL_FLUID_NAMES[family]
   if fluid then return {"", {"description.productivity-bonus"}, ": ", {"fluid-name." .. fluid}} end
-  return {"technology-name.more-infinite-research." .. family}
+  return bob_electronics.localised_name(family) or {"technology-name.more-infinite-research." .. family}
 end
 
 local function matches(row, needle)
@@ -353,10 +354,9 @@ function M.rows(active_mods, target, force, query, effective_streams, casting_wi
     append_withheld(rows, F210_BOB_CORE_WITHHELD, force, effective_streams)
   end
   if electronics_withheld and active_mods and active_mods.bobelectronics then
-    local definitions = require("compatibility.bob_electronics_productivity").definitions(active_mods, target)
+    local definitions = bob_electronics.definitions(active_mods, target)
     for _, definition in ipairs(definitions) do
       local row = withheld_material(definition.family, "not-available-in-bob-angel-profile")
-      row.localised_name = definition.localised_name
       if electronics_withheld(definition.family) and not is_explicitly_disabled(row, effective_streams) then
         row.status = "withheld"
         rows[#rows + 1] = row

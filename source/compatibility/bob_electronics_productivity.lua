@@ -30,6 +30,17 @@ local PRODUCTS = {
       ["bob-integrated-electronics"] = 8, ["bob-processing-electronics"] = 4, ["bob-solder"] = 6}},
 }
 
+local function product_label(recipe)
+  return {"", {"description.productivity-bonus"}, ": ", {"item-name." .. recipe}}
+end
+
+function M.localised_name(family)
+  if type(family) ~= "string" or not family:find("^research_bob_") then return nil end
+  for _, product in ipairs(PRODUCTS) do
+    if family == "research_bob_" .. product.key then return product_label(product.recipe) end
+  end
+end
+
 function M.definitions(active, target)
   if (target.id ~= "f200" and target.id ~= "f210")
       or type(active) ~= "table" or active.bobelectronics == nil then return {} end
@@ -49,7 +60,7 @@ function M.definitions(active, target)
       icon = offered and "__bobelectronics__/graphics/icons/" .. product.icon .. ".png"
         or "__base__/graphics/icons/advanced-circuit.png", icon_size = 64,
       overlay = "__core__/graphics/icons/technology/constants/constant-recipe-productivity.png",
-      localised_name = {"", {"description.productivity-bonus"}, ": ", {"item-name." .. product.recipe}},
+      localised_name = product_label(product.recipe),
       localised_description = {"technology-description.more-infinite-research.recipe_productivity"},
       effects = {{recipe = product.recipe, scale = 1}},
       ingredients = product.ingredients, fluids = product.fluids,
@@ -184,9 +195,12 @@ local function index_benefits(technologies, watched, output, own)
     local kind = type(technology)
     local name = (kind == "table" or kind == "userdata") and (technology.name or key)
     if type(name) == "string" then
+      -- Data owns its exact detached table. Runtime owns a literal prototype
+      -- ID because distinct wrappers can refer to the same native object.
+      local owned_recipe = own[technology] or own[name]
       for _, effect in ipairs(type(technology.effects) == "table" and technology.effects or {}) do
         if type(effect) == "table" and effect.type == "change-recipe-productivity" and watched[effect.recipe]
-            and own[technology] ~= effect.recipe and positive(effect.change) then
+            and owned_recipe ~= effect.recipe and positive(effect.change) then
           local previous = output[effect.recipe]
           if previous == nil or name < previous then output[effect.recipe] = name end
         end
@@ -249,12 +263,17 @@ end
 -- the repeat interval or reward. The engine tracks every editor on both
 -- supported engine lines. Only unchanged MIR custody authorizes writes.
 local function owned_stage(definition, technology, history, stream, material_limits)
-  if not technology or technology.valid ~= true or technology.name ~= definition.id
-      or technology.level ~= 1 or technology.max_level ~= 4294967295 or not stream then return nil end
+  if not technology then return nil end
+  if technology.valid ~= true or not stream then return "unobserved" end
+  if technology.name ~= definition.id or technology.level ~= 1
+      or technology.max_level ~= 4294967295 then return nil end
   local observation = history("technology", definition.id)
-  if type(observation) ~= "table" or observation.created ~= "more-infinite-research"
-      or type(observation.changed) ~= "table" then return nil end
+  if type(observation) ~= "table" or type(observation.created) ~= "string"
+      or observation.created == "" then return "unobserved" end
+  if observation.created ~= "more-infinite-research" then return nil end
+  if type(observation.changed) ~= "table" then return "unobserved" end
   for _, editor in pairs(observation.changed) do
+    if type(editor) ~= "string" or editor == "" then return "unobserved" end
     if editor ~= "more-infinite-research" then return nil end
   end
   local effects = technology.effects
@@ -298,14 +317,41 @@ local function final_unlock(definition, owner)
   return count == 0
 end
 
-local function final_recipe(definition, recipe)
+local function valid_categories(categories)
+  if type(categories) ~= "table" then return false end
+  local count = 0
+  for key, category in pairs(categories) do
+    if type(key) ~= "number" or key % 1 ~= 0 or key < 1 or key > #categories
+        or type(category) ~= "string" or category == "" then return false end
+    count = count + 1
+  end
+  return count == #categories
+end
+
+local function ordinary_category(recipe, target, recycling)
+  local categories
+  if target.id == "f200" then
+    if type(recipe.category) ~= "string" or recipe.category == ""
+        or not valid_categories(recipe.additional_categories) then return nil end
+    categories = {recipe.category}
+    for _, category in ipairs(recipe.additional_categories) do categories[#categories + 1] = category end
+  else
+    categories = recipe.categories
+    if not valid_categories(categories) or #categories == 0 then return nil end
+  end
+  return not recycling.is_recycling({categories = categories})
+end
+
+local function final_recipe(definition, recipe, target, recycling)
   if not recipe then return false end
   local ceiling = recipe.maximum_productivity
   if recipe.valid ~= true or type(recipe.hidden) ~= "boolean"
       or type(ceiling) ~= "number" or not (ceiling >= 0 and ceiling < math.huge)
       or type(recipe.ingredients) ~= "table" or type(recipe.products) ~= "table" then return nil end
-  return not recipe.hidden and ceiling > 0 and ceiling <= 3 and same_inputs(recipe.ingredients, definition)
-    and one_product(recipe.products, definition.recipe)
+  local ordinary = ordinary_category(recipe, target, recycling)
+  if ordinary == nil then return nil end
+  return ordinary and not recipe.hidden and ceiling > 0 and ceiling <= 3
+    and same_inputs(recipe.ingredients, definition) and one_product(recipe.products, definition.recipe)
 end
 
 -- The final read is immutable for a loaded control session. An unavailable
@@ -313,22 +359,29 @@ end
 -- still fully MIR-owned. An unobservable result gives no such authority.
 function M.runtime_admission(definitions, technologies, recipes, history, streams, log)
   local admission, watched, own, benefits = {}, {}, {}, {}
-  if technologies == nil or type(history) ~= "function" then return admission end
+  if technologies == nil or type(history) ~= "function" then
+    for _, definition in ipairs(definitions) do admission[definition.id] = "unobserved" end
+    return admission
+  end
   local material_limits = require("research.material_limits")
   for _, definition in ipairs(definitions) do
     local stream = streams[definition.family]
-    local ok, technology, owned = pcall(function()
-      local row = technologies[definition.id]
-      return row, owned_stage(definition, row, history, stream, material_limits)
+    local ok, owned = pcall(function()
+      return owned_stage(definition, technologies[definition.id], history, stream, material_limits)
     end)
-    if ok and owned == "authored" then
+    if not ok or owned == "unobserved" then
+      admission[definition.id] = "unobserved"
+      if definition.available and type(log) == "function" then
+        log("[more-infinite-research] " .. definition.id .. " has unobserved final technology history")
+      end
+    elseif owned == "authored" then
       if stream.enabled then
-        watched[definition.recipe], own[technology] = true, definition.recipe
+        watched[definition.recipe], own[definition.id] = true, definition.recipe
         admission[definition.id] = "authored"
       else
         admission[definition.id] = "available"
       end
-    elseif ok and owned == "dormant" then
+    elseif owned == "dormant" then
       admission[definition.id] = owned
     elseif definition.available and type(log) == "function" then
       log("[more-infinite-research] " .. definition.id .. " has no verified final technology authority")
@@ -336,17 +389,22 @@ function M.runtime_admission(definitions, technologies, recipes, history, stream
   end
   if not next(watched) then return admission end
   local observed = pcall(index_benefits, technologies, watched, benefits, own)
+  local target, recycling = require("platform.target"), require("overrides.recycling_scope")
   for _, definition in ipairs(definitions) do
     local id, recipe = definition.id, definition.recipe
     if admission[id] == "authored" then
       local ok, recipe_ok, unlock_ok = pcall(function()
-        local accepted = recipes and final_recipe(definition, recipes[recipe])
-        return accepted, final_unlock(definition, technologies[definition.owner])
+        local kind = type(recipes)
+        if kind ~= "table" and kind ~= "userdata" then return nil end
+        return final_recipe(definition, recipes[recipe], target, recycling),
+          final_unlock(definition, technologies[definition.owner])
       end)
       local competitor = benefits[recipe]
       if not observed or not ok or recipe_ok == nil or unlock_ok == nil then
-        admission[id] = nil
-        if type(log) == "function" then log("[more-infinite-research] " .. id .. " has unobserved final recipe ownership or access") end
+        admission[id] = "unobserved"
+        if type(log) == "function" then
+          log("[more-infinite-research] " .. id .. " has unobserved final recipe ownership or access")
+        end
       elseif not recipe_ok or not unlock_ok or competitor then
         admission[id] = "unavailable"
         local reason = competitor and ("late recipient owner " .. competitor)
