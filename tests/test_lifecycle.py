@@ -798,6 +798,93 @@ class LifecycleTests(unittest.TestCase):
           assert(package.loaded["research.generator"] == nil)
         ''')
 
+    def test_uniform_material_maximum_admits_only_the_authored_endpoint(self):
+        self.lua.execute(r"""
+          local target = require("platform.target")
+          target.id, target.factorio_version, target.cargo_research = "f200", "2.0", false
+          local active = {
+            base="2.0.77", angelsbioprocessing="2.0.3", angelsbioprocessinggraphics="2.0.0",
+            angelspetrochem="2.0.3", angelspetrochemgraphics="2.0.1",
+            angelsrefining="2.0.4", angelsrefininggraphics="2.0.0",
+            angelssmelting="2.0.5", angelssmeltinggraphics="2.0.0",
+            bobelectronics="2.1.1", boblibrary="2.1.0", bobores="2.1.2",
+            bobplates="2.1.1", bobrevamp="2.1.1",
+          }
+          local family, recipe = "research_material_aluminium", "angels-plate-aluminium"
+          local name = "recipe-prod-" .. family .. "-1"
+          -- Only the authored input is synthetic. The real catalogue and
+          -- lifecycle must agree without reading a live maximum for authority.
+          package.loaded["research.bob_angel_materials"] = {{
+            key=family, productivity_ceiling=3, routes={{recipe=recipe}},
+            early={id=name, order="aluminium", max_level="infinite"},
+          }}
+          local native_infinite = 4294967295
+          local native_two_percent = .019999999552965164
+          local function setup()
+            local paid, foreign = technology(name, 5, true), technology(name, 5, false)
+            local next_up = technology("unrelated-next", 1, true)
+            foreign.saved_progress = .17
+            local player = force(1, {[name]=paid, [next_up.name]=next_up}, {paid,next_up}, paid, .42)
+            local companion = force(2, {[name]=foreign})
+            return paid, foreign, next_up, player, companion
+          end
+          local function start(paid, foreign, player, companion, ceiling, saved, maximum, creator, change)
+            local proto = {name=name, enabled=true, valid=true, hidden=false,
+              level=1, max_level=maximum,
+              effects={{type="change-recipe-productivity", recipe=recipe, change=change}}}
+            paid.prototype, foreign.prototype = proto, proto
+            boot({player,companion}, 0, nil, saved, nil, 0, active, nil,
+              {["ips-effect-per-level-" .. family]=2}, {[recipe]={maximum_productivity=ceiling}}, nil,
+              function(kind, id)
+                if kind == "technology" and id == name then return {created=creator} end
+              end)
+            return require("runtime.lifecycle")
+          end
+          local function hold(paid, foreign, next_up, player, companion)
+            local lifecycle = start(paid, foreign, player, companion, 0, nil,
+              native_infinite, "more-infinite-research", native_two_percent)
+            assert(lifecycle.cap_limits(player)[name] == nil)
+            lifecycle.on_init()
+            local saved = storage
+            assert(not paid.enabled and paid.level == 5 and not paid.researched and paid.saved_progress == .42)
+            assert(saved.mir_caps.owned_disabled[1][name].disabled == true and not saved.mir_caps.owned_disabled[2])
+            assert(not foreign.enabled and foreign.saved_progress == .17)
+            assert(#player.research_queue == 1 and player.current_research == next_up and player.research_progress == 0)
+            return saved, player.research_queue
+          end
+
+          local paid, foreign, next_up, player, companion = setup()
+          local saved, queue = hold(paid, foreign, next_up, player, companion)
+          local restored = start(paid, foreign, player, companion, 3, saved,
+            native_infinite, "more-infinite-research", native_two_percent)
+          assert(restored.cap_limits(player)[name] == 150)
+          restored.on_configuration_changed({})
+          assert(paid.enabled and paid.level == 5 and not paid.researched and paid.saved_progress == .42)
+          assert(not foreign.enabled and foreign.saved_progress == .17 and not storage.mir_caps)
+          assert(player.research_queue == queue and player.current_research == next_up and player.research_progress == 0)
+
+          for _, edited in ipairs({
+            {3, "more-infinite-research", native_two_percent},
+            {42, "more-infinite-research", native_two_percent},
+            {native_infinite, "other-mod", native_two_percent},
+            {native_infinite, "more-infinite-research", .03},
+          }) do
+            local paid, foreign, next_up, player, companion = setup()
+            local lifecycle = start(paid, foreign, player, companion, 0, nil, table.unpack(edited))
+            lifecycle.on_init()
+            assert(paid.enabled and player.current_research == paid and player.research_progress == .42)
+            assert(paid.saved_progress == 0 and not storage.mir_caps)
+
+            local saved, queue = hold(paid, foreign, next_up, player, companion)
+            lifecycle = start(paid, foreign, player, companion, 3, saved, table.unpack(edited))
+            assert(lifecycle.cap_limits(player)[name] == nil)
+            lifecycle.on_configuration_changed({})
+            assert(not paid.enabled and paid.level == 5 and paid.saved_progress == .42)
+            assert(not foreign.enabled and foreign.saved_progress == .17 and not storage.mir_caps)
+            assert(player.research_queue == queue and player.current_research == next_up and player.research_progress == 0)
+          end
+        """)
+
     def test_bob_angel_cap_lookup_requires_native_recipe_prototypes_only_for_that_profile(self):
         self.lua.execute('''
           local target = require("platform.target")

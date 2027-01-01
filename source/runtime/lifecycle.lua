@@ -482,7 +482,7 @@ local function current_material_stage(row, prototype)
     row.material_owned = history.created == "more-infinite-research"
       and prototype.valid == true and prototype.name == row.id and prototype.hidden == false
       and prototype.level == row.declaration.progression
-      and prototype.max_level == (row.declaration.progression == 1 and 3 or 4294967295)
+      and prototype.max_level == row.declaration.material_stage_max_level
       and material_limits.matches(prototype.effects, row.productivity_recipes, row.productivity_change)
   end
   return row.material_owned
