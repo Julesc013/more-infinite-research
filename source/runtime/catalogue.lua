@@ -333,7 +333,7 @@ if target.id == "f210" then
     for family in pairs(require("compatibility.bob_angel_f210_profile").casting_ids) do
       for _, level in ipairs({1, 4}) do
         local name = "recipe-prod-" .. family .. "-" .. level
-        if not inactive_plate_ids[name] then
+        if not inactive_plate_ids[name] and not (casting_admission and casting_admission[name]) then
           local ok, owned = pcall(mir_created_plate, name)
           if not ok or not owned then unauthenticated_plate_ids[name] = true end
         end
@@ -370,10 +370,15 @@ function M.declared(for_caps)
     for index = #rows, 1, -1 do
       local row = rows[index]
       local status = casting_admission and casting_admission[row.id]
-      if status == "unowned" or unauthenticated_plate_ids[row.id] then
+      if status == "unowned" or unauthenticated_plate_ids[row.id] or (status == "unobserved" and not for_caps) then
         table.remove(rows, index)
+      elseif status == "unobserved" then
+        row.authored_prototype_unobserved = true
+        row.legacy_history_excluded = true
       elseif status == "unavailable" then
         row.casting_unavailable = true
+      elseif for_caps and status == "available" then
+        row.casting_admitted = true
       end
     end
   end

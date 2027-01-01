@@ -2003,6 +2003,97 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           assert(read(native, "more-infinite-research") == nil, "rebalanced final effect acquired cap authority")
         ''')
 
+    def test_casting_observation_failure_preserves_paid_work_and_existing_rights(self):
+        cases = (
+            ("tin", "early-history"), ("zinc", "early-prototype"),
+            ("tin", "late-history"), ("zinc", "late-prototype"),
+            ("tin", "missing-history"), ("zinc", "missing-prototypes"),
+            ("tin", "missing-recipes"), ("zinc", "recipe-lookup"),
+        )
+        for metal, fault in cases:
+            with self.subTest(metal=metal, fault=fault):
+                lua = self.stage("base")
+                lua.globals().metal, lua.globals().observation_fault = metal, fault
+                lua.execute(r'''
+                  local family = "research_material_" .. metal
+                  local early, late = "recipe-prod-" .. family .. "-casting-1", "recipe-prod-" .. family .. "-casting-4"
+                  local native = {}
+                  for _, id in ipairs({early, late}) do
+                    local row = assert(emitted[id])
+                    native[id] = {valid=true, name=id, hidden=false, enabled=true, level=row.level,
+                      max_level=id == late and 4294967295 or 3, effects=row.effects}
+                  end
+                  native[late].prerequisites = {[early]=native[early]}
+                  script = {active_mods=mods}
+                  local function control(ceiling, fault)
+                    local failed = fault and (fault:find("^early") and early or late)
+                    local technologies = setmetatable({}, {__index=function(_, name)
+                      if name == failed and fault:find("prototype$") then error("prototype read unavailable") end
+                      return native[name]
+                    end})
+                    local function history(kind, id)
+                      assert(kind == "technology" and native[id])
+                      if id == failed and fault:find("history$") then error("history read unavailable") end
+                      return {created="more-infinite-research"}
+                    end
+                    local recipes = {["angels-plate-" .. metal]={maximum_productivity=ceiling},
+                      ["angels-plate-" .. metal .. "-2"]={maximum_productivity=ceiling}}
+                    if fault == "recipe-lookup" then
+                      recipes = setmetatable({}, {__index=function() error("recipe read unavailable") end})
+                    end
+                    prototypes = {}
+                    if fault ~= "missing-recipes" then prototypes.recipe = recipes end
+                    if fault ~= "missing-prototypes" then prototypes.technology = technologies end
+                    if fault ~= "missing-history" then prototypes.get_history = history end
+                    package.loaded["runtime.catalogue"], package.loaded["runtime.lifecycle"] = nil, nil
+                    return require("runtime.lifecycle"), require("runtime.catalogue")
+                  end
+
+                  local parked = {name=late, level=5, enabled=true, prototype=native[late], saved_progress=.17}
+                  local parked_force = {index=1, technologies={[late]=parked}, research_queue={}}
+                  game, storage = {forces={parked_force}}, {}
+                  control(.08).on_init()
+                  local right = assert(storage.mir_caps.owned_disabled[1][late])
+                  assert(right.disabled and not parked.enabled and parked.saved_progress == .17)
+
+                  local paid = {name=late, level=5, enabled=true, prototype=native[late], saved_progress=0}
+                  local next_up = {name="unrelated", level=2, enabled=true, saved_progress=.21}
+                  local queue = {paid,next_up,paid}
+                  local player = setmetatable({index=2, technologies={[late]=paid, unrelated=next_up},
+                    current_research=paid, research_progress=.42}, {
+                    __index=function(_, key) if key == "research_queue" then return queue end end,
+                    __newindex=function(_, key) error("unobserved casting changed " .. key) end,
+                  })
+                  paid.force, parked.force = player, parked_force
+                  game.forces[2] = player
+                  local lifecycle, catalogue = control(3, observation_fault)
+                  lifecycle.on_configuration_changed({})
+                  lifecycle.on_research_started({research=parked})
+                  lifecycle.on_research_started({research=paid})
+                  local ledger = assert(storage.mir_caps, "unreadable casting erased the current cap ledger").owned_disabled
+                  assert(ledger[1][late] == right and not ledger[2])
+                  assert(not parked.enabled and parked.saved_progress == .17 and parked.level == 5)
+                  assert(paid.enabled and paid.saved_progress == 0 and paid.level == 5)
+                  assert(player.current_research == paid and player.research_progress == .42)
+                  assert(player.research_queue == queue and queue[2] == next_up and next_up.saved_progress == .21)
+                  assert(lifecycle.cap_limits(player)[late] == nil and not catalogue.casting_withheld(late))
+                  for _, row in ipairs(catalogue.declared()) do assert(row.id ~= late) end
+                  local retained
+                  for _, row in ipairs(catalogue.declared(true)) do
+                    if row.id == late then
+                      assert(not retained and row.authored_prototype_unobserved and row.legacy_history_excluded)
+                      retained = row
+                    end
+                  end
+                  assert(retained)
+
+                  lifecycle = control(3)
+                  assert(lifecycle.cap_limits(player)[late] == 150)
+                  lifecycle.on_configuration_changed({})
+                  assert(parked.enabled and parked.saved_progress == .17 and not storage.mir_caps)
+                  assert(paid.enabled and player.research_queue == queue and player.research_progress == .42)
+                ''')
+
     def test_captured_material_return_adverse_is_distinct_from_a_productive_route(self):
         # This contract asks only if an input can be reached in the existing
         # conservative return check. It does not establish quantitative gain.
