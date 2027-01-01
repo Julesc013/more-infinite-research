@@ -102,7 +102,7 @@ end
 -- Bob Electronics uses the same seven settings and resolver as ordinary
 -- productivity research. The selected declaration owns both prices and names.
 if active_mods.bobelectronics then
-  local definitions, offered = require("compatibility.bob_electronics_productivity")
+  local definitions, offered = require("compatibility.bob_electronics_definitions")
     .definitions(active_mods, require("platform.target"))
   local fields = normal_fields
   if #definitions > 0 and not offered then

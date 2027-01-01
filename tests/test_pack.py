@@ -116,6 +116,7 @@ class PackTests(unittest.TestCase):
                 "compatibility/bob_tech_profile.lua",
                 "compatibility/bob_core_profile.lua",
                 "compatibility/bob_core_selection.lua",
+                "compatibility/bob_electronics_definitions.lua",
                 "compatibility/bob_plates_profile.lua",
                 "compatibility/bob_productivity.lua",
                 "compatibility/ironclad.lua",

@@ -91,7 +91,7 @@ if modern_target then
         if definition.available and status ~= "available" then
           electronics_unavailable[#electronics_unavailable + 1] = {
             family = definition.family, status = "withheld", reason = "not-available-in-bob-angel-profile",
-            localised_name = electronics.localised_name(definition.family),
+            localised_name = definition.localised_name,
           }
         end
       end
