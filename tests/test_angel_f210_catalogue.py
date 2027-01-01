@@ -230,6 +230,24 @@ class AngelF210CatalogueTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("steel-plate-productivity changed", str(message))
 
+    def test_steel_route_still_requires_explicit_productivity_permission(self):
+        name = "angels-plate-steel"
+        base = self.facts["captures"]["base"]["upstream"]
+        for value, observed in ((None, "unset"), (False, "false"), ("true", "string")):
+            with self.subTest(observed=observed):
+                raw = {"recipe": copy.deepcopy(base["recipes"]), "technology": base["technologies"]}
+                self.assertIs(raw["recipe"][name]["allow_productivity"], True)
+                if value is None:
+                    del raw["recipe"][name]["allow_productivity"]
+                else:
+                    raw["recipe"][name]["allow_productivity"] = value
+                ok, message = self._preflight(_lua_value(self.lua, raw), "base")
+                self.assertFalse(ok)
+                self.assertIn(
+                    f"profile=base recipe={name}: allow_productivity expected true, observed {observed}",
+                    str(message),
+                )
+
     def test_adapter_is_literal_data_and_has_no_policy_world_access(self):
         source = (SOURCE_ROOT / "compatibility/modern_catalogue/angel_f210.lua").read_text(encoding="utf-8")
         self.assertNotIn("data.raw", source)

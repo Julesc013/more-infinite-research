@@ -399,6 +399,24 @@ class AngelF210PipelineTests(unittest.TestCase):
                 mutate(raw)
                 self._assert_prepublication_refusal(case, raw, expected)
 
+    def test_lubricant_permission_explicit_false_preserves_the_published_pipeline(self):
+        fish = "angels-liquid-fish-oil-refining"
+        mineral = "angels-mineral-oil-lubricant"
+        for case in ("base", "space_age"):
+            baseline = self.context["cases"][case]["raw"]
+            original = self.stage(case)
+            for routes in ((fish,), (mineral,), (fish, mineral)):
+                with self.subTest(case=case, routes=routes):
+                    raw = deepcopy(baseline)
+                    for name in routes:
+                        self.assertNotIn("allow_productivity", raw["recipe"][name])
+                        raw["recipe"][name]["allow_productivity"] = False
+                    actual = self.stage(case, raw_override=raw)
+                    self.assertEqual(self._actual_rows(original, case), self._actual_rows(actual, case))
+                    self.assertEqual(_plain(original.globals().emitted), _plain(actual.globals().emitted))
+                    for name in routes:
+                        self.assertIs(actual.globals().captured_raw["recipe"][name]["allow_productivity"], False)
+
     def test_lubricant_routes_identify_the_first_failed_recipe_field(self):
         routes = {"angels-liquid-fish-oil-refining": 60, "angels-mineral-oil-lubricant": 50}
         for case, profile in (("base", "base"), ("space_age", "space-age")):
@@ -410,13 +428,15 @@ class AngelF210PipelineTests(unittest.TestCase):
                     ("enabled", True, "enabled expected false, observed true"),
                     ("enabled", None, "enabled expected false, observed unset"),
                     ("enabled", "unreported foreign value", "enabled expected false, observed string"),
-                    ("allow_productivity", True, "allow_productivity expected unset, observed true"),
-                    ("allow_productivity", False, "allow_productivity expected unset, observed false"),
+                    ("allow_productivity", True, "allow_productivity expected false, observed true"),
+                    ("allow_productivity", "false", "allow_productivity expected false, observed string"),
+                    ("allow_productivity", 0, "allow_productivity expected false, observed number"),
                     ("results", None, "results missing"),
                     ("results", [], "results missing"),
                     ("results", "unreported foreign value", "results expected table, observed string"),
                     ("results", [False], "results entry 1 expected table, observed boolean"),
                     ("amount", amount + 1, missing_product),
+                    ("amount_with_false_permission", amount + 1, missing_product),
                     ("type", "item", missing_product),
                 ):
                     with self.subTest(case=case, recipe=name, field=field, value=value):
@@ -424,9 +444,13 @@ class AngelF210PipelineTests(unittest.TestCase):
                         recipe = raw["recipe"][name]
                         if field == "recipe":
                             raw["recipe"][name] = value
-                        elif field in ("amount", "type"):
+                        elif field in ("amount", "amount_with_false_permission", "type"):
                             product = next(row for row in recipe["results"] if row["name"] == "lubricant")
-                            product[field] = value
+                            if field == "amount_with_false_permission":
+                                recipe["allow_productivity"] = False
+                                product["amount"] = value
+                            else:
+                                product[field] = value
                         else:
                             recipe[field] = value
                         prefix = f"MIR F210 Angel preflight: profile={profile} recipe={name}: "

@@ -277,6 +277,8 @@ function M.preflight(raw, profile, fail)
   end
   for _, expected in ipairs(ROUTES) do
     local recipe = raw.recipe[expected.recipe]
+    -- Factorio defaults omitted module permission to false.
+    local required_productivity = expected.allow_productivity or false
     local problem
     if recipe == nil then
       problem = "recipe missing"
@@ -284,8 +286,8 @@ function M.preflight(raw, profile, fail)
       problem = "recipe expected table, observed " .. type(recipe)
     elseif recipe.enabled ~= false then
       problem = "enabled expected false, observed " .. describe_flag(recipe.enabled)
-    elseif recipe.allow_productivity ~= expected.allow_productivity then
-      problem = "allow_productivity expected " .. describe_flag(expected.allow_productivity)
+    elseif (recipe.allow_productivity or false) ~= required_productivity then
+      problem = "allow_productivity expected " .. describe_flag(required_productivity)
         .. ", observed " .. describe_flag(recipe.allow_productivity)
     else
       problem = result_problem(recipe, expected.product)
