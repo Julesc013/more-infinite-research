@@ -88,7 +88,12 @@ if modern_target then
             electronics_rows[#electronics_rows + 1] = row
           end
         end
-        if definition.available and status ~= "available" then electronics_unavailable[definition.family] = true end
+        if definition.available and status ~= "available" then
+          electronics_unavailable[#electronics_unavailable + 1] = {
+            family = definition.family, status = "withheld", reason = "not-available-in-bob-angel-profile",
+            localised_name = electronics.localised_name(definition.family),
+          }
+        end
       end
     end
   end
@@ -341,8 +346,21 @@ function M.casting_withheld(id)
   return inactive_plate_ids[id] == true or casting_admission ~= nil and casting_admission[id] == "unavailable"
 end
 
-function M.electronics_withheld(family)
-  return electronics_unavailable[family] == true
+local function copy_label(parts)
+  local out = {}
+  for index, part in ipairs(parts) do out[index] = type(part) == "table" and copy_label(part) or part end
+  return out
+end
+
+-- These are bounded observations from control parsing. Consumers do not
+-- select a profile or observe a recipe when a player opens the Library.
+function M.electronics_availability()
+  local rows = {}
+  for index, row in ipairs(electronics_unavailable) do
+    rows[index] = {family = row.family, status = row.status, reason = row.reason,
+      localised_name = copy_label(row.localised_name)}
+  end
+  return rows
 end
 
 function M.declared(for_caps)

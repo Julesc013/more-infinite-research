@@ -703,13 +703,13 @@ class BobAngelF210PipelineTests(unittest.TestCase):
             local lifecycle, catalogue = reload()
             local may_pay = expected == "available"
             assert(lifecycle.cap_limits(force)[id] == (may_pay and 8 or nil), case .. " incorrect limit")
-            assert(catalogue.electronics_withheld(family) == not may_pay, case .. " wrong availability")
             local availability = require("presentation.availability")
+            local omissions = catalogue.electronics_availability()
             local row = availability.rows(mods, require("platform.target"), force,
-              "basic circuit board", {}, nil, catalogue.electronics_withheld)[1]
+              "basic circuit board", {}, nil, omissions)[1]
             if not may_pay then
               assert(row and row.status == "withheld")
-              local title = availability.localised_name(row.family)
+              local title = availability.localised_name(row.family, omissions)
               assert(title[2][1] == "description.productivity-bonus" and title[4][1] == "item-name." .. name)
               assert(title[4][1] == source.localised_name[4][1])
             else

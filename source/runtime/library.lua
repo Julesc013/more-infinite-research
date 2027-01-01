@@ -15,6 +15,7 @@ local library_layout = require("presentation.library_layout")
 local library_effects = require("presentation.library_effects")
 local library_localization = require("presentation.library_localization")
 local availability = require("presentation.availability")
+local electronics_availability = catalogue.electronics_availability()
 local target = require("platform.target")
 local progress_reader = (target.id == "f200" or target.id == "f210")
   and require("runtime.native_continuation_history").observe_progress
@@ -965,7 +966,7 @@ local function request_translation(player, key, family)
   local subjects, limited = 0, false
   local ok, request_id = pcall(function()
     if family == AVAILABILITY_TRANSLATION_FAMILY then
-      return player.request_translation(availability.localised_name(key))
+      return player.request_translation(availability.localised_name(key, electronics_availability))
     end
     local setting_name = type(key) == "string" and key:match("^" .. SETTING_TRANSLATION_PREFIX .. "(.+)$") or nil
     if setting_name then
@@ -2185,7 +2186,7 @@ local function update_availability_content(content, player, view, context)
   local active_mods = script and script.active_mods or {}
   local effective_streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
   local rows = availability.rows(active_mods, target, player.force, nil, effective_streams,
-    catalogue.casting_withheld, catalogue.electronics_withheld)
+    catalogue.casting_withheld, electronics_availability)
   local query = library_model.normalize(model_view(view), context).search
   local translations
   if query ~= "" and #rows > 0 then
@@ -2206,7 +2207,7 @@ local function update_availability_content(content, player, view, context)
   for index, row in ipairs(rows) do
     labels[index] = {type = "label", name = PREFIX .. "availability_" .. index,
       caption = {"mir-browser.availability-entry",
-        availability.localised_name(row.family),
+        availability.localised_name(row.family, electronics_availability),
         {"mir-browser.availability-" .. row.reason}}}
   end
   if #labels == 0 and not search_pending then
@@ -2256,7 +2257,7 @@ local function report_options(player, view)
     local active_mods = script and script.active_mods or mods or {}
     local streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
     rows = availability.rows(active_mods, target, player.force, nil, streams,
-      catalogue.casting_withheld, catalogue.electronics_withheld)
+      catalogue.casting_withheld, electronics_availability)
   end
   return {report_settings = view.report_settings, report_omissions = view.report_omissions, availability_rows = rows}
 end
