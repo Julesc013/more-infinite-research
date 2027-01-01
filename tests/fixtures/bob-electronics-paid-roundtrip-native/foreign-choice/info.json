@@ -1,0 +1,8 @@
+{
+  "name": "aaa-mir-board-foreign-choice",
+  "version": "0.1.0",
+  "title": "Wooden board foreign force choice witness",
+  "author": "MIR maintainers",
+  "factorio_version": "2.1",
+  "dependencies": ["base = 2.1.23", "angelsrefining = 2.1.3"]
+}

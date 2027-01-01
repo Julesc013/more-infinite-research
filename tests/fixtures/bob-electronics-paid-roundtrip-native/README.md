@@ -62,3 +62,23 @@ if ($role -ne 'source') {
 ```
 
 For hold, bind the source's passed result and its complete save. For return, bind the passed hold result and its complete save. Read back both cold reloads, emitted role, full selected closure, engine, runner, profile, actor and MIR hashes, restored library controls and unchanged predecessor bytes. Preserve failed logs and receipts. Record the hash of the actual successor save after the two cold reads. A staging packet or syntax pass alone provides no native payment evidence.
+
+## Foreign force choice after the Angel configuration callback
+
+The original full-profile 2.1.23 return is an adverse control. Angel's Refining 2.1.3 resets technologies and enables every prototype whose enabled flag is true in its configuration callback. A Base-only observer before Angel saw the foreign board disabled and the paid actor after MIR saw it enabled. Keep those original receipts and the separate read-only diagnostic. The controlled round trip asks whether MIR preserves a force's current explicit disable set after Angel's reset.
+
+Prepare the original three-phase packet as above. Add the same exact companion archive to all three selections before starting a fresh source, then use the resulting packet through the normal native runner. It leaves the candidate and all three paid actor archives byte-identical. Include `$plan.foreign_choice.projection` in each arm's `FixtureSources` and stage its exact archive with the corresponding actor.
+
+```powershell
+$controlled = python -B "$fixture/foreign-choice/prepare.py" --revision $companionCommit --plan $planHead.plan --plan-sha $planHead.sha256 --output $freshControlledPlanRoot | ConvertFrom-Json
+if ((Get-FileHash -LiteralPath $controlled.plan -Algorithm SHA256).Hash -cne $controlled.sha256) {
+  throw 'Controlled round-trip plan digest differs'
+}
+$plan = Get-Content -LiteralPath $controlled.plan -Raw | ConvertFrom-Json
+```
+
+On each transition the companion requires the full profile's enabled foreign flag, then disables that one offer. The unchanged paid actor checks the resulting flag and completes the normal paid observations. In addition to each ordinary runner readback, require the native audit of the initial hold and return logs. It requires the actual Angel, companion, MIR and paid actor order and the logged flag change and subsequent result. If that order or the incoming flag differs, this controlled case has failed.
+
+```powershell
+python -B "$fixture/foreign-choice/audit.py" --hold-stdout $holdInitialStdout --return-stdout $returnInitialStdout
+```
