@@ -24,7 +24,7 @@ local continuation_admissions
 local native_route_creators = {}
 local native_continuation_withheld = {}
 local manufacturing_definitions = {}
-local electronics_rows, electronics_dormant, electronics_unavailable = {}, {}, {}
+local electronics_rows, electronics_cap_only, electronics_unavailable = {}, {}, {}
 local casting_admission
 local admission_facts = {}
 if modern_target then
@@ -74,10 +74,13 @@ if modern_target then
           local row = catalogue.generated_definition_row(definition)
           row.legacy_history_excluded = true
           row.retain_unavailable_cap_right = true
-          if status == "dormant" then
+          if status == "unobserved" then
+            row.authored_prototype_unobserved = true
+            electronics_cap_only[#electronics_cap_only + 1] = row
+          elseif status == "dormant" then
             row.cancel_queued_when_unavailable = true
             row.productivity_recipe_unavailable = true
-            electronics_dormant[#electronics_dormant + 1] = row
+            electronics_cap_only[#electronics_cap_only + 1] = row
           else
             row.material_stage_max_level = 4294967295
             row.productivity_ceiling, row.productivity_recipes = 3, {definition.recipe}
@@ -368,7 +371,7 @@ function M.declared(for_caps)
   end
   for _, row in ipairs(electronics_rows) do rows[#rows + 1] = row end
   if for_caps then
-    for _, row in ipairs(electronics_dormant) do rows[#rows + 1] = row end
+    for _, row in ipairs(electronics_cap_only) do rows[#rows + 1] = row end
   end
   for _, definition in ipairs(manufacturing_definitions) do
     rows[#rows + 1] = catalogue.generated_definition_row(definition)

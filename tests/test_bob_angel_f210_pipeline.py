@@ -652,10 +652,19 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           local prototype = {valid=true, name=id, enabled=true, hidden=false, level=1,
             max_level=4294967295, effects=source.effects, prerequisites={electronics=owner}}
           local protection = {valid=true, hidden=false, maximum_productivity=recipient.maximum_productivity,
-            ingredients=recipient.ingredients, products=recipient.results}
-          local creator, editors, fault = "more-infinite-research", {}, false
+            ingredients=recipient.ingredients, products=recipient.results, categories={"crafting"}}
+          local creator, editors, fault, broken_scan = "more-infinite-research", {}, false, false
           script = {active_mods=mods}
-          local technologies = {[id]=prototype, electronics=owner}
+          local alias = setmetatable({}, {__index=prototype})
+          assert(not rawequal(alias, prototype))
+          -- Lookup and traversal produce separate handles for the same native
+          -- ID. An authenticated own effect must never compete with itself.
+          local technologies = setmetatable({[id]=prototype, electronics=owner}, {__pairs=function(rows)
+            if broken_scan then error("failed final prototype enumeration") end
+            local iterated = {}
+            for key, row in next, rows do iterated[key] = key == id and alias or row end
+            return next, iterated, nil
+          end})
           prototypes = {technology=technologies, recipe={[name]=protection}, get_history=function()
             if fault then error("failed final technology observation") end
             return {created=creator, changed=editors}
@@ -666,8 +675,13 @@ class BobAngelF210PipelineTests(unittest.TestCase):
             return require("runtime.lifecycle"), require("runtime.catalogue")
           end
           local function paid_force()
-            local board = {valid=true, name=id, prototype=prototype, level=3, enabled=true, saved_progress=0,
+            local fields = {valid=true, name=id, prototype=prototype, level=3, enabled=true, saved_progress=0,
               visible_when_disabled=false}
+            local writes = 0
+            local board = setmetatable({}, {__index=fields, __newindex=function(_, key, value)
+              writes = writes + 1
+              fields[key] = value
+            end})
             local follower = {valid=true, name="unrelated-follower", level=2, enabled=true, saved_progress=.19}
             local queue = {board, follower, board}
             local force = {index=1, valid=true, technologies={[id]=board, [follower.name]=follower},
@@ -677,17 +691,21 @@ class BobAngelF210PipelineTests(unittest.TestCase):
               __newindex=function(object, key, value)
                 assert(key == "research_queue")
                 queue = value
+                writes = writes + 1
                 object.current_research = value[1]
                 object.research_progress = value[1] and value[1].saved_progress or 0
                 if value[1] then value[1].saved_progress = 0 end
               end,
             })
-            game, storage = {forces={force}}, {}
-            return force, board, follower
+            local foreign = {valid=true, name=id, prototype=prototype, level=3, enabled=false,
+              saved_progress=.28, visible_when_disabled=false}
+            local second = {index=2, valid=true, technologies={[id]=foreign}, research_queue={}}
+            game, storage = {forces={force, second}}, {}
+            return force, board, follower, foreign, function() return writes end
           end
 
           local function check(case, expected, restore)
-            local force, board, follower = paid_force()
+            local force, board, follower, foreign, writes = paid_force()
             local lifecycle, catalogue = reload()
             local may_pay = expected == "available"
             assert(lifecycle.cap_limits(force)[id] == (may_pay and 8 or nil), case .. " incorrect limit")
@@ -696,7 +714,10 @@ class BobAngelF210PipelineTests(unittest.TestCase):
             local row = availability.rows(mods, require("platform.target"), force,
               "basic circuit board", {}, nil, catalogue.electronics_withheld)[1]
             if not may_pay then
-              assert(row and row.status == "withheld" and row.localised_name[4][1] == "item-name." .. name)
+              assert(row and row.status == "withheld")
+              local title = availability.localised_name(row.family)
+              assert(title[2][1] == "description.productivity-bonus" and title[4][1] == "item-name." .. name)
+              assert(title[4][1] == source.localised_name[4][1])
             else
               assert(row == nil)
             end
@@ -708,6 +729,27 @@ class BobAngelF210PipelineTests(unittest.TestCase):
               assert(#force.research_queue == 1 and force.current_research == follower
                 and force.research_progress == .19, case .. " disturbed queue follower")
               assert(owned and owned[id] and owned[id].disabled, case .. " missing restoration right")
+              if case == "zero ceiling" then
+                local count = writes()
+                local observations = {
+                  function(value) protection.categories = value and {"crafting"} or nil end,
+                  function(value) owner.effects = value and {{type="unlock-recipe", recipe=name}} or nil end,
+                  function(value) broken_scan = not value end,
+                  function(value) fault = not value end,
+                }
+                for index, observation in ipairs(observations) do
+                  observation(false)
+                  lifecycle = reload()
+                  lifecycle.on_configuration_changed({})
+                  local held = storage.mir_caps and storage.mir_caps.owned_disabled[1]
+                  assert(held and held[id] and held[id].disabled, "lost prior right for unknown observation " .. index)
+                  assert(writes() == count and not board.enabled and board.saved_progress == .37
+                    and #force.research_queue == 1 and force.current_research == follower
+                    and force.research_progress == .19, "changed force during failed final observation")
+                  assert(not foreign.enabled and foreign.saved_progress == .28, "changed foreign-disabled research")
+                  observation(true)
+                end
+              end
               restore()
               lifecycle = reload()
               lifecycle.on_configuration_changed({})
@@ -716,6 +758,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 and force.research_progress == .19, case .. " changed follower after reopening")
               owned = storage.mir_caps and storage.mir_caps.owned_disabled[1]
               assert(not owned or not owned[id], case .. " retained a spent restoration right")
+              assert(not foreign.enabled and foreign.saved_progress == .28, case .. " restored foreign enablement")
             else
               assert(board.enabled and board.level == 3 and board.saved_progress == 0
                 and force.current_research == board and force.research_progress == .37
@@ -724,7 +767,9 @@ class BobAngelF210PipelineTests(unittest.TestCase):
             end
           end
 
-          check("ordinary", "available")
+          check("ordinary with distinct lookup and traversal wrappers", "available")
+          protection.categories = {"recycling"}
+          check("late recycler-only recipe", "parked", function() protection.categories = {"crafting"} end)
           protection.maximum_productivity = 0
           check("zero ceiling", "parked", function() protection.maximum_productivity = .5 end)
           protection.products = {{type="item", name="copper-plate", amount=1}}

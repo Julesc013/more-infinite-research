@@ -392,6 +392,34 @@ class BobAngelF200CombinedProfileTests(unittest.TestCase):
                     "type": "change-recipe-productivity", "recipe": "bob-wooden-board", "change": authored,
                 }], row["effects"])
 
+    def test_final_board_category_uses_the_f200_primary_and_additional_categories(self):
+        self.data_final_stage().execute(r"""
+          local electronics = require("compatibility.bob_electronics_productivity")
+          local target = require("platform.target")
+          local definitions = electronics.definitions(mods, target)
+          local family, name = "research_bob_wooden_board", "bob-wooden-board"
+          local id = "recipe-prod-" .. family .. "-1"
+          local owner = {name="electronics", valid=true, enabled=true, hidden=false,
+            research_trigger={type="craft-item", item={name="copper-plate"}, count=10},
+            effects={{type="unlock-recipe", recipe=name}}}
+          local published = {name=id, valid=true, enabled=true, hidden=false, level=1, max_level=4294967295,
+            prerequisites={electronics=owner},
+            effects={{type="change-recipe-productivity", recipe=name, change=.019999999552965164}}}
+          local recipe = {valid=true, hidden=false, maximum_productivity=3,
+            category="crafting", additional_categories={},
+            ingredients={{type="item", name="wood", amount=1}},
+            products={{type="item", name=name, amount=1, probability=1}}}
+          local function state()
+            return electronics.runtime_admission(definitions, {[id]=published, electronics=owner},
+              {[name]=recipe}, function() return {created="more-infinite-research", changed={}} end,
+              {[family]={enabled=true, effect_percent=2}})[id]
+          end
+          assert(state() == "available")
+          recipe.category = "recycling"; assert(state() == "unavailable"); recipe.category = "crafting"
+          recipe.additional_categories = {"recycling"}; assert(state() == "unavailable")
+          recipe.additional_categories = {[2]="recycling"}; assert(state() == "unobserved")
+        """)
+
     def test_delta_is_finite_and_preflight_refuses_changed_named_inputs(self):
         lua = self.lua()
         delta = plain(lua.execute("return require('compatibility.modern_catalogue.bob_angel_f200_combined')"))
