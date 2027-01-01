@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: explanation
 owner: mir-maintainers
-last_reviewed: 2026-12-09
+last_reviewed: 2027-01-01
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -47,15 +47,54 @@ For each applicable authored family:
 
 The Generator does not invent a technology or decide gameplay balance. Those decisions exist in reviewed declarations and tests. A recipe's presence is not a global proof of researchability, economics or compatibility.
 
-## 3. A worked path, with illustrative numbers
+<a id="3-a-worked-path-with-illustrative-numbers"></a>
 
-This example is **not** the recovered MIR 4.7 gear contract and is not suitable for migrating a player's save.
+## 3. From a setting to a paid level
 
-Assume an authored example supplies one exact recipe, one exact prerequisite, one science vector, a native per-level productivity change of `0.01`, and `100 * 2^(L-1)` with a first level of 1. The research construction code resolves the selected settings and binding, then builds the native table with those identities, effects and formula. The Generator checks the submitted tables and references before publishing. The engine evaluates the next research cost; MIR does not enumerate infinite levels.
+Start with the player’s question. Can this team buy the next level, and which process benefits? A **family** is one benefit such as Tin plate productivity. A **stage** is the range of purchases covered by one native technology. Its **targets** are the actual recipes or other effects it improves. One team can be paying for a later stage while another still needs the first.
 
-Under that illustrative formula the costs at L=1 and L=2 are 100 and 200. A different published MIR family may have a different level offset, growth rule, native owner or scalar. Recover and test that contract rather than imposing this example universally.
+| Situation | What to look for |
+| --- | --- |
+| New uniform reward | One technology from 1 with `max_level="infinite"`. Ordinary Gears uses this shape. |
+| Existing finite research | Verify the actual owner, effects, predecessor links and end of the chain. With six levels already in place, a valid continuation can begin at 7. |
+| Existing infinite owner | Respect its identity. Verify separately whether it provides usable coverage and whether a named edit is allowed. |
+| Different science or effect after an early range | Use another prototype for the later stage. Keep issued IDs and earlier work. |
+| No useful owner or route | A saved identity can still be needed. Explain the missing reward and preserve prior investment. |
 
-After research completes, Factorio applies the native effect. MIR does not wake up every tick to maintain it. Scripted spoilage, growth, repair or caps have separate event/state contracts and must retain their actual behavior.
+The number three comes from the issued early material tiers. [PROG-01](../spec/programmes/community-requests.json) asked for early usefulness and continued demand. It prescribes neither three levels nor a particular percentage. The [4.2 record](https://github.com/Julesc013/more-infinite-research/blob/v4.2.0-stable/docs/releases/mir4-community-outcomes-2026-09-06.md#L31) recorded the early part. [5.0.66](progress.md#published-5066-maintenance-release) shipped combined Tin and Zinc through 3. [#3340](https://github.com/Julesc013/more-infinite-research/pull/3340) added the repeatable definitions on the development line.
+
+### Trace Tin on full Bob and Angel
+
+1. [Setting declarations](../source/research/historical_settings.lua) supply the family key `research_material_tin`. [Settings resolution](../source/research/settings.lua) applies enablement, base cost, linear increment, growth, maximum, time and effect. A valid imported field can change the effective value. A visible switch alone cannot guarantee a later recipe match.
+2. [Profile selection](../source/compatibility/modern_catalogue.lua) selects the combined definition. [Casting checks](../source/compatibility/bob_angel_casting.lua) examine `angels-plate-tin` and `angels-plate-tin-2`, their unlocks, output and ownership. Both produce `bob-tin-plate`. A purchase gives each process its own increment. One craft runs one recipe.
+3. [Range defaults](../source/research/material_progression.lua) and [material_stages.technology](../source/research/material_stages.lua) construct two native rows. The published 5.0.66 ID ends in `tin-casting-1`. The development change adds `tin-casting-4`. The suffix supplies the initial level. The first maximum is 3. The second row requires the first and utility science and has an infinite maximum. Narrow BobTech Tin targets the same two casting recipes in its captured selection. Its own later ID uses space science.
+4. [Data-final](../source/data-final-fixes.lua) completes science and owner checks. [Generator.install](../source/research/generator.lua) validates the local batch and publishes once. A native owner edit has its own preflight. Factorio evaluates the formula, runs labs and applies researched effects for the force.
+5. [Catalogue declarations](../source/research/catalogue.lua) and the [live catalogue](../source/runtime/catalogue.lua) connect settings, identity and actual installed prototypes. Read active work, saved progress and queue independently. Check [caps](../source/runtime/caps.lua), [availability](../source/presentation/availability.lua) and the [Library](../source/runtime/library.lua) against the same stage. Establish who disabled a technology before enabling it again.
+
+| Tin purchase on the development line | Formula with default settings | Units of each listed pack | Cumulative change on either recipe |
+| --- | --- | --- | --- |
+| 1, 2, 3 | `200*2^(L-1)` | 200, 400, 800 red | +2%, +4%, +6% |
+| 4, 5, 6 | `1600+200*(L-4)` | 1,600, 1,800, 2,000 red **and** yellow | +8%, +10%, +12% |
+
+These numbers assume map multiplier one and sufficient headroom. Zinc also uses green packs in both stages. Each default unit takes 30 nominal seconds. The early rule combines base, increment and growth. The entry price at 4 uses that curve. Each subsequent bill adds the original base cost. This is a particular material policy. [Factorio’s formula rules](https://lua-api.factorio.com/latest/types/TechnologyUnit.html#count_formula) allow any valid authored start. A setting maximum of zero removes the player’s stop. A final recipe ceiling, an unavailable owner or a bill outside the engine’s supported range is a different issue.
+
+For a missing level, trace the same identity from the setting through selection, the native row and the live team before debugging the screen. The [research audit](implementation/mir51-research-audit.md) records examples where these answers differ. [Public API 1.0](../spec/api.md) supports a smaller fixed-count subset. The internal material path does not currently use a public infinite-family method.
+
+### Where an ordinary product decision belongs
+
+This is the proposed path for the [circuit repair](implementation/mir51-research-audit.md#5067-execution-order) and [5.1 consolidation](implementation/mir5-completion-plan.md#integration-order). The present gap is visible before publication. Four declarations and their settings can produce correctly shaped research while rewarding the wrong process. Giving those same rows the casting validator rejects legitimate crafting triggers. Share the decision about ordinary benefits and leave special requirements with their actual consumers.
+
+| Step | Owner to inspect first | Result and boundary |
+| --- | --- | --- |
+| Define | [Settings](../source/research/settings.lua), [catalogue](../source/research/catalogue.lua), [provider declarations](../source/compatibility/modern_catalogue.lua) | Family key and aliases, defaults, effect kind and typed product. Keep only cheap selection facts in settings. Exact producers, unlocks and edition pack vectors belong to the active binding. |
+| Observe | [Product targets](../source/compatibility/product_targets.lua), [continuations](../source/compatibility/native_continuations.lua) | Read the named process, positive output, ignored quantities, actual unlock, occupant, full effects and competing recipients. Preserve original spellings, including padded foreign IDs, separately from numerical intervals. |
+| Decide | [Research construction](../source/research/modern.lua), [science](../source/research/science.lua), [data-final](../source/data-final-fixes.lua) | Check final science, one lab, prerequisites and headroom before selecting winners. Resolve availability for each promised contribution. Occupancy reserves a name. Only a verified usable effect counts as coverage. Editing a provider requires independent authority. |
+| Construct | [Cost](../source/research/cost.lua), [stage terms](../source/research/material_stages.lua), [Generator](../source/research/generator.lua) | Use one uniform range by default or explicit ordered stages with predecessor, pack quantities and pricing rule. Preflight detached local rows and permitted edits before any MIR writes. Publish the admitted batch once. Later mods can still change the result. |
+| Verify | [Lifecycle](../source/runtime/lifecycle.lua), [availability](../source/presentation/availability.lua), [runtime catalogue](../source/runtime/catalogue.lua) | Compare final identity, origin, interval and effects with the admitted result. Combine them with current force observations for owned limits, Library and supported queries. Keep a past investment separate from the current provider and from authority to change either. |
+
+For example, one proposed Basic circuit board binding names an item, `bob-basic-circuit-board`, its ordinary same-named recipe, one eligible output, unlock `electronics`, an early electronics policy and a repeatable range from one. The policy supplies the seven defaults and actual pack vector. No per-item recovery function belongs in this data. The native technology, settings and Library use their own lifecycle inputs. They share identities and policy without assuming that Lua tables survive between phases.
+
+If there is no useful offer, report the first relevant fact for this process, its supplier, the attempted stage and what could change it. A hidden holder may preserve work without supplying current output. A stale assertion about another provider must never suppress a good alternative or authorize a duplicate. Reject malformed required definitions and unsafe writes. Isolate an optional missing contribution only where old rights and unrelated work remain safe.
 
 ## 4. Missing, disabled and historical are different
 
