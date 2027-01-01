@@ -297,6 +297,28 @@ class AngelF210PipelineTests(unittest.TestCase):
             _technology_contract(steel),
         )
 
+    def test_space_age_steel_accepts_explicit_true_with_default_and_configured_prices(self):
+        native = "steel-plate-productivity"
+        for price in (None, 1895):
+            for enabled in (None, True):
+                with self.subTest(price=price, enabled=enabled):
+                    raw = deepcopy(self.context["cases"]["space_age"]["raw"])
+                    want = deepcopy(raw["technology"][native])
+                    if enabled is None:
+                        want.pop("enabled", None)
+                    else:
+                        want["enabled"] = enabled
+                    raw["technology"][native] = deepcopy(want)
+                    startup = {} if price is None else {"ips-cost-base-research_steel": price}
+                    actual = self._actual_rows(self.stage("space_age", startup, raw_override=raw), "space_age")[native]
+                    want["effects"] += [
+                        {"type": "change-recipe-productivity", "recipe": recipe, "change": .1}
+                        for recipe in ("angels-plate-steel", "angels-plate-steel-2")
+                    ]
+                    if price is not None:
+                        want["unit"]["count_formula"] = "1895*2^(L-1)"
+                    self.assertEqual(actual, want)
+
     def test_space_age_native_steel_nondefault_tuple_preserves_unowned_fields(self):
         raw = deepcopy(self.context["cases"]["space_age"]["raw"])
         steel_input = raw["technology"]["steel-plate-productivity"]
