@@ -5,7 +5,7 @@ applies_to: "MIR 5 release development"
 audience: maintainer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-31
+last_reviewed: 2027-01-01
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -13,6 +13,26 @@ source_of_truth_for:
 ---
 
 # MIR 5 release progress
+
+## Research review on 1 January 2027
+
+**Planning pause.** [5.0.66](#published-5066-maintenance-release) remained the latest public release at this review. [#3340](https://github.com/Julesc013/more-infinite-research/pull/3340) reached `dev` at `83c96c606b312dd796a73c7a26fb29ba0776cfdd`. [#3341](https://github.com/Julesc013/more-infinite-research/pull/3341) at `20757c4ecde8312aee3e303eb2d9ec4bc7b13573` retained player tree `f194926e69384525e60a91122ca39a8ba9df8790`. The reviewed packages predate the expanded [catalogue decision](implementation/mir5-completion-plan.md#catalogue-coverage-before-minor-integration). They have no stable verdict, canonical 5.0.67 tag or release. [#3313](https://github.com/Julesc013/more-infinite-research/pull/3313) remained separate at `5b34dff6b79ac1289de362bd233b7322e694595e`.
+
+In the two retained full 2.1.23 Bob and Angel projections, the 67 numeric 5.0 source tags and the three development revisions each completed settings and prototype publication with twenty material groups enabled. All 140 runs exposed 140 fields per selection. Counting non-hidden, enabled, positive technology effects on the [listed production routes](implementation/mir5065-maintenance.md#twenty-family-route-review), the tags through .65 offered only Copper-tungsten on Base and none on Space Age. The two retired [draft tags](#retirement-of-the-5025-and-5028-drafts-2026-11-29) are included as source. The .66 tag added finite Tin and Zinc. Both maintenance revisions offered their infinite continuations. The separate minor revision still matched the earlier omissions. None of the four [Bob Electronics targets](implementation/mir51-research-audit.md#four-bob-electronics-products) had a matching reward. Source replay holds the upstream inputs constant. It cannot determine a reporter’s installation.
+
+The reviewed Factorio 2.0 and 2.1 ZIPs had SHA-256 `e9576430b43efd52b542e0dc94676ab512a20c39920631a183c5bd662526a58c` and `9e1927c8b54f6b021869d7ddfe6e157afdbf25df62e97239e854bab0ff2337d2`. In host replays across the 2.0.77 combined Space Age and both 2.1.23 captures, varying one visible `ips-enable-` or `mir-enable-` switch at a time changed the technology table in 206 of 255 comparisons. The other 49 comprised 35 unavailable material selections, eight with an unchanged upstream inserter, worker or lab owner, three passive repair controls and three oil cracking cases. One changed offer in combined Base targeted only hidden oil processes. A table difference alone cannot establish useful production.
+
+In both captured combined Space Age selections, the public and review ZIPs accepted a base-price override of 1,895 on all five applicable upstream productivity owners. All twenty corresponding cases with only explicit `enabled=true` added stopped in native owner preflight. The hidden variants still received the price. In 2.1 combined Steel the explicit-true change also stopped both packages at default prices. See the [opposing cases](implementation/mir51-research-audit.md#owner-and-coverage-checks) for reproduction and limits. These were synthetic changes in the host.
+
+A separate comparison covered 25 projected 2.1 host cases across ten pipeline suites. Grouping by the full recipe and technology tables, emitted rows, startup inputs and active mods left 20 distinct combinations, including a synthetic narrow one. [Bob Productivity](../tests/test_bob_productivity_f210_pipeline.py) and [Bob Warfare](../tests/test_bob_warfare_f210_pipeline.py) both use q006. The 2,392 MIR appearances across distinct combinations included 1,297 enabled visible infinite rows, 61 enabled visible finite rows, 1,020 hidden and 14 other disabled rows. Of the infinite appearances, 1,118 began at one. The denominator counts appearances across configurations. A single technology can occur many times.
+
+For player tree `f194926e69384525e60a91122ca39a8ba9df8790` on the dev harness, the comparison switched each visible `ips-enable-` and `mir-enable-` at entry to data against its default. It used each suite’s injected target and included both full combined selections and their narrow variant, Angel, Bob Plates, BobTech, full Bob, Py, Ironclad, Warfare and Space Exploration. The observation covered full final technology tables. Making all 256 omitted switch defaults explicit in the four sparse cases preserved the final technology-table digests. The earlier ZIP sweep and these projections agreed on all 178 shared full combined 2.1 comparisons.
+
+Of 1,465 comparisons on 113 keys, 1,280 changed an active row without the hidden-only finding. Five changed active rows targeting only hidden oil recipes. In 37 others only a hidden holder changed. The corresponding native offers survived off and all 37 accepted a price override of 1,895. Of 143 with no change, the availability model gave a reason for 52. Twenty concerned passive repair, eleven named inserter or storage and sixty more had no corresponding model reason. The latter were 28 Py material, 13 armour, six breeding, six oil, five Bob alloy and two battery cases. Confirm [which outcomes players can actually use](implementation/mir51-research-audit.md#switches-beyond-the-four-products). The separate Generator, ATAN adapter and sparse RIC force checks are host controls. None supplies native payment or production evidence.
+
+A literal scan of player Lua, CFG and migration JSON under `source` or the earlier player paths found no proposed Bob circuit family spelling across 156 release, prerelease and retired-draft tags plus the three development revisions. Every tag had a literal match for the existing Advanced circuit key. The four proposed technology names also missed the upstream technology keys in the three combined captures. Bare `bob-advanced-processing-unit` was already an unlock in all three. A literal search cannot exclude dynamic names, unknown providers or old save records.
+
+Earlier native checks of the review build include paid full-profile Tin and Zinc continuation on 2.1.28, with utility unlocked by the fixture, and earned prerequisite paths on 2.1.23 in supplied factories. The four casting methods each produced 444 plates over 101 crafts after five awards, compared with 428 after three. These particular games establish neither the new electronics nor the original installation. Preserve the original failures, earlier paid saves, per-build receipts and observers. Re-evaluate affected evidence against the eventual candidate. [Next work](todo.md#post-stable-work-queue).
 
 ## Published 5.0.66 maintenance release
 

@@ -5,7 +5,7 @@ applies_to: "MIR5 stable completion and compatible 5.x evolution"
 audience: maintainer-and-contributor
 doc_type: roadmap
 owner: mir-maintainers
-last_reviewed: 2026-12-28
+last_reviewed: 2027-01-01
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -22,15 +22,15 @@ Milestones 0–2 established the programme and qualified first stable. The [5.0.
 
 | Train | Purpose | Release target |
 | --- | --- | --- |
-| 5.0.x maintenance | [5.0.65](progress.md#published-5065-maintenance-release) delivered the worker cargo and braking repairs. [5.0.66](progress.md#published-5066-maintenance-release) added Tin and Zinc to supported full Bob and Angel profiles and preserved paid research. Continue the remaining material and Galore cases independently. | Qualify each follow-up against the current stable origin before selecting it for the next maintenance patch. |
-| 5.1.x in development | Shared preservation, declarative families, public infinite-family API and SDK, wider interoperability and Library work. | Keep [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) separate. Reconcile [maintenance regressions](implementation/mir5065-maintenance.md#carry-forward-to-51) before integration review. |
+| 5.0.x maintenance | Protect shipped saves and restore useful research. Retain the [worker and braking](progress.md#published-5065-maintenance-release) and [early Tin and Zinc](progress.md#published-5066-maintenance-release) witnesses. | 5.0.67 must include repeatable metals and four Bob Electronics families. Complete the [wider catalogue decision](implementation/mir5-completion-plan.md#catalogue-coverage-before-minor-integration) before handoff, using further 5.0 patches as needed. |
+| 5.1.x, separate development | Simplify ownership, preservation, family definitions, Library and the public infinite-family API and SDK. | Preserve the [nine stable editions, experimental F018 and early F006–F012 builds](../spec/targets.md) at their existing support levels. Keep [draft #3313](https://github.com/Julesc013/more-infinite-research/pull/3313) separate until the maintenance handoff. Reconcile every later repair and its opposing tests. |
 | Later 5.x | Maintain the platform and add independently justified capabilities. | No reserved 5.2, 5.3 or later thematic release. |
 
 Design the trains together and integrate bounded, independently reviewed changes. Do not defer a qualified urgent 5.0 repair until new capabilities are finished.
 
 ### Remainder of 5.0.x
 
-**Next maintenance decision.** Use published 5.0.66 as the current upgrade origin. Qualify additional Bob and Angel materials and the exact Angel's Galore case independently against [the patch criteria](implementation/mir5065-maintenance.md#release-decision). Keep the reported MIR-only startup open for its original launch inputs. A confirmed in-scope save loss or release regression stops publication. Recheck the upgrade origin at freeze and retain the separate criteria for the designated final 5.0 release.
+**Next maintenance decision.** Treat 5.0.67 as an ordinary patch. No final 5.0 designation has been made for it. Follow the [post-stable queue](todo.md#post-stable-work-queue) and [research audit](implementation/mir51-research-audit.md). Keep the original MIR-only startup and Angel’s Galore cases distinct from constructed tests. Recheck the stable upgrade origin at each freeze and retain the additional criteria for any designated final 5.0 release.
 
 The following criteria governed the .59 foundation designation and the .60 final foundation qualification. The [December audit](progress.md#5060-qualification-reopened-by-the-december-audit) identifies the reopened gates and their exact results. [Verified 5.0.60 GitHub and primary delivery](progress.md#published-5060-final-planned-stable) closes the supported foundation scope. Human Portal delivery remains a separate obligation. These criteria continue to govern supported 5.0 maintenance.
 
@@ -45,7 +45,7 @@ The following criteria governed the .59 foundation designation and the .60 final
 
 For supported research-mod interactions cover materially different addition into an existing modded save, coexistence, either removal order, replacement, removal/return, changed startup settings or prices, force lifecycle, invested/queued work and foreign or unknown ownership. Use actual reports and representative same-class and opposing cases, not a Cartesian product. Where historical terms disappear before configuration, qualify a preparation route or retain its explicit support limitation.
 
-The 5.0 exit is finite: no known required supported save-loss or critical regression; existing applicable obligations are qualified and delivered or have their contract-permitted explicit disposition; the five original reports and carried ledger are reconciled without claiming missing inputs passed; all applicable release gates pass. Unavailable originals and unadopted new capabilities do not by themselves veto a qualified patch. Do not move a known required defect to 5.1 to satisfy this exit.
+**Exit from maintenance.** Verify delivery of the agreed catalogue scope and the [handoff test](implementation/mir5-completion-plan.md#handoff-test-for-51). Require the existing supported obligations, applicable tests and independent release evidence. Resolve any known required save loss or critical regression. Reconcile the five original reports and carried ledger without claiming that missing inputs passed. An accurate omission reason does not establish playable coverage. Unavailable original installations remain separate from representative qualifications.
 
 Select patches for concrete qualified benefits or necessary compatible repairs. If the existing stable bytes meet the final 5.0 obligations without a product change, qualify that exact release as final; no new version is needed. Docs and tooling can land without a player version. Retain the [daily decision point](development.md#daily-release-cadence) and skip unqualified slots. Portal delivery remains a separate maintainer-owned obligation; independent development continues.
 
@@ -65,7 +65,9 @@ Aim to deliver the major compatible platform changes together in 5.1. Prepare th
 
 The [selected 5.1 work](implementation/mir5-completion-plan.md#concrete-51-vertical-slice) defines the integrated scope. Keep the original request IDs and first-stable obligations. Record any proposed scope change, its user impact and the maintainer's decision before changing acceptance. An unavailable input remains open whenever a required claim depends on it. A demonstrated limitation may satisfy a predeclared refusal case. It cannot count as successful interoperability. WP-16 visibility research remains independent.
 
-**Integration boundary.** The [22 and 23 December decisions](https://github.com/Julesc013/more-infinite-research/blob/6ba44f682ed5336ec73533803fdb946b686cad91/docs/roadmap.md#planning-and-handoff) supersede the 11 December stable-first assumption. Keep development private on temporary `dev-5.1` through handoff. GitHub prereleases are part of the minor programme. Present the proposed sequence, qualification gaps and maintenance reconciliation for the maintainer's decision before integration or publication. Only an integrated stable release goes to the Portal. Apply the [completion criteria](implementation/mir5-completion-plan.md#first-stable-51-decision) to the first stable and retain all applicable landmark gates.
+**Integration boundary.** The [22 and 23 December decisions](https://github.com/Julesc013/more-infinite-research/blob/6ba44f682ed5336ec73533803fdb946b686cad91/docs/roadmap.md#planning-and-handoff) allowed separate development on `dev-5.1`. The catalogue handoff controls when to integrate. Present the reconciled maintenance scope, gaps and sequencing before moving `dev`. A 5.1 prerelease and first stable retain their separate landmark checks under the [completion criteria](implementation/mir5-completion-plan.md#first-stable-51-decision). Only the maintainer handles stable Portal publication.
+
+**Evaluate a later major separately.** Compare the same paid saves, settings, API consumers and gameplay with all current builds, a 1.0 floor, a 2.0 floor and 2.1 alone. Identify the code, qualification work and users each option actually affects. Require a supported last build and tested bridge for the affected saves before deciding to change a floor.
 
 ## Version and release policy
 
