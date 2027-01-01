@@ -5,6 +5,7 @@ local caps = require("runtime.caps")
 local legacy_caps = require("runtime.legacy_caps")
 local native_owners = require("research.native_owners")
 local cap_admission = require("runtime.cap_admission")
+local material_limits = require("research.material_limits")
 local catalogue = require("runtime.catalogue")
 local migration_outcome = require("runtime.migration_outcome")
 local dedicated_weapon_family = require("research.continuation_effects").dedicated_weapon_family
@@ -108,12 +109,14 @@ for index = 1, #DECLARATIONS do
       error("MIR caps invalid authored productivity ceiling: " .. declaration.id, 2)
     end
     row.productivity_recipes = named_recipe_array(declaration.productivity_recipes, declaration.id)
-    row.productivity_effect_percent = percent
+    row.productivity_change = material_limits.change(percent)
+    -- Casting admission already verified the immutable prototype identity.
+    row.material_owned = declaration.casting_admitted
     -- This construction-time bound only keeps the finite-cap lifecycle
     -- registered. Active Bob/Angel rows replace it with the named
     -- LuaRecipePrototype caps after data-final applies the user's
     -- prototype/recycling policies; there is no control-stage fallback.
-    row.limit = bounded_useful_limit(row.limit, math.ceil(ceiling * 100 / percent))
+    row.limit = bounded_useful_limit(row.limit, material_limits.useful_levels(ceiling, row.productivity_change))
   end
   ORDERED_DECLARATIONS[#ORDERED_DECLARATIONS + 1] = row
   DECLARATION_BY_ID[row.id] = row
@@ -187,15 +190,13 @@ local function useful_productivity_limit(row)
   local highest = 0
   for _, name in ipairs(row.productivity_recipes) do
     local prototype = definitions[name]
-    local maximum = prototype and tonumber(prototype.maximum_productivity) or nil
-    if type(maximum) ~= "number" or maximum ~= maximum
-        or maximum <= 0 or maximum == math.huge or maximum == -math.huge then
+    local maximum = prototype and prototype.valid ~= false and prototype.maximum_productivity
+    if type(maximum) ~= "number" or not (maximum >= 0 and maximum < math.huge) then
       error("MIR caps missing valid named recipe productivity cap: " .. name, 2)
     end
-    local useful = math.ceil(maximum * 100 / row.productivity_effect_percent)
+    local useful = material_limits.useful_levels(maximum, row.productivity_change)
     if useful > highest then highest = useful end
   end
-  if highest < 1 then error("MIR caps invalid named recipe productivity headroom: " .. row.id, 2) end
   PRODUCTIVITY_USEFUL_LIMITS[row.family] = highest
   return highest
 end
@@ -473,10 +474,29 @@ local function native_owner_admitted(force, row, observed)
   end, row.declaration, row.configured_effect_change)
 end
 
+local function current_material_stage(row, prototype)
+  -- Prototype identity is shared by every force in this control session.
+  if row.material_owned == nil then
+    local get_history = prototypes and prototypes.get_history
+    if type(get_history) ~= "function" then return nil end
+    local ok, history = pcall(get_history, "technology", row.id)
+    if not ok or type(history) ~= "table" or type(history.created) ~= "string" or history.created == "" then
+      return nil
+    end
+    row.material_owned = history.created == "more-infinite-research"
+      and prototype.valid == true and prototype.name == row.id and prototype.hidden == false
+      and prototype.level == row.declaration.progression
+      and prototype.max_level == row.declaration.material_stage_max_level
+      and material_limits.matches(prototype.effects, row.productivity_recipes, row.productivity_change)
+  end
+  return row.material_owned
+end
+
 local function authored_generated_prototype_state(force, row)
   if not valid_force(force) then return nil end
+  if row.declaration.authored_prototype_unobserved == true then return nil, nil, nil, true end
   local phase = "technology lookup"
-  local ok, technology, enabled = pcall(function()
+  local ok, technology, enabled, prototype = pcall(function()
     local technologies = force.technologies
     local technology = technologies and technologies[row.id] or nil
     if not technology then return nil end
@@ -484,7 +504,7 @@ local function authored_generated_prototype_state(force, row)
     local prototype = technology.prototype
     if not prototype then return technology, nil end
     phase = "prototype enabled"
-    return technology, prototype.enabled
+    return technology, prototype.enabled, prototype
   end)
   if not ok then
     -- Failed native observations cannot authenticate disappearance and must
@@ -497,6 +517,16 @@ local function authored_generated_prototype_state(force, row)
   if enabled == true and row.declaration.casting_unavailable == true then return technology, false end
   if enabled == true and COMPETING_RETIREMENTS and COMPETING_RETIREMENTS[row.id] then
     return technology, false, true
+  end
+  -- Applying a material cap can disable research and park payments. Only
+  -- the current authored stage can enter either of those paths.
+  if enabled == true and row.enabled and row.productivity_recipes then
+    local owned = current_material_stage(row, prototype)
+    if owned == nil then return nil, nil, nil, true end
+    if not owned then return nil end
+    -- Treat a zero useful limit as unavailable. Caps reserve zero for
+    -- unlimited research.
+    if useful_productivity_limit(row) == 0 then return technology, false end
   end
   return technology, enabled
 end
@@ -579,6 +609,10 @@ end
 local function retained_authored_prototype_disablement(force, name, observed)
   local row = DECLARATION_BY_ID[name]
   if not row or row.ownership_kind ~= "authored_generated" then return false end
+  if row.declaration.authored_prototype_unobserved == true then return true end
+  -- An unobserved creator can preserve an existing record only. It never
+  -- authorizes a flag change, queue edit or import from a prior ledger.
+  if observed and observed.unobserved_material and observed.unobserved_material[name] then return true end
   return authored_generated_prototype_disabled(force, row, observed) ~= nil
 end
 
@@ -654,6 +688,11 @@ function M.reconcile_retired_paid_work(force, name, last_payable_level)
   end)
 end
 
+local function cancel_when_unavailable(row)
+  return row.declaration.cancel_queued_when_unavailable == true
+    or row.productivity_recipes and PRODUCTIVITY_USEFUL_LIMITS[row.family] == 0
+end
+
 local function cancel_unavailable_research(force, observed, excluded_family)
   -- Native technology.saved_progress is the modern saved-work surface. Older
   -- engine adapters retain their existing cap/queue behavior.
@@ -664,7 +703,7 @@ local function cancel_unavailable_research(force, observed, excluded_family)
     local name = technology and technology.name
     local row = name and DECLARATION_BY_ID[name]
     if row and not excluded_family_member(row.id, excluded_family) and row.ownership_kind == "authored_generated"
-        and row.declaration.cancel_queued_when_unavailable == true then
+        and cancel_when_unavailable(row) then
       local disabled, competing_work = authored_generated_prototype_disabled(force, row, observed)
       if disabled and competing_work == nil then
         unavailable = unavailable or {}
@@ -751,7 +790,11 @@ local function preflight_cap_admissions(forces, target_name, legacy, requested, 
           if row.ownership_kind == "nativeowner" then
             observed.native[row.id] = native_owner_admitted(force, row)
           else
-            local technology, enabled, competing = authored_generated_prototype_state(force, row)
+            local technology, enabled, competing, unobserved = authored_generated_prototype_state(force, row)
+            if unobserved then
+              observed.unobserved_material = observed.unobserved_material or {}
+              observed.unobserved_material[row.id] = true
+            end
             observed.authored[row.id] = enabled == true
             if enabled == false then observed.disabled[row.id] = technology end
             if competing then
@@ -771,7 +814,7 @@ local function preflight_cap_admissions(forces, target_name, legacy, requested, 
           local function inspect_queued(technology)
             local row = technology and DECLARATION_BY_ID[technology.name]
             if row and row.ownership_kind == "authored_generated"
-                and row.declaration.cancel_queued_when_unavailable == true then inspect(row) end
+                and (row.declaration.cancel_queued_when_unavailable or row.productivity_recipes) then inspect(row) end
           end
           inspect_queued(force.current_research)
           for _, technology in ipairs(force.research_queue or {}) do inspect_queued(technology) end
@@ -996,13 +1039,13 @@ local function reconcile_all_body(clean_stale_forces, selected_owners, imported_
         current = ensure_state()
         owned_disabled = current.owned_disabled
       end
+      -- Disabling the active technology can itself change the native queue.
+      -- Park that investment while both its level and progress are observable.
+      cancel_unavailable_research(force, observed, excluded)
       if current then
         reconcile_authored_prototype_disablement(force, owned_disabled,
           imported_reenabled and imported_reenabled[force.index], observed, excluded)
       end
-      -- Preserve unavailable current investment before any cap reconciliation
-      -- can rewrite the same native queue and drop its now-disabled head.
-      cancel_unavailable_research(force, observed, excluded)
       local owner_plan = valid_force(force) and selected_owners and selected_owners[force.index] or nil
       local owner = owner_plan and owner_plan.owner or nil
       if current then

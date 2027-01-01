@@ -1,6 +1,7 @@
 -- Resolved stream validation and stage rendering for explicit material
 -- bindings. Adapters retain selection and raw-prototype preflight.
 local cost = require("research.cost")
+local limits = require("research.material_limits")
 
 local M = {}
 local OVERLAY = "__core__/graphics/icons/technology/constants/constant-recipe-productivity.png"
@@ -36,13 +37,13 @@ local function ingredients(science)
   return output
 end
 
-local function effects(routes, effect_percent)
+local function effects(routes, change)
   local output = {}
   for index, route in ipairs(routes) do
     output[index] = {
       type = "change-recipe-productivity",
       recipe = route.recipe,
-      change = effect_percent / 100,
+      change = change,
     }
   end
   return output
@@ -59,7 +60,7 @@ local function continuation_cost(stream, stage, fail)
 end
 
 function M.continuation_description(definition, stream)
-  local useful = math.ceil(definition.productivity_ceiling * 100 / stream.effect_percent)
+  local useful = limits.useful_levels(definition.productivity_ceiling, limits.change(stream.effect_percent))
   local limit = stream.max_level > 0 and math.min(stream.max_level, useful) or useful
   return {"", {"technology-description.more-infinite-research.recipe_productivity"}, "\n",
     {"mod-setting-name.ips-max-level-stream", {"", {"description.productivity-bonus"}, ": ",
@@ -67,6 +68,12 @@ function M.continuation_description(definition, stream)
 end
 
 function M.technology(definition, stage, stream, fail)
+  local percent = stream.effect_percent
+  local applied = limits.change(percent)
+  if not stage.first_level and applied ~= percent / 100 and type(log) == "function" then
+    log("[more-infinite-research] " .. stage.id .. " requested +" .. percent
+      .. "% per level. This Factorio edition applies +" .. applied * 100 .. "%.")
+  end
   local output = {
     type = "technology",
     name = stage.id,
@@ -81,7 +88,7 @@ function M.technology(definition, stage, stream, fail)
     max_level = stage.max_level,
     order = stage.order,
     prerequisites = copy_names(stage.prerequisites),
-    effects = effects(definition.routes, stream.effect_percent),
+    effects = effects(definition.routes, limits.for_prototype(applied)),
     unit = {
       count_formula = stage.first_level and continuation_cost(stream, stage, fail)
         or cost.cost(stream.base_cost, stream.linear_increment, stream.growth_factor),

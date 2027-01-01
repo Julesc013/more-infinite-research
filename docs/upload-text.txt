@@ -7,6 +7,8 @@ MIR 5.0.67 lets tin and zinc plate productivity continue past level three in sup
 
 - In the full Bob and Angel setups, finish level three and unlock utility science to research level four. Both casting methods keep earning the bonus. Existing levels count.
 - In the narrower BobTech and Angel Smelting Space Age setup, tin continues with space science.
+- Tin and zinc stop at the last useful level with fractional bonuses on Factorio 2.1. Fixed a startup crash in full Bob and Angel Base games with an imported zero recipe ceiling.
+- On Factorio 2.0, material research now gives at least +1% per level. A setting of +53% gives the full +53%, and very high settings no longer prevent startup.
 - The Research Library settings now show the live price and paid work for the relevant stage of multi-stage research. Platinum has a fallback name if the other mod supplies no translation.
 
 ## Upgrading
