@@ -5,7 +5,7 @@ applies_to: "MIR 5.0 maintenance and the 5.1 handoff"
 audience: maintainer-and-contributor
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-28
+last_reviewed: 2027-01-01
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -13,6 +13,8 @@ source_of_truth_for:
 ---
 
 # MIR 5.0.65 maintenance assessment
+
+**Historical decision record.** Read “current”, candidate numbers and first experiments below in the context of the 5.0.65 investigation. See [delivery](../progress.md#published-5065-maintenance-release), [current assignments](../todo.md#post-stable-work-queue) and the [later product and owner checks](mir51-research-audit.md). Keep these original controls, including the narrow and combined distinctions.
 
 **Repair the worker crash on 5.0 first. Keep 5.1 separate.** The worker change can stand alone. Start the material and Galore investigations now and include their repairs only after they pass their own gates. If restoring material research needs more time, ship the independently qualified worker patch and take the remaining 5.0 work into the next patch. Reassess any confirmed supported blocker before narrowing a candidate. No release date, new player version or final-5.0 designation follows from this plan.
 

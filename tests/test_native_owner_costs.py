@@ -117,6 +117,43 @@ class NativeOwnerCostTests(unittest.TestCase):
                     wanted["count_formula"] = "(200+3*(L-1))*1.25^(L-1)"
                     self.assertEqual(owner["unit"], wanted)
 
+    def test_enabled_owner_accepts_omission_and_true_without_rewriting_the_flag(self):
+        for price in (None, 1895):
+            for enabled in (None, True):
+                with self.subTest(price=price, enabled=enabled):
+                    self.case.boot()
+                    lua = self.case.lua
+                    for family in fixture.OWNERS:
+                        self.case.owner(family).enabled = enabled
+                        if price is not None:
+                            lua.globals().settings.startup["ips-cost-base-" + family].value = price
+                    before = self.case.owner_rows()
+                    self.case.pipeline()
+                    for family, owner in self.case.owner_rows().items():
+                        expected = before[family]
+                        if price is not None:
+                            expected["unit"]["count_formula"] = "1895*2^(L-1)"
+                        expected["effects"].append({
+                            "type": "change-recipe-productivity", "recipe": fixture.RECIPES[family], "change": .1,
+                        })
+                        self.assertEqual(owner, expected, family)
+
+    def test_invalid_or_disabled_owner_is_refused_before_any_write(self):
+        for price in (None, 1895):
+            for value, reason in ((False, "owner is disabled"), ("true", "invalid enabled field")):
+                with self.subTest(price=price, value=value):
+                    self.case.boot()
+                    lua = self.case.lua
+                    if price is not None:
+                        for family in fixture.OWNERS:
+                            lua.globals().settings.startup["ips-cost-base-" + family].value = price
+                    self.case.owner("research_steel").enabled = value
+                    before = fixture.plain(lua.globals().data.raw)
+                    with self.assertRaisesRegex(LuaError, reason):
+                        self.case.pipeline()
+                    self.assertEqual(lua.globals().data.writes, 0)
+                    self.assertEqual(fixture.plain(lua.globals().data.raw), before)
+
     def test_fixed_output_preserves_numeric_versus_formula_representation(self):
         for cost in (1000, "1000", "1000+250*(L-1)"):
             with self.subTest(cost=cost):
