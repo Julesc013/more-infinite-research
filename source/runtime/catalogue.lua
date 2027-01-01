@@ -321,6 +321,8 @@ function M.declared(for_caps)
         table.remove(rows, index)
       elseif status == "unavailable" then
         row.casting_unavailable = true
+      elseif for_caps and status == "available" then
+        row.casting_admitted = true
       end
     end
   end

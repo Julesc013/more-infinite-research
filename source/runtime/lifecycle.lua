@@ -110,6 +110,8 @@ for index = 1, #DECLARATIONS do
     end
     row.productivity_recipes = named_recipe_array(declaration.productivity_recipes, declaration.id)
     row.productivity_change = material_limits.change(percent)
+    -- Casting admission already verified the immutable prototype identity.
+    row.material_owned = declaration.casting_admitted
     -- This construction-time bound only keeps the finite-cap lifecycle
     -- registered. Active Bob/Angel rows replace it with the named
     -- LuaRecipePrototype caps after data-final applies the user's
@@ -475,7 +477,9 @@ end
 local function current_material_stage(row, prototype)
   -- Prototype identity is shared by every force in this control session.
   if row.material_owned == nil then
-    local ok, history = pcall(prototypes.get_history, "technology", row.id)
+    local get_history = prototypes and prototypes.get_history
+    if type(get_history) ~= "function" then return nil end
+    local ok, history = pcall(get_history, "technology", row.id)
     if not ok or type(history) ~= "table" or type(history.created) ~= "string" or history.created == "" then
       return nil
     end
@@ -491,7 +495,7 @@ end
 local function authored_generated_prototype_state(force, row)
   if not valid_force(force) then return nil end
   local phase = "technology lookup"
-  local ok, technology, enabled = pcall(function()
+  local ok, technology, enabled, prototype = pcall(function()
     local technologies = force.technologies
     local technology = technologies and technologies[row.id] or nil
     if not technology then return nil end
@@ -499,7 +503,7 @@ local function authored_generated_prototype_state(force, row)
     local prototype = technology.prototype
     if not prototype then return technology, nil end
     phase = "prototype enabled"
-    return technology, prototype.enabled
+    return technology, prototype.enabled, prototype
   end)
   if not ok then
     -- Failed native observations cannot authenticate disappearance and must
@@ -513,17 +517,15 @@ local function authored_generated_prototype_state(force, row)
   if enabled == true and COMPETING_RETIREMENTS and COMPETING_RETIREMENTS[row.id] then
     return technology, false, true
   end
-  -- Zero on every named recipe means there is no payable level. Passing a
-  -- numeric zero to caps would mean unlimited research. Only an intact MIR
-  -- vector can enter the ordinary unavailable-work and restoration path.
+  -- Applying a material cap can disable research and park payments. Only
+  -- the current authored stage can enter either of those paths.
   if enabled == true and row.enabled and row.productivity_recipes then
-    local exhausted = useful_productivity_limit(row) == 0
-    if exhausted or technology.enabled == false then
-      local owned = current_material_stage(row, technology.prototype)
-      if owned == nil then return nil, nil, nil, true end
-      if not owned then return nil end
-      if exhausted then return technology, false end
-    end
+    local owned = current_material_stage(row, prototype)
+    if owned == nil then return nil, nil, nil, true end
+    if not owned then return nil end
+    -- Treat a zero useful limit as unavailable. Caps reserve zero for
+    -- unlimited research.
+    if useful_productivity_limit(row) == 0 then return technology, false end
   end
   return technology, enabled
 end
