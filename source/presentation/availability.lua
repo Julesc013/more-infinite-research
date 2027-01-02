@@ -103,12 +103,14 @@ local BASE_WITHOUT_SPACE_AGE = {
     status = "not-added",
     reason = "requires-space-age",
     required_mod = SPACE_AGE,
+    emitted_id = "recipe-prod-research_agricultural_growth_speed-1",
   },
   {
     family = "research_spoilage_preservation",
     status = "not-added",
     reason = "requires-space-age",
     required_mod = SPACE_AGE,
+    emitted_id = "recipe-prod-research_spoilage_preservation-1",
   },
 }
 
@@ -117,6 +119,21 @@ local NATIVE_LAB_PRODUCTIVITY = {
   status = "not-added",
   reason = "native-research-productivity",
   native_owner = NATIVE_RESEARCH_PRODUCTIVITY,
+  emitted_id = "recipe-prod-research_lab_productivity-1",
+}
+
+local function index_by_family(rows)
+  local index = {}
+  for _, row in ipairs(rows) do index[row.family] = row end
+  return index
+end
+
+local base_by_family = index_by_family(BASE_WITHOUT_SPACE_AGE)
+local materials_by_profile = {
+  [F200_BOB_ANGEL_WITHHELD] = index_by_family(F200_BOB_ANGEL_WITHHELD),
+  [F210_BOBTECH_ANGEL_WITHHELD] = index_by_family(F210_BOBTECH_ANGEL_WITHHELD),
+  [F210_COMBINED_WITHHELD] = index_by_family(F210_COMBINED_WITHHELD),
+  [F210_BOB_CORE_WITHHELD] = index_by_family(F210_BOB_CORE_WITHHELD),
 }
 
 local function copy(row)
@@ -196,6 +213,10 @@ function M.localised_name(family, observed)
   return {"technology-name.more-infinite-research." .. family}
 end
 
+function M.localised_reason(row)
+  return {"mir-browser.availability-" .. row.reason}
+end
+
 local function matches(row, needle)
   local haystack = table.concat({
     normalized(row.family),
@@ -219,14 +240,12 @@ function M.filter(rows, query, matches_label)
   return found
 end
 
-local function append_withheld(rows, definitions, force, effective_streams)
-  for _, row in ipairs(definitions) do
-    -- Do not describe an omission when the named technology really exists,
-    -- including an intentionally disabled native technology.
-    if emitted_technology_state(force, row.emitted_id) == false
-        and not is_explicitly_disabled(row, effective_streams) then
-      rows[#rows + 1] = copy(row)
-    end
+local function missing_technology(row, force, effective_streams)
+  -- A failed native read is not proof of absence. A present or intentionally
+  -- disabled technology is not an omission.
+  if not is_explicitly_disabled(row, effective_streams)
+      and emitted_technology_state(force, row.emitted_id) == false then
+    return copy(row)
   end
 end
 
@@ -252,27 +271,45 @@ local function combined_stage_disposition(force, name, casting_withheld)
   if ok and withheld then return "withheld" end
 end
 
-local function append_combined_withheld(rows, force, effective_streams, casting_withheld)
-  if force == nil then return end
-  for _, row in ipairs(F210_COMBINED_WITHHELD) do
-    if not is_explicitly_disabled(row, effective_streams) then
-      local early = combined_stage_disposition(force, row.emitted_id, casting_withheld)
-      local late = early and combined_stage_disposition(force, row.continuation_id, casting_withheld)
-      -- An existing public or ambiguous stage is sufficient to withhold a
-      -- family-wide explanation.
-      local legacy_id = bob_angel_f210_profile.casting_ids[row.family] and
-        "recipe-prod-" .. row.family .. "-1"
-      -- A different mod can still own the published direct stage. Omission
-      -- describes the whole family only when those identities are also absent
-      -- or authenticated inactive MIR technologies.
-      if early and late and (not legacy_id
-          or combined_stage_disposition(force, legacy_id, casting_withheld)
-          and combined_stage_disposition(force, legacy_id:gsub("%-1$", "-4"), casting_withheld)) then
-        local entry = copy(row)
-        if early == "withheld" or late == "withheld" then entry.status = "withheld" end
-        rows[#rows + 1] = entry
-      end
-    end
+local function combined_omission(row, force, effective_streams, casting_withheld)
+  if force == nil or is_explicitly_disabled(row, effective_streams) then return end
+  local early = combined_stage_disposition(force, row.emitted_id, casting_withheld)
+  local late = early and combined_stage_disposition(force, row.continuation_id, casting_withheld)
+  -- Omission describes the whole family only when its casting and published
+  -- direct stages are absent or authenticated inactive MIR technologies.
+  local legacy_id = bob_angel_f210_profile.casting_ids[row.family] and
+    "recipe-prod-" .. row.family .. "-1"
+  if early and late and (not legacy_id
+      or combined_stage_disposition(force, legacy_id, casting_withheld)
+      and combined_stage_disposition(force, legacy_id:gsub("%-1$", "-4"), casting_withheld)) then
+    local entry = copy(row)
+    if early == "withheld" or late == "withheld" then entry.status = "withheld" end
+    return entry
+  end
+end
+
+local function retained_zinc_omission(force, effective_streams, casting_withheld)
+  -- No zinc switch is offered here. Explain only the authenticated dormant
+  -- stage, never an absent family or an unrelated owner.
+  local zinc = F210_RETAINED_ZINC
+  if casting_withheld and casting_withheld(zinc.emitted_id) and not is_explicitly_disabled(zinc, effective_streams)
+      and combined_stage_disposition(force, zinc.emitted_id, casting_withheld) == "withheld"
+      and combined_stage_disposition(force, zinc.emitted_id:gsub("%-1$", "-4"), casting_withheld) then
+    local entry = copy(zinc)
+    entry.status = "withheld"
+    return entry
+  end
+end
+
+local function material_profile(active_mods, target)
+  if is_f200_bob_angel(active_mods, target) then
+    return F200_BOB_ANGEL_WITHHELD, missing_technology
+  elseif bob_angel_f210_profile.select(active_mods, target) then
+    return F210_COMBINED_WITHHELD, combined_omission
+  elseif is_f210_bobtech_angel(active_mods, target) then
+    return F210_BOBTECH_ANGEL_WITHHELD, missing_technology
+  elseif is_f210_bob_core(active_mods, target) then
+    return F210_BOB_CORE_WITHHELD, missing_technology
   end
 end
 
@@ -313,6 +350,36 @@ local function has_native_lab_productivity(force)
   return ok_fields and matches_contract
 end
 
+local function native_lab_omission(force, effective_streams)
+  local row = missing_technology(NATIVE_LAB_PRODUCTIVITY, force, effective_streams)
+  if row and has_native_lab_productivity(force) then return row end
+end
+
+local function electronics_omission(row, effective_streams)
+  if row and not is_explicitly_disabled(row, effective_streams) then return copy(row) end
+end
+
+-- A Settings detail observes only the named family's known identities. Use
+-- the same classifiers as the complete Availability projection.
+function M.for_family(family, active_mods, target, force, effective_streams, casting_withheld)
+  if not supports_recipe_productivity(target) then return end
+  local base = base_by_family[family]
+  if base and not has_space_age(active_mods) then
+    return missing_technology(base, force, effective_streams)
+  end
+  if family == NATIVE_LAB_PRODUCTIVITY.family and has_space_age(active_mods) then
+    return native_lab_omission(force, effective_streams)
+  end
+  if bob_angel_profile.setting_visible(family) then
+    local definitions, classify = material_profile(active_mods, target)
+    local row = definitions and materials_by_profile[definitions][family]
+    if row then return classify(row, force, effective_streams, casting_withheld) end
+    if definitions == F210_BOBTECH_ANGEL_WITHHELD and family == F210_RETAINED_ZINC.family then
+      return retained_zinc_omission(force, effective_streams, casting_withheld)
+    end
+  end
+end
+
 -- Returns detached descriptors for the Library's third visibility mode.  The
 -- fields intentionally have no technology id: these are terminal explanations
 -- for non-admitted families, not synthetic research identities.
@@ -320,43 +387,30 @@ function M.rows(active_mods, target, force, query, effective_streams, casting_wi
   local rows = {}
   if not supports_recipe_productivity(target) then return rows end
   if not has_space_age(active_mods) then
-    for _, row in ipairs(BASE_WITHOUT_SPACE_AGE) do
-      -- A disabled stream or present named technology is not an omission.
-      -- A failed native read is not proof of absence; do not scan the catalogue.
-      if not is_explicitly_disabled(row, effective_streams)
-          and emitted_technology_state(force, "recipe-prod-" .. row.family .. "-1") == false then
-        rows[#rows + 1] = copy(row)
-      end
+    for _, definition in ipairs(BASE_WITHOUT_SPACE_AGE) do
+      local row = missing_technology(definition, force, effective_streams)
+      if row then rows[#rows + 1] = row end
     end
-  elseif not is_explicitly_disabled(NATIVE_LAB_PRODUCTIVITY, effective_streams)
-      and emitted_technology_state(force,
-        "recipe-prod-" .. NATIVE_LAB_PRODUCTIVITY.family .. "-1") == false
-      and has_native_lab_productivity(force) then
+  else
     -- The named native owner is insufficient to claim omission if MIR's exact
     -- historical technology identity is also present in the force.
-    rows[#rows + 1] = copy(NATIVE_LAB_PRODUCTIVITY)
+    local row = native_lab_omission(force, effective_streams)
+    if row then rows[#rows + 1] = row end
   end
-  if is_f200_bob_angel(active_mods, target) then
-    append_withheld(rows, F200_BOB_ANGEL_WITHHELD, force, effective_streams)
-  elseif bob_angel_f210_profile.select(active_mods, target) then
-    append_combined_withheld(rows, force, effective_streams, casting_withheld)
-  elseif is_f210_bobtech_angel(active_mods, target) then
-    append_withheld(rows, F210_BOBTECH_ANGEL_WITHHELD, force, effective_streams)
-    -- No zinc switch is offered here. Explain only the authenticated
-    -- dormant stage, never an absent family or an unrelated owner.
-    local zinc = F210_RETAINED_ZINC
-    if casting_withheld and casting_withheld(zinc.emitted_id) and not is_explicitly_disabled(zinc, effective_streams)
-        and combined_stage_disposition(force, zinc.emitted_id, casting_withheld) == "withheld"
-        and combined_stage_disposition(force, zinc.emitted_id:gsub("%-1$", "-4"), casting_withheld) then
-      local entry = copy(zinc)
-      entry.status = "withheld"
-      rows[#rows + 1] = entry
+  local definitions, classify = material_profile(active_mods, target)
+  if definitions then
+    for _, definition in ipairs(definitions) do
+      local row = classify(definition, force, effective_streams, casting_withheld)
+      if row then rows[#rows + 1] = row end
     end
-  elseif is_f210_bob_core(active_mods, target) then
-    append_withheld(rows, F210_BOB_CORE_WITHHELD, force, effective_streams)
+    if definitions == F210_BOBTECH_ANGEL_WITHHELD then
+      local row = retained_zinc_omission(force, effective_streams, casting_withheld)
+      if row then rows[#rows + 1] = row end
+    end
   end
-  for _, row in ipairs(observed_electronics or {}) do
-    if not is_explicitly_disabled(row, effective_streams) then rows[#rows + 1] = copy(row) end
+  for _, observation in ipairs(observed_electronics or {}) do
+    local row = electronics_omission(observation, effective_streams)
+    if row then rows[#rows + 1] = row end
   end
   return M.filter(rows, query)
 end

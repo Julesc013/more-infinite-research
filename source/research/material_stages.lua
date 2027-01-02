@@ -1,6 +1,7 @@
 -- Resolved stream validation and stage rendering for explicit material
 -- bindings. Adapters retain selection and raw-prototype preflight.
 local cost = require("research.cost")
+local native_stage = require("research.native_stage")
 local limits = require("research.material_limits")
 local target = require("platform.target")
 local effect_value = require("platform.effect_value")
@@ -87,9 +88,7 @@ function M.technology(definition, stage, stream, fail)
     log("[more-infinite-research] " .. stage.id .. " requested +" .. percent
       .. "% per level. This Factorio edition applies +" .. applied * 100 .. "%.")
   end
-  local output = {
-    type = "technology",
-    name = stage.id,
+  local output = native_stage.construct(stage.id, {
     icons = {
       {icon = definition.icon, icon_size = definition.icon_size},
       {icon = OVERLAY, icon_size = 128, scale = 0.5, shift = {50, 50}, floating = true},
@@ -97,7 +96,6 @@ function M.technology(definition, stage, stream, fail)
     localised_name = {"", {"description.productivity-bonus"}, ": ", {"item-name." .. definition.item}},
     localised_description = {"technology-description.more-infinite-research.recipe_productivity"},
     level = stage.first_level or 1,
-    upgrade = true,
     max_level = stage.max_level,
     order = stage.order,
     prerequisites = copy_names(stage.prerequisites),
@@ -108,10 +106,10 @@ function M.technology(definition, stage, stream, fail)
       time = stream.research_time,
       ingredients = ingredients(stage.science),
     },
-  }
+    disabled = stream.enabled == false,
+  })
   if stage.show_levels_info ~= nil then output.show_levels_info = stage.show_levels_info end
   if stage.visible_when_disabled ~= nil then output.visible_when_disabled = stage.visible_when_disabled end
-  if stream.enabled == false then output.enabled = false end
   return output
 end
 

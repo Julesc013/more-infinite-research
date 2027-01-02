@@ -104,6 +104,8 @@ Changing only the first maximum to infinite would keep the early pack set and qu
 
 For an otherwise empty recipe with +300% total headroom and +2 points per purchase, 150 useful purchases exhaust that headroom. Other contributions, different ceilings or a configured maximum can change the last useful level. Observe the final partial benefit, rounding and the first refusal. An infinite native maximum describes how levels advance. It cannot guarantee an unlimited factory gain.
 
+On the 5.1 development line, Gears, ordinary research, adaptive continuations, named material stages and RIC coke use the same [native stage constructor](../source/research/native_stage.lua). The caller supplies the first level and a finite last level or explicit infinity. Ordinary level-one rows use the [same unit builder](../source/research/cost.lua) for the resolved curve, duration and science. The original paid continuations still supply their authored formula and pack list. The Generator preflights and publishes the completed rows in the data stage. Factorio manages purchases. MIR decides which process can receive the effect and where settings or recipe headroom stop future spending.
+
 ### Where an ordinary product decision belongs
 
 This is the proposed path for the [circuit repair](implementation/mir51-research-audit.md#5067-execution-order) and [5.1 consolidation](implementation/mir5-completion-plan.md#integration-order). The present gap is visible before publication. Four declarations and their settings can produce correctly shaped research while rewarding the wrong process. Giving those same rows the casting validator rejects legitimate crafting triggers. Share the decision about ordinary benefits and leave special requirements with their actual consumers.

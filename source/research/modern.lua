@@ -5,7 +5,7 @@ local catalogue = require("compatibility.modern_catalogue")
 local productivity = require("research.productivity")
 local cost = require("research.cost")
 local continuation_effects = require("research.continuation_effects")
-local generator = require("research.generator")
+local native_stage = require("research.native_stage")
 
 local M = {}
 
@@ -101,14 +101,12 @@ function M.technology(definition, values)
   -- Zero inherits a native owner's time. This separate MIR identity keeps
   -- its authored default rather than publishing that sentinel to Factorio.
   if time == 0 then time = definition.tuning and definition.tuning.research_time end
-  local output = generator.construct_native_technology(definition.id or ("recipe-prod-" .. definition.key .. "-1"), {
+  local output = native_stage.construct(definition.id or ("recipe-prod-" .. definition.key .. "-1"), {
     icons = icons(definition), localised_name = copy(definition.localised_name),
-    localised_description = copy(definition.localised_description), level = 1, order = definition.order,
+    localised_description = copy(definition.localised_description), level = 1, max_level = "infinite",
+    order = definition.order,
     prerequisites = generated_prerequisites(definition), effects = normal_effects(definition, stream, values.options),
-    unit = {
-      count_formula = productivity.cost(stream.base_cost, stream.linear_increment, stream.growth_factor),
-      time = time, ingredients = catalogue.science_ingredients(definition.science)
-    },
+    unit = cost.level_one_unit(stream, time, catalogue.science_ingredients(definition.science)),
     disabled = stream.enabled == false or definition.available == false,
   })
   if (stream.max_level or 0) > 0 then
@@ -136,7 +134,7 @@ local function imersite_state_carriers(stream, legacy)
   for index, carrier in ipairs(contract.carriers) do
     local early = carrier.kind == "early"
     local stage = early and contract.early or contract.continuation
-    local formula = early and productivity.cost(stream.base_cost, stream.linear_increment, stream.growth_factor)
+    local formula = early and cost.cost(stream.base_cost, stream.linear_increment, stream.growth_factor)
       or imersite_continuation_formula(stream, contract.continuation.first_level)
     local science = early and "science_automation_logistic_chemical_production" or "science_production_space"
     carriers[index] = {
@@ -169,8 +167,7 @@ local function k2_imersite_technologies(values)
     localised_description = {"technology-description.more-infinite-research.recipe_productivity"},
     level = contract.early.first_level, upgrade = true, max_level = contract.early.last_level, order = contract.early.order,
     prerequisites = {"automation-science-pack", "logistic-science-pack", "chemical-science-pack", "production-science-pack", "kr-quarry-minerals-extraction"},
-    effects = {effect}, unit = {count_formula = productivity.cost(stream.base_cost, stream.linear_increment, stream.growth_factor),
-      time = stream.research_time, ingredients = catalogue.science_ingredients(early_science)},
+    effects = {effect}, unit = cost.level_one_unit(stream, stream.research_time, catalogue.science_ingredients(early_science)),
   }
   local continuation = {
     type = "technology", name = contract.continuation.id, icons = icons({icon = "__Krastorio2Assets__/icons/items/imersite-powder.png", icon_size = 64,
@@ -207,9 +204,10 @@ function M.continuation(definition, values, decline)
       or definition.icon_size ~= math.floor(definition.icon_size)) then
     error("MIR continuation icon size is invalid", 2)
   end
-  local output = generator.construct_native_technology(definition.id, {
+  local output = native_stage.construct(definition.id, {
     icons = icons(definition), localised_name = localized(definition.localised_name),
-    localised_description = localized(definition.localised_description), level = definition.level, hidden = false,
+    localised_description = localized(definition.localised_description), level = definition.level, max_level = "infinite",
+    hidden = false,
     order = definition.order,
     prerequisites = continuation_prerequisites(definition), effects = continuation_effects.build(definition, stream),
     unit = {count_formula = continuation_formula(definition, stream, decline), time = time,
@@ -412,7 +410,7 @@ local function owner_unit_plan(owner, stream, cost_style, time_changed)
       unit.count, unit.count_formula = stream.base_cost, nil
     else
       unit.count, unit.count_formula = nil,
-        productivity.cost(stream.base_cost, stream.linear_increment, stream.growth_factor)
+        cost.cost(stream.base_cost, stream.linear_increment, stream.growth_factor)
     end
   end
   if time_changed then unit.time = stream.research_time end

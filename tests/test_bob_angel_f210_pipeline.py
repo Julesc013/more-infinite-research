@@ -244,11 +244,16 @@ class BobAngelF210PipelineTests(unittest.TestCase):
     def stage(self, case, startup=None, raw=None, mods=None, expect_failure=False, refuse_pure_angel=False,
               *, minimum_base="2.1.23"):
         source = self.context["cases"][case]
-        raw = deepcopy(source["raw"] if raw is None else raw)
         mods = deepcopy(source["selection"] if mods is None else mods)
         lua = LuaRuntime(unpack_returned_tuples=True)
+        # The JSON loader gives us a tree of dicts, lists and scalars.
+        # Hand-built test inputs keep the general Python-to-Lua conversion.
+        if raw is None:
+            captured_raw = lua.table_from(source["raw"], recursive=True)
+        else:
+            captured_raw = _lua_value(lua, deepcopy(raw))
         lua.globals().player_root = SOURCE_ROOT.as_posix()
-        lua.globals().captured_raw = _lua_value(lua, raw)
+        lua.globals().captured_raw = captured_raw
         lua.globals().active_mods = _lua_value(lua, mods)
         lua.globals().startup_values = _lua_value(lua, startup or {})
         lua.globals().decode_profile_json = lambda body: _lua_value(lua, json.loads(body))
@@ -313,7 +318,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         # upstream owners that the data-final patch preserves in place (for
         # example Space Age steel).  Compare the actual final prototype
         # surface, while retaining `emitted` separately for no-write guards.
-        rows = _plain(lua.globals().data.raw)["technology"]
+        rows = _plain(lua.globals().data.raw.technology)
         rows.update(_plain(lua.globals().emitted))
         return rows
 

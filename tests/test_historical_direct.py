@@ -410,7 +410,6 @@ class HistoricalDirectTests(unittest.TestCase):
           for _, definition in ipairs(live.definitions) do found[definition.key] = definition end
           for _, key in ipairs(direct.keys()) do assert(same(direct.modern(key), found[key])) end
           local cost = require("research.cost")
-          local productivity = require("research.productivity")
           assert(cost.cost(60, 0, 1) == "60")
           assert(cost.cost(60, 20, 1) == "60+20*(L-1)")
           assert(cost.cost(60, 20, 2) == "(60+20*(L-1))*2^(L-1)")
@@ -419,7 +418,9 @@ class HistoricalDirectTests(unittest.TestCase):
           assert(not ok)
           assert(cost.cost(8000, 0, 2) == "8000*2^(L-1)")
           assert(cost.cost(60, 0, 1.5) == "60*1.5^(L-1)")
-          assert(productivity.cost(8000, 0, 2) == cost.cost(8000, 0, 2))
+          local unit = cost.level_one_unit({base_cost=8000, linear_increment=0, growth_factor=2},
+            55, {{"automation-science-pack", 2}})
+          assert(unit.count_formula == "8000*2^(L-1)" and unit.time == 55 and unit.ingredients[1][2] == 2)
         ''')
 
     def test_historical_characterization_matches_portable_native_oracle(self):
