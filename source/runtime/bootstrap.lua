@@ -465,6 +465,8 @@ end
 local configuration_migration
 local load_holds = {}
 local load_notices = {}
+-- A foreign reset can arrive before normal configuration has built its plan.
+local reset_credit_holds = {}
 local GUN_FAMILY = "research_electric_shooting_speed"
 
 local function migration_held(scope)
@@ -474,7 +476,7 @@ local function migration_held(scope)
 end
 
 local function recipe_queue_held(index)
-  return migration_held("recipes") or
+  return migration_held("recipes") or (not configuration_migration and reset_credit_holds[index]) or
     (configuration_migration and configuration_migration.queues and index and configuration_migration.queues[index]) or
     (native_credits and native_credits.is_deferred_force and native_credits.is_deferred_force(index))
 end
@@ -862,13 +864,13 @@ local function on_configuration_changed(event)
   if family_credit_plan and family_credit_plan.fixed_removal then game.tick_paused = family_credit_plan.fixed_removal.was_paused end
   if continuation_history then continuation_history.apply(continuation_plan) end
   migration_report.record(entries, holds)
-  load_notices = {}
+  load_notices, reset_credit_holds = {}, {}
   configuration_migration = nil
   if native_gun_credits or #entries > 0 then bind_runtime_events(library_events_scheduled) end
 end
 
 local function on_load()
-  load_holds, load_notices = {}, {}
+  load_holds, load_notices, reset_credit_holds = {}, {}, {}
   local function remember(scope, issue, family)
     if not migration_outcome.is_deferred(issue) then return end
     load_holds[scope] = true
@@ -999,14 +1001,25 @@ end
 
 local function on_technology_effects_reset(event)
   local native_credit_plan = native_credits and not migration_held("recipes") and native_credits.preflight_technology_effects_reset(event)
-  gun_event("on_technology_effects_reset", event)
-  if not worker_storage_mutating(event) then lifecycle.on_technology_effects_reset(event) end
-  if native_credits and not migration_held("recipes") then native_credits.on_technology_effects_reset(event, native_credit_plan) end
-  if competing_productivity and not migration_held("competing") then competing_productivity.on_technology_effects_reset(event) end
+  if native_credit_plan and native_credit_plan.absent_credit then
+    local index = native_credit_plan.force.index
+    if not reset_credit_holds[index] and log then
+      log(native_credit_plan.absent_credit .. " (effects reset left research work as loaded)")
+    end
+    reset_credit_holds[index] = true
+  end
+  local force = event and event.force
+  local protected_queue = force and force.valid ~= false and reset_credit_holds[force.index]
+  if not protected_queue then
+    gun_event("on_technology_effects_reset", event)
+    if not worker_storage_mutating(event) then lifecycle.on_technology_effects_reset(event) end
+    if native_credits and not migration_held("recipes") then native_credits.on_technology_effects_reset(event, native_credit_plan) end
+    if competing_productivity and not migration_held("competing") then competing_productivity.on_technology_effects_reset(event) end
+  end
   if scripted_effects then scripted_effects.on_technology_effects_reset(event) end
   if legacy_module_credits and not migration_held("modules") then legacy_module_credits.on_technology_effects_reset(event) end
   if legacy_cannon_credits and not migration_held("cannons") then legacy_cannon_credits.on_technology_effects_reset(event) end
-  if worker_effects_reset_scheduled then
+  if worker_effects_reset_scheduled and not protected_queue then
     worker_robot_storage.reconcile_external_default_effects_reset(event, WORKER_EXTERNAL, WORKER_ORDINARY_DEFAULT)
   end
   request_library_refresh(event)

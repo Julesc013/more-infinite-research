@@ -1005,6 +1005,71 @@ class BootstrapTests(unittest.TestCase):
             else:
                 paid_fixture.LuaRuntime = original_runtime
 
+    def test_foreign_effects_reset_recovers_via_real_fixed_credit_configuration(self):
+        self.setUp(build_native_credit_runtime_world(LuaRuntime, target="f210", source_root=ROOT / "source"))
+        self.lua.execute(r'''
+          local credits = native_credits
+          install_modules(true,false,false,true)
+          install_runtime(nil,{base="2.1.28",bobplates="3.0.2"})
+          package.preload["runtime.native_credits"]=function()return credits end
+          local lifecycle=require("runtime.lifecycle")
+          local cap_preflight=lifecycle.preflight
+          local protect_caps
+          lifecycle.set_migration_protection=function(protect)protect_caps=protect end
+          lifecycle.preflight=function(changed,excluded,held_forces)
+            assert(changed and held_forces[1] and not held_forces[2],"configuration lost the verified per-force hold")
+            return cap_preflight(changed,excluded,held_forces)
+          end
+          package.preload["runtime.lifecycle"]=function()return lifecycle end
+          local fish, egg, copper="fish-breeding","pentapod-egg","copper-plate"
+          local player_force, healthy=make_force(1),make_force(2)
+          local content={name="foreign-research",saved_progress=.27}
+          player_force.research_queue={content,{name="foreign-follower"}}
+          player_force.current_research,player_force.research_progress=content,.42
+          player.force=player_force
+          game.forces={player_force}
+          credits.on_init()
+          game.forces[2]=healthy
+          local paid=ledger(player_force,fish)
+          local shared=descriptor_for(fish).main_id
+          for _, force in ipairs(game.forces) do
+            for _, name in ipairs({fish,egg}) do
+              local descriptor=descriptor_for(name)
+              set_included(force,name,false)
+              force.technologies[descriptor.positive_id],force.technologies[descriptor.negative_id]=nil,nil
+            end
+            force.technologies[shared].prototype.effects={
+              {type="change-recipe-productivity",recipe="angels-biter-small-breeding",change=.1},
+            }
+            holder(force,copper,"positive").enabled=true
+          end
+          fixed_credit_scalars[fish],fixed_credit_scalars[egg]=nil,nil
+          prototypes={recipe={}}
+          load_control()
+          handlers.load()
+          local reset=handlers.events[defines.events.on_technology_effects_reset]
+
+          reset({force=player_force}) -- synchronous upstream callback before MIR configuration
+          assert(protect_caps(player_force)==true and not protect_caps(healthy))
+          assert(lifecycle_calls.effects_reset==nil and storage.mir_migration_report==nil)
+          assert(ledger(player_force,fish)==paid and holder(player_force,copper,"positive").enabled)
+          reset({force=healthy})
+          assert(lifecycle_calls.effects_reset.force==healthy and not holder(healthy,copper,"positive").enabled)
+
+          local event={mod_changes={["space-age"]={old_version="2.1.28"}},mod_startup_settings_changed=false}
+          handlers.configuration(event)
+          local report=assert(storage.mir_migration_report)
+          assert(not report.holds.recipes and credits.is_deferred_force(1) and not credits.is_deferred_force(2))
+          assert(library_calls.configuration==event and ledger(player_force,fish)==paid and ledger(healthy,copper))
+          assert(player_force.current_research==content and player_force.research_queue[1]==content
+            and #player_force.research_queue==2 and player_force.research_progress==.42 and content.saved_progress==.27)
+          assert(report.entries[1].force_index==1 and report.entries[1].code=="recipe-credit-unresolved"
+            and report.entries[1].message:find("recipe=fish-breeding",1,true))
+                  handlers.load()
+          assert(protect_caps(player_force)==true and not protect_caps(healthy)
+            and storage.mir_migration_report==report and ledger(player_force,fish)==paid)
+        ''')
+
     def test_malformed_recipe_ledger_isolated_on_a_cold_load(self):
         self.setUp(build_native_credit_runtime_world(LuaRuntime, target="f210", source_root=ROOT / "source"))
         install_native_family_paid_world(self.lua, target="f210")
