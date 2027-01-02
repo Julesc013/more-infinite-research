@@ -50,7 +50,8 @@ class EarlyPackageTests(unittest.TestCase):
         self.assertEqual(set(early["targets"]), {"f006", "f007", "f008", "f009", "f010", "f011", "f012"})
         with self._early_repository() as (repository, source, revision):
             source_version = json.loads((source / "info.json").read_text(encoding="utf-8"))["version"]
-            patch_suffix = str(int(source_version.split(".")[-1]) % 100).zfill(2)
+            major, minor, distribution_patch = source_version.split(".")
+            patch = int(distribution_patch) % 100
             for target, selected in early["targets"].items():
                 with self.subTest(target=target):
                     # This deliberately does not use the normal player-root
@@ -63,11 +64,12 @@ class EarlyPackageTests(unittest.TestCase):
                         target=target,
                         target_record=EARLY_RECORD,
                     )
-                    root = "more-infinite-research_5.0." + target[1:] + patch_suffix
+                    version = f"{major}.{minor}.{target[1:]}{patch:02d}"
+                    root = "more-infinite-research_" + version
                     self.assertEqual(record["kind"], "early-data-only-package-members-not-gameplay-qualification")
                     self.assertEqual(record["delivery"], selected["delivery"])
                     self.assertEqual(record["target_record"], EARLY_RECORD)
-                    self.assertEqual(record["version"], "5.0." + target[1:] + patch_suffix)
+                    self.assertEqual(record["version"], version)
                     with zipfile.ZipFile(output) as archive:
                         names = archive.namelist()
                         info = json.loads(archive.read(root + "/info.json"))
@@ -89,7 +91,7 @@ class EarlyPackageTests(unittest.TestCase):
                     ])
                     self.assertEqual(info, {
                         "name": "more-infinite-research",
-                        "version": "5.0." + target[1:] + patch_suffix,
+                        "version": version,
                         "title": "More Infinite Research",
                         "author": "Julesc013",
                         "description": pack.EARLY_DESCRIPTION,
@@ -110,6 +112,8 @@ class EarlyPackageTests(unittest.TestCase):
                         b'require("adapters.early.data").apply(require("platform.target"))\n',
                     )
                     self.assertNotIn(b"@DISTRIBUTION_VERSION@", changelog)
+                    versions = [line for line in changelog.splitlines() if line.startswith(b"Version: ")]
+                    self.assertEqual(versions[0], f"Version: {major}.{minor}.{patch}".encode("ascii"))
                     self.assertEqual(changelog.count(b"Version: 5.0.0\n"), 1)
                     self.assertEqual(locale, (source / pack.EARLY_LOCALE_SOURCE).read_bytes())
                     self.assertIn(
