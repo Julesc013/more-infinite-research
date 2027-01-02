@@ -31,6 +31,15 @@ function M.cost(base, increment, growth)
   return curve(1, base, increment, growth)
 end
 
+-- Callers provide a resolved positive time and detached science ingredients.
+function M.level_one_unit(stream, time, ingredients)
+  return {
+    count_formula = M.cost(stream.base_cost, stream.linear_increment, stream.growth_factor),
+    time = time,
+    ingredients = ingredients,
+  }
+end
+
 -- A new curve is anchored at the first purchasable level. A caller with an
 -- existing native owner must establish its authority separately. Never infer
 -- an old payment or choose a baseline from the version of a save.

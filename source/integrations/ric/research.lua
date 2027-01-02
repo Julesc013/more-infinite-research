@@ -2,6 +2,7 @@
 -- technology or upstream lifecycle is changed here; Generator owns publication.
 local profile = require("integrations.ric.profile")
 local cost = require("research.cost")
+local generator = require("research.generator")
 local target = require("platform.target")
 local return_paths = require("integrations.ric.return_paths")
 local M = {}
@@ -104,17 +105,16 @@ function M.technologies(values, raw, active_mods, startup, return_context)
     icons = {{icon=icon, icon_size=icon_size},
       {icon=OVERLAY, icon_size=128, scale=0.5, shift={50, 50}, floating=true}}
   end
-  return {{
-    type="technology", name=profile.id, level=1, upgrade=true, max_level="infinite", order=profile.order,
+  return {generator.construct_native_technology(profile.id, {
+    level=1, max_level="infinite", order=profile.order,
     icons=icons,
     localised_name={"", {"description.productivity-bonus"}, ": ", {"recipe-name." .. profile.recipe}},
     localised_description={"technology-description.more-infinite-research.recipe_productivity"},
     prerequisites={profile.owner}, effects={{type="change-recipe-productivity", recipe=profile.recipe,
       change=stream.effect_percent / 100}},
-    unit={count_formula=cost.cost(stream.base_cost, stream.linear_increment, stream.growth_factor),
-      time=time, ingredients={{"automation-science-pack", 1}}},
+    unit=cost.level_one_unit(stream, time, {{"automation-science-pack", 1}}),
     enabled=stream.enabled,
-  }}
+  })}
 end
 
 return M

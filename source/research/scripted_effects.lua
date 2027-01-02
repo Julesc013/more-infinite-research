@@ -1,7 +1,7 @@
 -- Direct native technology tables for the two explicitly authored Space Age
 -- scripted effects. Runtime ownership is deliberately outside this data-stage
 -- module; the `nothing` effects remain exact historical player-facing rows.
-local cost = require("research.productivity").cost
+local cost = require("research.cost")
 
 local M = {}
 
@@ -34,7 +34,7 @@ local function direct_technology(id, values, binding, spec)
     prerequisites = binding.prerequisites,
     unit = {
       ingredients = binding.ingredients,
-      count_formula = cost(values.base_cost, values.linear_increment, values.growth_factor),
+      count_formula = cost.cost(values.base_cost, values.linear_increment, values.growth_factor),
       time = values.research_time
     },
     max_level = "infinite", order = spec.order, level = 1, upgrade = true

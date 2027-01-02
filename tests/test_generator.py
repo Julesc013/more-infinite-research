@@ -1994,13 +1994,14 @@ class GeneratorTests(unittest.TestCase):
 
     def test_cost_variants_and_nonfinite(self):
         self.lua.execute('''
-          assert(productivity.cost(100, 0, 1) == "100")
-          assert(productivity.cost(100, 25, 1) == "100+25*(L-1)")
-          assert(productivity.cost(100, 0, 1.5) == "100*1.5^(L-1)")
-          assert(productivity.cost(100, 25, 1.5) == "(100+25*(L-1))*1.5^(L-1)")
-          assert(not pcall(productivity.cost, 100, 0, math.huge))
-          assert(not pcall(productivity.cost, 0/0, 0, 2))
-          assert(not pcall(productivity.cost, 100, 0, 1001))
+          local cost = require("research.cost")
+          assert(cost.cost(100, 0, 1) == "100")
+          assert(cost.cost(100, 25, 1) == "100+25*(L-1)")
+          assert(cost.cost(100, 0, 1.5) == "100*1.5^(L-1)")
+          assert(cost.cost(100, 25, 1.5) == "(100+25*(L-1))*1.5^(L-1)")
+          assert(not pcall(cost.cost, 100, 0, math.huge))
+          assert(not pcall(cost.cost, 0/0, 0, 2))
+          assert(not pcall(cost.cost, 100, 0, 1001))
         ''')
 
     def test_new_shifted_first_price_must_fit_native_research_count(self):
@@ -2772,19 +2773,34 @@ class GeneratorTests(unittest.TestCase):
         self.lua.execute('''
           local values, selection = config.resolve(defaults()), modern_catalogue.select({})
           local ordinary, continuation = selection.definitions[1], selection.continuations[1]
+          local stages = require("research.material_stages")
+          local tin = require("research.bob_tech_materials")[1]
+          local tuning = {base_cost=200, linear_increment=0, growth_factor=2, effect_percent=2, research_time=30}
           local original, calls = generator.construct_native_technology, {}
           generator.construct_native_technology = function(name, body)
             calls[#calls + 1] = {name=name, body=body}
             return original(name, body)
           end
+          local gear = productivity.gears(values)
           local first = modern.technology(ordinary, values)
           local second = modern.continuation(continuation, values)
+          local early = stages.technology(tin, tin.early, tuning, error)
+          local late = stages.technology(tin, tin.continuation, tuning, error)
           generator.construct_native_technology = original
-          assert(#calls == 2 and calls[1].name == first.name and calls[2].name == second.name,
-            "built-in constructors bypassed the shared native technology builder")
-          assert(calls[1].body == first and calls[2].body == second and first ~= second)
-          local finite = original("companion-level-2", {max_level=3, disabled=true})
+          assert(#calls == 5, "built-in constructors bypassed the shared native technology builder")
+          for index, expected in ipairs({gear, first, second, early, late}) do
+            assert(calls[index].name == expected.name and calls[index].body == expected)
+          end
+          assert(early.name == "recipe-prod-research_material_tin-1" and early.level == 1
+            and early.max_level == 3 and early.unit.count_formula == "200*2^(L-1)")
+          assert(late.name == "recipe-prod-research_material_tin-bobtech-4" and late.level == 4
+            and late.max_level == "infinite" and late.unit.count_formula == "1600+200*(L-4)")
+          local finite = original("companion-level-2", {level=2, max_level=3, disabled=true})
           assert(finite.max_level == 3 and finite.enabled == false and finite.disabled == nil)
+          for _, range in ipairs({{level=2}, {max_level="infinite"}, {level=4, max_level=3},
+              {level=1.5, max_level=3}, {level=1, max_level=4294967295}}) do
+            assert(not pcall(original, "invalid-stage", range) and range.type == nil)
+          end
           assert(first.type == "technology" and first.max_level == "infinite" and first.upgrade
             and second.type == "technology" and second.max_level == "infinite" and second.upgrade
             and second.hidden == false, "shared builder changed the distinct built-in contracts")

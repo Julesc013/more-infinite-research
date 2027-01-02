@@ -602,8 +602,9 @@ class BobTechMaterialTests(unittest.TestCase):
           package.preload["research.productivity"] = function()
             return {gears=function() return {type="technology", name="fixture-gears", unit={time=1, ingredients={{"automation-science-pack", 1}}}} end}
           end
-          package.preload["research.generator"] = function()
-            return {install=function(rows, stage) stage.installs=(stage.installs or 0)+1;stage.installed=rows end}
+          require("research.generator").install = function(rows, stage)
+            stage.installs = (stage.installs or 0) + 1
+            stage.installed = rows
           end
           package.preload["compatibility.modern_catalogue"] = function()
             return {bob_angel_f210_profile=require("compatibility.bob_angel_f210_profile").select,
