@@ -18,7 +18,7 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Current release and next work
 
-**Start with the [5.1 handoff](#turn-2-for-510).** The [verified GitHub delivery of 5.0.67](progress.md#published-5067-maintenance-release) supplies the stable upgrade origin. Reconcile [#3313](https://github.com/Julesc013/more-infinite-research/pull/3313) with the delivered maintenance tree. Prove that the minor preserves and completes authentic investment before moving development to `dev`.
+**Continue [5.1 development](#turn-2-for-510) on `dev`.** The [verified GitHub delivery of 5.0.67](progress.md#published-5067-maintenance-release) supplies the stable upgrade origin. The [paid handoff and integration](progress.md#51-forward-integration) cleared the move to `dev`. Read the [subsequent experiments and results](progress.md#subsequent-51-engineering) before selecting the next case.
 
 Use the [release cadence](development.md#daily-release-cadence), one coordinator, one active native assignment and at most one pending. At the 18:00 Australia/Sydney checkpoint (and the named next decision), record the open gate, owner, smallest decisive action and its verified outcome. A separately qualified patch can ship while independent maintenance or extension work continues.
 
@@ -35,9 +35,9 @@ The [six-product repair and delivery](progress.md#published-5067-maintenance-rel
 
 Require the [5.0.67 handoff](implementation/mir5-completion-plan.md#handoff-test-for-51). Reconcile the maintenance work into the minor with its original history and demonstrate a paid 5.0.67 → 5.1.0 upgrade before bringing the reviewed integration to `dev`. Keep the old controls running while [replacing the ordinary research path](architecture.md#one-family-and-several-possible-outcomes). Complete the [ordered work packages](implementation/mir5-completion-plan.md#integration-order), including the [catalogue and switch programme](implementation/mir51-research-audit.md#catalogue-and-switch-work-in-51) and [migration cases](implementation/mir5-completion-plan.md#upgrade-and-removal-cases), before the [first stable decision](implementation/mir5-completion-plan.md#first-stable-51-decision). Use private checkpoints and preserve existing editions and consumers.
 
-- Reproduce the existing Settings discrepancy using the approved Platinum case. Keep the effective setting visible and show the same current availability reason as the Research view. Exercise disabled Tin and an external owner alongside it.
-- Demonstrate Gunmetal as the first shared alloy return check and Invar as its reuse case. [Next alloy comparison](implementation/mir51-research-audit.md#first-alloy-restorations).
-- Measure repeated fixture setup under the bound host driver. The earlier 59-test combined pipeline passed an in-memory fresh Lua transfer experiment. Qualify any test tool change separately.
+- The shared stage and Library slice passed its [Platinum and Tin English comparison](progress.md#subsequent-51-engineering). Extend the availability projection with actual admission facts as families return. Keep disabled and externally owned research distinct.
+- Gunmetal and Invar passed the private fresh full Base lab case. Use the protected paid save for the Base → Space Age → Base round trip before admitting either restoration. [Alloy comparison](implementation/mir51-research-audit.md#first-alloy-restorations).
+- The [59-test combined pipeline comparison](progress.md#subsequent-51-engineering) now uses the faster fresh Lua tables. Reuse that harness for independent settings and generated-row comparisons.
 
 #### Parallel review and release obligations
 

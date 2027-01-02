@@ -881,7 +881,7 @@ local function reconnect_default(state)
   default_head_pending = state ~= nil and state.kind == "full-default"
 end
 
-local function owner_record()
+local function owner_record(ordinary_force_index)
   local value = storage[OWNER_KEY]
   if value == nil then return nil end
   fields(value, {schema=true, kind=true, owner=true, source=true, gate=true, contract=true, producer=true, forces=true, current=true,
@@ -916,9 +916,16 @@ local function owner_record()
   if type(value.forces) ~= "table" or getmetatable(value.forces) ~= nil then
     recover_error("invalid default native-owner forces")
   end
-  for index, record in pairs(value.forces) do
-    if not integer(index) then recover_error("invalid default owner force index") end
-    checked_default_force(record, retired, legacy)
+  if integer(ordinary_force_index) and not retired and not legacy then
+    -- A later ordinary completion can return after checking its own frame.
+    -- Any transfer plan and the load/configuration paths still validate every force.
+    local record = value.forces[ordinary_force_index]
+    if record ~= nil then checked_default_force(record, false, false) end
+  else
+    for index, record in pairs(value.forces) do
+      if not integer(index) then recover_error("invalid default owner force index") end
+      checked_default_force(record, retired, legacy)
+    end
   end
   return value
 end
@@ -4032,7 +4039,8 @@ function M.default_owner_on_research_finished(event, record_completed_worker_cap
   if not scripted_public and name ~= recovery.ordinary_default_id and name ~= recovery.published517_se_id and name ~= recovery.prepared_paid_id then
     return false, false
   end
-  local state = owner_record()
+  local ordinary_force_index = name == recovery.ordinary_default_id and event.by_script == false and force.index or nil
+  local state = owner_record(ordinary_force_index)
   if state and state.schema == 4 and name == state.legacy.owner then
     return settle_published517_se_paid_completion(state, force, event, record_completed_worker_cap)
   end
