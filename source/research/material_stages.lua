@@ -1,7 +1,7 @@
 -- Resolved stream validation and stage rendering for explicit material
 -- bindings. Adapters retain selection and raw-prototype preflight.
 local cost = require("research.cost")
-local generator = require("research.generator")
+local native_stage = require("research.native_stage")
 local limits = require("research.material_limits")
 local target = require("platform.target")
 local effect_value = require("platform.effect_value")
@@ -88,7 +88,7 @@ function M.technology(definition, stage, stream, fail)
     log("[more-infinite-research] " .. stage.id .. " requested +" .. percent
       .. "% per level. This Factorio edition applies +" .. applied * 100 .. "%.")
   end
-  local output = generator.construct_native_technology(stage.id, {
+  local output = native_stage.construct(stage.id, {
     icons = {
       {icon = definition.icon, icon_size = definition.icon_size},
       {icon = OVERLAY, icon_size = 128, scale = 0.5, shift = {50, 50}, floating = true},

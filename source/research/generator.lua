@@ -34,20 +34,6 @@ local function item_exists(raw, name)
   return false
 end
 
--- The caller supplies a fresh native body, including detached presentation,
--- pricing, science and effects. Every upgrade stage states its own range.
--- Public declarations must pass their own field admission first.
-function M.construct_native_technology(name, body)
-  local first, last = body.level, body.max_level
-  assert(finite(first) and first >= 1 and first < 4294967295 and first % 1 == 0
-      and (last == "infinite" or finite(last) and last >= first and last < 4294967295 and last % 1 == 0),
-    "MIR invalid native research level range for " .. name)
-  body.type, body.name, body.upgrade = "technology", name, true
-  if body.disabled == true then body.enabled = false end
-  body.disabled = nil
-  return body
-end
-
 -- The optional fresh output table retains an authored rejection category for
 -- internal callers. Human error text and unexpected native exceptions remain
 -- unchanged; no category is inferred from their wording.  Construction

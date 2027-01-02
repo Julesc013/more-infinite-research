@@ -5,7 +5,7 @@ local catalogue = require("compatibility.modern_catalogue")
 local productivity = require("research.productivity")
 local cost = require("research.cost")
 local continuation_effects = require("research.continuation_effects")
-local generator = require("research.generator")
+local native_stage = require("research.native_stage")
 
 local M = {}
 
@@ -101,7 +101,7 @@ function M.technology(definition, values)
   -- Zero inherits a native owner's time. This separate MIR identity keeps
   -- its authored default rather than publishing that sentinel to Factorio.
   if time == 0 then time = definition.tuning and definition.tuning.research_time end
-  local output = generator.construct_native_technology(definition.id or ("recipe-prod-" .. definition.key .. "-1"), {
+  local output = native_stage.construct(definition.id or ("recipe-prod-" .. definition.key .. "-1"), {
     icons = icons(definition), localised_name = copy(definition.localised_name),
     localised_description = copy(definition.localised_description), level = 1, max_level = "infinite",
     order = definition.order,
@@ -204,7 +204,7 @@ function M.continuation(definition, values, decline)
       or definition.icon_size ~= math.floor(definition.icon_size)) then
     error("MIR continuation icon size is invalid", 2)
   end
-  local output = generator.construct_native_technology(definition.id, {
+  local output = native_stage.construct(definition.id, {
     icons = icons(definition), localised_name = localized(definition.localised_name),
     localised_description = localized(definition.localised_description), level = definition.level, max_level = "infinite",
     hidden = false,

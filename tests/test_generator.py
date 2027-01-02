@@ -2774,10 +2774,11 @@ class GeneratorTests(unittest.TestCase):
           local values, selection = config.resolve(defaults()), modern_catalogue.select({})
           local ordinary, continuation = selection.definitions[1], selection.continuations[1]
           local stages = require("research.material_stages")
+          local native_stage = require("research.native_stage")
           local tin = require("research.bob_tech_materials")[1]
           local tuning = {base_cost=200, linear_increment=0, growth_factor=2, effect_percent=2, research_time=30}
-          local original, calls = generator.construct_native_technology, {}
-          generator.construct_native_technology = function(name, body)
+          local original, calls = native_stage.construct, {}
+          native_stage.construct = function(name, body)
             calls[#calls + 1] = {name=name, body=body}
             return original(name, body)
           end
@@ -2786,7 +2787,7 @@ class GeneratorTests(unittest.TestCase):
           local second = modern.continuation(continuation, values)
           local early = stages.technology(tin, tin.early, tuning, error)
           local late = stages.technology(tin, tin.continuation, tuning, error)
-          generator.construct_native_technology = original
+          native_stage.construct = original
           assert(#calls == 5, "built-in constructors bypassed the shared native technology builder")
           for index, expected in ipairs({gear, first, second, early, late}) do
             assert(calls[index].name == expected.name and calls[index].body == expected)

@@ -1,7 +1,7 @@
 local M = {}
 local catalogue = require("research.catalogue")
 local cost = require("research.cost")
-local generator = require("research.generator")
+local native_stage = require("research.native_stage")
 local BASE_ICON = "__base__/graphics/icons/iron-gear-wheel.png"
 local DEFAULT_RECIPE = "iron-gear-wheel"
 
@@ -42,7 +42,7 @@ end
 
 function M.gears(values, binding)
   local icon, effects = gear_effects(binding, values.effect_percent / 100)
-  local output = generator.construct_native_technology(catalogue.gear_id(), {
+  local output = native_stage.construct(catalogue.gear_id(), {
     icons = {
       {icon = icon, icon_size = 64},
       {icon = "__core__/graphics/icons/technology/constants/constant-recipe-productivity.png",
