@@ -1008,6 +1008,91 @@ class LibraryTests(unittest.TestCase):
           assert(pane.mir_library_settings_unavailable and not pane.mir_library_settings_price)
         ''')
 
+    def test_settings_share_the_availability_reason_for_only_the_selected_family(self):
+        self.lua.execute(r'''
+          boot()
+          script = {active_mods={base="2.1.23", angelsbioprocessing="2.1.2", angelspetrochem="2.1.3",
+            angelsrefining="2.1.3", angelssmelting="2.1.1", bobelectronics="3.0.1",
+            bobplates="3.0.2", bobrevamp="3.0.1", bobtech="3.0.0"}}
+          package.loaded["research.settings"] = nil
+          local family = "research_material_platinum"
+          local setting = "ips-enable-" .. family
+          local function reload(enabled)
+            settings.startup[setting] = {value=enabled}
+            package.loaded["runtime.configuration"], package.loaded["runtime.library"] = nil, nil
+            library = require("runtime.library")
+          end
+          reload(true)
+          local reads, unavailable = {}, false
+          local early, late = "recipe-prod-research_material_platinum-1", "recipe-prod-research_material_platinum-4"
+          local force = player.force
+          setmetatable(force.technologies, {
+            __index=function(_, id)
+              reads[#reads + 1] = id
+              if unavailable then error("test could not observe " .. id) end
+            end,
+            __pairs=function() error("the Settings detail must not enumerate force technologies") end,
+          })
+          local function inspect(selected_family)
+            reads = {}
+            local root = library.open(player, {tab="settings", settings_scope="research",
+              settings_search=selected_family or family})
+            local detail = root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic
+              .mir_library_settings_detail
+            assert(not detail.mir_library_settings_price and not detail.mir_library_settings_open_native)
+            return detail
+          end
+          local reason = "mir-browser.availability-not-available-in-bob-angel-profile"
+          local detail = inspect()
+          assert(detail.mir_library_settings_unavailable.caption[1] == reason,
+            "Settings must show the Bob and Angel reason for missing Platinum")
+          assert(#reads == 2 and reads[1] == early and reads[2] == late,
+            "Settings observed technologies outside the Platinum family")
+          local configured = detail.mir_library_settings_fields.mir_library_setting_1_value.caption
+          if configured[1] == "mir-browser.setting-with-default" then configured = configured[2] end
+          assert(configured[1] == "mir-browser.setting-on")
+
+          local root = library.open(player, {tab="availability"})
+          local found
+          for _, label in ipairs(availability_entries(root).children) do
+            local caption = label.caption
+            if caption[2][1] == "technology-name.more-infinite-research.research_material_platinum" then
+              assert(caption[3][1] == reason)
+              found = true
+            end
+          end
+          assert(found, "Availability omitted the explanation shown in Settings")
+
+          unavailable = true
+          assert(inspect().mir_library_settings_unavailable.caption[1] == "mir-browser.detail-unavailable",
+            "An unreadable native observation must not claim a definite omission")
+          unavailable = false
+          force.technologies[early] = {valid=true, enabled=true}
+          assert(inspect().mir_library_settings_unavailable.caption[1] == "mir-browser.detail-unavailable",
+            "An existing unowned stage must not be described as omitted")
+          force.technologies[early] = nil
+
+          reload(false)
+          detail = inspect()
+          configured = detail.mir_library_settings_fields.mir_library_setting_1_value.caption
+          if configured[1] == "mir-browser.setting-with-default" then configured = configured[2] end
+          assert(configured[1] == "mir-browser.setting-off"
+            and detail.mir_library_settings_unavailable.caption[1] == "mir-browser.detail-unavailable"
+            and #reads == 0, "Explicit disablement must remain distinct from an unavailable profile")
+
+          local board = "research_bob_wooden_board"
+          require("runtime.catalogue").electronics_availability = function()
+            return {{family=board, status="withheld", reason="not-available-in-bob-angel-profile"}}
+          end
+          settings.startup["ips-enable-" .. board] = {value=true}
+          reload(true)
+          detail = inspect(board)
+          assert(detail.mir_library_settings_title.caption[4][1] == "item-name.bob-wooden-board"
+            and detail.mir_library_settings_unavailable.caption[1] == "mir-browser.detail-unavailable",
+            "A coarse electronics omission cannot establish a Settings reason")
+          assert(force.current_research == gear and force.research_queue[1] == gear and force.research_progress == .5)
+        ''')
+
     def test_stateless_settings_detail_renderer_keeps_field_order_and_unavailable_path(self):
         self.lua.execute(r'''
           local renderer = require("runtime.library_settings_detail")
@@ -4217,17 +4302,12 @@ class LibraryTests(unittest.TestCase):
             loads = loads + 1
             return {streams = streams}
           end
-          package.preload["presentation.availability"] = function()
-            return {
-              rows = function(active_mods, selected_target, force, query, supplied_streams)
-                rows_calls = rows_calls + 1
-                assert(supplied_streams == streams and supplied_streams.research_material_lead.enabled == false)
-                return {}
-              end
-            }
+          require("presentation.availability").rows = function(active_mods, selected_target, force, query, supplied_streams)
+            rows_calls = rows_calls + 1
+            assert(supplied_streams == streams and supplied_streams.research_material_lead.enabled == false)
+            return {}
           end
           package.loaded["runtime.configuration"] = nil
-          package.loaded["presentation.availability"] = nil
           boot()
 
           local root = library.open(player, {tab = "availability"})

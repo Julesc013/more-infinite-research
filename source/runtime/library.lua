@@ -2048,17 +2048,25 @@ local function settings_group_key(setting_name)
 end
 
 local function render_setting_detail(player, detail, selected, width)
-  local observation, force_name
+  local observation, force_name, reason
   if progress_reader and selected and selected.scope == "research" and not selected.externally_supplied then
     local force = player.force
     force_name = force and (force.name or tostring(force.index)) or "?"
     observation = library_model.setting_research(force, selected.research_stages, discovery_context(force), progress_reader)
+    if force and selected.enabled ~= false and
+        (not observation or catalogue.casting_withheld(observation.id)) then
+      local active_mods = script and script.active_mods or {}
+      local streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
+      local omission = availability.for_family(selected.key, active_mods, target, force, streams,
+        catalogue.casting_withheld)
+      if omission then reason = availability.localised_reason(omission) end
+    end
   end
   library_settings_detail.render({
     parent = detail, selected = selected, detail_width = width,
     prefix = PREFIX, add = add, valid = valid, display = setting_display,
     section = library_section, pixels = style_pixels, seconds = research_seconds,
-    observation = observation, force_name = force_name,
+    observation = observation, force_name = force_name, availability_reason = reason,
   })
 end
 
@@ -2258,7 +2266,7 @@ local function update_availability_content(content, player, view, context)
     labels[index] = {type = "label", name = PREFIX .. "availability_" .. index,
       caption = {"mir-browser.availability-entry",
         availability.localised_name(row.family, electronics_availability),
-        {"mir-browser.availability-" .. row.reason}}}
+        availability.localised_reason(row)}}
   end
   if #labels == 0 and not search_pending then
     labels[1] = {type = "label", name = PREFIX .. "availability_empty", caption = {"mir-browser.availability-empty"}}

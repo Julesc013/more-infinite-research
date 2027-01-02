@@ -61,7 +61,10 @@ function M.render(options)
       add(parent, {type="button", name=prefix .. "settings_open_native",
         caption={"mir-browser.open-research"}, tags={mir_technology=row.id}}).style.maximal_width =
         math.max(1, detail_width - 16)
-    else
+    end
+    if options.availability_reason then
+      fact("unavailable", options.availability_reason)
+    elseif not row then
       fact("unavailable", {"mir-browser.detail-unavailable", selected.title})
     end
     if selected.research_stages then
