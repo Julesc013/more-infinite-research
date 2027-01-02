@@ -3064,12 +3064,16 @@ class WorkerDefaultNativeLifecycleTests(unittest.TestCase):
                 ''')
 
     def test_later_ordinary_completion_reads_only_its_own_native_force(self):
-        for target, (count, completed) in product(("f200", "f210"), ((4, True), (32, False))):
+        cases = ((1, True), (2, False), (4, True), (8, False), (32, True), (32, False))
+        for target, (count, completed) in product(("f200", "f210"), cases):
             with self.subTest(target=target, count=count, completed=completed):
                 lua = self.world(target)
                 lua.globals().force_count = count
                 lua.globals().completed = completed
                 lua.execute(r'''
+                  for name,force in pairs(game.forces) do
+                    if force.index>force_count then game.forces[name]=nil end
+                  end
                   for index=5,force_count do
                     local force=make_force("unrelated-"..index,index)
                     game.forces[force.name]=force
@@ -3077,8 +3081,10 @@ class WorkerDefaultNativeLifecycleTests(unittest.TestCase):
                   end
                   init_default();finish_frame(player,"advanced",{},false)
                   assert(history.default_owner_on_research_finished(finish_event(player)))
-                  suspended.technologies[ORDINARY].saved_progress=.27
-                  suspended.research_queue={OTHER,ORDINARY};suspended.research_progress=.42
+                  if force_count>=2 then
+                    uninvested.technologies[ORDINARY].saved_progress=.27
+                    uninvested.research_queue={OTHER,ORDINARY};uninvested.research_progress=.42
+                  end
                   local owner=player.technologies[ORDINARY]
                   owner.level=completed and 6 or 7
                   owner.researched=completed
@@ -3104,13 +3110,55 @@ class WorkerDefaultNativeLifecycleTests(unittest.TestCase):
                     plans=plans+1
                     return plan(...)
                   end
+                  local live_visits,saved_visits,plain_pairs=0,0,pairs
+                  pairs=function(rows)
+                    if rows~=game.forces and rows~=record.forces then return plain_pairs(rows) end
+                    local advance,current,first=plain_pairs(rows)
+                    return function(input,key)
+                      local index,row=advance(input,key)
+                      if index~=nil then
+                        if rows==game.forces then live_visits=live_visits+1
+                        else saved_visits=saved_visits+1 end
+                      end
+                      return index,row
+                    end,current,first
+                  end
                   writes=0;queue_writes={};progress_writes={}
-                  local changed,settled=history.default_owner_on_research_finished(event)
+                  local ok,changed,settled=pcall(history.default_owner_on_research_finished,event)
+                  pairs=plain_pairs
                   for meta,read in pairs(restore) do meta.__index=read end
-                  assert(reads==0 and plans==0, "ordinary later completion built "..plans..
-                    " transfers and read unrelated native state "..reads.." times")
+                  assert(ok,changed)
+                  assert(reads==0 and plans==0 and live_visits==0 and saved_visits==0,
+                    ("ordinary later completion built %d transfers, read unrelated native state %d times, "..
+                      "and visited %d live and %d saved force rows"):format(plans,reads,live_visits,saved_visits))
                   assert(not changed and not settled and writes==0 and same(before,all_frames()))
                   assert(storage[OWNER_KEY]==record and next(queue_writes)==nil and next(progress_writes)==nil)
+                ''')
+
+    def test_later_completion_validates_its_record_and_rechecks_the_roster_before_repair(self):
+        for target, active in product(("f200", "f210"), (True, False)):
+            with self.subTest(target=target, active=active):
+                lua = self.world(target)
+                lua.globals().bad_active_force = active
+                lua.execute(r'''
+                  init_default();finish_frame(player,"advanced",{},false)
+                  assert(history.default_owner_on_research_finished(finish_event(player)))
+                  player.technologies[ORDINARY].level=7
+                  local record=storage[OWNER_KEY]
+                  local damaged=bad_active_force and player or suspended
+                  record.forces[damaged.index].phase="unrecognized"
+                  if not bad_active_force then player.technologies[HEAD].enabled=true end
+                  local before=all_frames()
+                  writes=0;queue_writes={};progress_writes={}
+                  local ok,reason=pcall(history.default_owner_on_research_finished,finish_event(player))
+                  local outcome=require("runtime.migration_outcome")
+                  local expected="invalid full default owner phase"
+                  assert(not ok and type(reason)=="string" and reason:find(expected,1,true))
+                  assert(writes==0 and storage[OWNER_KEY]==record and same(before,all_frames()))
+                  assert(next(queue_writes)==nil and next(progress_writes)==nil)
+                  local load_reason=history.default_owner_on_load()
+                  assert(outcome.is_deferred(load_reason) and load_reason.message:find(expected,1,true))
+                  assert(writes==0 and storage[OWNER_KEY]==record and same(before,all_frames()))
                 ''')
 
     def test_later_ordinary_completion_retires_only_the_owned_reenabled_debit_flag(self):
