@@ -2155,7 +2155,6 @@ class GeneratorTests(unittest.TestCase):
         self.lua.execute('''
           mods = {['space-age'] = '2.1.23'}
           package.loaded["research.settings"] = nil
-          package.loaded["research.settings.space_age_scripted"] = nil
           local space_config = require("research.settings")
           local startup = {}
           for _, spec in ipairs(space_config.prototypes()) do startup[spec.name] = {value = spec.default_value} end
@@ -2220,7 +2219,6 @@ class GeneratorTests(unittest.TestCase):
           local counts = {}; for _, row in ipairs(config.prototypes()) do counts[row.type] = (counts[row.type] or 0) + 1 end
           assert(counts["string-setting"] == 15 and counts["bool-setting"] == 135
             and counts["int-setting"] == 499 and counts["double-setting"] == 240)
-          assert(package.loaded["research.settings.space_age_scripted"] == nil)
           assert(package.loaded["compatibility.modern_catalogue.space_age"] == nil)
           assert(package.loaded["compatibility.space_age_scripted_effects"] == nil)
           assert(package.loaded["research.scripted_effects"] == nil)
@@ -2607,7 +2605,6 @@ class GeneratorTests(unittest.TestCase):
         self.lua.execute('''
           mods = {['space-age'] = '2.1.23'}
           package.loaded["research.settings"] = nil
-          package.loaded["research.settings.space_age_scripted"] = nil
           local space_config = require("research.settings")
           local startup = {}
           for _, spec in ipairs(space_config.prototypes()) do startup[spec.name] = {value = spec.default_value} end

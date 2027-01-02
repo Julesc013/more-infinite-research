@@ -18,7 +18,6 @@ class ScriptedEffectsLifecycleTests(unittest.TestCase):
           function active_defaults()
             mods = {['space-age'] = '2.1.23'}
             package.loaded["research.settings"] = nil
-            package.loaded["research.settings.space_age_scripted"] = nil
             local config = require("research.settings")
             local startup = {}
             for _, spec in ipairs(config.prototypes()) do startup[spec.name] = {value = spec.default_value} end
