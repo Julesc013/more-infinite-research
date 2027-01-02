@@ -565,6 +565,87 @@ class LibraryTests(unittest.TestCase):
             and player.force.research_progress == progress and gear.level == 3 and gear.enabled == false)
         ''')
 
+    def test_selection_uses_the_displayed_research_identity_before_native_refresh(self):
+        self.lua.execute(r'''
+          package.preload["presentation.library_model"] = nil
+          package.loaded["presentation.library_model"] = nil
+          boot_native_events()
+          local force = player.force
+          local rows = {}
+          for index, letter in ipairs({"a","b","c"}) do
+            local name = "rendered-research-" .. letter
+            local tech = {name=name, valid=true, level=1, enabled=true,
+              prototype={max_level=3}, prerequisites={}, force=force}
+            force.technologies[name], rows[index] = tech, tech
+          end
+          force.research_queue, force.current_research = {rows[1], rows[2], rows[3]}, rows[1]
+          local root = open_routed({family="external", status=4, sort="name-asc"})
+          local list = research_content(root).mir_library_list_pane.mir_library_results
+          assert(#list.items == 3 and list.items[2][2] == "[img=technology/" .. rows[2].name .. "] ",
+            "expected displayed row 2 to be B, got " .. #list.items .. " items and " .. tostring(list.items[2] and list.items[2][2]))
+          native_handlers.events[7]({force=force})
+          local native_queue = {rows[2], rows[3]}
+          force.research_queue, force.current_research = native_queue, rows[2]
+          list.selected_index = 2
+          library.on_gui_selection_state_changed({player_index=1, element=list})
+          assert(storage.mir_library.players[1].selected == rows[2].name,
+            "selection moved to a different row when the queued filter shifted")
+          assert(list.selected_index == 1, "clicked row did not move to its live position")
+          local open = research_content(root).mir_library_list_pane.mir_library_actions.mir_library_open_native
+          library.on_gui_click({player_index=1, element=open})
+          assert(player.opened_technology == rows[2] and force.research_queue == native_queue
+            and force.current_research == rows[2] and force.research_progress == .5)
+        ''')
+
+    def test_queue_selection_uses_the_displayed_identity_and_rejects_stale_rows(self):
+        self.lua.execute(r'''
+          package.preload["presentation.library_model"] = nil
+          package.loaded["presentation.library_model"] = nil
+          boot()
+          local force = player.force
+          local root = library.open(player, {tab="queue",family="all"})
+          local function reopen(queue)
+            force.research_queue = queue
+            library.open(player, {tab="queue"})
+            return root.mir_library_tabs.mir_library_queue_content.mir_library_queue_list
+          end
+          local function click(list, index)
+            list.selected_index = index
+            library.on_gui_selection_state_changed({player_index=1,element=list})
+            return storage.mir_library.players[1]
+          end
+          local list = reopen({gear, foreign})
+          assert(list.items[2][3] == foreign.localised_name)
+          local reordered = {foreign, gear}
+          force.research_queue = reordered
+          package.loaded["runtime.library"] = nil
+          library = require("runtime.library")
+          library.on_load()
+          local view = click(list, 2)
+          assert(view.tab == "research" and view.selected == foreign.name,
+            "queued selection used a newer order than the displayed order after load")
+          assert(force.research_queue == reordered and force.current_research == gear
+            and force.research_progress == .5)
+
+          list = reopen({gear, foreign})
+          force.research_queue = {gear}
+          view = click(list, 2)
+          assert(view.tab == "queue" and view.selected == foreign.name, "removed row navigated elsewhere")
+
+          list = reopen({gear, foreign})
+          local other_force = {index=2, research_queue={gear, foreign}, current_research=gear,
+            technologies=force.technologies}
+          player.force = other_force
+          view = click(list, 1)
+          assert(view.tab == "queue" and view.selected == foreign.name, "stale force's list accepted a selection")
+
+          player.force = force
+          list = reopen({gear, foreign})
+          gear.valid = false
+          view = click(list, 1)
+          assert(view.tab == "queue" and view.selected == foreign.name, "invalid row accepted a selection")
+        ''')
+
     def test_queue_unavailable_message_is_added_to_a_retained_older_view(self):
         self.lua.execute(r'''
           boot()
@@ -805,12 +886,71 @@ class LibraryTests(unittest.TestCase):
           assert(pane.mir_library_settings_unavailable and not pane.mir_library_settings_native)
         ''')
 
+    def test_settings_resolve_a_split_stream_from_live_work_without_changing_native_selection(self):
+        self.lua.execute('''
+          boot()
+          local family = "research_material_tin"
+          local cap = "ips-max-level-" .. family
+          local head, tail = "recipe-prod-" .. family .. "-casting-1", "recipe-prod-" .. family .. "-casting-4"
+          -- Deliberately put the continuation first in the authored list.
+          library_declarations = {
+            {id=tail, family=family, cap_setting=cap, progression=4},
+            {id=head, family=family, cap_setting=cap, progression=1}
+          }
+          local early = {name=head, level=2, enabled=true, researched=false, research_unit_count=400,
+            research_unit_energy=1800, prototype={max_level=3},
+            research_unit_ingredients={{name="automation-science-pack",amount=1}}}
+          local repeatable = {name=tail, level=4, enabled=true, researched=false, research_unit_count=1600,
+            research_unit_energy=1800, prototype={max_level=4294967295},
+            research_unit_ingredients={{name="utility-science-pack",amount=1}}}
+          local force = player.force
+          force.technologies[head], force.technologies[tail] = early, repeatable
+          force.research_queue, force.current_research = {}, nil
+          local root=library.open(player,{tab="settings",settings_scope="research",settings_search=family})
+          local pane=root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic.mir_library_settings_detail
+          local function refresh()
+            library.on_gui_click{player_index=1,element=pane.mir_library_settings_refresh}
+          end
+          local function check(id, count)
+            assert(pane.mir_library_settings_level.caption[2]==id)
+            assert(pane.mir_library_settings_price.caption[2]==tostring(count))
+          end
+          check(head, 400)
+          force.current_research, force.research_progress, force.research_queue = early, .25, {early}
+          refresh()
+          check(head, 400)
+          assert(pane.mir_library_settings_work.caption[2]=="100")
+          early.researched = true
+          repeatable.saved_progress = 1/8
+          force.current_research, force.research_queue = nil, {}
+          refresh()
+          check(tail, 1600)
+          assert(pane.mir_library_settings_work.caption[1]=="mir-browser.price-parked"
+            and pane.mir_library_settings_work.caption[2]=="200")
+          assert(pane.mir_library_settings_packs.caption[3]:find("utility",1,true))
+          local queue = {repeatable, repeatable, gear}
+          force.current_research, force.research_progress, force.research_queue = repeatable, .5, queue
+          refresh()
+          check(tail, 1600)
+          assert(pane.mir_library_settings_queued.caption[2]==2
+            and pane.mir_library_settings_work.caption[2]=="800")
+          -- A different stage taking priority does not retarget the rendered button.
+          repeatable.saved_progress, early.researched = 0, false
+          force.current_research, force.research_progress, force.research_queue = early, .25, {early}
+          library.on_gui_click{player_index=1,element=pane.mir_library_settings_open_native}
+          assert(player.opened_technology==repeatable)
+          assert(force.current_research==early and force.research_progress==.25 and force.research_queue[1]==early)
+          assert(early.level==2 and repeatable.level==4 and queue[3]==gear)
+        ''')
+
     def test_settings_do_not_guess_an_ambiguous_price(self):
         self.lua.execute('''
           boot()
           local cap="ips-max-level-research_gears"
           library_declarations={{id=gear.name,family="research_gears",cap_setting=cap},
             {id=foreign.name,family="research_gears",cap_setting=cap}}
+          gear.researched, gear.enabled = false, true
+          player.force.current_research, player.force.research_queue = nil, {}
           gear.research_unit_count=100
           local root=library.open(player,{tab="settings",settings_scope="research",settings_search="research_gears"})
           local pane=root.mir_library_tabs.mir_library_settings_content.mir_library_settings_dynamic.mir_library_settings_detail
@@ -5512,9 +5652,13 @@ class LibraryTests(unittest.TestCase):
           detail = research_content(root)["mir_library_detail"]
           assert(cap_calls == 2)
           assert(detail.mir_library_research_facts["mir_library_detail_level"].caption[1] == "mir-browser.level-cap")
-          assert(detail.mir_library_research_facts["mir_library_detail_cap"].caption[1] == "mir-browser.cap-finite"
-            and detail.mir_library_research_facts["mir_library_detail_cap"].caption[2] == 2
-            and detail.mir_library_research_facts["mir_library_detail_cap"].caption[3] == "ips-max-level-research_gears")
+          -- The effective ceiling is two. The player did not configure a
+          -- maximum of two and the Library must not say they did.
+          local facts = detail.mir_library_research_facts
+          local caption = facts.mir_library_detail_cap.caption
+          assert(facts.mir_library_detail_level.caption[3] == 2)
+          assert(caption[2][1] == "mir-browser.setting-max-level" and caption[4] == "ips-max-level-research_gears"
+            and caption[6][1] == "mir-browser.setting-unlimited")
           local ok = pcall(function() library.set_cap_provider("not a function") end)
           assert(not ok)
         ''')

@@ -1,6 +1,9 @@
--- Resolved stream validation and finite stage rendering for explicit material
+-- Resolved stream validation and stage rendering for explicit material
 -- bindings. Adapters retain selection and raw-prototype preflight.
 local cost = require("research.cost")
+local limits = require("research.material_limits")
+local target = require("platform.target")
+local effect_value = require("platform.effect_value")
 
 local M = {}
 local OVERLAY = "__core__/graphics/icons/technology/constants/constant-recipe-productivity.png"
@@ -36,13 +39,13 @@ local function ingredients(science)
   return output
 end
 
-local function effects(routes, effect_percent)
+local function effects(routes, change)
   local output = {}
   for index, route in ipairs(routes) do
     output[index] = {
       type = "change-recipe-productivity",
       recipe = route.recipe,
-      change = effect_percent / 100,
+      change = change,
     }
   end
   return output
@@ -58,15 +61,32 @@ local function continuation_cost(stream, stage, fail)
   }, stage.first_level, stage.predecessor_count, stage.previous_count)
 end
 
+local function description_limit(ceiling, change, configured_maximum)
+  local useful = limits.useful_levels(ceiling, change)
+  return configured_maximum > 0 and math.min(configured_maximum, useful) or useful
+end
+
 function M.continuation_description(definition, stream)
-  local useful = math.ceil(definition.productivity_ceiling * 100 / stream.effect_percent)
-  local limit = stream.max_level > 0 and math.min(stream.max_level, useful) or useful
-  return {"", {"technology-description.more-infinite-research.recipe_productivity"}, "\n",
+  local ceiling, change = definition.productivity_ceiling, limits.change(stream.effect_percent)
+  local limit = description_limit(ceiling, change, stream.max_level)
+  local description = {"technology-description.more-infinite-research.recipe_productivity"}
+  -- Supported 2.1 patches can keep or quantize the authored recipe ceiling.
+  -- Leave a precision-dependent limit to the Library's native observation.
+  if target.id == "f210" and limit ~= description_limit(effect_value.f210_change(ceiling), change, stream.max_level) then
+    return description
+  end
+  return {"", description, "\n",
     {"mod-setting-name.ips-max-level-stream", {"", {"description.productivity-bonus"}, ": ",
       {"item-name." .. definition.item}}}, ": ", tostring(limit)}
 end
 
 function M.technology(definition, stage, stream, fail)
+  local percent = stream.effect_percent
+  local applied = limits.change(percent)
+  if not stage.first_level and applied ~= percent / 100 and type(log) == "function" then
+    log("[more-infinite-research] " .. stage.id .. " requested +" .. percent
+      .. "% per level. This Factorio edition applies +" .. applied * 100 .. "%.")
+  end
   local output = {
     type = "technology",
     name = stage.id,
@@ -81,7 +101,7 @@ function M.technology(definition, stage, stream, fail)
     max_level = stage.max_level,
     order = stage.order,
     prerequisites = copy_names(stage.prerequisites),
-    effects = effects(definition.routes, stream.effect_percent),
+    effects = effects(definition.routes, limits.for_prototype(applied)),
     unit = {
       count_formula = stage.first_level and continuation_cost(stream, stage, fail)
         or cost.cost(stream.base_cost, stream.linear_increment, stream.growth_factor),
@@ -93,6 +113,14 @@ function M.technology(definition, stage, stream, fail)
   if stage.visible_when_disabled ~= nil then output.visible_when_disabled = stage.visible_when_disabled end
   if stream.enabled == false then output.enabled = false end
   return output
+end
+
+-- Keep the published payment vector intact when only its late science
+-- unlock is unavailable. The earlier levels do not depend on this pack.
+function M.withhold_science(technology, pack)
+  technology.enabled = false
+  technology.localised_description = {"", technology.localised_description, "\n",
+    {"item-name." .. pack}, ": ", {"mir-browser.status-disabled"}}
 end
 
 -- Call only for an owned detached technology. Keep its earned native effect

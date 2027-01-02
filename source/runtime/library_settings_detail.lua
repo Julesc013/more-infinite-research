@@ -57,13 +57,14 @@ function M.render(options)
           fact("warning", {"mir-browser.price-warning"}).style.font_color = {1, .8, .35}
         end
       end
-      if selected.native_cost and selected.enabled then fact("native", {"mir-browser.price-native"}) end
+      if row.native_cost and selected.enabled then fact("native", {"mir-browser.price-native"}) end
       add(parent, {type="button", name=prefix .. "settings_open_native",
-        caption={"mir-browser.open-research"}}).style.maximal_width = math.max(1, detail_width - 16)
+        caption={"mir-browser.open-research"}, tags={mir_technology=row.id}}).style.maximal_width =
+        math.max(1, detail_width - 16)
     else
       fact("unavailable", {"mir-browser.detail-unavailable", selected.title})
     end
-    if selected.research_id then
+    if selected.research_stages then
       add(parent, {type="button", name=prefix .. "settings_refresh",
         caption={"mir-browser.debug-refresh"}}).style.maximal_width = math.max(1, detail_width - 16)
     end

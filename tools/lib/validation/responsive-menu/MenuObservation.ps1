@@ -43,7 +43,10 @@ function Wait-MIRMenuOperation {
 
 function ConvertTo-MIRMenuText {
   param([AllowEmptyString()][string]$Text)
-  ([regex]::Replace($Text.ToLowerInvariant(),'[^\p{L}\p{N}]+',' ')).Trim()
+  $lower = $Text.ToLowerInvariant()
+  # Windows OCR can insert spaces within the Interface label.
+  if (($lower -replace '\s+', '') -ceq 'interface') { return 'interface' }
+  ([regex]::Replace($lower,'[^\p{L}\p{N}]+',' ')).Trim()
 }
 
 function Read-MIRMenuImage {

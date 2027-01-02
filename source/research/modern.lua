@@ -287,6 +287,9 @@ function M.technologies(selection, values, admitted_continuations)
         local technology = stages.technology(definition, stage, stream,
           function(message) error("MIR F210 material stage " .. message, 3) end)
         if stage.first_level then technology.localised_description = stages.continuation_description(definition, stream) end
+        if stage.unavailable_science and not definition.unavailable then
+          stages.withhold_science(technology, stage.unavailable_science)
+        end
         if definition.unavailable then
           stages.retain_disabled(technology)
           technology.hidden = true
@@ -348,10 +351,18 @@ local function named_owner_effects(owner, definition, inherited_change)
   end
 end
 
+local function require_enabled_owner(owner, definition)
+  -- Factorio defaults an omitted enabled field to true. Preserve the
+  -- upstream field and reject only when the planned write needs admission.
+  local enabled = owner.enabled
+  if enabled == false then owner_error(definition, "native productivity owner is disabled") end
+  if enabled ~= nil and enabled ~= true then owner_error(definition, "invalid enabled field") end
+end
+
 local function preflight_owner(owner, definition, cost_changed)
   local expected = definition.expected
   if type(owner) ~= "table" then owner_error(definition, "missing technology") end
-  if owner.enabled ~= expected.enabled then owner_error(definition, "unexpected enabled state") end
+  require_enabled_owner(owner, definition)
   if owner.max_level ~= expected.max_level then owner_error(definition, "unexpected max level") end
   if type(owner.unit) ~= "table" then owner_error(definition, "missing unit") end
   local cost_style
@@ -500,7 +511,7 @@ function M.preflight_collected_native_owner_targets(targets, patches)
       local definition, owner = row.definition, row.owner
       if type(owner) ~= "table" then owner_error(definition, "missing technology") end
       if owner.max_level ~= "infinite" then owner_error(definition, "native productivity owner is not infinite") end
-      if owner.enabled == false then owner_error(definition, "native productivity owner is disabled") end
+      require_enabled_owner(owner, definition)
       -- Only effects are being appended here. Default inherited unit, flags,
       -- prerequisites and unrelated effects retain their upstream values.
       named_owner_effects(owner, definition, not row.patch and row.effect_change or nil)

@@ -187,7 +187,10 @@ local function normalized(value)
   return value:lower():gsub("[-_]", " ")
 end
 
-function M.localised_name(family)
+function M.localised_name(family, observed)
+  for _, row in ipairs(observed or {}) do
+    if row.family == family then return row.localised_name end
+  end
   local fluid = BOB_ANGEL_FLUID_NAMES[family]
   if fluid then return {"", {"description.productivity-bonus"}, ": ", {"fluid-name." .. fluid}} end
   return {"technology-name.more-infinite-research." .. family}
@@ -256,7 +259,7 @@ local function append_combined_withheld(rows, force, effective_streams, casting_
       local early = combined_stage_disposition(force, row.emitted_id, casting_withheld)
       local late = early and combined_stage_disposition(force, row.continuation_id, casting_withheld)
       -- An existing public or ambiguous stage is sufficient to withhold a
-      -- family-wide explanation. Finite research need not have a continuation.
+      -- family-wide explanation.
       local legacy_id = bob_angel_f210_profile.casting_ids[row.family] and
         "recipe-prod-" .. row.family .. "-1"
       -- A different mod can still own the published direct stage. Omission
@@ -313,7 +316,7 @@ end
 -- Returns detached descriptors for the Library's third visibility mode.  The
 -- fields intentionally have no technology id: these are terminal explanations
 -- for non-admitted families, not synthetic research identities.
-function M.rows(active_mods, target, force, query, effective_streams, casting_withheld)
+function M.rows(active_mods, target, force, query, effective_streams, casting_withheld, observed_electronics)
   local rows = {}
   if not supports_recipe_productivity(target) then return rows end
   if not has_space_age(active_mods) then
@@ -344,13 +347,16 @@ function M.rows(active_mods, target, force, query, effective_streams, casting_wi
     local zinc = F210_RETAINED_ZINC
     if casting_withheld and casting_withheld(zinc.emitted_id) and not is_explicitly_disabled(zinc, effective_streams)
         and combined_stage_disposition(force, zinc.emitted_id, casting_withheld) == "withheld"
-        and combined_stage_disposition(force, zinc.emitted_id:gsub("%-1$", "-4"), casting_withheld) == "absent" then
+        and combined_stage_disposition(force, zinc.emitted_id:gsub("%-1$", "-4"), casting_withheld) then
       local entry = copy(zinc)
       entry.status = "withheld"
       rows[#rows + 1] = entry
     end
   elseif is_f210_bob_core(active_mods, target) then
     append_withheld(rows, F210_BOB_CORE_WITHHELD, force, effective_streams)
+  end
+  for _, row in ipairs(observed_electronics or {}) do
+    if not is_explicitly_disabled(row, effective_streams) then rows[#rows + 1] = copy(row) end
   end
   return M.filter(rows, query)
 end

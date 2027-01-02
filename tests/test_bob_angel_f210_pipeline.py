@@ -14,6 +14,7 @@ import math
 from pathlib import Path
 import sys
 import unittest
+from bob_electronics_oracle import OFFER_IDS, PRODUCTS, check_default_offers, check_default_settings
 
 from lua_table_values import to_lua as _lua_value
 
@@ -250,11 +251,17 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         lua.globals().captured_raw = _lua_value(lua, raw)
         lua.globals().active_mods = _lua_value(lua, mods)
         lua.globals().startup_values = _lua_value(lua, startup or {})
+        lua.globals().decode_profile_json = lambda body: _lua_value(lua, json.loads(body))
         lua.globals().refuse_pure_angel = refuse_pure_angel
         lua.globals().minimum_base = minimum_base
         lua.execute(r'''
           package.path=player_root.."/?.lua;"..player_root.."/?/init.lua"; package.cpath=""
           mods,script,helpers,log=active_mods,nil,{},function() end
+          if startup_values["mir-settings-profile-import"] and not helpers.json_to_table then
+            -- The public codec also accepts JSON. No compressed input is needed here.
+            local function unexpected() error("unexpected profile compression") end
+            helpers={json_to_table=decode_profile_json, encode_string=unexpected, decode_string=unexpected}
+          end
           data={raw=captured_raw}; settings_rows,emitted,technology_publications={},{},0
           function data:extend(rows)
             local published=false
@@ -489,6 +496,301 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         for rows in (base_rows, space_rows):
             self.assertNotIn("recipe-prod-research_material_aluminium-1", rows)
 
+    def test_four_new_bob_electronics_offers_and_settings_leave_other_rewards_untouched(self):
+        for case in ("base", "space_age"):
+            with self.subTest(case=case):
+                lua = self.stage(case)
+                technologies = _plain(lua.globals().emitted)
+                check_default_offers(self, technologies)
+                check_default_settings(self, _plain(lua.globals().settings_rows))
+                upstream = self.context["cases"][case]["raw"]
+                published = self._expected(case)
+                for recipe, owner, *_ in PRODUCTS.values():
+                    self.assertEqual(upstream["recipe"][recipe], _plain(lua.globals().data.raw.recipe[recipe]))
+                    self.assertEqual(upstream["technology"][owner], _plain(lua.globals().data.raw.technology[owner]))
+                for family in ("electronic_circuit", "advanced_circuit", "processing_unit"):
+                    name = f"recipe-prod-research_{family}-1"
+                    if name in published:
+                        self.assertEqual(_contract(published[name]), _contract(technologies[name]))
+                self.assertEqual(1, lua.globals().technology_publications)
+
+    def test_each_board_setting_uses_the_ordinary_infinite_offer_path(self):
+        untouched = _plain(self.stage("space_age").globals().emitted)
+        for family, (recipe, _owner, *_) in PRODUCTS.items():
+            with self.subTest(family=family):
+                options = {
+                    "ips-enable-": False, "ips-cost-base-": 253, "ips-cost-linear-increment-": 7,
+                    "ips-cost-growth-": 1.25, "ips-max-level-": 8, "ips-research-time-": 19,
+                    "ips-effect-per-level-": 2.345,
+                }
+                options = {prefix + family: value for prefix, value in options.items()}
+                lua = self.stage("space_age", options)
+                technologies = _plain(lua.globals().emitted)
+                id = f"recipe-prod-{family}-1"
+                row = technologies[id]
+                self.assertFalse(row["enabled"])
+                self.assertFalse(row.get("hidden", False))
+                self.assertEqual("infinite", row["max_level"])
+                self.assertEqual("(253+7*(L-1))*1.25^(L-1)", row["unit"]["count_formula"])
+                self.assertEqual(19, row["unit"]["time"])
+                self.assertEqual([{"type": "change-recipe-productivity", "recipe": recipe, "change": .0235}],
+                                 row["effects"])
+                self.assertEqual("8", row["localised_description"][-1])
+                self.assertEqual({key: value for key, value in untouched.items() if key != id},
+                                 {key: value for key, value in technologies.items() if key != id})
+
+    def test_only_the_proved_board_route_receives_the_award(self):
+        baseline = _plain(self.stage("space_age").globals().emitted)
+        for family, (name, owner, *_) in PRODUCTS.items():
+            id = f"recipe-prod-{family}-1"
+            for change in ("output", "type", "amount", "chance", "hidden", "input", "missing-item",
+                           "unlock", "owner", "cap", "competitor", "collision", "alternate", "recycler-only"):
+                with self.subTest(product=name, change=change):
+                    raw = deepcopy(self.context["cases"]["space_age"]["raw"])
+                    recipe = raw["recipe"][name]
+                    foreign = None
+                    if change == "output":
+                        recipe["results"][0]["name"] = "copper-plate"
+                    elif change == "type":
+                        recipe["results"][0]["type"] = "fluid"
+                    elif change == "amount":
+                        recipe["results"][0]["amount"] = 2
+                    elif change == "chance":
+                        recipe["results"][0]["independent_probability"] = 0
+                    elif change == "hidden":
+                        recipe["hidden"] = True
+                    elif change == "input":
+                        recipe["ingredients"][0]["amount"] *= 2
+                    elif change == "missing-item":
+                        del raw["item"][name]
+                    elif change == "unlock":
+                        tech = raw["technology"][owner]
+                        tech["effects"] = [effect for effect in tech["effects"] if effect.get("recipe") != name]
+                    elif change == "owner":
+                        tech = raw["technology"][owner]
+                        if owner == "electronics":
+                            tech["research_trigger"]["count"] = 0
+                        else:
+                            tech["unit"]["time"] = 0
+                    elif change == "cap":
+                        recipe["maximum_productivity"] = 0
+                    elif change in ("competitor", "collision"):
+                        foreign = id if change == "collision" else "fixture-foreign-board-efficiency"
+                        raw["technology"][foreign] = {
+                            "type": "technology", "name": foreign, "hidden": True,
+                            "max_level": "infinite", "effects": [
+                                {"type": "change-recipe-productivity", "recipe": name, "change": .1},
+                            ],
+                        }
+                    else:
+                        replacement = deepcopy(recipe)
+                        replacement["name"] = "fixture-alternate-" + name
+                        raw["recipe"][replacement["name"]] = replacement
+                        if change == "recycler-only":
+                            recipe["category"] = "recycling"
+                            recipe["categories"] = ["recycling"]
+                            replacement["hidden"] = True
+                    lua = self.stage("space_age", raw=raw)
+                    self.assertEqual(1, lua.globals().technology_publications)
+                    actual = _plain(lua.globals().emitted)
+                    expected_changes = {id}
+                    if change == "owner":
+                        expected_changes = {f"recipe-prod-{other}-1" for other, terms in PRODUCTS.items()
+                                            if terms[1] == owner}
+                    elif change == "output" and name != "bob-multi-layer-circuit-board":
+                        copper = "recipe-prod-research_copper-1"
+                        expected_copper = deepcopy(baseline[copper])
+                        expected_copper["effects"].append(
+                            {"type": "change-recipe-productivity", "recipe": name, "change": .1})
+                        self.assertEqual(expected_copper, actual[copper])
+                        expected_changes.add(copper)
+                    changed = {key for key in baseline.keys() | actual.keys()
+                               if baseline.get(key) != actual.get(key)}
+                    self.assertEqual(expected_changes if change != "alternate" else set(), changed)
+                    if foreign:
+                        self.assertEqual(raw["technology"][foreign], _plain(lua.globals().data.raw.technology[foreign]))
+                    if change == "collision":
+                        self.assertNotIn(id, actual)
+                    elif change == "alternate":
+                        self.assertEqual(baseline[id], actual[id])
+                    else:
+                        for affected in expected_changes & OFFER_IDS:
+                            row = actual[affected]
+                            self.assertFalse(row["enabled"])
+                            self.assertTrue(row["hidden"])
+                            self.assertFalse(row["effects"])
+                            self.assertEqual(baseline[affected]["unit"], row["unit"])
+
+    def test_partial_bobtech_retains_board_terms_and_hides_new_offers(self):
+        previous = _plain(self.stage("space_age").globals().emitted)
+        lua = self.stage("space_age", mods=self.narrow_bobtech_mods())
+        technologies = _plain(lua.globals().emitted)
+        settings = _plain(lua.globals().settings_rows)
+        checklist = {f"ips-enable-{family}" for family in PRODUCTS}
+        self.assertEqual({True}, {settings[name]["hidden"] for name in checklist})
+        for id in OFFER_IDS:
+            with self.subTest(id=id):
+                self.assertFalse(technologies[id]["enabled"])
+                self.assertTrue(technologies[id]["hidden"])
+                self.assertFalse(technologies[id]["effects"])
+                self.assertEqual("infinite", technologies[id]["max_level"])
+                self.assertEqual(previous[id]["unit"], technologies[id]["unit"])
+
+    def test_board_caps_require_the_final_creator_recipe_unlock_and_exact_effect(self):
+        family = "research_bob_basic_circuit_board"
+        self.stage("space_age", {
+            f"ips-effect-per-level-{family}": 7,
+            f"ips-max-level-{family}": 0,
+            "mir-prototype-productivity-cap": "percent-50",
+        }).execute(r"""
+          local family, name = "research_bob_basic_circuit_board", "bob-basic-circuit-board"
+          local id = "recipe-prod-" .. family .. "-1"
+          local source, recipient = assert(emitted[id]), assert(data.raw.recipe[name])
+          local owner = {name="electronics", valid=true, enabled=true, hidden=false,
+            research_trigger={type="craft-item", item={name="copper-plate"}, count=10},
+            effects={{type="unlock-recipe", recipe=name}}}
+          local prototype = {valid=true, name=id, enabled=true, hidden=false, level=1,
+            max_level=4294967295, effects=source.effects, prerequisites={electronics=owner}}
+          local protection = {valid=true, hidden=false, maximum_productivity=recipient.maximum_productivity,
+            ingredients=recipient.ingredients, products=recipient.results, categories={"crafting"}}
+          local creator, editors, fault, broken_scan = "more-infinite-research", {}, false, false
+          script = {active_mods=mods}
+          local alias = setmetatable({}, {__index=prototype})
+          assert(not rawequal(alias, prototype))
+          -- Lookup and traversal produce separate handles for the same native
+          -- ID. An authenticated own effect must never compete with itself.
+          local technologies = setmetatable({[id]=prototype, electronics=owner}, {__pairs=function(rows)
+            if broken_scan then error("failed final prototype enumeration") end
+            local iterated = {}
+            for key, row in next, rows do iterated[key] = key == id and alias or row end
+            return next, iterated, nil
+          end})
+          prototypes = {technology=technologies, recipe={[name]=protection}, get_history=function()
+            if fault then error("failed final technology observation") end
+            return {created=creator, changed=editors}
+          end}
+
+          local function reload()
+            package.loaded["runtime.catalogue"], package.loaded["runtime.lifecycle"] = nil, nil
+            return require("runtime.lifecycle"), require("runtime.catalogue")
+          end
+          local function paid_force()
+            local fields = {valid=true, name=id, prototype=prototype, level=3, enabled=true, saved_progress=0,
+              visible_when_disabled=false}
+            local writes = 0
+            local board = setmetatable({}, {__index=fields, __newindex=function(_, key, value)
+              writes = writes + 1
+              fields[key] = value
+            end})
+            local follower = {valid=true, name="unrelated-follower", level=2, enabled=true, saved_progress=.19}
+            local queue = {board, follower, board}
+            local force = {index=1, valid=true, technologies={[id]=board, [follower.name]=follower},
+              current_research=board, research_progress=.37}
+            setmetatable(force, {
+              __index=function(_, key) if key == "research_queue" then return queue end end,
+              __newindex=function(object, key, value)
+                assert(key == "research_queue")
+                queue = value
+                writes = writes + 1
+                object.current_research = value[1]
+                object.research_progress = value[1] and value[1].saved_progress or 0
+                if value[1] then value[1].saved_progress = 0 end
+              end,
+            })
+            local foreign = {valid=true, name=id, prototype=prototype, level=3, enabled=false,
+              saved_progress=.28, visible_when_disabled=false}
+            local second = {index=2, valid=true, technologies={[id]=foreign}, research_queue={}}
+            game, storage = {forces={force, second}}, {}
+            return force, board, follower, foreign, function() return writes end
+          end
+
+          local function check(case, expected, restore)
+            local force, board, follower, foreign, writes = paid_force()
+            local lifecycle, catalogue = reload()
+            local may_pay = expected == "available"
+            assert(lifecycle.cap_limits(force)[id] == (may_pay and 8 or nil), case .. " incorrect limit")
+            local availability = require("presentation.availability")
+            local omissions = catalogue.electronics_availability()
+            local row = availability.rows(mods, require("platform.target"), force,
+              "basic circuit board", {}, nil, omissions)[1]
+            if not may_pay then
+              assert(row and row.status == "withheld")
+              local title = availability.localised_name(row.family, omissions)
+              assert(title[2][1] == "description.productivity-bonus" and title[4][1] == "item-name." .. name)
+              assert(title[4][1] == source.localised_name[4][1])
+            else
+              assert(row == nil)
+            end
+
+            lifecycle.on_init()
+            local owned = storage.mir_caps and storage.mir_caps.owned_disabled[1]
+            if expected == "parked" then
+              assert(not board.enabled and board.level == 3 and board.saved_progress == .37, case .. " lost investment")
+              assert(#force.research_queue == 1 and force.current_research == follower
+                and force.research_progress == .19, case .. " disturbed queue follower")
+              assert(owned and owned[id] and owned[id].disabled, case .. " missing restoration right")
+              if case == "zero ceiling" then
+                local count = writes()
+                local observations = {
+                  function(value) protection.categories = value and {"crafting"} or nil end,
+                  function(value) owner.effects = value and {{type="unlock-recipe", recipe=name}} or nil end,
+                  function(value) broken_scan = not value end,
+                  function(value) fault = not value end,
+                }
+                for index, observation in ipairs(observations) do
+                  observation(false)
+                  lifecycle = reload()
+                  lifecycle.on_configuration_changed({})
+                  local held = storage.mir_caps and storage.mir_caps.owned_disabled[1]
+                  assert(held and held[id] and held[id].disabled, "lost prior right for unknown observation " .. index)
+                  assert(writes() == count and not board.enabled and board.saved_progress == .37
+                    and #force.research_queue == 1 and force.current_research == follower
+                    and force.research_progress == .19, "changed force during failed final observation")
+                  assert(not foreign.enabled and foreign.saved_progress == .28, "changed foreign-disabled research")
+                  observation(true)
+                end
+              end
+              restore()
+              lifecycle = reload()
+              lifecycle.on_configuration_changed({})
+              assert(board.enabled and board.level == 3 and board.saved_progress == .37, case .. " failed to reopen")
+              assert(#force.research_queue == 1 and force.current_research == follower
+                and force.research_progress == .19, case .. " changed follower after reopening")
+              owned = storage.mir_caps and storage.mir_caps.owned_disabled[1]
+              assert(not owned or not owned[id], case .. " retained a spent restoration right")
+              assert(not foreign.enabled and foreign.saved_progress == .28, case .. " restored foreign enablement")
+            else
+              assert(board.enabled and board.level == 3 and board.saved_progress == 0
+                and force.current_research == board and force.research_progress == .37
+                and #force.research_queue == 3 and follower.saved_progress == .19, case .. " touched preserved work")
+              assert(not owned or not owned[id], case .. " acquired an unauthorized restoration right")
+            end
+          end
+
+          check("ordinary with distinct lookup and traversal wrappers", "available")
+          protection.categories = {"recycling"}
+          check("late recycler-only recipe", "parked", function() protection.categories = {"crafting"} end)
+          protection.maximum_productivity = 0
+          check("zero ceiling", "parked", function() protection.maximum_productivity = .5 end)
+          protection.products = {{type="item", name="copper-plate", amount=1}}
+          check("late product", "parked", function() protection.products = recipient.results end)
+          owner.effects = {}
+          check("late unlock", "parked", function() owner.effects = {{type="unlock-recipe", recipe=name}} end)
+          local competitor = "late-other-board-research"
+          technologies[competitor] = {name=competitor, effects={{type="change-recipe-productivity", recipe=name, change=.1}}}
+          check("late competitor", "parked", function() technologies[competitor] = nil end)
+
+          protection.maximum_productivity = 0
+          creator = "preexisting-owner"; check("foreign creator", "unmanaged"); creator = "more-infinite-research"
+          editors = {"late-other-mod"}; check("edited payment contract", "unmanaged"); editors = {}
+          editors = nil; check("unknown editor history", "unmanaged"); editors = {}
+          fault = true; check("failed history", "unmanaged"); fault = false
+          prototype.max_level = 7; check("changed interval", "unmanaged"); prototype.max_level = 4294967295
+          prototype.prerequisites = {}; check("changed prerequisite", "unmanaged"); prototype.prerequisites = {electronics=owner}
+          prototype.effects = {{type="change-recipe-productivity", recipe=name, change=.08}}
+          check("changed effect", "unmanaged")
+        """)
+
     def test_combined_science_productivity_keeps_the_full_upstream_lab_family_and_native_progression(self):
         for case in ("base", "space_age"):
             with self.subTest(case=case):
@@ -644,11 +946,12 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         self.assertEqual(first["source_icon"], direct["icon"])
         self.assertEqual(first["source_icon_size"], direct.get("icon_size"))
 
-    def test_narrow_bobtech_keeps_the_earned_finite_zinc_contract_without_a_new_offer(self):
+    def test_narrow_bobtech_keeps_both_earned_zinc_stages_without_a_new_offer(self):
         mods = self.narrow_bobtech_mods()
         zinc = "recipe-prod-research_material_zinc-casting-1"
         expected_playable = {
             "recipe-prod-research_material_tin-1",
+            "recipe-prod-research_material_tin-bobtech-4",
             "recipe-prod-research_material_gunmetal-1",
             "recipe-prod-research_material_gunmetal-4",
             "recipe-prod-research_material_invar-1",
@@ -681,7 +984,11 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                     self.assertEqual((1, 3), (row["level"], row["max_level"]))
                     self.assertEqual(unit, row["unit"])
                     self.assertEqual(effects, row["effects"])
-                    self.assertNotIn("recipe-prod-research_material_zinc-casting-4", rows)
+                    late = rows["recipe-prod-research_material_zinc-casting-4"]
+                    self.assertEqual((4, "infinite"), (late["level"], late["max_level"]))
+                    self.assertEqual(effects, late["effects"])
+                    self.assertEqual("8775+310*(L-4)" if startup else "1600+200*(L-4)", late["unit"]["count_formula"])
+                    self.assertIs(late.get("hidden", False), rows is narrowed_rows)
                 holder = narrowed_rows[zinc]
                 self.assertIs(holder["hidden"], True)
                 self.assertIs(holder["enabled"], True)
@@ -700,6 +1007,8 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 self.assertEqual([{"type": "change-recipe-productivity", "recipe": name, "change": 0.02}
                                   for name in ("angels-plate-tin", "angels-plate-tin-2")], direct_tin["effects"])
                 self.assert_inert_material_holder(narrowed_rows["recipe-prod-research_material_tin-casting-1"], 1, 3)
+                self.assert_inert_material_holder(narrowed_rows["recipe-prod-research_material_tin-casting-4"], 4, "infinite")
+                self.assert_inert_material_holder(narrowed_rows["recipe-prod-research_material_tin-4"], 4, "infinite")
                 self.assertEqual(1, narrowed.globals().technology_publications)
 
     def test_narrow_zinc_holder_never_claims_a_different_route_or_occupied_stage(self):
@@ -723,7 +1032,13 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         {"type": "change-recipe-productivity", "recipe": "angels-plate-zinc", "change": 0.02},
                     ]}
                 narrowed = self.stage("space_age", raw=raw, mods=active_mods)
-                self.assertFalse({zinc + "-1", zinc + "-4"} & set(narrowed.globals().emitted))
+                emitted = _plain(narrowed.globals().emitted)
+                for level, maximum in ((1, 3), (4, "infinite")):
+                    name = f"{zinc}-{level}"
+                    if opponent == "other profile" or name == occupied:
+                        self.assertNotIn(name, emitted)
+                    else:
+                        self.assert_inert_material_holder(emitted[name], level, maximum)
                 if occupied:
                     self.assertEqual("foreign-zinc", narrowed.globals().data.raw.technology[occupied]["order"])
 
@@ -843,7 +1158,8 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                             expected[f"recipe-prod-{family}-{level}"]["enabled"] = False
                     elif suffix in ("tin", "zinc"):
                         expected = deepcopy(baseline)
-                        expected[f"recipe-prod-{family}-casting-1"]["enabled"] = False
+                        for level in (1, 4):
+                            expected[f"recipe-prod-{family}-casting-{level}"]["enabled"] = False
                     self.assertEqual(expected, self._rows(disabled))
                     self.assertEqual(
                         [row for row in omitted if row["family"] != family],
@@ -975,7 +1291,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         lua = self.stage("base")
         rows = self._rows(lua)
         row = rows[early_id]
-        self.assertNotIn(late_id, rows)
+        self.assertEqual("infinite", rows[late_id]["max_level"])
         self.assertEqual(1, row["level"])
         self.assertEqual(3, row["max_level"])
         self.assertEqual(["automation-science-pack", "angels-tin-smelting-1", "angels-tin-casting-2"],
@@ -986,7 +1302,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                           for name in recipe_ids], row["effects"])
         self.assertNotIn(family, [entry["family"] for entry in self._material_availability(lua)])
         declared = {entry["id"]: entry for entry in _plain(lua.globals().declared_runtime)}
-        self.assertNotIn(late_id, declared)
+        self.assertEqual(4, declared[late_id]["progression"])
         self.assertEqual(list(recipe_ids), declared[early_id]["productivity_recipes"])
         self.assertEqual(f"ips-max-level-{family}", declared[early_id]["cap_setting"])
 
@@ -998,11 +1314,15 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         expected[early_id]["unit"].update(count_formula="(250+3*(L-1))*3^(L-1)", time=45)
         expected[f"recipe-prod-{family}-1"]["unit"].update(count_formula="(250+3*(L-1))*3^(L-1)", time=45)
         expected[f"recipe-prod-{family}-4"]["unit"].update(count_formula="6993+250*(L-4)", time=45)
-        for effect in expected[early_id]["effects"]:
-            effect["change"] = 0.25
+        expected[late_id]["unit"].update(count_formula="6993+250*(L-4)", time=45)
+        expected[late_id]["localised_description"][-1] = "2"
+        expected["recipe-prod-research_material_tin-bobtech-4"]["unit"].update(count_formula="6993+250*(L-4)", time=45)
+        for identity in (early_id, late_id):
+            for effect in expected[identity]["effects"]:
+                effect["change"] = 0.25
         self.assertEqual(expected, active)
         off = self._rows(self.stage("base", configured | {f"ips-enable-{family}": False}))
-        expected[early_id]["enabled"] = False
+        expected[early_id]["enabled"] = expected[late_id]["enabled"] = False
         self.assertEqual(expected, off)
 
     def test_combined_casting_stages_follow_each_effective_setting_and_the_real_owners(self):
@@ -1019,8 +1339,19 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                 owners = [f"angels-{metal}-smelting-1", f"angels-{metal}-casting-2"]
                 with self.subTest(profile=case, metal=metal):
                     self.assertIn(early, sorted(k for k in baseline if "material" in k))
-                    self.assertNotIn(f"recipe-prod-{family}-casting-4", baseline)
-                    self.assertNotIn(f"recipe-prod-{family}-casting-4", declared)
+                    late = f"recipe-prod-{family}-casting-4"
+                    self.assertIn(late, sorted(k for k in baseline if "material" in k))
+                    tail = baseline[late]
+                    self.assertEqual((4, "infinite"), (tail["level"], tail["max_level"]))
+                    self.assertTrue(tail.get("enabled", True))
+                    self.assertFalse(tail.get("hidden", False))
+                    self.assertEqual(packs + owners + ["utility-science-pack", early], tail["prerequisites"])
+                    self.assertEqual({"ingredients": [[name, 1] for name in packs + ["utility-science-pack"]],
+                                      "count_formula": "1600+200*(L-4)", "time": 30}, tail["unit"])
+                    self.assertEqual(baseline[early]["effects"], tail["effects"])
+                    self.assertEqual(4, declared[late]["progression"])
+                    self.assertEqual(recipes, declared[late]["productivity_recipes"])
+                    self.assertEqual("ips-max-level-" + family, declared[late]["cap_setting"])
                     row = baseline[early]
                     self.assertEqual((1, 3), (row["level"], row["max_level"]))
                     self.assertTrue(row.get("enabled", True))
@@ -1057,6 +1388,22 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         elif field == "effect-per-level":
                             for effect in expected[early]["effects"]:
                                 effect["change"] = 0.07
+                        if formula:
+                            expected[late]["unit"]["count_formula"] = direct_tail_formula
+                        elif field == "research-time":
+                            expected[late]["unit"]["time"] = value
+                        elif field == "effect-per-level":
+                            for effect in expected[late]["effects"]:
+                                effect["change"] = 0.07
+                            expected[late]["localised_description"][-1] = "43"
+                        elif field == "max-level" and value:
+                            expected[late]["localised_description"][-1] = "2"
+                        if metal == "tin":
+                            narrow = expected["recipe-prod-research_material_tin-bobtech-4"]["unit"]
+                            if formula:
+                                narrow["count_formula"] = direct_tail_formula
+                            elif field == "research-time":
+                                narrow["time"] = value
                         if metal == "tin" or case == "base":
                             direct_early = expected[f"recipe-prod-{family}-1"]["unit"]
                             direct_tail = expected[f"recipe-prod-{family}-4"]["unit"]
@@ -1197,11 +1544,22 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           check("more-infinite-research", 0, true, false, false, 150, "none")
         ''')
 
+    def assert_inert_pair(self, lua, expected_others, metal):
+        rows = _plain(lua.globals().emitted)
+        for level, maximum in ((1, 3), (4, "infinite")):
+            name = f"recipe-prod-research_material_{metal}-casting-{level}"
+            if name in rows:
+                self.assert_inert_material_holder(rows.pop(name), level, maximum)
+            else:
+                self.assertIsNotNone(lua.globals().data.raw.technology[name], "lost paid identity")
+        self.assertEqual(expected_others, rows)
+
     def test_zinc_opponents_leave_admitted_tin_and_all_unrelated_research_unchanged(self):
         for case in ("base", "space_age"):
             source = self.context["cases"][case]["raw"]
             expected = _plain(self.stage(case).globals().emitted)
             expected.pop("recipe-prod-research_material_zinc-casting-1")
+            expected.pop("recipe-prod-research_material_zinc-casting-4")
             for label, edit in (
                     ("missing roll", lambda r: r["recipe"].pop("angels-plate-zinc-2")),
                     ("changed yield", lambda r: r["recipe"]["angels-plate-zinc"]["results"][0].update(amount=5)),
@@ -1227,7 +1585,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                         unchanged = _plain(self.stage(case).globals().emitted)
                         self.assert_only_retained(observed, unchanged, "zinc")
                         continue
-                    self.assertEqual(expected, _plain(observed.globals().emitted))
+                    self.assert_inert_pair(observed, expected, "zinc")
                     # An occupied late identity rules out a family-wide omission.
                     missing = {entry["family"] for entry in self._material_availability(observed)}
                     self.assertEqual(label != "other late owner", "research_material_zinc" in missing)
@@ -1251,6 +1609,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
             package.loaded["runtime.lifecycle"] = nil
             prototypes = {
               technology={[id]=native, [tin_id]=native_tin},
+              recipe={["angels-plate-tin"]={maximum_productivity=3}, ["angels-plate-tin-2"]={maximum_productivity=3}},
               get_history=function(kind, name)
                 assert(kind == "technology")
                 if name == tin_id then return {created="more-infinite-research"} end
@@ -1268,7 +1627,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
             assert(tin and not tin.casting_unavailable, "narrow tin acquired a new filter")
             assert((zinc ~= nil) == expected and catalogue.casting_withheld(id) == expected)
             if zinc then
-              assert(zinc.casting_unavailable and zinc.terminal_material_level == 3)
+              assert(zinc.casting_unavailable and zinc.progression == 1)
               assert(zinc.retain_unavailable_cap_right and zinc.cancel_queued_when_unavailable)
             end
             local stage = {valid=true, name=id, enabled=true, prototype=native, level=2, saved_progress=.25}
@@ -1306,6 +1665,297 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           native.effects[2].change = .03
           check("more-infinite-research", false)
         ''')
+
+    def test_new_science_gate_only_withholds_the_affected_tail(self):
+        pack = "utility-science-pack"
+        for case in ("base", "space_age"):
+            source = self.context["cases"][case]["raw"]
+            normal = _plain(self.stage(case).globals().emitted)
+            for kind, change in (("technology", {"enabled": False}), ("technology", {"hidden": True}),
+                                 ("recipe", {"hidden": True})):
+                with self.subTest(case=case, kind=kind, change=change):
+                    raw = deepcopy(source)
+                    raw[kind][pack].update(change)
+                    after = _plain(self.stage(case, raw=raw).globals().emitted)
+                    for metal in ("tin", "zinc"):
+                        early, late = (f"recipe-prod-research_material_{metal}-casting-{n}" for n in (1, 4))
+                        self.assertEqual(normal[early], after[early])
+                        self.assertFalse(after[late]["enabled"])
+                        for field in ("effects", "unit", "level", "max_level"):
+                            self.assertEqual(normal[late][field], after[late][field])
+            # Removing the base technology altogether affects other families
+            # too. Check the casting selector in isolation for that case.
+            lua = self.stage(case)
+            raw = deepcopy(source)
+            raw["technology"].pop(pack)
+            lua.globals().without_utility = _lua_value(lua, raw)
+            lua.execute(r"""
+              local function clone(value)
+                if type(value) ~= "table" then return value end
+                local copy = {}
+                for key, item in pairs(value) do copy[key] = clone(item) end
+                return copy
+              end
+              local rows, withheld = require("compatibility.bob_angel_casting").append(
+                {}, without_utility, clone, nil, false, mods)
+              assert(#rows == 2 and #withheld == 2)
+              for _, row in ipairs(rows) do
+                assert(not row.unavailable and row.continuation.unavailable_science == "utility-science-pack")
+                for _, name in ipairs(row.continuation.prerequisites) do
+                  assert(name ~= "utility-science-pack")
+                end
+              end
+            """)
+
+    def test_material_caps_follow_native_effect_precision_and_exact_ceilings(self):
+        # Real 2.1 lab runs include exact saturation and either side of
+        # the 6.245% boundary. Authored percentages and recipe ceilings
+        # are independent settings with different native representations.
+        for ceiling, percent, change, useful in (
+            (28, 7, .07, 4), (28.01, 7, .07, 5), (14, 2, .02, 7), (25, 6.25, .0625, 4),
+            (25, 6.2449, .0624, 5), (25, 6.245, .0625, 4), (25, 6.2451, .0625, 4),
+            # These two settings fall on opposite sides of a half step
+            # after the published percent-to-ratio conversion. Scaling the
+            # original percentage by 100 changes both earned awards.
+            (2.54, 1.265, .0127, 2), (2.54, .495, .0049, 6),
+            (300, 100001, 1000, 1), (300, 1000000, 1000, 1),
+        ):
+            with self.subTest(ceiling=ceiling, percent=percent):
+                profile = {"schema": 1, "settings": {"mir-prototype-productivity-cap": ceiling}}
+                lua = self.stage("base", {
+                    "mir-settings-profile-import": json.dumps(profile),
+                    "ips-effect-per-level-research_material_tin": percent,
+                    "ips-effect-per-level-research_material_zinc": percent,
+                    "ips-max-level-research_material_zinc": 2,
+                })
+                for metal, limit in (("tin", useful), ("zinc", min(2, useful))):
+                    name = f"recipe-prod-research_material_{metal}-casting"
+                    tail = lua.globals().emitted[name + "-4"]
+                    self.assertEqual(str(limit), _plain(tail.localised_description)[-1])
+                    self.assertEqual(ceiling / 100, lua.globals().data.raw.recipe[f"angels-plate-{metal}"].maximum_productivity)
+                    lua.globals().name, lua.globals().limit, lua.globals().native_change = name, limit, change
+                    lua.execute(r'''
+                      local early, late = name .. "-1", name .. "-4"
+                      local native, stages, recipes = {}, {}, {}
+                      for _, id in ipairs({early, late}) do
+                        local row = assert(emitted[id])
+                        local effects = {}
+                        for index, effect in ipairs(row.effects) do
+                          assert(math.abs(effect.change - native_change) < 1e-12)
+                          effects[index] = {type=effect.type, recipe=effect.recipe, change=native_change}
+                          recipes[effect.recipe] = {maximum_productivity=data.raw.recipe[effect.recipe].maximum_productivity}
+                        end
+                        native[id] = {name=id, valid=true, enabled=true, hidden=false, level=row.level, effects=effects,
+                          max_level=id == early and 3 or 4294967295, prerequisites={[early]={}}}
+                        stages[id] = {name=id, prototype=native[id], enabled=true, level=id == early and 3 or 5,
+                          researched=id == early, valid=true, saved_progress=.125}
+                      end
+                      script, storage = {active_mods=mods}, {}
+                      local force = {index=1, technologies=stages, research_queue={}}
+                      game = {forces={force}}
+                      prototypes = {technology=native, recipe=recipes, get_history=function()
+                        return {created="more-infinite-research"}
+                      end}
+                      local function control()
+                        package.loaded["runtime.catalogue"], package.loaded["runtime.lifecycle"] = nil, nil
+                        return require("runtime.lifecycle")
+                      end
+                      local lifecycle = control()
+                      local limits = lifecycle.cap_limits(force)
+                      assert(limits[early] == limit and limits[late] == limit)
+                      lifecycle.on_init()
+                      assert(stages[late].enabled == (limit >= 5) and stages[late].saved_progress == .125)
+                      -- An adjacent, genuinely different native effect must not inherit the cap right.
+                      native[late].effects[1].change = native_change + .0001
+                      assert(control().cap_limits(force)[late] == nil)
+                    ''')
+
+    def test_zero_recipe_ceiling_holds_only_current_mir_work(self):
+        profile = {"schema": 1, "settings": {"mir-prototype-productivity-cap": 0}}
+        lua = self.stage("base", {"mir-settings-profile-import": json.dumps(profile)})
+        lua.execute(r'''
+          local id = "recipe-prod-research_material_copper_tungsten-4"
+          local recipe = "bob-copper-tungsten-alloy"
+          assert(data.raw.recipe[recipe].maximum_productivity == 0)
+          local row = assert(emitted[id])
+          local prototype = {name=id, valid=true, hidden=false, enabled=true, level=4, max_level=4294967295,
+            effects=row.effects}
+          local creator = "more-infinite-research"
+          script = {active_mods=mods}
+          local function control(cap)
+            prototypes = {technology={[id]=prototype}, recipe={[recipe]={maximum_productivity=cap}},
+              get_history=function(kind, name)
+                if name == id and creator == "unreadable" then error("creation history unavailable") end
+                if name == id then return {created=creator} end
+              end}
+            package.loaded["runtime.catalogue"], package.loaded["runtime.lifecycle"] = nil, nil
+            return require("runtime.lifecycle")
+          end
+          local function force(index, enabled)
+            local tech = {name=id, valid=true, enabled=enabled, prototype=prototype, level=6,
+              saved_progress=.125, visible_when_disabled=false}
+            return {index=index, technologies={[id]=tech}, research_queue={}}, tech
+          end
+          local player, paid = force(1, true)
+          local other, locked = force(2, false)
+          game, storage = {forces={player, other}}, {}
+          local original = prototype.effects[1].change
+          for _, opponent in ipairs({"foreign", "edited"}) do
+            creator = opponent == "foreign" and "other-mod" or "more-infinite-research"
+            prototype.effects[1].change = opponent == "edited" and original + .01 or original
+            control(0).on_init()
+            assert(paid.enabled and not locked.enabled and paid.saved_progress == .125)
+            assert(not storage.mir_caps or not storage.mir_caps.owned_disabled[1])
+          end
+          prototype.effects[1].change = original
+          local hold = control(0)
+          assert(hold.cap_limits(player)[id] == nil, "zero headroom cannot mean unlimited research")
+          hold.on_init()
+          local rights = storage.mir_caps.owned_disabled
+          assert(not paid.enabled and rights[1][id].disabled and not locked.enabled and not rights[2])
+          assert(paid.level == 6 and paid.saved_progress == .125)
+          for _, unavailable in ipairs({false, "unreadable"}) do
+            creator = unavailable or nil
+            control(3).on_configuration_changed({mod_changes={}})
+            assert(not paid.enabled and storage.mir_caps.owned_disabled[1][id].disabled)
+          end
+          creator = "more-infinite-research"
+          control(3).on_configuration_changed({mod_changes={}})
+          assert(paid.enabled and paid.level == 6 and paid.saved_progress == .125)
+          assert(not locked.enabled and locked.level == 6 and locked.saved_progress == .125)
+          for _, invalid in ipairs({false, "0", -1, 0/0, math.huge}) do
+            local lifecycle = control(invalid)
+            assert(not pcall(lifecycle.cap_limits, player), "invalid recipe cap gained spending authority")
+            assert(paid.enabled and paid.saved_progress == .125)
+          end
+          control(0).on_configuration_changed({mod_changes={}})
+          assert(not paid.enabled and storage.mir_caps.owned_disabled[1][id].disabled)
+          creator = "other-mod"
+          control(3).on_configuration_changed({mod_changes={}})
+          assert(not paid.enabled and paid.saved_progress == .125, "a foreign return inherited a cap right")
+
+          -- A force setter can immediately clear an active row. MIR must
+          -- park the investment before changing that flag, even if the
+          -- native queue setter does not move the progress automatically.
+          creator, storage = "more-infinite-research", {}
+          local active = {name=id, valid=true, prototype=prototype, level=6, saved_progress=0}
+          local next_up = {name="other", level=1, saved_progress=.21}
+          local later = {name="later", level=7, saved_progress=.31}
+          local queued, progress = {active, next_up, active, later, later}, .42
+          local enabled = true
+          setmetatable(active, {
+            __index=function(_, key) if key == "enabled" then return enabled end end,
+            __newindex=function(_, key, value)
+              assert(key == "enabled" and value == false)
+              if queued[1] == active then queued, progress = {}, 0 end
+              enabled = value
+            end,
+          })
+          local active_force = setmetatable({index=3, technologies={[id]=active, other=next_up, later=later}}, {
+            __index=function(_, key)
+              if key == "research_queue" then return queued end
+              if key == "current_research" then return queued[1] end
+              if key == "research_progress" then return progress end
+            end,
+            __newindex=function(_, key, value)
+              assert(key == "research_queue")
+              queued, progress = value, value[1] and value[1].saved_progress or 0
+            end,
+          })
+          game.forces = {active_force}
+          control(0).on_init()
+          assert(not enabled and active.saved_progress == .42 and active.level == 6)
+          assert(queued[1] == next_up and progress == .21 and queued[2] == later and queued[3] == later)
+          assert(#queued == 3 and later.saved_progress == .31)
+        ''')
+
+    def test_casting_description_uses_the_actual_recipe_limit_and_explicit_cap(self):
+        for case in ("base", "space_age"):
+            for cap, expected in ((0, 25), (7, 7), (40, 25)):
+                with self.subTest(case=case, cap=cap):
+                    options = {"mir-prototype-productivity-cap": "percent-50"}
+                    options.update({f"ips-max-level-research_material_{metal}": cap for metal in ("tin", "zinc")})
+                    lua = self.stage(case, options)
+                    for metal in ("tin", "zinc"):
+                        row = lua.globals().emitted[f"recipe-prod-research_material_{metal}-casting-4"]
+                        self.assertEqual(.5, lua.globals().data.raw.recipe[f"angels-plate-{metal}"].maximum_productivity)
+                        self.assertEqual("infinite", row.max_level)
+                        self.assertEqual(str(expected), _plain(row.localised_description)[-1])
+
+    def test_casting_description_omits_precision_dependent_limit(self):
+        for ceiling, maximum, expected in (
+            (8.001, 0, None), (8.006, 0, "5"), (8.001, 4, "4"),
+        ):
+            with self.subTest(ceiling=ceiling, maximum=maximum):
+                profile = {"schema": 1, "settings": {"mir-prototype-productivity-cap": ceiling}}
+                options = {"mir-settings-profile-import": json.dumps(profile)}
+                options.update({f"ips-max-level-research_material_{metal}": maximum for metal in ("tin", "zinc")})
+                lua = self.stage("base", options)
+                for metal in ("tin", "zinc"):
+                    tail = lua.globals().emitted[f"recipe-prod-research_material_{metal}-casting-4"]
+                    description = _plain(tail.localised_description)
+                    if expected is None:
+                        self.assertEqual(["technology-description.more-infinite-research.recipe_productivity"], description)
+                    else:
+                        self.assertEqual(expected, description[-1])
+
+    def test_infinite_casting_requires_exact_tail_custody_and_consumes_settings(self):
+        for case, narrow in (("base", False), ("space_age", False), ("space_age", True)):
+            cases = [(0, 43, 3), (2, 2, 3), (10, 10, 3), (44, 43, 3), (0, 8, .5)]
+            if narrow:
+                # Narrow BobTech has always used the final named recipe
+                # limits, including the player's larger prototype override.
+                cases.append((0, 72, 5))
+            for cap, limit, ceiling in cases:
+                with self.subTest(profile=case, limit=cap, narrow=narrow, ceiling=ceiling):
+                    options = {"ips-effect-per-level-research_material_tin": 7,
+                               "ips-max-level-research_material_tin": cap}
+                    if ceiling != 3:
+                        options["mir-prototype-productivity-cap"] = f"percent-{int(ceiling * 100)}"
+                    lua = self.stage(case, options, mods=self.narrow_bobtech_mods() if narrow else None)
+                    lua.globals().narrow = narrow
+                    for name in ("angels-plate-tin", "angels-plate-tin-2"):
+                        self.assertEqual(ceiling, lua.globals().data.raw.recipe[name].maximum_productivity or 3)
+                    lua.globals().expected_limit = limit
+                    lua.execute(r'''
+                      local early = narrow and "recipe-prod-research_material_tin-1"
+                        or "recipe-prod-research_material_tin-casting-1"
+                      local late = narrow and "recipe-prod-research_material_tin-bobtech-4"
+                        or "recipe-prod-research_material_tin-casting-4"
+                      local native, stages = {}, {}
+                      for _, id in ipairs({early, late}) do
+                        local row = assert(emitted[id])
+                        native[id] = {valid=true, name=id, enabled=true, hidden=false, level=row.level,
+                          max_level=id == late and 4294967295 or 3, effects=row.effects, prerequisites={[early]={}}}
+                        stages[id] = {valid=true, name=id, enabled=true, prototype=native[id],
+                          level=id == late and 4 or 3, researched=id == early}
+                      end
+                      script = {active_mods=mods}
+                      local force = {index=1, technologies=stages}
+                      local creator = "more-infinite-research"
+                      local recipes = {}
+                      for _, name in ipairs({"angels-plate-tin", "angels-plate-tin-2"}) do
+                        recipes[name] = {maximum_productivity=data.raw.recipe[name].maximum_productivity or 3}
+                      end
+                      prototypes = {technology=native, recipe=recipes, get_history=function(kind, name)
+                        return {created=name == late and creator or "more-infinite-research"}
+                      end}
+                      local function check(available)
+                        package.loaded["runtime.catalogue"], package.loaded["runtime.lifecycle"] = nil, nil
+                        local limits = require("runtime.lifecycle").cap_limits(force)
+                        assert(limits[early] == expected_limit)
+                        assert(limits[late] == (available and expected_limit or nil), "incorrect tail cap authority")
+                      end
+                      check(true)
+                      creator = "foreign"
+                      check(false)
+                      creator, native[late].max_level = "more-infinite-research", 5
+                      check(false)
+                      native[late].max_level, native[late].prerequisites = 4294967295, {}
+                      check(false)
+                      native[late].prerequisites, native[late].effects[1].change = {[early]={}}, .02
+                      check(false)
+                    ''')
 
     def test_runtime_catalogue_checks_final_tin_custody_before_admitting_cap_authority(self):
         lua = self.stage("base", {"ips-max-level-research_material_tin": 2})
@@ -1369,6 +2019,97 @@ class BobAngelF210PipelineTests(unittest.TestCase):
           native.effects[2] = {type="change-recipe-productivity",recipe="angels-plate-tin-2",change=0.03}
           assert(read(native, "more-infinite-research") == nil, "rebalanced final effect acquired cap authority")
         ''')
+
+    def test_casting_observation_failure_preserves_paid_work_and_existing_rights(self):
+        cases = (
+            ("tin", "early-history"), ("zinc", "early-prototype"),
+            ("tin", "late-history"), ("zinc", "late-prototype"),
+            ("tin", "missing-history"), ("zinc", "missing-prototypes"),
+            ("tin", "missing-recipes"), ("zinc", "recipe-lookup"),
+        )
+        for metal, fault in cases:
+            with self.subTest(metal=metal, fault=fault):
+                lua = self.stage("base")
+                lua.globals().metal, lua.globals().observation_fault = metal, fault
+                lua.execute(r'''
+                  local family = "research_material_" .. metal
+                  local early, late = "recipe-prod-" .. family .. "-casting-1", "recipe-prod-" .. family .. "-casting-4"
+                  local native = {}
+                  for _, id in ipairs({early, late}) do
+                    local row = assert(emitted[id])
+                    native[id] = {valid=true, name=id, hidden=false, enabled=true, level=row.level,
+                      max_level=id == late and 4294967295 or 3, effects=row.effects}
+                  end
+                  native[late].prerequisites = {[early]=native[early]}
+                  script = {active_mods=mods}
+                  local function control(ceiling, fault)
+                    local failed = fault and (fault:find("^early") and early or late)
+                    local technologies = setmetatable({}, {__index=function(_, name)
+                      if name == failed and fault:find("prototype$") then error("prototype read unavailable") end
+                      return native[name]
+                    end})
+                    local function history(kind, id)
+                      assert(kind == "technology" and native[id])
+                      if id == failed and fault:find("history$") then error("history read unavailable") end
+                      return {created="more-infinite-research"}
+                    end
+                    local recipes = {["angels-plate-" .. metal]={maximum_productivity=ceiling},
+                      ["angels-plate-" .. metal .. "-2"]={maximum_productivity=ceiling}}
+                    if fault == "recipe-lookup" then
+                      recipes = setmetatable({}, {__index=function() error("recipe read unavailable") end})
+                    end
+                    prototypes = {}
+                    if fault ~= "missing-recipes" then prototypes.recipe = recipes end
+                    if fault ~= "missing-prototypes" then prototypes.technology = technologies end
+                    if fault ~= "missing-history" then prototypes.get_history = history end
+                    package.loaded["runtime.catalogue"], package.loaded["runtime.lifecycle"] = nil, nil
+                    return require("runtime.lifecycle"), require("runtime.catalogue")
+                  end
+
+                  local parked = {name=late, level=5, enabled=true, prototype=native[late], saved_progress=.17}
+                  local parked_force = {index=1, technologies={[late]=parked}, research_queue={}}
+                  game, storage = {forces={parked_force}}, {}
+                  control(.08).on_init()
+                  local right = assert(storage.mir_caps.owned_disabled[1][late])
+                  assert(right.disabled and not parked.enabled and parked.saved_progress == .17)
+
+                  local paid = {name=late, level=5, enabled=true, prototype=native[late], saved_progress=0}
+                  local next_up = {name="unrelated", level=2, enabled=true, saved_progress=.21}
+                  local queue = {paid,next_up,paid}
+                  local player = setmetatable({index=2, technologies={[late]=paid, unrelated=next_up},
+                    current_research=paid, research_progress=.42}, {
+                    __index=function(_, key) if key == "research_queue" then return queue end end,
+                    __newindex=function(_, key) error("unobserved casting changed " .. key) end,
+                  })
+                  paid.force, parked.force = player, parked_force
+                  game.forces[2] = player
+                  local lifecycle, catalogue = control(3, observation_fault)
+                  lifecycle.on_configuration_changed({})
+                  lifecycle.on_research_started({research=parked})
+                  lifecycle.on_research_started({research=paid})
+                  local ledger = assert(storage.mir_caps, "unreadable casting erased the current cap ledger").owned_disabled
+                  assert(ledger[1][late] == right and not ledger[2])
+                  assert(not parked.enabled and parked.saved_progress == .17 and parked.level == 5)
+                  assert(paid.enabled and paid.saved_progress == 0 and paid.level == 5)
+                  assert(player.current_research == paid and player.research_progress == .42)
+                  assert(player.research_queue == queue and queue[2] == next_up and next_up.saved_progress == .21)
+                  assert(lifecycle.cap_limits(player)[late] == nil and not catalogue.casting_withheld(late))
+                  for _, row in ipairs(catalogue.declared()) do assert(row.id ~= late) end
+                  local retained
+                  for _, row in ipairs(catalogue.declared(true)) do
+                    if row.id == late then
+                      assert(not retained and row.authored_prototype_unobserved and row.legacy_history_excluded)
+                      retained = row
+                    end
+                  end
+                  assert(retained)
+
+                  lifecycle = control(3)
+                  assert(lifecycle.cap_limits(player)[late] == 150)
+                  lifecycle.on_configuration_changed({})
+                  assert(parked.enabled and parked.saved_progress == .17 and not storage.mir_caps)
+                  assert(paid.enabled and player.research_queue == queue and player.research_progress == .42)
+                ''')
 
     def test_captured_material_return_adverse_is_distinct_from_a_productive_route(self):
         # This contract asks only if an input can be reached in the existing
@@ -1471,12 +2212,13 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         observed = _plain(changed.globals().emitted)
         expected = deepcopy(ordinary)
         for metal in metals:
-            name = f"recipe-prod-research_material_{metal}-casting-1"
-            retained = observed[name]
-            self.assertTrue(retained["hidden"])
-            self.assertFalse(retained["enabled"])
-            self.assertIn("material_process_unavailable", str(retained["localised_description"]))
-            expected[name].update(hidden=True, enabled=False, localised_description=retained["localised_description"])
+            for level in (1, 4):
+                name = f"recipe-prod-research_material_{metal}-casting-{level}"
+                retained = observed[name]
+                self.assertTrue(retained["hidden"])
+                self.assertFalse(retained["enabled"])
+                self.assertIn("material_process_unavailable", str(retained["localised_description"]))
+                expected[name].update(hidden=True, enabled=False, localised_description=retained["localised_description"])
         self.assertEqual(expected, observed)
 
     def test_space_age_alt_origin_and_late_overrides_do_not_invalidate_the_casting_bound(self):
@@ -1508,7 +2250,7 @@ class BobAngelF210PipelineTests(unittest.TestCase):
         source = self.context["cases"]["base"]["raw"]
         baseline = _plain(self.stage("base").globals().emitted)
         self.assertTrue(early_id in baseline, "the adverse cases must exercise an otherwise admitted stage")
-        unchanged = {name: row for name, row in baseline.items() if name != early_id}
+        unchanged = {name: row for name, row in baseline.items() if name not in (early_id, late_id)}
 
         def effect_owner(raw, identity):
             raw["technology"][identity] = {
@@ -1544,13 +2286,13 @@ class BobAngelF210PipelineTests(unittest.TestCase):
                             "hidden named owner", "missing named unlock"):
                     self.assert_only_retained(lua, baseline, "tin")
                     continue
-                self.assertEqual(unchanged, _plain(lua.globals().emitted))
+                self.assert_inert_pair(lua, unchanged, "tin")
                 if early_id in raw["technology"]:
                     self.assertEqual(raw["technology"][early_id], self._rows(lua)[early_id])
         raw = deepcopy(source)
         cases["missing first source"](raw)
         off = self.stage("base", {f"ips-enable-{family}": False}, raw=raw)
-        self.assertEqual(unchanged, _plain(off.globals().emitted))
+        self.assert_inert_pair(off, unchanged, "tin")
         self.assertNotIn(family, [entry["family"] for entry in self._material_availability(off)])
 
     def test_base_copper_tungsten_projects_each_setting_without_changing_unrelated_research(self):

@@ -204,7 +204,10 @@ class LegacyCapsLifecycleTests(unittest.TestCase):
             end
             package.loaded["research.catalogue"] = nil
             package.loaded["runtime.catalogue"] = nil
-            local streams = {}
+            package.loaded["research.settings"] = nil
+            -- Include the selected profile's real defaults for runtime-only
+            -- rows. The historical controls below retain their explicit inputs.
+            local streams = require("research.settings").resolve({}).streams
             for _, row in ipairs(require("research.catalogue").declared()) do
               local value = {enabled = options.enabled ~= false, max_level = options.limit or 0}
               if row.productivity_ceiling ~= nil then
@@ -1649,8 +1652,13 @@ class LegacyCapsLifecycleTests(unittest.TestCase):
           lifecycle.on_technology_effects_reset({force=f})
           assert(not item.enabled and saved.owned_disabled[1][name].disabled)
 
-          item.prototype.enabled = true
+          item.prototype = {name=name, enabled=true, valid=true, hidden=false, level=1, max_level=3,
+            effects={{type="change-recipe-productivity",recipe="bob-bronze-alloy",change=.02}}}
           boot({[1]=f},old,saved,{active_mods=selected})
+          prototypes.get_history = function(kind, id)
+            assert(kind == "technology" and id == name)
+            return {created="more-infinite-research"}
+          end
           lifecycle.on_configuration_changed()
           assert(item.enabled and not item.visible_when_disabled and item.level==3 and item.saved_progress==.27)
           assert(storage.mir_caps.legacy_caps_checked and next(storage.mir_caps.owned_disabled)==nil)

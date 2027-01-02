@@ -138,7 +138,17 @@ class SettingsProfileTests(unittest.TestCase):
                 return
             key = expression[1]
             self.assertIsInstance(key, str)
-            self.assertNotEqual(key, "?", "Review alternative-localization semantics if used here")
+            if key == "?":
+                # Only the reviewed Platinum fallback may refer to a missing
+                # provider string. Continue below to check its MIR fallback
+                # against every supported locale.
+                self.assertTrue(setting.endswith("-research_material_platinum"), setting)
+                self.assertEqual(3, len(expression))
+                self.assertEqual("", expression[2][1])
+                self.assertEqual("item-name.bob-platinum-plate", expression[2][4][1])
+                self.assertEqual(1, len(expression[3]))
+                self.assertEqual("technology-name.more-infinite-research.research_material_platinum",
+                                 expression[3][1])
             if key.startswith(prefixes):
                 required.setdefault(key, []).append((setting, len(expression) - 1))
             for index, child in expression.items():

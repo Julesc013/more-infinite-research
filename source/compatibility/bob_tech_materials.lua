@@ -1,5 +1,5 @@
--- Exact F210 BobTech material constructor.  It validates only five named
--- published rows and their direct owner bindings before returning fresh MIR
+-- Exact F210 BobTech material constructor.  It validates three named
+-- stage pairs and their direct owner bindings before returning fresh MIR
 -- technologies.  It neither discovers alternative routes nor inspects a
 -- foreign technology graph.
 local stages = require("research.material_stages")
@@ -48,7 +48,7 @@ end
 
 -- One exact route check serves both selectors. The published BobTech
 -- caller keeps its strict failure policy and the combined caller may decline.
-function M.route_problem(raw, definition)
+function M.route_problem(raw, definition, early_only)
   if type(raw) ~= "table" or type(raw.item) ~= "table" or type(raw.recipe) ~= "table"
       or type(raw.technology) ~= "table" then
     return "named F210 BobTech raw prototypes are unavailable"
@@ -70,7 +70,7 @@ function M.route_problem(raw, definition)
     end
   end
   for _, stage in ipairs({definition.early, definition.continuation}) do
-    if stage then
+    if stage and (not early_only or stage == definition.early) then
       for _, prerequisite in ipairs(stage.prerequisites) do
         if prerequisite ~= definition.early.id and raw.technology[prerequisite] == nil then
           return stage.id .. " has missing prerequisite " .. prerequisite
@@ -107,11 +107,25 @@ function M.technologies(values, raw, active_mods)
   for index, definition in ipairs(DEFINITIONS) do
     local stream = streams[index]
     output[#output + 1] = stages.technology(definition, definition.early, stream, fail)
-    if definition.continuation then
-      output[#output + 1] = stages.technology(definition, definition.continuation, stream, fail)
-    end
+    output[#output + 1] = stages.technology(definition, definition.continuation, stream, fail)
   end
   return output
+end
+
+-- SIF can retire the white pack entirely. Enforce this unlock only when
+-- the shared science policy kept the gate in the final research contract.
+function M.check_science(materials, raw)
+  local name = "space-science-pack"
+  local unlock, recipe = raw.technology[name], raw.recipe[name]
+  if unlock.enabled ~= false and not unlock.hidden and not (recipe and recipe.hidden) then return end
+  for _, row in ipairs(materials) do
+    for _, prerequisite in ipairs(row.prerequisites) do
+      if prerequisite == name then
+        stages.withhold_science(row, name)
+        break
+      end
+    end
+  end
 end
 
 return M

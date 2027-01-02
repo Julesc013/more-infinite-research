@@ -143,6 +143,7 @@ class AngelF210PipelineTests(unittest.TestCase):
         lua.globals().player_root = SOURCE_ROOT.as_posix()
         lua.globals().captured_raw = _lua_value(lua, raw)
         lua.globals().active_mods = _lua_value(lua, context["selection"])
+        before_recipes = _plain(lua.globals().captured_raw.recipe)
         ok, error, writes = lua.execute(r'''
           package.path = player_root .. "/?.lua;" .. player_root .. "/?/init.lua"
           package.cpath = ""
@@ -173,7 +174,9 @@ class AngelF210PipelineTests(unittest.TestCase):
         ''')
         self.assertFalse(ok)
         self.assertIn(expected, error)
+        self.assertNotIn("unreported foreign value", error)
         self.assertEqual(0, writes)
+        self.assertEqual(before_recipes, _plain(lua.globals().captured_raw.recipe))
 
     def test_context_is_bounded_upstream_only_and_binds_exact_r04_inputs(self):
         self.assertLessEqual(CONTEXT_PATH.stat().st_size, MAX_CONTEXT_BYTES)
@@ -297,6 +300,28 @@ class AngelF210PipelineTests(unittest.TestCase):
             _technology_contract(steel),
         )
 
+    def test_space_age_steel_accepts_explicit_true_with_default_and_configured_prices(self):
+        native = "steel-plate-productivity"
+        for price in (None, 1895):
+            for enabled in (None, True):
+                with self.subTest(price=price, enabled=enabled):
+                    raw = deepcopy(self.context["cases"]["space_age"]["raw"])
+                    want = deepcopy(raw["technology"][native])
+                    if enabled is None:
+                        want.pop("enabled", None)
+                    else:
+                        want["enabled"] = enabled
+                    raw["technology"][native] = deepcopy(want)
+                    startup = {} if price is None else {"ips-cost-base-research_steel": price}
+                    actual = self._actual_rows(self.stage("space_age", startup, raw_override=raw), "space_age")[native]
+                    want["effects"] += [
+                        {"type": "change-recipe-productivity", "recipe": recipe, "change": .1}
+                        for recipe in ("angels-plate-steel", "angels-plate-steel-2")
+                    ]
+                    if price is not None:
+                        want["unit"]["count_formula"] = "1895*2^(L-1)"
+                    self.assertEqual(actual, want)
+
     def test_space_age_native_steel_nondefault_tuple_preserves_unowned_fields(self):
         raw = deepcopy(self.context["cases"]["space_age"]["raw"])
         steel_input = raw["technology"]["steel-plate-productivity"]
@@ -386,7 +411,8 @@ class AngelF210PipelineTests(unittest.TestCase):
 
     def test_named_route_or_native_owner_drift_refuses_before_technology_publication(self):
         for case, mutate, expected in (
-            ("base", lambda raw: raw["recipe"].pop("angels-plate-aluminium"), "angels-plate-aluminium changed"),
+            ("base", lambda raw: raw["recipe"].pop("angels-plate-aluminium"),
+             "profile=base recipe=angels-plate-aluminium: recipe missing"),
             ("space_age", lambda raw: raw["technology"]["steel-plate-productivity"]["unit"].update({"count_formula": "wrong"}),
              "steel-plate-productivity changed"),
         ):
@@ -394,6 +420,88 @@ class AngelF210PipelineTests(unittest.TestCase):
                 raw = deepcopy(self.context["cases"][case]["raw"])
                 mutate(raw)
                 self._assert_prepublication_refusal(case, raw, expected)
+
+    def test_lubricant_permission_explicit_false_preserves_the_published_pipeline(self):
+        fish = "angels-liquid-fish-oil-refining"
+        mineral = "angels-mineral-oil-lubricant"
+        for case in ("base", "space_age"):
+            baseline = self.context["cases"][case]["raw"]
+            original = self.stage(case)
+            for routes in ((fish,), (mineral,), (fish, mineral)):
+                with self.subTest(case=case, routes=routes):
+                    raw = deepcopy(baseline)
+                    for name in routes:
+                        self.assertNotIn("allow_productivity", raw["recipe"][name])
+                        raw["recipe"][name]["allow_productivity"] = False
+                    actual = self.stage(case, raw_override=raw)
+                    self.assertEqual(self._actual_rows(original, case), self._actual_rows(actual, case))
+                    self.assertEqual(_plain(original.globals().emitted), _plain(actual.globals().emitted))
+                    for name in routes:
+                        self.assertIs(actual.globals().captured_raw["recipe"][name]["allow_productivity"], False)
+
+    def test_lubricant_routes_identify_the_first_failed_recipe_field(self):
+        routes = {"angels-liquid-fish-oil-refining": 60, "angels-mineral-oil-lubricant": 50}
+        for case, profile in (("base", "base"), ("space_age", "space-age")):
+            for name, amount in routes.items():
+                missing_product = f"results do not include fluid lubricant (amount {amount})"
+                for field, value, expectation in (
+                    ("recipe", None, "recipe missing"),
+                    ("recipe", "unreported foreign value", "recipe expected table, observed string"),
+                    ("enabled", True, "enabled expected false, observed true"),
+                    ("enabled", None, "enabled expected false, observed unset"),
+                    ("enabled", "unreported foreign value", "enabled expected false, observed string"),
+                    ("allow_productivity", True, "allow_productivity expected false, observed true"),
+                    ("allow_productivity", "false", "allow_productivity expected false, observed string"),
+                    ("allow_productivity", 0, "allow_productivity expected false, observed number"),
+                    ("results", None, "results missing"),
+                    ("results", [], "results missing"),
+                    ("results", "unreported foreign value", "results expected table, observed string"),
+                    ("results", [False], "results entry 1 expected table, observed boolean"),
+                    ("amount", amount + 1, missing_product),
+                    ("amount_with_false_permission", amount + 1, missing_product),
+                    ("type", "item", missing_product),
+                ):
+                    with self.subTest(case=case, recipe=name, field=field, value=value):
+                        raw = deepcopy(self.context["cases"][case]["raw"])
+                        recipe = raw["recipe"][name]
+                        if field == "recipe":
+                            raw["recipe"][name] = value
+                        elif field in ("amount", "amount_with_false_permission", "type"):
+                            product = next(row for row in recipe["results"] if row["name"] == "lubricant")
+                            if field == "amount_with_false_permission":
+                                recipe["allow_productivity"] = False
+                                product["amount"] = value
+                            else:
+                                product[field] = value
+                        else:
+                            recipe[field] = value
+                        prefix = f"MIR F210 Angel preflight: profile={profile} recipe={name}: "
+                        self._assert_prepublication_refusal(case, raw, prefix + expectation)
+
+    def test_lubricant_route_diagnostic_keeps_published_effects_and_preflight_scope(self):
+        routes = ("angels-liquid-fish-oil-refining", "angels-mineral-oil-lubricant")
+        for case in ("base", "space_age"):
+            baseline = self.context["cases"][case]["raw"]
+            expected = deepcopy(self._expected_rows(case)["recipe-prod-research_lubricant_productivity-1"]["effects"])
+            for name in routes:
+                # These are independent limits of named tuple preflight.
+                # An authored effect is not evidence of a usable native reward.
+                for change in (None, "hidden", "independent_probability", "shared_probability", "ignored_by_productivity"):
+                    with self.subTest(case=case, recipe=name, change=change):
+                        raw = deepcopy(baseline)
+                        recipe = raw["recipe"][name]
+                        product = next(row for row in recipe["results"] if row["name"] == "lubricant")
+                        if change == "hidden":
+                            recipe[change] = True
+                        elif change == "independent_probability":
+                            product[change] = 0
+                        elif change == "shared_probability":
+                            product[change] = {"min": 0, "max": 0}
+                        elif change == "ignored_by_productivity":
+                            product[change] = product["amount"]
+                        lua = self.stage(case, raw_override=raw)
+                        row = self._actual_rows(lua, case)["recipe-prod-research_lubricant_productivity-1"]
+                        self.assertEqual(expected, row["effects"])
 
     def test_inactive_selection_is_lazy_and_does_not_need_angel_routes(self):
         raw = deepcopy(self.context["cases"]["base"]["raw"])

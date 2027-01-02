@@ -944,7 +944,8 @@ add(
   nil)
 add(
   "research_material_platinum",
-  {"", {"description.productivity-bonus"}, ": ", {"item-name.bob-platinum-plate"}},
+  {"?", {"", {"description.productivity-bonus"}, ": ", {"item-name.bob-platinum-plate"}},
+    {"technology-name.more-infinite-research.research_material_platinum"}},
   "b-100-material-platinum-stream-research_material_platinum-",
   {research_time = 30, growth_factor = 2, base_cost = 200, linear_increment = 0, enabled = true, max_level = 0, effect_percent = 2},
   "hidden",

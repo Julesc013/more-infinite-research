@@ -15,6 +15,23 @@ def expected_worker_speed_setting_order(captured):
     return {**captured, "order": "b-050-worker-robot-speed-base-worker-robots-speed-4"}
 
 
+def expected_setting_presentation(row):
+    """Allow only the named display changes over the published descriptors."""
+    name = row["name"]
+    if name == "mir-max-level-worker-robots-speed":
+        return expected_worker_speed_setting_order(row)
+    if not name.endswith("-research_material_platinum"):
+        return row
+    old = ["", ["description.productivity-bonus"], ": ", ["item-name.bob-platinum-plate"]]
+    translated = ["?", old, ["technology-name.more-infinite-research.research_material_platinum"]]
+    expected = dict(row)
+    for field in ("localised_name", "localised_description"):
+        if row[field][1:] != [old]:
+            raise AssertionError(f"unexpected published platinum argument: {name}/{field}")
+        expected[field] = [row[field][0], translated]
+    return expected
+
+
 def expected_base_presentation_rows(captured_rows):
     """Keep captured rows intact and apply only the reviewed LocalisedStrings."""
     expected = dict(captured_rows)

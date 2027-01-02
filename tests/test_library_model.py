@@ -248,7 +248,11 @@ class LibraryModelTests(unittest.TestCase):
             "py-alienlife-hightech-f200-2077", "armor-bobwarfare-f200-2077",
             "atan-base-f200-2077", "atan-space-age-f200-2077",
         ]
-        for name in profiles:
+        with_boards = {
+            "bob-angel-full-space-age-f200-2077", "bob-angel-full-base-f210-2123",
+            "bob-angel-full-space-age-f210-2123",
+        }
+        for name in profiles + sorted(with_boards):
             with self.subTest(profile=name):
                 profile = json.loads((ROOT / f"tests/profiles/{name}.json").read_text())
                 lua = LuaRuntime(unpack_returned_tuples=True)
@@ -257,6 +261,7 @@ class LibraryModelTests(unittest.TestCase):
                 target = lua.table_from(editions[target_id])
                 target["id"] = target_id
                 lua.globals().selected_target = target
+                lua.globals().expect_board_omissions = name in with_boards
                 lua.globals().selected_mods = lua.table_from({
                     mod["name"]: mod["version"] for mod in profile["mods"] if mod["enabled"]
                 })
@@ -264,6 +269,11 @@ class LibraryModelTests(unittest.TestCase):
                   package.path = player_root .. "/?.lua;" .. player_root .. "/?/init.lua"
                   package.loaded["platform.target"] = selected_target
                   script, mods = {active_mods=selected_mods}, selected_mods
+                  settings = {startup={}}
+                  for _, setting in ipairs(require("research.settings").prototypes()) do
+                    settings.startup[setting.name] = {value=setting.default_value}
+                  end
+                  prototypes = {technology={}, recipe={}, get_history=function() return nil end}
                   local modern = require("compatibility.modern_catalogue")
                   local select, selections = modern.select, 0
                   modern.select = function(...)
@@ -271,7 +281,13 @@ class LibraryModelTests(unittest.TestCase):
                     return select(...)
                   end
                   local catalogue = require("runtime.catalogue")
+                  local available = require("presentation.availability")
                   local parse_selections = selections
+                  if expect_board_omissions then
+                    require("compatibility.bob_electronics_productivity").definitions = function()
+                      error("Availability reconstructed board declarations after control parse")
+                    end
+                  end
                   -- Factorio refuses even cached require calls in callbacks.
                   require = function(name) error("late runtime import: " .. name) end
                   local first, second = catalogue.declared(), catalogue.declared()
@@ -285,6 +301,25 @@ class LibraryModelTests(unittest.TestCase):
                     and third[1].id == second[1].id
                     and third[1].settings[1] == "ips-enable-research_gears")
                   assert(package.loaded["research.generator"] == nil)
+                  local omissions = catalogue.electronics_availability()
+                  assert(#omissions == (expect_board_omissions and 4 or 0))
+                  if expect_board_omissions then
+                    local rows = available.rows(mods, selected_target, nil, "wooden board", {}, nil, omissions)
+                    assert(#rows == 1 and rows[1].status == "withheld")
+                    local family = "research_bob_wooden_board"
+                    assert(rows[1].family == family)
+                    local title = available.localised_name(family, omissions)
+                    assert(title[2][1] == "description.productivity-bonus" and title[4][1] == "item-name.bob-wooden-board")
+                    local searched = available.filter(rows, "Holzplatine", function(id)
+                      return available.localised_name(id, omissions)[4][1] == "item-name.bob-wooden-board"
+                    end)
+                    assert(#searched == 1 and searched[1].family == family)
+                    local effective = {[family]={enabled=false}}
+                    assert(#available.rows(mods, selected_target, nil, "wooden board", effective, nil, omissions) == 0)
+                    title[4][1] = "foreign"
+                    local fresh = catalogue.electronics_availability()
+                    assert(available.localised_name(family, fresh)[4][1] == "item-name.bob-wooden-board")
+                  end
                 ''')
 
     def setUp(self):
@@ -320,22 +355,20 @@ class LibraryModelTests(unittest.TestCase):
         ''')
 
 
-    def test_terminal_material_limit_is_distinct_from_a_player_cap_or_split_stage(self):
+    def test_split_material_stage_keeps_native_maximum_and_effective_cap_separate(self):
         self.lua.execute("""
           local id = "recipe-prod-research_material_tin-1"
           local native = technology(id, {max_level=3})
           local force = {technologies={[id]=native},research_queue={}}
-          local stage = {id=id, family="research_material_tin", terminal_material_level=3}
+          local stage = {id=id, family="research_material_tin"}
           local function observed(limit)
             local ctx = {cap_provider=function() return {[id]=limit} end}
             local rows = model.rows(force, {stage}, {family="mir"}, {}, ctx)
-            assert(#rows == 1 and rows[1].cap == limit)
-            return rows[1].cap_is_native_maximum
+            assert(#rows == 1 and rows[1].cap == limit and rows[1].max_level == 3)
           end
-          assert(observed(3), "do not attribute the authored maximum to the startup cap")
-          assert(not observed(2), "a lower player cap remains labelled")
-          stage.terminal_material_level = nil
-          assert(not observed(3), "a continuation must retain the family cap explanation")
+          observed(2)
+          observed(3)
+          observed(150)
         """)
 
     def test_catalogue_is_complete_base_metadata_and_detached(self):

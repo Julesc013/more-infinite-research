@@ -15,6 +15,7 @@ local library_layout = require("presentation.library_layout")
 local library_effects = require("presentation.library_effects")
 local library_localization = require("presentation.library_localization")
 local availability = require("presentation.availability")
+local electronics_availability = catalogue.electronics_availability()
 local target = require("platform.target")
 local progress_reader = (target.id == "f200" or target.id == "f210")
   and require("runtime.native_continuation_history").observe_progress
@@ -965,7 +966,7 @@ local function request_translation(player, key, family)
   local subjects, limited = 0, false
   local ok, request_id = pcall(function()
     if family == AVAILABILITY_TRANSLATION_FAMILY then
-      return player.request_translation(availability.localised_name(key))
+      return player.request_translation(availability.localised_name(key, electronics_availability))
     end
     local setting_name = type(key) == "string" and key:match("^" .. SETTING_TRANSLATION_PREFIX .. "(.+)$") or nil
     if setting_name then
@@ -1338,7 +1339,6 @@ local function detail_inputs(player, row, detail, panes, recipes)
     title = caption(row, player, technology), native_name = technology.localised_name,
     status = row.status, current = row.current, queued_count = row.queued_count, queue_index = row.queue_index,
     level = row.current_level, cap = row.cap, cap_state = row.cap_state, cap_setting = row.cap_setting,
-    cap_is_native_maximum = row.cap_is_native_maximum,
     effects = detail.effects, effects_complete = detail.effects_complete, cost = detail.cost,
     prerequisites = detail.prerequisites, prerequisites_complete = detail.prerequisites_complete,
     recipe_benefits = detail.recipe_benefits,
@@ -1518,9 +1518,16 @@ local function detail_lines(parent, row, detail, player, recipe_rows, unavailabl
   end
   if row.cap and row.cap > 0 then
     add(parent, {type = "label", name = PREFIX .. "detail_level", caption = {"mir-browser.level-cap", row.current_level or 1, row.cap}})
-    if not row.cap_is_native_maximum then
-      add(parent, {type = "label", name = PREFIX .. "detail_cap", caption = {"mir-browser.cap-finite", row.cap, tostring(row.cap_setting or "?")}})
+    local streams = type(effective_configuration) == "table" and effective_configuration.streams
+    local configured = streams and streams[row.family] and streams[row.family].max_level
+    local caption = {"mir-browser.cap-finite", row.cap, tostring(row.cap_setting or "?")}
+    if type(configured) == "number" and configured ~= row.cap then
+      -- The level line already shows the useful limit. A lower recipe
+      -- ceiling must never be presented as the player's chosen setting.
+      caption = {"", {"mir-browser.setting-max-level"}, " (", tostring(row.cap_setting or "?"), "): ",
+        configured == 0 and {"mir-browser.setting-unlimited"} or tostring(configured)}
     end
+    add(parent, {type = "label", name = PREFIX .. "detail_cap", caption = caption})
   else
     local level = add(parent, {type = "label", name = PREFIX .. "detail_level", caption = {"mir-browser.level", row.current_level or 1}})
     if row.cap_state == "unlimited" then
@@ -1681,6 +1688,40 @@ local function update_list_items(list, items, selected_index)
   return changed or selection_changed
 end
 
+local function selection_force_index(player)
+  local force = player.force
+  if valid(force) then return whole_option(force.index, 1, 4294967295) end
+end
+
+-- Keep the identities beside the actual GUI items so a saved or joined view
+-- can resolve a native selected_index without assuming live rows match it.
+-- Store only plain IDs from the bounded list and avoid rewriting unchanged tags.
+local function bind_rendered_rows(list, player, ids)
+  local force_index = selection_force_index(player)
+  local tags = list.tags or {}
+  local previous = tags.mir_rendered_rows
+  if type(previous) == "table" and tags.mir_rendered_force == force_index and #previous == #ids then
+    local matches = true
+    for index, id in ipairs(ids) do
+      if previous[index] ~= id then matches = false; break end
+    end
+    if matches then return end
+  end
+  tags.mir_rendered_force, tags.mir_rendered_rows = force_index, ids
+  list.tags = tags
+end
+
+local function rendered_selection(player, list)
+  if list.type ~= "list-box" then return nil end
+  local index = whole_option(list.selected_index, 1, MAX_PAGE)
+  local force_index = selection_force_index(player)
+  if not index or not force_index then return nil end
+  local tags = list.tags
+  if type(tags) ~= "table" or tags.mir_rendered_force ~= force_index
+      or type(tags.mir_rendered_rows) ~= "table" then return nil end
+  return technology_id(tags.mir_rendered_rows[index])
+end
+
 local function update_research_content(content, player, view, context, translations, localized_search_pending, observed)
   if not valid(content) then return end
   -- Availability is a different projection in the same body. Clear it only
@@ -1698,9 +1739,10 @@ local function update_research_content(content, player, view, context, translati
     rows, unavailable = rows_for(player, view, context, translations)
   end
   local stages = stage_annotations()
-  local item_labels = {}
+  local item_labels, item_ids = {}, {}
   for index, row in ipairs(rows) do
     local technology = known_technology(player, row.id)
+    item_ids[index] = row.id
     local text = list_caption(row, caption(row, player, technology), stages[row.id])
     item_labels[index] = technology
       and {"", "[img=technology/" .. row.id .. "] ", text} or text
@@ -1778,6 +1820,7 @@ local function update_research_content(content, player, view, context, translati
     results = add(list_pane, {type = "list-box", name = PREFIX .. "results", items = item_labels, selected_index = selected_index})
   end
   local changed = not created and update_list_items(results, item_labels, selected_index)
+  bind_rendered_rows(results, player, item_ids)
   if results.style then results.style.width, results.style.height = panes.list_width, math.max(76, panes.list_height - header_height) end
   -- A selected technology's row can move while the Library is closed.
   -- Older views can still restore their saved numeric positions.
@@ -1876,10 +1919,10 @@ local function setting_catalogue()
   for _, declaration in ipairs(authored_declarations()) do
     controlled_families[declaration.family] = true
     local cap = declaration.cap_setting
-    if cap then
-      -- A shared cap can span several finite stages. Do not pick a stage
-      -- by catalogue order or guess a numbered successor from a setting ID.
-      if by_cap[cap] == nil then by_cap[cap] = declaration else by_cap[cap] = false end
+    if cap and not private_credit_id(declaration.id) then
+      local stages = by_cap[cap] or {}
+      stages[#stages + 1] = declaration
+      by_cap[cap] = stages
     end
   end
   local groups, ordered = {}, {}
@@ -1911,14 +1954,16 @@ local function setting_catalogue()
     local field_caption = stream and SETTING_FIELD_CAPTIONS[spec.key]
     if stream and spec.key == "enabled" then group.enabled = effective[name] end
     if stream and spec.key == "max_level" and progress_reader and not group.externally_supplied then
-      local row = by_cap[name]
-      -- Withheld owners are excluded by the runtime catalogue. An adoption
-      -- record is for extra recipes, not a receipt for a price override.
-      if row and (row.ownership_kind ~= "nativeowner" or
-          (stream.native_owner and row.id == row.native_owner_identity)) then
-        group.research_id = row.id
-        group.native_cost = row.ownership_kind == "nativeowner"
+      local stages = {}
+      for _, row in ipairs(by_cap[name] or {}) do
+        -- Withheld owners are excluded by the runtime catalogue. An adoption
+        -- record is for extra recipes, not a receipt for a price override.
+        if row.ownership_kind ~= "nativeowner"
+            or (stream.native_owner and row.id == row.native_owner_identity) then
+          stages[#stages + 1] = row
+        end
       end
+      if #stages > 0 then group.research_stages = stages end
     end
     if stream and spec.key == "effect_percent" then
       -- Preserve the authored percentage/count distinction. Continuations
@@ -1994,9 +2039,7 @@ local function render_setting_detail(player, detail, selected, width)
   if progress_reader and selected and selected.scope == "research" and not selected.externally_supplied then
     local force = player.force
     force_name = force and (force.name or tostring(force.index)) or "?"
-    if selected.research_id and not private_credit_id(selected.research_id) then
-      observation = library_model.setting_research(force, selected.research_id, discovery_context(force), progress_reader)
-    end
+    observation = library_model.setting_research(force, selected.research_stages, discovery_context(force), progress_reader)
   end
   library_settings_detail.render({
     parent = detail, selected = selected, detail_width = width,
@@ -2134,14 +2177,14 @@ end
 local function update_queue_content(content, player, view)
   if not valid(content) then return end
   local observed = queue_entries(player.force)
-  local ids, items = observed or {}, {}
+  local ids, items, selectable = observed or {}, {}, {}
   local context = #ids > 0 and discovery_context(player.force) or nil
   for index, id in ipairs(ids) do
     local technology = known_technology(player, id)
-    local name
-    if context and not library_model.technology_visible(technology, id, context) then
-      name = {"mir-browser.undiscovered-research"}
-    else name = technology and technology.localised_name or id end
+    local discoverable = not context or library_model.technology_visible(technology, id, context)
+    local name = discoverable and (technology and technology.localised_name or id)
+      or {"mir-browser.undiscovered-research"}
+    selectable[index] = technology ~= nil and discoverable and id or false
     items[index] = {"", tostring(index) .. ". ", name}
   end
   local selected_index = 0
@@ -2157,6 +2200,7 @@ local function update_queue_content(content, player, view)
   else
     update_list_items(list, items, selected_index)
   end
+  bind_rendered_rows(list, player, selectable)
   local unavailable = content[PREFIX .. "queue_unavailable"]
   if not valid(unavailable) then
     unavailable = add(content, {type = "label", name = PREFIX .. "queue_unavailable",
@@ -2178,7 +2222,8 @@ local function update_availability_content(content, player, view, context)
   if not valid(content) then return end
   local active_mods = script and script.active_mods or {}
   local effective_streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
-  local rows = availability.rows(active_mods, target, player.force, nil, effective_streams, catalogue.casting_withheld)
+  local rows = availability.rows(active_mods, target, player.force, nil, effective_streams,
+    catalogue.casting_withheld, electronics_availability)
   local query = library_model.normalize(model_view(view), context).search
   local translations
   if query ~= "" and #rows > 0 then
@@ -2199,7 +2244,7 @@ local function update_availability_content(content, player, view, context)
   for index, row in ipairs(rows) do
     labels[index] = {type = "label", name = PREFIX .. "availability_" .. index,
       caption = {"mir-browser.availability-entry",
-        availability.localised_name(row.family),
+        availability.localised_name(row.family, electronics_availability),
         {"mir-browser.availability-" .. row.reason}}}
   end
   if #labels == 0 and not search_pending then
@@ -2248,7 +2293,8 @@ local function report_options(player, view)
   if view.report_omissions then
     local active_mods = script and script.active_mods or mods or {}
     local streams = type(effective_configuration) == "table" and effective_configuration.streams or nil
-    rows = availability.rows(active_mods, target, player.force, nil, streams, catalogue.casting_withheld)
+    rows = availability.rows(active_mods, target, player.force, nil, streams,
+      catalogue.casting_withheld, electronics_availability)
   end
   return {report_settings = view.report_settings, report_omissions = view.report_omissions, availability_rows = rows}
 end
@@ -2863,14 +2909,15 @@ function M.on_gui_selection_state_changed(event)
     if not owns_element(player, element, {
       PREFIX .. "results", PREFIX .. "list_pane", PREFIX .. "research_content", PREFIX .. "research_page", PREFIX .. "tabs", ROOT
     }) then return end
+    local id = rendered_selection(player, element)
+    if not id or not known_technology(player, id) then return end
     local view = view_for(player.index)
     local context = research_context(player.force)
     local labels = translated_labels(translation_caches[player.index])
     local rows, unavailable = rows_for(player, view, context, labels)
-    local index = element.selected_index
-    local row = type(index) == "number" and rows[index] or nil
-    if row then
-      view.selected = row.id
+    local index = row_index(rows, id)
+    if index then
+      view.selected = id
       view.scroll, view.scroll_to_selection = index, true
       -- The detail render can reuse this observation within the same event.
       render(player, view, context, nil, {family = view.family, labels = labels, rows = rows, unavailable = unavailable})
@@ -2912,9 +2959,16 @@ function M.on_gui_selection_state_changed(event)
     if not owns_element(player, element, {
       PREFIX .. "queue_list", PREFIX .. "queue_content", PREFIX .. "tabs", ROOT
     }) then return end
+    local id = rendered_selection(player, element)
+    local technology = id and known_technology(player, id)
+    if not technology then return end
+    if DISCOVERY_TREE and not library_model.technology_visible(technology, id, discovery_context(player.force)) then return end
     local ids = queue_entries(player.force)
-    local id = ids and ids[element.selected_index]
-    if id == nil or known_technology(player, id) == nil then return end
+    local present = false
+    for _, queued in ipairs(ids or {}) do
+      if queued == id then present = true; break end
+    end
+    if not present then return end
     local view = view_for(player.index)
     view.selected, view.tab, view.page, view.scroll = id, "research", 1, 1
     view.scroll_to_selection = true
@@ -3102,7 +3156,12 @@ function M.on_gui_click(event)
           render_setting_detail(player, detail, group, detail.style.maximal_width)
           return
         end
-        selected = group.research_id
+        -- Open the same technology whose price the player saw. Research may
+        -- have advanced to another stage since this detail was rendered.
+        local displayed = (element.tags or {}).mir_technology
+        for _, stage in ipairs(group.research_stages or {}) do
+          if stage.id == displayed then selected = displayed; break end
+        end
         break
       end
     end
@@ -3119,6 +3178,8 @@ function M.on_gui_click(event)
   if technologies == nil then return end
   local ok, technology = pcall(function() return technologies[selected] end)
   if not ok or not valid(technology) then return end
+  if element.name == PREFIX .. "settings_open_native" and technology.prototype
+      and technology.prototype.hidden then return end
   if DISCOVERY_TREE and not library_model.technology_visible(technology, selected, discovery_context(player.force)) then return end
   if destroy_frame(player, view) then discard_translation_cache(player.index) end
   if type(player.open_technology_gui) == "function" then player.open_technology_gui(technology) end
