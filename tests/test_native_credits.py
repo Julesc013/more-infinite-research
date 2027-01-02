@@ -757,6 +757,82 @@ class NativeCreditRuntimeTests(unittest.TestCase):
           assert(ledger(created, fish).included == false and ledger(created, fish).offset == -1)
         ''')
 
+    def test_early_effects_reset_holds_only_a_completely_absent_fixed_credit(self):
+        self.lua.execute(r'''
+          local fish, egg, copper = "fish-breeding", "pentapod-egg", "copper-plate"
+          local breeding = descriptor_for(fish)
+          local force = make_force(1, nil, {[breeding.main_id]=4}, {[fish]=2})
+          local healthy = make_force(2)
+          game.forces[1] = force
+          native_credits.on_init()
+          game.forces[2] = healthy
+          local prior = ledger(force, fish)
+          assert(prior.included and prior.offset == 2)
+          local main = force.technologies[breeding.main_id]
+          local positive = holder(force,fish,"positive")
+          local egg_positive = holder(force,egg,"positive")
+          fixed_credit_scalars[fish], fixed_credit_scalars[egg] = nil,nil
+          prototypes = {recipe={}}
+          for _, f in ipairs({force, healthy}) do
+            -- Base retains breeding with distinct recipes on the same main.
+            for _, name in ipairs({fish,egg}) do
+              local credit = descriptor_for(name)
+              set_included(f,name,false)
+              f.technologies[credit.positive_id],f.technologies[credit.negative_id] = nil,nil
+            end
+            f.technologies[breeding.main_id].prototype.effects = {
+              {type="change-recipe-productivity",recipe="angels-biter-small-breeding",change=.1},
+            }
+            holder(f,copper,"positive").enabled = true
+          end
+          local protected = holder(force,copper,"positive")
+          local writes = force._states[protected.name].writes
+          local enabled_writes, level_writes = writes.enabled, writes.level
+          local reset = {force=force}
+
+          local plan = native_credits.preflight_technology_effects_reset(reset)
+          assert(plan.absent_credit and plan.absent_credit:find("recipe=fish-breeding",1,true))
+          native_credits.on_technology_effects_reset(reset, plan)
+          assert(ledger(force,fish)==prior and prior.included and prior.offset==2)
+          assert(protected.enabled and writes.enabled==enabled_writes and writes.level==level_writes)
+
+          native_credits.on_technology_effects_reset({force=healthy})
+          assert(not holder(healthy,copper,"positive").enabled and ledger(healthy,fish)==nil)
+          for _, opponent in ipairs({"recipe", "positive", "active-effect", "main-shape", "scalar", "schema", "other-credit"}) do
+            if opponent=="recipe" then prototypes.recipe[fish]={}
+            elseif opponent=="positive" then force.technologies[breeding.positive_id]=positive
+            elseif opponent=="active-effect" then set_included(force,fish,true)
+            elseif opponent=="main-shape" then main.prototype.max_level=2
+            elseif opponent=="scalar" then fixed_credit_scalars[fish]=.1
+            elseif opponent=="schema" then prior.included="malformed"
+            else force.technologies[descriptor_for(egg).positive_id]=egg_positive end
+            local ok, message = pcall(native_credits.on_technology_effects_reset, reset)
+            assert(not ok and tostring(message):find("MIR",1,true),opponent..": "..tostring(message))
+            assert(protected.enabled and writes.enabled==enabled_writes and writes.level==level_writes)
+            prototypes.recipe[fish],fixed_credit_scalars[fish]=nil,nil
+            force.technologies[breeding.positive_id],force.technologies[descriptor_for(egg).positive_id]=nil,nil
+            prior.included=true
+            main.prototype.max_level=UINT32_MAX
+            set_included(force,fish,false)
+          end
+          local unexpected = {}
+          setmetatable(prototypes.recipe,{__index=function()error(unexpected)end})
+          local ok, problem = pcall(native_credits.on_technology_effects_reset,reset)
+          assert(not ok and problem==unexpected,"unrelated engine read error was suppressed")
+          setmetatable(prototypes.recipe,nil)
+
+          local event={mod_changes={["space-age"]={old_version="2.1.28"}},mod_startup_settings_changed=false}
+          local configuration, notices = native_credits.preflight_family_transition(event,nil,nil,nil,nil,true)
+          assert(configuration.deferred[1] and not configuration.deferred[2] and #notices==1
+            and notices[1].family==breeding.family and notices[1].force_index==1)
+          native_credits.on_configuration_changed(event,configuration)
+          assert(native_credits.is_deferred_force(1) and not native_credits.is_deferred_force(2))
+          assert(ledger(force,fish)==prior and prior.included and prior.offset==2)
+          assert(protected.enabled and writes.enabled==enabled_writes and writes.level==level_writes)
+          assert(ledger(healthy,copper) and ledger(healthy,fish)==nil)
+          assert(main.level==4 and positive.level==3,"the held frame must not grant or erase prior levels")
+        ''')
+
     def test_malformed_or_missing_named_rows_retain_prior_rights_without_mutation(self):
         self.lua.execute(r'''
           local fish = "fish-breeding"

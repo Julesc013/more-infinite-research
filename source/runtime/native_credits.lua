@@ -402,6 +402,10 @@ local function inspect_fixed_credit(force, descriptor, expected, record, witness
   local main = technologies and technologies[descriptor.main_id]
   local positive = technologies and technologies[descriptor.positive_id]
   local negative = technologies and technologies[descriptor.negative_id]
+  local prototype = main and main.prototype
+  local valid_main = main ~= nil and main.valid ~= false and main.name == descriptor.main_id
+    and prototype ~= nil and prototype.name == descriptor.main_id
+    and prototype.level == 1 and prototype.max_level == UINT32_MAX
   if expected == nil then
     -- An authenticated predecessor can establish complete empty ownership
     -- before the engine drops the optional recipe and all three identities.
@@ -418,18 +422,17 @@ local function inspect_fixed_credit(force, descriptor, expected, record, witness
     -- paid state, so only the explicit unearned zero form remains harmless.
     if positive == nil and negative == nil then
       local effect, effects_valid = nil, true
-      if main ~= nil then effect, effects_valid = named_main_effect(main.prototype, descriptor.recipe) end
+      if main ~= nil then effect, effects_valid = named_main_effect(prototype, descriptor.recipe) end
       if effects_valid ~= false and effect == nil then
         if record == nil or record.included == false and record.offset == 0 then return nil end
-        return nil, {reason="required-fixed-credit-absent"}
+        return nil, {reason="required-fixed-credit-absent",
+          completely_absent=technologies ~= nil and (main == nil or valid_main)
+            and prototypes and prototypes.recipe and prototypes.recipe[descriptor.recipe] == nil}
       end
     end
     return nil, {reason="undeclared-fixed-credit-present"}
   end
-  local prototype = main and main.prototype
-  if main == nil or main.valid == false or main.name ~= descriptor.main_id
-      or prototype == nil or prototype.name ~= descriptor.main_id
-      or prototype.level ~= 1 or prototype.max_level ~= UINT32_MAX then
+  if not valid_main then
     return nil, {reason="main-shape"}
   end
   local positive_scalar = carrier_scalar(positive, descriptor, "positive")
@@ -478,11 +481,11 @@ local function fixed_failure_detail(force, descriptor, expected, rejection)
     .. " observed_main=" .. scalar(rejection and rejection.main) .. "]"
 end
 
-local function fixed_observations(force, witnessed_empty)
+local function fixed_observations(force, witnessed_empty, effects_reset)
   local scalars = fixed_credit_scalars()
   local records = records_for(force, false)
   validate_records(records)
-  local out, retire = {}, {}
+  local out, retire, absent_credit = {}, {}, nil
   for _, descriptor in ipairs(DESCRIPTORS) do
     if not descriptor.collected then
       local expected = scalars[descriptor.recipe]
@@ -490,14 +493,18 @@ local function fixed_observations(force, witnessed_empty)
       local observation, rejection, retirement = inspect_fixed_credit(force, descriptor, expected, record,
         witnessed_empty and witnessed_empty[descriptor.recipe] == true)
       if rejection then
-        migration_outcome.defer("recipe-credit-unresolved", fixed_failure_detail(force, descriptor, expected, rejection),
-          force.index, descriptor.family)
+        local detail = fixed_failure_detail(force, descriptor, expected, rejection)
+        if effects_reset and rejection.completely_absent then
+          absent_credit = absent_credit or detail
+        else
+          migration_outcome.defer("recipe-credit-unresolved", detail, force.index, descriptor.family)
+        end
       end
       if observation then out[#out + 1] = observation end
       if retirement then retire[#retire + 1] = {recipe=descriptor.recipe, record=record, included=record.included} end
     end
   end
-  return out, retire
+  return out, retire, absent_credit
 end
 
 -- A native infinite carrier has a uint32 level and represents zero at level
@@ -2117,7 +2124,12 @@ function M.preflight_technology_effects_reset(event)
   local force = event and event.force
   if not valid_force(force) then return nil end
   if force_deferred(force.index) then return {deferred=true} end
-  return {force=force, fixed=fixed_observations(force)}
+  -- Another mod can reset effects before our configuration callback even
+  -- though the outgoing prototypes are already gone. The reset cannot prove
+  -- their earlier paid state. Observe other rows, but wait for normal
+  -- configuration recovery before attempting any writes on this force.
+  local fixed, _, absent_credit = fixed_observations(force, nil, true)
+  return {force=force, fixed=fixed, deferred=absent_credit ~= nil, absent_credit=absent_credit}
 end
 
 function M.on_technology_effects_reset(event, plan)
