@@ -1089,22 +1089,6 @@ function M.select(active_mods, raw, withheld, build_native_candidate)
     excluded_product_target_recipes = excluded_product_target_recipes}
 end
 
--- Settings preserve their historical names across target selection. Space Age
--- does not delete a base stream's setting merely because the emitted row is an
--- admitted native owner there; it only adds its own authored stream settings.
-function M.setting_definitions(active_mods)
-  local definitions = copy_definitions(BASE.definitions)
-  local se = space_exploration_deltas(active_mods)
-  if se then
-    for _, definition in ipairs(se.additions or {}) do definitions[#definitions + 1] = copy(definition) end
-  end
-  if active_space_age(active_mods) then
-    local delta = require("compatibility.modern_catalogue.space_age")
-    for index = 1, #delta.additions do definitions[#definitions + 1] = copy(delta.additions[index]) end
-  end
-  return supported_definitions(definitions)
-end
-
 local function native_modded_continuations(active_mods)
   local py = require("compatibility.py_profile").select(active_mods)
   local bob_warfare = M.bob_angel_f200_combined_profile(active_mods) == nil
