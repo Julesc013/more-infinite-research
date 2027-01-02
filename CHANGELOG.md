@@ -8,6 +8,13 @@ This is the authoritative product changelog. Each MIR 1–3 master release appea
 
 **First stable MIR 5:** The [5.0.58 release notes](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.58) summarize the changes since stable 4.7.3. The entries below retain the complete version-by-version record, including the MIR 5 beta series.
 
+## [5.1.0] - 2027-01-02
+
+### Changes
+
+- Share native technology construction and keep ordinary worker cargo completion checks on the earning force.
+- Reuse the Research Library catalogue and queue observation while keeping selection bound to the displayed technology.
+
 ## [5.0.67] - 2027-01-01
 
 ### Features

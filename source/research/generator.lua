@@ -34,10 +34,23 @@ local function item_exists(raw, name)
   return false
 end
 
+-- The caller supplies a fresh native body, including detached presentation,
+-- pricing, science and effects. Finish that owned table without a second
+-- allocation. Public declarations must pass their own field admission first.
+function M.construct_native_technology(name, body)
+  body.type, body.name, body.upgrade = "technology", name, true
+  if body.max_level == nil then body.max_level = "infinite" end
+  if body.disabled == true then body.enabled = false end
+  body.disabled = nil
+  return body
+end
+
 -- The optional fresh output table retains an authored rejection category for
 -- internal callers. Human error text and unexpected native exceptions remain
--- unchanged; no category is inferred from their wording.
-function M.install(prototypes, data_stage, rejection)
+-- unchanged; no category is inferred from their wording.  Construction
+-- callers can use this boundary before assembling their one shared data-stage
+-- publication.  It makes no writes and retains the supplied authored rows.
+function M.preflight(prototypes, data_stage, rejection)
   local function reject(message, reason)
     if rejection then rejection.reason = reason or "invalid_definition" end
     error("MIR technology preflight: " .. message, 3)
@@ -137,7 +150,15 @@ function M.install(prototypes, data_stage, rejection)
     cursor = cursor + 1
   end
   if #queue ~= count then reject("local prerequisite cycle") end
-  data_stage:extend(prototypes)
+  return prototypes
+end
+
+-- Keep the established entry point as the only publisher.  Other admitted
+-- declaration callers can reuse `preflight` before joining this one write.
+function M.install(prototypes, data_stage, rejection)
+  local checked = M.preflight(prototypes, data_stage, rejection)
+  data_stage:extend(checked)
+  return checked
 end
 
 return M

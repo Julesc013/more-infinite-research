@@ -104,3 +104,17 @@ def observer(revision, projection):
 ```
 
 Materialize the verified members and ZIP in the admitted execution location. Each successor uses the exact ZIP from its source run, and consumes only that engine’s completed and verified 5.0.66 save. Require the ordinary `stable-anchor-upgrade` result and both cold reads for each side, with the same settings, paid-frame comparison, foreign-state probes and queue observations as the earlier cohort. If the candidate package changes, check and record the new exact binding before executing its successor.
+
+## Private F210 5.0.64 to 5.1.0 paid mining anchor
+
+`f210-5064-510` is the deliberately narrow first-minor projection. It uses Factorio 2.1.28 build 88205 (`2903BC4C02F4FE2E00098156B4C6BF63DEABD33B61768EB3ECA3239BED3ADA56`) and the published F210 5.0.21064 package (`1ED308D6D5A24D6F5DFCD492C610B4C9050B8C3CE757F7F94F921305D8DA3E7D`). Its source actor earns direct `recipe-prod-research_character_mining_speed-1` through an ordinary lab, records level one and at least a quarter payment toward level two, and freezes the source world. The exact candidate then finishes only the retained ordinary payment and requires two cold read-only loads. This exercises the direct character mining-speed bonus only. Recipe productivity and worker storage require separate paid witnesses.
+
+The runner admits this projection only when `release_anchor.route` is exactly `minor-paid-mining`, its target is F210, the source is 5.0.21064, the successor is private 5.1.21000, the actor is 0.14.0, the exact source hash above is present, and the candidate and composed-fixture SHA-256 values are separately supplied. There is intentionally no checked-in successor profile or placeholder hash: after the candidate ZIP and five-member composed fixture are frozen, the staging owner must create reviewed source and successor selections with those real hashes. The successor selection also carries the retained source-save hash. This route does not generalize minor upgrades, replace the archived 5.0.63 to 5.0.64 inserter actors, or constitute native execution or qualification.
+
+Project its five raw members from `5a169dba639f597fe036cc16b09a5bc397ba60f0`. This minor anchor uses control blob `ebbf95e6c071df52f1e6fb2f027b1eabf0150a13`. The F100 maintenance projection also has version 0.14.0. Select the F210 minor ZIP by its own profile hash in the F210 library.
+
+## Public 5.0.67 and a new minor candidate
+
+The archived 5.0.66 projections retain their exact private 5.0.67 candidate hashes. For a new minor candidate, the release-tier witness starts at the [published 5.0.67 stable packages](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.67). Prepare independent reviewed source and successor selections for the four engine families using the exact published assets, actual minor freeze, fixture bytes and protected saves. Keep the private F210 mining projection as an additional historical witness. [Release-tier upgrade matrix](../../../spec/migrations.md#release-tier-upgrade-matrix).
+
+The current same-actor selector admits the private F210 5.0.64 to 5.1.0 mining route. A genuine 5.0.67 to 5.1.0 route requires its own reviewed selector and actor contract. Paid Wooden board and Tin and Zinc transitions also need their own named observers. Each observer must accept the exact new MIR and actor version changes, compare the preserved paid frame before touching any lab or queue, and keep both cold reads. Consult each original observer before selecting an inherited save.

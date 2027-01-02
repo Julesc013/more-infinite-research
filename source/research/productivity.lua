@@ -2,7 +2,7 @@ local M = {}
 local catalogue = require("research.catalogue")
 local cost = require("research.cost")
 local BASE_ICON = "__base__/graphics/icons/iron-gear-wheel.png"
-local DEFAULT_RECIPES = {"iron-gear-wheel"}
+local DEFAULT_RECIPE = "iron-gear-wheel"
 
 -- The published gear model scales the linear term with the exponential term.
 -- This is its native formula, not an expression evaluator.
@@ -18,8 +18,10 @@ function M.apply_cap_presentation(output, maximum, setting_caption)
     {setting_caption, output.localised_name}, ": ", tostring(maximum)}
 end
 
-local function copy_binding(binding)
-  if binding == nil then return BASE_ICON, {DEFAULT_RECIPES[1]} end
+local function gear_effects(binding, change)
+  if binding == nil then
+    return BASE_ICON, {{type = "change-recipe-productivity", recipe = DEFAULT_RECIPE, change = change}}
+  end
   assert(type(binding) == "table" and getmetatable(binding) == nil,
     "MIR invalid gear binding")
   assert(type(binding.icon) == "string" and binding.icon ~= "",
@@ -32,21 +34,19 @@ local function copy_binding(binding)
     assert(type(key) == "number" and key >= 1 and key <= count and key == math.floor(key),
       "MIR gear binding recipes must be dense")
   end
-  local recipes = {}
+  local effects = {}
   for index = 1, count do
     assert(type(binding.recipes[index]) == "string" and binding.recipes[index] ~= "",
       "MIR gear binding has an invalid recipe")
-    recipes[index] = binding.recipes[index]
+    -- Effects are new owned tables.  A provider's declaration must remain
+    -- detached even when it supplies multiple recipe bindings.
+    effects[index] = {type = "change-recipe-productivity", recipe = binding.recipes[index], change = change}
   end
-  return binding.icon, recipes
+  return binding.icon, effects
 end
 
 function M.gears(values, binding)
-  local icon, recipes = copy_binding(binding)
-  local effects = {}
-  for index = 1, #recipes do
-    effects[index] = {type = "change-recipe-productivity", recipe = recipes[index], change = values.effect_percent / 100}
-  end
+  local icon, effects = gear_effects(binding, values.effect_percent / 100)
   local output = {
     type = "technology", name = catalogue.gear_id(),
     icons = {

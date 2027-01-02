@@ -86,49 +86,62 @@ function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MI
   $anchor=$Profile['release_anchor']
   $sameActor=$anchor -is [Collections.IDictionary] -and $anchor['same_actor'] -eq $true
   if($sameActor){
-    $sourceVersion='5.0.'+$row.ccc+'59';$successorVersion='5.0.'+$row.ccc+'60'
     $fixtureName='mir-fixture-mir5-stable-anchor-upgrade';$fixtureVersion=[string]$anchor['fixture_version']
-    $projection=$target+'-5960'
-    $rolling65=@{
-      f100=@{engine='1.0.0';engine_sha='99F1CE207A04296EF7D797E4A98AA98DDE4F02EE653C9DF736AC33A676FD4F70';
-        source_sha='2C2B53920B6B391AF23442B1599AA8616B9C241B01D88383F19C39741D62DD6A';successor_shas=@('13807D7C03C4B629C997202855CB3B30D580E78CDD6FB1559476B846C623359A','09B4EF48086B00091931F09FCEDBB2F044FFC15D7BBA336ABEF83C9F5A3B4153');fixture='0.14.0'}
-      f110=@{engine='1.1.110';engine_sha='B7B4B834FCA2E32AFA9D3476EB42CC09B02F1205BE97F688DC6FC6ACE7BA8FE1';
-        source_sha='B78C97CACA2F039AAF33CE8A08AD6AD10B6BA5FD989B8217AC09EE516BF5944A';successor_shas=@('8CD59DAD686FA331F103F55C149413960F3AD3A7334268992939175AFDC52422','A68339FA3600CF5D0C53EB24A4010F9C08F6FDEA7B0ADDAEA4ACAA652EDF0448');fixture='0.15.0'}
-      f200=@{engine='2.0.77';engine_sha='D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B';
-        source_sha='5FEF0EA01C97D89195517D0E0B7EC64DDAE36A809324F2D3D97823CF14657712';successor_shas=@('869D55B6A4A4CE7A82EA2736C4765F568B9A15DD4954106AFB145034C45366D8','FBF799314435AE0102BB0AA256A59FB3E72BC52B14A75B48613FC22C6C1C48A7');fixture='0.16.0'}
-      f210=@{engine='2.1.28';engine_sha='2903BC4C02F4FE2E00098156B4C6BF63DEABD33B61768EB3ECA3239BED3ADA56';
-        source_sha='3F193162F2F4F328E887012179DE5445AAEA9A385E6B27B26B4EAEAE8CCA629B';successor_shas=@('9C77481101D340CE613E27ECF4A945B73E4697C7EC659A4D0938AD825799D601','8728D8A784FDF335281B7B3CC390560116E8299D27E5EA657A3B145BE04DAAB8');fixture='0.17.0'}
-    }[$target]
-    $rollingSource='5.0.'+$row.ccc+'65';$rollingSuccessor='5.0.'+$row.ccc+'66'
-    if($rolling65 -and [string]$anchor['origin_mir'] -ceq $rollingSource -and
-        [string]$anchor['successor_mir'] -ceq $rollingSuccessor){
-      $sourceVersion=$rollingSource;$successorVersion=$rollingSuccessor;$projection=$target+'-6566'
-      $row.engine=$rolling65.engine;$row.engine_sha=$rolling65.engine_sha;$row.source_sha=$rolling65.source_sha
-      Assert-Fixture ($fixtureVersion -ceq $rolling65.fixture -and
-        [string]$anchor['successor_archive_sha256'] -cin $rolling65.successor_shas) "same-actor $target 5.0.65 to 5.0.66 archive or fixture differs"
-    }
-    $currentSource='5.0.'+$row.ccc+'66';$currentSuccessor='5.0.'+$row.ccc+'67'
-    if([string]$anchor['origin_mir'] -ceq $currentSource -and
-        [string]$anchor['successor_mir'] -ceq $currentSuccessor){
-      $rolling66=@{
-        f100=@{source_sha='09B4EF48086B00091931F09FCEDBB2F044FFC15D7BBA336ABEF83C9F5A3B4153';
-          successor_sha='75CB5B0690323025DF46761950E009DB4708ED5B1BB3D769723419651E93019E';
-          fixture='0.18.0';fixture_sha='4F41C460698DA602CD583F0ADB3626294009FA4175B1B1FC52C263C9486953B9'}
-        f110=@{source_sha='A68339FA3600CF5D0C53EB24A4010F9C08F6FDEA7B0ADDAEA4ACAA652EDF0448';
-          successor_sha='78424F3CC36EDF434894D46C44B171B3D0AAA0CF99FE586E8740645DB8CD3C13';
-          fixture='0.19.0';fixture_sha='8243940003BE31F1C672BAB9483F43AA2219AA27BDD13A66A3C851B5DA1BCCEF'}
-        f200=@{source_sha='FBF799314435AE0102BB0AA256A59FB3E72BC52B14A75B48613FC22C6C1C48A7';
-          successor_sha='7CF9CDE7F6DF66E4FF8A335664A7B18E82FDCBB24561FE52AC5FA6E71E524476';
-          fixture='0.20.0';fixture_sha='3CBDD9070D9A5BEC2B43929C48BBCA0CF8C37F53C6846B9C80F503F066F53F06'}
-        f210=@{source_sha='8728D8A784FDF335281B7B3CC390560116E8299D27E5EA657A3B145BE04DAAB8';
-          successor_sha='19B6FB5E6C7C4415D910131F922CDE781DBE8838D6FE5015AC347C4CAF9C0A6E';
-          fixture='0.21.0';fixture_sha='2747833BD131E36811D2152D15AFBD5EB3F853BF456491CFE5854BD27E37C624'}
+    $minorPaidMining=[string]$anchor['route'] -ceq 'minor-paid-mining'
+    if($minorPaidMining){
+      # The first 5.1 paid-work witness keeps the existing same-actor protocol
+      # while pinning the public 5.0.64 F210 package and its 2.1.28 engine.
+      # It is deliberately one direct mining-speed path, rather than a generic
+      # future-minor selector.
+      Assert-Fixture ($target -ceq 'f210') 'minor paid mining anchor target differs'
+      $row=@{line='2.1';engine='2.1.28';engine_sha='2903BC4C02F4FE2E00098156B4C6BF63DEABD33B61768EB3ECA3239BED3ADA56';source_sha='1ED308D6D5A24D6F5DFCD492C610B4C9050B8C3CE757F7F94F921305D8DA3E7D'}
+      $sourceVersion='5.0.21064';$successorVersion='5.1.21000'
+      $projection='f210-5064-510'
+    }else{
+      Assert-Fixture ([string]$anchor['route'] -ceq '') 'same-actor stable anchor route differs'
+      $sourceVersion='5.0.'+$row.ccc+'59';$successorVersion='5.0.'+$row.ccc+'60'
+      $projection=$target+'-5960'
+      $rolling65=@{
+        f100=@{engine='1.0.0';engine_sha='99F1CE207A04296EF7D797E4A98AA98DDE4F02EE653C9DF736AC33A676FD4F70';
+          source_sha='2C2B53920B6B391AF23442B1599AA8616B9C241B01D88383F19C39741D62DD6A';successor_shas=@('13807D7C03C4B629C997202855CB3B30D580E78CDD6FB1559476B846C623359A','09B4EF48086B00091931F09FCEDBB2F044FFC15D7BBA336ABEF83C9F5A3B4153');fixture='0.14.0'}
+        f110=@{engine='1.1.110';engine_sha='B7B4B834FCA2E32AFA9D3476EB42CC09B02F1205BE97F688DC6FC6ACE7BA8FE1';
+          source_sha='B78C97CACA2F039AAF33CE8A08AD6AD10B6BA5FD989B8217AC09EE516BF5944A';successor_shas=@('8CD59DAD686FA331F103F55C149413960F3AD3A7334268992939175AFDC52422','A68339FA3600CF5D0C53EB24A4010F9C08F6FDEA7B0ADDAEA4ACAA652EDF0448');fixture='0.15.0'}
+        f200=@{engine='2.0.77';engine_sha='D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B';
+          source_sha='5FEF0EA01C97D89195517D0E0B7EC64DDAE36A809324F2D3D97823CF14657712';successor_shas=@('869D55B6A4A4CE7A82EA2736C4765F568B9A15DD4954106AFB145034C45366D8','FBF799314435AE0102BB0AA256A59FB3E72BC52B14A75B48613FC22C6C1C48A7');fixture='0.16.0'}
+        f210=@{engine='2.1.28';engine_sha='2903BC4C02F4FE2E00098156B4C6BF63DEABD33B61768EB3ECA3239BED3ADA56';
+          source_sha='3F193162F2F4F328E887012179DE5445AAEA9A385E6B27B26B4EAEAE8CCA629B';successor_shas=@('9C77481101D340CE613E27ECF4A945B73E4697C7EC659A4D0938AD825799D601','8728D8A784FDF335281B7B3CC390560116E8299D27E5EA657A3B145BE04DAAB8');fixture='0.17.0'}
       }[$target]
-      $sourceVersion=$currentSource;$successorVersion=$currentSuccessor;$projection=$target+'-6667'
-      $row.engine=$rolling65.engine;$row.engine_sha=$rolling65.engine_sha;$row.source_sha=$rolling66.source_sha
-      Assert-Fixture ($fixtureVersion -ceq $rolling66.fixture -and
-        [string]$anchor['successor_archive_sha256'] -ceq $rolling66.successor_sha -and
-        [string]$anchor['fixture_archive_sha256'] -ceq $rolling66.fixture_sha) "same-actor $target 5.0.66 to 5.0.67 archive or fixture differs"
+      $rollingSource='5.0.'+$row.ccc+'65';$rollingSuccessor='5.0.'+$row.ccc+'66'
+      if($rolling65 -and [string]$anchor['origin_mir'] -ceq $rollingSource -and
+          [string]$anchor['successor_mir'] -ceq $rollingSuccessor){
+        $sourceVersion=$rollingSource;$successorVersion=$rollingSuccessor;$projection=$target+'-6566'
+        $row.engine=$rolling65.engine;$row.engine_sha=$rolling65.engine_sha;$row.source_sha=$rolling65.source_sha
+        Assert-Fixture ($fixtureVersion -ceq $rolling65.fixture -and
+          [string]$anchor['successor_archive_sha256'] -cin $rolling65.successor_shas) "same-actor $target 5.0.65 to 5.0.66 archive or fixture differs"
+      }
+      $currentSource='5.0.'+$row.ccc+'66';$currentSuccessor='5.0.'+$row.ccc+'67'
+      if([string]$anchor['origin_mir'] -ceq $currentSource -and
+          [string]$anchor['successor_mir'] -ceq $currentSuccessor){
+        $rolling66=@{
+          f100=@{source_sha='09B4EF48086B00091931F09FCEDBB2F044FFC15D7BBA336ABEF83C9F5A3B4153';
+            successor_sha='75CB5B0690323025DF46761950E009DB4708ED5B1BB3D769723419651E93019E';
+            fixture='0.18.0';fixture_sha='4F41C460698DA602CD583F0ADB3626294009FA4175B1B1FC52C263C9486953B9'}
+          f110=@{source_sha='A68339FA3600CF5D0C53EB24A4010F9C08F6FDEA7B0ADDAEA4ACAA652EDF0448';
+            successor_sha='78424F3CC36EDF434894D46C44B171B3D0AAA0CF99FE586E8740645DB8CD3C13';
+            fixture='0.19.0';fixture_sha='8243940003BE31F1C672BAB9483F43AA2219AA27BDD13A66A3C851B5DA1BCCEF'}
+          f200=@{source_sha='FBF799314435AE0102BB0AA256A59FB3E72BC52B14A75B48613FC22C6C1C48A7';
+            successor_sha='7CF9CDE7F6DF66E4FF8A335664A7B18E82FDCBB24561FE52AC5FA6E71E524476';
+            fixture='0.20.0';fixture_sha='3CBDD9070D9A5BEC2B43929C48BBCA0CF8C37F53C6846B9C80F503F066F53F06'}
+          f210=@{source_sha='8728D8A784FDF335281B7B3CC390560116E8299D27E5EA657A3B145BE04DAAB8';
+            successor_sha='19B6FB5E6C7C4415D910131F922CDE781DBE8838D6FE5015AC347C4CAF9C0A6E';
+            fixture='0.21.0';fixture_sha='2747833BD131E36811D2152D15AFBD5EB3F853BF456491CFE5854BD27E37C624'}
+        }[$target]
+        $sourceVersion=$currentSource;$successorVersion=$currentSuccessor;$projection=$target+'-6667'
+        $row.engine=$rolling65.engine;$row.engine_sha=$rolling65.engine_sha;$row.source_sha=$rolling66.source_sha
+        Assert-Fixture ($fixtureVersion -ceq $rolling66.fixture -and
+          [string]$anchor['successor_archive_sha256'] -ceq $rolling66.successor_sha -and
+          [string]$anchor['fixture_archive_sha256'] -ceq $rolling66.fixture_sha) "same-actor $target 5.0.66 to 5.0.67 archive or fixture differs"
+      }
     }
     $mirVersion=if($successor){$successorVersion}else{$sourceVersion}
     # The rolling 5.0.59 -> 5.0.60 check also needs the stable 2.1.25
@@ -139,6 +152,9 @@ function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MI
       $row.engine_sha='63787C3E163C6CB78BA3886C2ED27C4605A357A02D18822C547110E16EFF2544'
       $projection='f210-5960-2125'
       Assert-Fixture ($fixtureVersion -ceq '0.13.0') 'same-actor stable 2.1.25 fixture version differs'
+    }
+    if($minorPaidMining){
+      Assert-Fixture ($fixtureVersion -ceq '0.14.0') 'minor paid mining fixture version differs'
     }
     $fixtureArchive=$fixtureName+'_'+$fixtureVersion+'.zip';$mirArchive='more-infinite-research_'+$mirVersion+'.zip'
     Assert-Fixture ($Profile['factorio_line'] -ceq $row.line -and $Profile['settings_mode'] -ceq 'Defaults' -and
@@ -161,10 +177,11 @@ function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MI
     Assert-Fixture ($wanted.Count -eq 0 -and $archives -is [Collections.IDictionary] -and $archives.Count -eq 2 -and
       [string]$archives[$mirArchive] -ceq $expectedMIRSha -and $MIRSha.ToUpperInvariant() -ceq $expectedMIRSha -and
       [string]$archives[$fixtureArchive] -ceq [string]$anchor['fixture_archive_sha256']) 'same-actor stable anchor archive authority differs'
+    $route=if($minorPaidMining){'minor-paid-mining'}else{''}
     return [ordered]@{target=$target;role=$role;line=$row.line;engine=$row.engine;engine_sha256=$row.engine_sha;mir=$mirVersion;
       source_mir=$sourceVersion;successor_mir=$successorVersion;same_actor=$true;fixture_name=$fixtureName;fixture_version=$fixtureVersion;projection=$projection;
       fixture_archive_sha256=[string]$anchor['fixture_archive_sha256'];source_archive_sha256=$row.source_sha;
-      successor_archive_sha256=[string]$anchor['successor_archive_sha256'];protected_input_sha256=$InputSha.ToUpperInvariant();legacy=$target -in @('f100','f110')}
+      successor_archive_sha256=[string]$anchor['successor_archive_sha256'];protected_input_sha256=$InputSha.ToUpperInvariant();legacy=$target -in @('f100','f110');route=$route}
   }
   Assert-Fixture ($Profile['factorio_line'] -ceq $row.line -and $Profile['settings_mode'] -ceq 'Defaults' -and
     $Profile['engine'] -is [Collections.IDictionary] -and $Profile.engine.version -ceq $row.engine -and
@@ -207,26 +224,30 @@ function Assert-StableAnchorSameActorProjection([string]$Repo,$Fixture,$Selectio
   Assert-Fixture (@(Get-ChildItem -LiteralPath $source -Directory -Force).Count -eq 0 -and $actual.Count -eq $members.Count -and (($actual -join "`n") -ceq (($members.Keys|Sort-Object) -join "`n"))) 'same-actor stable anchor projection membership differs'
   $head=(& git -C $root rev-parse HEAD).Trim()
   Assert-Fixture ($LASTEXITCODE -eq 0 -and $head -cmatch '^[0-9a-f]{40}$') 'same-actor stable anchor revision is unavailable'
-  $historicalProjection=$Selection.projection -cin @('f100-5960','f110-5960','f200-5960','f210-5960','f210-5960-2125')
-  $rollingProjection=$Selection.projection -cin @('f100-6667','f110-6667','f200-6667','f210-6667')
-  $sharedRollingBlobs=@{
-    'control.lua'='e33a2c04d84ddef37cb800fac0042493960bc1c3'
-    'settings-updates.lua'='9dc102f2284be54351052d99ce5f7279cfd2985c'
-    'data-final-fixes.lua'='51622a0917139d13c3a7a6d5eec12357e9885b78'
+  # Resolve the ordered member set in two Git processes. A missing member
+  # or partial command result cannot be accepted as a successful projection.
+  $names=@($members.Keys)
+  $specs=foreach($name in $names){
+    $expected=(Resolve-Path -LiteralPath $members[$name]).Path
+    $head+':'+([IO.Path]::GetRelativePath($root,$expected)).Replace('\','/')
   }
-  foreach($name in $members.Keys){
-    if($historicalProjection -and $name -ceq 'control.lua'){
-      # Preserve the qualified .59 to .60 body by identity, even in a shallow checkout.
-      $expectedBlob='ebbf95e6c071df52f1e6fb2f027b1eabf0150a13'
-    }elseif($rollingProjection -and $sharedRollingBlobs.ContainsKey($name)){
-      $expectedBlob=$sharedRollingBlobs[$name]
-    }else{
-      $expected=(Resolve-Path -LiteralPath $members[$name]).Path
-      $relative=([IO.Path]::GetRelativePath($root,$expected)).Replace('\','/')
-      $expectedBlob=(& git -C $root rev-parse ($head+':'+$relative)).Trim()
-    }
-    $actualBlob=(& git hash-object --no-filters (Join-Path $source $name)).Trim()
-    Assert-Fixture ($LASTEXITCODE -eq 0 -and $expectedBlob -cmatch '^[0-9a-f]{40}$' -and $actualBlob -ceq $expectedBlob) "same-actor stable anchor projected raw member differs: $name"
+  $paths=foreach($name in $names){Join-Path $source $name}
+  $expectedBlobs=@(& git -C $root rev-parse @specs)
+  Assert-Fixture ($LASTEXITCODE -eq 0 -and $expectedBlobs.Count -eq $names.Count) 'same-actor stable anchor canonical members unavailable'
+  $historicalProjection=$Selection.projection -cin @('f100-5960','f110-5960','f200-5960','f210-5960','f210-5960-2125','f210-5064-510')
+  $rollingProjection=$Selection.projection -cin @('f100-6566','f110-6566','f200-6566','f210-6566','f100-6667','f110-6667','f200-6667','f210-6667')
+  if($historicalProjection -or $rollingProjection){
+    # The reviewed cohorts share these settings and data members and pin their
+    # own control. A later checkout can still verify all three exact blobs.
+    $controlBlob=if($historicalProjection){'ebbf95e6c071df52f1e6fb2f027b1eabf0150a13'}else{'e33a2c04d84ddef37cb800fac0042493960bc1c3'}
+    $expectedBlobs[[array]::IndexOf($names,'control.lua')]=$controlBlob
+    $expectedBlobs[[array]::IndexOf($names,'settings-updates.lua')]='9dc102f2284be54351052d99ce5f7279cfd2985c'
+    $expectedBlobs[[array]::IndexOf($names,'data-final-fixes.lua')]='51622a0917139d13c3a7a6d5eec12357e9885b78'
+  }
+  $actualBlobs=@(& git hash-object --no-filters -- @paths)
+  Assert-Fixture ($LASTEXITCODE -eq 0 -and $actualBlobs.Count -eq $names.Count) 'same-actor stable anchor projected members unavailable'
+  for($i=0;$i -lt $names.Count;$i++){
+    Assert-Fixture ($expectedBlobs[$i] -cmatch '^[0-9a-f]{40}$' -and $actualBlobs[$i] -ceq $expectedBlobs[$i]) "same-actor stable anchor projected raw member differs: $($names[$i])"
   }
   $info=Get-Content -LiteralPath (Join-Path $source 'info.json') -Raw|ConvertFrom-Json -AsHashtable
   Assert-Fixture ([string]$info.name -ceq $Selection.fixture_name -and [string]$info.version -ceq $Selection.fixture_version -and
@@ -238,7 +259,10 @@ function Assert-StableAnchorSameActorProjection([string]$Repo,$Fixture,$Selectio
     ('fixture="'+$Selection.fixture_name+'"'),('version="'+$Selection.fixture_version+'"'),'same_actor=true')){
     Assert-Fixture ($plan.Contains($literal)) "same-actor stable anchor plan differs: $literal"
   }
-  if($rollingProjection){Assert-Fixture ($plan.Contains('mir_only=true')) '5.0.67 stable anchor requires an MIR-only upgrade'}
+  if($Selection.route -ceq 'minor-paid-mining'){
+    Assert-Fixture ($plan.Contains('minor_paid_mining=true')) 'minor paid mining anchor plan differs'
+  }
+  if($rollingProjection){Assert-Fixture ($plan.Contains('mir_only=true')) 'rolling stable anchor requires an MIR-only upgrade'}
 }
 function Assert-StableAnchorWitness($Witness,$Selection,[string]$Stage) {
   $successor=$Selection.role -ceq 'successor'

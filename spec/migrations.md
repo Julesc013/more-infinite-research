@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: specification
 owner: mir-maintainers
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-22
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -102,6 +102,10 @@ The maintainer's 7 December 2026 clarification selects a bounded routine matrix 
 | Before the first stable MIR5, ordinary beta, patch or hotfix | Prefer same-edition Factorio 2.1 MIR5-to-MIR5 checks from the three most recent actual public MIR5 releases where available. Expand to another engine, historical MIR origin or engine transition when the changed system, incident, or concrete preservation risk requires it. Do not routinely repeat unrelated game-version hops. |
 | After the first stable MIR5, every release (prerelease, patch, hotfix or stable) | On each of Factorio 1.0, 1.1, 2.0 and 2.1 separately, upgrade from the most recent actual public stable MIR5 release and every actual public MIR5 release after that stable anchor to the new candidate. Use the matching edition on both sides and the final/latest stable game engine in each family; these are mod-version upgrades, not cross-engine upgrades. Determine the stable anchor before publishing the candidate. |
 | Landmark: first stable MIR5; first prerelease, first stable and designated final stable release of each new MIR5 minor | Add the applicable historical-major and cross-engine matrix below to the ordinary selection and the exact first-stable edition obligations. Qualify the designated final stable of a minor before declaring it final; if already published, qualify those exact bytes before moving the minor line. |
+
+**Concurrent 5.0 and 5.1 releases.** At freeze enumerate actual public releases with source and edition version, maturity, publication time and route. A later 5.0 repair can become the stable anchor while older public 5.1 prereleases still have players. Retain those prereleases as independent forward origins for the next applicable 5.1 build, including any earlier than that repair. Keep the preceding direct stable control when it exercises a distinct contract. An installation that skipped all prereleases must still work.
+
+For example, if 5.0.64, a 5.1.0 prerelease and a 5.0.65 patch ship in that time order, verify 5.0.64 → 5.0.65 independently. Preserve the 5.1.0 case in the register as a higher-version save. Loading it under 5.0.65 would be a downgrade. Never report that as a passed upgrade. Verify the next 5.1 build from 5.0.65 and 5.1.0 separately and keep the direct 5.0.64 exercise. Record the actual applicable matrix and any unresolved route before publication. Use protected pre-upgrade originals for rollback. This example allocates no release numbers.
 
 The landmark matrix uses fully loaded, dependency-valid protected saves with real earned technologies/levels, configured settings, active and parked work and ordered queues. Select actual final/latest stable MIR1, MIR2, MIR3 and MIR4 predecessors and the applicable latest MIR5 predecessor (including the previous minor's final stable when applicable). For each source major, cover the actual supported historical origin and applicable Factorio 1.0→2.1, 1.1→2.1 and 2.0→2.1 save bridges, using the final/latest stable engine of the source family and matching actual MIR artifacts. Where a major never provided that engine edition, or Factorio requires an intermediate engine or preparation, record the actual supported path rather than inventing an archive, fake direct hop or invalid Cartesian combination. Use a small representative mod closure per materially distinct contract; retain the exact nine-edition first-stable qualification and other changed-boundary obligations above. Applicable older same-edition evidence can carry forward only with unchanged consumed inputs. Landmark coverage is additional to the routine matrix, not a replacement for it.
 

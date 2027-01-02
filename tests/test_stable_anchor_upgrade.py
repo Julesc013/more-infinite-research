@@ -85,6 +85,16 @@ F210_ROLLING_PAIR = {
     "fixture_sha": "0FBCC3FA8E58AE31E66759A41B90CDA5FCCD9075E6B7ADF026996E319F65D11F",
 }
 ROLLING_PAIRS = (F100_ROLLING_PAIR, F110_ROLLING_PAIR, F200_ROLLING_PAIR, F210_ROLLING_PAIR)
+MINOR_PAID_MINING_FACT = {
+    "target": "f210",
+    "projection": "f210-5064-510",
+    "engine": "2.1.28",
+    "engine_sha": "2903BC4C02F4FE2E00098156B4C6BF63DEABD33B61768EB3ECA3239BED3ADA56",
+    "source_mir": "5.0.21064",
+    "source_sha": "1ED308D6D5A24D6F5DFCD492C610B4C9050B8C3CE757F7F94F921305D8DA3E7D",
+    "successor_mir": "5.1.21000",
+    "fixture_version": "0.14.0",
+}
 PATCH_67_PAIRS = (
     {
         "target": "f100", "projection": "f100-6667", "engine": "1.0.0",
@@ -127,7 +137,7 @@ PATCH_67_PAIRS = (
         "fixture_sha": "2747833BD131E36811D2152D15AFBD5EB3F853BF456491CFE5854BD27E37C624",
     },
 )
-SHARED_67_BLOBS = {
+SHARED_ROLLING_BLOBS = {
     "control.lua": "e33a2c04d84ddef37cb800fac0042493960bc1c3",
     "settings-updates.lua": "9dc102f2284be54351052d99ce5f7279cfd2985c",
     "data-final-fixes.lua": "51622a0917139d13c3a7a6d5eec12357e9885b78",
@@ -207,7 +217,8 @@ foreach($target in @('f100','f110','f200','f210')){
                          {"control.lua", "settings-updates.lua", "data-final-fixes.lua"})
         expected_roles = ({f"{target}-{stage}" for target in FACTS for stage in ("source", "successor")}
                           | set(SAME_ACTOR_FACTS)
-                          | {case["projection"] for case in (*ROLLING_PAIRS, *PATCH_67_PAIRS)})
+                          | {case["projection"] for case in (*ROLLING_PAIRS, *PATCH_67_PAIRS)}
+                          | {MINOR_PAID_MINING_FACT["projection"]})
         self.assertEqual({p.name for p in FIXTURE.iterdir() if p.is_dir()}, expected_roles)
         for p in FIXTURE.iterdir():
             if p.is_dir():
@@ -271,9 +282,25 @@ foreach($target in @('f100','f110','f200','f210')){
         self.assertIn("same actor changed across the stable patch", control)
         self.assertIn("state.mir==plan.source_mir", control)
 
+    def test_minor_paid_mining_projection_pins_the_private_first_minor_route(self):
+        facts = MINOR_PAID_MINING_FACT
+        directory = FIXTURE / facts["projection"]
+        info = json.loads((directory / "info.json").read_text(encoding="utf-8"))
+        self.assertEqual((info["name"], info["version"], info["factorio_version"]),
+                         (NAME, facts["fixture_version"], "2.1"))
+        self.assertEqual(info["dependencies"], [f"base = {facts['engine']}", "(?) more-infinite-research"])
+        expected_plan = (f'return {{target="{facts["target"]}",engine="{facts["engine"]}",'
+                         f'source_mir="{facts["source_mir"]}",successor_mir="{facts["successor_mir"]}",\n'
+                         f'  source_archive_sha256="{facts["source_sha"]}",\n'
+                         f'  fixture="{NAME}",version="{facts["fixture_version"]}",prior="{facts["fixture_version"]}",'
+                         'same_actor=true,minor_paid_mining=true,legacy=false}\n')
+        self.assertEqual((directory / "plan.lua").read_text(encoding="utf-8"), expected_plan)
+        self.assertRegex(facts["engine_sha"], r"^[0-9A-F]{64}$")
+        self.assertRegex(facts["source_sha"], r"^[0-9A-F]{64}$")
+
     def test_6667_profiles_and_portable_observer_bytes_match_the_exact_inputs(self):
         shared = {name: subprocess.check_output(["git", "-C", str(ROOT), "cat-file", "blob", oid])
-                  for name, oid in SHARED_67_BLOBS.items()}
+                  for name, oid in SHARED_ROLLING_BLOBS.items()}
         for case in PATCH_67_PAIRS:
             projection, version = case["projection"], case["fixture_version"]
             directory = FIXTURE / projection
@@ -300,14 +327,15 @@ foreach($target in @('f100','f110','f200','f210')){
                                      {name: package.read(name) for name in package.namelist()})
 
     def test_runner_materializes_only_exact_same_actor_pairs(self):
-        cases = []
+        cases = [dict(MINOR_PAID_MINING_FACT, route="minor-paid-mining", candidate_sha=None)]
         for projection, (engine, engine_sha, source_sha, version) in SAME_ACTOR_FACTS.items():
             target = projection.split("-", 1)[0]
             cases.append({"target": target, "projection": projection, "engine": engine,
                           "engine_sha": engine_sha, "source_sha": source_sha,
                           "fixture_version": version, "source_mir": f"5.0.{target[1:]}59",
                           "successor_mir": f"5.0.{target[1:]}60", "candidate_sha": None})
-        cases.extend(ROLLING_PAIRS)
+        public_66 = {case["target"]: case["source_sha"] for case in PATCH_67_PAIRS}
+        cases.extend(dict(case, public_candidate_sha=public_66[case["target"]]) for case in ROLLING_PAIRS)
         cases.extend(PATCH_67_PAIRS)
         script = r'''
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
@@ -326,6 +354,7 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
   $candidate=if($pinned){$case.candidate_sha}else{'B'*64}
   $fixtureHash=if($pinned){$case.fixture_sha}else{'C'*64}
   $anchor=@{same_actor=$true;origin_mir=$case.source_mir;origin_archive_sha256=$case.source_sha;successor_mir=$case.successor_mir;successor_archive_sha256=$candidate;fixture_name=$fixture;fixture_version=$case.fixture_version;fixture_archive_sha256=$fixtureHash}
+  if($case.Contains('route')){$anchor.route=$case.route}
   $p=@{schema=1;kind='stable-anchor-upgrade';stage=$role;target=$case.target;factorio_line=($case.engine -replace '[.]\d+$','');settings_mode='Defaults';engine=@{version=$case.engine;sha256=$case.engine_sha};release_anchor=$anchor;mods=@(@{name='base';version=$case.engine;enabled=$true},@{name='more-infinite-research';version=$mir;enabled=$true},@{name=$fixture;version=$case.fixture_version;enabled=$true});archive_sha256=@{}}
   $p.archive_sha256['more-infinite-research_'+$mir+'.zip']=if($successor){$candidate}else{$case.source_sha};$p.archive_sha256[$fixture+'_'+$case.fixture_version+'.zip']=$fixtureHash
   if($pinned){
@@ -337,6 +366,17 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
   $selection=Get-StableAnchorSelection $p $selectedHash $input $inputSha 1 $false
   if(-not $selection.same_actor -or $selection.mir-cne$mir -or $selection.legacy-ne($case.target-in@('f100','f110')) -or $selection.fixture_version-cne$case.fixture_version -or $selection.engine_sha256-cne$case.engine_sha -or $selection.projection-cne$case.projection){throw 'wrong same-actor admission'}
   $projected=Join-Path $env:MIR_TEST_REPO ('build/actor/'+$case.projection)
+  if($case.Contains('public_candidate_sha')){
+   $public=($p|ConvertTo-Json -Depth 12)|ConvertFrom-Json -AsHashtable
+   $public.release_anchor.successor_archive_sha256=$case.public_candidate_sha
+   $publicHash=$selectedHash
+   if($successor){
+    $publicHash=$case.public_candidate_sha
+    $public.archive_sha256['more-infinite-research_'+$mir+'.zip']=$publicHash
+   }
+   $publicSelection=Get-StableAnchorSelection $public $publicHash $input $inputSha 1 $false
+   if($publicSelection.projection-cne$case.projection-or$publicSelection.successor_archive_sha256-cne$case.public_candidate_sha){throw 'public 5.0.66 selection drifted'}
+  }
   $binding=[pscustomobject]@{source=$projected;sha256=$fixtureHash}
   Assert-StableAnchorSameActorProjection -Repo $env:MIR_TEST_REPO -Fixture $binding -Selection $selection
   $member=Join-Path $projected 'plan.lua';$body=[IO.File]::ReadAllBytes($member)
@@ -352,6 +392,13 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
   if(-not$refused){throw "same-actor accepted the other cohort control for $($case.projection)"}
   $opponents=@('origin-hash','fixture-hash','engine-hash','same-actor','fixture-version','mir','archive','input')
   if($successor-or$pinned){$opponents+=@('candidate-hash')}
+  if($case.Contains('route')){
+   if($selection.route-cne$case.route){throw 'wrong paid mining route'}
+   $opponents+=@('unknown-route','missing-route','source-mir','successor-mir','target')
+  }else{
+   if($selection.route-cne''){throw 'patch pair entered a minor route'}
+   $opponents+=@('unknown-route','minor-route')
+  }
   if($pinned){$opponents+=@('coherent-wrong-fixture','other-candidate-version')}
   if($case.projection.EndsWith('-6667')){$opponents+=@('coherent-fixture-hash','coherent-candidate-hash')}
   if($case.engine-ceq'2.1.25'){$opponents+=@('older-fixture')}
@@ -364,6 +411,12 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
     engine-hash {$bad.engine.sha256='A'*64}
     same-actor {$bad.release_anchor.same_actor=$false}
     fixture-version {$bad.release_anchor.fixture_version='0.99.0'}
+    unknown-route {$bad.release_anchor.route='another-route'}
+    missing-route {$bad.release_anchor.Remove('route')}
+    minor-route {$bad.release_anchor.route='minor-paid-mining'}
+    source-mir {$bad.release_anchor.origin_mir='5.0.99999'}
+    successor-mir {$bad.release_anchor.successor_mir='5.1.99999'}
+    target {$bad.target='f200'}
     coherent-wrong-fixture {
      $olderVersion=$case.historical_fixture
      $bad.release_anchor.fixture_version=$olderVersion
@@ -407,6 +460,10 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
                 "git", "-C", str(ROOT), "cat-file", "blob", "ebbf95e6c071df52f1e6fb2f027b1eabf0150a13",
             ]))
             shutil.copytree(FIXTURE, canonical)
+            for name, oid in SHARED_ROLLING_BLOBS.items():
+                (canonical / name).write_bytes(subprocess.check_output([
+                    "git", "-C", str(ROOT), "cat-file", "blob", oid,
+                ]))
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             subprocess.run(["git", "-C", str(repo), "config", "core.autocrlf", "false"], check=True)
             subprocess.run(["git", "-C", str(repo), "config", "user.email", "fixture@example.invalid"], check=True)

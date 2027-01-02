@@ -34,7 +34,7 @@ def read_captured_source(repository, revision, path, expected_sha256):
         raise ValueError("Historical evidence needs its captured SHA256")
     try:
         data = subprocess.check_output(
-            ["git", "-C", str(repository), "show", revision + ":" + path],
+            ["git", "--no-replace-objects", "-C", str(repository), "show", revision + ":" + path],
             stderr=subprocess.PIPE,
         )
     except subprocess.CalledProcessError as error:

@@ -117,17 +117,17 @@ class DiagnosticsTests(unittest.TestCase):
           local native, alpha = world()
           local runtime = boot_scripted_effects(startup, native, messages)
           runtime.on_init()
-          assert(messages[1] == "[more-infinite-research] scripted-effects agriculture event=init active=true refreshed=true")
-          assert(messages[2] == "[more-infinite-research] scripted-effects spoilage event=init active=true reason=applied restored=false level=2 ambiguous=false")
+          assert(#messages == 1 and messages[1] ==
+            "[more-infinite-research] scripted-effects spoilage event=init active=true reason=applied restored=false level=2 ambiguous=false")
           local plant = {valid = true, force = alpha, tick_grown = 200}
           runtime.on_tower_planted_seed({tower = {valid = true, force = alpha}, plant = plant, tick = 100})
-          assert(#messages == 3 and messages[3]:find("agriculture event=tower%-planted%-seed applied=true", 1) ~= nil)
+          assert(#messages == 2 and messages[2]:find("agriculture event=tower%-planted%-seed applied=true", 1) ~= nil)
 
           storage = setmetatable({}, {__index = function() error("on_load read storage") end,
             __newindex = function() error("on_load wrote storage") end})
           game = setmetatable({}, {__index = function() error("on_load read game") end})
           runtime.on_load()
-          assert(#messages == 3, "on_load produced a diagnostic or accessed runtime state")
+          assert(#messages == 2, "on_load produced a diagnostic or accessed runtime state")
 
           local quiet_startup, quiet_messages = active_defaults(), {}
           local quiet_world = world()
@@ -151,8 +151,14 @@ class DiagnosticsTests(unittest.TestCase):
               spoilage_preservation = {enabled = true, effect_percent = 1},
               options = {["mir-debug-scripted-effects"] = false}}
           end
+          local plant_observed = false
+          local event = {plant = {}}
           package.preload["runtime.agriculture"] = function()
-            return {refresh = function() return {}, {active = trap, refreshed = trap} end}
+            return {on_tower_planted_seed = function(_, _, native)
+              assert(native == event)
+              plant_observed = true
+              return {applied = true, level = trap, multiplier = trap}
+            end}
           end
           package.preload["runtime.spoilage"] = function()
             return {reconcile = function() return {}, {active = trap, effective_level = trap,
@@ -160,6 +166,8 @@ class DiagnosticsTests(unittest.TestCase):
           end
           local runtime = require("runtime.scripted_effects")
           runtime.on_init()
+          runtime.on_tower_planted_seed(event)
+          assert(plant_observed)
           package.preload["runtime.configuration"] = nil
           package.preload["runtime.agriculture"] = nil
           package.preload["runtime.spoilage"] = nil

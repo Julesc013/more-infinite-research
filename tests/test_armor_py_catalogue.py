@@ -255,7 +255,9 @@ class ArmorPyCatalogueTests(unittest.TestCase):
             return {type="technology", name="fixture-gears", unit={time=1, ingredients={{"automation-science-pack", 1}}}}
           end
           package.preload["research.generator"] = function()
-            return {install=function(rows, stage) stage.writes = stage.writes + 1; stage.installed = rows end}
+            local generator = assert(loadfile(player_root .. "/research/generator.lua"))()
+            generator.install = function(rows, stage) stage.writes = stage.writes + 1; stage.installed = rows end
+            return generator
           end
           -- Keep the real transport/descriptor boundary. Only carrier output
           -- is outside this focused material/publication-order control.

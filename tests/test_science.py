@@ -2092,6 +2092,52 @@ class ScienceTests(unittest.TestCase):
             "later missing unfamiliar input did not trigger one bounded recipe-only scan")
         ''')
 
+    def test_f210_science_requires_a_nonempty_shared_roll_for_named_and_direct_production(self):
+        self.lua.execute(r'''
+          local pack, white = "planetary-data", "space-science-pack"
+          local cases = {
+            {name="empty-at-zero", shared={min=0, max=0}, expected=false},
+            {name="empty-in-middle", shared={min=0.4, max=0.4}, expected=false},
+            {name="empty-at-one", shared={min=1, max=1}, expected=false},
+            {name="positive", shared={min=0.4, max=1}, expected=true},
+            {name="negative-end", shared={min=-0.1, max=0.2}, expected=false},
+            {name="above-one", shared={min=0.4, max=1.1}, expected=false},
+            {name="missing-end", shared={min=0.4}, expected=false},
+            {name="default", expected=true},
+            {name="independent-zero", shared={min=0, max=1}, independent=0, expected=false},
+          }
+          for _, case in ipairs(cases) do
+            local raw = install_sources(raw_with({pack, white, "automation-science-pack"},
+              {all={pack, white, "automation-science-pack"}}), false)
+            local function product(name)
+              return {type="item", name=name, amount=1, shared_probability=case.shared,
+                independent_probability=case.independent}
+            end
+            raw.item.satellite.rocket_launch_products[1] = product(white)
+            raw.recipe["planetary-direct-source"] = {enabled=true,
+              ingredients={{"iron-plate", 1}}, results={product(pack)}}
+            raw.item["iron-plate"] = {name="iron-plate"}
+
+            local native = technology({{"automation-science-pack", 2}})
+            local named = science.apply(native, {}, science.prepare({raw=raw, target={id="f210"},
+              options={["mir-science-pack-ingredient-policy"]="space"}}))
+            assert(named.enabled == case.expected, "named science source: " .. case.name)
+            if not case.expected then
+              assert(named.reason == "invalid-science-source:space-science-pack:payload-output:satellite")
+            end
+
+            local direct = technology({{"automation-science-pack", 2}})
+            local context = science.prepare({raw=raw, target={id="f210"},
+              options={["mir-science-pack-ingredient-policy"]="all"}})
+            science.apply(direct, {}, context)
+            local ingredients = names(direct.unit.ingredients)
+            assert((ingredients:find("planetary-data:1", 1, true) ~= nil) == case.expected,
+              "direct science source: " .. case.name .. " (" .. ingredients .. ")")
+            assert(context.fresh_recipe_visits == 7 and context.fresh_technology_visits == 0,
+              "science seed enumerated foreign tables again")
+          end
+        ''')
+
     def test_fresh_science_native_selections_change_only_the_frozen_mir_arm(self):
         profiles = []
         expected_arms = (

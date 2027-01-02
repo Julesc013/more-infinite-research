@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: specification
 owner: mir-maintainers
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-22
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -103,6 +103,8 @@ Readable compact code is preferred over compressed code. Core LOC/import growth,
 ## Cohesive features and preservation boundaries
 
 `ARCH-13` — Keep engine lifecycle entrypoints visible and thin; group private implementation by feature ownership below them. Extract a module when its responsibility, state or change cadence is distinct, not to meet an arbitrary line limit. Separate mechanical relocation, semantic extraction and behavior changes into reviewable units. Preserve public imports, prototype/settings IDs, saved keys and migration filenames; module movement alone grants no compatibility exception.
+
+Review consolidation under the same rule. A single implementation may live alongside its only consumer when they share authority, activation and lifetime. Compare the cost of the complete operation across modules, tests and tools. A thin facade that relocates the same decisions earns no simplification credit. The [5.1 review](../docs/implementation/mir51-architecture-review.md) records candidates and counterexamples.
 
 Worker cargo must distinguish the following responsibilities. Other preservation features reuse only operations with the same semantics; they do not inherit worker history or provider policy merely by sharing a queue helper.
 

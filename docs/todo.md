@@ -18,7 +18,7 @@ Start here, then read the selected work package in the [completion plan](impleme
 
 ## Current release and next work
 
-**Start with [5.0.67](#turn-1-for-5067).** [5.0.66](progress.md#published-5066-maintenance-release) is the public stable at this decision. The [tested metal packages](progress.md#research-review-on-1-january-2027) predate the four electronics. They cannot satisfy the new scope. Target the final 5.0 stable and go directly to [5.1.0](#turn-2-for-510) after the [maintenance exit](roadmap.md#remainder-of-50x). Keep [#3313](https://github.com/Julesc013/more-infinite-research/pull/3313) separate until then. There is no scheduled intermediate patch.
+**Start with the [5.1 handoff](#turn-2-for-510).** The [verified GitHub delivery of 5.0.67](progress.md#published-5067-maintenance-release) supplies the stable upgrade origin. Reconcile [#3313](https://github.com/Julesc013/more-infinite-research/pull/3313) with the delivered maintenance tree. Prove that the minor preserves and completes authentic investment before moving development to `dev`.
 
 Use the [release cadence](development.md#daily-release-cadence), one coordinator, one active native assignment and at most one pending. At the 18:00 Australia/Sydney checkpoint (and the named next decision), record the open gate, owner, smallest decisive action and its verified outcome. A separately qualified patch can ship while independent maintenance or extension work continues.
 
@@ -28,17 +28,20 @@ Use one implementation turn per release objective. A turn can contain several bo
 
 #### Turn 1 for 5.0.67
 
-Complete the [six-product repair](implementation/mir51-research-audit.md#5067-execution-order) on `dev`. First preserve the native-owner enabled-field refusal through the real caller and run Wooden board against Multi-layer circuit board in the first available governed factory. Reconcile [#3341](https://github.com/Julesc013/more-infinite-research/pull/3341) independently. Use both results before fixing names or economics. Use [the release split](implementation/mir51-research-audit.md#what-enters-the-final-50-release) for the wider inventory. Protect earned work and resolve supported blockers. Include the [final-stable upgrade matrix](../spec/migrations.md#release-tier-upgrade-matrix) from the outset. Stop after verified delivery, final designation on the tested bytes and an explicit record of the catalogue work carried to 5.1.
+The [six-product repair and delivery](progress.md#published-5067-maintenance-release) are complete. Keep the [original qualification matrix](implementation/mir51-research-audit.md#release-evidence), the worker and laser continuations, both menu histories and the [Galore source review](progress.md#angels-galore-source-review) in their exact scopes. Use 5.0.67 for routine upgrade comparisons and the applicable earlier public origins for landmark regression.
 
-Resume the [merged candidate qualification](progress.md#qualification-after-the-development-merge) on the exact package. Preserve the verified F100, F110, MIR2, MIR3 and MIR4 successors and the [three exact electronics factories](progress.md#exact-candidate-electronics-and-modern-landmarks). The [matched readback](progress.md#matched-load-library-and-menu-readback) records the cached-load and Library passes, both fullscreen failures and the reproduced Windows OCR fault. Preserve the [complete Windows windowed observation](progress.md#complete-windows-windowed-menu-observation) and finish the matched Linux comparison on the corrected freeze. Verify both sides of the [Factorio 2.1.28 caption correction](progress.md#factorio-2128-rechecks-and-fractional-ceiling-correction), protected remaining bills and the two English Platinum cases. Use the [Galore source review](progress.md#angels-galore-source-review) to bind the actual archive closure and distinguish module permissions, recipe yields and owner or prerequisite changes before promising that profile.
 
 #### Turn 2 for 5.1.0
 
 Require the [5.0.67 handoff](implementation/mir5-completion-plan.md#handoff-test-for-51). Reconcile the maintenance work into the minor with its original history and demonstrate a paid 5.0.67 → 5.1.0 upgrade before bringing the reviewed integration to `dev`. Keep the old controls running while [replacing the ordinary research path](architecture.md#one-family-and-several-possible-outcomes). Complete the [ordered work packages](implementation/mir5-completion-plan.md#integration-order), including the [catalogue and switch programme](implementation/mir51-research-audit.md#catalogue-and-switch-work-in-51) and [migration cases](implementation/mir5-completion-plan.md#upgrade-and-removal-cases), before the [first stable decision](implementation/mir5-completion-plan.md#first-stable-51-decision). Use private checkpoints and preserve existing editions and consumers.
 
+- Reproduce the existing Settings discrepancy using the approved Platinum case. Keep the effective setting visible and show the same current availability reason as the Research view. Exercise disabled Tin and an external owner alongside it.
+- Demonstrate Gunmetal as the first shared alloy return check and Invar as its reuse case. [Next alloy comparison](implementation/mir51-research-audit.md#first-alloy-restorations).
+- Measure repeated fixture setup under the bound host driver. The earlier 59-test combined pipeline passed an in-memory fresh Lua transfer experiment. Qualify any test tool change separately.
+
 #### Parallel review and release obligations
 
-Use the following comparisons in the applicable turn. Additional safe restorations may enter 5.0.67 when already qualified. Escalate a supported crash, investment loss or false reward before freezing any affected patch.
+The following scope decisions and counterexamples inform 5.1. Escalate a supported crash, investment loss or false reward before any affected freeze.
 
 | Release boundary | Next assignment | Smallest decisive comparison |
 | --- | --- | --- |

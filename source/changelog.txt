@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 5.1.0
+Date: 2027-01-02
+
+  Changes:
+
+    - Share native technology construction and keep ordinary worker cargo completion checks on the earning force.
+    - Reuse the Research Library catalogue and queue observation while keeping selection bound to the displayed technology.
+
+---------------------------------------------------------------------------------------------------
 Version: 5.0.67
 Date: 2027-01-01
 

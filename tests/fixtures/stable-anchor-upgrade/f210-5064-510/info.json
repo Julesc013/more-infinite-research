@@ -1,0 +1,9 @@
+{
+  "name": "mir-fixture-mir5-stable-anchor-upgrade",
+  "version": "0.14.0",
+  "title": "MIR F210 5.0.64 to 5.1.0 paid mining anchor",
+  "author": "MIR maintainers",
+  "description": "Private F210 paid mining upgrade anchor for MIR 5.0.64 to 5.1.0.",
+  "factorio_version": "2.1",
+  "dependencies": ["base = 2.1.28", "(?) more-infinite-research"]
+}

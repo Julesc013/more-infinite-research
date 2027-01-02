@@ -1,7 +1,6 @@
 -- Agricultural growth speed changes only the plant supplied by a native
--- on_tower_planted_seed event. Callers provide resolved configuration, native
--- game/event values and this feature's direct saved bucket; this module has no
--- event registration, settings/storage access, imports, or plant scans.
+-- on_tower_planted_seed event. Callers provide resolved configuration and
+-- the event's native values.
 local M = {}
 
 M.technology_name = "recipe-prod-research_agricultural_growth_speed-1"
@@ -43,36 +42,6 @@ local function multiplier_for_force(force, per_level_multiplier)
   return math.min(MAX_MULTIPLIER, per_level_multiplier ^ level), level
 end
 
-local function force_name(key, force)
-  local name = force and force.name
-  if type(name) == "string" and name ~= "" then return name end
-  return type(key) == "string" and key ~= "" and key or nil
-end
-
--- Preserve the historical unversioned bucket's one useful field without
--- making its snapshot authoritative for application. The event always reads
--- the actual tower/plant force so research reversal takes effect immediately.
-function M.refresh(game, config, state)
-  local enabled, per_level_multiplier = checked_config(config)
-  if not enabled then
-    if type(state) == "table" then state.force_multipliers = {} end
-    return state, {active = false, refreshed = false}
-  end
-  if game == nil or game.forces == nil then error("MIR agriculture requires game.forces", 2) end
-
-  local next_state = type(state) == "table" and state or {}
-  local snapshots = {}
-  for key, force in pairs(game.forces) do
-    local name = force_name(key, force)
-    if name and name ~= "enemy" and name ~= "neutral" then
-      local multiplier, level = multiplier_for_force(force, per_level_multiplier)
-      snapshots[name] = {level = level, multiplier = multiplier}
-    end
-  end
-  next_state.force_multipliers = snapshots
-  return next_state, {active = true, refreshed = true}
-end
-
 local function read_tick_grown(plant)
   local ok, value = pcall(function() return plant.tick_grown end)
   if not ok or not finite_number(value) then return nil end
@@ -98,37 +67,35 @@ local function event_tick(game, event)
   return finite_number(tick) and tick or nil
 end
 
--- Apply the recovered native event mutation. `state` is accepted to make the
--- caller's ownership explicit but is not consulted for gameplay: the saved
--- historical force snapshot can be stale after a reversal, while the event's
--- current tower/plant force is authoritative.
-function M.on_tower_planted_seed(game, config, state, event)
+-- The current force supplies the research level for each new plant.
+-- Resets, merges and reversals need no separate refresh.
+function M.on_tower_planted_seed(game, config, event)
   local enabled, per_level_multiplier = checked_config(config)
-  if not enabled then return state, {active = false, applied = false, reason = "disabled"} end
+  if not enabled then return {active = false, applied = false, reason = "disabled"} end
   if type(event) ~= "table" or event.plant == nil then
-    return state, {active = true, applied = false, reason = "invalid-event"}
+    return {active = true, applied = false, reason = "invalid-event"}
   end
   local plant = event.plant
-  if plant.valid == false then return state, {active = true, applied = false, reason = "invalid-plant"} end
+  if plant.valid == false then return {active = true, applied = false, reason = "invalid-plant"} end
 
   local force = event_force(event, plant)
   local multiplier, level = multiplier_for_force(force, per_level_multiplier)
-  if level <= 0 then return state, {active = true, applied = false, reason = "missing-research"} end
-  if multiplier <= 1 then return state, {active = true, applied = false, reason = "unit-multiplier"} end
+  if level <= 0 then return {active = true, applied = false, reason = "missing-research"} end
+  if multiplier <= 1 then return {active = true, applied = false, reason = "unit-multiplier"} end
 
   local now = event_tick(game, event)
-  if now == nil then return state, {active = true, applied = false, reason = "invalid-tick"} end
+  if now == nil then return {active = true, applied = false, reason = "invalid-tick"} end
   local tick_grown = read_tick_grown(plant)
-  if tick_grown == nil then return state, {active = true, applied = false, reason = "tick-grown-unreadable"} end
+  if tick_grown == nil then return {active = true, applied = false, reason = "tick-grown-unreadable"} end
   local remaining = tick_grown - now
-  if remaining <= 1 then return state, {active = true, applied = false, reason = "already-growing"} end
+  if remaining <= 1 then return {active = true, applied = false, reason = "already-growing"} end
 
   local target = now + math.max(1, math.floor(remaining / multiplier))
-  if target >= tick_grown then return state, {active = true, applied = false, reason = "no-acceleration"} end
+  if target >= tick_grown then return {active = true, applied = false, reason = "no-acceleration"} end
   if not write_tick_grown(plant, target) then
-    return state, {active = true, applied = false, reason = "tick-grown-write-failed"}
+    return {active = true, applied = false, reason = "tick-grown-write-failed"}
   end
-  return state, {
+  return {
     active = true, applied = true, level = level, multiplier = multiplier,
     tick_grown = target
   }

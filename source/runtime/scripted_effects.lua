@@ -1,13 +1,12 @@
 -- Lifecycle owner for the two Space Age scripted effects. The pure component
--- modules own their calculations; this module owns only their exact historic
--- unversioned `storage.mir` buckets and named event entry points.
+-- modules own their calculations. The global spoilage contribution retains
+-- its original saved bucket. Agriculture reads the current planting force.
 local agriculture = require("runtime.agriculture")
 local spoilage = require("runtime.spoilage")
 local effective_values = require("runtime.configuration")
 
 local M = {}
 
-local AGRICULTURE_BUCKET = "agricultural_growth_speed"
 local SPOILAGE_BUCKET = "spoilage_preservation"
 
 local function resolved_config(name)
@@ -61,16 +60,6 @@ local function save_bucket(name, value)
   namespace[name] = value
 end
 
-local function refresh_agriculture(event_name)
-  local value, facts = agriculture.refresh(game, agriculture_config, bucket(AGRICULTURE_BUCKET))
-  save_bucket(AGRICULTURE_BUCKET, value)
-  if scripted_effect_diagnostics then
-    debug_log("agriculture event=" .. event_name
-      .. " active=" .. tostring(facts.active)
-      .. " refreshed=" .. tostring(facts.refreshed))
-  end
-end
-
 local function reconcile_spoilage(event_name)
   local value, facts = spoilage.reconcile(game, spoilage_config, bucket(SPOILAGE_BUCKET))
   save_bucket(SPOILAGE_BUCKET, value)
@@ -90,7 +79,7 @@ local function research_name(event)
 end
 
 function M.events_active()
-  return agriculture_config.enabled == true or spoilage_config.enabled == true
+  return spoilage_config.enabled == true
 end
 
 function M.agriculture_events_active()
@@ -98,20 +87,16 @@ function M.agriculture_events_active()
 end
 
 function M.on_init()
-  refresh_agriculture("init")
   reconcile_spoilage("init")
 end
 
 function M.on_configuration_changed()
-  refresh_agriculture("configuration-changed")
   reconcile_spoilage("configuration-changed")
 end
 
 local function reconcile_research(event, event_name)
   local name = research_name(event)
-  if name == agriculture.technology_name then
-    refresh_agriculture(event_name)
-  elseif name == spoilage.technology_name then
+  if name == spoilage.technology_name then
     reconcile_spoilage(event_name)
   end
 end
@@ -125,35 +110,26 @@ function M.on_research_reversed(event)
 end
 
 function M.on_technology_effects_reset()
-  refresh_agriculture("technology-effects-reset")
   reconcile_spoilage("technology-effects-reset")
 end
 
 -- Force lifecycle events can lower the highest completed spoilage level even
 -- when every configured cap is unlimited. The merged source is already
--- invalid when Factorio raises on_forces_merged, so both components refresh
--- from the current game.forces snapshot instead of retaining a source row.
-local function reconcile_force_change(event_name)
-  refresh_agriculture(event_name)
-  reconcile_spoilage(event_name)
-end
-
+-- invalid when Factorio raises on_forces_merged.
 function M.on_force_created()
-  reconcile_force_change("force-created")
+  reconcile_spoilage("force-created")
 end
 
 function M.on_force_reset()
-  reconcile_force_change("force-reset")
+  reconcile_spoilage("force-reset")
 end
 
 function M.on_forces_merged()
-  reconcile_force_change("forces-merged")
+  reconcile_spoilage("forces-merged")
 end
 
 function M.on_tower_planted_seed(event)
-  local value, facts = agriculture.on_tower_planted_seed(game, agriculture_config,
-    bucket(AGRICULTURE_BUCKET), event)
-  save_bucket(AGRICULTURE_BUCKET, value)
+  local facts = agriculture.on_tower_planted_seed(game, agriculture_config, event)
   if scripted_effect_diagnostics and facts.applied == true then
     debug_log("agriculture event=tower-planted-seed applied=true level=" .. tostring(facts.level)
       .. " multiplier=" .. tostring(facts.multiplier))

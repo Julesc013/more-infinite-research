@@ -35,6 +35,47 @@ class LibraryTests(unittest.TestCase):
           assert(storage.mir_library.players[1].selected==gear.name)
         ''')
 
+    def test_research_render_shares_one_queue_observation_between_list_and_detail(self):
+        self.lua.execute(r'''
+          -- This control exercises the production model rather than the
+          -- lightweight GUI-double model used by most layout-only tests.
+          package.preload["presentation.library_model"] = nil
+          package.loaded["presentation.library_model"] = nil
+          boot()
+          library_declarations={{id=gear.name,family="research_gears",progression=1}}
+          local force, queue_reads = player.force, 0
+          local queue={gear}
+          force.research_queue=nil
+          setmetatable(force,{__index=function(_,key)
+            if key=="research_queue" then queue_reads=queue_reads+1;return queue end
+          end})
+          local root=library.open(player,{family="mir",selected=gear.name})
+          assert(root and queue_reads==1,
+            "one Research render must share the queue fact, reads="..queue_reads)
+          -- A distinct next render observes the changed native queue once.
+          queue={foreign}
+          assert(library.open(player,{family="mir",selected=gear.name})==root)
+          assert(queue_reads==2,"the next render must refresh its live queue fact")
+          assert(gear.level==3 and foreign.level==1)
+
+          -- A configuration index is static while it is loaded.  The source
+          -- declaration is observed again only after configuration invalidates
+          -- that index, never once per open view.
+          boot()
+          local family_reads=0
+          local authored=setmetatable({id=gear.name,progression=1},{__index=function(_,key)
+            if key=="family" then family_reads=family_reads+1;return "research_gears" end
+          end})
+          library_declarations={authored}
+          library.open(player,{tab="queue"})
+          local prepared_reads=family_reads
+          library.open(player,{tab="queue"})
+          assert(family_reads==prepared_reads,"reopen reread immutable family declarations")
+          library.on_configuration_changed()
+          library.open(player,{tab="queue"})
+          assert(family_reads>prepared_reads,"configuration retained the prior family declaration index")
+        ''')
+
     def test_research_refresh_reuses_the_technology_for_an_untranslated_row(self):
         self.lua.execute(r'''
           package.preload["presentation.library_model"]=nil
@@ -235,6 +276,8 @@ class LibraryTests(unittest.TestCase):
 
     def test_family_descriptor_limit_skips_native_caption_scan(self):
         self.lua.execute(r'''
+          package.preload["presentation.library_model"] = nil
+          package.loaded["presentation.library_model"] = nil
           boot()
           local descriptor_reads=0
           library_declarations={}
@@ -585,12 +628,20 @@ class LibraryTests(unittest.TestCase):
             "expected displayed row 2 to be B, got " .. #list.items .. " items and " .. tostring(list.items[2] and list.items[2][2]))
           native_handlers.events[7]({force=force})
           local native_queue = {rows[2], rows[3]}
-          force.research_queue, force.current_research = native_queue, rows[2]
+          force.research_queue, force.current_research = nil, rows[2]
+          local queue_reads = 0
+          setmetatable(force, {__index = function(_, key)
+            if key == "research_queue" then
+              queue_reads = queue_reads + 1
+              return native_queue
+            end
+          end})
           list.selected_index = 2
           library.on_gui_selection_state_changed({player_index=1, element=list})
           assert(storage.mir_library.players[1].selected == rows[2].name,
             "selection moved to a different row when the queued filter shifted")
           assert(list.selected_index == 1, "clicked row did not move to its live position")
+          assert(queue_reads == 1, "selection and detail must share one queue observation")
           local open = research_content(root).mir_library_list_pane.mir_library_actions.mir_library_open_native
           library.on_gui_click({player_index=1, element=open})
           assert(player.opened_technology == rows[2] and force.research_queue == native_queue

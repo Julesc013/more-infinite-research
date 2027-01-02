@@ -545,8 +545,11 @@ class BobCoreMaterialTests(unittest.TestCase):
                 unit={time=1, ingredients={{"automation-science-pack", 1}}}}
             end}
           end
-          package.preload["research.generator"] = function() return {install=function(rows, stage)
-            stage.installs=(stage.installs or 0)+1;stage.installed=rows end} end
+          local generator = require("research.generator")
+          generator.install = function(rows, stage)
+            stage.installs = (stage.installs or 0) + 1
+            stage.installed = rows
+          end
           package.preload["compatibility.modern_catalogue"] = function()
             local catalogue = assert(loadfile(player_root.."/compatibility/modern_catalogue.lua"))()
             return {bob_angel_f210_profile=require("compatibility.bob_angel_f210_profile").select,
@@ -555,7 +558,7 @@ class BobCoreMaterialTests(unittest.TestCase):
               is_f200_non_k2_space_exploration=function() return false end,
               retains_bob_native_continuations=function() return false end,
               native_owner_fallbacks=function() return {} end,
-              continuations=function() return {{id="worker-robots-storage-4",defaults={
+              continuations=function() return {{id="worker-robots-storage-4",family="worker-robots-storage",defaults={
                 enabled=true,base_cost=200,effect_percent=1,growth_factor=1.5,
                 linear_increment=0,max_level=0,research_time=60}}} end,
               select=function() return {

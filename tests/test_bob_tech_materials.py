@@ -218,6 +218,7 @@ class BobTechMaterialTests(unittest.TestCase):
         gunmetal["growth_factor"] = 2
         gunmetal["research_time"] = 45
         gunmetal["effect_percent"] = 3
+        gunmetal["enabled"] = False
         values["streams"]["research_material_tin"]["enabled"] = False
         rows = {row["name"]: row for row in _plain(self.lua, self.rows(values=values))}
         self.assertEqual("(250+3*(L-1))*2^(L-1)", rows["recipe-prod-research_material_gunmetal-1"]["unit"]["count_formula"])
@@ -227,6 +228,8 @@ class BobTechMaterialTests(unittest.TestCase):
         self.assertEqual(0.03, rows["recipe-prod-research_material_gunmetal-1"]["effects"][0]["change"])
         self.assertEqual(0.03, rows["recipe-prod-research_material_gunmetal-4"]["effects"][0]["change"])
         self.assertFalse(rows["recipe-prod-research_material_tin-1"]["enabled"])
+        self.assertFalse(rows["recipe-prod-research_material_gunmetal-1"]["enabled"])
+        self.assertFalse(rows["recipe-prod-research_material_gunmetal-4"]["enabled"])
         self.assertEqual(3, rows["recipe-prod-research_material_gunmetal-1"]["max_level"])
         self.assertEqual("infinite", rows["recipe-prod-research_material_gunmetal-4"]["max_level"])
 
@@ -530,11 +533,40 @@ class BobTechMaterialTests(unittest.TestCase):
                 stage = family.get(stage_name)
                 if not stage:
                     continue
-                row = declared[stage["id"]]
-                self.assertEqual(stage["level"], row["progression"])
-                self.assertEqual(family["productivity_ceiling"], row["productivity_ceiling"])
-                self.assertEqual(recipes, row["productivity_recipes"])
-                self.assertEqual(f"ips-max-level-{family['key']}", row["cap_setting"])
+                key = family["key"]
+                stage_maximum = stage["max_level"]
+                if stage_maximum == "infinite":
+                    stage_maximum = 2**32 - 1
+                self.assertEqual({
+                    "id": stage["id"], "family": key, "progression": stage["level"],
+                    "native_order": stage["order"], "setting": f"ips-enable-{key}",
+                    "cap_setting": f"ips-max-level-{key}",
+                    "settings": [f"ips-{part}-{key}" for part in (
+                        "enable", "cost-base", "cost-linear-increment", "cost-growth",
+                        "max-level", "research-time", "effect-per-level",
+                    )],
+                    "recipe": recipes[0], "locale_key": "description.productivity-bonus",
+                    "productivity_ceiling": family["productivity_ceiling"],
+                    "productivity_recipes": recipes, "ownership_kind": "authored_generated",
+                    "material_stage_max_level": stage_maximum,
+                    "retain_unavailable_cap_right": True,
+                    "cancel_queued_when_unavailable": True,
+                    "legacy_binding": {"source": "generated-stream", "operation": "emit"},
+                }, declared[stage["id"]])
+        self.assertTrue(declared.keys().isdisjoint(catalogue["internal_credit_ids"]().keys()))
+
+        partial = dict(self.facts["required_mods"])
+        del partial["angelssmeltinggraphics"]
+        self.lua.globals().mods = _lua_value(self.lua, partial)
+        catalogue, material_declaration_loaded = self.lua.execute(r'''
+          package.loaded["research.catalogue"] = nil
+          package.loaded["research.bob_tech_materials"] = nil
+          local catalogue = require("research.catalogue")
+          local rows = catalogue.declared()
+          return rows, package.loaded["research.bob_tech_materials"] ~= nil
+        ''')
+        self.assertTrue(declared.keys().isdisjoint(row["id"] for row in catalogue.values()))
+        self.assertFalse(material_declaration_loaded)
 
     def test_only_the_three_admitted_family_settings_are_visible(self):
         self.lua.globals().mods = self.active_mods()
@@ -579,7 +611,7 @@ class BobTechMaterialTests(unittest.TestCase):
               is_f200_non_k2_space_exploration=function() return false end,
               retains_bob_native_continuations=function() return false end,
               native_owner_fallbacks=function() return {} end,
-              continuations=function() return {{id="worker-robots-storage-4",defaults={
+              continuations=function() return {{id="worker-robots-storage-4",family="worker-robots-storage",defaults={
                 enabled=true,base_cost=200,effect_percent=1,growth_factor=1.5,
                 linear_increment=0,max_level=0,research_time=60}}} end,
               select=function() return {bob_angel=false, bob_tech_materials=true, definitions={}, continuations={},
@@ -594,8 +626,9 @@ class BobTechMaterialTests(unittest.TestCase):
                   prerequisites={definition.owner}}
               end,
               continuation=function(definition, values)
-                assert(definition.id=="worker-robots-storage-4"
-                  and values.streams["worker-robots-storage"].effect_percent==1)
+                assert(definition.id=="worker-robots-storage-4" and definition.family=="worker-robots-storage")
+                assert(values.streams[definition.family]==definition.defaults and definition.defaults.effect_percent==1)
+                assert(fixture_values.streams[definition.family]==nil, "recovery changed the resolved profile")
                 return fixture_worker
               end,
               retain_external_weapon_coverage=function(selection, rows, context)

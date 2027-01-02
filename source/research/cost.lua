@@ -14,15 +14,66 @@ local function number_text(value)
   return string.format("%.15g", value)
 end
 
+local function curve(first_level, base, increment, growth, growth_text)
+  local entry = number_text(base)
+  if increment == 0 and growth == 1 then return entry end
+  local offset = "(L-" .. first_level .. ")"
+  if increment ~= 0 then
+    entry = entry .. "+" .. number_text(increment) .. "*" .. offset
+    if growth == 1 then return entry end
+    entry = "(" .. entry .. ")"
+  end
+  return entry .. "*" .. (growth_text or number_text(growth)) .. "^" .. offset
+end
+
 function M.cost(base, increment, growth)
   assert(base >= 1 and increment >= 0 and growth >= 1 and growth <= 1000, "MIR invalid research cost bounds")
-  local b, d, g = number_text(base), number_text(increment), number_text(growth)
-  if growth == 1 then
-    if increment == 0 then return b end
-    return b .. "+" .. d .. "*(L-1)"
+  return curve(1, base, increment, growth)
+end
+
+-- A new curve is anchored at the first purchasable level. A caller with an
+-- existing native owner must establish its authority separately. Never infer
+-- an old payment or choose a baseline from the version of a save.
+local fields = {entry=true, growth=true, increment=true, time=true, enabled=true, max_level=true}
+local function apply(row, layer, source)
+  assert(type(layer) == "table" and getmetatable(layer) == nil, "MIR invalid price " .. source)
+  for field, value in pairs(layer) do
+    assert(fields[field], "MIR unknown research price field")
+    row[field], row.source[field] = value, source
   end
-  if increment == 0 then return b .. "*" .. g .. "^(L-1)" end
-  return "(" .. b .. "+" .. d .. "*(L-1))*" .. g .. "^(L-1)"
+end
+
+local function positive_count(value)
+  return finite(value) and value >= 1 and value <= 4294967295
+end
+
+function M.resolve_curve(first_level, defaults, overrides, prior, imported)
+  assert(positive_count(first_level) and first_level < 4294967295 and first_level % 1 == 0,
+    "MIR invalid first_level")
+  local row = {first_level=first_level, source={}}
+  apply(row, defaults, "default")
+  if overrides ~= nil then apply(row, overrides, "override") end
+  if imported ~= nil then apply(row, imported, "import") end
+  if row.entry == "last" or row.entry == "last-ratio" or row.growth == "last-ratio" then
+    assert(first_level > 1 and type(prior) == "table" and positive_count(prior.last),
+      "MIR missing or invalid predecessor last count")
+    if row.entry == "last" then row.entry = prior.last end
+    if row.entry == "last-ratio" or row.growth == "last-ratio" then
+      assert(first_level > 2 and positive_count(prior.previous), "MIR missing or invalid predecessor previous count")
+      local ratio = math.max(1, prior.last / prior.previous)
+      if row.entry == "last-ratio" then row.entry = prior.last * ratio end
+      if row.growth == "last-ratio" then row.growth = ratio end
+    end
+  end
+  assert(positive_count(row.entry), "MIR invalid research entry")
+  assert(finite(row.increment) and row.increment >= 0 and row.increment <= 4294967295, "MIR invalid research increment")
+  assert(finite(row.growth) and row.growth >= 1 and row.growth <= 1000, "MIR invalid research growth")
+  assert(finite(row.time) and row.time >= 1/60 and row.time <= 3600000, "MIR invalid research time")
+  assert(type(row.enabled) == "boolean", "MIR invalid research enabled")
+  local cap = row.max_level
+  assert(cap == 0 or finite(cap) and cap >= first_level and cap < 4294967295 and cap % 1 == 0, "MIR invalid research max_level")
+  row.formula = curve(first_level, row.entry, row.increment, row.growth)
+  return row
 end
 
 local function legacy_six(value)
@@ -73,14 +124,7 @@ function M.continuation(stream, first_level, predecessor_count, previous_count, 
   if require_payable and (not finite(first_count) or first_count < 1 or first_count > 4294967295) then
     unpayable(decline)
   end
-  local first_text = number_text(first_count)
-  if legacy_growth == 1 then
-    if increment == 0 then return first_text end
-    return first_text .. "+" .. number_text(increment) .. "*(L-" .. first_level .. ")"
-  end
-  if increment == 0 then return first_text .. "*" .. growth_text .. "^(L-" .. first_level .. ")" end
-  return "(" .. first_text .. "+" .. number_text(increment) .. "*(L-" .. first_level .. "))*"
-    .. growth_text .. "^(L-" .. first_level .. ")"
+  return curve(first_level, first_count, increment, legacy_growth, growth_text)
 end
 
 return M

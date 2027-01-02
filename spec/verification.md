@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: specification
 owner: mir-maintainers
-last_reviewed: 2026-11-23
+last_reviewed: 2026-12-22
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -37,6 +37,8 @@ Properties: identical ordered input gives the same intended native output; an un
 Test mutations should deliberately remove validation, shift a formula level, change an effect target, alias an array or grant a hidden carrier; the independent oracle must fail. Correct a bad oracle only using independent engine/source evidence, not by copying the candidate's unexpected output.
 
 For each behavioral repair, name the violated invariant and every current consumer of that rule. Reproduce the triggering instance and at least one distinct instance of the same semantics when one exists; use a bounded synthetic instance when it is needed to expose name-specific behavior. Vary irrelevant names, unrelated settings/mods and representation order only where the contract says they are irrelevant. Include the applicable opposing cases: a genuinely changed contract, unavailable history, missing authority, foreign state and invested work. Exercise relevant add/remove/re-add, replacement, no-op, initialization/configuration, completion and save/load boundaries; justify excluded axes rather than requiring their full Cartesian product. At least one independently specified regression must reject the old behavior. Select cheap work-count/ownership checks and native cases by the changed paths, retain applicable unchanged evidence under its original identity, and disclose unresolved resource impact. A passing fixture must not turn its incidental mod list, version or ordering into production policy. See [declarative support and bounded behavior](architecture.md#declarative-support-and-bounded-behavior).
+
+When replacing a structural test, state the contract it protects. Prove a harmless private rename passes and a deliberate behavioural violation fails under the replacement before deleting the old assertion. Preserve exact checks on public and persistent identities, target contents and independent historical fixtures. See the [5.1 review examples](../docs/implementation/mir51-architecture-review.md#requirements-to-retire-or-qualify). Compare native reads and writes separately from user-visible latency. A lower host counter alone cannot qualify a performance claim.
 
 ## Native matrix
 

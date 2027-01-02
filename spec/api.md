@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: specification
 owner: mir-maintainers
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-22
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -74,6 +74,34 @@ Use a real consumer to define the smallest additive surface. It must exercise a 
 | Evolution and absence | Save, independent cold reloads, companion upgrade and applicable MIR upgrade preserve owned state and foreign work. Optional absence and supported removal/return are explicit; unsupported loss-before-callback cases retain their preservation boundary. Include actual client lifecycle when shared runtime/UI state is affected. |
 
 Freeze the added capability and its combined bounds in this contract and the SDK before publication. Compatible additions retain the API-major path and existing behavior; changed meaning or removal requires the documented major transition. Product source version, encoded edition version and each persisted record schema remain separate. Do not add callbacks, a plugin registry or a migration language to make an external family possible. A declaration can request a documented service; historical recovery authority requires its own proven contract under [migrations](migrations.md).
+
+## Proposed 5.1 integration coverage
+
+This is the WP-11 design under review. API1.0.0 remains the shipped contract. Define completeness by what an independent author can accomplish. For every supported internal research operation, identify its public equivalent, an equivalent documented Factorio operation, or a specific restriction and its owner. A missing ordinary capability blocks the claim of parity. Require an explicit scope decision for every gap before beta. Do not infer support from a successful module import.
+
+| Author's task | Proposed boundary | Demonstration before claiming support |
+| --- | --- | --- |
+| Add a research family | A companion supplies its namespace, ordered finite levels or infinite continuation, prerequisites, science amounts, duration, effect targets, presentation and resolved economy. Use the same native constructor as the bundled case after public input validation. | A required productivity mod and an independent optional peer work without MIR edits. Add an ordinary bonus and a finite-to-infinite boundary. Compare actual paid levels and output against independently specified results. |
+| Tune research | Companion defines its own startup settings at the correct stage. Offer the shared resolver for supported continuation and growth policies. Distinguish inherited, pinned and explicitly overridden fields. | Defaults, disabled, partial override, declared zero, selected preset, caps and non-stock predecessors produce the same effective terms as equivalent bundled input. Explicitly test next-level versus highest-completed semantics. |
+| Supply compatibility | Allow a companion to bind concrete provider IDs, recipe targets, prerequisites and pack amounts to admitted semantics. A request to present or extend an existing technology is separate from creating one. | With the same MIR archive, change only the external binding to support another provider. Demonstrate missing, partial, reversed-order, duplicate and foreign-owner cases. Preserve unrelated fields and refuse ambiguity without last-writer wins. |
+| Appear in the Library | Supply family, native IDs, locale keys and setting references. Attach only requested, supported services. The Library reads native level, price, availability, queue and effects for the selected force. | An externally constructed family and an independently native-authored one appear correctly with personal filters, search, changed language, discovery restrictions and reconnect. Removal invalidates stale metadata. The Library cannot grant cap or queue authority. |
+| Query or react at runtime | Use bounded read-only facts, a stable reason for unavailable data and native events where sufficient. Evaluate a narrow notification only when a consumer demonstrates a missing transition. Extensions retain their own handlers and scripted effects. | A companion explains a named technology and observes completion without polling, a full-catalogue dump or private reads. Two clients agree. An absent force, unsupported target or old consumer has a documented result. |
+| Preserve earned and paid work | Keep ownership, admissible historical evidence, allowed transitions and recovery explicit per service. Requesting a service cannot confer rights to another provider's state. | A real provider change preserves terms and earned effects, active and parked research and foreign queue order. Test missing evidence, competing claims, interrupted handover, removal and return. Report engine-discarded data accurately. |
+| Diagnose or upgrade a companion | Provide exact capabilities, version ranges, stable errors, affected family/field and a suggested correction. Keep product, API, edition, descriptor and save versions independent. | A developer can diagnose a deliberately invalid declaration from public output alone. An older v1 consumer still works beside the new consumer. Incompatible meaning requires a separate API major, overlap and upgrade instructions before retirement. |
+
+### Stage and ownership experiment
+
+Keep the existing immediate data-stage calls. Test one companion calling before and one after MIR's own finalizer where dependencies permit. Preflight all intended local output and cross-references before publishing the batch. No callback into a consumer, late queue awaiting MIR or global search for technologies with a familiar prefix. Detect a collision without replacing the first owner's output. Check the result after a later mod edits a prototype.
+
+First evaluate direct native queries for runtime facts. Where a Library or cap service needs information unavailable natively, trial a small versioned [ModData](https://lua-api.factorio.com/latest/prototypes/ModData.html) declaration per participating companion on applicable engines. Define a bounded lookup rule, such as one deterministic key per active companion name on configuration change. Measure the cost even with zero participants. Compare against the existing authored index and a consumer-owned native-only route. Verify actual support on each minimum target before selecting a transport. Treat descriptor contents as untrusted metadata. Reject unknown shapes, excessive rows/bytes/depth, duplicates, conflicting claims or invalid native references. Never serialise code, live handles, payment evidence or mutation rights in that channel.
+
+Build detached lookup data in a lifecycle-safe way. Verify initialisation, configuration change, cold load, client join and removal under the [Factorio lifecycle](https://lua-api.factorio.com/latest/auxiliary/data-lifecycle.html). A local cache must reconstruct deterministically without a save mutation at load or reliance on an event a joining client missed. A missing transport disables only the explicitly dependent capability. An author can still use native prototypes and own bespoke behaviour independently. Keep ordinary paid research native.
+
+### What the SDK must deliver
+
+Ship developer material separately from player ZIPs. Include a short start-to-finish tutorial, version and target table, Lua annotations checked against actual return values, required and optional projects, the provider example, Library integration, a v1 migration example, and a troubleshooting table keyed by diagnostic. Include manifests, settings, localisation, assets or valid references, packaging instructions and a small conformance command using the existing host and native controls. Run examples directly as independent mods, without MIR's private source path. Freeze examples, docs and supported interfaces together.
+
+Use a second implementer working from the SDK alone. Record every required private workaround as a defect. Run both modern engine families, unaffected older target absence, altered dependency order, missing MIR, input mutation after return, rejected partial batches, near-limit and over-limit input, ordinary labs, effect readback, saves, independent cold reloads, mixed-version consumers and affected multiplayer paths. Measure cumulative cost with several independent consumers. List evidence by target and capability. A successful first example closes only that example.
 
 ## Deliberately not part of the initial general API
 

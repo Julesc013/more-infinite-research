@@ -1,4 +1,5 @@
 /build/
+/.worktrees/
 /dist/
 # Kept explicit for the stable local-playtest exclusion contract.
 /dist/playtest/

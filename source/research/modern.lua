@@ -5,6 +5,7 @@ local catalogue = require("compatibility.modern_catalogue")
 local productivity = require("research.productivity")
 local cost = require("research.cost")
 local continuation_effects = require("research.continuation_effects")
+local generator = require("research.generator")
 
 local M = {}
 
@@ -100,18 +101,16 @@ function M.technology(definition, values)
   -- Zero inherits a native owner's time. This separate MIR identity keeps
   -- its authored default rather than publishing that sentinel to Factorio.
   if time == 0 then time = definition.tuning and definition.tuning.research_time end
-  local output = {
-    type = "technology", name = definition.id or ("recipe-prod-" .. definition.key .. "-1"),
+  local output = generator.construct_native_technology(definition.id or ("recipe-prod-" .. definition.key .. "-1"), {
     icons = icons(definition), localised_name = copy(definition.localised_name),
-    localised_description = copy(definition.localised_description), level = 1,
-    upgrade = true, max_level = "infinite", order = definition.order,
+    localised_description = copy(definition.localised_description), level = 1, order = definition.order,
     prerequisites = generated_prerequisites(definition), effects = normal_effects(definition, stream, values.options),
     unit = {
       count_formula = productivity.cost(stream.base_cost, stream.linear_increment, stream.growth_factor),
       time = time, ingredients = catalogue.science_ingredients(definition.science)
-    }
-  }
-  if stream.enabled == false or definition.available == false then output.enabled = false end
+    },
+    disabled = stream.enabled == false or definition.available == false,
+  })
   if (stream.max_level or 0) > 0 then
     productivity.apply_cap_presentation(output, stream.max_level, "mod-setting-name.ips-max-level-stream")
   end
@@ -208,17 +207,17 @@ function M.continuation(definition, values, decline)
       or definition.icon_size ~= math.floor(definition.icon_size)) then
     error("MIR continuation icon size is invalid", 2)
   end
-  local output = {
-    type = "technology", name = definition.id, icons = icons(definition),
-    localised_name = localized(definition.localised_name), localised_description = localized(definition.localised_description),
-    level = definition.level, upgrade = true, hidden = false, max_level = "infinite", order = definition.order,
+  local output = generator.construct_native_technology(definition.id, {
+    icons = icons(definition), localised_name = localized(definition.localised_name),
+    localised_description = localized(definition.localised_description), level = definition.level, hidden = false,
+    order = definition.order,
     prerequisites = continuation_prerequisites(definition), effects = continuation_effects.build(definition, stream),
     unit = {count_formula = continuation_formula(definition, stream, decline), time = time,
       ingredients = definition.ingredients and copy(definition.ingredients)
-        or catalogue.science_ingredients(definition.science, definition.science_amounts)}
-  }
-  if definition.icon_size ~= nil then output.icon_size = definition.icon_size end
-  if stream.enabled == false then output.enabled = false end
+        or catalogue.science_ingredients(definition.science, definition.science_amounts)},
+    icon_size = definition.icon_size,
+    disabled = stream.enabled == false,
+  })
   if (stream.max_level or 0) > 0 then
     productivity.apply_cap_presentation(output, stream.max_level, "mod-setting-name.mir-max-level")
   end
