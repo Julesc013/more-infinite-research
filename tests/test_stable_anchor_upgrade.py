@@ -4,11 +4,14 @@ This is a host-only independent tuple/projection check, not a Factorio pass.
 """
 import json
 import os
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from zipfile import ZipFile, ZipInfo, ZIP_STORED
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/stable-anchor-upgrade"
@@ -82,6 +85,53 @@ F210_ROLLING_PAIR = {
     "fixture_sha": "0FBCC3FA8E58AE31E66759A41B90CDA5FCCD9075E6B7ADF026996E319F65D11F",
 }
 ROLLING_PAIRS = (F100_ROLLING_PAIR, F110_ROLLING_PAIR, F200_ROLLING_PAIR, F210_ROLLING_PAIR)
+PATCH_67_PAIRS = (
+    {
+        "target": "f100", "projection": "f100-6667", "engine": "1.0.0",
+        "engine_sha": "99F1CE207A04296EF7D797E4A98AA98DDE4F02EE653C9DF736AC33A676FD4F70",
+        "source_mir": "5.0.10066",
+        "source_sha": "09B4EF48086B00091931F09FCEDBB2F044FFC15D7BBA336ABEF83C9F5A3B4153",
+        "successor_mir": "5.0.10067",
+        "candidate_sha": "75CB5B0690323025DF46761950E009DB4708ED5B1BB3D769723419651E93019E",
+        "fixture_version": "0.18.0", "historical_fixture": "0.14.0",
+        "fixture_sha": "4F41C460698DA602CD583F0ADB3626294009FA4175B1B1FC52C263C9486953B9",
+    },
+    {
+        "target": "f110", "projection": "f110-6667", "engine": "1.1.110",
+        "engine_sha": "B7B4B834FCA2E32AFA9D3476EB42CC09B02F1205BE97F688DC6FC6ACE7BA8FE1",
+        "source_mir": "5.0.11066",
+        "source_sha": "A68339FA3600CF5D0C53EB24A4010F9C08F6FDEA7B0ADDAEA4ACAA652EDF0448",
+        "successor_mir": "5.0.11067",
+        "candidate_sha": "78424F3CC36EDF434894D46C44B171B3D0AAA0CF99FE586E8740645DB8CD3C13",
+        "fixture_version": "0.19.0", "historical_fixture": "0.15.0",
+        "fixture_sha": "8243940003BE31F1C672BAB9483F43AA2219AA27BDD13A66A3C851B5DA1BCCEF",
+    },
+    {
+        "target": "f200", "projection": "f200-6667", "engine": "2.0.77",
+        "engine_sha": "D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B",
+        "source_mir": "5.0.20066",
+        "source_sha": "FBF799314435AE0102BB0AA256A59FB3E72BC52B14A75B48613FC22C6C1C48A7",
+        "successor_mir": "5.0.20067",
+        "candidate_sha": "7CF9CDE7F6DF66E4FF8A335664A7B18E82FDCBB24561FE52AC5FA6E71E524476",
+        "fixture_version": "0.20.0", "historical_fixture": "0.16.0",
+        "fixture_sha": "3CBDD9070D9A5BEC2B43929C48BBCA0CF8C37F53C6846B9C80F503F066F53F06",
+    },
+    {
+        "target": "f210", "projection": "f210-6667", "engine": "2.1.28",
+        "engine_sha": "2903BC4C02F4FE2E00098156B4C6BF63DEABD33B61768EB3ECA3239BED3ADA56",
+        "source_mir": "5.0.21066",
+        "source_sha": "8728D8A784FDF335281B7B3CC390560116E8299D27E5EA657A3B145BE04DAAB8",
+        "successor_mir": "5.0.21067",
+        "candidate_sha": "19B6FB5E6C7C4415D910131F922CDE781DBE8838D6FE5015AC347C4CAF9C0A6E",
+        "fixture_version": "0.21.0", "historical_fixture": "0.17.0",
+        "fixture_sha": "2747833BD131E36811D2152D15AFBD5EB3F853BF456491CFE5854BD27E37C624",
+    },
+)
+SHARED_67_BLOBS = {
+    "control.lua": "e33a2c04d84ddef37cb800fac0042493960bc1c3",
+    "settings-updates.lua": "9dc102f2284be54351052d99ce5f7279cfd2985c",
+    "data-final-fixes.lua": "51622a0917139d13c3a7a6d5eec12357e9885b78",
+}
 
 
 class StableAnchorSelectionTests(unittest.TestCase):
@@ -156,7 +206,8 @@ foreach($target in @('f100','f110','f200','f210')){
         self.assertEqual({p.name for p in FIXTURE.glob("*.lua")},
                          {"control.lua", "settings-updates.lua", "data-final-fixes.lua"})
         expected_roles = ({f"{target}-{stage}" for target in FACTS for stage in ("source", "successor")}
-                          | set(SAME_ACTOR_FACTS) | {case["projection"] for case in ROLLING_PAIRS})
+                          | set(SAME_ACTOR_FACTS)
+                          | {case["projection"] for case in (*ROLLING_PAIRS, *PATCH_67_PAIRS)})
         self.assertEqual({p.name for p in FIXTURE.iterdir() if p.is_dir()}, expected_roles)
         for p in FIXTURE.iterdir():
             if p.is_dir():
@@ -220,6 +271,34 @@ foreach($target in @('f100','f110','f200','f210')){
         self.assertIn("same actor changed across the stable patch", control)
         self.assertIn("state.mir==plan.source_mir", control)
 
+    def test_6667_profiles_and_portable_observer_bytes_match_the_exact_inputs(self):
+        shared = {name: subprocess.check_output(["git", "-C", str(ROOT), "cat-file", "blob", oid])
+                  for name, oid in SHARED_67_BLOBS.items()}
+        for case in PATCH_67_PAIRS:
+            projection, version = case["projection"], case["fixture_version"]
+            directory = FIXTURE / projection
+            with self.subTest(target=case["target"]):
+                info = json.loads((directory / "info.json").read_bytes())
+                self.assertEqual((NAME, version, f"base = {case['engine']}", "(?) more-infinite-research"),
+                                 (info["name"], info["version"], *info["dependencies"]))
+                self.assertIn("mir_only=true", (directory / "plan.lua").read_text(encoding="utf-8"))
+                members = {name: (directory / name).read_bytes() for name in ("info.json", "plan.lua")}
+                members.update(shared)
+                # Both coordinating platforms can produce the same bytes
+                # independent of their compression library versions.
+                archive = BytesIO()
+                root = f"{NAME}_{version}"
+                with ZipFile(archive, "w") as package:
+                    for member, body in members.items():
+                        entry = ZipInfo(f"{root}/{member}", (2026, 12, 31, 0, 0, 0))
+                        entry.create_system = 3
+                        entry.external_attr = 0o100644 << 16
+                        package.writestr(entry, body, compress_type=ZIP_STORED)
+                self.assertEqual(case["fixture_sha"], sha256(archive.getvalue()).hexdigest().upper())
+                with ZipFile(archive) as package:
+                    self.assertEqual({f"{root}/{member}": body for member, body in members.items()},
+                                     {name: package.read(name) for name in package.namelist()})
+
     def test_runner_materializes_only_exact_same_actor_pairs(self):
         cases = []
         for projection, (engine, engine_sha, source_sha, version) in SAME_ACTOR_FACTS.items():
@@ -229,6 +308,7 @@ foreach($target in @('f100','f110','f200','f210')){
                           "fixture_version": version, "source_mir": f"5.0.{target[1:]}59",
                           "successor_mir": f"5.0.{target[1:]}60", "candidate_sha": None})
         cases.extend(ROLLING_PAIRS)
+        cases.extend(PATCH_67_PAIRS)
         script = r'''
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
 $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($env:MIR_TEST_RUNNER,[ref]$tokens,[ref]$errors)
@@ -273,6 +353,7 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
   $opponents=@('origin-hash','fixture-hash','engine-hash','same-actor','fixture-version','mir','archive','input')
   if($successor-or$pinned){$opponents+=@('candidate-hash')}
   if($pinned){$opponents+=@('coherent-wrong-fixture','other-candidate-version')}
+  if($case.projection.EndsWith('-6667')){$opponents+=@('coherent-fixture-hash','coherent-candidate-hash')}
   if($case.engine-ceq'2.1.25'){$opponents+=@('older-fixture')}
   foreach($opponent in $opponents){
    $bad=($p|ConvertTo-Json -Depth 12)|ConvertFrom-Json -AsHashtable;$badHash=$selectedHash;$badInput=$input;$badInputSha=$inputSha
@@ -290,7 +371,18 @@ foreach($case in (ConvertFrom-Json $env:MIR_TEST_SAME_ACTORS -AsHashtable)){
      $bad.archive_sha256.Remove($fixture+'_'+$case.fixture_version+'.zip')
      $bad.archive_sha256[$fixture+'_'+$olderVersion+'.zip']=$fixtureHash
     }
-    other-candidate-version {$bad.release_anchor.successor_mir=$case.successor_mir -replace '66$','67'}
+    other-candidate-version {
+     $suffix=if($case.successor_mir.EndsWith('66')){'67'}else{'66'}
+     $bad.release_anchor.successor_mir=$case.successor_mir -replace '(66|67)$',$suffix
+    }
+    coherent-fixture-hash {
+     $bad.release_anchor.fixture_archive_sha256='A'*64
+     $bad.archive_sha256[$fixture+'_'+$case.fixture_version+'.zip']='A'*64
+    }
+    coherent-candidate-hash {
+     $bad.release_anchor.successor_archive_sha256='A'*64
+     if($successor){$bad.archive_sha256['more-infinite-research_'+$mir+'.zip']='A'*64;$badHash='A'*64}
+    }
     older-fixture {
      $bad.release_anchor.fixture_version='0.12.0'
      $bad.mods[2].version='0.12.0'

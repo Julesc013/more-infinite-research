@@ -1,8 +1,6 @@
 -- Private BobTech plus Angel Smelting data preflight. The independently
--- recovered F210 facts are spelled out here. Every named item, route, owner,
--- and generated MIR stage is checked before the fixture changes a unit count
--- or research time. It uses direct names only; it does not discover recipes,
--- traverse technologies, or change settings.
+-- recovered route facts are spelled out here, along with the expected .67
+-- Tin continuation. This observer leaves all prototypes and settings intact.
 local FAMILIES = {
   {
     key="research_material_tin", item="bob-tin-plate",
@@ -23,7 +21,10 @@ local FAMILIES = {
       order="p[research_material_tin]", count_formula="200*2^(L-1)", time=30,
       science={"automation-science-pack"},
       prerequisites={"automation-science-pack","angels-tin-smelting-1","angels-tin-casting-2"}},
-    withheld="recipe-prod-research_material_tin-4",
+    continuation={id="recipe-prod-research_material_tin-bobtech-4", level=4, max_level="infinite",
+      order="p[research_material_tin__continuation]", count_formula="1600+200*(L-4)", time=30,
+      science={"automation-science-pack","space-science-pack"},
+      prerequisites={"automation-science-pack","angels-tin-smelting-1","angels-tin-casting-2","space-science-pack","recipe-prod-research_material_tin-1"}},
   },
   {
     key="research_material_gunmetal", item="bob-gunmetal-alloy",
@@ -124,7 +125,7 @@ local function assert_stage(raw, family, stage, continuation)
   local value = raw.technology[stage.id]
   if type(value) ~= "table" or value.type ~= "technology" or value.name ~= stage.id
       or value.level ~= stage.level or value.upgrade ~= true or value.max_level ~= stage.max_level
-      or value.order ~= stage.order or value.enabled == false then
+      or value.order ~= stage.order or value.enabled == false or value.hidden == true then
     fail(stage.id .. " identity or progression changed")
   end
   if continuation then
@@ -170,13 +171,12 @@ local raw = data.raw
 if type(raw) ~= "table" or type(raw.item) ~= "table" or type(raw.recipe) ~= "table" or type(raw.technology) ~= "table" then
   fail("named BobTech plus Angel raw prototypes are unavailable")
 end
-local rows = {}
 for _, family in ipairs(FAMILIES) do assert_raw(raw, family) end
 for _, family in ipairs(FAMILIES) do
-  rows[#rows + 1] = assert_stage(raw, family, family.early, false)
-  if family.continuation then rows[#rows + 1] = assert_stage(raw, family, family.continuation, true) end
-  if raw.technology[family.withheld or ""] ~= nil then fail((family.withheld or "") .. " must remain withheld") end
+  assert_stage(raw, family, family.early, false)
+  assert_stage(raw, family, family.continuation, true)
 end
-for _, value in ipairs(rows) do
-  value.unit.count_formula, value.unit.count, value.unit.time = nil, 1, 1
+local direct = raw.technology["recipe-prod-research_material_tin-4"]
+if not direct or direct.hidden ~= true or #(direct.effects or {}) ~= 0 then
+  fail("direct Bob tin continuation did not retain its dormant identity")
 end

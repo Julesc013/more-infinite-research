@@ -507,7 +507,7 @@ class BobTechProgressionF210PipelineTests(unittest.TestCase):
             if name=="runtime.catalogue" then return {
               native_credit_groups=function()return {}end,native_credit_scalars=function()return {}end}end
             if name=="research.native_credit_definitions" or name=="runtime.native_credit_vectors"
-                or name=="runtime.native_credit_work" then return require(name)end
+                or name=="runtime.native_credit_work" or name=="platform.effect_value" then return require(name)end
             return prior_require(name)
           end
           for _,f in ipairs(forces) do

@@ -107,6 +107,29 @@ function Get-StableAnchorSelection([Collections.IDictionary]$Profile,[string]$MI
       Assert-Fixture ($fixtureVersion -ceq $rolling65.fixture -and
         [string]$anchor['successor_archive_sha256'] -cin $rolling65.successor_shas) "same-actor $target 5.0.65 to 5.0.66 archive or fixture differs"
     }
+    $currentSource='5.0.'+$row.ccc+'66';$currentSuccessor='5.0.'+$row.ccc+'67'
+    if([string]$anchor['origin_mir'] -ceq $currentSource -and
+        [string]$anchor['successor_mir'] -ceq $currentSuccessor){
+      $rolling66=@{
+        f100=@{source_sha='09B4EF48086B00091931F09FCEDBB2F044FFC15D7BBA336ABEF83C9F5A3B4153';
+          successor_sha='75CB5B0690323025DF46761950E009DB4708ED5B1BB3D769723419651E93019E';
+          fixture='0.18.0';fixture_sha='4F41C460698DA602CD583F0ADB3626294009FA4175B1B1FC52C263C9486953B9'}
+        f110=@{source_sha='A68339FA3600CF5D0C53EB24A4010F9C08F6FDEA7B0ADDAEA4ACAA652EDF0448';
+          successor_sha='78424F3CC36EDF434894D46C44B171B3D0AAA0CF99FE586E8740645DB8CD3C13';
+          fixture='0.19.0';fixture_sha='8243940003BE31F1C672BAB9483F43AA2219AA27BDD13A66A3C851B5DA1BCCEF'}
+        f200=@{source_sha='FBF799314435AE0102BB0AA256A59FB3E72BC52B14A75B48613FC22C6C1C48A7';
+          successor_sha='7CF9CDE7F6DF66E4FF8A335664A7B18E82FDCBB24561FE52AC5FA6E71E524476';
+          fixture='0.20.0';fixture_sha='3CBDD9070D9A5BEC2B43929C48BBCA0CF8C37F53C6846B9C80F503F066F53F06'}
+        f210=@{source_sha='8728D8A784FDF335281B7B3CC390560116E8299D27E5EA657A3B145BE04DAAB8';
+          successor_sha='19B6FB5E6C7C4415D910131F922CDE781DBE8838D6FE5015AC347C4CAF9C0A6E';
+          fixture='0.21.0';fixture_sha='2747833BD131E36811D2152D15AFBD5EB3F853BF456491CFE5854BD27E37C624'}
+      }[$target]
+      $sourceVersion=$currentSource;$successorVersion=$currentSuccessor;$projection=$target+'-6667'
+      $row.engine=$rolling65.engine;$row.engine_sha=$rolling65.engine_sha;$row.source_sha=$rolling66.source_sha
+      Assert-Fixture ($fixtureVersion -ceq $rolling66.fixture -and
+        [string]$anchor['successor_archive_sha256'] -ceq $rolling66.successor_sha -and
+        [string]$anchor['fixture_archive_sha256'] -ceq $rolling66.fixture_sha) "same-actor $target 5.0.66 to 5.0.67 archive or fixture differs"
+    }
     $mirVersion=if($successor){$successorVersion}else{$sourceVersion}
     # The rolling 5.0.59 -> 5.0.60 check also needs the stable 2.1.25
     # distribution. Keep the earlier 2.1.26 actor and its receipts intact.
@@ -185,10 +208,18 @@ function Assert-StableAnchorSameActorProjection([string]$Repo,$Fixture,$Selectio
   $head=(& git -C $root rev-parse HEAD).Trim()
   Assert-Fixture ($LASTEXITCODE -eq 0 -and $head -cmatch '^[0-9a-f]{40}$') 'same-actor stable anchor revision is unavailable'
   $historicalProjection=$Selection.projection -cin @('f100-5960','f110-5960','f200-5960','f210-5960','f210-5960-2125')
+  $rollingProjection=$Selection.projection -cin @('f100-6667','f110-6667','f200-6667','f210-6667')
+  $sharedRollingBlobs=@{
+    'control.lua'='e33a2c04d84ddef37cb800fac0042493960bc1c3'
+    'settings-updates.lua'='9dc102f2284be54351052d99ce5f7279cfd2985c'
+    'data-final-fixes.lua'='51622a0917139d13c3a7a6d5eec12357e9885b78'
+  }
   foreach($name in $members.Keys){
     if($historicalProjection -and $name -ceq 'control.lua'){
       # Preserve the qualified .59 to .60 body by identity, even in a shallow checkout.
       $expectedBlob='ebbf95e6c071df52f1e6fb2f027b1eabf0150a13'
+    }elseif($rollingProjection -and $sharedRollingBlobs.ContainsKey($name)){
+      $expectedBlob=$sharedRollingBlobs[$name]
     }else{
       $expected=(Resolve-Path -LiteralPath $members[$name]).Path
       $relative=([IO.Path]::GetRelativePath($root,$expected)).Replace('\','/')
@@ -207,6 +238,7 @@ function Assert-StableAnchorSameActorProjection([string]$Repo,$Fixture,$Selectio
     ('fixture="'+$Selection.fixture_name+'"'),('version="'+$Selection.fixture_version+'"'),'same_actor=true')){
     Assert-Fixture ($plan.Contains($literal)) "same-actor stable anchor plan differs: $literal"
   }
+  if($rollingProjection){Assert-Fixture ($plan.Contains('mir_only=true')) '5.0.67 stable anchor requires an MIR-only upgrade'}
 }
 function Assert-StableAnchorWitness($Witness,$Selection,[string]$Stage) {
   $successor=$Selection.role -ceq 'successor'

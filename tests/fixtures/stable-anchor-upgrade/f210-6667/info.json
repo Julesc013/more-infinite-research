@@ -1,0 +1,9 @@
+{
+  "name": "mir-fixture-mir5-stable-anchor-upgrade",
+  "version": "0.21.0",
+  "title": "MIR stable patch anchor F210 5.0.66 to 5.0.67",
+  "author": "MIR maintainers",
+  "description": "Private observer for paired stable upgrade evidence.",
+  "factorio_version": "2.1",
+  "dependencies": ["base = 2.1.28", "(?) more-infinite-research"]
+}
