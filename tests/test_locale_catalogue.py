@@ -1610,6 +1610,16 @@ class LocaleCatalogueTests(unittest.TestCase):
                     arguments = set(re.findall(r"__(\d+)__", value))
                     self.assertEqual(arguments, {"1"} if key in NATIVE_SETTING_KEYS else set())
 
+    def test_platinum_settings_fall_back_when_the_provider_item_name_is_missing(self) -> None:
+        source = (ROOT / "source/research/historical_settings.lua").read_text(encoding="utf-8")
+        key = "more-infinite-research.research_material_platinum"
+        self.assertRegex(source, r'"research_material_platinum",\s*\{"\?",\s*'
+                         r'\{"",\s*\{"description\.productivity-bonus"\},\s*": ",\s*'
+                         r'\{"item-name\.bob-platinum-plate"\}\},\s*'
+                         + r'\{"technology-name\.' + re.escape(key) + r'"\}\}')
+        names = parse_cfg(LOCALE_ROOT / "en" / "more-infinite-research.cfg")["technology-name"]
+        self.assertEqual(names[key], "Platinum productivity")
+
     def test_german_visible_option_is_shorter_and_startup_names_are_translated(self) -> None:
         # Actual R07 German images exposed the overlong Show option and six
         # missing startup names. A descriptor audit also exposed the native
@@ -1665,6 +1675,7 @@ class LocaleCatalogueTests(unittest.TestCase):
         expected.add(f"technology-name.{RECIPE_PRODUCTIVITY_NAME_KEY}")
         expected.add("technology-description.more-infinite-research.material_process_unavailable")
         expected.add("technology-description.more-infinite-research.mining_drill_extraction")
+        expected.add("technology-name.more-infinite-research.research_material_platinum")
         self.assertEqual(active_source_references(), expected)
 
     def test_all_locales_restore_the_pinned_b6_projection_without_duplicates(self) -> None:
@@ -1744,9 +1755,19 @@ class LocaleCatalogueTests(unittest.TestCase):
                 self.assertNotIn(RECIPE_PRODUCTIVITY_NAME_KEY, names, path.parent.name)
 
     def test_computed_material_family_labels_are_finite_and_localized_when_reviewed(self) -> None:
-        self.assertEqual(computed_material_families(), set(COMPUTED_MATERIAL_ENGLISH_NAMES))
+        provider_caption_families = {
+            "research_material_glycerol",
+            "research_material_hydrochloric_acid",
+            "research_material_hydrofluoric_acid",
+            "research_material_nitric_acid",
+        }
+        self.assertEqual(computed_material_families(), set(COMPUTED_MATERIAL_ENGLISH_NAMES) | provider_caption_families)
         english = parse_cfg(LOCALE_ROOT / "en" / "more-infinite-research.cfg")
         names = english["technology-name"]
+        for family in provider_caption_families:
+            # The combined pipeline independently compares these captions
+            # with the localized provider names in the startup declarations.
+            self.assertNotIn(f"more-infinite-research.{family}", names)
         for family, expected in COMPUTED_MATERIAL_ENGLISH_NAMES.items():
             self.assertEqual(names[f"more-infinite-research.{family}"], expected, family)
         for path in sorted(LOCALE_ROOT.glob("*/more-infinite-research.cfg")):

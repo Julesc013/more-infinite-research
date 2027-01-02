@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from bob_electronics_oracle import OFFER_IDS, PRODUCTS
 from repository_paths import reference_path
 from worker_storage_recovery_fixture import expected_private_worker_row, expected_provider_credit_row
 
@@ -519,6 +520,11 @@ class BobCoreMaterialTests(unittest.TestCase):
         lua.globals().fixture_raw = _lua_value(lua, _plain(raw))
         values = _plain(self.values())
         values["options"] = {}
+        for family, (_, _, base, step, time, effect) in PRODUCTS.items():
+            values["streams"][family] = {
+                "enabled": True, "base_cost": base, "linear_increment": step,
+                "growth_factor": 1, "max_level": 0, "research_time": time, "effect_percent": effect * 100,
+            }
         lua.globals().fixture_values = _lua_value(lua, values)
         authored_worker = expected_private_worker_row()
         authored_worker.update(name="worker-robots-storage-4", hidden=False)
@@ -531,24 +537,41 @@ class BobCoreMaterialTests(unittest.TestCase):
           data = {raw=fixture_raw}
           local science_context = {}
           settings, helpers, log = {startup={}}, {}, function() end
+          package.loaded["compatibility.modern_catalogue"] = nil
           package.preload["research.settings"] = function() return {resolve=function() return fixture_values end, default_value=function() return nil end} end
-          package.preload["research.productivity"] = function() return {gears=function() return {type="technology", name="fixture-gears", unit={time=1, ingredients={{"automation-science-pack", 1}}}} end} end
-          package.preload["research.generator"] = function() return {install=function(rows, stage)
-            stage.installs=(stage.installs or 0)+1;stage.installed=rows end} end
+          package.preload["research.productivity"] = function()
+            return {cost=require("research.cost").cost, gears=function()
+              return {type="technology", name="fixture-gears",
+                unit={time=1, ingredients={{"automation-science-pack", 1}}}}
+            end}
+          end
+          local generator = require("research.generator")
+          generator.install = function(rows, stage)
+            stage.installs = (stage.installs or 0) + 1
+            stage.installed = rows
+          end
           package.preload["compatibility.modern_catalogue"] = function()
-            return {is_k2_base=function() return false end, is_k2so=function() return false end,
+            local catalogue = assert(loadfile(player_root.."/compatibility/modern_catalogue.lua"))()
+            return {bob_angel_f210_profile=require("compatibility.bob_angel_f210_profile").select,
+              science_names=catalogue.science_names, science_ingredients=catalogue.science_ingredients,
+              is_k2_base=function() return false end, is_k2so=function() return false end,
               is_f200_non_k2_space_exploration=function() return false end,
               retains_bob_native_continuations=function() return false end,
               native_owner_fallbacks=function() return {} end,
               continuations=function() return {{id="worker-robots-storage-4",family="worker-robots-storage",defaults={
                 enabled=true,base_cost=200,effect_percent=1,growth_factor=1.5,
                 linear_increment=0,max_level=0,research_time=60}}} end,
-              select=function() return {bob_angel=false, definitions={}, continuations={}} end}
+              select=function() return {
+                bob_angel=false, definitions={}, continuations={}, exact_product_target_families={},
+              } end}
           end
           package.preload["research.modern"] = function()
+            -- Test the real constructor for the independent board holders.
+            local construct_board = assert(loadfile(player_root.."/research/modern.lua"))().technology
             return {preflight_recipe_patches=function() end, preflight_native_owner_patches=function() return {} end,
               native_owner_product_targets=function() return {} end, preflight_collected_native_owner_targets=function() end,
-              technologies=function() return {} end, apply_weapon_speed_overlap=function() end,
+              technologies=function() return {} end, technology=construct_board,
+              apply_weapon_speed_overlap=function() end,
               continuation=function(definition, values)
                 assert(definition.id=="worker-robots-storage-4"
                   and values.streams["worker-robots-storage"].effect_percent==1)
@@ -587,7 +610,14 @@ class BobCoreMaterialTests(unittest.TestCase):
         self.assertTrue(set(self.expected_ids()) <= emitted)
         credit = next(row for row in installed if row["name"] == "mir-worker-storage-provider-credit-4")
         self.assertEqual(credit, expected_provider_credit_row())
-        self.assertEqual(emitted, set(self.expected_ids()) | {
+        for row in installed:
+            if row["name"] in OFFER_IDS:
+                self.assertTrue(row["hidden"])
+                self.assertFalse(row["enabled"])
+                self.assertFalse(row["visible_when_disabled"])
+                self.assertEqual("infinite", row["max_level"])
+                self.assertEqual({}, row["effects"])
+        self.assertEqual(emitted, set(self.expected_ids()) | OFFER_IDS | {
             "fixture-gears", "mir-worker-storage-preservation-4", "mir-worker-storage-provider-credit-4",
         })
         lua.execute(r'''

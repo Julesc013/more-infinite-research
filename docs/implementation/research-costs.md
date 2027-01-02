@@ -1,11 +1,11 @@
 ---
 title: "Research prices, defaults and upgrades"
 status: proposed
-applies_to: "MIR 5.0.63 evidence, 5.0.64 maintenance and 5.1 design"
+applies_to: "MIR 5.0.63 and 5.0.64 history, 5.0.67 electronics trials and 5.1 design"
 audience: maintainer-and-contributor
 doc_type: implementation-plan
 owner: mir-maintainers
-last_reviewed: 2026-12-22
+last_reviewed: 2027-01-01
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -16,7 +16,7 @@ source_of_truth_for:
 
 **Decision under review.** Preserve an existing owner’s valid price. When a finite series ends, carry an explicit expression across the boundary only if it remains valid there. For individually priced tiers, declare the economic rule per family and resolve it against the installed provider. Let a player compare that recommendation with their current prices before opting in. Keep the six released curves available. No player settings, formulas, effects or save data change in this study.
 
-The price study uses [5.0.63](../progress.md#published-5063-maintenance-release) as its baseline. [5.0.64](../progress.md#published-5064-maintenance-release) is the public upgrade origin for 5.1. This study supplies evidence and proposals to [WP-05 through WP-11 and WP-13](mir5-completion-plan.md#work-packages). [Settings](../../spec/settings.md), [construction](../../spec/generator.md) and [migration](../../spec/migrations.md) remain the current contracts.
+The price study uses [5.0.63](../progress.md#published-5063-maintenance-release) as its baseline. [5.0.64](../progress.md#published-5064-maintenance-release) and its paid saves are historical witnesses. Select the actual final 5.0 origin and all other [required origins](../../spec/migrations.md#release-tier-upgrade-matrix) at the minor handoff. This study supplies evidence and proposals to [WP-05 through WP-11 and WP-13](mir5-completion-plan.md#work-packages). [Settings](../../spec/settings.md), [construction](../../spec/generator.md) and [migration](../../spec/migrations.md) remain the current contracts.
 
 ## The six continuations
 
@@ -211,6 +211,18 @@ Branch an actual 5.0 repair from the applicable stable tag under the [maintenanc
 
 Accept the maintenance change only with a demonstrated player benefit and preserved economics for existing supported configurations. Retain the [lost 1,008-unit trial](mir5063-maintenance.md#cost-audit) as a negative control. Documentation and investigation alone do not consume the patch number. Carry applicable fixes into development. Qualify each price trial separately. Keep changes to published inheritance semantics and the broader architecture review separate.
 
+## New electronics trials
+
+For the [four new products](mir51-research-audit.md#four-bob-electronics-products) try the following ordinary settings. These are hypotheses for new, unowned 5.0.67 processes. Preserve published direct, narrow and full casting terms. Keep general repricing and new settings formats outside this patch.
+
+| Trial | Base, step, growth | First three bills per pack at unit map multiplier | Reward and seconds per unit | Units per pack for the first +10 points |
+| --- | --- | --- | --- | --- |
+| Wooden board and Basic circuit board | 200, 200, 1 | 200 / 400 / 600 | +2 points, 30 s | 3,000 over five purchases |
+| Multi-layer circuit board and Advanced processing unit | 1,000, 500, 1 | 1,000 / 1,500 / 2,000 | +5 points, 60 s | 2,500 over two purchases |
+| Existing Advanced circuit comparison | 8,000, 0, 2 | 8,000 / 16,000 / 32,000 | +10 points, 60 s | 8,000 in one purchase |
+
+For the first pair try automation and logistic packs. For the second add chemical and production. Verify the whole vector under each edition’s own mapping, the real unlock and an accepting lab. Compare affordability at the first useful factory, time to +10, throughput and input savings with and without each upstream award. Two consecutive +10% processes could multiply one input’s yield by 1.21. Measure independent ingredients, machine limits and returns at the highest supported award before inferring a saving. Record the selected policy, measured results and why the closest alternative lost. If all options fail, retain the failing control and revisit the terms before allocating permanent identities.
+
 ## Proposed 5.1 design
 
 ### One price decision per selected family
@@ -222,6 +234,18 @@ Use the existing declarations, settings resolver and cost constructor. No new so
 3. **Build once.** Keep the source expression and absolute level when valid. For a new curve, make the first purchasable level N explicit. Derive local n = L−N once. Emit a numeric count or a single native expression through [research.cost](../../source/research/cost.lua). Preserve the historical formatter for legacy inputs and the distinction between counts and constant formulas. Keep the Generator’s finite preflight and one publication. Retire duplicate stage arithmetic only after differential parity tests identify every caller.
 4. **Explain the result.** Use the actual published technology and existing Library detail view for owner, level, packs, seconds, current price and setting source. Compute optional preview samples only for a requested family. Distinguish a nominal price from the effective map price. Avoid new persistent per-tech catalogues and closed-view processing.
 5. **Handle saved work separately.** Compare the previous owner, level, effects, pack identities and amounts, time, formula, map price policy, paid amount, queue and cap with the new terms. Preserve independent authenticated work. Warn about an unverifiable or unavailable repair and let the world open. No grants, deductions or ownership transfers based on a fitted curve. Keep worker cargo’s special recovery identities, one paid over-cap allowance and foreign disablement independent of ordinary pricing.
+
+### Resolve the family before the stage
+
+Resolve the effective family maximum before asking the [draft stage resolver](https://github.com/Julesc013/more-infinite-research/blob/5b34dff6b79ac1289de362bd233b7322e694595e/source/research/cost.lua) to price a purchasable range. A first level above a positive family maximum leaves no new purchase there. Preserve issued identities and work as required by the ownership contract. Never convert the maximum to zero or pass an empty interval to a validator requiring a first purchase. Zero removes only the user limit.
+
+| Actual progression | Expected with sufficient useful headroom |
+| --- | --- |
+| 1–3 then 4+ | 0 permits both ranges, 2 leaves 1–2, 3 leaves 1–3 and 4 permits exactly one later purchase. Raising 2 to 5 must retain prior work and admit the correct next bill. |
+| Existing 1–7, MIR starts at 8 | A cap of 7 suppresses new MIR purchases. Existing foreign research and earned bonuses retain their own terms. |
+| Uniform 1+ | A cap of 1 stops after one award. Lowering it below earned work preserves that work. Reopening requires evidence that MIR owns the restriction. |
+
+Test clean and invested forces, including a partially paid later stage, foreign disablement, effective exhaustion and two reloads. The [detached result](../progress.md#engineering-reset-evidence) shows a future caller hazard. A valid stage-specific rejection is useful protection.
 
 ### Price shapes and analysis
 
@@ -244,13 +268,15 @@ For n ≥ 1, ΔC(n) = C(n) − C(n−1) and R(n) = C(n)/C(n−1). Take adjacent 
 
 The current [Factorio expression grammar](https://lua-api.factorio.com/latest/types/MathExpression.html) describes operations such as powers and log2. [TechnologyUnit](https://lua-api.factorio.com/latest/types/TechnologyUnit.html) and [LuaTechnology](https://lua-api.factorio.com/latest/classes/LuaTechnology.html#research_unit_count) describe the current engine. The 2.1.28 documentation exposes 64-bit counts. The [older audit](mir5063-maintenance.md#cost-audit) uses a 32-bit comparison. Treat that threshold as a warning. Actual failure levels require engine evidence. Do not widen the production guard on that evidence. Establish each supported engine’s syntax, precision, useful limits and actual rounding independently. Only ship shape constructors exercised by a real requirement. Preserve existing power and logarithmic expressions when safe without promising these as new controls.
 
+Test the first unusable number and last useful effect. At 8,000 doubling, level 20 costs 4,194,304,000 and level 21 costs 8,388,608,000 at unit multiplier. Compare [edition limits](mir51-research-audit.md#formula-and-setting-boundaries), map scaling and actual payments. A wider native counter cannot make adjacent Lua integers above 2^53 distinguishable. Use bounded evaluation for supported shapes and keep foreign expressions intact.
+
 ### Which defaults apply
 
 Factorio resolves [startup settings before prototypes](https://lua-api.factorio.com/latest/auxiliary/data-lifecycle.html). Save-specific runtime code comes later. A shared prototype cannot automatically take a different price in each save, force or player context. [Runtime settings](https://lua-api.factorio.com/latest/classes/LuaSettings.html) are suitable for presentation and warnings within their scope.
 
 | Situation | Proposed behaviour |
 | --- | --- |
-| New world | Offer the recommended starting point for a fresh setup. Verify how an existing installation selects the profile before promising a different automatic default per world. |
+| New world | Offer a tested recommendation explicitly before map creation. Keep the compatible baseline when startup cannot distinguish an old installation or another invested world. |
 | MIR added to an existing world | Use the startup choice for new MIR research. Preserve installed native and foreign terms by default. A save without MIR can still contain paid native work or previously removed providers. |
 | Normal update or reinstall | Keep existing choices and the published interpretation of old keys, including explicit custom values. Treat absent history as unknown. Do not automatically opt into repricing. |
 | Reset one family or all | Distinguish clearing an individual override, restoring released legacy values, and choosing current recommendations. Preview old and proposed prices and affected owners before changing startup values. Keep the previous profile, check active and parked work on every force, and restart on a copy. An imported profile can still override a reset field. |
@@ -258,6 +284,8 @@ Factorio resolves [startup settings before prototypes](https://lua-api.factorio.
 | Another mod changes a chain | Read the live validated boundary. Keep a compatible infinite provider. For a recognized finite extension, use the new successor and selected rule. For missing, contradictory or unsupported evidence, isolate the affected operation and report it. No duplicate identities or guessed historical ownership. |
 
 Offer an in-game explanation and read-only preview or export where feasible. Never suggest that an in-game reset changes startup prototypes immediately. Changing a profile may affect every world opened under it. Keep manual backup advice because of autosaves. For older saves that have no reliable paid record, a post-load runtime migration cannot guarantee recovery of a payment already discarded during prototype application.
+
+Use the [settings contract](../../spec/settings.md) for published precedence. For new policy experiments show the source of each effective value, including provider, baseline, history, user and import. Distinguish explicit zero or false from omission. Test one-field reset, compatible reset and opt-in to recommendations separately. Keep compact and full MIRSET1 files readable. Preserve historical interpretations of absent keys. Alternate between an invested custom world and a fresh recommended world twice, including the startup mismatch path. A runtime preview cannot protect a payment already erased before the first callback.
 
 ### Separate future defaults from existing worlds
 

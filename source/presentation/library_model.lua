@@ -266,14 +266,14 @@ local function current_research_name(force)
   return queue_name(current)
 end
 
-local function queue_facts(force)
+local function queue_facts(force, limit)
   local counts, first = {}, {}
   local read, current = pcall(current_research_name, force)
   if not read or current == nil then return nil, nil, nil end
   local complete = M.observe_queue(force, function(index, id)
     counts[id] = (counts[id] or 0) + 1
     if first[id] == nil then first[id] = index end
-  end)
+  end, limit)
   if not complete then return nil, nil, current end
   return counts, first, current
 end
@@ -699,27 +699,54 @@ local function copy_cost(technology)
   return result, ok and complete or false
 end
 
--- Settings needs the selected native price without building effects, recipe
--- benefits or a second catalogue. The engine count already includes map rules.
-function M.setting_research(force, id, context, read_progress)
-  if not force or not id or private_credit(context, id) then return nil end
-  local ok, technology = pcall(technology_for, force, id)
-  if not ok or not technology or native_read(technology, "valid") == false
-      or native_read(technology, "name") ~= id or not M.technology_visible(technology, id, context) then return nil end
-  local level = native_read(technology, "level")
-  if not finite_integer(level) or level < 1 then return nil end
-  local cost, complete = copy_cost(technology)
-  if not finite_number(cost.count) or cost.count <= 0 then return nil end
-  local row = {id=id, level=level, cost=cost, ingredients_complete=complete}
-  local observed, fraction, active = pcall(read_progress, force, technology)
-  if observed and finite_number(fraction) and fraction >= 0 and fraction < 1 then
-    row.active, row.fraction = active, fraction
+-- Prefer current, parked, then queued work. With no observed investment,
+-- prefer an enabled unfinished stage in authored progression order.
+local function setting_stage_priority(technology, active, fraction, queue_index)
+  if active then return 1 end
+  if fraction and fraction > 0 then return 2 end
+  if queue_index then return 3 end
+  if native_read(technology, "researched") == true then return 6 end
+  if native_read(technology, "enabled") == false then return 5 end
+  return 4
+end
+
+-- Read only the selected setting's authored stages and observe the queue once.
+-- Native unit counts already include the current map's research cost rules.
+function M.setting_research(force, stages, context, read_progress)
+  if not force or not stages or #stages == 0 then return nil end
+  local queued, first, current = queue_facts(force, 1000)
+  local current_id = current or technology_name(native_read(force, "current_research"))
+  local best, ambiguous
+  for _, stage in ipairs(stages) do
+    local id = stage.id
+    local ok, technology = pcall(technology_for, force, id)
+    if ok and technology and not private_credit(context, id) and native_read(technology, "valid") ~= false
+        and native_read(technology, "name") == id and M.technology_visible(technology, id, context)
+        and native_read(native_read(technology, "prototype"), "hidden") ~= true then
+      local observed, fraction, active = pcall(read_progress, force, technology)
+      if not observed or not finite_number(fraction) or fraction < 0 or fraction >= 1 then
+        fraction, active = nil, nil
+      end
+      local queue_index = first and first[id]
+      local rank = setting_stage_priority(technology, current_id == id or active, fraction, queue_index)
+      local order = rank == 3 and queue_index or stage.progression or 0
+      if not best or rank < best.rank or (rank == best.rank and order < best.order) then
+        best = {id=id, technology=technology, rank=rank, order=order,
+          native_cost=stage.ownership_kind == "nativeowner", fraction=fraction, active=active}
+        ambiguous = false
+      elseif rank == best.rank and order == best.order then
+        ambiguous = true
+      end
+    end
   end
-  local queued = 0
-  if M.observe_queue(force, function(_, name)
-    if name == id then queued = queued + 1 end
-  end, 1000) then row.queued = queued end
-  return row
+  if not best or ambiguous then return nil end
+  local level = native_read(best.technology, "level")
+  if not finite_integer(level) or level < 1 then return nil end
+  local cost, complete = copy_cost(best.technology)
+  if not finite_number(cost.count) or cost.count <= 0 then return nil end
+  return {id=best.id, level=level, cost=cost, ingredients_complete=complete,
+    native_cost=best.native_cost, active=best.active, fraction=best.fraction,
+    queued=queued and (queued[best.id] or 0)}
 end
 
 -- Detail reads one selected native technology directly. It never builds the

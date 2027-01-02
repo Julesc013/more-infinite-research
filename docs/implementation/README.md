@@ -5,7 +5,7 @@ applies_to: "MIR development"
 audience: developer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-28
+last_reviewed: 2027-01-01
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -16,7 +16,9 @@ source_of_truth_for:
 
 Read the implementation and its governing contract together. The [specification index](../../spec/README.md) owns requirements, `source/` owns implementation, tests own independent expectations and [progress](../progress.md) owns exact qualification status.
 
-For the current patch start with the [worker reproduction](mir5065-maintenance.md#first-repair-and-regression) and [release decision](mir5065-maintenance.md#release-decision). For the private minor use the [simplification experiments](mir5-completion-plan.md#simplification-experiments) and [work packages](mir5-completion-plan.md#work-packages) alongside the [architecture review](mir51-architecture-review.md). The [queue](../todo.md#post-stable-work-queue) owns order and [progress](../progress.md#branch-and-diagnostic-review-on-28-december) records observations.
+Start with the [5.1 handoff](mir5-completion-plan.md#handoff-test-for-51) from the [verified 5.0.67 release](../progress.md#published-5067-maintenance-release). Keep the original review history and prove actual paid work on a minor-version package before moving integration to `dev`. Continue with the [ordinary construction and worker experiments](mir5-completion-plan.md#simplification-experiments) and the [remaining catalogue](mir51-research-audit.md#catalogue-and-switch-work-in-51). The [architecture review](mir51-architecture-review.md) and [development procedure](../development.md#resuming-a-release-objective) supply the earlier comparisons and restart procedure.
+
+Read the [Tin trace](../architecture.md#trace-tin-on-full-bob-and-angel) for an end-to-end example and [price study](research-costs.md) for the economics and migration risks. The [5.0.65 worker reproduction](mir5065-maintenance.md#first-repair-and-regression) and [original route inventory](mir5065-maintenance.md#twenty-family-route-review) remain historical inputs. Use [progress](../progress.md) to establish what was actually tested and shipped.
 
 | Responsibility | Implementation | Contract or check |
 |---|---|---|

@@ -696,6 +696,19 @@ class LifecycleTests(unittest.TestCase):
             research_material_tin = {"angels-plate-tin", "angels-plate-tin-2"},
             research_material_titanium = {"angels-plate-titanium", "angels-plate-titanium-2"},
           }
+          local function proto(id, level, maximum, change)
+            return {name=id, valid=true, enabled=true, hidden=false, level=level, max_level=maximum, effects={
+              {type="change-recipe-productivity",recipe="angels-plate-aluminium",change=change},
+              {type="change-recipe-productivity",recipe="angels-plate-aluminium-2",change=change},
+            }}
+          end
+          local function material_history(kind, id)
+            if kind == "technology" and (id == early_id or id == late_id) then
+              return {created="more-infinite-research"}
+            end
+          end
+          local one_point, two_points = .009999999776482582, .019999999552965164
+          local native_changes = {[.5]=one_point, [1.49]=one_point, [2]=two_points, [2.9]=two_points}
           local function native_recipe_caps(first, second)
             local values = {}
             for _, routes in pairs(named_routes) do
@@ -720,20 +733,29 @@ class LifecycleTests(unittest.TestCase):
             -- first named route has 400% and the second 200%, so its cap is
             -- max(ceil(4/.02), ceil(2/.02)) = 200 rather than 100.
             {percent=2, user=0, expected=200, earned=201, first=4, second=2},
+            -- A genuine zero on one route cannot erase the useful sibling.
+            {percent=2, user=0, expected=100, earned=101, first=0, second=2},
+            -- The engine delivers one whole point at 1.49% and two at
+            -- 2.9%. A raw division would retire either stream too early.
+            {percent=1.49, user=0, expected=50, earned=51, first=.5, second=.5, lifted=1},
+            {percent=2.9, user=0, expected=14, earned=15, first=.28, second=.28},
+            {percent=.5, user=0, expected=25, earned=26, first=.25, second=.25, lifted=.5},
             -- Explicit user caps remain an upper bound after native caps.
             {percent=2, user=2, expected=2, earned=3, first=4, second=2},
             {percent=2, user=40, expected=40, earned=41, first=4, second=2},
           }
           for _, scenario in ipairs(scenarios) do
             local early, late = technology(early_id, 3, true), technology(late_id, scenario.earned, true)
-            early.researched, early.prototype.max_level = true, 3
+            local change = native_changes[scenario.percent]
+            early.researched = true
+            early.prototype, late.prototype = proto(early_id, 1, 3, change), proto(late_id, 4, 4294967295, change)
             local sentinel = technology("foreign-earned", 72, false)
             local player = force(1, {[early_id]=early, [late_id]=late, [sentinel.name]=sentinel})
             local recipe_caps, recipe_reads = native_recipe_caps(scenario.first, scenario.second)
             boot({player}, 0, nil, nil, nil, 0, active, nil, {
               ["ips-effect-per-level-" .. family]=scenario.percent,
               ["ips-max-level-" .. family]=scenario.user,
-            }, recipe_caps)
+            }, recipe_caps, nil, material_history)
             local limits = require("runtime.lifecycle").cap_limits(player)
             assert(limits[early_id] == scenario.expected and limits[late_id] == scenario.expected)
             assert(recipe_reads() == 2, "lifecycle did not cache the named native recipe caps")
@@ -769,15 +791,195 @@ class LifecycleTests(unittest.TestCase):
             -- A new control stage with a higher useful limit restores only
             -- MIR's owned disablement, retaining the already earned level.
             local state = storage
+            -- A returning paid identity supplies its own current prototype.
+            -- No restoration right can come from the name or enabled bit alone.
+            early.prototype = proto(early_id, 1, 3, one_point)
+            late.prototype = proto(late_id, 4, 4294967295, one_point)
+            if scenario.lifted then recipe_caps = native_recipe_caps(scenario.lifted, scenario.lifted) end
             boot({player}, 0, nil, state, nil, 0, active, nil, {
-              ["ips-effect-per-level-" .. family]=0.5,
-            }, recipe_caps)
+              ["ips-effect-per-level-" .. family]=.5,
+            }, recipe_caps, nil, material_history)
             handlers.configuration({})
             assert(late.enabled and late.level == scenario.earned and not sentinel.enabled)
           end
           assert(package.loaded["compatibility.bob_angel_materials"] == nil)
           assert(package.loaded["research.generator"] == nil)
         ''')
+
+    def test_positive_material_cap_requires_current_authority(self):
+        self.lua.execute(r"""
+          local target = require("platform.target")
+          target.id, target.factorio_version, target.cargo_research = "f200", "2.0", false
+          local active = {
+            base="2.0.77", angelsbioprocessing="2.0.3", angelsbioprocessinggraphics="2.0.0",
+            angelspetrochem="2.0.3", angelspetrochemgraphics="2.0.1",
+            angelsrefining="2.0.4", angelsrefininggraphics="2.0.0",
+            angelssmelting="2.0.5", angelssmeltinggraphics="2.0.0",
+            bobelectronics="2.1.1", boblibrary="2.1.0", bobores="2.1.2",
+            bobplates="2.1.1", bobrevamp="2.1.1",
+          }
+          local family = "research_material_aluminium"
+          local id = "recipe-prod-" .. family .. "-4"
+          local first, second = "angels-plate-aluminium", "angels-plate-aluminium-2"
+          -- A 0.5% request emits one native point per level. The positive
+          -- 25% recipe caps admit 25 useful levels, so 26 is over the cap.
+          local native_point = .009999999776482582
+          for _, scenario in ipairs({
+            {creator="other-mod", change=native_point},
+            {creator="more-infinite-research", change=.03},
+            {change=native_point},
+            {creator="more-infinite-research", change=native_point, owned=true},
+          }) do
+            local paid, parked = technology(id, 26, true), technology(id, 26, false)
+            local next_up, later = technology("unrelated-next", 1, true), technology("unrelated-later", 2, true)
+            local prototype = {name=id, valid=true, enabled=true, hidden=false, level=4, max_level=4294967295,
+              effects={
+                {type="change-recipe-productivity",recipe=first,change=scenario.change},
+                {type="change-recipe-productivity",recipe=second,change=native_point},
+              }}
+            paid.prototype, parked.prototype = prototype, prototype
+            parked.saved_progress = .17
+            local queue = {paid,next_up,paid,later}
+            local player = force(1, {[id]=paid, [next_up.name]=next_up, [later.name]=later}, queue, paid, .42)
+            local companion = force(2, {[id]=parked})
+            local observations = 0
+            local function start(ceiling, saved, creator)
+              boot({player,companion}, 0, nil, saved, nil, 0, active, nil, {
+                ["ips-effect-per-level-" .. family]=.5,
+              }, {
+                [first]={maximum_productivity=ceiling}, [second]={maximum_productivity=ceiling},
+              }, nil, function(kind, name)
+                if kind == "technology" and name == id then
+                  observations = observations + 1
+                  if creator then return {created=creator} end
+                  error("native history unavailable")
+                end
+              end)
+              return require("runtime.lifecycle")
+            end
+
+            local lifecycle = start(.25, nil, scenario.creator)
+            lifecycle.on_init()
+            assert(paid.level == 26 and not paid.researched and parked.level == 26)
+            assert(not parked.enabled and parked.saved_progress == .17)
+            if scenario.owned then
+              assert(observations == 1, "the same immutable material was checked separately by force")
+              assert(lifecycle.cap_limits(player)[id] == 25)
+              local saved = storage
+              assert(not paid.enabled and paid.saved_progress == .42)
+              assert(saved.mir_caps.owned_disabled[1][id].disabled == true)
+              assert(saved.mir_caps.owned_disabled[2][id].disabled == false)
+              local remaining = player.research_queue
+              assert(#remaining == 2 and remaining[1] == next_up and remaining[2] == later)
+              assert(player.current_research == next_up and player.research_progress == 0)
+
+              -- An unobserved creator cannot restore the flag, consume paid
+              -- work, or erase an existing restoration right.
+              lifecycle = start(.5, saved)
+              lifecycle.on_configuration_changed({})
+              assert(not paid.enabled and paid.saved_progress == .42 and player.research_queue == remaining)
+              assert(saved.mir_caps.owned_disabled[1][id].disabled == true)
+              assert(saved.mir_caps.owned_disabled[2][id].disabled == false)
+              lifecycle = start(.5, saved, scenario.creator)
+              lifecycle.on_configuration_changed({})
+              assert(paid.enabled and paid.saved_progress == .42 and not saved.mir_caps)
+              assert(player.research_queue == remaining and not parked.enabled and parked.saved_progress == .17)
+            else
+              assert(paid.enabled and player.current_research == paid and player.research_progress == .42,
+                "unverified cap changed live paid research")
+              assert(paid.saved_progress == 0 and player.research_queue == queue and not storage.mir_caps)
+              assert(not paid.visible_when_disabled and not parked.visible_when_disabled)
+              assert(lifecycle.cap_limits(player)[id] == nil)
+            end
+          end
+        """)
+
+    def test_uniform_material_maximum_admits_only_the_authored_endpoint(self):
+        self.lua.execute(r"""
+          local target = require("platform.target")
+          target.id, target.factorio_version, target.cargo_research = "f200", "2.0", false
+          local active = {
+            base="2.0.77", angelsbioprocessing="2.0.3", angelsbioprocessinggraphics="2.0.0",
+            angelspetrochem="2.0.3", angelspetrochemgraphics="2.0.1",
+            angelsrefining="2.0.4", angelsrefininggraphics="2.0.0",
+            angelssmelting="2.0.5", angelssmeltinggraphics="2.0.0",
+            bobelectronics="2.1.1", boblibrary="2.1.0", bobores="2.1.2",
+            bobplates="2.1.1", bobrevamp="2.1.1",
+          }
+          local family, recipe = "research_material_aluminium", "angels-plate-aluminium"
+          local name = "recipe-prod-" .. family .. "-1"
+          -- Only the authored input is synthetic. The real catalogue and
+          -- lifecycle must agree without reading a live maximum for authority.
+          package.loaded["research.bob_angel_materials"] = {{
+            key=family, productivity_ceiling=3, routes={{recipe=recipe}},
+            early={id=name, order="aluminium", max_level="infinite"},
+          }}
+          local native_infinite = 4294967295
+          local native_two_percent = .019999999552965164
+          local function setup()
+            local paid, foreign = technology(name, 5, true), technology(name, 5, false)
+            local next_up = technology("unrelated-next", 1, true)
+            foreign.saved_progress = .17
+            local player = force(1, {[name]=paid, [next_up.name]=next_up}, {paid,next_up}, paid, .42)
+            local companion = force(2, {[name]=foreign})
+            return paid, foreign, next_up, player, companion
+          end
+          local function start(paid, foreign, player, companion, ceiling, saved, maximum, creator, change)
+            local proto = {name=name, enabled=true, valid=true, hidden=false,
+              level=1, max_level=maximum,
+              effects={{type="change-recipe-productivity", recipe=recipe, change=change}}}
+            paid.prototype, foreign.prototype = proto, proto
+            boot({player,companion}, 0, nil, saved, nil, 0, active, nil,
+              {["ips-effect-per-level-" .. family]=2}, {[recipe]={maximum_productivity=ceiling}}, nil,
+              function(kind, id)
+                if kind == "technology" and id == name then return {created=creator} end
+              end)
+            return require("runtime.lifecycle")
+          end
+          local function hold(paid, foreign, next_up, player, companion)
+            local lifecycle = start(paid, foreign, player, companion, 0, nil,
+              native_infinite, "more-infinite-research", native_two_percent)
+            assert(lifecycle.cap_limits(player)[name] == nil)
+            lifecycle.on_init()
+            local saved = storage
+            assert(not paid.enabled and paid.level == 5 and not paid.researched and paid.saved_progress == .42)
+            assert(saved.mir_caps.owned_disabled[1][name].disabled == true and not saved.mir_caps.owned_disabled[2])
+            assert(not foreign.enabled and foreign.saved_progress == .17)
+            assert(#player.research_queue == 1 and player.current_research == next_up and player.research_progress == 0)
+            return saved, player.research_queue
+          end
+
+          local paid, foreign, next_up, player, companion = setup()
+          local saved, queue = hold(paid, foreign, next_up, player, companion)
+          local restored = start(paid, foreign, player, companion, 3, saved,
+            native_infinite, "more-infinite-research", native_two_percent)
+          assert(restored.cap_limits(player)[name] == 150)
+          restored.on_configuration_changed({})
+          assert(paid.enabled and paid.level == 5 and not paid.researched and paid.saved_progress == .42)
+          assert(not foreign.enabled and foreign.saved_progress == .17 and not storage.mir_caps)
+          assert(player.research_queue == queue and player.current_research == next_up and player.research_progress == 0)
+
+          for _, edited in ipairs({
+            {3, "more-infinite-research", native_two_percent},
+            {42, "more-infinite-research", native_two_percent},
+            {native_infinite, "other-mod", native_two_percent},
+            {native_infinite, "more-infinite-research", .03},
+          }) do
+            local paid, foreign, next_up, player, companion = setup()
+            local lifecycle = start(paid, foreign, player, companion, 0, nil, table.unpack(edited))
+            lifecycle.on_init()
+            assert(paid.enabled and player.current_research == paid and player.research_progress == .42)
+            assert(paid.saved_progress == 0 and not storage.mir_caps)
+
+            local saved, queue = hold(paid, foreign, next_up, player, companion)
+            lifecycle = start(paid, foreign, player, companion, 3, saved, table.unpack(edited))
+            assert(lifecycle.cap_limits(player)[name] == nil)
+            lifecycle.on_configuration_changed({})
+            assert(not paid.enabled and paid.level == 5 and paid.saved_progress == .42)
+            assert(not foreign.enabled and foreign.saved_progress == .17 and not storage.mir_caps)
+            assert(player.research_queue == queue and player.current_research == next_up and player.research_progress == 0)
+          end
+        """)
 
     def test_bob_angel_cap_lookup_requires_native_recipe_prototypes_only_for_that_profile(self):
         self.lua.execute('''
@@ -794,6 +996,11 @@ class LifecycleTests(unittest.TestCase):
           local family = "research_material_aluminium"
           local id = "recipe-prod-" .. family .. "-1"
           local material = technology(id, 1, true)
+          local change = .019999999552965164
+          material.prototype = {name=id, valid=true, enabled=true, hidden=false, level=1, max_level=3, effects={
+            {type="change-recipe-productivity",recipe="angels-plate-aluminium",change=change},
+            {type="change-recipe-productivity",recipe="angels-plate-aluminium-2",change=change},
+          }}
           local material_force = force(1, {[id]=material})
           -- Handler registration happens while loading control and must not
           -- inspect a native collection that is available only in callbacks.
@@ -802,6 +1009,9 @@ class LifecycleTests(unittest.TestCase):
           }, false)
           local lifecycle = require("runtime.lifecycle")
           assert(lifecycle.caps_active())
+          prototypes = {get_history=function(kind, name)
+            if kind == "technology" and name == id then return {created="more-infinite-research"} end
+          end}
           local ok, message = pcall(function() return lifecycle.cap_limits(material_force) end)
           assert(not ok and string.find(message, "missing Factorio 2.0 recipe prototypes", 1, true))
 

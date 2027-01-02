@@ -24,6 +24,8 @@ local continuation_admissions
 local native_route_creators = {}
 local native_continuation_withheld = {}
 local manufacturing_definitions = {}
+local electronics_rows, electronics_cap_only, electronics_unavailable = {}, {}, {}
+local casting_admission
 local admission_facts = {}
 if modern_target then
   local native_data = prototypes and prototypes.mod_data
@@ -51,6 +53,49 @@ if modern_target then
     live_technologies = prototypes.technology
   elseif game ~= nil then
     live_technologies = game.technology_prototypes
+  end
+  local active = script and script.active_mods
+  local combined = modern.bob_angel_f210_profile(active)
+  local holder_only = not combined and active and active.bobtech and require("compatibility.bob_tech_profile").applies(active)
+  if combined or holder_only then
+    casting_admission = require("compatibility.bob_angel_casting").runtime_admission(live_technologies,
+      prototypes and prototypes.get_history, require("runtime.configuration").streams, prototypes and prototypes.recipe,
+      holder_only)
+  end
+  if active and active.bobelectronics then
+    local electronics = require("compatibility.bob_electronics_productivity")
+    local definitions = electronics.definitions(active, target)
+    if #definitions > 0 then
+      local admission = electronics.runtime_admission(definitions, live_technologies, prototypes and prototypes.recipe,
+        prototypes and prototypes.get_history, require("runtime.configuration").streams, log)
+      for _, definition in ipairs(definitions) do
+        local status = admission[definition.id]
+        if status then
+          local row = catalogue.generated_definition_row(definition)
+          row.legacy_history_excluded = true
+          row.retain_unavailable_cap_right = true
+          if status == "unobserved" then
+            row.authored_prototype_unobserved = true
+            electronics_cap_only[#electronics_cap_only + 1] = row
+          elseif status == "dormant" then
+            row.cancel_queued_when_unavailable = true
+            row.productivity_recipe_unavailable = true
+            electronics_cap_only[#electronics_cap_only + 1] = row
+          else
+            row.material_stage_max_level = 4294967295
+            row.productivity_ceiling, row.productivity_recipes = 3, {definition.recipe}
+            row.productivity_recipe_unavailable = status == "unavailable"
+            electronics_rows[#electronics_rows + 1] = row
+          end
+        end
+        if definition.available and status ~= "available" then
+          electronics_unavailable[#electronics_unavailable + 1] = {
+            family = definition.family, status = "withheld", reason = "not-available-in-bob-angel-profile",
+            localised_name = definition.localised_name,
+          }
+        end
+      end
+    end
   end
   if live_technologies ~= nil then
     foreign_technology_prototypes = {}
@@ -254,9 +299,103 @@ end
 catalogue.prepare(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
   admission_facts.worker_default_split, continuation_admissions)
 
-function M.declared()
+-- Offer an inactive plate to the queue/cap lifecycle only after checking
+-- the final prototype. A matching name alone grants no write authority.
+local inactive_plates = {}
+local inactive_plate_ids = {}
+local unauthenticated_plate_ids = {}
+local function mir_created_plate(name)
+  local history = prototypes.get_history("technology", name)
+  return type(history) == "table" and history.created == "more-infinite-research"
+end
+
+local function owned_plate(stage)
+  local technology = prototypes.technology[stage.id]
+  if not technology or not technology.valid or technology.name ~= stage.id
+      or technology.hidden ~= true or type(technology.enabled) ~= "boolean"
+      or technology.level ~= (stage.first_level or 1)
+      or technology.max_level ~= (stage.first_level and 4294967295 or stage.max_level)
+      or (technology.effects and next(technology.effects) ~= nil) then return false end
+  return mir_created_plate(stage.id)
+end
+if target.id == "f210" then
+  local holds = catalogue.inactive_plates()
+  for _, hold in ipairs(holds) do
+    local ok, owned = pcall(owned_plate, hold.stage)
+    if ok and owned then
+      inactive_plates[#inactive_plates + 1] = hold
+      inactive_plate_ids[hold.stage.id] = true
+    end
+  end
+  if #holds > 0 then
+    -- A force flag recorded while the direct recipe was dormant is valid
+    -- for MIR's own returning stage. A different creator cannot inherit it.
+    for family in pairs(require("compatibility.bob_angel_f210_profile").casting_ids) do
+      for _, level in ipairs({1, 4}) do
+        local name = "recipe-prod-" .. family .. "-" .. level
+        if not inactive_plate_ids[name] and not (casting_admission and casting_admission[name]) then
+          local ok, owned = pcall(mir_created_plate, name)
+          if not ok or not owned then unauthenticated_plate_ids[name] = true end
+        end
+      end
+    end
+  end
+end
+
+function M.casting_withheld(id)
+  return inactive_plate_ids[id] == true or casting_admission ~= nil and casting_admission[id] == "unavailable"
+end
+
+local function copy_label(parts)
+  local out = {}
+  for index, part in ipairs(parts) do out[index] = type(part) == "table" and copy_label(part) or part end
+  return out
+end
+
+-- These are bounded observations from control parsing. Consumers do not
+-- select a profile or observe a recipe when a player opens the Library.
+function M.electronics_availability()
+  local rows = {}
+  for index, row in ipairs(electronics_unavailable) do
+    rows[index] = {family = row.family, status = row.status, reason = row.reason,
+      localised_name = copy_label(row.localised_name)}
+  end
+  return rows
+end
+
+function M.declared(for_caps)
   local rows = catalogue.declared(foreign_technology_prototypes, withheld_native_owners, finite_research_speed_provider ~= nil, worker_storage,
     admission_facts.worker_default_split, continuation_admissions)
+  if casting_admission or next(unauthenticated_plate_ids) then
+    for index = #rows, 1, -1 do
+      local row = rows[index]
+      local status = casting_admission and casting_admission[row.id]
+      if status == "unowned" or unauthenticated_plate_ids[row.id] or (status == "unobserved" and not for_caps) then
+        table.remove(rows, index)
+      elseif status == "unobserved" then
+        row.authored_prototype_unobserved = true
+        row.legacy_history_excluded = true
+      elseif status == "unavailable" then
+        row.casting_unavailable = true
+      elseif for_caps and status == "available" then
+        row.casting_admitted = true
+      end
+    end
+  end
+  if for_caps then
+    for _, hold in ipairs(inactive_plates) do
+      local row = catalogue.generated_definition_row({id=hold.stage.id, family=hold.key, order=hold.stage.order})
+      row.legacy_history_excluded = true
+      row.retain_unavailable_cap_right = true
+      row.cancel_queued_when_unavailable = true
+      row.casting_unavailable = true
+      rows[#rows + 1] = row
+    end
+  end
+  for _, row in ipairs(electronics_rows) do rows[#rows + 1] = row end
+  if for_caps then
+    for _, row in ipairs(electronics_cap_only) do rows[#rows + 1] = row end
+  end
   for _, definition in ipairs(manufacturing_definitions) do
     rows[#rows + 1] = catalogue.generated_definition_row(definition)
   end
@@ -294,6 +433,7 @@ end
 
 function M.internal_credit_ids()
   local ids = catalogue.internal_credit_ids()
+  for _, hold in ipairs(inactive_plates) do ids[hold.stage.id] = true end
   if native_credit_groups ~= nil then
     for _, row in ipairs(native_credit_definitions.collected_descriptors(native_credit_groups)) do
       ids[row.positive_id], ids[row.negative_id] = true, true

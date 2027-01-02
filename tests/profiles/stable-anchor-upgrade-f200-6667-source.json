@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "kind": "stable-anchor-upgrade",
+  "stage": "source",
+  "target": "f200",
+  "factorio_line": "2.0",
+  "engine": {
+    "version": "2.0.77",
+    "sha256": "D3BCFCA4DBEE407D472013B745CE2445D34AF6F021AACC5753EE0DAC54B56B0B"
+  },
+  "settings_mode": "Defaults",
+  "mods": [
+    {
+      "name": "base",
+      "version": "2.0.77",
+      "enabled": true
+    },
+    {
+      "name": "more-infinite-research",
+      "version": "5.0.20066",
+      "enabled": true
+    },
+    {
+      "name": "mir-fixture-mir5-stable-anchor-upgrade",
+      "version": "0.20.0",
+      "enabled": true
+    }
+  ],
+  "archive_sha256": {
+    "more-infinite-research_5.0.20066.zip": "FBF799314435AE0102BB0AA256A59FB3E72BC52B14A75B48613FC22C6C1C48A7",
+    "mir-fixture-mir5-stable-anchor-upgrade_0.20.0.zip": "3CBDD9070D9A5BEC2B43929C48BBCA0CF8C37F53C6846B9C80F503F066F53F06"
+  },
+  "release_anchor": {
+    "same_actor": true,
+    "origin_mir": "5.0.20066",
+    "origin_archive_sha256": "FBF799314435AE0102BB0AA256A59FB3E72BC52B14A75B48613FC22C6C1C48A7",
+    "successor_mir": "5.0.20067",
+    "successor_archive_sha256": "7CF9CDE7F6DF66E4FF8A335664A7B18E82FDCBB24561FE52AC5FA6E71E524476",
+    "fixture_name": "mir-fixture-mir5-stable-anchor-upgrade",
+    "fixture_version": "0.20.0",
+    "fixture_archive_sha256": "3CBDD9070D9A5BEC2B43929C48BBCA0CF8C37F53C6846B9C80F503F066F53F06"
+  },
+  "scope": "Exact F200 published 5.0.66 and private 5.0.67 paired paid upgrade fixture. Qualification requires separate native receipts."
+}

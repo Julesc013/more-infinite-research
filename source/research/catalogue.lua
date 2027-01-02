@@ -5,6 +5,7 @@ local modern_catalogue = require("compatibility.modern_catalogue")
 local target = require("platform.target")
 
 local M = {}
+local INFINITE_MAX_LEVEL = 4294967295
 local GEAR_ID = "recipe-prod-research_gears-1"
 local AGRICULTURE_ID = "recipe-prod-research_agricultural_growth_speed-1"
 local SPOILAGE_ID = "recipe-prod-research_spoilage_preservation-1"
@@ -51,6 +52,26 @@ local function copy(value, seen)
   return out
 end
 local runtime_private_credit_ids = INTERNAL_CREDIT_IDS
+local inactive_plates = {}
+
+function M.inactive_plates()
+  return copy(inactive_plates)
+end
+
+-- Settings use the profile and declaration tables alone. Data final fixes and
+-- control share this selection, with raw recipe checks only during publication.
+function M.select_modern(active, raw, withheld, build_native_candidate, values)
+  local selected = modern_catalogue.select(active, raw, withheld, build_native_candidate)
+  if selected.bob_angel_f210_profile or selected.bob_tech_materials then
+    selected.bob_angel_f210_materials, selected.casting_withheld =
+      require("compatibility.bob_angel_casting").append(selected.bob_angel_f210_materials, raw, copy, values,
+        selected.bob_tech_materials, active)
+  end
+  if selected.bob_angel_f210_profile or selected.bob_tech_materials or selected.bob_core or selected.bob_plates_profile then
+    selected.inactive_plates = require("compatibility.bob_angel_casting").inactive(selected, raw)
+  end
+  return selected
+end
 
 -- These detached historical holders preserve earned effects during one-time
 -- recovery. They are not authored Library research rows or foreign catalogue
@@ -138,9 +159,17 @@ local function material_rows(definitions, guarded_unavailability)
       local row = generated_row(stage.id, definition.key, stage.order,
         "description.productivity-bonus", definition.routes[1].recipe)
       row.progression = stage.first_level or 1
+      -- Use the authored native bound independently of the startup cap
+      -- or any later edits to the observed technology prototype.
+      local maximum = stage.max_level == "infinite" and INFINITE_MAX_LEVEL or stage.max_level
+      if type(maximum) ~= "number" or maximum < row.progression or maximum > INFINITE_MAX_LEVEL
+          or maximum % 1 ~= 0 then
+        error("MIR catalogue invalid material stage maximum: " .. stage.id, 3)
+      end
+      row.material_stage_max_level = maximum
       row.productivity_ceiling = definition.productivity_ceiling
       row.productivity_recipes = named_productivity_recipes(definition.routes)
-      if guarded_unavailability then
+      if guarded_unavailability or definition.guarded_unavailability then
         row.retain_unavailable_cap_right = true
         -- Unsafe returning routes must stop spending science, unlike retired
         -- native-owner streams with an admitted pending-completion contract.
@@ -150,11 +179,6 @@ local function material_rows(definitions, guarded_unavailability)
     end
   end
   return rows
-end
-
-local function bob_tech_rows()
-  if not bob_tech_active then return {} end
-  return material_rows(require("research.bob_tech_materials"))
 end
 
 local function bob_core_rows()
@@ -185,7 +209,9 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
   runtime_private_credit_ids = copy(INTERNAL_CREDIT_IDS)
   local rows = {generated_row(GEAR_ID, "research_gears", "p[research_gears]",
     "technology-name.more-infinite-research.research_gears", "iron-gear-wheel")}
-  for _, row in ipairs(bob_tech_rows()) do rows[#rows + 1] = row end
+  if bob_tech_active then
+    for _, row in ipairs(material_rows(require("research.bob_tech_materials"), true)) do rows[#rows + 1] = row end
+  end
   for _, row in ipairs(bob_core_rows()) do rows[#rows + 1] = row end
   for _, row in ipairs(bob_plates_rows()) do rows[#rows + 1] = row end
   for _, row in ipairs(material_rows(modern_catalogue.angel_material_definitions(active_mods))) do rows[#rows + 1] = row end
@@ -197,7 +223,7 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
   end
   local selected
   if ordinary_profile or k2_base_profile or k2so_profile then
-    selected = modern_catalogue.select(active_mods, nil, withheld_native_owners)
+    selected = M.select_modern(active_mods, nil, withheld_native_owners)
     if native_routes ~= nil then
       local retained, consumed = {}, {}
       for _, continuation in ipairs(selected.continuations) do
@@ -246,6 +272,7 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
     end
     return rows
   end
+  inactive_plates = selected.inactive_plates or {}
   -- These normal public identities become private paid holders only in the
   -- exact selected SIF profile. Never hide their ordinary research elsewhere.
   for _, definition in ipairs(selected.sif_retained or {}) do
@@ -300,9 +327,7 @@ local function static_rows(existing_technology_prototypes, withheld_native_owner
   if selected.bob_angel then
     for _, row in ipairs(material_rows(require("research.bob_angel_materials"))) do rows[#rows + 1] = row end
   end
-  -- The combined F210 Base capture owns exactly the two copper-tungsten
-  -- stages.  Its selection is separate from the F200 Bob/Angel material
-  -- bundle and returns no rows for Space Age.
+  -- Combined casting and the narrow dormant pair require final custody checks.
   if selected.bob_angel_f210_materials then
     for _, row in ipairs(material_rows(selected.bob_angel_f210_materials)) do rows[#rows + 1] = row end
   end

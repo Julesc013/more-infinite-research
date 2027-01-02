@@ -42,15 +42,28 @@ local ordinary_profile = type(mods) == "table" and mods.Krastorio2 == nil
   and mods["Krastorio2-spaced-out"] == nil
 local modern_catalogue = require("compatibility.modern_catalogue")
 local modern, modern_selection, native_owner_patches, withheld_native_owners
+local electronics, electronics_definitions, electronics_refusals
+if type(mods) == "table" and mods.bobelectronics and prerequisite_target.recipe_productivity then
+  electronics = require("compatibility.bob_electronics_productivity")
+  local offered
+  electronics_definitions, offered = electronics.definitions(mods, prerequisite_target)
+  if #electronics_definitions > 0 then
+    electronics_refusals = electronics.preflight(electronics_definitions, offered, data.raw,
+      science, science_context, modern_catalogue)
+  end
+end
 if ordinary_profile or modern_catalogue.is_k2_base(mods) or modern_catalogue.is_k2so(mods) then
   modern = require("research.modern")
   local admitted_continuations = {}
-  modern_selection = modern_catalogue.select(mods, data.raw, nil, function(definition, decline)
+  modern_selection = require("research.catalogue").select_modern(mods, data.raw, nil, function(definition, decline)
     if not science.has_accepting_lab(definition.ingredients, science_context) then
       decline(definition.id, "no lab accepts this science vector")
     end
     admitted_continuations[definition] = modern.continuation(definition, values, decline)
-  end)
+  end, values)
+  for _, definition in ipairs(electronics_definitions or {}) do
+    modern_selection.exact_product_target_families[definition.family] = true
+  end
   if modern_selection.bob_native_continuations then
     require("compatibility.bob_native_continuations").preflight(data.raw)
   end
@@ -89,6 +102,15 @@ if ordinary_profile or modern_catalogue.is_k2_base(mods) or modern_catalogue.is_
   local generated = modern.technologies(modern_selection, values, admitted_continuations)
   modern.apply_weapon_speed_overlap(modern_selection, generated, values)
   for index = 1, #generated do technologies[#technologies + 1] = generated[index] end
+end
+
+-- Keep earlier board identities when Bob Electronics is still selected.
+-- The normal Generator remains responsible for all emitted technologies.
+if electronics_refusals then
+  local constructor = modern or require("research.modern")
+  for _, definition in ipairs(electronics_definitions) do
+    technologies[#technologies + 1] = constructor.technology(definition, values)
+  end
 end
 
 -- The two scripted streams have no base fallback. Require both their exact
@@ -225,13 +247,12 @@ if modern_selection and modern_selection.py_coal then
   for index = 1, #materials do technologies[#technologies + 1] = materials[index] end
 end
 
--- The exact F210 BobTech plus Angel Smelting tuple has five separately
--- captured material rows.  It deliberately stays outside the F200
--- no-BobTech material selector and does not reconstruct other Bob/Angel
--- routes from the installed prototype world.
+-- Keep the three authored BobTech pairs together until the common
+-- science pass has selected the actual packs for this profile.
+local bobtech_stages
 if modern_selection and modern_selection.bob_tech_materials then
-  local materials = require("compatibility.bob_tech_materials").technologies(values, data.raw, mods)
-  for index = 1, #materials do technologies[#technologies + 1] = materials[index] end
+  bobtech_stages = require("compatibility.bob_tech_materials").technologies(values, data.raw, mods)
+  for _, stage in ipairs(bobtech_stages) do technologies[#technologies + 1] = stage end
 end
 
 -- The independent F210 Bob Core capture has no Angel modules.  Its seven
@@ -332,6 +353,7 @@ if prerequisite_target.id == "f200" or prerequisite_target.id == "f210" then
   end
 end
 science.apply_family(technologies, science_family_bindings, science_environment, science_context)
+if bobtech_stages then require("compatibility.bob_tech_materials").check_science(bobtech_stages, data.raw) end
 if worker_default_authored then
   -- This disabled native owner records earned work. Player science policy
   -- must not add research prerequisites or change its mechanism unit.
@@ -477,6 +499,9 @@ if modern_selection and modern_selection.q114_preparation then
 elseif recipe_preparation and require("platform.target").id == "f200"
     and require("research.worker_storage_checkpoint").legacy_recipe_profile(mods) then
   require("research.native_credit_contracts").append_prepared_work(technologies, recipe_preparation.data.quotes)
+end
+if electronics_refusals then
+  electronics.finalize(electronics_definitions, electronics_refusals, technologies, data.raw, values.streams, log)
 end
 generator.install(technologies, data)
 if modern then

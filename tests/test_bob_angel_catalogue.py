@@ -11,7 +11,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import recover_modern_catalogue as catalogue
-from catalogue_presentation import expected_base_presentation_rows, expected_worker_speed_setting_order
+from bob_electronics_oracle import PRODUCTS
+from catalogue_presentation import expected_base_presentation_rows, expected_setting_presentation
 from lua_table_values import from_lua as _plain, to_lua as _lua_value
 from native_credit_oracle import NATIVE_CREDIT_DEFAULT_SCALAR, NATIVE_CREDIT_DESCRIPTORS, NATIVE_FAMILY_RECIPES, native_credit_carrier_rows, legacy_cannon_credit_rows, legacy_module_credit_rows, verified_public_rows
 from worker_storage_recovery_fixture import expected_private_worker_row, expected_provider_credit_row
@@ -28,6 +29,61 @@ def sha256(path):
 def canonical_row_sha256(row):
     text = json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
     return hashlib.sha256(text.encode("utf-8")).hexdigest().upper()
+
+
+def expected_dormant_boards():
+    # This legacy F200 Base profile lacks the qualified combined Space Age
+    # route. It retains dormant identities without offering productivity.
+    rows = {}
+    for family, (recipe, owner, base, step, time, _) in PRODUCTS.items():
+        name = f"recipe-prod-{family}-1"
+        packs = ["automation-science-pack", "logistic-science-pack"]
+        if owner == "bob-advanced-processing-unit":
+            packs += ["chemical-science-pack", "production-science-pack"]
+        rows[name] = {
+            "type": "technology", "name": name, "level": 1, "max_level": "infinite",
+            "upgrade": True, "enabled": False, "hidden": True, "visible_when_disabled": False,
+            "order": f"p[{family}]", "effects": {}, "prerequisites": packs,
+            "localised_name": ["", ["description.productivity-bonus"], ": ", [f"item-name.{recipe}"]],
+            "localised_description": ["technology-description.more-infinite-research.recipe_productivity"],
+            "unit": {
+                "count_formula": f"{base}+{step}*(L-1)", "time": time,
+                "ingredients": [[pack, 1] for pack in packs],
+            },
+            "icons": [
+                {"icon": "__base__/graphics/icons/advanced-circuit.png", "icon_size": 64},
+                {"icon": "__core__/graphics/icons/technology/constants/constant-recipe-productivity.png",
+                 "icon_size": 128, "scale": .5, "shift": [50, 50], "floating": True},
+            ],
+        }
+    return rows
+
+
+def expected_dormant_board_settings():
+    rows = []
+    for family, (recipe, _, base, step, time, effect) in PRODUCTS.items():
+        label = ["", ["description.productivity-bonus"], ": ", [f"item-name.{recipe}"]]
+        settings = (
+            ("enable", "bool-setting", True, None, None),
+            ("cost-base", "int-setting", base, 1, 2**31 - 1),
+            ("cost-linear-increment", "int-setting", step, 0, 2**31 - 1),
+            ("cost-growth", "double-setting", 1, 1, GROWTH_MAXIMUM),
+            ("max-level", "int-setting", 0, 0, 2**31 - 1),
+            ("research-time", "int-setting", time, 0, 2**31 - 1),
+            ("effect-per-level", "double-setting", effect * 100, .01, 1_000_000),
+        )
+        for index, (field, kind, default, minimum, maximum) in enumerate(settings):
+            row = {
+                "type": kind, "name": f"ips-{field}-{family}", "setting_type": "startup",
+                "hidden": True, "default_value": default,
+                "localised_name": [f"mod-setting-name.ips-{field}-stream", label],
+                "localised_description": [f"mod-setting-description.ips-{field}-stream", label],
+                "order": f"b-100-bob-electronics-productivity-{family}-{index}",
+            }
+            if minimum is not None:
+                row.update(minimum_value=minimum, maximum_value=maximum)
+            rows.append(row)
+    return rows
 
 
 class BobAngelCatalogueTests(unittest.TestCase):
@@ -80,9 +136,9 @@ class BobAngelCatalogueTests(unittest.TestCase):
                     or not catalogue._same(expected, row["expected_candidate"])):
                 raise AssertionError("Bob/Angel r03 growth-cap record is not an exact independent replacement: " + row["name"])
         catalogue._apply_reviewed(cls.expected_settings, settings_review, "settings")
-        cap = "mir-max-level-worker-robots-speed"
-        cls.expected_settings["int-setting"][cap] = expected_worker_speed_setting_order(
-            cls.expected_settings["int-setting"][cap])
+        for rows in cls.expected_settings.values():
+            for name, captured in rows.items():
+                rows[name] = expected_setting_presentation(captured)
         # Derive every dormant carrier from the published public rows and
         # captured recipes, independently of candidate or player code.
         public_review = [row for row in reviewed if not row["name"].startswith("mir-native-credit-")]
@@ -209,13 +265,17 @@ class BobAngelCatalogueTests(unittest.TestCase):
             "mir-worker-storage-preservation-4": expected_private_worker_row("automation-science-pack"),
             "mir-worker-storage-provider-credit-4": expected_provider_credit_row(),
         }
+        board_holders = expected_dormant_boards()
+        self.assertEqual(len(board_holders), 4)
         complete["technology"].update(worker_holders)
+        complete["technology"].update(board_holders)
         self.assertTrue(catalogue._same(complete, emitted),
                         f"complete native output: {catalogue._changed_paths(complete, emitted)}")
         expected = deepcopy(self.expected_data)
         self.assertEqual(len(expected["technology"]), 67)
         public = verified_public_rows(
-            {name: row for name, row in emitted["technology"].items() if name not in worker_holders},
+            {name: row for name, row in emitted["technology"].items()
+             if name not in worker_holders and name not in board_holders},
             self.inputs["raw"]["recipe"].keys()
         )
         self.assertEqual(set(public), set(expected["technology"]))
@@ -261,14 +321,19 @@ class BobAngelCatalogueTests(unittest.TestCase):
             self.assertFalse(emitted["technology"][name]["enabled"], name)
         self.assert_foreign_input_unchanged(lua, raw)
 
-    def test_all_875_settings_match_published_fields_with_reviewed_growth_bound(self):
+    def test_875_published_settings_and_28_dormant_board_controls(self):
         lua = self.stage()
         rows = _plain(lua, lua.execute('return require("research.settings").prototypes()'))
         actual = {}
         for row in rows:
             actual.setdefault(row["type"], {})[row["name"]] = row
-        expected = self.expected_settings
+        expected = deepcopy(self.expected_settings)
         self.assertEqual(sum(len(rows) for rows in expected.values()), 875)
+        dormant_settings = expected_dormant_board_settings()
+        self.assertEqual(len(dormant_settings), 28)
+        for row in dormant_settings:
+            self.assertNotIn(row["name"], expected[row["type"]])
+            expected[row["type"]][row["name"]] = row
         self.assertEqual(set(actual), set(expected))
         for kind, rows in expected.items():
             self.assertEqual(set(actual[kind]), set(rows))

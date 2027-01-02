@@ -5,7 +5,7 @@ applies_to: "MIR players and upgrades"
 audience: player
 doc_type: guide
 owner: mir-maintainers
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-31
 supersedes: []
 superseded_by: []
 source_of_truth_for:
@@ -27,7 +27,7 @@ Choose the matching Factorio edition, keep a protected copy of your save, and us
 | Check another mod's tested scope | [Tested mod combinations](#tested-mod-combinations) |
 | Lower the cost of inserter capacity | [Startup settings and paid progress](#inserter-capacity-prices) |
 | Change a mod extending native research | [Prepare native continuation changes](#changing-mod-extended-native-research) |
-| Resolve an integration-specific problem | [Productivity providers](#productivity-providers-and-preferences) · [Mining-drill productivity](#mining-drill-productivity) · [BobTech](#preparing-a-bobtech-space-age-save) · [Krastorio 2 Spaced Out](#continuing-krastorio-2-spaced-out-material-research) · [Planet access](#researched-planet-still-locked) |
+| Resolve an integration-specific problem | [Tin and zinc](#tin-and-zinc-with-bob-and-angel) · [Productivity providers](#productivity-providers-and-preferences) · [Mining-drill productivity](#mining-drill-productivity) · [BobTech](#preparing-a-bobtech-space-age-save) · [Krastorio 2 Spaced Out](#continuing-krastorio-2-spaced-out-material-research) · [Planet access](#researched-planet-still-locked) |
 | Recover research or report a bug | [4.2.1 incident](#recovery-from-the-421-incident) · [Safe diagnosis and exports](#safe-diagnosis) · [Support limits](#support-limits) · [Performance claims](#performance-claims) |
 
 <a id="candidate-editions"></a>
@@ -197,9 +197,31 @@ If an upgrade stops with `MIR-Q114-PREPARE`, restore the untouched earlier MIR 5
 
 The controlled Linux route starts from MIR 5.0.21044 with Factorio 2.1.24, Bob's Technology 3.0.0 and Bob's Library 3.0.1. It does not establish the same result for arbitrary settings, add-on combinations, older saves or Windows execution. A direct upgrade may succeed when absence of old-price work is independently established; otherwise the preparation refusal protects the original obligation.
 
+### Tin and zinc with Bob and Angel
+
+- Public MIR 5.0.65 can show the material startup settings while omitting the technologies, even in a new game. Starting another map will not fix that version.
+- On Factorio 2.1 with the full Bob and Angel selections, unlock each metal's smelting and second casting technologies to start **Productivity: Tin plate** or **Productivity: Zinc plate**. Each level improves both liquid casting and making plates from rolls.
+- MIR 5.0.66 stopped at level three. From 5.0.67, finish level three and unlock utility science to continue. Tin uses automation and utility packs. Zinc also uses logistic packs. In the narrower BobTech and Angel Smelting Space Age selection, tin uses automation and space packs from level four.
+- At default prices the first five levels cost 200, 400, 800, 1,600 and 1,800 units. The base price, linear increment and growth determine the level-four price using the same formula as the first three levels. Each later level adds one base price. Research time and effect settings apply across the entire chain.
+- A maximum level of zero removes the player limit. Factorio still limits recipe productivity. With the usual +300% recipe ceiling and +2% per level, MIR stops offering further levels at 150. A lower configured maximum stops new spending sooner.
+- An imported **recipe productivity ceiling** of zero leaves no bonus available. Return to the previous supported ceiling or the engine default to resume paused research. The full Bob and Angel casting routes also pause above +300%. Check the research queue before restarting a paid level.
+- On Factorio 2.0, check which Bob and Angel mods are enabled. In the tested Base setup without BobTech, only aluminium, copper-tungsten, gold, tin and titanium switches changed the available research. In the tested Space Age setup with BobTech and the full Bob and Angel selection, MIR offered neither Tin nor Zinc plate research. The new casting continuations in 5.0.67 require Factorio 2.1.
+- Factorio 2.0 uses whole percentage points for these material bonuses. From MIR 5.0.67 the range is +1% to +32,766% per level. MIR keeps the whole points you requested and any higher point Factorio already awarded by rounding. For example, +1.49% gives +1%, +1.99999999% keeps +2%, and +53% gives the full +53%. Your original setting stays in your profile. The corrected rate also applies to earned levels.
+- Factorio 2.1 stores material bonuses in steps of 0.01 percentage points, up to +100,000% per level. MIR keeps Factorio's conversion from the percentage you set to the bonus stored on each recipe. At a rounding boundary, +1.265% gives +1.27% and +0.495% gives +0.49%. Set at most two decimal places to pick a precise step. A +6.25% bonus reaches a +25% ceiling in four levels.
+- **Keep an untouched save before changing Bob’s or Angel’s mods.** Update MIR with the original selection and settings first. With the tested full and direct Bob selections, each process keeps its own earned levels and paid science. Research for an inactive process is paused. Restore the original selection and queue it again to finish the remaining science. If an older MIR update or mod switch already lost payment, go back to the backup from before that switch.
+- When changing between earlier BobTech and Bob-only selections, keep a copy with the original mods. Some older tin stages shared a name across different recipes. Remove MIR itself only after keeping a backup that still loads with MIR and the original providers.
+- A startup switch can cover several mod combinations. In the Research Library, choose **Research → Show → Not added** to see which materials your setup lacks. Other mods can change the recipes, their unlocks or who supplies the bonus. An unsafe route can pause research. After the route returns, check for parked work and queue it again if needed.
+
+### Board productivity with Bob and Angel
+
+- With the full Bob and Angel selection on Factorio 2.0 Space Age or 2.1 Base or Space Age, complete **Electronics** for the Wooden board and Basic circuit board upgrades. Unlock the **Advanced processing unit** for the Multi-layer circuit board and Advanced processing unit upgrades.
+- Each technology starts at level one and can continue through the recipe's useful productivity levels. The early boards start at 200 units per pack and give +2% per level with automation and logistic science. The advanced products start at 1,000 units per pack and give +5% per level with automation, logistic, chemical and production science.
+- Each family has a startup switch and controls for the effect, base cost, linear increment, growth, research time and maximum level. A maximum of zero removes the player limit.
+- Another mod can change a recipe, its unlock or its productivity owner. Check **Research → Show → Not added** in the Research Library for withheld offers in the full selection. Keep an untouched save before changing mods or ceiling settings.
+
 ### Productivity providers and preferences
 
-- On Factorio 2.0.77 with the Base-game profile, a 0.01% recipe-productivity reward resolves to zero native bonus. The setting loads successfully; new levels add no productivity at that reward.
+- On Factorio 2.0.77, a 0.01% recipe-productivity reward in an unmodded Base research family can still resolve to zero. The minimum for multi-stage material research above applies only to those material families.
 
 - Use this additional caution only for a Factorio 2.0 save from MIR 4.7 with overlapping productivity from a known provider when you plan to change that provider, MIR's preference or relevant startup settings, especially as part of a move from Factorio 2.0 to 2.1:
 

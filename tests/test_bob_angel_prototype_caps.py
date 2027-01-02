@@ -1,4 +1,4 @@
-'''Host controls for the private F200 Bob/Angel prototype-cap fixtures.'''
+'''Host controls for private Bob/Angel prototype-cap and casting fixtures.'''
 import argparse
 from copy import deepcopy
 import json
@@ -336,6 +336,152 @@ class BobAngelPrototypeCapsTests(unittest.TestCase):
                 info = json.loads((FIXTURE / directory / "info.json").read_text(encoding="utf-8"))
                 self.assertEqual((info["name"], info["version"], info["factorio_version"]), (NAME, version, "2.0"))
                 self.assertEqual(info["dependencies"], ["base >= 2.0.77", "more-infinite-research = 5.0.20000"])
+
+    def test_f210_casting_keeps_exact_cap_rights_and_parks_unsafe_paid_work(self):
+        self.lua.execute(r'''
+          function run_casting(root, active_mods, metal, case)
+            package.path = root .. "/source/?.lua;" .. package.path
+            mods, script, storage = active_mods, {active_mods=active_mods}, {}
+            local id = "recipe-prod-research_material_" .. metal .. "-casting-1"
+            local recipe = "angels-plate-" .. metal
+            local cap_setting = "ips-max-level-research_material_" .. metal
+            local enable_setting = "ips-enable-research_material_" .. metal
+            local prototype = {name=id, valid=true, enabled=true, hidden=false, level=1, max_level=3,
+              effects={{type="change-recipe-productivity", recipe=recipe, change=.02},
+                {type="change-recipe-productivity", recipe=recipe .. "-2", change=.02}}}
+            local recipe_prototypes = {[recipe]={maximum_productivity=3},
+              [recipe .. "-2"]={maximum_productivity=3}}
+            local creator = "more-infinite-research"
+            prototypes = {technology={[id]=prototype}, recipe=recipe_prototypes,
+              get_history=function(kind, name)
+                assert(kind == "technology" and name == id)
+                return creator and {created=creator, changed={"other-mod", "more-infinite-research"}}
+              end}
+
+            local function force(index, enabled, funded)
+              local technology = {name=id, prototype=prototype, level=2, enabled=enabled,
+                visible_when_disabled=false, saved_progress=0}
+              local next_technology = {name="fixture-foreign-first", level=5, enabled=true, saved_progress=.21}
+              local tail = {name="fixture-foreign-last", level=8, enabled=true, saved_progress=.31}
+              local queue = funded and {technology, next_technology, technology, tail, tail} or {}
+              local progress, writes = funded and .42 or 0, 0
+              local value = setmetatable({index=index, technologies={
+                  [id]=technology, [next_technology.name]=next_technology, [tail.name]=tail,
+                }}, {
+                  __index=function(_, key)
+                    if key == "research_queue" then return queue end
+                    if key == "current_research" then return queue[1] end
+                    if key == "research_progress" then return progress end
+                    if key == "queue_writes" then return writes end
+                  end,
+                  __newindex=function(_, key, replacement)
+                    assert(key == "research_queue", "unexpected force write: " .. key)
+                    local previous = queue[1]
+                    queue, writes = replacement, writes + 1
+                    if previous ~= queue[1] then progress = queue[1] and queue[1].saved_progress or 0 end
+                    -- Simulate the installation that does not automatically
+                    -- park the cancelled head: the existing guard must do so.
+                  end,
+                })
+              return value, technology
+            end
+
+            local function load(cap)
+              settings = {startup={[cap_setting]={value=cap}, [enable_setting]={value=true}}}
+              for _, name in ipairs({"runtime.catalogue", "runtime.lifecycle", "runtime.configuration",
+                "research.catalogue"}) do package.loaded[name] = nil end
+              local row
+              for _, declaration in ipairs(require("runtime.catalogue").declared()) do
+                if declaration.id == id then row = declaration; break end
+              end
+              return require("runtime.lifecycle"), row
+            end
+
+            local owned, previous = force(1, true)
+            local external_disabled, blocked = force(2, false)
+            game = {forces={owned, external_disabled}}
+            -- The native tail continues beyond level three. Runtime stops
+            -- only at a configured limit or the last useful 2% reward.
+            for _, limit in ipairs({0, 2, 3, 4, 10, 150, 151}) do
+              local preview = load(limit)
+              assert(preview.cap_limits(owned)[id] == (limit == 0 and 150 or math.min(150, limit)),
+                "wrong cap for a split material chain")
+            end
+            local lifecycle, row = load(1)
+            assert(row and not row.casting_unavailable)
+            assert(lifecycle.cap_limits(owned)[id] == 1)
+            lifecycle.on_init()
+            local rights = storage.mir_caps.owned_disabled
+            local earlier, negative = rights[1][id], rights[2][id]
+            assert(earlier.disabled == true and negative.disabled == false)
+            assert(not previous.enabled and not blocked.enabled)
+
+            local player, current = force(3, true, true)
+            game.forces[3] = player
+            if case == "foreign" then creator = "other-mod"
+            elseif case == "unknown-history" then creator = nil
+            elseif case == "invalid-effects" then prototype.effects[2].recipe = recipe
+            elseif case == "zero-direct" then recipe_prototypes[recipe].maximum_productivity = 0
+            elseif case == "hidden-zero-roll" then
+              prototype.enabled, prototype.hidden = false, true
+              recipe_prototypes[recipe .. "-2"].maximum_productivity = 0
+            elseif case == "infinite" then recipe_prototypes[recipe].maximum_productivity = math.huge
+            elseif case == "over-ceiling" then recipe_prototypes[recipe .. "-2"].maximum_productivity = 3.01
+            elseif case == "missing-roll" then recipe_prototypes[recipe .. "-2"] = nil
+            elseif case == "non-numeric" then recipe_prototypes[recipe].maximum_productivity = "3"
+            end
+
+            lifecycle, row = load(3)
+            assert(lifecycle.cap_limits(player)[id] == nil)
+            lifecycle.on_configuration_changed({})
+            local foreign = case == "foreign" or case == "unknown-history" or case == "invalid-effects"
+            if foreign then
+              assert(not row and player.queue_writes == 0 and current.enabled and current.saved_progress == 0
+                and player.current_research == current and player.research_progress == .42)
+              local remaining = storage.mir_caps and storage.mir_caps.owned_disabled
+              assert(not remaining or not remaining[3] or not remaining[3][id])
+              assert(not previous.enabled and not blocked.enabled, "uncertain identity acquired an enablement write")
+              return "foreign untouched"
+            end
+
+            assert(row and row.casting_unavailable and row.retain_unavailable_cap_right and row.cancel_queued_when_unavailable)
+            assert(rights[1][id] == earlier and rights[2][id] == negative and rights[3][id].disabled == true)
+            assert(not previous.enabled and not blocked.enabled and not current.enabled)
+            assert(player.queue_writes == 1 and current.level == 2 and current.saved_progress == .42)
+            local queue = player.research_queue
+            assert(#queue == 3 and queue[1].name == "fixture-foreign-first" and player.current_research == queue[1]
+              and queue[2].name == "fixture-foreign-last" and queue[3] == queue[2] and queue[2].saved_progress == .31
+              and player.research_progress == .21)
+
+            prototype.enabled, prototype.hidden = true, false
+            recipe_prototypes[recipe] = {maximum_productivity=3}
+            recipe_prototypes[recipe .. "-2"] = {maximum_productivity=3}
+            lifecycle, row = load(3)
+            assert(row and not row.casting_unavailable and lifecycle.cap_limits(player)[id] == 3)
+            lifecycle.on_configuration_changed({})
+            assert(previous.enabled and current.enabled and not blocked.enabled)
+            assert(not previous.visible_when_disabled and not blocked.visible_when_disabled)
+            assert(current.saved_progress == .42 and player.research_queue == queue and player.queue_writes == 1)
+            assert(not rights[1] and not rights[2] and not rights[3], "consumed cap rights remained live")
+            return "restored only authentic rights"
+          end
+        ''')
+        run = self.lua.eval("run_casting")
+        variants = {
+            "base": "bob-angel-full-base-f210-2123.json",
+            "space-age": "bob-angel-full-space-age-standalone-f210-2123.json",
+        }
+        cases = ("zero-direct", "hidden-zero-roll", "infinite", "over-ceiling", "missing-roll", "non-numeric",
+                 "foreign", "unknown-history", "invalid-effects")
+        for variant, profile_name in variants.items():
+            profile = json.loads((ROOT / "tests/profiles" / profile_name).read_text(encoding="utf-8-sig"))
+            mods = self.lua.table_from({entry["name"]: entry["version"] for entry in profile["mods"] if entry["enabled"]})
+            for metal in ("tin", "zinc"):
+                for case in cases:
+                    with self.subTest(profile=variant, metal=metal, case=case):
+                        expected = ("foreign untouched" if case in ("foreign", "unknown-history", "invalid-effects")
+                                    else "restored only authentic rights")
+                        self.assertEqual(expected, run(str(ROOT).replace("\\", "/"), mods, metal, case))
 
     def test_settings_and_atomic_data_preflight_pin_all_ten_native_recipe_caps(self):
         for key, (directory, version, setting, cap) in CASES.items():

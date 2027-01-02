@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from catalogue_presentation import expected_base_presentation_rows, expected_worker_speed_setting_order
+from catalogue_presentation import expected_base_presentation_rows, expected_setting_presentation
 from historical_sources import read_published_source
 from generator_world import build_generator_world, lua_table, plain_lua, read_generator_fixture_inputs
 from worker_storage_recovery_fixture import expected_private_worker_row, expected_worker_default_split_rows
@@ -203,9 +203,7 @@ def intended_setting_rows(profile):
                 row["maximum_value"] = GROWTH_SETTING_MAXIMUM
                 growth_corrections += 1
                 break
-        if item["name"] == "mir-max-level-worker-robots-speed":
-            row = expected_worker_speed_setting_order(row)
-        expected[item["name"]] = row
+        expected[item["name"]] = expected_setting_presentation(row)
     if retirements:
         raise AssertionError(f"oracle retires fields outside published settings: {sorted(retirements)}")
     if growth_corrections != GROWTH_SETTING_COUNTS.get(profile["id"]):

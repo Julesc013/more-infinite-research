@@ -5,7 +5,7 @@ applies_to: "MIR5 post-stable release tier"
 audience: developer
 doc_type: reference
 owner: mir-maintainers
-last_reviewed: 2026-12-30
+last_reviewed: 2026-12-31
 supersedes: []
 superseded_by: []
 ---
@@ -56,6 +56,55 @@ Use the checked profiles `tests/profiles/stable-anchor-upgrade-{edition}-6566-{s
 | `f200-6566` | Windows 2.0.77 | 0.16.0 | `14b93796bbf76edf34a532f9e0b26395e2be9a15` | `2FD020B3ED1D77923F96B08EDD3CD414AC9F8DEDC8F69E9B9ADE8D2B8C18AC8F` |
 | `f210-6566` | Linux 2.1.28 | 0.17.0 | `5602bc94d10da36c7a4ec583c2e3c97bc9e4da05` | `0FBCC3FA8E58AE31E66759A41B90CDA5FCCD9075E6B7ADF026996E319F65D11F` |
 
+## 5.0.66 to 5.0.67 MIR-only materialization
+
+Use the checked `tests/profiles/stable-anchor-upgrade-{edition}-6667-{source,successor}.json` profiles. They bind each published 5.0.66 origin and the private frozen player tree `ea87766f6786bb7d181833c5fcf8f6e307a9428a` at `d5d835b1618459ba91236124c6e7124f78dbf745`. The freeze inventory file SHA-256 is `A316EBC6AE2C0FA63E1425C9231386860F4F00C7DE0A2338A1210660BD32C5B3`. These profiles are inputs and do not establish a native verdict.
+
+| Projection | Exact engine | Same actor across both sides | Observer ZIP SHA-256 |
+| --- | --- | --- | --- |
+| `f100-6667` | Windows 1.0.0 | 0.18.0 | `4F41C460698DA602CD583F0ADB3626294009FA4175B1B1FC52C263C9486953B9` |
+| `f110-6667` | Windows 1.1.110 | 0.19.0 | `8243940003BE31F1C672BAB9483F43AA2219AA27BDD13A66A3C851B5DA1BCCEF` |
+| `f200-6667` | Windows 2.0.77 | 0.20.0 | `3CBDD9070D9A5BEC2B43929C48BBCA0CF8C37F53C6846B9C80F503F066F53F06` |
+| `f210-6667` | Linux 2.1.28 | 0.21.0 | `2747833BD131E36811D2152D15AFBD5EB3F853BF456491CFE5854BD27E37C624` |
+
+Read both role-independent projection files at the reviewed harness revision and the three shared Lua files as raw Git blobs. The exact shared control, settings and data preflight are `e33a2c04d84ddef37cb800fac0042493960bc1c3`, `9dc102f2284be54351052d99ce5f7279cfd2985c` and `51622a0917139d13c3a7a6d5eec12357e9885b78`, respectively. The observer uses uncompressed entries so Windows and Linux can reproduce identical bytes with their own compression libraries.
+
+```python
+from hashlib import sha256
+from io import BytesIO
+import json
+from pathlib import Path
+import subprocess
+from zipfile import ZipFile, ZipInfo, ZIP_STORED
+
+def observer(revision, projection):
+    root = "tests/fixtures/stable-anchor-upgrade"
+    def blob(path):
+        return subprocess.check_output(["git", "show", f"{revision}:{path}"])
+    members = {name: blob(f"{root}/{projection}/{name}") for name in ("info.json", "plan.lua")}
+    for name in ("control.lua", "settings-updates.lua", "data-final-fixes.lua"):
+        members[name] = blob(f"{root}/{name}")
+    info = json.loads(members["info.json"])
+    prefix = f"{info['name']}_{info['version']}"
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        for name, body in members.items():
+            entry = ZipInfo(f"{prefix}/{name}", (2026, 12, 31, 0, 0, 0))
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            archive.writestr(entry, body, compress_type=ZIP_STORED)
+    body = buffer.getvalue()
+    profile = json.loads(Path(f"tests/profiles/stable-anchor-upgrade-{projection}-source.json").read_bytes())
+    with ZipFile(BytesIO(body)) as archive:
+        assert {path: archive.read(path) for path in archive.namelist()} == {
+            f"{prefix}/{name}": content for name, content in members.items()
+        }
+    assert sha256(body).hexdigest().upper() == profile["archive_sha256"][prefix + ".zip"]
+    return prefix + ".zip", members, body
+```
+
+Materialize the verified members and ZIP in the admitted execution location. Each successor uses the exact ZIP from its source run, and consumes only that engine’s completed and verified 5.0.66 save. Require the ordinary `stable-anchor-upgrade` result and both cold reads for each side, with the same settings, paid-frame comparison, foreign-state probes and queue observations as the earlier cohort. If the candidate package changes, check and record the new exact binding before executing its successor.
+
 ## Private F210 5.0.64 to 5.1.0 paid mining anchor
 
 `f210-5064-510` is the deliberately narrow first-minor projection. It uses Factorio 2.1.28 build 88205 (`2903BC4C02F4FE2E00098156B4C6BF63DEABD33B61768EB3ECA3239BED3ADA56`) and the published F210 5.0.21064 package (`1ED308D6D5A24D6F5DFCD492C610B4C9050B8C3CE757F7F94F921305D8DA3E7D`). Its source actor earns direct `recipe-prod-research_character_mining_speed-1` through an ordinary lab, records level one and at least a quarter payment toward level two, and freezes the source world. The exact candidate then finishes only the retained ordinary payment and requires two cold read-only loads. This exercises the direct character mining-speed bonus only. Recipe productivity and worker storage require separate paid witnesses.
@@ -63,3 +112,9 @@ Use the checked profiles `tests/profiles/stable-anchor-upgrade-{edition}-6566-{s
 The runner admits this projection only when `release_anchor.route` is exactly `minor-paid-mining`, its target is F210, the source is 5.0.21064, the successor is private 5.1.21000, the actor is 0.14.0, the exact source hash above is present, and the candidate and composed-fixture SHA-256 values are separately supplied. There is intentionally no checked-in successor profile or placeholder hash: after the candidate ZIP and five-member composed fixture are frozen, the staging owner must create reviewed source and successor selections with those real hashes. The successor selection also carries the retained source-save hash. This route does not generalize minor upgrades, replace the archived 5.0.63 to 5.0.64 inserter actors, or constitute native execution or qualification.
 
 Project its five raw members from `5a169dba639f597fe036cc16b09a5bc397ba60f0`. This minor anchor uses control blob `ebbf95e6c071df52f1e6fb2f027b1eabf0150a13`. The F100 maintenance projection also has version 0.14.0. Select the F210 minor ZIP by its own profile hash in the F210 library.
+
+## Public 5.0.67 and a new minor candidate
+
+The archived 5.0.66 projections retain their exact private 5.0.67 candidate hashes. For a new minor candidate, the release-tier witness starts at the [published 5.0.67 stable packages](https://github.com/Julesc013/more-infinite-research/releases/tag/v5.0.67). Prepare independent reviewed source and successor selections for the four engine families using the exact published assets, actual minor freeze, fixture bytes and protected saves. Keep the private F210 mining projection as an additional historical witness. [Release-tier upgrade matrix](../../../spec/migrations.md#release-tier-upgrade-matrix).
+
+The current same-actor selector admits the private F210 5.0.64 to 5.1.0 mining route. A genuine 5.0.67 to 5.1.0 route requires its own reviewed selector and actor contract. Paid Wooden board and Tin and Zinc transitions also need their own named observers. Each observer must accept the exact new MIR and actor version changes, compare the preserved paid frame before touching any lab or queue, and keep both cold reads. Consult each original observer before selecting an inherited save.
